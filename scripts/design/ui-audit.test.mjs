@@ -81,5 +81,7 @@ test("selectorPath keeps the element and at most three ancestors", () => {
 test("shouldFail fails only on the failing set", () => {
   const empty = { overflow: [], occluded: [], overlap: [], target: [], "off-ramp": [], contrast: [], regularity: [], "scroll-end": [] };
   assert.equal(shouldFail([{ findings: { ...empty, overlap: [{}], target: [{}], "off-ramp": [{}], regularity: [{}] } }]), false);
-  assert.equal(shouldFail([{ findings: { ...empty, "scroll-end": [{}] } }]), true);
+  for (const check of ["overflow", "occluded", "contrast", "scroll-end"]) {
+    assert.equal(shouldFail([{ findings: { ...empty, [check]: [{}] } }]), true, check);
+  }
 });

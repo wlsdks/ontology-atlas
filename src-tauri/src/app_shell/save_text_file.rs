@@ -101,17 +101,28 @@ mod tests {
             .collect()
     }
 
+    /// The file being replaced has a second name, which shows its bytes after the save: a save that
+    /// wrote into it, and so could leave half of it, would change them.
     #[test]
     fn the_text_is_written_whole_over_the_file_the_person_chose() {
-        let folder = tempfile::tempdir().expect("a test folder");
-        let target = folder.path().join("보고서.md");
+        let base = tempfile::tempdir().expect("a test folder");
+        let folder = base.path().join("reports");
+        fs::create_dir(&folder).expect("a folder to save in");
+        let target = folder.join("보고서.md");
+        let replaced = base.path().join("replaced");
         fs::write(&target, "an older, longer report").expect("a test file");
+        fs::hard_link(&target, &replaced).expect("a second name for it");
         write_text(&target, "새 보고서\n").expect("written");
         assert_eq!(
             fs::read_to_string(&target).expect("read back"),
             "새 보고서\n"
         );
-        assert_eq!(names(folder.path()), ["보고서.md"]);
+        assert_eq!(
+            fs::read_to_string(&replaced).expect("read back"),
+            "an older, longer report",
+            "the save wrote into the file it replaces"
+        );
+        assert_eq!(names(&folder), ["보고서.md"]);
     }
 
     #[test]

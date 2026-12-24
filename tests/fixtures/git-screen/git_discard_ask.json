@@ -1,0 +1,208 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "changes": 2,
+      "goes": "lastCommit",
+      "held": true,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "src/app.ts",
+      "stamp": "stamp of src/app.ts"
+    },
+    "state": "changed"
+  },
+  {
+    "answer": {
+      "changes": 1,
+      "goes": "lastCommit",
+      "held": true,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "src/gone.ts",
+      "stamp": "stamp of src/gone.ts"
+    },
+    "state": "deleted"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "lastCommit",
+      "held": true,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": ".env",
+      "stamp": "stamp of .env"
+    },
+    "state": "secret"
+  },
+  {
+    "answer": {
+      "changes": 1,
+      "goes": "lastCommit",
+      "held": true,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "map/orders.md",
+      "stamp": "stamp of map/orders.md"
+    },
+    "state": "changed"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "lastCommit",
+      "held": false,
+      "instead": "trash",
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "large.txt",
+      "stamp": "stamp of large.txt"
+    },
+    "state": "no room to hold it"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "stagedApart"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "src/partly.ts",
+      "stamp": "stamp of src/partly.ts"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "ownRepository"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "tools/worktree",
+      "stamp": "stamp of tools/worktree"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "nameTaken"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "place",
+      "stamp": "stamp of place"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "trash",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "the Trash refuses"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "trash",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "no Trash here"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "lastCommit",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "large.txt",
+      "stamp": "stamp of large.txt"
+    },
+    "state": "no Trash here and no room"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "trash",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "trash",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "new"
+  },
+  {
+    "answer": {
+      "changes": null,
+      "goes": "both",
+      "held": false,
+      "instead": null,
+      "state": "asks"
+    },
+    "args": {
+      "oldPath": "map/old-name.md",
+      "path": "map/new-name.md",
+      "stamp": "stamp of map/new-name.md"
+    },
+    "state": "renamed"
+  }
+]

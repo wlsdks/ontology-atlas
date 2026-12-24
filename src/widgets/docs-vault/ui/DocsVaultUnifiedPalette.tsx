@@ -13,11 +13,10 @@ import {
   Pin,
   Search,
   Terminal,
-  X,
 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import { Chip, IconButton, LiveAnnouncer, controlClass } from '@/shared/ui';
+import { Chip, CloseButton, LiveAnnouncer, controlClass } from '@/shared/ui';
 import { SEARCH_WAIT_NAMED_AFTER_MS } from '@/shared/lib/open-vault/use-held-answer';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import type { DocumentMatch } from '../lib/document-rows';
@@ -598,15 +597,7 @@ export function DocsVaultUnifiedPalette({
             }
             className={fieldClass({ frame: "bare", className: "min-w-0 flex-1" })}
           />
-          <IconButton
-            label={t('closeAriaLabel')}
-            size="sm"
-            tone="muted"
-            onClick={onClose}
-            className="hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]"
-          >
-            <X size={ICON_SIZE.sm} />
-          </IconButton>
+          <CloseButton label={t('closeAriaLabel')} onClick={onClose} />
         </div>
         <AnimatePresence initial={false}>
           {indexStatus !== null && indexStatus.state !== 'ready' ? (

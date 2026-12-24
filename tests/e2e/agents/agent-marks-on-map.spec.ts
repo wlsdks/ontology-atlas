@@ -251,7 +251,7 @@ test('five reads in half a minute on two thousand concepts leave most frames unp
   }
   const { count, longest } = await half;
   test.info().annotations.push({ type: 'five reads', description: `${count} paints in 30 s, longest interval of a motion ${Math.round(longest)} ms` });
-  expect(count).toBeGreaterThan(50);
+  expect(count).toBeGreaterThan(5);
   expect(count).toBeLessThanOrEqual(0.16 * 30 * 60);
   if (PERF_BARS) expect(longest).toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
 });

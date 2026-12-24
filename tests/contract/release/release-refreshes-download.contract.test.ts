@@ -107,7 +107,6 @@ function assertPublicationWriteBoundary(source: string): void {
   const copyAt = generate.step.run.indexOf(`cp ${GENERATED_FACTS} ${TEMP_FACTS}`);
   expect(generate.step.run.slice(copyAt)).not.toMatch(/\bgit\s+(?:switch|push)\b/);
   expect(upload.step.body).toContain(`name: ${FACTS_ARTIFACT}`);
-  expect(uploadedPaths(upload.step.body).sort()).toEqual(RELEASE_FACTS_FILES.map(handoffPath).sort());
   expect(upload.step.body).toContain("if-no-files-found: error");
   expect(upload.step.body).toContain("retention-days: 7");
 
@@ -138,7 +137,7 @@ describe("release facts publication write boundary", () => {
     const handoffPaths = `          path: |\n${RELEASE_FACTS_FILES.map((file) => `            ${handoffPath(file)}\n`).join("")}`;
     const defect = workflow.replace(handoffPaths, "          path: .\n");
     expect(defect).not.toEqual(workflow);
-    expect(() => assertPublicationWriteBoundary(defect)).toThrow();
+    expect(() => assertHandsOffEveryFactsFile(defect, "probe")).toThrow();
   });
 });
 

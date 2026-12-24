@@ -95,7 +95,10 @@ describe('DocsVaultEditor', () => {
     expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
     expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
     render(editor(saves()));
-    fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
+    const back = await screen.findByDisplayValue('typed');
+    // The text is drawn before the effects that take Command S; the caret is placed by the last of them.
+    await waitFor(() => expect(back).toHaveFocus());
+    fireEvent.keyDown(back, { key: 's', metaKey: true });
     await waitFor(() => expect(holds()).toBe(false));
   });
 

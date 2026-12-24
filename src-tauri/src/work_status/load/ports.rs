@@ -5,18 +5,17 @@
 mod tests;
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Serialize;
 
 use super::Observed;
 use super::attribute::{ToolGroup, deepest_worktree, group_for};
-use super::folders::{FILE_NAME_MAX, FolderNames, Folders};
+use super::folders::{FILE_NAME_MAX, FolderNames};
 use super::holder::{Holder, agent_of};
-use super::once_per_life::OncePerLife;
 use super::programs::shown_name;
 use crate::work_status::agent_sessions::plain_text::PlainText;
-use machine_facts::{ProcessFacts, self_and_ancestors};
+use machine_facts::{Load, ProcessFacts, Program, self_and_ancestors};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -42,9 +41,6 @@ pub(crate) enum PortHolder {
 pub(crate) struct ServerStopOffer {
     pub(crate) id: u64,
 }
-
-/// The script each Node.js or Python program that listens was started with.
-pub(super) type Scripts = OncePerLife<PlainText>;
 
 /// Processes that share a row started no further apart than this.
 const STARTED_TOGETHER_SECONDS: u64 = 60;
@@ -83,10 +79,9 @@ pub(super) struct StopQuestion<'a> {
     pub(super) ports: &'a [u16],
 }
 
-/// What was read of the servers beside the listing, and how it is named.
+/// What was read of the servers, and how it is named.
 pub(super) struct ServerFacts<'a> {
-    pub(super) folders: &'a Folders,
-    pub(super) scripts: &'a Scripts,
+    pub(super) load: &'a Load,
     pub(super) names: &'a FolderNames<'a>,
 }
 
@@ -102,28 +97,29 @@ pub(super) struct Server<'a, 'b> {
 }
 
 impl Server<'_, '_> {
-    /// The processes whose working folder its row is told from. macOS's own needs none.
-    pub(super) fn folders_of(&self) -> impl Iterator<Item = u32> + use<> {
-        let own = (!self.is_macos_own()).then_some(self.process.fact.pid);
-        own.into_iter().chain(self.unsent_agent)
+    fn folder<'l>(&self, load: &'l Load) -> Option<&'l Path> {
+        load.folder(self.process.fact.pid)
+            .filter(|_| !self.is_macos_own())
     }
 
-    /// The process and its kind, when a script's name tells more than the kind does.
-    pub(super) fn script_of(&self) -> Option<(u32, ToolGroup)> {
-        let kind = self.kind();
-        let runs_a_script = matches!(kind, ToolGroup::Node | ToolGroup::Python);
-        (runs_a_script && !self.is_macos_own() && !self.is_an_apps_own())
-            .then_some((self.process.fact.pid, kind))
+    fn script<'l>(&self, load: &'l Load) -> Option<&'l str> {
+        load.script(self.process.fact.pid)
+            .filter(|_| !self.is_macos_own() && !self.is_an_apps_own())
     }
 
-    /// An app brought it along: the app's name tells it, and its arguments are not asked for. Under
-    /// an agent it is the agent's choice of runtime.
+    /// An app brought it along: the app's name tells it. Under an agent it is the agent's choice of
+    /// runtime.
     fn is_an_apps_own(&self) -> bool {
-        self.process.holder == Holder::Outside && self.process.is_an_apps_own
+        self.is_outside_and(|program| program.is_an_apps_own)
     }
 
     fn is_macos_own(&self) -> bool {
-        self.process.holder == Holder::Outside && self.process.is_macos_own
+        self.is_outside_and(|program| program.is_the_systems_own)
+    }
+
+    fn is_outside_and(&self, says: impl Fn(&Program) -> bool) -> bool {
+        self.process.holder == Holder::Outside
+            && self.process.load.program.as_ref().is_some_and(says)
     }
 
     fn kind(&self) -> ToolGroup {
@@ -134,14 +130,12 @@ impl Server<'_, '_> {
     /// server, which a person may stop alone.
     fn shares_a_row(&self, other: &Self, facts: &ServerFacts<'_>) -> bool {
         let (own, others) = (self.process.fact, other.process.fact);
-        let is_read_alike = facts
-            .scripts
-            .get(own.pid)
-            .is_some_and(|script| facts.scripts.get(others.pid) == Some(script))
-            && facts
-                .folders
-                .get(own.pid)
-                .is_some_and(|folder| facts.folders.get(others.pid) == Some(folder));
+        let is_read_alike = self
+            .script(facts.load)
+            .is_some_and(|script| other.script(facts.load) == Some(script))
+            && self
+                .folder(facts.load)
+                .is_some_and(|folder| other.folder(facts.load) == Some(folder));
         let started_together = own
             .started_at
             .zip(others.started_at)
@@ -153,13 +147,13 @@ impl Server<'_, '_> {
             && started_together
     }
 
-    fn holder(&self, ServerFacts { folders, names, .. }: &ServerFacts<'_>) -> PortHolder {
+    fn holder(&self, ServerFacts { load, names }: &ServerFacts<'_>) -> PortHolder {
         match self.process.holder {
             Holder::Session(pid) => PortHolder::Session { pid },
             Holder::Outside if self.is_macos_own() => PortHolder::Macos,
             Holder::Outside => PortHolder::Outside,
             Holder::Unsent => {
-                let agents_folder = self.unsent_agent.and_then(|agent| folders.get(agent));
+                let agents_folder = self.unsent_agent.and_then(|agent| load.folder(agent));
                 // Without a worktree to hold it against, no folder is known to lie outside.
                 let is_outside = !names.worktrees.is_empty()
                     && agents_folder
@@ -182,14 +176,14 @@ pub(super) fn servers<'a, 'b>(
     by_pid: &HashMap<u32, &ProcessFacts>,
     acp_pids: &[u32],
 ) -> Option<Vec<Server<'a, 'b>>> {
-    if observed.iter().all(|process| process.ports.is_none()) {
+    if observed.iter().all(|process| process.load.ports.is_none()) {
         return None;
     }
     let listeners: Vec<(&Observed<'_>, BTreeSet<u16>)> = observed
         .iter()
         .filter(|process| !is_agents_own(process, by_pid, acp_pids))
         .filter_map(|process| {
-            let ports: BTreeSet<u16> = process.ports.iter().flatten().copied().collect();
+            let ports: BTreeSet<u16> = process.load.ports.iter().flatten().copied().collect();
             (!ports.is_empty()).then_some((process, ports))
         })
         .collect();
@@ -264,7 +258,7 @@ pub(super) fn port_rows(
         .filter_map(|sharers| {
             let server = *sharers.first()?;
             let process = server.process;
-            let folder = facts.folders.get(process.fact.pid).map(PathBuf::as_path);
+            let folder = server.folder(facts.load);
             let holder = server.holder(facts);
             let stop = match holder {
                 PortHolder::Session { pid } if server.is_alone_on_its_ports => {
@@ -286,18 +280,17 @@ pub(super) fn port_rows(
                 holder,
                 tool: kind,
                 name: (server.is_an_apps_own() || !super::is_told_by_its_kind(kind))
-                    .then(|| shown_name(process.name.as_deref()?))
+                    .then(|| shown_name(&process.load.program.as_ref()?.name))
                     .flatten(),
-                script: facts
-                    .scripts
-                    .get(process.fact.pid)
-                    .and_then(|script| names.shown(script.text(), FILE_NAME_MAX)),
+                script: server
+                    .script(facts.load)
+                    .and_then(|script| names.shown(script, FILE_NAME_MAX)),
                 processes: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
                 started_at: process.fact.started_at,
                 memory_bytes: sharers
                     .iter()
-                    .map(|server| server.process.usage.map(|usage| usage.memory_bytes))
+                    .map(|server| server.process.load.memory_bytes)
                     .sum(),
                 stop,
             };

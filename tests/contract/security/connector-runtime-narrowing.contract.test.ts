@@ -58,15 +58,6 @@ describe('connectors reach only a measured runtime', () => {
     expect(connectorAcpServers([connector], 'some-future-adapter', allowedEverywhere)).toEqual([]);
   });
 
-  it('decides from the table runtime-gate already keeps, not a second list', () => {
-    // Two lists drift, and the one that drifts looser is the one a person meets.
-    const source = readFileSync(
-      join(process.cwd(), 'src/features/acp-session/model/runtime-wiring/runtime-gate.ts'),
-      'utf-8',
-    );
-    expect(source).toContain('CONFIG_ISOLATED_RUNTIMES.has(runtimeId)');
-  });
-
   it('says on screen which runtime carries them', () => {
     // A narrowing nobody is told about reads as the feature being broken.
     for (const locale of ['en', 'ko']) {

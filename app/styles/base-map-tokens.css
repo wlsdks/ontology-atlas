@@ -78,7 +78,7 @@
      * summary chrome never outshines content. Hover and focus use indigo (`hoverBorder`/`hoverInk`);
      * rest does not.
      */
-    --map-cluster-chip-border-rest: #5c5c65;
+    --map-cluster-chip-border-rest: #5d5d66;
     --map-cluster-chip-ink-rest: #5f5f65;
     /* Node metal sheen: vertical gradient top tint + blend ratio.
        drawNode uses lerp(fill, tint, blend) at top stop to create machined

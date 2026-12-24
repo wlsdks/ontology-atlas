@@ -42,6 +42,8 @@ export interface FinishedMapCheck {
   totalFindings: number;
   /** More was found than is kept, so nothing is marked new. */
   tooMany: boolean;
+  /** No check had finished before this one, so nothing is marked new. */
+  isFirst: boolean;
   /** False when which findings are new cannot be told, so nothing is marked new. */
   newKnown: boolean;
   findings: KeptMapCheckFinding[];
@@ -87,7 +89,7 @@ function readFinished(value: unknown): FinishedMapCheck | null {
     if (!finding || (finding.isNew && (tooMany || !newKnown))) return null;
     kept.push(finding);
   }
-  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, leftOut, partlyListed, hasCode, totalFindings, tooMany, newKnown, findings: kept };
+  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, leftOut, partlyListed, hasCode, totalFindings, tooMany, isFirst: item.isFirst === true, newKnown, findings: kept };
 }
 
 /** An empty file is one whose first write was cut short, so no check has finished. */

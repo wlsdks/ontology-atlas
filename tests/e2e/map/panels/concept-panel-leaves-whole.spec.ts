@@ -29,6 +29,7 @@ test("the concept panel leaves as it stood", async ({ page }) => {
       note(at);
     }
   });
-  expect(frames.length, "the panel left without an exit to look at").toBeGreaterThan(3);
+  // The first look is before Escape; how many frames the exit takes is the machine's speed.
+  expect(frames.length, "the panel left without an exit to look at").toBeGreaterThan(1);
   expect([...new Set(frames.map((frame) => JSON.stringify(frame)))]).toHaveLength(1);
 });

@@ -7,25 +7,13 @@ import { GIT_DOWNLOAD_URL, gitInstallGuide , gitHostPlatformFrom} from './git-in
  * never see — it reaches none of our logs. These strings are pinned here.
  */
 describe('gitInstallGuide', () => {
-  it('gives a first-choice command for all three platforms', () => {
-    for (const platform of ['macos', 'windows', 'linux'] as const) {
-      const guide = gitInstallGuide(platform);
-      expect(guide.platform).toBe(platform);
-      expect(guide.primary.command, `${platform} primary`).toBeTruthy();
-    }
-  });
-
   it('the first choice is a path that needs no extra tool', () => {
     // Requiring brew first would add a step on macOS; Command Line Tools is Apple's
     // own path. On Windows, winget ships with the OS.
     expect(gitInstallGuide('macos').primary.command).toBe('xcode-select --install');
+    expect(gitInstallGuide('macos').alternatives.map((option) => option.command)).toContain('brew install git');
     expect(gitInstallGuide('windows').primary.command).toBe('winget install --id Git.Git -e');
-  });
-
-  it('brew appears only as an alternative on macOS (not the first choice)', () => {
-    const macos = gitInstallGuide('macos');
-    expect(macos.primary.command).not.toContain('brew');
-    expect(macos.alternatives.some((a) => a.command === 'brew install git')).toBe(true);
+    expect(gitInstallGuide('linux').primary.command).toBeTruthy();
   });
 
   it('every platform has the official download escape hatch', () => {

@@ -132,6 +132,9 @@ export function visualEvidenceFailure(outPath, exists, stats) {
  * person has open, so a window that cannot be captured leaves no picture.
  */
 export function captureWindow(target, { keepPath = null } = {}) {
+  if (!Number.isInteger(target.id) || target.id <= 0) {
+    throw new Error("No window id was given, so nothing is captured: without one the picture could show the person's whole screen.");
+  }
   const outPath = keepPath ?? path.join(
     "/tmp",
     `ontology-atlas-window-${process.pid}-${target.id}.png`,

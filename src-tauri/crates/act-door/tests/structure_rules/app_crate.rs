@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use syn::{Item, UseTree};
 
 use crate::shipped_source::Module;
+use crate::tree_names::Offender;
 use crate::words::{self, Words};
 
 const APP: &str = "ontology_atlas";
@@ -34,7 +35,20 @@ pub struct Lists {
     pub unowned_reads: BTreeSet<String>,
     /// R8: each static lock, thread start and queue without a bound of the app crate.
     pub waits: BTreeSet<String>,
+    /// The lists of `TREE`, by name.
+    pub tree: BTreeMap<String, BTreeSet<String>>,
 }
+
+/// The lists of the rules over every crate, tests included, with the rule each belongs to.
+const TREE: [(&str, &str); 7] = [
+    ("kind_names", "R-NAME-2"),
+    ("mod_files", "R-NAME-3"),
+    ("named_events", "R-NAME-8"),
+    ("lint_opt_outs", "R-LINT-2"),
+    ("tests_from_outside", "R-TEST-10"),
+    ("golden_switches", "R-TEST-11"),
+    ("silent_goldens", "R-TEST-11"),
+];
 
 impl Lists {
     pub fn read(text: &str) -> Self {
@@ -56,12 +70,17 @@ impl Lists {
             edges: list("edges"),
             unowned_reads: list("unowned_reads"),
             waits: list("waits"),
+            tree: TREE
+                .iter()
+                .map(|(name, _)| (name.to_string(), list(name)))
+                .filter(|(_, lines): &(String, BTreeSet<String>)| !lines.is_empty())
+                .collect(),
         }
     }
 
     pub fn text(&self, head: &str) -> String {
         let mut text = head.to_string();
-        for (name, lines) in [
+        let of_the_app = [
             ("commands", &self.commands),
             ("shell_commands", &self.shell_commands),
             ("kept_names", &self.kept_names),
@@ -70,7 +89,12 @@ impl Lists {
             ("edges", &self.edges),
             ("unowned_reads", &self.unowned_reads),
             ("waits", &self.waits),
-        ] {
+        ];
+        let none = BTreeSet::new();
+        let of_the_tree = TREE
+            .iter()
+            .map(|(name, _)| (*name, self.tree.get(*name).unwrap_or(&none)));
+        for (name, lines) in of_the_app.into_iter().chain(of_the_tree) {
             let _ = writeln!(text, "\n{name} = [");
             for line in lines {
                 let _ = writeln!(text, "  \"{line}\",");
@@ -95,6 +119,16 @@ impl Lists {
             edges: both(&self.edges, &other.edges),
             unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
             waits: both(&self.waits, &other.waits),
+            tree: self
+                .tree
+                .iter()
+                .map(|(name, lines)| {
+                    let still = |line: &&String| {
+                        other.tree.get(name).is_some_and(|now| now.contains(*line))
+                    };
+                    (name.clone(), lines.iter().filter(still).cloned().collect())
+                })
+                .collect(),
         }
     }
 
@@ -308,6 +342,44 @@ fn spelling_offences(was: &BTreeSet<String>, is: &BTreeSet<String>) -> Vec<Strin
         ));
     }
     offences
+}
+
+/// What a rule over every crate refuses and its list lacks, and what is listed and offends no more.
+pub fn tree_offences(committed: &Lists, offenders: &[Offender]) -> Vec<String> {
+    let lines = |name: &str| committed.tree.get(name).into_iter().flatten();
+    let is_new = |one: &&Offender| !lines(one.list).any(|line| *line == one.line);
+    let mut offences: Vec<String> = offenders
+        .iter()
+        .filter(is_new)
+        .map(|one| one.said.clone())
+        .collect();
+    for (name, rule) in TREE {
+        let still = |line: &&String| {
+            let mut same = offenders.iter().filter(|one| one.list == name);
+            same.any(|one| one.line == **line)
+        };
+        let gone: Vec<&str> = lines(name)
+            .filter(|line| !still(line))
+            .map(String::as_str)
+            .collect();
+        if !gone.is_empty() {
+            offences.push(format!(
+                "[{rule}] on `{name}` and no longer an offender: {}: run {LOWER}",
+                gone.join(", ")
+            ));
+        }
+    }
+    offences
+}
+
+/// `offenders` as the lists that would hold them.
+pub fn listed(offenders: &[Offender]) -> BTreeMap<String, BTreeSet<String>> {
+    let mut lists: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for one in offenders {
+        let list = lists.entry(one.list.to_string()).or_default();
+        list.insert(one.line.clone());
+    }
+    lists
 }
 
 /// Each line of `now` the committed lists lack, and each committed line that is gone.

@@ -1,6 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "./copy-text";
 
+/** Stands in for the browser's own copy, which takes what is selected: records that text. */
+function recordCopies(): [string, string][] {
+  const copied: [string, string][] = [];
+  Object.defineProperty(document, "execCommand", {
+    value: (command: string) => {
+      const field = document.querySelector("textarea")!;
+      copied.push([command, field.value.slice(field.selectionStart, field.selectionEnd)]);
+      return true;
+    },
+    configurable: true,
+  });
+  return copied;
+}
+
 describe("copyText", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -23,14 +37,11 @@ describe("copyText", () => {
       configurable: true,
     });
 
-    const execCommand = vi.fn().mockReturnValue(true);
-    Object.defineProperty(document, "execCommand", {
-      value: execCommand,
-      configurable: true,
-    });
+    const copied = recordCopies();
 
     await expect(copyText("fallback")).resolves.toBe(true);
-    expect(execCommand).toHaveBeenCalledWith("copy");
+    expect(copied).toEqual([["copy", "fallback"]]);
+    expect(document.querySelector("textarea")).toBeNull();
   });
 
   it("falls back to execCommand when the clipboard API rejects", async () => {
@@ -40,14 +51,10 @@ describe("copyText", () => {
       configurable: true,
     });
 
-    const execCommand = vi.fn().mockReturnValue(true);
-    Object.defineProperty(document, "execCommand", {
-      value: execCommand,
-      configurable: true,
-    });
+    const copied = recordCopies();
 
     await expect(copyText("fallback after reject")).resolves.toBe(true);
     expect(writeText).toHaveBeenCalledWith("fallback after reject");
-    expect(execCommand).toHaveBeenCalledWith("copy");
+    expect(copied).toEqual([["copy", "fallback after reject"]]);
   });
 });

@@ -197,17 +197,17 @@ describe("buildOntologyMapGraph — regression: OntologyMap must not be mounted 
         to: "b",
         type: "contains",
         evidenceIds: ["ev1"],
-        lastApprovedBy: "stark",
       }),
+      edge({ id: "e2", from: "a", to: "b", type: "related_to", evidenceIds: ["ev1", "ev2"] }),
+      edge({ id: "e3", from: "a", to: "b", type: "contains" }),
     ];
 
     const graph = buildOntologyMapGraph(nodes, edges);
 
-    expect(graph.edges[0]?.relationQuality).toBe("strong");
-    expect(graph.edges[0]?.evidenceCount).toBe(1);
-  });
-
-  it("returns empty arrays for empty input (no ontology insight yet)", () => {
-    expect(buildOntologyMapGraph([], [])).toEqual({ nodes: [], edges: [] });
+    expect(graph.edges.map(({ relationQuality, evidenceCount }) => [relationQuality, evidenceCount])).toEqual([
+      ["strong", 1],
+      ["weak", 2],
+      [null, 0],
+    ]);
   });
 });

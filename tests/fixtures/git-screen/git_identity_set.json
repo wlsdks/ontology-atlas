@@ -1,0 +1,62 @@
+[
+  {
+    "answer": {
+      "file": "GIT_AUTHOR_EMAIL",
+      "state": "elsewhere",
+      "why": "variable"
+    },
+    "args": {
+      "email": "kim@work.example",
+      "name": "Kim at work"
+    }
+  },
+  {
+    "answer": {
+      "identity": {
+        "draw": true,
+        "email": "kim@work.example",
+        "mayBeUnsigned": false,
+        "name": "Kim at work",
+        "setTwice": false,
+        "settingsElsewhere": null,
+        "source": "repository",
+        "sourceName": "/planted/work/.git/config"
+      },
+      "state": "set",
+      "undo": 1
+    },
+    "args": {
+      "email": "kim@work.example",
+      "name": "Kim at work"
+    }
+  },
+  {
+    "answer": {
+      "file": "/planted/work/.git/config.worktree",
+      "state": "elsewhere",
+      "why": "overruled"
+    },
+    "args": {
+      "email": "kim@work.example",
+      "name": "Kim at work"
+    }
+  },
+  {
+    "answer": {
+      "file": "/planted/kept/config",
+      "state": "elsewhere",
+      "why": "outside"
+    },
+    "args": {
+      "email": "kim@work.example",
+      "name": "Kim at work"
+    }
+  },
+  {
+    "answer": null,
+    "args": {
+      "email": "kim@work.example",
+      "name": "Kim at work"
+    }
+  }
+]

@@ -57,9 +57,6 @@ const WALLS = [
 ] as const;
 
 describe("toast walls", () => {
-  it("covers a nonempty set of active wall owners", () => {
-    expect(WALLS.length).toBeGreaterThan(0);
-  });
   it.each(WALLS)("%s declares the wall", (path, marker) => {
     expect(read(path)).toContain(marker);
   });

@@ -73,9 +73,6 @@ export function appLocaleOf(value: string): AppLocale {
   return isAppLocale(value) ? value : routing.defaultLocale;
 }
 
-export function htmlLangOf(
-  locale: string,
-  meta: Readonly<Record<string, LocaleMeta>> = LOCALE_META,
-): string {
-  return meta[locale]?.htmlLang ?? locale;
+export function htmlLangOf(locale: string): string {
+  return (LOCALE_META as Readonly<Record<string, LocaleMeta>>)[locale]?.htmlLang ?? locale;
 }

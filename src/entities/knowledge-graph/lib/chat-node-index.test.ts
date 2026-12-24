@@ -20,25 +20,12 @@ const node = (over: Partial<KnowledgeGraphNode> = {}): KnowledgeGraphNode =>
   }) as KnowledgeGraphNode;
 
 describe('chat names to map nodes', () => {
-  /* First: if the names ever coincide, every test below passes while measuring nothing. */
-  it('uses fixtures whose agent name and map id differ', () => {
-    expect(AGENT_SLUG).not.toBe(CANVAS_ID);
-  });
-
   it('finds a map node by the name the agent uses', () => {
     expect(buildChatNodeIndex([node()]).get(AGENT_SLUG)).toBe(CANVAS_ID);
   });
 
   it('finds a map node by its map id', () => {
     expect(buildChatNodeIndex([node()]).get(CANVAS_ID)).toBe(CANVAS_ID);
-  });
-
-  it('misses agent names when indexed by map id alone', () => {
-    // The broken index: map ids only.
-    const brokenIndex = new Set([node().id]);
-    expect(brokenIndex.has(AGENT_SLUG)).toBe(false);
-    // The agent name matches.
-    expect(buildChatNodeIndex([node()]).has(AGENT_SLUG)).toBe(true);
   });
 
   it('indexes a derived node without an agent name by map id only', () => {

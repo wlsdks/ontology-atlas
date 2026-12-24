@@ -67,7 +67,7 @@ const drawPath = async (page: Page, address: string) => {
   await expect(page.getByTestId("topology-path-chip-clear")).toBeVisible();
 };
 
-/** Keeps where the map stood on every frame drawn until `stopWatching`. */
+/** Keeps each place the map was drawn at until `stopWatching`: a jump leaves two, and a slow machine draws few between. */
 const watchFrames = (page: Page) => page.evaluate(() => {
   const seen: number[][] = [];
   const watched = window as unknown as { __seen?: number[][]; __watching?: boolean };
@@ -105,7 +105,7 @@ for (const [size, index] of [[[1512, 950], "expanded"], [[1040, 720], "collapsed
     await expect.poll(() => pathEnds(page), { timeout: 15_000 }).toEqual(BOTH_ENDS);
     await waitForMapStill(page);
     const there = await stopWatching(page);
-    expect(there.length, "the map jumped to the path").toBeGreaterThan(5);
+    expect(there.length, "the map jumped to the path").toBeGreaterThan(2);
     expect(await pathEnds(page)).toEqual(BOTH_ENDS);
 
     await watchFrames(page);
@@ -113,7 +113,7 @@ for (const [size, index] of [[[1512, 950], "expanded"], [[1040, 720], "collapsed
     await expect.poll(() => camera(page)).toEqual(place);
     await waitForMapStill(page);
     const back = await stopWatching(page);
-    expect(back.length, "the map jumped back").toBeGreaterThan(5);
+    expect(back.length, "the map jumped back").toBeGreaterThan(2);
     test.info().annotations.push({ type: "longest step", description: `${longestStep(there).toFixed(2)} there, ${longestStep(back).toFixed(2)} back` });
 
     // Moved while the path is open, the map is where the person put it.

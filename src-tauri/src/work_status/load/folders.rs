@@ -1,4 +1,4 @@
-//! The working folder of a program that listens, and the one or two names the page is told of it.
+//! The one or two names the page is told of the working folder of a program that listens.
 
 #[cfg(test)]
 mod tests;
@@ -6,7 +6,6 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use super::attribute::deepest_worktree;
-use super::once_per_life::OncePerLife;
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::command_line::would_mask;
 
@@ -18,9 +17,6 @@ const TEMPORARY: [&str; 4] = ["/tmp", "/private/tmp", "/var/tmp", "/private/var/
 /// macOS's temporary folders of one account: `<two letters>/<id>/T`.
 const TEMPORARY_BY_ACCOUNT: [&str; 2] = ["/var/folders", "/private/var/folders"];
 const TEMPORARY_BY_ACCOUNT_DEPTH: usize = 3;
-
-/// The working folder of each process it was asked for; `None` when macOS refused it.
-pub(super) type Folders = OncePerLife<PathBuf>;
 
 /// How folders are named to the page: by at most two names and never by a path, the home folder's
 /// name or a name the shared mask would change.

@@ -14,6 +14,7 @@ import {
   type VectorStatus,
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
+import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
@@ -95,6 +96,10 @@ export interface LibraryBridgeOptions {
   permissionText?: string;
   permissionKind?: 'wiki' | 'ontology-patch';
   filePermission?: boolean;
+  /** What Rust says of the file a request names; `ask` when absent, which keeps every write on its card. */
+  pathVerdict?: AcpPermissionVerdict;
+  /** Whether the folder's disk opens `Wiki/` as `wiki/`; absent, the page check cannot tell. */
+  foldsCase?: boolean;
   /** Detected agents; none for a machine without one. */
   runtimes?: readonly LibraryRuntimeId[] | 'none';
   modes?: ReadonlyArray<{ id: string; name: string }>;
@@ -217,9 +222,9 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       : { file_path: targetPath, content: options.permissionText ?? ARCHITECTURE_PAGE };
     const title = patch ? 'mcp__atlas-vault__patch_concept' : options.filePermission ? `Write ${targetPath}` : 'mcp__atlas-vault__write_wiki_file';
     const tool = patch ? 'patch_concept' : 'write_wiki_file';
-    update({ sessionUpdate: 'tool_call', toolCallId: 'write-architecture', title, kind: 'edit', status: 'pending', _meta: { is_mcp_tool_call: !options.filePermission }, rawInput: options.filePermission ? rawInput : { server: 'atlas-vault', tool, arguments: rawInput } });
+    update({ sessionUpdate: 'tool_call', toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', status: 'pending', _meta: { is_mcp_tool_call: !options.filePermission }, rawInput: options.filePermission ? rawInput : { server: 'atlas-vault', tool, arguments: rawInput } });
     permissionId = 902;
-    acp({ jsonrpc: '2.0', id: permissionId, method: 'session/request_permission', params: { sessionId, _meta: { is_mcp_tool_approval: !options.filePermission }, options: [{ kind: 'reject_once', optionId: 'reject', name: 'Reject' }, { kind: 'allow_once', optionId: 'allow', name: 'Allow once' }], toolCall: { toolCallId: 'write-architecture', title, kind: 'edit', rawInput } } });
+    acp({ jsonrpc: '2.0', id: permissionId, method: 'session/request_permission', params: { sessionId, _meta: { is_mcp_tool_approval: !options.filePermission }, options: [{ kind: 'reject_once', optionId: 'reject', name: 'Reject' }, { kind: 'allow_once', optionId: 'allow', name: 'Allow once' }], toolCall: { toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', rawInput } } });
   };
   const emitWrite = () => {
     if (phase !== 'approved' || scenario !== 'successful-write') return;
@@ -335,6 +340,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       request: args.request,
       files: Object.fromEntries(paths.filter((path) => path.endsWith('.md') && !isSource(path)).map((path) => [path, text(path)])),
       sources: paths.filter(isSource),
+      foldsCase: options.foldsCase,
     });
     if ('ok' in answered) return answered.ok;
     throw answered.error;
@@ -384,7 +390,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         } catch { /* a line the agent cannot parse is dropped, as the adapter does */ }
         return null;
       }
-      case 'acp_permission_verdict': return 'ask';
+      case 'acp_permission_verdict': return options.pathVerdict ?? 'ask';
       case 'acp_stop': case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;
@@ -461,12 +467,12 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'read_vault_text_tail': {
-        const body = text(relative(args.relativePath));
-        if (body === undefined) throw new Error('No such file or directory (os error 2)');
-        const lines = body.split(/\r?\n/);
-        if (lines.at(-1) === '') lines.pop();
-        return lines.slice(Math.max(0, lines.length - Number(args.maxLines))).join('\n');
+      case 'vault_activity_log': {
+        const content = text('.ontology-atlas/activity.jsonl');
+        if (content === undefined) return { kind: 'absent' };
+        const answered = await askServeProgram({ command, content });
+        if ('ok' in answered) return answered.ok;
+        throw answered.error;
       }
       case 'read_vault_binary_file': {
         const path = relative(args.relativePath);

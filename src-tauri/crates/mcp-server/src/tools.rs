@@ -62,7 +62,7 @@ pub use writes::{connect_consent_root, missing_guard, share_counts_now};
 
 /// A write tool's handler. It receives the proof that the checkpoint passed, and answers with what
 /// the audit lines record, so it cannot finish without saying.
-pub type WriteHandler = fn(&Permit<'_>, &Arguments) -> Result<WriteDone, ToolError>;
+pub type PerformWrite = fn(&Permit<'_>, &Arguments) -> Result<WriteDone, ToolError>;
 
 /// The result of read tool `name`, or `None` when this build does not handle it.
 pub fn call(
@@ -103,7 +103,7 @@ pub fn call(
 }
 
 /// The handler of `tool`, or `None` while this build does not port it.
-pub fn write_handler(tool: WriteTool) -> Option<WriteHandler> {
+pub fn write_handler(tool: WriteTool) -> Option<PerformWrite> {
     match tool {
         WriteTool::PatchConcept => Some(writes::patch_concept),
         WriteTool::AddConcepts => Some(writes::add_concepts),

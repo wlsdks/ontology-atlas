@@ -93,10 +93,14 @@ export function CommitDetail({
   const [held, setHeld] = useState(follow !== null && followEntry === null);
   // A plain press on this same step in the list ends the follow; the hold ends with it.
   const holding = held && follow !== null;
+  /** Walked to from the facts here; one remembered from another step counts only where this one changed it. */
+  const [walkedTo, setWalkedTo] = useState<string | null>(null);
+  const remembered = concepts.some((concept) => concept.id === focusedConceptId) ? focusedConceptId : null;
   // Holding, nothing is pressed.
-  const focused = holding ? null : (focusedConceptId ?? concepts[0]?.id ?? null);
+  const focused = holding ? null : (walkedTo ?? remembered ?? concepts[0]?.id ?? null);
   const pickConcept = (id: string) => {
     setHeld(false);
+    setWalkedTo(id);
     setFocusedConceptId(id);
   };
 

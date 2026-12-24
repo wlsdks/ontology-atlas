@@ -138,7 +138,7 @@ test('fails closed on idle scans', () => {
   assert.match(evaluateSourceCommentLanguageGate(audit, {}).join('\n'), /zero files or zero comments/);
 });
 
-test('ratchets every source-comment scope in both directions', () => {
+test('refuses a rise in a source-comment scope and accepts a fall', () => {
   const audit = auditSourceCommentEntries([
     { path: 'src/current.ts', content: '// 현재 주석\n' },
     { path: 'tests/example.test.ts', content: '// 테스트 주석\n' },
@@ -256,7 +256,7 @@ test('the printed-string gate fails closed on an idle scan', () => {
   );
 });
 
-test('the printed-string gate ratchets in both directions', () => {
+test('the printed-string gate refuses a rise and accepts a fall', () => {
   const audit = auditSourceStringEntries([
     { path: 'scripts/example.mjs', content: 'throw new Error("실패했다");\n' },
     { path: 'mcp/scripts/example.mjs', content: 'const ok = "English";\n' },

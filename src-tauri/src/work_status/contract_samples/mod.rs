@@ -18,8 +18,7 @@ use super::field::{
 use super::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
 use super::load::ports::{PortHolder, PortRow, ServerStopOffer};
 use super::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
-use super::load::source::Pressure;
-use super::load::{LoadRead, LoadStatus, MacLoad};
+use super::load::{LoadRead, LoadStatus, MacLoad, Pressure};
 use super::step_trail::{HandKey, StepFile, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
 use super::tracked_files::Act;
 
@@ -426,6 +425,7 @@ fn a_stop_answers_as_its_sample() {
         (ServerStop::Again, "again"),
         (ServerStop::Changed, "changed"),
         (ServerStop::EndedUnchecked, "endedUnchecked"),
+        (ServerStop::SentUnchecked, "sentUnchecked"),
     ] {
         assert_answers(&format!(r#"{{"status":"{status}"}}"#), &answer);
     }

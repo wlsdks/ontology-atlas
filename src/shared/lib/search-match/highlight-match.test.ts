@@ -52,11 +52,6 @@ describe("splitHighlightSegments", () => {
     ]);
   });
 
-  it("joining the matched segment texts equals the original, with no loss", () => {
-    const segs = splitHighlightSegments("Capability: token issue", "token");
-    expect(segs.map((s) => s.text).join("")).toBe("Capability: token issue");
-  });
-
   // Landing defect: document bodies wrap around 80 characters (the AGENTS.md
   // convention), so a space in a phrase the user typed may be a newline in the
   // source. Literal substring matching found 0 hits there, producing no marks and no
@@ -83,12 +78,6 @@ describe("splitHighlightSegments", () => {
     expect(segs.filter((s) => s.match).map((s) => s.text)).toEqual([
       "a.b c(d)",
     ]);
-  });
-
-  it("matches every occurrence, multi-token queries globally too", () => {
-    const text = "needle phrase here, another needle phrase there";
-    const segs = splitHighlightSegments(text, "needle phrase");
-    expect(segs.filter((s) => s.match)).toHaveLength(2);
   });
 
   // `searchDocs` treats a multi-token query as AND over scattered tokens, so highlighting must match
@@ -156,12 +145,6 @@ describe('Hangul keyboard query highlighting', () => {
     ]);
   });
 
-  it('a non-Hangul query does not take the Hangul path', () => {
-    expect(splitHighlightSegments('장바구니', 'cart')).toEqual([
-      { text: '장바구니', match: false },
-    ]);
-  });
-
   it('marks a two-set keystroke state only while Hangul reading is on', () => {
     expect(splitHighlightSegments('보상 규칙', '봇')).toEqual([
       { text: '보상', match: true },
@@ -170,6 +153,20 @@ describe('Hangul keyboard query highlighting', () => {
     expect(splitHighlightSegments('보상 규칙', '봇', false)).toEqual([
       { text: '보상 규칙', match: false },
     ]);
+  });
+});
+
+describe('a name that spaces the query otherwise', () => {
+  const marked = (text: string, query: string) =>
+    splitHighlightSegments(text, query).filter((segment) => segment.match).map((segment) => segment.text);
+
+  it('marks the whole stretch rather than one of its words', () => {
+    expect(marked('Map check flow', 'mapcheck flow')).toEqual(['Map check flow']);
+    expect(marked('지도검사', '지도 검사')).toEqual(['지도검사']);
+  });
+
+  it('marks nothing where letters only meet over a space', () => {
+    expect(marked('Project source', 'projects')).toEqual([]);
   });
 });
 

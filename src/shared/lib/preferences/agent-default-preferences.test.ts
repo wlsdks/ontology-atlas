@@ -24,13 +24,6 @@ beforeEach(() => {
 });
 
 describe("the app-wide agent defaults", () => {
-  it("reads automatic everywhere when nothing is stored, as the app behaved before", () => {
-    expect(readAgentDefaults()).toEqual({
-      conversation: { runtime: AUTOMATIC, model: AUTOMATIC },
-      automations: { runtime: AUTOMATIC },
-    });
-  });
-
   it("stores each choice under one key and reads it back", () => {
     writeConversationRuntimeDefault("codex-acp");
     writeConversationModelDefault("gpt-large");

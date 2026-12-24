@@ -15,50 +15,35 @@ export function readProbeSources(cwd: string): string {
   return [rust, ...scripts].join("\n");
 }
 
-export function collectProbeSelectors(rustSource: string): string[] {
-  const found = new Set<string>();
-  // Both `[data-testid="foo"]` and `[data-testid='foo']`.
-  const pattern = /\[data-testid=["']([^"']+)["']\]/g;
-  for (const match of rustSource.matchAll(pattern)) {
-    found.add(match[1]);
-  }
-  return [...found].sort();
+/** Every testid the probes look for: in a `[data-testid="foo"]` query, or given to their `find("foo")` and `all("foo")`. */
+export function collectProbeSelectors(source: string): string[] {
+  const queried = source.matchAll(/\[data-testid=["']([^"']+)["']\]/g);
+  const called = source.matchAll(/\b(?:find|all)\("([\w-]+)"/g);
+  // `'[data-testid="' + testId + '"]'` inside those helpers is a query without a name of its own.
+  return [...new Set([...queried, ...called].map((match) => match[1]).filter((id) => /^[\w-]+$/.test(id)))].sort();
 }
 
 /**
- * Returns the given testids that have **no definition** in `src/` or `app/`.
- *
- * No external binary is used. A draft used `execFileSync("rg", …)`, that call failed
- * silently, and **every selector was reported dead** — exactly the class of defect
- * this test exists to catch (an external dependency dying quietly and a catch
- * swallowing it). So the files are read directly.
- *
- * JSON under `data/` (the docs vault manifest) is excluded: it holds the body text of
- * old planning documents, where deleted selector names survive as prose, and counting
- * those as alive would neutralise this gate.
+ * Testids the app puts together, each with the text that does it. Named one by one, because a pattern
+ * such as `app-settings-${id}` would also excuse a control that is gone.
  */
-/**
- * Some primitives append a suffix to a parent's testid, so the selector is alive in the DOM but absent
- * from source; the suffix is stripped and the stem must exist. Name the assembling file per suffix.
- */
-const COMPOSED_SUFFIXES = [
-  // src/shared/ui/fields/select.tsx — appends `-listbox` to the open list.
-  "-listbox",
-] as const;
+const COMPOSED: Readonly<Record<string, string>> = {
+  "agents-tab-models": "`agents-tab-${key}`",
+  "ai-change-local-custom": "`ai-change-local-${runner.id}`",
+  "ai-local-model-listbox": "`${dataTestid}-listbox`",
+  "ai-register-local-custom": "`ai-register-local-${runner.id}`",
+  "app-settings-nav-about": "`app-settings-nav-${item}`",
+};
 
+/**
+ * The given testids that nothing in `src/` or `app/` defines. A name counts only as a whole quoted
+ * value: inside a longer one it would keep a dead selector alive. Tests and the docs vault's `data/`
+ * are left out, because both still name controls that are gone.
+ */
 export function findDeadSelectors(selectors: readonly string[], cwd: string): string[] {
-  const haystack = readSourceText(cwd);
-  const alive = (id: string): boolean => {
-    if (haystack.includes(id)) return true;
-    for (const suffix of COMPOSED_SUFFIXES) {
-      if (!id.endsWith(suffix)) continue;
-      const base = id.slice(0, -suffix.length);
-      // Alive only if the stem exists — a suffix alone does not exempt it.
-      if (base && haystack.includes(base)) return true;
-    }
-    return false;
-  };
-  return selectors.filter((id) => !alive(id));
+  const source = readSourceText(cwd);
+  const defined = (id: string) => [`"${id}"`, `'${id}'`, `\`${id}\``].some((value) => source.includes(value));
+  return selectors.filter((id) => !(id in COMPOSED ? source.includes(COMPOSED[id]) : defined(id)));
 }
 
 const SOURCE_ROOTS = ["src", "app"] as const;
@@ -87,7 +72,7 @@ function walk(dir: string, out: string[]): void {
       walk(join(dir, entry.name), out);
       continue;
     }
-    if (!SOURCE_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) continue;
+    if (!SOURCE_EXTENSIONS.some((ext) => entry.name.endsWith(ext)) || entry.name.includes(".test.")) continue;
     out.push(readFileSync(join(dir, entry.name), "utf8"));
   }
 }

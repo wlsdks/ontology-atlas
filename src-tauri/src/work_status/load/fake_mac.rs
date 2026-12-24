@@ -1,22 +1,25 @@
-//! A machine described by hand, counting each read made of it.
+//! A machine described by hand. It becomes one reading of load or a scripted computer, whose reads it
+//! counts.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
-use super::attribute::ToolGroup;
-use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
-use crate::work_status::agent_sessions::plain_text::PlainText;
+use super::offers::Offers;
+use super::script_name::script_name;
+use super::{Asked, LoadRead, joined};
+use atlas_contract::Why;
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::Unlisted;
-use machine_facts::{AgentTool, Birth, Listing, ProcessFacts};
+use machine_calls::processes::{ProcessRecord, Unlisted};
+use machine_calls::resources::{ComputerUse, CpuTicks, Memory, Pressure, Unmeasured, Usage};
+use machine_calls::scripted::{Reads, Scripted, ScriptedProcesses, ScriptedUse};
+use machine_facts::{AgentTool, Birth, Listing, Load, ProcessFacts, ProcessTable};
 
 pub(crate) const MIB: u64 = 1024 * 1024;
 pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
 pub(crate) const PERSON_UID: u32 = 501;
-pub(crate) const ATLAS_PID: u32 = 5;
+pub(crate) const ATLAS_PID: u32 = ScriptedProcesses::ATLAS;
 pub(crate) const HOME: &str = "/Users/me";
-
-pub(crate) type BeforeListing = Box<dyn FnMut(&mut FakeMac, usize)>;
 
 #[derive(Default)]
 pub(crate) struct FakeMac {
@@ -26,6 +29,7 @@ pub(crate) struct FakeMac {
     pub(crate) folders: HashMap<u32, PathBuf>,
     pub(crate) ports: HashMap<u32, Vec<u16>>,
     pub(crate) executables: HashMap<u32, PathBuf>,
+    /// The first word each Node.js or Python program was started with.
     pub(crate) scripts: HashMap<u32, String>,
     pub(crate) gpu: Option<u8>,
     pub(crate) refuse_listing: bool,
@@ -33,17 +37,14 @@ pub(crate) struct FakeMac {
     pub(crate) refuse_ports: bool,
     pub(crate) cpu_ticks: Option<CpuTicks>,
     pub(crate) load_average: Option<f64>,
-    /// Told each listing's number, from 1, before it is made.
-    pub(crate) before_listing: Option<BeforeListing>,
-    pub(crate) listings: usize,
-    pub(crate) usage_reads: usize,
-    pub(crate) folder_reads: usize,
-    pub(crate) port_reads: usize,
-    pub(crate) executable_reads: usize,
-    /// The process of each read, in order.
+    /// The process of each read of a program's arguments, in order.
     pub(crate) script_reads: Vec<u32>,
-    pub(crate) mac_reads: usize,
-    pub(crate) load_average_reads: usize,
+}
+
+/// A reading and when it was made.
+pub(crate) struct Sample {
+    pub(crate) load: Load,
+    at: Instant,
 }
 
 /// Process `pid`, started at `moment` in the kernel's own unit.
@@ -51,70 +52,111 @@ pub(crate) const fn started_at(pid: u32, moment: u64) -> ProcessKey {
     ProcessKey::fixture_started(pid, moment)
 }
 
-impl LoadSource for FakeMac {
-    fn processes(&mut self) -> Result<Listing, Unlisted> {
-        self.listings += 1;
-        if let Some(mut change) = self.before_listing.take() {
-            change(self, self.listings);
-            self.before_listing = Some(change);
-        }
-        if self.refuse_listing {
-            return Err(Unlisted::Refused);
-        }
-        Ok(Listing {
-            processes: self.processes.clone(),
-            births: self.births.clone(),
-        })
-    }
-    fn usage(&mut self, pid: u32) -> Option<Usage> {
-        self.usage_reads += 1;
-        self.usage.get(&pid).copied()
-    }
-    fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
-        self.folder_reads += 1;
-        self.folders.get(&pid).cloned()
-    }
-    fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
-        self.port_reads += 1;
-        (!self.refuse_ports).then(|| self.ports.get(&pid).cloned().unwrap_or_default())
-    }
-    fn executable(&mut self, pid: u32) -> Option<PathBuf> {
-        self.executable_reads += 1;
-        self.executables.get(&pid).cloned()
-    }
-    fn script_name(&mut self, pid: u32, _: ToolGroup) -> Option<PlainText> {
-        self.script_reads.push(pid);
-        PlainText::line(self.scripts.get(&pid)?, 255)
-    }
-    fn home_folder(&self) -> Option<PathBuf> {
-        Some(PathBuf::from(HOME))
-    }
-    fn atlas_pid(&self) -> u32 {
-        ATLAS_PID
-    }
-    fn memory(&mut self) -> Option<MacMemory> {
-        self.mac_reads += 1;
-        (!self.refuse_memory).then_some(MacMemory {
-            used_bytes: 30 * 1024 * MIB,
-            total_bytes: 64 * 1024 * MIB,
-            pressure: Some(Pressure::Warning),
-        })
-    }
-    fn cpu(&mut self) -> Option<CpuTicks> {
-        self.mac_reads += 1;
-        self.cpu_ticks
-    }
-    fn gpu_percent(&mut self) -> Option<u8> {
-        self.mac_reads += 1;
-        self.gpu
-    }
-    fn load_average(&mut self) -> Option<f64> {
-        self.load_average_reads += 1;
-        self.load_average
-    }
+/// One reading of `mac`, with rates since `previous`, joined with what the page `asked`.
+pub(crate) fn sample(
+    mac: &mut FakeMac,
+    asked: Asked<'_>,
+    previous: Option<&Sample>,
+    offers: &mut Offers,
+    now: Instant,
+) -> Result<(LoadRead, Sample), Why> {
+    let table = mac.table()?;
+    let earlier = previous.map(|earlier| (&earlier.load, now.duration_since(earlier.at)));
+    let (load, reads) = mac.load(table, earlier)?;
+    mac.script_reads.extend(reads.arguments);
+    let read = joined(&load, asked, offers, now);
+    Ok((read, Sample { load, at: now }))
 }
 
 impl FakeMac {
+    pub(crate) fn table(&self) -> Result<ProcessTable, Why> {
+        if self.refuse_listing {
+            return Err(Why::Refused);
+        }
+        let processes = self.processes.iter().map(|fact| ProcessFacts {
+            folder: self.folders.get(&fact.pid).cloned(),
+            ..fact.clone()
+        });
+        Ok(ProcessTable {
+            listing: Listing {
+                processes: processes.collect(),
+                births: self.births.clone(),
+            },
+            logins: HashMap::new(),
+        })
+    }
+
+    pub(crate) fn load(
+        &self,
+        table: ProcessTable,
+        earlier: Option<(&Load, Duration)>,
+    ) -> Result<(Load, Reads), Why> {
+        let computer = self.computer();
+        let load = Load::read_once(table, &computer, script_name, earlier)?;
+        Ok((load, computer.reads()))
+    }
+
+    pub(crate) fn computer(&self) -> ScriptedProcesses {
+        let computer = ScriptedProcesses::running(PERSON_UID, vec![]);
+        self.tell(&computer);
+        computer
+    }
+
+    /// Makes `computer` as this one is now. Its agents are the programs their tool says, wherever
+    /// a system looks for that.
+    pub(crate) fn tell(&self, computer: &ScriptedProcesses) {
+        let rows = self.processes.iter().map(|fact| {
+            let (name, executable) = match fact.tool {
+                Some(AgentTool::Codex) => ("codex", Some("/opt/codex".into())),
+                Some(AgentTool::ClaudeCode) => ("claude", Some("/opt/claude".into())),
+                None => (fact.name.as_str(), self.executables.get(&fact.pid).cloned()),
+            };
+            let birth = self.births.get(&fact.pid).expect("a birth");
+            Scripted {
+                record: ProcessRecord {
+                    key: birth.key,
+                    parent: fact.parent,
+                    uid: birth.uid,
+                    name: name.into(),
+                },
+                executable,
+                working_folder: self.folders.get(&fact.pid).cloned(),
+            }
+        });
+        let rows = rows.collect();
+        computer.becomes(if self.refuse_listing {
+            Err(Unlisted::Refused)
+        } else {
+            Ok(rows)
+        });
+        for fact in &self.processes {
+            let ports = self.ports.get(&fact.pid).cloned().unwrap_or_default();
+            let script = self.scripts.get(&fact.pid);
+            let words = script.map(|script| vec![fact.name.clone(), script.clone()]);
+            let what = ScriptedUse {
+                usage: self.usage.get(&fact.pid).copied(),
+                ports: (!self.refuse_ports).then_some(ports),
+                arguments: words.unwrap_or_default(),
+            };
+            computer.uses(fact.pid, what);
+        }
+        let as_a_whole = self.cpu_ticks.filter(|_| !self.refuse_memory);
+        computer.uses_as_a_whole(
+            as_a_whole
+                .ok_or(Unmeasured::Refused)
+                .map(|cpu| ComputerUse {
+                    memory: Memory {
+                        used_bytes: 30 * 1024 * MIB,
+                        total_bytes: 64 * 1024 * MIB,
+                        pressure: Some(Pressure::Warning),
+                    },
+                    cpu,
+                    gpu_percent: self.gpu,
+                    load_average: self.load_average,
+                }),
+        );
+    }
+
     pub(crate) fn with_cpu() -> Self {
         Self {
             cpu_ticks: Some(CpuTicks {
@@ -156,7 +198,7 @@ impl FakeMac {
         );
         self.folders.insert(pid, PathBuf::from(folder));
         self.executables
-            .insert(pid, PathBuf::from("/usr/bin").join(name));
+            .insert(pid, PathBuf::from(format!("/usr/bin/{name}")));
         self.usage.insert(
             pid,
             Usage {

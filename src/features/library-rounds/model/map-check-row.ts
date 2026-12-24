@@ -27,7 +27,7 @@ export interface MapCheckFigures {
 
 /** What one check's run says, for its schedule's row and its line in Run history. */
 export type MapCheckOutcomeFacts =
-  | ({ kind: 'somethingNew' | 'nothingNew' | 'nothingFound' } & MapCheckFigures & { notes: MapCheckNotes })
+  | ({ kind: 'firstFound' | 'somethingNew' | 'nothingNew' | 'nothingFound' } & MapCheckFigures & { notes: MapCheckNotes })
   | { kind: 'nothingCompared' | 'noGit' | 'stopped' | 'overTime' | 'failedFolder' }
   | { kind: 'failedRecord'; file: string }
   | { kind: 'failedGit'; detail: string };
@@ -40,9 +40,9 @@ export function selectMapCheckOutcome(run: MapCheckRun): MapCheckOutcomeFacts {
 }
 
 function outcomeOfCounts(counts: MapCheckCounts, otherBranch: string | null): MapCheckOutcomeFacts {
-  const { compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown, notDated, partlyListed, hasCode, tooMany } = counts;
+  const { compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown, notDated, partlyListed, hasCode, tooMany, isFirst } = counts;
   return {
-    kind: totalFindings === 0 ? 'nothingFound' : newFindings > 0 ? 'somethingNew' : 'nothingNew',
+    kind: totalFindings === 0 ? 'nothingFound' : isFirst ? 'firstFound' : newFindings > 0 ? 'somethingNew' : 'nothingNew',
     compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown,
     notes: { notDated, partlyListed, noCode: !hasCode, tooMany, otherBranch },
   };
