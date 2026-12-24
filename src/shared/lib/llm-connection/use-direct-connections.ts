@@ -15,6 +15,9 @@ export interface DirectConnections {
   localEndpoint: LocalEndpointSettings | null;
 }
 
+/** The last answer, so a screen opened again names its connection in its first render, not a moment later as another one. */
+let lastRead: DirectConnections = { providers: null, localEndpoint: null };
+
 /**
  * Which direct connections this computer has: a typed address with a chosen model first (reached
  * only by someone who verified it and chose a model, so it leads), then each vendor with a stored
@@ -22,7 +25,7 @@ export interface DirectConnections {
  * the settings sheet saves a key or an address.
  */
 export function useDirectConnections(): DirectConnections {
-  const [connections, setConnections] = useState<DirectConnections>({ providers: null, localEndpoint: null });
+  const [connections, setConnections] = useState(lastRead);
   const [changeNonce, setChangeNonce] = useState(0);
 
   useEffect(() => {
@@ -46,7 +49,9 @@ export function useDirectConnections(): DirectConnections {
         if (cancelled) return;
         if (status?.stored) providers.push(candidate);
       }
-      if (!cancelled) setConnections({ providers, localEndpoint });
+      if (cancelled) return;
+      lastRead = { providers, localEndpoint };
+      setConnections(lastRead);
     })();
     return () => {
       cancelled = true;

@@ -83,6 +83,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { approvalOutcome } from './approval-outcome';
 import { useBuildUnfinished } from './build-unfinished';
+import { conversations } from './conversation-store';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -142,6 +143,7 @@ function writeTurn(name: string, toolArgs: Record<string, unknown>, outcome: 'ap
 }
 
 beforeEach(() => {
+  conversations.reset();
   runner.streams = [];
   runner.started = [];
   runner.answers = [];
@@ -288,7 +290,7 @@ describe('useVaultAgent: Stop', () => {
   });
 });
 
-for (const retirement of ['stop', 'unmount', 'folder'] as const) {
+for (const retirement of ['stop', 'connection', 'coding agent'] as const) {
   it(`gives the turn its stop signal and retires it on ${retirement}`, async () => {
     let end!: () => void;
     runner.play = (played) => new Promise((resolve) => { end = () => { void Promise.resolve(played.onEvent({ seq: 1, kind: 'cancelled' })).then(() => resolve('ended')); }; });
@@ -300,16 +302,147 @@ for (const retirement of ['stop', 'unmount', 'folder'] as const) {
     const conversationId = hook.result.current.conversationId;
     act(() => {
       if (retirement === 'stop') hook.result.current.stop();
-      else if (retirement === 'unmount') hook.unmount();
-      else hook.rerender({ ...args(), vaultPath: '/other' });
+      else hook.rerender({ ...args(), provider: retirement === 'connection' ? 'openai' : null });
     });
     expect(signal.aborted).toBe(true);
-    // Leaving the vault or the panel ends the conversation's server; a stop keeps it for the next turn.
+    // Another connection ends the conversation's server; a stop keeps it for the next turn.
     if (retirement === 'stop') expect(bridge.closed).toEqual([]);
     else expect(bridge.closed).toEqual([conversationId]);
     await act(async () => { end(); await sending; });
+    expect(hook.result.current.turns.map((turn) => turn.status)).toEqual(['aborted']);
   });
 }
+
+describe('useVaultAgent: leaving the page', () => {
+  const [sent, call, row] = writeTurn('patch_concept', PATCH_ARGS, 'applied');
+  const [, , heldWrite, waitingRow] = writeTurn('patch_concept', PATCH_ARGS, 'held');
+  const DONE: AgentTurnEvent = { seq: 9, kind: 'done' };
+  const open = (over: Partial<UseVaultAgentArgs> = {}) => renderHook((input) => useVaultAgent(input), { initialProps: { ...args(), ...over } });
+
+  /** Starts a turn whose events the test hands over, and returns once the app runs it. */
+  async function startTurn(page: ReturnType<typeof open>) {
+    let finish!: () => void;
+    runner.play = () => new Promise((resolve) => { finish = () => resolve('ended'); });
+    act(() => { void page.result.current.send('question'); });
+    await waitFor(() => expect(runner.started).toHaveLength(1));
+    const { onEvent, signal } = runner.started[0]!;
+    return {
+      signal,
+      hear: async (...events: AgentTurnEvent[]) => {
+        for (const event of events) await act(async () => { const answer = await onEvent(event); if (answer) runner.answers.push(answer); });
+      },
+      finish: () => act(async () => { finish(); }),
+    };
+  }
+
+  it('keeps the turn running, and a page that comes back shows all of it once', async () => {
+    const page = open();
+    const turn = await startTurn(page);
+    await turn.hear(sent!);
+    page.unmount();
+    expect(turn.signal.aborted).toBe(false);
+    await turn.hear(call!, row!);
+
+    const back = open();
+    expect(back.result.current.running).toBe(true);
+    expect(back.result.current.turns.map((shown) => shown.events.map((event) => event.kind))).toEqual([['user', 'toolLine']]);
+    await turn.hear(DONE);
+    await turn.finish();
+    await waitFor(() => expect(back.result.current.running).toBe(false));
+    expect(back.result.current.turns.map((shown) => [shown.status, shown.events.length])).toEqual([['done', 2]]);
+    expect(back.result.current.sessionSummary).toEqual({ concepts: 1, relations: 0 });
+    expect(runner.started).toHaveLength(1);
+    expect(undo.calls).toEqual(['begin', 'note', 'close', 'end']);
+  });
+
+  it('ends the tool server only after the turn, when nobody looks and no card waits', async () => {
+    const page = open();
+    const { conversationId } = page.result.current;
+    const turn = await startTurn(page);
+    page.unmount();
+    expect(bridge.closed).toEqual([]);
+    await turn.hear(sent!, DONE);
+    await turn.finish();
+    await waitFor(() => expect(bridge.closed).toEqual([conversationId]));
+    const back = open();
+    expect(back.result.current.conversationId).toBe(conversationId);
+    back.unmount();
+    expect(bridge.closed).toEqual([conversationId]);
+  });
+
+  it('leaves a card that appears meanwhile waiting, with its write still held, until the person answers it', async () => {
+    writeAskBeforeEveryWrite(true);
+    const page = open();
+    const turn = await startTurn(page);
+    page.unmount();
+    await turn.hear(sent!, call!, heldWrite!, waitingRow!, DONE);
+    await turn.finish();
+    await waitFor(() => expect(undo.calls).toEqual(['begin', 'end']));
+    expect(bridge.closed).toEqual([]);
+    expect(bridge.applied).toEqual([]);
+
+    const back = open();
+    expect(back.result.current.approval).toMatchObject({ status: 'pending' });
+    await act(async () => { await back.result.current.apply(); });
+    expect(bridge.applied).toEqual([{ heldId: 'toolu_0-1', conversationId: back.result.current.conversationId, agent: 'anthropic' }]);
+    expect(back.result.current.approval?.status).toBe('applied');
+  });
+
+  it('holds the next write once Ask before every write is switched on elsewhere', async () => {
+    const page = open();
+    const turn = await startTurn(page);
+    await turn.hear(sent!, call!, row!);
+    page.unmount();
+    writeAskBeforeEveryWrite(true);
+    await turn.hear({ ...call!, seq: 5, callId: 'toolu_1' } as AgentTurnEvent);
+    expect(runner.answers).toEqual([
+      { kind: 'write', apply: true, mayPreview: false },
+      { kind: 'write', apply: false, mayPreview: false },
+    ]);
+  });
+
+  it('starts one turn from two pages, and one page going leaves it to the other', async () => {
+    const page = open();
+    const other = open();
+    const turn = await startTurn(page);
+    await act(async () => { await other.result.current.send('question'); });
+    expect(runner.started).toHaveLength(1);
+    expect(other.result.current.turns).toHaveLength(1);
+    page.unmount();
+    expect(other.result.current.running).toBe(true);
+    await turn.hear(DONE);
+    await turn.finish();
+    await waitFor(() => expect(other.result.current.running).toBe(false));
+    expect(bridge.closed).toEqual([]);
+  });
+
+  it('applies a card once from two pages', async () => {
+    undo.ready = false;
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
+    const page = open();
+    const other = open();
+    await act(async () => { await page.result.current.send('Tighten the payment note.'); });
+    await act(async () => { await Promise.all([page.result.current.apply(), other.result.current.apply()]); });
+    expect(bridge.applied).toHaveLength(1);
+  });
+
+  it('keeps each folder its own conversation', async () => {
+    runner.streams = [[DONE]];
+    const page = open();
+    await act(async () => { await page.result.current.send('question'); });
+    page.rerender({ ...args(), vaultPath: '/other' });
+    expect(page.result.current.turns).toEqual([]);
+    page.rerender(args());
+    expect(page.result.current.turns).toHaveLength(1);
+  });
+
+  it('sends a named vendor no local address, also when one is set up', async () => {
+    runner.streams = [[DONE]];
+    const page = open({ localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } });
+    await act(async () => { await page.result.current.send('question'); });
+    expect(runner.started[0]!.turn).toMatchObject({ provider: 'anthropic', baseUrl: null, model: null });
+  });
+});
 
 describe('useVaultAgent: the turn the app runs', () => {
   it('asks the app for the turn the person sent, with the screen as context', async () => {
@@ -476,11 +609,11 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
       expect(result.current.here).toBe(unfinished);
     });
 
-    it('a later ordinary turn finishes it, and Clear does not', async () => {
+    it('a later ordinary turn finishes it, and forgetting the conversation does not', async () => {
       runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn(...FINALIZE, 'applied'));
       const { result } = hook();
       await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
-      act(() => { result.current.agent.reset(); });
+      act(() => { conversations.forget('/vault'); });
       expect(result.current.here).toBe(true);
       await act(async () => { await result.current.agent.send('Finish it'); });
       expect(result.current.here).toBe(false);

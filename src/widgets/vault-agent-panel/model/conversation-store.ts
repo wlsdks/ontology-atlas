@@ -1,0 +1,226 @@
+import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
+import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
+import { closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
+
+/**
+ * The built-in agent's conversations, one for each folder, kept beside the pages so that a turn and
+ * its card outlive the screen they were asked on. A page draws what is here and sends what the
+ * person does; only a press or a permission taken back ends a turn.
+ */
+
+/** What this conversation wrote, in the units the header counts. */
+export interface AgentSessionSummary {
+  concepts: number;
+  relations: number;
+}
+
+/** Who answers and where what is read goes. `localEndpoint` is set only for the `local` provider. */
+export interface AgentConnection {
+  provider: ConnectionProvider;
+  localEndpoint: { baseUrl: string; model: string } | null;
+}
+
+export interface Conversation {
+  /** The undo store keys its restore points by it, and the app its tool server. */
+  id: string;
+  connection: AgentConnection | null;
+  /** Whether the person accepted the consent sheet for this folder and `connection`. */
+  accepted: boolean;
+  turns: readonly AgentTurn[];
+  approval: AgentToolApproval | null;
+  /** Null while no turn runs. */
+  runStartedAt: number | null;
+  sessionSummary: AgentSessionSummary;
+  /** Why this conversation's writes have no undo, when the snapshot could not be taken. */
+  undoUnavailable: string | null;
+  /** Whether the person left the panel open, which leaving the page does not change. */
+  leftOpen: boolean;
+}
+
+interface Kept {
+  shown: Conversation;
+  /** The turn that runs now; aborting it is how it ends early. */
+  running: AbortController | null;
+  applying: boolean;
+  /** The app may hold a tool server for this conversation. */
+  hasTools: boolean;
+  viewers: number;
+}
+
+const blank = (id: string) => ({
+  id,
+  turns: [],
+  approval: null,
+  runStartedAt: null,
+  sessionSummary: { concepts: 0, relations: 0 },
+  undoUnavailable: null,
+});
+
+const NO_CONVERSATION: Conversation = { ...blank(''), connection: null, accepted: false, leftOpen: false };
+
+const kept = new Map<string, Kept>();
+const listeners = new Set<() => void>();
+
+function keptIn(folder: string): Kept {
+  const found = kept.get(folder);
+  if (found) return found;
+  const made: Kept = { shown: { ...NO_CONVERSATION, id: crypto.randomUUID() }, running: null, applying: false, hasTools: false, viewers: 0 };
+  kept.set(folder, made);
+  return made;
+}
+
+function show(entry: Kept, change: Partial<Conversation>): void {
+  entry.shown = { ...entry.shown, ...change };
+  for (const listener of listeners) listener();
+}
+
+const withoutPendingCard = (approval: AgentToolApproval | null): AgentToolApproval | null =>
+  approval?.status === 'pending' ? { ...approval, status: 'cancelled' } : approval;
+
+/** Ends the conversation's tool server, which also forgets the writes a card holds. */
+function closeTools(entry: Kept): void {
+  if (!entry.hasTools) return;
+  entry.hasTools = false;
+  void closeVaultAgentTools(entry.shown.id);
+}
+
+const isAtWork = (entry: Kept): boolean =>
+  entry.running !== null || entry.applying || entry.shown.approval?.status === 'pending';
+
+function restUnseen(entry: Kept): void {
+  if (entry.viewers === 0 && !isAtWork(entry)) closeTools(entry);
+}
+
+function stopTurn(entry: Kept): void {
+  if (!entry.running) return;
+  entry.running.abort();
+  entry.running = null;
+  show(entry, { runStartedAt: null });
+}
+
+function takeBack(entry: Kept): void {
+  stopTurn(entry);
+  closeTools(entry);
+  show(entry, { accepted: false, approval: withoutPendingCard(entry.shown.approval) });
+}
+
+/** The connection as one string; a turn and a consent are for exactly one. */
+export function connectionKey(connection: AgentConnection | null): string | null {
+  return connection && JSON.stringify([connection.provider, connection.localEndpoint?.model, connection.localEndpoint?.baseUrl]);
+}
+
+export const conversations = {
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  },
+  read: (folder: string | null): Conversation => (folder === null ? undefined : kept.get(folder)?.shown) ?? NO_CONVERSATION,
+  /** Changes what the folder shows, unless `id` is no longer its conversation. */
+  change(folder: string, id: string, change: (now: Conversation) => Partial<Conversation>): void {
+    const entry = kept.get(folder);
+    if (entry?.shown.id === id) show(entry, change(entry.shown));
+  },
+  /** Counts a page that draws the conversation; the tool server rests once the last one goes. */
+  view(folder: string): () => void {
+    const entry = keptIn(folder);
+    entry.viewers += 1;
+    return () => {
+      entry.viewers -= 1;
+      restUnseen(entry);
+    };
+  },
+  /** The connection the page would send to. Another one ends the turn and asks for consent again. */
+  connect(folder: string, connection: AgentConnection | null): void {
+    const entry = keptIn(folder);
+    if (connectionKey(entry.shown.connection) === connectionKey(connection)) return;
+    takeBack(entry);
+    show(entry, { connection });
+  },
+  /** Takes the connection the sheet named, so a press that lands after a switch accepts nothing. */
+  accept(folder: string, sheetNamed: string): void {
+    const entry = keptIn(folder);
+    if (connectionKey(entry.shown.connection) === sheetNamed) show(entry, { accepted: true });
+  },
+  leaveOpen(folder: string, leftOpen: boolean): void {
+    show(keptIn(folder), { leftOpen });
+  },
+  /** Starts `turn`; null while another turn or an Apply runs, so a second press or page starts nothing. */
+  begin(folder: string, turn: AgentTurn): AbortController | null {
+    const entry = keptIn(folder);
+    if (entry.running || entry.applying) return null;
+    entry.running = new AbortController();
+    entry.hasTools = true;
+    show(entry, {
+      approval: withoutPendingCard(entry.shown.approval),
+      turns: [...entry.shown.turns, turn],
+      runStartedAt: Date.now(),
+    });
+    return entry.running;
+  },
+  end(folder: string, ended: AbortController): void {
+    const entry = kept.get(folder);
+    if (!entry) return;
+    if (entry.running === ended) {
+      entry.running = null;
+      show(entry, { runStartedAt: null });
+    }
+    restUnseen(entry);
+  },
+  /** Marks the waiting card as being applied and returns it; null when none waits or something runs. */
+  beginApply(folder: string): AgentToolApproval | null {
+    const entry = keptIn(folder);
+    const { approval } = entry.shown;
+    if (approval?.status !== 'pending' || entry.running || entry.applying) return null;
+    entry.applying = true;
+    show(entry, { approval: { ...approval, status: 'applying' } });
+    return approval;
+  },
+  endApply(folder: string, applied: AgentToolApproval, failures: NonNullable<AgentToolApproval['failures']>): void {
+    const entry = kept.get(folder);
+    if (!entry) return;
+    entry.applying = false;
+    if (entry.shown.approval?.id === applied.id) {
+      show(entry, { approval: { ...applied, ...(failures.length > 0 ? { status: 'failed', failures } : { status: 'applied' }) } });
+    }
+    restUnseen(entry);
+  },
+  cancelCard(folder: string): void {
+    const entry = keptIn(folder);
+    show(entry, { approval: withoutPendingCard(entry.shown.approval) });
+  },
+  /** The person's Stop: the turn ends, and a card that already waits stays. */
+  stop(folder: string): void {
+    const entry = kept.get(folder);
+    if (entry) stopTurn(entry);
+  },
+  /** The folder or connection may no longer be used: the turn ends, its card is cancelled, consent is asked again. */
+  withdraw(folder: string): void {
+    const entry = kept.get(folder);
+    if (entry) takeBack(entry);
+  },
+  withdrawAllBut(folder: string | null): void {
+    for (const [other, entry] of kept) if (other !== folder) takeBack(entry);
+  },
+  /** Withdraws the folder's conversation, or every one, and leaves nothing of what was said. */
+  forget(folder: string | null): void {
+    for (const [name, entry] of kept) {
+      if (folder !== null && name !== folder) continue;
+      takeBack(entry);
+      show(entry, blank(crypto.randomUUID()));
+    }
+  },
+  /** A turn runs, an Apply runs or a card waits. */
+  isAtWork(folder: string): boolean {
+    const entry = kept.get(folder);
+    return entry !== undefined && isAtWork(entry);
+  },
+  /** Whether a page that opens on this folder shows the conversation at once. */
+  comesBack(folder: string): boolean {
+    const entry = kept.get(folder);
+    return entry !== undefined && (isAtWork(entry) || (entry.shown.leftOpen && entry.shown.turns.length > 0));
+  },
+  reset(): void {
+    conversations.forget(null);
+    kept.clear();
+  },
+};
