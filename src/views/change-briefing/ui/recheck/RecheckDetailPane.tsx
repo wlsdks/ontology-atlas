@@ -76,6 +76,7 @@ function MovedCode({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   return <>
     <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
     <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
+    {row.citedAs ? <p data-testid="recheck-pane-cited-as" className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]">{t.rich('citedAs', { path: row.citedAs, code: (path) => <span className="font-mono">{path}</span> })}</p> : null}
     <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
       {row.pathGone ? t('fileGone') : change ? <>
         {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}

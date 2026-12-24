@@ -954,7 +954,6 @@
     "jsdom:src/widgets/project-drawer/lib/drawer-interaction.test.ts": 0.983,
     "jsdom:src/widgets/saved-constellations/ui/SavedConstellationsControl.test.tsx": 2.562,
     "jsdom:src/widgets/search-hint/ui/View3dMenu.test.tsx": 1.035,
-    "jsdom:src/widgets/search-palette/ui/SearchPalette.test.tsx": 2.192,
     "jsdom:src/widgets/topology-controls/ui/HubRail.a11y.test.tsx": 1.007,
     "jsdom:src/widgets/topology-controls/ui/HubRail.storage.test.tsx": 1.18,
     "jsdom:src/widgets/topology-controls/ui/MapCameraGroup.test.tsx": 1.565,

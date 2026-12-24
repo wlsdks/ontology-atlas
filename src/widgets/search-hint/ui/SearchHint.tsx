@@ -240,7 +240,7 @@ export function SearchHint({
             </ChromeSegment>
           ) : null}
         </ChromeGroup>
-        {tools ? lensChip : null}
+        {lensChip}
         {contextChips ? (
           // The modes you are in, each with its own exit, then where you have been; a mode's label
           // truncates last (full text in hover and accessible name).

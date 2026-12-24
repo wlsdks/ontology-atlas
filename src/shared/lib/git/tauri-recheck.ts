@@ -35,6 +35,8 @@ export interface SeenPart {
   head: string;
   codeHead: string;
   files: string[];
+  /** The names commits gave them since. */
+  movedTo: string[];
 }
 
 export interface ListedPart extends SeenPart {
@@ -108,9 +110,10 @@ export async function gitRecheckState(vaultPath: string, listed?: readonly Liste
   return (await invoke<RecheckGitState>('git_recheck_state', { vaultPath, ...(listed ? { listed: [...listed] } : {}) })) ?? null;
 }
 
+/** `earlierNames` are the ones the file had before commits moved it to `path`. */
 export async function gitRecheckDiffs(
   vaultPath: string,
-  requests: readonly { commit: string; path: string; source: string | null }[],
+  requests: readonly { commit: string; path: string; earlierNames: readonly string[]; source: string | null }[],
   maxLines: number,
 ): Promise<RecheckDiff[] | null> {
   return (await invoke<RecheckDiff[]>('git_recheck_diffs', { vaultPath, requests: [...requests], maxLines })) ?? null;
