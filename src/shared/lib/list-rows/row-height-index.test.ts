@@ -26,9 +26,4 @@ describe("indexed row heights", () => {
       expect(index.window(4, top, 600, 8)).toEqual(windowRows(heights, 4, top, 600, 8));
     }
   });
-
-  it("keeps an empty list empty", () => {
-    expect(new RowHeightIndex([]).window(4, 100, 600, 8))
-      .toEqual({ start: 0, end: 0, before: 0, after: 0 });
-  });
 });

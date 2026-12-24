@@ -69,14 +69,6 @@ describe('InlineEditable — readonly', () => {
 });
 
 describe('InlineEditable — editable', () => {
-  it('clicking enters edit mode (single-line input)', () => {
-    const { container } = render(
-      <InlineEditable value="원본" editable onSave={() => {}} />,
-    );
-    fireEvent.click(container.firstElementChild as HTMLElement);
-    expect(container.querySelector('input')).not.toBeNull();
-  });
-
   it('multiline=true uses textarea instead of input', () => {
     const { container } = render(
       <InlineEditable value="원본" editable multiline onSave={() => {}} />,
@@ -109,19 +101,6 @@ describe('InlineEditable — editable', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('Escape cancels without onSave', async () => {
-    const onSave = vi.fn();
-    const { container } = render(
-      <InlineEditable value="원본" editable onSave={onSave} />,
-    );
-    fireEvent.click(container.firstElementChild as HTMLElement);
-    const input = container.querySelector('input') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '취소될 값' } });
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(onSave).not.toHaveBeenCalled();
-    expect(container.querySelector('input')).toBeNull();
-  });
-
   it('saves what was typed when the screen goes away without a blur, and nothing after Escape', () => {
     const onSave = vi.fn();
     const open = (typed: string) => {
@@ -135,6 +114,7 @@ describe('InlineEditable — editable', () => {
     expect(onSave.mock.calls).toEqual([['반쯤 쓴 말']]);
     const cancelled = open('취소될 값');
     fireEvent.keyDown(cancelled.input, { key: 'Escape' });
+    expect(cancelled.container.querySelector('input')).toBeNull();
     cancelled.unmount();
     expect(onSave).toHaveBeenCalledTimes(1);
   });

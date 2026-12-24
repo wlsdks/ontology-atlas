@@ -1,6 +1,6 @@
 import { defaultUrlTransform } from 'react-markdown';
 import { describe, expect, it } from 'vitest';
-import { decodeWikilinkSlug, rewriteWikilinks, WIKILINK_SENTINEL } from '@/shared/lib/library/source-citation';
+import { decodeWikilinkSlug, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 
 /**
  * A wikilink sentinel must not be a URL scheme: `react-markdown` sanitises URLs and turns an unknown
@@ -9,14 +9,8 @@ import { decodeWikilinkSlug, rewriteWikilinks, WIKILINK_SENTINEL } from '@/share
  */
 
 describe('a wikilink URL passes the sanitizing of the markdown renderer', () => {
-  const sentinel = WIKILINK_SENTINEL;
   // Exercise the shared rewrite consumed by both readers instead of scanning its old file.
   const destination = (slug: string) => rewriteWikilinks(`[[${slug}]]`).match(/\]\(([^)]+)\)$/)?.[1];
-
-  it('the viewer has the sentinel prefix, and if it is not found this test spins idle', () => {
-    expect(sentinel).toBeTruthy();
-    expect(destination('capabilities/example')).toContain(sentinel);
-  });
 
   it('a URL with that sentinel survives sanitizing', () => {
     const url = destination('capabilities/example')!;

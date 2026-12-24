@@ -33,7 +33,7 @@ export async function connectorSecretSet(
     secretRef,
     secret,
   });
-  notifyConnectorSecretChange();
+  notifyConnectorSecretChange(secretRef);
   return status;
 }
 
@@ -53,20 +53,21 @@ export async function connectorSecretDelete(
   const invoke = nativeInvoke();
   if (!invoke) return null;
   const status = await invoke<ConnectorSecretStatus>('connector_secret_delete', { secretRef });
-  notifyConnectorSecretChange();
+  notifyConnectorSecretChange(secretRef);
   return status;
 }
 
-/** Same pattern as `tauri-secrets.ts`: only the moment to re-read the keychain is shared. */
+/** Same pattern as `tauri-secrets.ts`: only which entry changed, and when, is shared. */
 const CONNECTOR_SECRET_CHANGE_EVENT = 'ontology-atlas:connector-secret-change';
 
-function notifyConnectorSecretChange(): void {
+function notifyConnectorSecretChange(secretRef: string): void {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new Event(CONNECTOR_SECRET_CHANGE_EVENT));
+  window.dispatchEvent(new CustomEvent<string>(CONNECTOR_SECRET_CHANGE_EVENT, { detail: secretRef }));
 }
 
-export function subscribeConnectorSecretChange(handler: () => void): () => void {
+export function subscribeConnectorSecretChange(handler: (secretRef: string) => void): () => void {
   if (typeof window === 'undefined') return () => {};
-  window.addEventListener(CONNECTOR_SECRET_CHANGE_EVENT, handler);
-  return () => window.removeEventListener(CONNECTOR_SECRET_CHANGE_EVENT, handler);
+  const tell = (event: Event) => handler((event as CustomEvent<string>).detail);
+  window.addEventListener(CONNECTOR_SECRET_CHANGE_EVENT, tell);
+  return () => window.removeEventListener(CONNECTOR_SECRET_CHANGE_EVENT, tell);
 }

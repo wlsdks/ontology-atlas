@@ -55,19 +55,8 @@ describe("ProjectForm danger row", () => {
     expect(screen.queryByTestId("project-danger-row")).not.toBeInTheDocument();
   });
 
-  it("omits the danger row in create mode", () => {
-    rtlRender(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <TaxonomyProvider>
-          <ProjectForm
-            mode="create"
-            allProjects={[]}
-            onSubmit={async () => {}}
-            onCancel={() => {}}
-          />
-        </TaxonomyProvider>
-      </IntlProvider>,
-    );
+  it("omits the danger row in create mode, even with a handler", () => {
+    renderForm({ mode: "create", initialProject: undefined, allProjects: [] });
     expect(screen.queryByTestId("project-danger-row")).not.toBeInTheDocument();
   });
 

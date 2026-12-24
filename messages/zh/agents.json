@@ -329,6 +329,7 @@
     "entryToPaste": "要复制粘贴的条目 · 包含这个文件夹的完整路径",
     "othersNote": "列表之外的智能体只要支持 MCP，把 Cursor 的“复制配置”得到的条目放进它的 MCP 设置，也能连到这个文件夹。",
     "commandLede": "在终端中运行此命令，然后在“{project}”文件夹中重新启动 {agent}。Atlas 不会替你运行。",
+    "commandLedeAnyFolder": "在终端中运行此命令，然后在你平时使用的文件夹中重新启动 {agent}。Atlas 不会替你运行。",
     "commandScopeClaude": "Claude Code 会把此连接保存在自己的设置中，仅用于这个仓库，并替换之前连接的地图。",
     "commandScopeCodex": "Codex 会在所有项目中使用此连接。运行另一个文件夹的命令后，会替换为那个文件夹。",
     "fileWritten": "此文件中已写有这个文件夹的 MCP 服务器，已从磁盘重新读取确认。",

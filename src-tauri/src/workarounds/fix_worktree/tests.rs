@@ -226,6 +226,17 @@ fn a_repository_whose_own_settings_hold_under_a_condition_starts_no_fix_and_leav
     assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
 }
 
+/// The fix's commit would be refused once the agent is done, so it is said before.
+#[test]
+fn a_repository_without_a_name_or_an_email_to_commit_under_starts_no_fix_and_leaves_nothing() {
+    let scene = Scene::new();
+    scene.git(&["config", "--unset", "user.email"]);
+    let refused = scene.start(FOLDER, SHAPE).err();
+    assert_eq!(refused.as_deref(), Some("git-identity-missing"));
+    assert_eq!(scene.git(&["branch", "--list", "atlas/*"]), "");
+    assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
+}
+
 #[test]
 fn a_second_start_for_the_same_place_is_already_running() {
     let scene = Scene::new();

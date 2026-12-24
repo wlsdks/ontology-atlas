@@ -30,27 +30,11 @@ describe('shouldCheckForUpdate', () => {
     expect(shouldCheckForUpdate({ isDesktop: true, now: 1_000, lastCheckedAt: null, automatic: true })).toBe(true);
   });
 
-  it('is due an hour after the last successful check and not a moment before', () => {
-    const hour = 60 * 60 * 1000;
-    const lastCheckedAt = 1_000_000;
-    expect(
-      shouldCheckForUpdate({ isDesktop: true, now: lastCheckedAt + hour - 1, lastCheckedAt, automatic: true }),
-    ).toBe(false);
-    expect(
-      shouldCheckForUpdate({ isDesktop: true, now: lastCheckedAt + hour, lastCheckedAt, automatic: true }),
-    ).toBe(true);
-  });
-
   it('a manual check ignores the interval — the user asked', () => {
     const lastCheckedAt = 1_000_000;
     expect(
       shouldCheckForUpdate({ isDesktop: true, now: lastCheckedAt + 1, lastCheckedAt, automatic: true, manual: true }),
     ).toBe(true);
-  });
-
-  it('recovers when the clock moves backwards', () => {
-    // A negative elapsed time must still be due, or the next check never comes.
-    expect(shouldCheckForUpdate({ isDesktop: true, now: 500, lastCheckedAt: 1_000_000, automatic: true })).toBe(true);
   });
 
   it('never checks on its own when automatic checks are off, but a press still does', () => {

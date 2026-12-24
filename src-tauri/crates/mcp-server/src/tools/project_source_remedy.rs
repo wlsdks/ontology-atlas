@@ -225,4 +225,20 @@ mod tests {
         let unknown = json(&view("something_else", None));
         assert_eq!(unknown["undo"], serde_json::Value::Null);
     }
+
+    #[test]
+    fn every_action_a_source_view_can_name_has_a_remedy_this_server_runs() {
+        let surface = crate::surface::Surface::embedded();
+        let served = surface.allowed_tool_names();
+        for action in project_source::SOURCE_ACTION_IDS {
+            let remedy = remedy_of(action);
+            assert!(remedy.is_some(), "{action} is not in the remedy table");
+            let Some(remedy) = remedy.flatten() else {
+                assert_eq!(action, "use_current_evidence", "{action} names no call");
+                continue;
+            };
+            assert!(served.contains(&remedy.tool), "{action} -> {}", remedy.tool);
+        }
+        assert!(served.contains(&DISCONNECT_TOOL));
+    }
 }

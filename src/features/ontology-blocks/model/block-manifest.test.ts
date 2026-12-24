@@ -92,19 +92,15 @@ describe('parseBlockManifest', () => {
     expect(parseBlockManifest('null')).toBeNull();
   });
 
-  it('rejects a legacy slug-only manifest instead of treating its slug as a UID', () => {
-    expect(
+  it('rejects an older version and a node without a UID, each on its own', () => {
+    const node = { uid: UIDS.a, urn: `urn:uuid:${UIDS.a}`, slug: 'a', kind: 'element', title: 'A' };
+    const parse = (schemaVersion: number, nodes: unknown[]) =>
       parseBlockManifest(
-        JSON.stringify({
-          schemaVersion: 1,
-          blockName: 'legacy',
-          sourceProject: 'p',
-          exportedAt: '2026-07-23T00:00:00.000Z',
-          census,
-          nodes: [{ slug: 'a', kind: 'element', title: 'A' }],
-        }),
-      ),
-    ).toBeNull();
+        JSON.stringify({ schemaVersion, blockName: 'b', sourceProject: 'p', exportedAt: '2026-07-23T00:00:00.000Z', census, nodes }),
+      );
+    expect(parse(2, [node])).not.toBeNull();
+    expect(parse(1, [node])).toBeNull();
+    expect(parse(2, [{ slug: 'a', kind: 'element', title: 'A' }])).toBeNull();
   });
 
   it('rejects duplicate slug claims instead of silently choosing one UID', () => {

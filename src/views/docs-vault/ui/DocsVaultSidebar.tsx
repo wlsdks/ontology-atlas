@@ -1,9 +1,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useTranslations } from 'use-intl';
-import { X } from 'lucide-react';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
-import { IconButton, Surface } from '@/shared/ui';
+import { CloseButton, Surface } from '@/shared/ui';
 
 export function DocsVaultSidebar({
   sourceTreeOpen,
@@ -38,13 +36,7 @@ export function DocsVaultSidebar({
               <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
                 {t('mobileDrawer.title')}
               </span>
-              <IconButton
-                label={t('mobileDrawer.closeAriaLabel')}
-                onClick={() => setSourceTreeOpen(false)}
-                className="hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]"
-              >
-                <X size={ICON_SIZE.md} aria-hidden />
-              </IconButton>
+              <CloseButton label={t('mobileDrawer.closeAriaLabel')} onClick={() => setSourceTreeOpen(false)} />
             </div>
             <div className="flex flex-1 flex-col overflow-auto">
               {children('drawer')}

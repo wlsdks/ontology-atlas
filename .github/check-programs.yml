@@ -343,8 +343,6 @@ programs:
     checks: []
   - command: node scripts/mcp/server-build/wait-for-server-build.mjs
     checks: []
-  - command: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
-    checks: []
   - command: node scripts/packaging/build-mcp-binary.mjs --skip-verify
     checks: []
   - command: node scripts/packaging/build-site-data.mjs

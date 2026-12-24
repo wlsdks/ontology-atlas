@@ -587,18 +587,21 @@ fn a_file_as_new_as_the_index_stops_no_run_beside_it() {
         let base = TempDir::new("filter-new-beside");
         let repo = repository_of(&base, &settings);
         let stored = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);
-        for step in ["one", "two", "three"] {
+        for (step, is_atlas_own) in [("one", false), ("two", true), ("three", false)] {
+            let commits = |commit: &[&str]| {
+                let own = hardened_git::as_own_run(commit);
+                succeeds(&repo, if is_atlas_own { &own } else { commit });
+            };
             let new = format!("docs/{step}.md");
             write(&repo, &new, step);
             succeeds(&repo, &["add", "--", &new]);
             write(&repo, "docs/open.md", step);
-            succeeds(&repo, &["commit", "-qm", step, "--", "docs"]);
+            commits(&["commit", "-qm", step, "--", "docs"]);
             // As a fix is committed: its bytes go into the index, and the commit takes the index.
             let id = plain_git(&repo, &["hash-object", "-w", &new]);
             let entry = format!("100644,{},open.md", id.trim());
             succeeds(&repo, &["update-index", "--cacheinfo", &entry]);
-            let commit = ["commit", "--quiet", "--no-verify", "--message", step];
-            succeeds(&repo, &commit);
+            commits(&["commit", "--quiet", "--no-verify", "--message", step]);
             assert_eq!(plain_git(&repo, &["show", "HEAD:open.md"]), step, "{kind}");
         }
         let after = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);

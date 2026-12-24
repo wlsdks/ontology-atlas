@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import surface from '../../../../docs/.generated/mcp-surface.json';
+
 const ROOT = path.resolve(__dirname, '../../../..');
 
 /** The feature inventory: `docs/FEATURES.md` and one file per surface under `docs/features/`. */
@@ -70,14 +72,20 @@ describe('current-surface launch docs', () => {
     expect(findings).toEqual([]);
   });
 
-  it('keeps the packaged agent workflow aligned with current MCP and dogfood facts', async () => {
+  it('names only MCP tools, operations and states the server knows in the agent workflow', async () => {
     const workflow = await readFile(path.join(ROOT, 'docs/AGENT-GRAPH-WORKFLOW.md'), 'utf8');
+    const named = new Set([...workflow.matchAll(/`([a-z]+(?:_[a-z]+)+)\b/g)].map(([, name]) => name!));
+    expect(named).toContain('query_ontology');
 
-    // For the MCP inventory the runtime tools/list is the source of truth, so this requires
-    // discovery rather than a count written in prose.
-    expect(workflow).toContain('tools/list');
-    // No vault node count is required: nodes are added without editing this document, so a count goes
-    // stale.
+    const registered = new Set(surface.mcp.tools.flatMap((tool) => [tool.name, ...tool.arguments]));
+    // `query_ontology`'s operations and the states it answers have no generated list; Rust spells them.
+    const server = await Promise.all(['mcp-server', 'ontology-graph'].flatMap((crate) => {
+      const source = path.join(ROOT, 'src-tauri/crates', crate, 'src');
+      return readdirSync(source, { recursive: true }).map(String).filter((file) => file.endsWith('.rs'))
+        .map((file) => readFile(path.join(source, file), 'utf8'));
+    }));
+    const isKnown = (name: string) => registered.has(name) || server.some((text) => text.includes(`"${name}"`));
+    expect([...named].filter((name) => !isKnown(name))).toEqual([]);
   });
 
   /**

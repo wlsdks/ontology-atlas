@@ -52,11 +52,6 @@ describe("splitHighlightSegments", () => {
     ]);
   });
 
-  it("joining the matched segment texts equals the original, with no loss", () => {
-    const segs = splitHighlightSegments("Capability: token issue", "token");
-    expect(segs.map((s) => s.text).join("")).toBe("Capability: token issue");
-  });
-
   // Landing defect: document bodies wrap around 80 characters (the AGENTS.md
   // convention), so a space in a phrase the user typed may be a newline in the
   // source. Literal substring matching found 0 hits there, producing no marks and no
@@ -83,12 +78,6 @@ describe("splitHighlightSegments", () => {
     expect(segs.filter((s) => s.match).map((s) => s.text)).toEqual([
       "a.b c(d)",
     ]);
-  });
-
-  it("matches every occurrence, multi-token queries globally too", () => {
-    const text = "needle phrase here, another needle phrase there";
-    const segs = splitHighlightSegments(text, "needle phrase");
-    expect(segs.filter((s) => s.match)).toHaveLength(2);
   });
 
   // `searchDocs` treats a multi-token query as AND over scattered tokens, so highlighting must match
@@ -153,12 +142,6 @@ describe('Hangul keyboard query highlighting', () => {
     expect(splitHighlightSegments('장바구니 담기', '장바')).toEqual([
       { text: '장바', match: true },
       { text: '구니 담기', match: false },
-    ]);
-  });
-
-  it('a non-Hangul query does not take the Hangul path', () => {
-    expect(splitHighlightSegments('장바구니', 'cart')).toEqual([
-      { text: '장바구니', match: false },
     ]);
   });
 

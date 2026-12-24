@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { decideMapViewSync } from "./use-map-view-sync";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
+import type { HomeMapView } from "./url-state";
+import { decideMapViewSync, useMapViewSync } from "./use-map-view-sync";
+
+afterEach(() => writeMapView("flat"));
 
 describe("map view address sync", () => {
   it("writes the address when the reader picks a view, and not when it already says so", () => {
@@ -21,7 +26,13 @@ describe("map view address sync", () => {
     expect(decideMapViewSync("arrival", null, null)).toEqual({ adopt: null, write: undefined });
   });
 
-  it("never answers another writer's bare address with a write — 20 of them write nothing", () => {
-    for (let i = 0; i < 20; i += 1) expect(decideMapViewSync("address-changed", "hex", null)).toEqual({ adopt: null, write: undefined });
+  it("never answers another writer's bare address with a write", () => {
+    writeMapView("hex");
+    const setRouteState = vi.fn();
+    const { rerender } = renderHook(({ address }: { address: HomeMapView | null }) => useMapViewSync(address, setRouteState), {
+      initialProps: { address: "hex" },
+    });
+    rerender({ address: null });
+    expect(setRouteState).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,10 @@ use std::os::unix::fs::MetadataExt;
 #[cfg(test)]
 thread_local! { pub(super) static WAIT_NOTICE: std::cell::RefCell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) }; }
 
+// Called once a save has written its text and before that takes the place of the last one.
+#[cfg(test)]
+thread_local! { pub(super) static WRITTEN: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) }; }
+
 /// The format of the pair in the copies' folder. A build of a later format keeps its own in the
 /// folder there named by its number.
 const FORMAT: u8 = 1;
@@ -159,7 +163,14 @@ impl Store {
             &self.directory,
             c"copies.json",
             0o600,
-            |file| file.write_all(&bytes),
+            |file| {
+                file.write_all(&bytes)?;
+                #[cfg(test)]
+                if let Some(written) = WRITTEN.take() {
+                    written();
+                }
+                Ok(())
+            },
             || {
                 if cancelled.load(Ordering::Acquire) {
                     Err(std::io::Error::new(

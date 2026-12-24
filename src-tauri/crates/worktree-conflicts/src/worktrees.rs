@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use confined_files::{ProbeFolder, real_path};
-use hardened_git::CommitId;
+use confined_files::real_path;
+use hardened_git::{CommitId, OperationInProgress};
 
 use crate::git::Git;
 
@@ -106,15 +106,6 @@ fn path_of(bytes: &[u8]) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
 }
 
-/// Left in a worktree's Git folder while a merge, rebase, cherry-pick or revert is unfinished.
-const UNDER_WAY: [&str; 5] = [
-    "MERGE_HEAD",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-    "rebase-merge",
-    "rebase-apply",
-];
-
 /// Reads `folder`, or `None` when it cannot be read or belongs to another repository than
 /// `common`: a stray record may name any folder, and Git run there would answer for that one.
 pub(crate) fn read_folder(git: &Git, folder: &Path, common: &Path) -> Option<Folder> {
@@ -133,10 +124,9 @@ pub(crate) fn read_folder(git: &Git, folder: &Path, common: &Path) -> Option<Fol
     if real_path(&its_common).ok()? != common {
         return None;
     }
-    let own = ProbeFolder::open(&own).ok()?;
-    let in_progress = UNDER_WAY
-        .iter()
-        .any(|name| matches!(own.facts(name), Ok(Some(_))));
+    // A bisect only checks out commits, so it leaves no half-made one.
+    let in_progress = OperationInProgress::in_git_dir(&own)
+        .is_some_and(|operation| operation != OperationInProgress::Bisect);
     // A submodule's own files are its own; only the commit it stands at is this repository's.
     let status = answer(&[
         "status",

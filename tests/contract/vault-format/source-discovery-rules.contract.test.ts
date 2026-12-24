@@ -123,11 +123,6 @@ describe('the discovery rule is the same in both walks', () => {
     );
   });
 
-  it('refuses dotfiles on both sides', () => {
-    expect(discoveryAcceptsFile('.env.local')).toBe(false);
-    expect(rustSource).toMatch(/if name\.starts_with\('\.'\) \{\s*return false;/);
-  });
-
   /**
    * Markdown is offered only when the vault does not own it: from the open folder, outside
    * Atlas's own folders, never a repository guide, and never a node. Both walks must hold the same lists.

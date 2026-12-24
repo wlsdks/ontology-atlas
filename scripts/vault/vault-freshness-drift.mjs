@@ -5,7 +5,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseFrontmatter } from "../lib/frontmatter-codec.mjs";
 import {
   buildFreshnessCommentMarkdown,
@@ -42,10 +42,10 @@ function walkMd(directory, out = []) {
   return out;
 }
 
-function readVaultDocs(vaultDir) {
+function readVaultDocs(vaultDir, repoRoot) {
   return walkMd(vaultDir).map((filePath) => {
     const { frontmatter } = parseFrontmatter(readFileSync(filePath, "utf-8"));
-    return { slug: String(frontmatter.slug ?? "").trim() || filePath, frontmatter };
+    return { slug: String(frontmatter.slug ?? "").trim() || filePath, file: relative(repoRoot, filePath), frontmatter };
   });
 }
 
@@ -105,7 +105,7 @@ if (!existsSync(repoRoot) || !statSync(repoRoot).isDirectory()) {
 // same "no vault → no noise" principle as the pre-commit preflight command.
 let docs = [];
 if (existsSync(vaultDir) && statSync(vaultDir).isDirectory()) {
-  docs = readVaultDocs(vaultDir);
+  docs = readVaultDocs(vaultDir, repoRoot);
 }
 
 let changedFiles;

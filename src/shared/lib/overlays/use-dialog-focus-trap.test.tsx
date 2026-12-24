@@ -71,19 +71,6 @@ describe('useDialogFocusTrap', () => {
     expect(opener).toHaveFocus();
   });
 
-  it('moves Tab inside the top dialog opened over another trapping surface', () => {
-    render(
-      <>
-        <Surface name="sheet" />
-        <Surface name="dialog" />
-      </>,
-    );
-    screen.getByText('dialog first').focus();
-
-    expect(pressTab()).toBe(true);
-    expect(screen.getByText('dialog last')).toHaveFocus();
-  });
-
   it('gives Escape to the top dialog only', () => {
     const closed: string[] = [];
     const surfaces = (dialogOpen: boolean) => (

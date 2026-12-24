@@ -39,18 +39,10 @@ describe('ACP registry freshness before release', () => {
     expect(manifest.scripts?.['acp:registry:check']).toContain('--check');
   });
 
-  it('the release workflow really calls that check', () => {
-    expect(
-      /run:\s*pnpm acp:registry:check/.test(executableLines),
-      'Nothing on the release path asks whether the registry is fresh. ' +
-        'This script once existed with no caller, and nine entries went stale meanwhile',
-    ).toBe(true);
-  });
-
   it('asks **before** the build, since asking after building wastes time', () => {
     const checkAt = executableLines.search(/run:\s*pnpm acp:registry:check/);
     const buildAt = executableLines.indexOf('build-release-files:');
-    expect(checkAt).toBeGreaterThan(-1);
+    expect(checkAt, 'nothing on the release path asks whether the registry is fresh').toBeGreaterThan(-1);
     expect(buildAt).toBeGreaterThan(-1);
     expect(checkAt, 'the freshness check comes after the build job').toBeLessThan(buildAt);
   });

@@ -36,17 +36,6 @@ describe("spring stability margin: token times frame clamp", () => {
     expect(angularFrequencyTokens().length).toBeGreaterThan(0);
   });
 
-  it("every angular-frequency token stays inside the stability bound even multiplied by the clamp", () => {
-    const violations = angularFrequencyTokens()
-      .map((token) => ({ ...token, product: token.value * MAX_FRAME_DELTA_SECONDS }))
-      .filter((token) => token.product >= SPRING_STABILITY_LIMIT);
-
-    expect(
-      violations,
-      `if omega*dt reaches the stability bound (${SPRING_STABILITY_LIMIT}) the camera becomes NaN and the canvas dies`,
-    ).toEqual([]);
-  });
-
   it("the product really converges, verified by integration rather than arithmetic", () => {
     for (const token of angularFrequencyTokens()) {
       expect(

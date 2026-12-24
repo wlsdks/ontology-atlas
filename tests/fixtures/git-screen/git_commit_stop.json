@@ -1,0 +1,12 @@
+[
+  {
+    "answer": false,
+    "args": {},
+    "state": "no commit runs"
+  },
+  {
+    "answer": true,
+    "args": {},
+    "state": "a commit runs"
+  }
+]

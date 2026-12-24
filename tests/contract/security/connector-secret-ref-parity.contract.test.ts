@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { connectorSecretRef } from '@/shared/lib/connectors/connector-record';
 import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secrets';
 
 /**
@@ -34,8 +35,6 @@ describe('the connector secret marker means the same on both sides', () => {
   it('agrees on the reference format the keychain account is built from', () => {
     // Rust's validator: `connector` · id · variable, three colon-separated parts.
     expect(rust).toContain('matches!(parts.next(), Some("connector"))');
-    const built = 'connector:c1:NOTION_TOKEN'.split(':');
-    expect(built[0]).toBe('connector');
-    expect(built).toHaveLength(3);
+    expect(connectorSecretRef('c1', 'NOTION_TOKEN').split(':')).toEqual(['connector', 'c1', 'NOTION_TOKEN']);
   });
 });

@@ -3,7 +3,8 @@
  * is inferred from how long writing has stopped. The idle threshold is 2.24x the largest observed
  * in-session silence and equals `AGENT_ACTIVITY_STALE_AFTER_MS`.
  */
-import { toSlugTarget, type AgentActivityEntry } from "./agent-activity-log";
+import type { ActivityEntry } from "@/shared/contract/vault";
+import { toSlugTarget } from "./agent-activity-log";
 
 /** Writing quiet for this long counts as the session having ended; rationale in the file header. */
 export const AGENT_TASK_IDLE_MS = 5 * 60 * 1000;
@@ -45,7 +46,7 @@ const BATCH_TOOLS = new Set(["add_concepts", "add_relations"]);
  * Parses the MCP-owned summary text; if its wording changes the count falls back to 1, since an
  * undercount beats a notification that never appears.
  */
-export function entryWeight(entry: AgentActivityEntry): number {
+export function entryWeight(entry: ActivityEntry): number {
   if (!BATCH_TOOLS.has(entry.tool)) return 1;
   const matched = /(\d+) rows written/.exec(entry.summary);
   if (!matched) return 1;
@@ -85,7 +86,7 @@ export function hasWrites(counts: AgentWriteCounts): boolean {
 
 /** Oldest first. Pure: `nowMs` only decides whether the last session ended. */
 export function deriveAgentWorkSessions(
-  entries: readonly AgentActivityEntry[],
+  entries: readonly ActivityEntry[],
   nowMs: number,
   { idleMs = AGENT_TASK_IDLE_MS }: { idleMs?: number } = {},
 ): AgentWorkSession[] {

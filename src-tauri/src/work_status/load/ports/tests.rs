@@ -4,9 +4,9 @@ use std::time::Instant;
 use super::{PortHolder, PortRow};
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::load::attribute::ToolGroup;
-use crate::work_status::load::fake_mac::{EPOCH_SECONDS, FakeMac, HOME, MIB};
+use crate::work_status::load::fake_mac::{ATLAS_PID, EPOCH_SECONDS, FakeMac, HOME, MIB, sample};
 use crate::work_status::load::offers::Offers;
-use crate::work_status::load::{Asked, LoadRead, sample};
+use crate::work_status::load::{Asked, LoadRead};
 use machine_facts::AgentTool;
 
 const PLANTED: &str = "atlas-planted-7f3c";
@@ -18,12 +18,10 @@ fn read(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead {
     ];
     sample(
         mac,
-        &worktrees,
-        Asked::new(acp_pids, sent),
+        Asked::new(&worktrees, acp_pids, sent),
         None,
         &mut Offers::default(),
         Instant::now(),
-        EPOCH_SECONDS,
     )
     .expect("a sample")
     .0
@@ -169,7 +167,7 @@ fn an_agent_the_page_did_not_send_has_its_servers_told_and_nothing_else() {
     mac.ports.insert(30_517, vec![8081]);
     mac.add(30_520, 30_518, PLANTED, None, "/repo", 20);
     // An Atlas conversation in no listed worktree; its adapter's own port is nobody's server.
-    mac.add(40_517, 1, "node", None, "/Users/me", 20);
+    mac.add(40_517, ATLAS_PID, "node", None, "/Users/me", 20);
     mac.ports.insert(40_517, vec![9091]);
     mac.add(40_518, 40_517, "ruby", None, "/Users/me/shop", 20);
     mac.ports.insert(40_518, vec![9090]);
@@ -203,12 +201,10 @@ fn an_agent_is_said_to_be_outside_only_when_its_folder_says_so() {
     mac.folders.insert(30, "/Users/me/shop".into());
     let no_worktrees = sample(
         &mut mac,
-        &[],
-        Asked::new(&[], &[]),
+        Asked::new(&[], &[], &[]),
         None,
         &mut Offers::default(),
         Instant::now(),
-        EPOCH_SECONDS,
     );
     let ports = no_worktrees.expect("a sample").0.ports.expect("the ports");
     assert_eq!(told(&ports), ["8080 | Node | shop | an agent"]);
@@ -233,7 +229,7 @@ fn the_agents_own_port_has_no_row_and_its_own_tool_server_no_stop() {
 #[test]
 fn a_port_under_an_atlas_conversation_shows_under_it_without_a_stop() {
     let mut mac = FakeMac::with_cpu();
-    mac.add(40, 5, "node", None, "/repo", 20);
+    mac.add(40, ATLAS_PID, "node", None, "/repo", 20);
     mac.ports.insert(40, vec![7000]);
     mac.add(41, 40, "codex", Some(AgentTool::Codex), "/repo", 40);
     mac.add(42, 41, "zsh", None, "/repo", 1);

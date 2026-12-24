@@ -24,7 +24,7 @@
     "library": "Gather sources, write wiki pages from them, and ask questions that cite their passages, all inside your local Markdown folder.",
     "agents": "See the coding agents on this computer and connect them to Ontology Atlas over MCP.",
     "automations": "Schedule ontology reviews and document checks that run on your computer and leave proposals for you to review.",
-    "git": "Review your folder's Git history, read each change as a document, and restore a single file.",
+    "git": "Commit, push and pull the whole repository, discard changes or put them back, finish a merge, and read how each document changed.",
     "workStatus": "See the coding agent sessions and worktrees on this computer, what each one is changing, and what waits for you before a push.",
     "today": "What to check first, what is owed and what arrived in the last 7 days in a customer's organization, each row down to the claims it rests on.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",

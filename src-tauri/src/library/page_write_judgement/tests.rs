@@ -152,6 +152,50 @@ fn a_read_a_file_outside_the_wiki_and_an_unknowable_edit_give_no_verdict() {
 }
 
 #[test]
+fn an_edit_that_spells_the_path_another_way_is_judged_on_the_same_page() {
+    let vault = folder(&[("sources/plan.pdf", "pdf"), ("wiki/plan.md", GOOD)]);
+    let input = json!({ "old_string": "A claim.", "new_string": "A sharper claim." });
+    for page in ["/wiki/plan.md", "./wiki/plan.md", "wiki//./plan.md"] {
+        let verdict = judge(&request(&vault, page, &input)).unwrap().unwrap();
+        assert!(verdict.ok, "{page}: {:?}", verdict.problems);
+        assert_eq!(verdict.path, "wiki/plan.md");
+        assert_eq!(verdict.before.as_deref(), Some(GOOD));
+    }
+    let climbs = request(&vault, "wiki/../plan.md", &json!({ "content": GOOD }));
+    assert!(judge(&climbs).unwrap().is_none());
+}
+
+#[test]
+fn a_file_ending_in_capitals_is_read_by_its_own_name() {
+    let vault = folder(&[("sources/plan.pdf", "pdf"), ("wiki/plan.MD", GOOD)]);
+    let input = json!({ "old_string": "A claim.", "new_string": "A sharper claim." });
+    let verdict = judge(&request(&vault, "wiki/plan.MD", &input))
+        .unwrap()
+        .unwrap();
+    assert_eq!(verdict.path, "wiki/plan.MD");
+    assert_eq!(verdict.before.as_deref(), Some(GOOD));
+}
+
+/// Both answers are the disk's: a macOS or Windows disk opens `Wiki/` as `wiki/`, a Linux one keeps
+/// two folders.
+#[test]
+fn a_folder_in_another_letter_case_is_the_wiki_only_where_the_disk_opens_it_as_one() {
+    let vault = folder(&[("sources/plan.pdf", "pdf"), ("wiki/plan.md", GOOD)]);
+    let asked = request(&vault, "Wiki/plan.md", &json!({ "content": GOOD }));
+    if vault.join("Wiki").exists() {
+        assert_eq!(judge(&asked).unwrap().unwrap().path, "wiki/plan.md");
+    } else {
+        let refused = Err(PageJudgementError::NotTheWikiFolder);
+        assert_eq!(judge(&asked).map(|_| ()), refused);
+        fs::create_dir(vault.join("Wiki")).unwrap();
+        assert_eq!(judge(&asked).map(|_| ()), refused);
+    }
+    let empty = folder(&[]);
+    let first = request(&empty, "Wiki/plan.md", &json!({ "content": GOOD }));
+    assert!(judge(&first).unwrap().is_none(), "nothing there to compare");
+}
+
+#[test]
 fn a_folder_the_person_did_not_grant_is_refused_before_anything_is_read() {
     let vault = folder(&[("sources/plan.pdf", "pdf")]);
     let other = TestFolder::canonical("page-judgement-granted");
