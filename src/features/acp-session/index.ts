@@ -7,6 +7,7 @@ export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/ch
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
+export { useQuietTurn } from "./model/quiet-turn/use-quiet-turn";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
