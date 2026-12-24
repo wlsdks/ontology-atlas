@@ -305,6 +305,26 @@ fn an_end_whose_request_is_not_in_the_file_is_a_request_that_says_what_its_end_k
     assert_eq!(ends(&told), [("a", "open"), ("gone.example", "ok")]);
 }
 
+/// A merge in Git can put the lines of one side before those of the other.
+#[test]
+fn a_request_is_one_row_whichever_of_its_two_lines_is_above() {
+    let (start, end) = (sent("a", "1"), end("1", "denied"));
+    let below = read(&log_of(&[start.clone(), end.clone(), line("b")]), 5);
+    let above = read(&log_of(&[end.clone(), start.clone(), line("b")]), 5);
+    assert_eq!(counts(&above), [2, 0, 0]);
+    assert_eq!(above, below);
+
+    let between = read(&log_of(&[end.clone(), line("b"), start.clone()]), 5);
+    assert_eq!(ends(&between), [("a", "denied"), ("b", "ok")]);
+    let past = read(&log_of(&[end.clone(), line("b"), start.clone()]), 1);
+    assert_eq!((counts(&past), hosts(&past)), ([2, 0, 0], vec!["b"]));
+    let twice = read(&log_of(&[start.clone(), end.clone(), start, end]), 5);
+    assert_eq!(
+        (counts(&twice), ends(&twice)),
+        ([1, 0, 0], vec![("a", "denied")])
+    );
+}
+
 #[test]
 fn an_end_whose_row_is_past_adds_nothing() {
     let past = read(&log_of(&[sent("a", "1"), line("b"), end("1", "ok")]), 1);
