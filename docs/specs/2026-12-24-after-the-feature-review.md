@@ -62,7 +62,7 @@ on this repository the model picked 44 to 49% rightly.
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
 | C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | done (#5085) |
 | C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | done (#5063) |
-| C6 | The marking measurement is run again after C1, C2 and C4 | Same method, same limits, numbers added above | todo |
+| C6 | The marking measurement is run again after C1, C2 and C4 | Same method, same limits, numbers added above | done: 70% of 273 merges marked nothing, 59% against the map as it is now (see Revisions) |
 
 ## D. Easier to find and finish
 
@@ -149,3 +149,10 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   "concepts and projects" though it finds screens too, Wiki offers a program's own `instructions.txt` as a
   source, and the ring of the agent button's mark touches its words. Not walked: a second scheduled check, and
   the code-feature count of B2 on another project.
+- 2026-12-25: C6 run again by the same method over the last 14 days: 70% of 273 merges marked no concept, and
+  59% when the same merges are held against today's map. That share is not a failure rate: of the merges read
+  before, some changed no modeled behaviour, and Review names the changes that are off the map. A second
+  evaluation used the app on MIT-licensed repositories only (usememos/memos, honojs/hono), with a stand-in
+  agent, and its faults landed in #5171, #5175, #5177 and #5181. Still open from it: a promise cannot be
+  marked done by hand, nothing says that a new feature has no concept, no view starts at "since I was last
+  here", and "It's really this" is undone only while its toast is up.
