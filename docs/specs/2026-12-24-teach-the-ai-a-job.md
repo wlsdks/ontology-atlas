@@ -80,7 +80,7 @@ file, and is followed by Claude opened in the folder. Whether people value that 
    too.
 6. [1] When they put in something real, one case or several with a blank line between, Atlas does it under the job as it stands. A new
    question appears only if a case needs one. Real cases replace the made-up ones.
-7. [1] When they come back, the last job used is open with its field ready. The other jobs are listed by name, last used first.
+7. [1] When they come back, the last job used is open with its field ready. The other jobs are tabs beside it, last used first.
 8. [1] When they correct a rule, the new words replace the old, which stay in the file, and the cases on screen are done again. [2] A job can
    be renamed or removed, and either can be undone.
 9. [3] When they press **Do this in {agent}**, the app's own conversation opens in the folder with the job's name typed and not sent. The
@@ -225,3 +225,9 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   operation `organization_job_copy`, the text it makes and their tests.
 - 2026-12-25: a request for cases carries what the page has asked so far (`asked`), and a blank about the same thing takes that name; one
   thing had several names, so a person was asked twice. Measured above.
+- 2026-12-25: the page is read as a mail program is. The owner refused the first look, one long column of cards in which nothing stood
+  apart, and chose the first of the redrawn directions. The jobs are tabs, the cases a list at the left, one opened case with its answer as
+  a letter in the middle, the rules at the right. The question belongs to the opened letter, whose foot holds the one next act.
+- 2026-12-25: the built page was used in the app with Claude as a cake shop. 30 pasted cases were done in under a minute; the 27 opened
+  one by one with Copy and Next held 24 sums, all right. One answer about a cooling bag closed the six cases that asked for it, a claimed
+  promise of free lettering was marked and not followed, and the masked phone number stayed out. One run, read by the agent that built it.
