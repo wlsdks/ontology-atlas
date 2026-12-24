@@ -8,8 +8,8 @@ use vault_validation::{
 };
 
 use super::{
-    ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts, MovedCode,
-    SourceChoice, StaleNote, kind_of, position,
+    AROUND, ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts,
+    MovedCode, SourceChoice, StaleNote, kind_of, position,
 };
 
 /// The kinds `validate_vault` counts: a recheck takes the stale notes of all three.
@@ -144,6 +144,7 @@ impl CitingNotes {
     pub fn states(&self, git: &GitFacts, unchanged: &UnchangedPairs) -> EvidenceReply {
         let mut current = Vec::new();
         let mut changed = Vec::new();
+        let mut undated = vec![0; git.code.len()];
         for (note, at, source, code, judged) in self.judged(git, unchanged) {
             match judged.verdict {
                 Verdict::Current => current.push(at),
@@ -156,7 +157,12 @@ impl CitingNotes {
                         code,
                     ));
                 }
-                Verdict::Unknown => {}
+                Verdict::Unknown => {
+                    let cut = cut_history(note, source, git);
+                    if let Some(count) = cut.and_then(|cut| undated.get_mut(cut)) {
+                        *count += 1;
+                    }
+                }
             }
         }
         let is_cited = |source| {
@@ -166,9 +172,11 @@ impl CitingNotes {
         let sources = git
             .code
             .iter()
+            .zip(undated)
             .enumerate()
-            .map(|(source, code)| CodeSource {
+            .map(|(source, (code, undated))| CodeSource {
                 cited: is_cited(source),
+                undated,
                 ..code.source.clone()
             });
         EvidenceReply::Measured {
@@ -205,6 +213,24 @@ impl CitingNotes {
             notes: self.judged(git, unchanged).filter_map(stale).collect(),
         }
     }
+}
+
+/// The source whose cut history leaves `note` without a date to judge it by, its own first; `None`
+/// when what is missing was never committed. A note written since and not committed counts too:
+/// nothing here tells it from an old one.
+fn cut_history(note: &EvidenceConcept, source: usize, git: &GitFacts) -> Option<usize> {
+    let is_undated = |change: Option<&PathChange>| {
+        change.is_some_and(|change| change.exists && change.last_commit.is_none())
+    };
+    let cut = if is_undated(git.documents.get(&note.doc_path)) {
+        AROUND
+    } else {
+        let cited = &git.code.get(source)?.cited;
+        let mut paths = note.evidence_paths.iter();
+        paths.find(|path| is_undated(cited.get(*path)))?;
+        source
+    };
+    git.code.get(cut)?.is_cut_short.then_some(cut)
 }
 
 fn earlier_names(code: &CodeFacts, cited: &str) -> Vec<String> {

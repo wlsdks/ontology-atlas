@@ -36,9 +36,11 @@ export interface MapEvidence {
   stalePaths: ReadonlyMap<string, StaleEvidencePath>;
   /** Connected code folders that hold cited code and cannot be read now; an empty root is one the record does not tell. */
   unreached: readonly CodeSource[];
+  /** Repositories whose history is cut short, as in a shallow clone, so that their `undated` concepts are unknown and never unchanged. */
+  cutShort: readonly CodeSource[];
 }
 
-const UNMEASURED = { states: new Map(), movedPaths: new Map(), stalePaths: new Map(), unreached: [] } as const;
+const UNMEASURED = { states: new Map(), movedPaths: new Map(), stalePaths: new Map(), unreached: [], cutShort: [] } as const;
 const APP_ONLY: MapEvidence = { availability: 'app-only', ...UNMEASURED };
 const READING: MapEvidence = { availability: 'reading', ...UNMEASURED };
 const UNREADABLE: MapEvidence = { availability: 'unreadable', ...UNMEASURED };
@@ -60,7 +62,9 @@ const CONCEPT_STATES: GitQuestion<MapEvidence> = {
     sameEntries(shown.movedPaths, next.movedPaths) &&
     sameEntries(shown.stalePaths, next.stalePaths, sameStalePath) &&
     shown.unreached.length === next.unreached.length &&
-    shown.unreached.every((source, at) => source.root === next.unreached[at]!.root),
+    shown.unreached.every((source, at) => source.root === next.unreached[at]!.root) &&
+    shown.cutShort.length === next.cutShort.length &&
+    shown.cutShort.every(({ root, undated }, at) => root === next.cutShort[at]!.root && undated === next.cutShort[at]!.undated),
 };
 
 interface Measured {
@@ -89,8 +93,9 @@ function measured(reply: Measured, nodeAt: (at: number) => { id: string; sourceS
   }
   const cited = reply.sources.filter((source) => source.cited);
   const unreached = cited.filter((source) => !source.reached);
+  const cutShort = reply.sources.filter((source) => source.undated > 0);
   const isNoneRead = cited.length > 0 && unreached.length === cited.length;
-  return { availability: isNoneRead ? 'unreadable' : 'measured', states, movedPaths, stalePaths, unreached };
+  return { availability: isNoneRead ? 'unreadable' : 'measured', states, movedPaths, stalePaths, unreached, cutShort };
 }
 
 function sameStalePath(a: StaleEvidencePath, b: StaleEvidencePath): boolean {

@@ -24,6 +24,7 @@ export { useGitAnswer, useOpenFolderRoot, type GitQuestion } from './model/git-a
 export { useFileConcepts } from './model/use-file-concepts';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
+export { HistoryCutNote } from './ui/HistoryCutNote';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {
   useOpenVaultRevisionState,

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import { HistoryCutNote, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -8,7 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup } from '../../model/recheck';
 import { staleParts } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
-import type { RecheckReading } from '../../model/use-recheck';
+import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { NOTICE_ROOM } from '../notice-room';
 import { CheckGroupList } from './CheckGroupList';
@@ -37,13 +37,13 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
   const codeFolder = useTranslations('codeFolder');
   const locale = useLocale();
   const headingId = useId();
-  const { recheck, availability, mapCheck, searched, unreached } = reading;
+  const { recheck, availability, mapCheck, searched, unreached, cutShort } = reading;
   const { triage, settled } = board;
   const busy = reading.reading || board.readingCauses;
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
-  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && mapCheck?.found.state !== 'failed' && mapCheck?.found.state !== 'newer';
+  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && isWholeReading(reading) && mapCheck?.found.state !== 'failed' && mapCheck?.found.state !== 'newer';
   const { gone, moved } = staleParts(triage);
   const onlyGone = remaining > 0 && gone === remaining;
   const isConnected = searched.some((source) => source.connected);
@@ -56,7 +56,7 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;
   return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('flex flex-1 flex-col gap-6 pt-6', NOTICE_ROOM)}>
-    {allSettled ? <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('allSettled')}</h2>
+    {allSettled ? <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{isWholeReading(reading) ? t('allSettled') : t('progress', { done: settled })}</h2>
       : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {onlyGone ? <p className="text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('ledeGone', { count: remaining })}. {lookedIn}</p> : null}
     {doubtsFolder ? <div data-testid="recheck-right-folder" className="flex items-center justify-between gap-6 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-[var(--card-pad)]">
@@ -73,6 +73,7 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
       </p>
       <Button variant="outline" size="md" className="flex-none" onClick={onSeeMerged}>{codeFolder('connect')}</Button>
     </div> : null}
+    {cutShort.length > 0 ? <HistoryCutNote sources={cutShort} className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]" /> : null}
     {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">
       <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t(unmeasured)}</p>
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>

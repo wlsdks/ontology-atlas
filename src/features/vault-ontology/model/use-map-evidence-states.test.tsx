@@ -36,7 +36,7 @@ const FILES = {
   'capabilities/list.md': capability('List', 'path: src/list.ts'),
 };
 /** The made-up history's one repository (`site-data`). */
-const AROUND = { root: '/repository', connected: false, reached: true, cited: true };
+const AROUND = { root: '/repository', connected: false, reached: true, cited: true, undated: 0 };
 const written = { exists: true, lastChangedAt: DOC_TIME, lastCommit: WRITTEN };
 const moved = (lastChangedAt: string, lastCommit: string) => ({ exists: true, lastChangedAt, lastCommit });
 
@@ -107,13 +107,26 @@ describe('how the open folder stands on the code it cites', () => {
   });
 
   it('names a connected code folder that cannot be read, and draws no state of its concepts', async () => {
-    const away = { root: '/work/code', connected: true, reached: false, cited: true };
+    const away = { root: '/work/code', connected: true, reached: false, cited: true, undated: 0 };
     const sources = [{ ...AROUND, cited: false }, away];
     api.invoke.mockImplementation(async (command: string, args: unknown) =>
       command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], sources } : bridgeWithHistory(folder, () => history)(command, args as never));
     render(page());
     await waitFor(() => expect(shown()).toBe('unreadable'));
     expect(drawn.at(-1)!.unreached).toEqual([away]);
+  });
+
+  it('names a repository whose history is cut short, and drops it at the look after the rest is fetched', async () => {
+    const cut = { ...AROUND, undated: 3 };
+    let sources = [cut];
+    api.invoke.mockImplementation(async (command: string, args: unknown) =>
+      command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], sources } : bridgeWithHistory(folder, () => history)(command, args as never));
+    render(page());
+    await waitFor(() => expect(shown()).toBe('measured'));
+    expect(drawn.at(-1)!.cutShort).toEqual([cut]);
+    sources = [AROUND];
+    act(() => void lookAtGitAgain());
+    await waitFor(() => expect(drawn.at(-1)!.cutShort).toEqual([]));
   });
 
   it('follows a commit made outside Atlas at the next look', async () => {

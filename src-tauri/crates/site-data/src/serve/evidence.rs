@@ -101,6 +101,7 @@ impl GitNow {
                     connected: false,
                     reached: true,
                     cited: false,
+                    undated: 0,
                 },
                 cited: cited
                     .into_iter()
@@ -110,6 +111,7 @@ impl GitNow {
                     })
                     .collect(),
                 baselines: None,
+                is_cut_short: false,
             }],
             uncommitted: Some(
                 self.uncommitted

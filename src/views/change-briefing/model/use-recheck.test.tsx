@@ -11,7 +11,7 @@ vi.mock('@/features/library-rounds', () => ({ useMapCheckRecheck: () => ({ state
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: { nodes: world.nodes } }),
   useReviewRows: () => ({ rows: [], reading: world.reviews }),
-  useMapEvidenceStates: () => ({ availability: world.availability, states: new Map(), stalePaths: new Map(), unreached: [] }),
+  useMapEvidenceStates: () => ({ availability: world.availability, states: new Map(), stalePaths: new Map(), unreached: [], cutShort: [] }),
 }));
 
 const unread = () => renderHook(() => useRecheck(null)).result.current.unread;

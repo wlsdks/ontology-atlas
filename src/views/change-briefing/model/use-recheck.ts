@@ -20,6 +20,8 @@ export interface RecheckReading {
   searched: readonly CodeSource[];
   /** Connected code folders that cannot be read now. */
   unreached: readonly CodeSource[];
+  /** Repositories whose history is cut short: what changed before it begins is not known. */
+  cutShort: readonly CodeSource[];
   /** Concepts whose cited files were all found and unmoved. */
   intact: number;
   /** The rows are not known yet: the folder is still opening, or its reviews or its Git were never answered. */
@@ -28,6 +30,11 @@ export interface RecheckReading {
   reading: boolean;
   /** Null where no check belongs: the example, a folder without concepts, one outside Git that never had a check. */
   mapCheck: RecheckMapCheck | null;
+}
+
+/** Whether every concept with cited code was judged, so that a list without rows says nothing changed. */
+export function isWholeReading({ availability, unreached, cutShort }: Pick<RecheckReading, 'availability' | 'unreached' | 'cutShort'>): boolean {
+  return availability !== 'unreadable' && unreached.length === 0 && cutShort.length === 0;
 }
 
 /**
@@ -67,5 +74,5 @@ export function useRecheck(runner: SchedulesRunnerValue | null): RecheckReading 
   // Until the folder has opened it seems to hold no concepts, which reads as nothing to review.
   const isOpening = !vault.isReloadingSameVault && (vault.status === 'loading' || (vault.status === 'opening' && vault.manifest === null));
   const unread = isOpening || review.reading || evidence.availability === 'reading';
-  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, intact, unread, reading: unread || mapCheck?.found.state === 'reading', mapCheck };
+  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, cutShort: evidence.cutShort, intact, unread, reading: unread || mapCheck?.found.state === 'reading', mapCheck };
 }

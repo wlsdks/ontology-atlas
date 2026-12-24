@@ -401,8 +401,11 @@ vault server.
   other connector's token.
 - **The token stays out of the WebView too.** The reference becomes a value in
   Rust, one line before it leaves for the agent.
-- **Name collisions are called out first.** Codex silently drops an ACP-supplied server
-  whose name a config layer already holds.
+- **A name another agent's settings also hold is said, with the rename beside it.** The two servers
+  are set up apart, so a change of one does not reach the other. A name can be changed in the
+  server's settings here: its tokens and this Mac's consent stay with it, and nothing else in
+  its row changes. No Codex session carries an added server, because Atlas has not confirmed
+  that Codex asks before it uses another server's tool, and the panel gives that reason.
 
 **One list under one search.** The add dialog is one scroll: *Already on this
 computer* (this machine's own config files), *Ready to attach* (the catalogue, its capture

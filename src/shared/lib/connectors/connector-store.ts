@@ -66,8 +66,9 @@ export interface ConnectorStore {
   /** Every keychain place the file names now, also in a row that does not read; null when it is not known. */
   placesNamed(): Promise<ReadonlySet<string> | null>;
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
-  /** Both change the row the record was read from, or nothing when it is another by now. */
+  /** These change the row the record was read from, or nothing when it is another by now. */
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
+  rename(connector: ConnectorRecord, name: string): Promise<ConnectorWriteResult>;
   remove(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
   /** Library setup only: changed while its row is the `expected` one, or none, and no sibling has its name. */
   guardSetup(record: ConnectorRecord, expected: ConnectorRecord | null, activate: boolean,
@@ -262,6 +263,7 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
       ),
     setEnabled: (id, isOn) => enqueueChange({ change: { kind: 'switch', id, isOn } }, null),
     upsert: (connector) => enqueueChange({ change: save(connector) }, connector),
+    rename: (connector, name) => enqueueChange({ change: { kind: 'rename', id: connector.id, name } }, connector),
     remove: (connector) => enqueueChange({ change: { kind: 'remove', id: connector.id } }, connector),
   };
 }
