@@ -5,7 +5,6 @@ import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vau
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 import { deriveAgentWorkSessions } from '@/shared/lib/agent-activity/agent-work-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
-import { useAgentAttention as useAttentionPreferences } from '@/shared/lib/preferences/agent-activity-preferences';
 
 import {
   attentionBridgeAvailable,
@@ -14,6 +13,7 @@ import {
   sendNotification,
   windowFocused,
 } from './attention-bridge';
+import { useAgentAttention as useAttentionPreferences } from './attention-preferences';
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionAlert, type AttentionMoment } from './attention-moments';
 import { observeChatWaits, observeHostedRuns, observeLogSessions, type ObservedRunsStore } from './attention-sources';
 

@@ -1,4 +1,9 @@
-export { AgentAttentionWatcher } from './ui/AgentAttentionWatcher';
+export {
+  agentAttentionChanged,
+  resetAllAgentAttention,
+  useAgentAttention,
+  writeAgentAttention,
+} from './model/attention-preferences';
 export {
   sendAttentionTest,
   useAttentionReadiness,

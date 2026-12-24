@@ -46,10 +46,10 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
 
   it('turning system notifications on stores the choice and sends nothing', async () => {
     desktop({ platform: 'macos', notifications: 'available' });
-    window.localStorage.setItem('atlas.agentAttention.systemNotification', 'off');
+    window.localStorage.setItem('atlas.feature.agentAttention.systemNotification', 'off');
     renderSettings();
     fireEvent.click(within(row('attention-system-notification')).getByRole('radio', { name: 'On' }));
-    expect(window.localStorage.getItem('atlas.agentAttention.systemNotification')).toBe('on');
+    expect(window.localStorage.getItem('atlas.feature.agentAttention.systemNotification')).toBe('on');
     await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_readiness'));
     expect(tauri.invoke.mock.calls.map(([command]) => command)).toEqual(['attention_readiness']);
   });
@@ -107,7 +107,7 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     fireEvent.click(within(row('attention-finished')).getByRole('radio', { name: 'Off' }));
-    expect(window.localStorage.getItem('atlas.agentAttention.finished')).toBe('off');
+    expect(window.localStorage.getItem('atlas.feature.agentAttention.finished')).toBe('off');
     fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));
     expect(within(row('attention-finished')).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();

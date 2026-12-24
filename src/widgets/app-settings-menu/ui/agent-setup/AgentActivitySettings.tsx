@@ -3,18 +3,18 @@ import { BellRing } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import {
+  agentAttentionChanged,
+  resetAllAgentAttention,
   sendAttentionTest,
+  useAgentAttention,
   useAttentionReadiness,
   type AttentionReadinessState,
   type AttentionTestResult,
+  writeAgentAttention,
 } from '@/features/agent-attention';
 
 import { AGENT_NOTIFICATION_KINDS } from '@/shared/lib/agent-activity/agent-notifications';
 import {
-  agentAttentionChanged,
-  resetAllAgentAttention,
-  useAgentAttention,
-  writeAgentAttention,
   useAgentActivityStatusEnabled,
   useAgentNotificationsEnabled,
   useMutedAgentNotificationKinds,

@@ -97,8 +97,8 @@ describe('the attention watcher', () => {
 
   it('keeps to the moments and deliveries the person chose', async () => {
     focused = false;
-    window.localStorage.setItem('atlas.agentAttention.dock', 'off');
-    window.localStorage.setItem('atlas.agentAttention.finished', 'off');
+    window.localStorage.setItem('atlas.feature.agentAttention.dock', 'off');
+    window.localStorage.setItem('atlas.feature.agentAttention.finished', 'off');
     mount();
     setRuns(turn(1, 'running'), turn(2, 'running'));
     setRuns(turn(1, 'written'), turn(2, 'ended'));
