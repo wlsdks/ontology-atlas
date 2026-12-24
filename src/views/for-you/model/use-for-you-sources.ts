@@ -266,9 +266,11 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
   const refused = list.status === 'refused';
-  // A late or refused list leaves the sessions shown as they were.
-  const isLate = list.status === 'late' || refused;
-  const listRead = isLate && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
+  const answered = sessionReadOf(list.status);
+  // A late or refused list leaves the sessions shown as they were; after any other, a session whose last word stands has one.
+  const holdsRows = list.status === 'late' || refused ? list.readAtMs > 0 : list.rows.some((row) => row.state !== null);
+  const isLate = holdsRows && answered !== 'read' && answered !== 'pending';
+  const listRead = isLate ? 'read' : answered;
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
   if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || held?.status === 'unreadable' || held?.status === 'git-refused')) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.

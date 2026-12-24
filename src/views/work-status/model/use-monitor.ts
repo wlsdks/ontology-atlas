@@ -11,6 +11,7 @@ import {
   boardAgents,
   commandsToRead,
   EMPTY_RUNNING_MEMORY,
+  lastLeftOf,
   rememberLoad,
   runningSeen,
   stepStartsOf,
@@ -96,11 +97,11 @@ let keptSessions: { root: string | null; registry: SessionRegistry } = { root: n
  * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
  * those that `agents` names are given.
  */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
-  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs) : held;
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keptSessions = { root, registry: numbersOnly(current) };
@@ -205,7 +206,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
   const processesUnread = whyProcessesUnread(snapshot);
-  const sessions = useSessionRegistry(root, agents, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
+  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
