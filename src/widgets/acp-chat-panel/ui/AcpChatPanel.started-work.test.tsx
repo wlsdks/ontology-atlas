@@ -122,6 +122,16 @@ describe('a conversation at rest whose screen is left', () => {
     expect(ended()).toBe(1);
   });
 
+  it('leaves nothing behind when its agent died in the middle of a turn', async () => {
+    const view = await bootAtRest();
+    await startUserTurn('Run the checks.');
+    act(() => bridge.exit?.(1));
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'exited'));
+    view.rerender(<App seat={null} />);
+    await settled();
+    expect(keptPanels.read().map(({ key }) => key), 'the panel of a dead agent stays').toEqual([]);
+  });
+
   it('goes on beside a conversation of another folder', async () => {
     const view = await bootAtRest();
     bridge.leftRunning = true;

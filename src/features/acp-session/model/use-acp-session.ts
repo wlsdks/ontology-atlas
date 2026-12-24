@@ -513,6 +513,7 @@ export function useAcpSession({
           const stopAsked = activeTurnRef.current?.cancelRequested === true;
           if (midAnswer && !stopAsked) setError(AGENT_EXITED);
           finishTurn('failed', 'process_exited');
+          setAgentPid(null);
           setStatusTracked('exited');
           refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
           setApprovedOntologyWriteTracked(null);
