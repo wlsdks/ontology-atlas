@@ -24,6 +24,8 @@ confined-files = { path = "../confined-files" }
 memchr = "2"
 # Judges the collection file, for agents and the page alike.
 saved-constellations = { path = "../saved-constellations" }
+# What a secret looks like in a server's variables, arguments and address.
+secret-text = { path = "../secret-text" }
 # The page and the older builds write these files, and a text one cut may end in half an emoji.
 whole-characters = { path = "../whole-characters" }
 serde = { version = "1", features = ["derive"] }

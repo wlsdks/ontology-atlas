@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { FixDeletion } from '@/features/workarounds-fix';
+import type { FixWorktreeLoss } from '@/shared/contract/workarounds';
 import { weekEndDay, type FixRecord, type FixVerdict } from '@/shared/lib/workarounds';
 
 import type { FixRunView } from '../model/lens-model';
@@ -26,10 +28,14 @@ import { WorkaroundsLens, type WorkaroundsLensProps } from './WorkaroundsLens';
 // key was given are kept for a test that reads them.
 const translated = vi.hoisted(() => ({ values: new Map<string, Record<string, unknown>>() }));
 vi.mock('use-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
-    if (values) translated.values.set(key, values);
-    return key;
-  },
+  useTranslations: () =>
+    Object.assign(
+      (key: string, values?: Record<string, unknown>) => {
+        if (values) translated.values.set(key, values);
+        return key;
+      },
+      { has: (key: string) => !key.startsWith('no-words'), raw: (key: string) => key },
+    ),
   useFormatter: () => ({ number: (value: number) => String(value), dateTime: (value: Date) => value.toISOString().slice(0, 10) }),
 }));
 
@@ -46,8 +52,10 @@ function renderLens(overrides: Partial<WorkaroundsLensProps> = {}) {
     runs: [],
     onFix: vi.fn(),
     onSendBack: vi.fn(),
-    onDiscard: vi.fn(),
-    onRemove: vi.fn(),
+    deletions: {},
+    onAskToDelete: vi.fn(),
+    onDelete: vi.fn(),
+    onKeep: vi.fn(),
     onPutOnMap: vi.fn(),
     onBack: vi.fn(),
     onSetUpAgent: vi.fn(),
@@ -298,8 +306,9 @@ describe('WorkaroundsLens states', () => {
   });
 
   it('failed to start: the reason and Open Agent setup, with no record left', () => {
-    const props = withFix(null, { phase: 'startFailed', reason: 'offline' });
+    const props = withFix(null, { phase: 'startFailed', branch: '', reason: 'offline' });
     shown('result.startFailed');
+    shown('offline');
     fireEvent.click(screen.getByText('result.openAgents'));
     expect(props.onOpenAgents).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByText('fix'));
@@ -307,18 +316,18 @@ describe('WorkaroundsLens states', () => {
   });
 
   it('failed to start over a file the repository filters: its own sentence with the file, not a code', () => {
-    withFix(null, { phase: 'startFailed', reason: 'git-repository-filter: a.key' });
+    withFix(null, { phase: 'startFailed', branch: '', reason: 'git-repository-filter: a.key' });
     expect(screen.getByTestId('workarounds-run-start-failed').textContent).toContain('git-repository-filter (a.key)');
     expect(screen.queryByText('result.startFailed')).toBeNull();
   });
 
   it('failed to start over settings nobody could check: its own sentence, with nothing after it', () => {
-    withFix(null, { phase: 'startFailed', reason: 'git-conditional-settings' });
+    withFix(null, { phase: 'startFailed', branch: '', reason: 'git-conditional-settings' });
     expect(screen.getByTestId('workarounds-run-start-failed').textContent).toContain('git-conditional-settings');
     expect(screen.queryByText('result.startFailed')).toBeNull();
   });
 
-  it('merged: the settled count everywhere, fewer this week, and removing the worktree asks first', () => {
+  it('merged: the settled count everywhere, fewer this week, and removing the worktree is a press of its own', () => {
     const props = renderLens({ report: mergedReport, selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'merged', verdict: fixedVerdict })] });
     expect(screen.getByTestId('workarounds-inspector-count').textContent).toBe('9');
     expect(screen.getAllByTestId('workarounds-row').find((row) => row.dataset.place === LIBRARY_PLACE)!.textContent).toContain('9');
@@ -326,9 +335,7 @@ describe('WorkaroundsLens states', () => {
     expect(screen.getByText(/strip\.thisWeek/).textContent).toContain(String(mergedReport.total));
     expect(screen.getAllByText(/result\.merged/).length).toBe(2);
     fireEvent.click(screen.getByText('result.removeWorktree'));
-    shown('result.removeConfirm');
-    fireEvent.click(screen.getByTestId('workarounds-confirm-yes'));
-    expect(props.onRemove).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
   it('worktree moved or deleted: says so, offers nothing that deletes, and the place can be fixed again', () => {
@@ -339,13 +346,90 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
-  it('discard asks with the worktree and branch, and only the confirmation discards', () => {
+  const FIX = 'atlas/fix-stateLater-library-workspace';
+  const none = { paths: [], more: 0 };
+  const nothing: FixWorktreeLoss = { worktree: '/w/fix', commits: [], moreCommits: 0, uncommitted: none, leftOut: none, ignored: none };
+  const deleting = (deletion: FixDeletion, fix: Partial<FixRecord> | null = { verdict: fixedVerdict }, run?: Partial<FixRunView>) =>
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: fix ? [fixRecord(fix)] : [], runs: run ? [fixRun(run)] : [], deletions: { [FIX]: deletion } });
+
+  it('discard only asks, and the question names each commit and file that is lost', () => {
     const props = withFix({ verdict: fixedVerdict });
     fireEvent.click(screen.getByTestId('workarounds-discard'));
-    shown('result.discardConfirm');
-    expect(props.onDiscard).not.toHaveBeenCalled();
+    expect(props.onAskToDelete).toHaveBeenCalledWith(FIX);
+    expect(props.onDelete).not.toHaveBeenCalled();
+    cleanup();
+
+    const asked = deleting({
+      step: 'asking',
+      loss: {
+        ...nothing,
+        commits: [{ sha: '1234567890', subject: 'Keep the cart' }],
+        uncommitted: { paths: ['src/cart.ts'], more: 3 },
+        leftOut: { paths: ['.mcp.json'], more: 0 },
+        ignored: { paths: ['notes/'], more: 0 },
+      },
+    });
+    expect(translated.values.get('result.discardConfirm')).toEqual({ path: '/w/fix', branch: FIX });
+    expect(within(screen.getByTestId('workarounds-loss')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1234567 Keep the cart', 'src/cart.ts', '.mcp.json', 'notes/']);
+    expect(translated.values.get('result.loss.uncommitted')).toEqual({ count: 4 });
+    expect(translated.values.get('result.lossMore')).toEqual({ count: 3 });
+    fireEvent.click(screen.getByText('cancel'));
+    expect(asked.onKeep).toHaveBeenCalledWith(FIX);
+    expect(asked.onDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('result.discardYes'));
-    expect(props.onDiscard).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    expect(asked.onDelete).toHaveBeenCalledWith(FIX);
+  });
+
+  it('a question with nothing to lose says so', () => {
+    deleting({ step: 'asking', loss: nothing }, { state: 'merged' });
+    shown('result.nothingLost');
+    expect(screen.queryByTestId('workarounds-loss')).toBeNull();
+  });
+
+  it('says why a worktree was kept, and offers to look again', () => {
+    deleting({ step: 'refused', code: 'fix-operation-open' });
+    shown('fix-operation-open');
+    shown('result.discard');
+    cleanup();
+    deleting({ step: 'refused', code: 'no-words-for-it' });
+    shown('result.notDeleted');
+    cleanup();
+    deleting({ step: 'unknown' });
+    shown('result.deletionUnknown');
+    shown('result.discard');
+  });
+
+  it('while it deletes, offers nothing else to do with the fix', () => {
+    deleting({ step: 'deleting' });
+    shown('result.deleting');
+    expect(screen.queryByText('result.discard')).toBeNull();
+    expect(screen.queryByText('result.seeChange')).toBeNull();
+  });
+
+  it('a branch Git kept is not told as a worktree that was lost', () => {
+    deleting({ step: 'branchKept' }, { state: 'worktreeGone' });
+    shown('result.branchKept');
+    expect(screen.queryByText('result.worktreeGone')).toBeNull();
+  });
+
+  it('an agent that ended at once: says what became of the new worktree, and starts another only when it is gone', () => {
+    const run = { phase: 'startFailed', reason: 'agent-exited' } as const;
+    const cases: [FixDeletion, string, boolean][] = [
+      [{ step: 'looking' }, 'result.deleting', false],
+      [{ step: 'deleting' }, 'result.deleting', false],
+      [{ step: 'deleted' }, 'result.emptyDeleted', true],
+      [{ step: 'branchKept' }, 'result.branchKept', true],
+      [{ step: 'holdsWork', loss: nothing }, 'result.worktreeStays', false],
+      [{ step: 'refused', code: 'fix-still-changing' }, 'fix-still-changing', false],
+      [{ step: 'unknown' }, 'result.deletionUnknown', false],
+    ];
+    for (const [deletion, says, startsAnother] of cases) {
+      deleting(deletion, null, run);
+      shown('result.agentExited');
+      expect(screen.getByTestId('workarounds-run-start-failed').textContent).toContain(says);
+      expect(screen.queryByText('fix') !== null, deletion.step).toBe(startsAnother);
+      cleanup();
+    }
   });
 });
 

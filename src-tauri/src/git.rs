@@ -6,6 +6,7 @@
 
 mod base_line;
 mod briefing;
+mod changed;
 mod changes;
 mod classify;
 mod code_sources;
@@ -89,6 +90,8 @@ pub(crate) use base_line::base_reference;
 
 // What the caller asks in Git's own words, through the one hardened way Atlas starts Git.
 
+/// One local change, with a run that was ended on the way told apart from one Git refused.
+pub(crate) use changed::{Changed, changed};
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
 /// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on

@@ -6,6 +6,7 @@ use std::process::Command;
 use tempfile::TempDir;
 use workaround_count::{FixVerdict, NotRunReason, WorkaroundFinding};
 
+use super::super::fix_worktree::tests::turn_in;
 use super::super::fix_worktree::{FixStarts, start_in};
 use super::{judge_at, prepare_at};
 
@@ -91,32 +92,20 @@ impl Fixture {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();
         let repo = root.join("repo");
-        fs::create_dir_all(&repo).unwrap();
-        git(&repo, init);
-        // The person's own identity, which Atlas's commit of the fix uses; each worktree checked
-        // out as committed, where Windows's `core.autocrlf` would write CR LF.
-        for (key, value) in [
-            ("user.name", "Atlas Test"),
-            ("user.email", "test@example.invalid"),
-            ("commit.gpgsign", "false"),
-            ("core.autocrlf", "false"),
-        ] {
-            git(&repo, &["config", key, value]);
-        }
-        write(
-            &repo,
-            VIEW,
-            &format!("export function open(input) {{\n  {LATE_FOCUS}\n}}\n"),
-        );
-        write(&repo, LINT, "export default [];\n");
-        write(&repo, "README.md", "repo\n");
-        git(&repo, &["add", "."]);
-        git(&repo, &["commit", "-qm", "base"]);
+        test_git_settings::ready(&format!("{init:?}"), &repo, |repo| Self::plant(repo, init));
         before_fix(&repo);
         let fixes = root.join("data").join("fix-worktrees");
         fs::create_dir_all(&fixes).unwrap();
         let starts = FixStarts::default();
-        let started = start_in(&starts, &fixes, &repo, "folder:src/map", "focusLater").unwrap();
+        let started = start_in(
+            &turn_in(&repo),
+            &starts,
+            &fixes,
+            &repo,
+            "folder:src/map",
+            "focusLater",
+        )
+        .unwrap();
         Self {
             _dir: dir,
             repo,
@@ -126,6 +115,30 @@ impl Fixture {
             fix_id: started.fix_id,
             last_base: std::cell::RefCell::default(),
         }
+    }
+
+    fn plant(repo: &Path, init: &[&str]) {
+        fs::create_dir(repo).unwrap();
+        git(repo, init);
+        // The person's own identity, which Atlas's commit of the fix uses; each worktree checked
+        // out as committed, where Windows's `core.autocrlf` would write CR LF.
+        for (key, value) in [
+            ("user.name", "Atlas Test"),
+            ("user.email", "test@example.invalid"),
+            ("commit.gpgsign", "false"),
+            ("core.autocrlf", "false"),
+        ] {
+            test_git_settings::set(repo, &[(key, value)]);
+        }
+        write(
+            repo,
+            VIEW,
+            &format!("export function open(input) {{\n  {LATE_FOCUS}\n}}\n"),
+        );
+        write(repo, LINT, "export default [];\n");
+        write(repo, "README.md", "repo\n");
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "base"]);
     }
 
     /// The cause fixed: the focus happens when the input mounts.
@@ -150,11 +163,24 @@ impl Fixture {
     }
 
     fn judge(&self, line: Option<&str>) -> FixVerdict {
-        judge_at(&self.starts, &self.fixes, &self.fix_id, line, &classify).unwrap()
+        judge_at(
+            &turn_in(&self.repo),
+            &self.starts,
+            &self.fixes,
+            &self.fix_id,
+            line,
+            &classify,
+        )
+        .unwrap()
     }
 
     fn prepare(&self) -> Result<workaround_count::CheckPrepared, String> {
-        let prepared = prepare_at(&self.starts, &self.fixes, &self.fix_id)?;
+        let prepared = prepare_at(
+            &turn_in(&self.repo),
+            &self.starts,
+            &self.fixes,
+            &self.fix_id,
+        )?;
         if !prepared.base_worktree.is_empty() {
             *self.last_base.borrow_mut() = Some(PathBuf::from(&prepared.base_worktree));
         }
@@ -412,6 +438,7 @@ fn a_file_git_never_gives_makes_no_verdict() {
     let _installed =
         crate::test_git::stand_in::install(programs.path(), std::time::Duration::from_secs(2));
     let judged = judge_at(
+        &turn_in(&fixture.repo),
         &fixture.starts,
         &fixture.fixes,
         &fixture.fix_id,
@@ -495,7 +522,14 @@ fn a_moved_worktree_is_gone_for_prepare_and_judge() {
     );
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(
-        judge_at(&fixture.starts, &fixture.fixes, "main", None, &classify),
+        judge_at(
+            &turn_in(&fixture.repo),
+            &fixture.starts,
+            &fixture.fixes,
+            "main",
+            None,
+            &classify
+        ),
         Err("worktree-failed:not-a-fix".to_string())
     );
 }
@@ -619,7 +653,7 @@ fn an_agents_settings_never_reach_the_fix_branch() {
     // A repository inside the fix is not committed either, and is named.
     let inner = fixture.worktree.join("vendor/inner");
     fs::create_dir_all(&inner).unwrap();
-    git(&inner, &["init", "-q"]);
+    test_git_settings::repository(&inner, &[]);
 
     let prepared = fixture.prepare().unwrap();
 
@@ -670,7 +704,7 @@ fn a_worktree_swapped_for_a_link_to_the_checkout_commits_nothing_there() {
     std::os::unix::fs::symlink(&fixture.repo, &fixture.worktree).unwrap();
 
     assert_eq!(
-        super::ground::commit(&fix).map(|_| ()),
+        super::ground::commit(&turn_in(&fixture.repo), &fix).map(|_| ()),
         Err("worktree-gone".to_string())
     );
 
@@ -690,12 +724,21 @@ fn a_check_worktree_swapped_for_a_link_to_the_checkout_receives_no_check() {
     fixture.remove_late_focus();
     fixture.add_test();
     let fix = super::ground::locate(&fixture.starts, &fixture.fixes, &fixture.fix_id).unwrap();
-    let (tip, _) = super::ground::commit(&fix).unwrap();
-    let base = super::ground::ready_base(&fix).unwrap();
+    let (tip, _) = super::ground::commit(&turn_in(&fixture.repo), &fix).unwrap();
+    let base = super::ground::ready_base(&turn_in(&fixture.repo), &fix).unwrap();
     fs::rename(&base, base.with_file_name("moved")).unwrap();
     std::os::unix::fs::symlink(&fixture.repo, &base).unwrap();
 
-    assert!(super::changes::fill_base(&fixture.repo, &base, &tip, &[TEST.to_string()]).is_err());
+    assert!(
+        super::changes::fill_base(
+            &turn_in(&fixture.repo),
+            &fixture.repo,
+            &base,
+            &tip,
+            &[TEST.to_string()]
+        )
+        .is_err()
+    );
 
     assert!(!fixture.repo.join(TEST).exists());
     assert_eq!(git(&fixture.repo, &["status", "--porcelain"]), "");

@@ -6,6 +6,17 @@ mod generated_types_tests;
 mod one_at_a_time_tests;
 
 pub(super) use work_status_agent_sessions::WorkStatusAgentSessions;
+pub(super) use work_status_cleanup::{CleanupFailure, WorkStatusCleanup};
+#[cfg(not(windows))]
+pub(super) use work_status_cleanup::{
+    CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState, KeptReason,
+    WorkStatusCleanupInput,
+};
+#[cfg(not(windows))]
+pub(super) use work_status_cleanup_put_back::{
+    CleanupPutBack, CleanupRestored, WorkStatusCleanupPutBackInput,
+};
+pub(super) use work_status_cleanup_put_back::{CleanupPutBackFailure, WorkStatusCleanupPutBack};
 pub(crate) use work_status_fingerprint::{WorkStatusFingerprint, WorkStatusFingerprintInput};
 pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
 
@@ -14,6 +25,8 @@ act_door::operations! {
     fetch work_status_activity::WorkStatusActivity;
     fetch work_status_activity_stamps::WorkStatusActivityStamps;
     fetch work_status_agent_sessions::WorkStatusAgentSessions;
+    act work_status_cleanup::WorkStatusCleanup;
+    act work_status_cleanup_put_back::WorkStatusCleanupPutBack;
     fetch work_status_command_line::WorkStatusCommandLine;
     fetch work_status_field::WorkStatusField;
     fetch work_status_field_lights::WorkStatusFieldLights;

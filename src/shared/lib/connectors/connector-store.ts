@@ -5,12 +5,13 @@
  * change: overwriting one a newer Atlas wrote would delete someone's connectors.
  */
 import type {
-  Connector,
   ConnectorAsked,
   ConnectorChange,
   ConnectorsChangeAsked,
+  ConnectorRow,
   ConnectorsFile,
   ConnectorVariable,
+  UnreadRows,
 } from '@/shared/contract/vault';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
@@ -37,44 +38,63 @@ export type ConnectorReadResult =
       status: 'ok';
       connectors: ConnectorRecord[];
       secretLiteralKeys: string[];
+      /** Rows of the file that no Atlas session can use, which `connectors` leaves out. */
+      unread: UnreadRows;
     }
   | { status: 'missing' | 'malformed' | 'newer'; connectors: []; secretLiteralKeys: [] }
   /** Not known what the file holds; `code` has the sentence that says why. */
   | { status: 'unavailable'; code: UntoldCode; connectors: []; secretLiteralKeys: [] };
 
 export type ConnectorWriteResult = { connectors: ConnectorRecord[] } & (
-  | { status: 'saved'; secretLiteralKeys: string[] }
-  /** `blocked_secret`: a value under a credential's name would have been written in plain text. */
-  | { status: 'blocked_secret' | 'blocked_malformed' | 'blocked_newer' | 'conflict' | 'cancelled' }
+  | { status: 'saved'; secretLiteralKeys: string[]; unread: UnreadRows }
+  | { status: 'cancelled' }
   | { status: 'blocked_unavailable'; code: UntoldCode }
-  /** `code` has the sentence that says why, when there is one. */
-  | { status: 'write_failed'; code: string | null }
+  /**
+   * `code` has the sentence that says why, when there is one. `blocked_secret`: a secret would have
+   * been written in plain text. `changed`: the server is not the one the screen showed.
+   */
+  | {
+      status: 'blocked_malformed' | 'blocked_newer' | 'blocked_secret' | 'changed' | 'conflict' | 'write_failed';
+      code: string | null;
+    }
 );
 
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
+  /** Whether the file still holds the row the record was read from. */
+  isShown(connector: ConnectorRecord): Promise<boolean>;
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
+  /** Both change the row the record was read from, or nothing when it is another by now. */
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
-  remove(id: string): Promise<ConnectorWriteResult>;
+  remove(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
   /** Library setup only: changed while its row is the `expected` one, or none, and no sibling has its name. */
   guardSetup(record: ConnectorRecord, expected: ConnectorRecord | null, activate: boolean,
     isCurrent: () => boolean): Promise<ConnectorWriteResult>;
 }
 
+export const NONE_UNREAD: UnreadRows = { count: 0, hasSecret: false };
+
 const emptyRead = (): { connectors: []; secretLiteralKeys: [] } => ({ connectors: [], secretLiteralKeys: [] });
 
-function entryOf({ name, secretRef, value, hasPlainSecret }: ConnectorVariable): ConnectorValueEntry {
+function entryOf({ name, secretRef, value, shown, hasPlainSecret, isExposed, isSecretName }: ConnectorVariable): ConnectorValueEntry {
   return {
     name,
     ...(secretRef === null ? {} : { secretRef }),
     ...(value === null ? {} : { value }),
     ...(hasPlainSecret ? { secretLiteral: true } : {}),
+    ...(isExposed ? { exposed: true } : {}),
+    ...(isExposed && shown !== null ? { shown } : {}),
+    ...(isSecretName ? { secretName: true } : {}),
   };
 }
 
-function recordOf({ command, url, origin, env, headers, ...told }: Connector): ConnectorRecord {
+function recordOf({ server, version, line, isLineSecret }: ConnectorRow): ConnectorRecord {
+  const { command, url, origin, env, headers, ...told } = server;
   return {
     ...told,
+    rowVersion: version,
+    line,
+    ...(isLineSecret ? { lineHoldsSecret: true } : {}),
     ...(command === null ? {} : { command }),
     ...(url === null ? {} : { url }),
     ...(origin === null ? {} : { origin }),
@@ -102,9 +122,10 @@ function readResultOf(told: ToldConnectors): ConnectorReadResult {
     case 'ready':
       return {
         status: 'ok',
-        connectors: told.connectors.map(recordOf),
-        secretLiteralKeys: told.connectors.flatMap(({ name, env, headers }) =>
+        connectors: told.rows.map(recordOf),
+        secretLiteralKeys: told.rows.flatMap(({ server: { name, env, headers } }) =>
           [...env, ...headers].filter((entry) => entry.hasPlainSecret).map((entry) => `${name}.${entry.name}`)),
+        unread: told.unread,
       };
     case 'absent':
       return { status: 'missing', ...emptyRead() };
@@ -121,9 +142,9 @@ function readResultOf(told: ToldConnectors): ConnectorReadResult {
 function blocked(read: ConnectorReadResult): ConnectorWriteResult | null {
   switch (read.status) {
     case 'malformed':
-      return { status: 'blocked_malformed', connectors: [] };
+      return { status: 'blocked_malformed', code: 'connectors-damaged', connectors: [] };
     case 'newer':
-      return { status: 'blocked_newer', connectors: [] };
+      return { status: 'blocked_newer', code: 'written-by-newer-atlas', connectors: [] };
     case 'unavailable':
       return { status: 'blocked_unavailable', code: read.code, connectors: [] };
     default:
@@ -134,6 +155,7 @@ function blocked(read: ConnectorReadResult): ConnectorWriteResult | null {
 const REFUSALS = {
   'connectors-damaged': 'blocked_malformed',
   'connectors-plain-secret': 'blocked_secret',
+  'connectors-server-changed': 'changed',
   'connectors-setup-conflict': 'conflict',
   'written-by-newer-atlas': 'blocked_newer',
 } as const;
@@ -142,7 +164,7 @@ const REFUSALS = {
 function refusedWith(error: unknown, connectors: ConnectorRecord[]): ConnectorWriteResult {
   const code = parseNativeError(error).code ?? failureCodeOf(error);
   const status = code !== null && Object.hasOwn(REFUSALS, code) ? REFUSALS[code as keyof typeof REFUSALS] : null;
-  return status ? { status, connectors } : { status: 'write_failed', code, connectors };
+  return { status: status ?? 'write_failed', code, connectors };
 }
 
 export function createConnectorStore({ told, change }: ConnectorsMedium): ConnectorStore {
@@ -154,11 +176,30 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
     return run;
   };
 
+  /** The version each row has since this store's own changes, so the next of two quick ones finds it. */
+  const ours = new Map<string, string>();
+  const versionsOf = (file: ToldConnectors, id: string): string[] =>
+    file.kind === 'ready' ? file.rows.filter(({ server }) => server.id === id).map(({ version }) => version) : [];
+  const rowShown = (file: ToldConnectors, { id, rowVersion }: ConnectorRecord): string | null =>
+    rowVersion === undefined ? null
+    : versionsOf(file, id).includes(rowVersion) ? rowVersion
+    : ours.get(rowVersion) ?? rowVersion;
+  const noteOurs = (before: ToldConnectors, after: ToldConnectors, { id }: { id: string }) => {
+    const [had, has] = [versionsOf(before, id), versionsOf(after, id)];
+    const from = had.find((version) => !has.includes(version));
+    const to = has.find((version) => !had.includes(version));
+    if (from === undefined || to === undefined) return;
+    for (const [older, newest] of ours) if (newest === from) ours.set(older, to);
+    ours.set(from, to);
+    ours.delete(to);
+  };
+
   const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
 
   /** Made on the version just told; when another program wrote in between, once more on what it wrote. */
   const enqueueChange = (
-    asked: Omit<ConnectorsChangeAsked, 'seen'>,
+    asked: Omit<ConnectorsChangeAsked, 'seen' | 'shown'>,
+    shown: ConnectorRecord | null,
     isCurrent: () => boolean = () => true,
   ): Promise<ConnectorWriteResult> => {
     const attempt = async (): Promise<ConnectorWriteResult> => {
@@ -169,10 +210,15 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
       const block = blocked(read);
       if (block) return block;
       try {
-        const { connectors, secretLiteralKeys } = readResultOf(
-          await change({ ...asked, seen: file.kind === 'ready' ? file.version : null }),
-        );
-        return { status: 'saved', connectors, secretLiteralKeys };
+        const after = await change({
+          ...asked,
+          seen: file.kind === 'ready' ? file.version : null,
+          shown: shown && rowShown(file, shown),
+        });
+        noteOurs(file, after, asked.change);
+        const now = readResultOf(after);
+        const unread = now.status === 'ok' ? now.unread : NONE_UNREAD;
+        return { status: 'saved', connectors: now.connectors, secretLiteralKeys: now.secretLiteralKeys, unread };
       } catch (error) {
         if (error instanceof ChangedOnDiskError) throw error;
         return refusedWith(error, read.connectors);
@@ -192,6 +238,11 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 
   return {
     read: () => enqueue(readCurrent),
+    isShown: (connector) => enqueue(async () => {
+      const file = await told();
+      const shown = rowShown(file, connector);
+      return shown !== null && versionsOf(file, connector.id).includes(shown);
+    }),
     guardSetup: (record, expected, activate, isCurrent) =>
       enqueueChange(
         {
@@ -200,11 +251,12 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
             : save({ ...record, enabled: false }),
           expected: { server: expected && askedOf(expected) },
         },
+        null,
         isCurrent,
       ),
-    setEnabled: (id, isOn) => enqueueChange({ change: { kind: 'switch', id, isOn } }),
-    upsert: (connector) => enqueueChange({ change: save(connector) }),
-    remove: (id) => enqueueChange({ change: { kind: 'remove', id } }),
+    setEnabled: (id, isOn) => enqueueChange({ change: { kind: 'switch', id, isOn } }, null),
+    upsert: (connector) => enqueueChange({ change: save(connector) }, connector),
+    remove: (connector) => enqueueChange({ change: { kind: 'remove', id: connector.id } }, connector),
   };
 }
 

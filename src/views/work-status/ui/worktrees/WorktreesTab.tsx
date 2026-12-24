@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { isCleanupBusy, pressCleanup, removedCount, useCleanup } from '../../model/cleanup-run';
+import { pressCleanup, removedCount, useCleanup } from '../../model/cleanup-run';
 import type { Monitor } from '../../model/monitor-view';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
@@ -20,12 +20,13 @@ const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch: string; merged: number }) {
   const t = useTranslations('workStatus.cleanup');
   const cleanup = useCleanup();
-  const hidden = isCleanupBusy(cleanup) && !cleanup.open;
   const hint = t('buttonHint', { base: baseBranch });
   return (
     <Button size="sm" variant="ghost" data-testid="work-status-cleanup" title={hint} aria-description={hint} className="bg-[color:var(--color-overlay-2)] tabular-nums" onClick={() => void pressCleanup(root)}>
       <BrushCleaning size={ICON_SIZE.md} aria-hidden />
-      {hidden && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length }) : t('button', { count: merged })}
+      {!cleanup.open && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length })
+        : !cleanup.open && cleanup.phase === 'done' && cleanup.root === root ? t('header.done', { count: removedCount(cleanup) })
+          : t('button', { count: merged })}
     </Button>
   );
 }

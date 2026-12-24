@@ -73,7 +73,7 @@ describe('connector store', () => {
     const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: seed });
     const store = createVaultFileConnectorStore(disk.folder);
     expect((await store.read()).status).toBe(status);
-    for (const change of [store.upsert(record()), store.remove('c1'), store.setEnabled('c1', true), store.guardSetup(record(), null, false, () => true)]) {
+    for (const change of [store.upsert(record()), store.remove(record()), store.setEnabled('c1', true), store.guardSetup(record(), null, false, () => true)]) {
       expect((await change).status).toBe(refused);
     }
     expect(disk.text(CONNECTORS_RELATIVE_PATH)).toBe(seed);
@@ -93,12 +93,53 @@ describe('connector store', () => {
 
   it('upserts by id and removes by id', async () => {
     const store = createMemoryConnectorStore();
-    await store.upsert(record());
-    await store.upsert(record({ name: 'notion-renamed' }));
+    const shown = (await store.upsert(record())).connectors[0]!;
+    await store.upsert({ ...shown, name: 'notion-renamed' });
     expect((await store.read()).connectors).toHaveLength(1);
     expect((await store.read()).connectors[0]?.name).toBe('notion-renamed');
-    await store.remove('c1');
+    await store.remove((await store.read()).connectors[0]!);
     expect((await store.read()).connectors).toHaveLength(0);
+  });
+
+  describe('a save or a removal of a server somebody else changed', () => {
+    const theirs = JSON.stringify({ version: 1, connectors: [record({ command: '/bin/theirs' }), record({ id: 'c2', name: 'github' })] });
+
+    it.each(['upsert', 'remove'] as const)('is refused by %s with a reason of its own, and theirs stays', async (change) => {
+      const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: JSON.stringify({ version: 1, connectors: [record()] }) });
+      const store = createVaultFileConnectorStore(disk.folder);
+      const shown = (await store.read()).connectors[0]!;
+      disk.write(CONNECTORS_RELATIVE_PATH, theirs);
+
+      const refused = await store[change]({ ...shown, name: 'mine' });
+      expect(refused).toMatchObject({ status: 'changed', code: 'connectors-server-changed' });
+      // The screen gets what the file holds now, and a second try on that is made.
+      expect(refused.connectors[0]?.command).toBe('/bin/theirs');
+      expect(disk.text(CONNECTORS_RELATIVE_PATH)).toBe(theirs);
+      expect((await store[change](refused.connectors[0]!)).status).toBe('saved');
+    });
+
+    it('is made when they changed only another server', async () => {
+      const store = createMemoryConnectorStore(theirs);
+      const [shown] = (await store.read()).connectors;
+      await store.setEnabled('c2', true);
+      const saved = await store.upsert({ ...shown!, name: 'mine' });
+      expect(saved.connectors.map(({ name, enabled }) => [name, enabled])).toEqual([['mine', false], ['github', true]]);
+    });
+  });
+
+  it('takes quick changes made on one drawing of the screen, there and back', async () => {
+    const store = createMemoryConnectorStore();
+    const shown = (await store.upsert(record())).connectors[0]!;
+    const saves = await Promise.all(['a', 'ab', 'a', 'notion', 'abc'].map((name) => store.upsert({ ...shown, name })));
+    expect(saves.map(({ status }) => status)).toEqual(Array(5).fill('saved'));
+    expect((await store.read()).connectors.map(({ name }) => name)).toEqual(['abc']);
+  });
+
+  it('counts the rows it leaves out, and says that one holds a secret without saying it', async () => {
+    const rows = [{ id: 'x', name: 'x', transport: 'sse', env: [{ name: 'A_TOKEN', value: 'ntn_live_value' }] }, null];
+    const read = await createMemoryConnectorStore(JSON.stringify({ version: 1, connectors: rows })).read();
+    expect(read).toMatchObject({ status: 'ok', connectors: [], unread: { count: 2, hasSecret: true } });
+    expect(JSON.stringify(read)).not.toContain('ntn_live_value');
   });
 
   it('serializes concurrent writes so neither disappears', async () => {
@@ -127,7 +168,8 @@ describe('connector store', () => {
     const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: JSON.stringify({ version: 1, connectors: [typed] }) });
     const read = await createVaultFileConnectorStore(disk.folder).read();
     expect(read.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
-    expect(read.connectors).toEqual([{ ...typed, env: [{ name: 'NOTION_TOKEN', secretLiteral: true }] }]);
+    expect(read.connectors).toMatchObject([{ ...typed, env: [{ name: 'NOTION_TOKEN', secretLiteral: true }] }]);
+    expect(JSON.stringify(read)).not.toContain('ntn_live_value');
     expect(disk.calls.map(({ command }) => command)).toEqual(['vault_connectors']);
   });
 
@@ -149,7 +191,7 @@ describe('connector store', () => {
     const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: JSON.stringify({ version: 1, connectors: [typed], theme: 'dark' }) });
     const store = createVaultFileConnectorStore(disk.folder);
     const seen = (await store.read()).connectors[0]!;
-    const changed = await { save: () => store.upsert(seen), switch: () => store.setEnabled('c1', true), remove: () => store.remove('c1') }[kind]();
+    const changed = await { save: () => store.upsert(seen), switch: () => store.setEnabled('c1', true), remove: () => store.remove(seen) }[kind]();
     expect(changed.status).toBe('saved');
     expect(disk.calls.map(({ command }) => command)).toEqual(['vault_connectors', 'vault_connectors', 'vault_connectors_change']);
     const crossed = JSON.stringify([disk.calls, seen, changed]);

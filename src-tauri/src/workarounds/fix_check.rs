@@ -11,12 +11,13 @@ mod changes;
 mod ground;
 mod staging;
 
-pub(crate) use ground::holds_work;
+pub(super) use ground::{Uncommitted, uncommitted};
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
+use act_door::Turn;
 use tauri::{AppHandle, Manager};
 use workaround_count::classify::classify_file;
 use workaround_count::verdict::{self, check_kind, parse_check_line};
@@ -48,19 +49,23 @@ impl FixVerdicts {
 /// Reads a file's workarounds; the app's is `classify_file`, a test's its own.
 type Classify<'a> = &'a dyn Fn(&str, &str) -> Vec<WorkaroundFinding>;
 
-pub(crate) fn prepare(app: &AppHandle, fix_id: &str) -> Result<CheckPrepared, String> {
+pub(crate) fn prepare(app: &AppHandle, turn: &Turn, fix_id: &str) -> Result<CheckPrepared, String> {
+    let starts = app.state::<FixStarts>();
     end_fix_conversations(app, fix_id)?;
-    prepare_at(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
+    prepare_at(turn, &starts, &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn judge(
     app: &AppHandle,
+    turn: &Turn,
     fix_id: &str,
     check_line: Option<&str>,
 ) -> Result<FixVerdict, String> {
+    let starts = app.state::<FixStarts>();
     end_fix_conversations(app, fix_id)?;
     let verdict = judge_at(
-        &app.state::<FixStarts>(),
+        turn,
+        &starts,
         &fixes_root(app)?,
         fix_id,
         check_line,
@@ -74,19 +79,20 @@ pub(crate) fn judge(
 /// commit holds them, ready in a worktree of its base. With none there is nothing to run and no
 /// worktree is made; the page judges at once.
 fn prepare_at(
+    turn: &Turn,
     starts: &FixStarts,
     fixes_root: &Path,
     fix_id: &str,
 ) -> Result<CheckPrepared, String> {
     let fix = ground::locate(starts, fixes_root, fix_id)?;
-    let (tip, left_out) = ground::commit(&fix)?;
+    let (tip, left_out) = ground::commit(turn, &fix)?;
     let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
     let check_files = check_files(&changed);
     let base_worktree = if check_files.is_empty() {
         String::new()
     } else {
-        let base = ground::ready_base(&fix)?;
-        changes::fill_base(&fix.repo_root, &base, &tip, &check_files)?;
+        let base = ground::ready_base(turn, &fix)?;
+        changes::fill_base(turn, &fix.repo_root, &base, &tip, &check_files)?;
         base.to_string_lossy().into_owned()
     };
     let worktree = fix.worktree.to_string_lossy().into_owned();
@@ -110,6 +116,7 @@ fn prepare_at(
 /// read. A fix whose worktree is gone is judged so; the base worktree goes once judged, since a new
 /// check prepares it again.
 fn judge_at(
+    turn: &Turn,
     starts: &FixStarts,
     fixes_root: &Path,
     fix_id: &str,
@@ -128,7 +135,7 @@ fn judge_at(
         changes::recount(&fix.repo_root, &fix.base_commit, &tip, &changed, classify)?;
     let line = check_line.and_then(parse_check_line);
     let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
-    ground::drop_base(&fix);
+    ground::drop_base(turn, &fix);
     Ok(judged)
 }
 

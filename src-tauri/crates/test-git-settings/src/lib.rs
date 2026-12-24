@@ -16,7 +16,11 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+mod ready;
+
+pub use ready::{clone_folder, ready};
+
+const TEST_SETTINGS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/git-config");
 
 /// A folder nobody makes. Git takes an ignore and an attributes file from the settings folder also
 /// when it is given another global config.
@@ -25,6 +29,7 @@ const NO_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/no-settings");
 ctor::declarative::ctor! {
     #[ctor(unsafe)]
     fn leave_out_the_persons_settings() {
+        ready::name_this_program();
         let inherited = std::env::vars_os().map(|(name, _)| name);
         let of_git = inherited.filter(|name| name.to_string_lossy().starts_with("GIT_"));
         for name in of_git.collect::<Vec<_>>() {
@@ -32,9 +37,11 @@ ctor::declarative::ctor! {
             unsafe { std::env::remove_var(name) };
         }
         for (name, value) in [
-            ("GIT_CONFIG_GLOBAL", NULL_DEVICE),
+            ("GIT_CONFIG_GLOBAL", TEST_SETTINGS),
             ("GIT_CONFIG_NOSYSTEM", "1"),
             ("XDG_CONFIG_HOME", NO_FOLDER),
+            // No samples of hooks in a new repository or a clone: they are half of its files.
+            ("GIT_TEMPLATE_DIR", ""),
         ] {
             // SAFETY: as above.
             unsafe { std::env::set_var(name, value) };
@@ -48,23 +55,42 @@ pub const TESTER: [(&str, &str); 2] = [
     ("user.name", "atlas test"),
 ];
 
-/// Makes `folder` a repository on the branch `main`, with `settings` in its own config: one start of
-/// Git, however many settings. A commit in it starts no housekeeping of Git behind itself.
+/// Makes `folder` a repository on the branch `main`, with `settings` in its own config. Git runs once
+/// for all the repositories of a test program. A commit starts no housekeeping of Git behind itself.
 ///
 /// # Panics
 ///
-/// When the folder cannot be made or Git refuses it.
+/// When the folder cannot be made, is a repository already, or Git refuses it.
 pub fn repository(folder: &Path, settings: &[(&str, &str)]) {
     fs::create_dir_all(folder).expect("the repository's folder");
-    let made = Command::new("git")
-        .args(["init", "-q", "--object-format=sha1", "-b", "main"])
-        .current_dir(folder)
-        .output()
-        .expect("git runs");
-    let said = String::from_utf8_lossy(&made.stderr);
-    assert!(made.status.success(), "git init: {said}");
-    set(folder, &[("maintenance.auto", "false")]);
+    ready("an empty repository", &folder.join(".git"), |git_dir| {
+        let made_in = git_dir.with_extension("made");
+        fs::create_dir(&made_in).expect("a folder for Git");
+        let made = Command::new("git")
+            .args(["init", "-q", "--object-format=sha1", "-b", "main"])
+            .current_dir(&made_in)
+            .output()
+            .expect("git runs");
+        let said = String::from_utf8_lossy(&made.stderr);
+        assert!(made.status.success(), "git init: {said}");
+        set(&made_in, &[("maintenance.auto", "false")]);
+        fs::rename(made_in.join(".git"), git_dir).expect("the Git folder alone");
+    });
     set(folder, settings);
+}
+
+/// Takes every address out of the config of the repository at `folder`, for one that is to be cloned
+/// to another place: see [`ready`].
+///
+/// # Panics
+///
+/// When the config cannot be read or written.
+pub fn forget_addresses(folder: &Path) {
+    let config = folder.join(".git").join("config");
+    let named = fs::read_to_string(&config).expect("the repository's config");
+    let lines = named.lines().filter(|line| !line.contains("url = "));
+    let without: String = lines.flat_map(|line| [line, "\n"]).collect();
+    fs::write(&config, without).expect("the repository's config");
 }
 
 /// Adds `settings` to the config of the repository at `folder`, without a start of Git.

@@ -33,6 +33,7 @@ mod stopped_by_filter;
 mod text_files;
 mod touch_history;
 mod without_a_start;
+mod work_at_risk;
 mod working_tree;
 
 pub use argv::{as_own_run, subcommand_of, with_diff_family_guard};
@@ -55,6 +56,7 @@ pub use runner::{
 };
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
+pub use work_at_risk::{ENTRIES_LOOKED_AT, Unfinished, branches_held, found_inside};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 
 /// Why a hardened command could not be built or run.

@@ -514,28 +514,42 @@ base's own line), has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), a folder outside the repository folder, an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
-ignored path the main checkout does not also have, ignored, at the same place.
+ignored path the main checkout does not also have, ignored, at the same place. It keeps one
+that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and a build cache
+marked with `CACHEDIR.TAG` aside), one with more ignored files than it
+looks through (a million entries) or a folder it cannot read, one with a submodule, which Git refuses to remove, and a
+worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that
 was; a repository without `origin` judges from the local base. Every worktree has
 an answer: what is not removed is named with why, the main checkout and one whose
-folder is gone included; a branch without a worktree that never moved is left out.
+folder is gone included; a branch without a worktree that never moved is left out. A
+branch Put back made is left alone, with its worktree, until it moves, and its row says
+so; Git keeps no such mark for a detached worktree, which reads as having no commit of
+its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
 ten minutes. Later presses remove at once, one item at a time, oldest last
-commit first, on a thread of their own with each step sent over a channel.
-Before each act Rust writes a line (time, action, branch, head sha, result; no
-path; the last 1,000 in `<app data>/workshop-cleanup.log`), reads the item
-again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
+commit first, and each step reaches the page as it happens. Cleaning up and Put back
+are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line
+(time, branch or the last name of a detached worktree's folder, head sha, number of
+worktrees; no path) in `<app data>/acts.log` and its
+result after, and an item whose line cannot be written is not touched. It reads the item
+again (a change keeps it as `kept.changed`), once more right before Git deletes it, unlocks a stale lock, runs
 `git worktree remove` without `--force`, and deletes the branch only while it
 still points at the checked sha; no branch on origin is deleted. Rows read
 Waiting, Removing… and Removed · sha; the removing row wears the run-stage
 pulse, still under Reduce Motion, and the count and the time left (from the
 items that finished) count up. **Hide** closes the dialog and the button reads
-`cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
-shows the disk space this disk gained, every kept item by name under its reason,
-and **Put back**, which recreates each branch at its sha and each worktree at
-its path until **Close**; a name taken meanwhile is skipped and named. Ignored
+`cleanup.header.running`, then `cleanup.header.done`; pressing it reopens the dialog
+with the run or its result, never a second removal. When Atlas cannot tell whether an item
+was removed, or the answer of the press was lost, its row says so and names the folder to
+look at; the next removal starts from a new plan. An item that was not removed says why.
+At the end the dialog shows the disk space this disk gained, every kept item by name under
+its reason, and **Put back**, which recreates each branch at its sha and each worktree at
+its path, with the branch's own settings. An item comes back whole, or in part (its folder's
+place is taken, or Git stopped at the folder or the settings), and Put back is offered again until every item is
+whole or the dialog is closed with **Close**. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:
 [one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).

@@ -28,7 +28,8 @@ export function connectorDestination(connector: ConnectorRecord): string {
 
 /**
  * The variable names a waiting connector would pass when allowed, each as the person should read
- * it: a keychain reference by label only, a literal as `name=value`, a bare name as itself.
+ * it: a keychain reference by label only, a literal as `name=value` with the secret in it masked, a
+ * bare name as itself.
  */
 export function connectorPasses(
   connector: ConnectorRecord,
@@ -38,7 +39,14 @@ export function connectorPasses(
     typeof entry.secretRef === 'string'
       ? keychainLabel(entry.name)
       : typeof entry.value === 'string'
-        ? `${entry.name}=${entry.value}`
+        ? `${entry.name}=${entry.exposed ? (entry.shown ?? '••••') : entry.value}`
         : entry.name,
   );
+}
+
+/** The variables a value of which `connectorPasses` hides, or a part of it. */
+export function hiddenInPasses(connector: ConnectorRecord): string[] {
+  return [...connector.env, ...connector.headers]
+    .filter(({ exposed, value, shown }) => exposed && value !== undefined && shown !== value)
+    .map(({ name }) => name);
 }

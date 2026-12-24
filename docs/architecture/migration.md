@@ -65,7 +65,7 @@ and its pull request names any that moved since.
     keeps saying what runs today.
 11. **It lands within a day of being ready.** Other work changes the same files every day. A slice
     that takes longer lands in parts. Slices that stand on each other and are ready the same day share
-    one pull request, at most four, because CI's macOS machines are what a landing waits for.
+    one pull request, at most four.
 12. **A family is finished before the next begins.** Its old commands and its edges reach zero, so
     two ways to do one thing never stand side by side for longer than one family.
 13. **A new check follows a real fault.** A lint or the compiler is asked first. A rule that only
@@ -451,7 +451,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
-| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file itself is deleted by S11, so a rollback of this slice still finds it |
+| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
 | On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
 
@@ -476,7 +476,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
-| Deletes | the stop paths that signal without an offer; `workshop-cleanup.log`, which S10 read and left in place |
+| Deletes | the stop paths that signal without an offer |
 | On Linux, Windows | Linux: `pidfd`, no window. Windows: the end goes through the job object of S27 and has no graceful step, so End says "Ends it at once" before the press |
 | Size | S |
 
@@ -1218,9 +1218,51 @@ pass the door (S10).
     `Performs` and a macro for failure codes were tried and saved nothing.
   - *Wrong if* a second caller, a bot or a run, may push, pull or restore: it needs an offer on a card, and
     that act is written then, with that caller (S19, S22).
+- 2026-12-24: S12 is built: `fix_worktree_delete` replaces Discard and Remove of a fix's worktree, and the
+  fix's three other commands that write take a turn.
+  - "Commits only here" asks every other branch, tag and remote branch, so whether HEAD holds the branch is
+    no question of its own. `git log --all` would have said that nothing is lost: it counts the HEAD of the
+    very worktree that is deleted.
+  - One digest covers every file's stamp, ignored files too, so a note written after the question opened
+    keeps the worktree. It is read before and after the status, and the act looks once more after the
+    fix's conversations have ended.
+  - Kept, each with a reason: another repository or worktree inside, an unfinished Git operation there, a
+    HEAD on no branch or another, the branch in use elsewhere. Cleanup and this act share those checks in
+    `hardened-git`.
+  - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
+  - A turn is taken only in a command's own file and lent as `&Turn`.
+  - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
+    waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
   - By the narrower I2 above: a server taken off the list can be added again.
   - So the change crosses as the vault's other checked saves do, by a command on the handler list,
     which grew by one line (`vault_connectors_change`) in `shrinking-lists.toml`.
   - What a guided setup checked on the page (its server as it saw it, no other of that name) is
     checked in Rust, on the bytes that are then written.
+- 2026-12-24: S30, after its security review.
+  - What a secret looks like has one owner, the crate `secret-text`: the shown command line and the
+    server list both ask it, and the page has no rule of its own.
+  - "A secret typed by hand never reaches the page's messages" holds for the names Atlas always withheld.
+    A server that works with a secret under a name newly known would stop without it, and the page is what
+    starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
+    the arguments or the address crosses too, since the person allows that line by reading it.
+  - A save or a removal names the version of its row, so a change nobody saw is not undone.
+- 2026-12-24: what other projects learned goes into the slices that are not built yet. The sources, with
+  their licences, are in [the research](../research/2026-12-24-open-projects-for-the-unbuilt-agent-parts.md);
+  no library fits, and no code is copied.
+  - **S16.** After every `session/load` the runner sets the mode the person last saw, reads the program's
+    answer, and only then sends a prompt; without that answer it sends none. The Claude adapter Atlas pins
+    can come back in a mode that never asks. An over-long notification, or an answer whose id can be read,
+    does not end the turn.
+  - **S17.** Once a stop began, no new question is let in. Ending a group's members one by one is not
+    needed: in seven groups tried on macOS 27.2, the group signal was refused only when nobody was left.
+  - **S19.** Wait a little after the computer wakes; start missed runs of different schedules one after
+    another; report a due time that has passed from outside the scheduler; resume only when today's
+    permissions equal the saved ones.
+  - **S20 and S21** stay behind their trigger: three projects with such a program each had grave faults with
+    it. If it fires, a signed copy started by launchd is the first plan, not the fallback.
+  - **S22.** A stop works on an abandoned attempt too; the limit of agents at once is reserved in one step;
+    the base is checked before an attempt is counted.
+- 2026-12-24: the trial the plan asks for before S15 ran with the real Claude adapter (0.119.2, 22 prompts):
+  the actor, the two runners and the pure judge stand, and a cancel keeps the process alive. Codex was not
+  signed in on that computer, so all its cases are open; they are needed before S16 takes Codex.

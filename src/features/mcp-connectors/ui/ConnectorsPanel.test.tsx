@@ -15,6 +15,10 @@ const bridge = vi.hoisted(() => ({
   secretDeletes: [] as string[],
   /** Makes `connector_secret_delete` reject, as a locked keychain does. */
   deleteRejects: false,
+  /** The same of `connector_secret_set`. */
+  setRejects: false,
+  /** What another program does right after a token is stored. */
+  onSet: null as (() => void) | null,
   /** Makes `connector_secret_status` reject, as a keychain that cannot be opened does. */
   statusRejects: false,
   /** What a keychain read of a reference waits on before it answers; one with no entry answers at once. */
@@ -69,8 +73,10 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
       return { secretRef, stored: false, last4: null };
     },
     connectorSecretSet: async (secretRef: string, secret: string) => {
+      if (bridge.setRejects) throw new Error('keychain locked');
       bridge.secretSets.push({ ref: secretRef, secret });
       bridge.stored.set(secretRef, secret.slice(-4));
+      bridge.onSet?.();
       // The real bridge announces this so another mounted panel re-asks the keychain; the stand-in
       // announces it too, or the test would measure a screen the product never renders.
       window.dispatchEvent(new CustomEvent('ontology-atlas:connector-secret-change', { detail: secretRef }));
@@ -168,6 +174,8 @@ beforeEach(() => {
   bridge.discoveryRejects = false;
   bridge.secretDeletes = [];
   bridge.deleteRejects = false;
+  bridge.setRejects = false;
+  bridge.onSet = null;
   bridge.statusRejects = false;
   bridge.statusAfter = new Map();
   bridge.stored = new Map();
@@ -297,6 +305,7 @@ describe('connectors panel explains what runs before enabling', () => {
           args: [],
           envKeys: [],
           headerKeys: [],
+          secretKeys: [],
         },
       ],
       sources: [],
@@ -765,6 +774,7 @@ describe('connectors panel explains what runs before enabling', () => {
           url: 'https://mcp.linear.app/mcp',
           envKeys: [],
           headerKeys: ['Authorization'],
+          secretKeys: ['Authorization'],
         },
         {
           // The same address under another name in another tool's file: one server, both files named.
@@ -776,6 +786,7 @@ describe('connectors panel explains what runs before enabling', () => {
           url: 'https://mcp.linear.app/mcp',
           envKeys: [],
           headerKeys: ['Authorization'],
+          secretKeys: ['Authorization'],
         },
         {
           source: 'cursor-user',
@@ -786,6 +797,7 @@ describe('connectors panel explains what runs before enabling', () => {
           url: 'https://example.test/sse',
           envKeys: [],
           headerKeys: [],
+          secretKeys: [],
         },
       ],
       sources: [],
@@ -813,6 +825,7 @@ describe('connectors panel explains what runs before enabling', () => {
           args: ['-y', '@notionhq/notion-mcp-server'],
           envKeys: [],
           headerKeys: [],
+          secretKeys: [],
         },
         {
           source: 'claude-user',
@@ -823,6 +836,7 @@ describe('connectors panel explains what runs before enabling', () => {
           url: 'https://mcp.linear.app/mcp',
           envKeys: [],
           headerKeys: [],
+          secretKeys: [],
         },
       ],
       sources: [],
@@ -1006,6 +1020,7 @@ describe('connectors panel explains what runs before enabling', () => {
         args: [],
         envKeys: [],
         headerKeys: [],
+        secretKeys: [],
       })),
       sources: [],
     };
@@ -1146,7 +1161,7 @@ describe('a press that writes shows the whole line first', () => {
     ],
   ])('a found row for %s writes only the line it showed whole', async (_, shape) => {
     bridge.discovered = {
-      connectors: [{ source: 'vault-mcp-json', name: 'found', envKeys: [], headerKeys: [], ...shape }],
+      connectors: [{ source: 'vault-mcp-json', name: 'found', envKeys: [], headerKeys: [], secretKeys: [], ...shape }],
       sources: [],
     };
     const vault = fakeConnectorsVault();
@@ -1231,6 +1246,225 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(before);
   });
 
+  it('offers neither Allow nor the switch while two rows share an id, and says why on both', async () => {
+    const [first, second] = ['/bin/first', '/bin/second'].map((command) => (
+      { ...stdioRecord, name: command.slice(5), command, env: [], enabled: command === '/bin/first' }));
+    const vault = fakeConnectorsVault(
+      JSON.stringify({ version: 1, connectors: [first, second] }), '/Users/probe/repeated');
+    draw(<Panel handle={vault.handle} />);
+    const rows = await screen.findAllByTestId('connectors-item');
+    expect(screen.getByTestId('connectors-item-allow')).toBeDisabled();
+    expect(within(rows[1]!).getByTestId('connectors-item-toggle')).toBeDisabled();
+    for (const row of rows) expect(row).toHaveTextContent(ko.connectors.problem['id-not-unique']);
+
+    fireEvent.click(within(rows[1]!).getByTestId('connectors-item-menu'));
+    expect(within(await screen.findByTestId('connectors-item-dialog')).getByRole('heading')).toHaveTextContent('second');
+  });
+
+  it('warns of a secret the file holds, shows it nowhere, and goes on working', async () => {
+    const typed = {
+      ...stdioRecord, args: ['--api-key', 'in-the-arguments'], enabled: true,
+      env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }],
+    };
+    const vault = fakeConnectorsVault(seeded(typed), '/Users/probe/exposed');
+    draw(<Panel handle={vault.handle} />);
+    const row = await screen.findByTestId('connectors-item');
+    expect(screen.getByTestId('connectors-item-exposed')).toHaveTextContent('DB_PASS');
+    expect(screen.getByTestId('connectors-item-exposed-line')).toHaveTextContent(ko.connectors.exposedLine);
+    expect(screen.getByTestId('connectors-item-waiting-passes')).toHaveTextContent('DB_PASS=••••');
+    fireEvent.click(screen.getByTestId('connectors-item-allow'));
+    await waitFor(() => expect(row).toHaveAttribute('data-connector-enabled', 'true'));
+
+    openDetail();
+    expect(await screen.findByTestId('connectors-item-variable-exposed')).toHaveTextContent(ko.connectors.exposedValue);
+    expect(screen.queryByTestId('connectors-item-variable-value')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('typed-in-the-file');
+
+    fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
+    await waitFor(() => expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('typed-in-the-file'));
+    expect(bridge.stored.get('connector:c1:DB_PASS')).toBeDefined();
+    // Moved here by the person who had allowed it, so it is not asked again.
+    await waitFor(() => expect(screen.queryByTestId('connectors-item-exposed')).toBeNull());
+    expect(row).toHaveAttribute('data-connector-enabled', 'true');
+    expect(screen.queryByTestId('connectors-item-waiting')).toBeNull();
+  });
+
+  it('shows on the consent card what would run beside a secret, and says which value it hides', async () => {
+    const vault = fakeConnectorsVault(seeded({
+      ...stdioRecord, enabled: true,
+      env: [
+        { name: 'NODE_OPTIONS', value: '--require /tmp/x.js --token=planted' },
+        { name: 'GH_PAT', value: 'planted' },
+        { name: 'LOG_LEVEL', value: 'debug' },
+      ],
+    }), '/Users/probe/consent');
+    draw(<Panel handle={vault.handle} />);
+    const passes = await screen.findByTestId('connectors-item-waiting-passes');
+    expect(within(passes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'NODE_OPTIONS=--require /tmp/x.js --token=••••', 'GH_PAT=••••', 'LOG_LEVEL=debug',
+    ]);
+    expect(screen.getByTestId('connectors-item-waiting-hidden')).toHaveTextContent('NODE_OPTIONS, GH_PAT');
+    expect(document.body.innerHTML).not.toContain('planted');
+  });
+
+  it('says on the consent card that what runs holds a character nobody can see', async () => {
+    const vault = fakeConnectorsVault(seeded({
+      ...stdioRecord, enabled: true, env: [{ name: 'NODE_OPTIONS', value: '--require /tmp/x\u202ejs' }],
+    }), '/Users/probe/unseen');
+    draw(<Panel handle={vault.handle} />);
+    expect(await screen.findByTestId('connectors-item-waiting-unseen')).toHaveTextContent(ko.connectors.waitingUnseen);
+  });
+
+  it('keeps a secret in the file when the keychain does not take it', async () => {
+    const seed = seeded({ ...stdioRecord, env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }] });
+    const vault = fakeConnectorsVault(seed);
+    bridge.setRejects = true;
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    fireEvent.click(await screen.findByTestId('connectors-item-variable-keychain'));
+    expect(await screen.findByTestId('connectors-item-keychain-refused')).toBeInTheDocument();
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(seed);
+  });
+
+  it('shows a plain word under a secret\'s name, without a warning', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'AUTH', value: 'none' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    expect(screen.queryByTestId('connectors-item-exposed')).toBeNull();
+    openDetail();
+    expect(await screen.findByTestId('connectors-item-variable-value')).toHaveValue('none');
+    expect(screen.queryByTestId('connectors-item-variable-refused')).toBeNull();
+  });
+
+  describe('a tick on a screen that is no longer true', () => {
+    const typed = { ...stdioRecord, env: [{ name: 'GH_PAT', value: 'the-old-one' }] };
+    const ref = 'connector:c1:GH_PAT';
+    const path = '.ontology-atlas/connectors.json';
+
+    it('writes nothing over a newer token when somebody changed the server', async () => {
+      const vault = fakeConnectorsVault(seeded(typed));
+      draw(<Panel handle={vault.handle} />);
+      await screen.findByTestId('connectors-item');
+      openDetail();
+      const theirs = seeded({ ...stdioRecord, env: [{ name: 'GH_PAT', secretRef: ref }] });
+      vault.files.set(path, theirs);
+      bridge.stored.set(ref, 'newer');
+      fireEvent.click(await screen.findByTestId('connectors-item-variable-keychain'));
+      await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(ko.failures['connectors-server-changed'], expect.anything()));
+      expect(bridge.secretSets).toEqual([]);
+      expect(bridge.stored.get(ref)).toBe('newer');
+      expect(vault.files.get(path)).toBe(theirs);
+    });
+
+    it('leaves a token the keychain already holds, and the value in the file', async () => {
+      const seed = seeded(typed);
+      const vault = fakeConnectorsVault(seed);
+      bridge.stored.set(ref, 'newer');
+      draw(<Panel handle={vault.handle} />);
+      await screen.findByTestId('connectors-item');
+      openDetail();
+      fireEvent.click(await screen.findByTestId('connectors-item-variable-keychain'));
+      expect(await screen.findByTestId('connectors-item-keychain-refused')).toHaveTextContent(
+        ko.connectors.keychainOccupied.replace('{name}', 'GH_PAT'),
+      );
+      expect(bridge.secretSets).toEqual([]);
+      expect(vault.files.get(path)).toBe(seed);
+    });
+
+    it('takes back what it wrote when the save is refused after it', async () => {
+      const vault = fakeConnectorsVault(seeded(typed));
+      draw(<Panel handle={vault.handle} />);
+      await screen.findByTestId('connectors-item');
+      openDetail();
+      const theirs = seeded({ ...typed, command: '/bin/theirs' });
+      bridge.onSet = () => vault.files.set(path, theirs);
+      fireEvent.click(await screen.findByTestId('connectors-item-variable-keychain'));
+      await waitFor(() => expect(bridge.secretDeletes).toEqual([ref]));
+      expect(bridge.stored.size).toBe(0);
+      expect(vault.files.get(path)).toBe(theirs);
+    });
+
+    it('forgets no token when the save that lets go of it is refused', async () => {
+      const kept = { ...stdioRecord, env: [{ name: 'GH_PAT', secretRef: ref }] };
+      const vault = fakeConnectorsVault(seeded(kept));
+      bridge.stored.set(ref, 'newer');
+      draw(<Panel handle={vault.handle} />);
+      await screen.findByTestId('connectors-item');
+      openDetail();
+      vault.files.set(path, seeded({ ...kept, command: '/bin/theirs' }));
+      fireEvent.click(await screen.findByTestId('connectors-item-variable-keychain'));
+      await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(ko.failures['connectors-server-changed'], expect.anything()));
+      expect(bridge.secretDeletes).toEqual([]);
+      expect(bridge.stored.get(ref)).toBe('newer');
+    });
+  });
+
+  it('takes a value the keychain has made idle out of the file', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ ...stdioRecord.env[0], name: 'GH_PAT', secretRef: 'connector:c1:GH_PAT', value: 'left-behind' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    fireEvent.click(within(await screen.findByTestId('connectors-item-variable-exposed')).getByRole('button'));
+    await waitFor(() => expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('left-behind'));
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('connector:c1:GH_PAT');
+  });
+
+  it('says the servers it cannot read rather than that there is none', async () => {
+    const vault = fakeConnectorsVault(seeded(
+      { id: 'x', name: 'x', transport: 'sse', env: [{ name: 'A_TOKEN', value: 'typed-in-the-file' }] },
+      { id: 'y', name: 'y', transport: 'sse' },
+    ));
+    draw(<Panel handle={vault.handle} />);
+    const said = await screen.findByTestId('connectors-unread');
+    expect(said).toHaveTextContent('2개');
+    expect(said).toHaveTextContent(ko.connectors.unreadSecret);
+    expect(screen.queryByTestId('connectors-empty')).toBeNull();
+    expect(screen.getByTestId('connectors-add-open')).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('typed-in-the-file');
+  });
+
+  it('removes nothing somebody changed since it was shown, keeps its token and says so', async () => {
+    const vault = fakeConnectorsVault(seeded(stdioRecord));
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    const theirs = seeded({ ...stdioRecord, command: '/bin/theirs' });
+    vault.files.set('.ontology-atlas/connectors.json', theirs);
+    confirmRemove();
+    await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(ko.failures['connectors-server-changed'], expect.anything()));
+    expect(screen.getByTestId('connectors-item-runs')).toHaveTextContent('/bin/theirs');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(theirs);
+    expect(bridge.secretDeletes).toEqual([]);
+  });
+
+  it('keeps the token when the removal could not be made at all', async () => {
+    const vault = fakeConnectorsVault(seeded(stdioRecord));
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    vault.files.set('.ontology-atlas/connectors.json', '{"version":2,"servers":[]}');
+    confirmRemove();
+    await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(ko.failures['written-by-newer-atlas'], expect.anything()));
+    expect(bridge.secretDeletes).toEqual([]);
+  });
+
+  it('removes one of two rows with one id and keeps the token the other uses', async () => {
+    const other = { ...stdioRecord, name: 'other', command: '/bin/other' };
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    const vault = fakeConnectorsVault(seeded(other, stdioRecord));
+    draw(<Panel handle={vault.handle} />);
+    const rows = await screen.findAllByTestId('connectors-item');
+    fireEvent.click(within(rows[0]!).getByTestId('connectors-item-menu'));
+    confirmRemove();
+    await waitFor(() => expect(screen.getAllByTestId('connectors-item')).toHaveLength(1));
+    expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-name', 'notion');
+    expect(screen.queryByTestId('connectors-item-problem')).toBeNull();
+    expect(bridge.secretDeletes).toEqual([]);
+  });
+
   it('cannot be allowed until the keychain has said that its token is there', async () => {
     let answer!: () => void;
     bridge.statusAfter.set('connector:c1:NOTION_TOKEN', new Promise((resolve) => { answer = resolve; }));
@@ -1251,6 +1485,7 @@ describe('one row per thing that actually runs', () => {
     url: null,
     envKeys: [],
     headerKeys: [],
+    secretKeys: [],
   };
 
   it('collapses identical transport, command and arguments across files', () => {
@@ -1278,6 +1513,7 @@ describe('one row per thing that actually runs', () => {
         url: 'https://example.test/mcp',
         envKeys: [],
         headerKeys: [],
+        secretKeys: [],
       },
     ]);
     expect(groups).toHaveLength(3);
@@ -1286,7 +1522,7 @@ describe('one row per thing that actually runs', () => {
   it.each(['sse', 'unknown'] as const)(
     'tells %s servers without a command apart by their address',
     (transport) => {
-      const remote = { transport, command: null, args: [], envKeys: [], headerKeys: [] };
+      const remote = { transport, command: null, args: [], envKeys: [], headerKeys: [], secretKeys: [] };
       const groups = groupDiscovered([
         { ...remote, source: 'cursor-user', name: 'a', url: 'https://a.test/sse' },
         { ...remote, source: 'cursor-user', name: 'b', url: 'https://b.test/sse' },

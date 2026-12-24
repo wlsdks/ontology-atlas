@@ -14,16 +14,13 @@ use crate::shown;
 /// The lines with no newer-build case yet, by the slice of `docs/architecture/migration.md` that
 /// gives them one. An entry goes with its case, and `the_allowance_only_shrinks` holds how many
 /// are left; none is added.
-pub const NO_CASE_YET: [(&str, &[&str]); 2] = [
-    ("S10", &["workshop-cleanup.log"]),
-    (
-        "S19",
-        &[
-            ".ontology-atlas/map-check-schedule.json",
-            ".ontology-atlas/rounds.json",
-        ],
-    ),
-];
+pub const NO_CASE_YET: [(&str, &[&str]); 1] = [(
+    "S19",
+    &[
+        ".ontology-atlas/map-check-schedule.json",
+        ".ontology-atlas/rounds.json",
+    ],
+)];
 
 /// The build-per-folder case of the derived index: two builds keep two folders, so neither meets
 /// the other's file.

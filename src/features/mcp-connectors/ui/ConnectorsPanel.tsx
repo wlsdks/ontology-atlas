@@ -22,6 +22,8 @@ import {
   recordFromDiscovered,
   type CustomPrefill,
 } from '../model/connector-draft';
+import { addFailureReason } from '../model/add-failure-reason';
+import { connectorPlace } from '../model/connector-place';
 import { forgetSecrets } from '../model/connector-secrets';
 import { useConnectorDiscovery } from '../model/use-connector-discovery';
 import { useConnectorSecretPresence } from '../model/use-connector-secret-presence';
@@ -95,9 +97,22 @@ export function ConnectorsPanel({
     [t, toast],
   );
 
+  /** A change made from a row has no dialog to stay open, so its refusal is said here. */
+  const sayIfRefused = useCallback(
+    async (write: Promise<ConnectorWriteResult | null>) => {
+      const result = await write;
+      const reason = addFailureReason(result);
+      if (reason === null || result?.status === 'cancelled') return result;
+      const code = result && 'code' in result ? result.code : null;
+      toast.show(failureOf(code ?? '') ?? t('addFailed', { reason: t(`addFailReason.${reason}`) }), 'warning');
+      return result;
+    },
+    [failureOf, t, toast],
+  );
+
   const [addOpen, setAddOpen] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const detail = store.connectors.find((connector) => connector.id === detailId) ?? null;
+  const [detailPlace, setDetailPlace] = useState<string | null>(null);
+  const detail = store.connectors.find((connector) => connectorPlace(store.connectors, connector) === detailPlace) ?? null;
   // Held, not looked up: the confirmation outlives the row, and a title derived from `store.connectors` would blank mid-sentence.
   const [pending, setPending] = useState<ConnectorRecord | null>(null);
   const [removalAnnouncement, setRemovalAnnouncement] = useState('');
@@ -107,7 +122,7 @@ export function ConnectorsPanel({
   // `loading` is not emptiness: the empty card waits for a real answer.
   /** Not known what is attached, and nothing can be saved, so neither the empty card nor its button is true. */
   const isUntold = store.status === 'newer' || store.status === 'unreadable';
-  const isEmpty = store.status !== 'loading' && !noFolder && !isUntold && store.connectors.length === 0;
+  const isEmpty = store.status !== 'loading' && !noFolder && !isUntold && store.connectors.length === 0 && store.unread.count === 0;
   const { incoming, linkNotice } = useInstallLinkArrival();
   // Bumped when a removal completes so an effect places focus after `useDialogFocusTrap`'s cleanup; focusing in the click handler would be undone by its restore.
   const [removedTick, setRemovedTick] = useState(0);
@@ -197,6 +212,17 @@ export function ConnectorsPanel({
         </p>
       ) : null}
 
+      {store.unread.count > 0 ? (
+        <p
+          role="status"
+          data-testid={`${testIdPrefix}-unread`}
+          className="mt-3 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+        >
+          {t('unread', { count: store.unread.count, path: CONNECTORS_RELATIVE_PATH })}
+          {store.unread.hasSecret ? ` ${t('unreadSecret')}` : null}
+        </p>
+      ) : null}
+
       {isEmpty ? (
         /*
          * A blank slate in one centred column, so the card's spare width frames it. What you attach talks to
@@ -267,9 +293,9 @@ export function ConnectorsPanel({
         isOnHere={store.isOnHere}
         waitingHere={store.waitingHere}
         changedSinceAllowed={store.changedSinceAllowed}
-        onToggle={(id, enabled) => void store.setEnabled(id, enabled)}
-        onAllow={(id) => void store.allowHere(id)}
-        onOpenDetail={setDetailId}
+        onToggle={(connector, enabled) => void sayIfRefused(store.setEnabled(connector, enabled))}
+        onAllow={(connector) => void store.allowHere(connector)}
+        onOpenDetail={(connector) => setDetailPlace(connectorPlace(store.connectors, connector))}
         testIdPrefix={testIdPrefix}
       />
 
@@ -310,11 +336,12 @@ export function ConnectorsPanel({
         connector={detail}
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
-        onClose={() => setDetailId(null)}
-        onUpsert={(connector) => void store.upsert(connector)}
+        onClose={() => setDetailPlace(null)}
+        isShown={store.isShown}
+        onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
-          setDetailId(null);
+          setDetailPlace(null);
           setPending(connector);
         }}
         testIdPrefix={testIdPrefix}
@@ -322,16 +349,20 @@ export function ConnectorsPanel({
 
       <RemoveConfirmDialog
         connector={pending}
+        forgetsTokens={store.connectors.filter(({ id }) => id === pending?.id).length === 1}
         onCancel={() => setPending(null)}
         onConfirm={(connector) => {
           setPending(null);
           /* The opener's dialog closed and its row is leaving, so `removedTick` puts focus on "Add a connector" instead of `main#main`. */
           setRemovedTick((tick) => tick + 1);
-          setRemovalAnnouncement(t('removedAnnouncement', { name: connector.name }));
-          void forgetSecrets(connector.id, [...connector.env, ...connector.headers]).then((kept) => {
-            // The removal goes ahead; a token the keychain kept is said, not left on the machine unsaid.
+          void sayIfRefused(store.remove(connector)).then(async (result) => {
+            // The tokens go only with their row, and not while another row of the same id names them.
+            if (result?.status !== 'saved') return;
+            setRemovalAnnouncement(t('removedAnnouncement', { name: connector.name }));
+            if (result.connectors.some(({ id }) => id === connector.id)) return;
+            const kept = await forgetSecrets(connector.id, [...connector.env, ...connector.headers]);
+            // A token the keychain kept is said, not left on the machine unsaid.
             if (kept.length > 0) toast.show(t('secretsKeptToast', { name: connector.name }), 'warning');
-            return store.remove(connector.id);
           });
         }}
         testIdPrefix={testIdPrefix}

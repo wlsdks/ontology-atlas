@@ -8,11 +8,12 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::HardeningError;
 use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
+use crate::git_folder::git_folder;
 use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
 use crate::program_keys::may_hold_one;
 use crate::text_files::{NamedTexts, refuse_unbounded};
@@ -223,6 +224,29 @@ fn nearest_dot_git(folder: &Path) -> Option<NearestDotGit> {
         });
     }
     None
+}
+
+/// Whether nothing at or above `folder` could make `git` find a repository from there: no `.git`, and
+/// no `HEAD`, which every repository in a folder of its own holds. False says nothing.
+pub(crate) fn is_surely_in_none(folder: &Path) -> bool {
+    let is_absent = |path: PathBuf| {
+        fs::symlink_metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+    };
+    let holds_none = |folder: PathBuf| {
+        folder
+            .ancestors()
+            .all(|above| is_absent(above.join(".git")) && is_absent(above.join("HEAD")))
+    };
+    // Windows trims a name such as `notes.` where a program does not ask it not to, so `git` may
+    // look in the folder `notes` beside it.
+    let is_kept_long = |folder: &Path| {
+        let given = git_folder(folder);
+        matches!(given.components().next(), Some(Component::Prefix(prefix)) if prefix.kind().is_verbatim())
+    };
+    // `git` looks above the real folder; the one named is looked at as well, to be sure.
+    [fs::canonicalize(folder), std::path::absolute(folder)]
+        .into_iter()
+        .all(|folder| folder.is_ok_and(|folder| !is_kept_long(&folder) && holds_none(folder)))
 }
 
 fn is_same_folder(one: &Path, other: &Path) -> bool {
@@ -620,6 +644,66 @@ mod tests {
         assert!(!files.is_still_here(), "the folder leads to another one");
         lead_to_first();
         assert!(files.is_still_here(), "it leads there again");
+    }
+
+    /// Asked of the files on every state of the folder, against what `git` says of it.
+    #[test]
+    fn a_folder_is_surely_in_no_repository_only_where_git_finds_none() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink as link;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_dir as link;
+        let base = tempfile::tempdir().expect("folder");
+        let root = fs::canonicalize(base.path()).expect("folder");
+        let vault = root.join("vault/notes");
+        fs::create_dir_all(&vault).expect("folder");
+        let init = |arguments: &[&str]| {
+            let made = std::process::Command::new("git")
+                .args(["init", "-q"])
+                .args(arguments)
+                .current_dir(&root)
+                .status();
+            assert!(made.expect("git").success());
+        };
+        let git_finds_none = |folder: &Path| {
+            let asked = std::process::Command::new("git")
+                .args(["rev-parse", "--absolute-git-dir"])
+                .current_dir(folder)
+                .output();
+            !asked.expect("git").status.success()
+        };
+        assert!(is_surely_in_none(&vault) && git_finds_none(&vault));
+        assert!(!is_surely_in_none(&root.join("gone")), "no folder at all");
+
+        init(&["."]);
+        assert!(!is_surely_in_none(&vault) && !git_finds_none(&vault));
+        fs::remove_dir_all(root.join(".git")).expect("remove");
+        assert!(is_surely_in_none(&vault), "it is looked for again");
+
+        init(&["--separate-git-dir", "elsewhere", "vault"]);
+        assert!(!is_surely_in_none(&vault), "a file names it");
+        fs::remove_file(root.join("vault/.git")).expect("remove");
+
+        init(&["--bare", "bare"]);
+        let inside = root.join("bare/refs");
+        assert!(!is_surely_in_none(&inside) && !git_finds_none(&inside));
+        link(&inside, root.join("vault/leads")).expect("link");
+        assert!(!is_surely_in_none(&root.join("vault/leads")));
+
+        link(root.join("nowhere"), root.join("vault/.git")).expect("link");
+        assert!(!is_surely_in_none(&vault), "a name that leads nowhere");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_windows_would_name_otherwise_is_left_to_git() {
+        let base = tempfile::tempdir().expect("folder");
+        let root = fs::canonicalize(base.path()).expect("folder");
+        for name in ["notes", "notes."] {
+            fs::create_dir(root.join(name)).expect("folder");
+        }
+        assert!(is_surely_in_none(&root.join("notes")));
+        assert!(!is_surely_in_none(&root.join("notes.")));
     }
 
     /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.

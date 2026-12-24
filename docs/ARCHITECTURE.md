@@ -376,6 +376,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
@@ -698,11 +699,11 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
+| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
 | `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
-| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict, send back and discard |
+| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict and send back; and the deletion: the question with what is lost, the press, and how it ended |
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's

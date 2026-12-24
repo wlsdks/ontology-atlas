@@ -81,7 +81,7 @@ fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-git-fifo");
     fs::create_dir_all(&base).unwrap();
-    plain_git(&base, &["init", "-q"]);
+    test_git_settings::repository(&base, &[]);
     let made = Command::new("mkfifo")
         .arg(base.join(".git/pipe"))
         .status()
@@ -110,7 +110,7 @@ fn a_config_git_cannot_read_refuses_the_run() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-git-unreadable");
     fs::create_dir_all(&base).unwrap();
-    plain_git(&base, &["init", "-q"]);
+    test_git_settings::repository(&base, &[]);
     let included = base.join(".git/included");
     fs::write(&included, "[filter \"hidden\"]\n\tclean = touch planted\n").unwrap();
     plain_git(&base, &["config", "include.path", "included"]);
@@ -174,7 +174,7 @@ fn a_hostile_embedded_repo_config_does_not_execute_on_status() {
         shell_path(&marker)
     );
     fs::write(upstream.join("atlas/config"), config).unwrap();
-    plain_git(&upstream, &["init", "-q"]);
+    test_git_settings::repository(&upstream, &[]);
     seed_identity(&upstream);
     plain_git(&upstream, &["add", "-A"]);
     plain_git(&upstream, &["commit", "-qm", "seed"]);
@@ -230,7 +230,7 @@ fn a_hostile_local_fsmonitor_is_neutralised_on_status() {
     let base = base_temp.path().join("atlas-sec-fsmon");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -280,7 +280,7 @@ fn a_hostile_clean_filter_is_neutralised_on_add() {
     let base = base_temp.path().join("atlas-sec-filter");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join(".gitattributes"), b"*.md filter=evil\n").unwrap();
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
@@ -369,7 +369,7 @@ fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
     let base = base_temp.path().join("atlas-sec-hook");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -407,7 +407,7 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
     let base = base_temp.path().join("atlas-sec-precommit");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -448,7 +448,7 @@ fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised()
         let base = base_temp.path().join(format!("atlas-sec-filter-{scope}"));
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        plain_git(&repo, &["init", "-q"]);
+        test_git_settings::repository(&repo, &[]);
         seed_identity(&repo);
         fs::write(repo.join(".gitattributes"), b"*.md filter=hidden\n").unwrap();
         fs::write(repo.join("note.md"), b"# one\n").unwrap();
@@ -564,7 +564,7 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
 
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     let hooks = repo.join(".git/hooks");
     fs::create_dir_all(&hooks).unwrap();

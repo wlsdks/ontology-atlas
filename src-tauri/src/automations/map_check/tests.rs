@@ -159,7 +159,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     code.write("src/a.ts", "export const a = 1;\n");
     code.write("src/old.ts", "export const old = 1;\n");
     code.write("src/gone.ts", "export const gone = 1;\n");
-    git(&code.folder, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&code.folder, &[]);
     git(&code.folder, &["add", "-A"]);
     code.commit("2026-01-01T09:00:00+00:00");
     let concept = |title: &str, path: &str, text: &str| {
@@ -181,7 +181,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     code.write("src/stay.ts", "export const stay = 1;\n");
     git(&code.folder, &["add", "-A"]);
     code.commit("2026-01-02T09:00:00+00:00");
-    git(&map.folder, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&map.folder, &[]);
     git(&map.folder, &["add", "-A"]);
     map.commit("2026-01-03T09:00:00+00:00");
     code.write("src/a.ts", "export const a = 2;\n");

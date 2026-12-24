@@ -1,29 +1,53 @@
 pub(super) mod presses;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The bare repository stands in for `origin` locally; nothing touches the network.
 pub(super) struct Scratch {
-    _dir: crate::test_folder::TestFolder,
+    dir: crate::test_folder::TestFolder,
     pub(super) work: PathBuf,
     origin: PathBuf,
 }
 
 impl Scratch {
+    /// A repository with one commit.
     pub(super) fn new(name: &str) -> Self {
-        let dir = crate::test_folder::TestFolder::new(&format!("remote-state-{name}"));
-        let work = dir.join("work");
-        let origin = dir.join("origin.git");
-        test_git_settings::repository(&work, &test_git_settings::TESTER);
-        let scratch = Self {
-            _dir: dir,
-            work,
-            origin,
-        };
-        scratch.commit("one.md", "one");
+        Self::made(name, "", |_| {})
+    }
+
+    /// The same after `more`, which runs once for all tests that ask for `recipe` from one line:
+    /// see [`test_git_settings::ready`].
+    #[track_caller]
+    pub(super) fn made(name: &str, recipe: &str, more: impl FnOnce(&Self)) -> Self {
+        let scratch = Self::nothing_yet(name);
+        test_git_settings::ready(recipe, &scratch.dir, |folder| {
+            let built = Self::nothing_yet("building").at(folder);
+            test_git_settings::repository(&built.work, &test_git_settings::TESTER);
+            built.commit("one.md", "one");
+            more(&built);
+        });
         scratch
+    }
+
+    fn nothing_yet(name: &str) -> Self {
+        let dir = crate::test_folder::TestFolder::new(&format!("remote-state-{name}"));
+        let folder = dir.clone();
+        Self {
+            dir,
+            work: PathBuf::new(),
+            origin: PathBuf::new(),
+        }
+        .at(&folder)
+    }
+
+    fn at(self, folder: &Path) -> Self {
+        Self {
+            work: folder.join("work"),
+            origin: folder.join("origin.git"),
+            ..self
+        }
     }
 
     pub(super) fn git(&self, args: &[&str]) -> String {
@@ -84,9 +108,25 @@ impl Scratch {
 
     /// Makes the bare repository and names it `origin`.
     pub(super) fn add_origin(&self) {
-        let origin = self.origin.to_string_lossy().into_owned();
-        self.git(&["init", "-q", "--bare", "-b", "main", &origin]);
-        self.git(&["remote", "add", "origin", &origin]);
+        test_git_settings::ready("", &self.origin, |bare| {
+            fs::create_dir(bare).unwrap();
+            let made = Command::new("git")
+                .args(["init", "-q", "--bare", "-b", "main"])
+                .current_dir(bare)
+                .status();
+            assert!(made.unwrap().success());
+        });
+        self.follow_origin(&self.work);
+        test_git_settings::set(
+            &self.work,
+            &[("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")],
+        );
+    }
+
+    /// Names the bare repository `origin` in the config of `clone`.
+    pub(super) fn follow_origin(&self, clone: &Path) {
+        let url = self.origin.to_string_lossy();
+        test_git_settings::set(clone, &[("remote.origin.url", &url)]);
     }
 
     pub(super) fn origin_main(&self) -> Option<String> {

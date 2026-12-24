@@ -1,27 +1,24 @@
 import { useSyncExternalStore } from 'react';
+import type { CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRestored, KeptReason } from '@/shared/contract/work-status';
+import { offer, press, type Became, type Offer, type Step } from '@/shared/lib/atlas-client/act';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
-import {
-  closeCleanup,
-  planCleanup,
-  putBackCleanup,
-  runCleanup,
-  type CleanupEvent,
-  type CleanupItem,
-  type CleanupKept,
-  type CleanupKeptReason,
-  type CleanupPlan,
-} from '@/shared/lib/work-status/tauri-cleanup';
+import '@/shared/lib/work-status/tauri-cleanup';
+
+const offerRemoval = (repositoryPath: string) => offer('work_status_cleanup', { repositoryPath });
+const offerPutBack = (removal: string) => offer('work_status_cleanup_put_back', { removal });
+type NameOf<Asked extends (input: string) => Promise<unknown>> = Extract<Awaited<ReturnType<Asked>>, { kind: 'ok' }> extends { value: Offer<infer Name> } ? Name : never;
+type Removal = NameOf<typeof offerRemoval>;
+type PutBack = NameOf<typeof offerPutBack>;
 
 export type CleanupPhase = 'idle' | 'fetching' | 'confirm' | 'removing' | 'done' | 'nothing' | 'failed';
-export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'puttingBack' | 'putBack' | 'notPutBack';
+/** `unknown`: Atlas cannot tell whether it was removed. `leftUnknown`: whether it was put back. */
+export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'branchLeft' | 'folderLeft' | 'unknown' | 'puttingBack' | 'putBack' | 'notPutBack' | 'folderTaken' | 'folderStopped' | 'settingsStopped' | 'stillStands' | 'leftUnknown';
 
 export interface CleanupRow {
   item: CleanupItem;
   status: CleanupRowStatus;
-  /** Why a row Rust re-checked stayed: `changed` or `gitStopped`. */
-  reason: CleanupKeptReason | null;
-  /** The branch or folder name that is taken now, for a row not put back. */
-  taken: string | null;
+  /** The code of a change that was not made. */
+  code: string | null;
   startedAtMs: number | null;
   endedAtMs: number | null;
 }
@@ -30,14 +27,18 @@ export interface CleanupState {
   phase: CleanupPhase;
   /** Shown in the centre; hidden while it runs, the header carries the count. */
   open: boolean;
+  /** The repository it was asked for. */
+  root: string;
   plan: CleanupPlan | null;
   rows: CleanupRow[];
-  freed: number | null;
+  /** The disk's free bytes before the first change that was made and after the last. */
+  free: { before: number; after: number } | null;
   putBack: 'none' | 'running' | 'done';
-  putBackCount: number | null;
+  /** Why nothing was read, removed or put back at all. */
+  failure: string | null;
 }
 
-export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, plan: null, rows: [], freed: null, putBack: 'none', putBackCount: null };
+export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
 
 /** Seen once the person pressed Remove on the plan: later presses remove at once. Never a name or path. */
 export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
@@ -47,35 +48,66 @@ export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
 });
 
 export function rowsOf(plan: CleanupPlan): CleanupRow[] {
-  return plan.remove.map(item => ({ item, status: 'waiting', reason: null, taken: null, startedAtMs: null, endedAtMs: null }));
+  return plan.remove.map(item => ({ item, status: 'waiting', code: null, startedAtMs: null, endedAtMs: null }));
 }
 
-function withRow(state: CleanupState, key: string, change: Partial<CleanupRow>): CleanupState {
+function withRow(state: CleanupState, key: string | undefined, change: Partial<CleanupRow>): CleanupState {
   return { ...state, rows: state.rows.map(row => (row.item.key === key ? { ...row, ...change } : row)) };
 }
 
-/** One step Rust sent, applied to what the dialog shows. */
-export function applyCleanupEvent(state: CleanupState, event: CleanupEvent, nowMs: number): CleanupState {
-  switch (event.event) {
-    case 'removing':
-      return withRow(state, event.key, { status: 'removing', startedAtMs: nowMs });
-    case 'removed':
-      return withRow(state, event.key, { status: 'removed', endedAtMs: nowMs });
-    case 'gone':
-      return withRow(state, event.key, { status: 'gone', endedAtMs: nowMs });
-    case 'kept':
-      return withRow(state, event.key, { status: 'kept', reason: event.reason, endedAtMs: nowMs });
-    case 'finished':
-      return { ...state, phase: 'done', freed: event.freed };
-    case 'puttingBack':
-      return withRow(state, event.key, { status: 'puttingBack' });
-    case 'putBack':
-      return withRow(state, event.key, { status: 'putBack' });
-    case 'notPutBack':
-      return withRow(state, event.key, { status: 'notPutBack', taken: event.name });
-    case 'putBackFinished':
-      return { ...state, putBack: 'done', putBackCount: event.count };
+const LEFT_ROWS = { nothing: 'removed', branch: 'branchLeft', folder: 'folderLeft' } as const satisfies Record<CleanupLeft, CleanupRowStatus>;
+const BACK_ROWS = {
+  whole: 'putBack',
+  'folder-taken': 'folderTaken',
+  'folder-stopped': 'folderStopped',
+  'settings-stopped': 'settingsStopped',
+  'still-stands': 'stillStands',
+} as const satisfies Record<CleanupRestored, CleanupRowStatus>;
+
+/** One step of the removal, applied to what the dialog shows. */
+export function applyRemoval(state: CleanupState, { n, became }: Step<Removal>, nowMs: number): CleanupState {
+  const key = state.rows[n]?.item.key;
+  if (became === null) return withRow(state, key, { status: 'removing', startedAtMs: nowMs });
+  const ends = (status: CleanupRowStatus, code: string | null = null) => withRow(state, key, { status, code, endedAtMs: nowMs });
+  switch (became.kind) {
+    case 'done': {
+      const { left, freeBeforeBytes, freeAfterBytes } = became.did;
+      const before = state.free?.before ?? freeBeforeBytes;
+      const free = before === null || freeAfterBytes === null ? state.free : { before, after: freeAfterBytes };
+      return { ...ends(LEFT_ROWS[left]), free };
+    }
+    case 'not-done':
+      return became.failure.code === 'cleanup-already-gone' ? ends('gone') : ends('kept', became.failure.code);
+    case 'unknown':
+      return ends('unknown');
   }
+}
+
+/** One step of Put back, whose targets are `keys`. */
+export function applyPutBack(state: CleanupState, keys: readonly string[], { n, became }: Step<PutBack>): CleanupState {
+  const ends = (status: CleanupRowStatus, code: string | null = null) => withRow(state, keys[n], { status, code });
+  if (became === null) return ends('puttingBack');
+  if (became.kind === 'unknown') return ends('leftUnknown');
+  if (became.kind === 'not-done') return ends('notPutBack', became.failure.code);
+  return ends(BACK_ROWS[became.did]);
+}
+
+/** The answer holds every ending; a target it does not name, or all of a lost one, is unknown. */
+function everyEnding<Name extends Removal | PutBack>(count: number, told: readonly Became<Name>[]): Step<Name>[] {
+  return Array.from({ length: count }, (_, n) => ({ n, became: told[n] ?? { kind: 'unknown' } }));
+}
+
+/** The removal is over: a row a step already ended stays as it was told. */
+export function endRemoval(state: CleanupState, told: readonly Became<Removal>[], nowMs: number): CleanupState {
+  const isOpen = (n: number) => ['waiting', 'removing'].includes(state.rows[n]!.status);
+  const missed = everyEnding(state.rows.length, told).filter(({ n }) => isOpen(n));
+  return { ...missed.reduce((now, step) => applyRemoval(now, step, nowMs), state), phase: 'done' };
+}
+
+/** Put back is over; `ended` holds the targets whose ending a step already told. */
+export function endPutBack(state: CleanupState, keys: readonly string[], told: readonly Became<PutBack>[], ended: ReadonlySet<number>): CleanupState {
+  const missed = everyEnding(keys.length, told).filter(({ n }) => !ended.has(n));
+  return { ...missed.reduce((now, step) => applyPutBack(now, keys, step), state), putBack: 'done' };
 }
 
 export function removedCount(state: CleanupState): number {
@@ -91,10 +123,21 @@ export function remainingMinutes(state: CleanupState): number | null {
   return Math.max(1, Math.ceil((average * left) / 60_000));
 }
 
+export const putBackCount = (state: CleanupState): number => state.rows.filter(row => row.status === 'putBack').length;
+
+/** Bytes the disk gained, as far as the changes told it. */
+export const freedBytes = ({ free }: CleanupState): number => (free === null ? 0 : Math.max(0, free.after - free.before));
+
+const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'folderLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'leftUnknown']);
+
+/** What is not back whole can be put back again, until a later cleanup removes something. */
+export const canPutBack = (state: CleanupState): boolean =>
+  state.phase === 'done' && state.putBack !== 'running' && state.rows.some(row => CAN_COME_BACK.has(row.status));
+
 export interface KeptGroup {
-  /** The reason's kind, with the holding branch for `inOther`. */
+  /** The reason's kind, with the holding branch for `in-other`. */
   key: string;
-  reason: CleanupKeptReason;
+  reason: KeptReason;
   items: CleanupKept[];
 }
 
@@ -103,14 +146,14 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
   const groups = new Map<string, KeptGroup>();
   for (const item of kept) {
     const reason = item.reason;
-    const key = reason.kind === 'inOther' ? `inOther:${reason.branch}` : reason.kind;
+    const key = reason.kind === 'in-other' ? `in-other:${reason.branch}` : reason.kind;
     const group = groups.get(key);
     if (!group) {
       groups.set(key, { key, reason, items: [item] });
       continue;
     }
     group.items.push(item);
-    if ((reason.kind === 'files' || reason.kind === 'secret' || reason.kind === 'filtered') && group.reason.kind === reason.kind) {
+    if ((reason.kind === 'files' || reason.kind === 'secret' || reason.kind === 'filtered' || reason.kind === 'holds-worktree') && group.reason.kind === reason.kind) {
       const paths = [...new Set([...group.reason.paths, ...reason.paths])];
       group.reason = { kind: reason.kind, paths: paths.slice(0, 3), more: group.reason.more + reason.more + Math.max(0, paths.length - 3) };
     }
@@ -119,6 +162,8 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
 }
 
 let state: CleanupState = IDLE_CLEANUP;
+/** The offer behind the state's plan, which Put back names too. */
+let held: Offer<Removal> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: CleanupState) {
@@ -136,57 +181,70 @@ export function useCleanup(): CleanupState {
   return useSyncExternalStore(subscribe, () => state, () => IDLE_CLEANUP);
 }
 
-const onEvent = (event: CleanupEvent) => set(applyCleanupEvent(state, event, Date.now()));
-
-function startRun(plan: CleanupPlan) {
+async function startRun(offered: Offer<Removal>): Promise<void> {
   cleanupPlanSeen.write('seen');
-  set({ ...state, phase: 'removing', open: true, plan, rows: rowsOf(plan) });
-  runCleanup(plan.planId, onEvent).catch(() => set({ ...state, phase: 'failed' }));
+  set({ ...state, phase: 'removing', open: true, plan: offered.shown, rows: rowsOf(offered.shown) });
+  const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
+  if (answer.kind === 'failed') set({ ...state, phase: 'failed', failure: answer.failure.code });
+  else set(endRemoval(state, answer.kind === 'ok' ? answer.value : [], Date.now()));
 }
 
 /**
- * The header's press. A run in progress reopens its dialog; otherwise Rust fetches and plans, and
- * the plan shows first only on this Mac's first press.
+ * The header's press. A run in progress reopens its dialog, and so does a result nobody closed;
+ * otherwise Rust fetches and plans, and the plan shows first only on this Mac's first press.
  */
 export async function pressCleanup(repositoryPath: string): Promise<void> {
-  if (state.phase === 'fetching' || state.phase === 'removing' || state.putBack === 'running') {
+  if (isCleanupBusy(state) || (state.phase === 'done' && state.root === repositoryPath)) {
     set({ ...state, open: true });
     return;
   }
-  set({ ...IDLE_CLEANUP, phase: 'fetching', open: true });
-  let plan: CleanupPlan;
-  try {
-    plan = await planCleanup(repositoryPath);
-  } catch {
-    set({ ...state, phase: 'failed' });
+  held = null;
+  set({ ...IDLE_CLEANUP, phase: 'fetching', open: true, root: repositoryPath });
+  const answer = await offerRemoval(repositoryPath);
+  if (answer.kind === 'failed') {
+    set({ ...state, phase: 'failed', failure: answer.failure.code });
     return;
   }
+  held = answer.value;
+  const plan = answer.value.shown;
   if (plan.remove.length === 0) {
     set({ ...state, phase: 'nothing', plan, rows: [] });
   } else if (cleanupPlanSeen.read() === 'unseen') {
     set({ ...state, phase: 'confirm', plan, rows: rowsOf(plan) });
   } else {
-    startRun(plan);
+    await startRun(answer.value);
   }
 }
 
 export function confirmCleanup() {
-  if (state.phase === 'confirm' && state.plan) startRun(state.plan);
+  if (state.phase === 'confirm' && held) void startRun(held);
 }
 
 export function hideCleanup() {
   set({ ...state, open: false });
 }
 
-export function putBackRemoved() {
-  if (state.phase !== 'done' || state.putBack !== 'none' || !state.plan) return;
-  set({ ...state, putBack: 'running' });
-  putBackCleanup(state.plan.planId, onEvent).catch(() => set({ ...state, putBack: 'done', putBackCount: 0 }));
+export async function putBackRemoved(): Promise<void> {
+  if (!canPutBack(state) || !held) return;
+  set({ ...state, putBack: 'running', failure: null });
+  const answer = await offerPutBack(held.id);
+  if (answer.kind === 'failed') {
+    set({ ...state, putBack: 'done', failure: answer.failure.code });
+    return;
+  }
+  const { keys } = answer.value.shown;
+  const ended = new Set<number>();
+  const pressed = await press(answer.value, step => {
+    if (step.became) ended.add(step.n);
+    set(applyPutBack(state, keys, step));
+  });
+  if (pressed.kind === 'failed') set({ ...state, putBack: 'done', failure: pressed.failure.code });
+  else set(endPutBack(state, keys, pressed.kind === 'ok' ? pressed.value : [], ended));
 }
 
-/** Cancel or Close: Put back ends, and Rust drops what it held for the dialog. */
+/** Cancel or Close: the plan or the result is let go, and Put back with it. */
 export function closeCleanupDialog() {
-  if (state.plan) void closeCleanup(state.plan.planId);
+  held = null;
   set(IDLE_CLEANUP);
 }
 

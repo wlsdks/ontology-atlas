@@ -9,7 +9,8 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { OperationFakes } from "../helpers/fake-operations";
+import type { CleanupPlan } from "../../src/shared/contract/work-status";
+import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -251,19 +252,19 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     const cleanupItem = (branch: string, index: number, worktree = true) => ({
-      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, lastCommitAt: 1_766_200_000 + index,
+      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(),
     });
-    const cleanupPlan = () => ({
-      planId: "plan-look",
+    const cleanupPlan = (): CleanupPlan => ({
       baseBranch: "main",
-      fetch: { state: "fetched", at: Date.now() - 4_000 },
+      fetch: "fetched",
+      fetchedAt: new Date(Date.now() - 4_000).toISOString(),
       remove: Array.from({ length: 11 }, (_, index) => cleanupItem(`feat/workarounds-lens-${String.fromCharCode(97 + index)}`, index, index !== 10)),
       kept: [
-        { ...cleanupItem("refactor/timers-4", 20), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
-        { ...cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
-        { ...cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
-        { ...cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "notInBase" } },
-        { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
+        { item: cleanupItem("refactor/timers-4", 20), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
+        { item: cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
+        { item: cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
+        { item: cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "not-in-base" } },
+        { item: cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
     const nothingToSay: Omit<WorktreeActivity, "stamp" | "readAtMs"> = { commits: [], uncommitted: 0, latestFile: null, onBase: false, files: [], removedFiles: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
@@ -271,6 +272,23 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** As Rust: everything for a page that holds nothing, nothing for the serial it holds, else what the spec set. */
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>
       since === held.serial ? { ...held, whole: false, ...nothing } : since == null ? { ...held, whole: true } : held;
+
+    const acts: ActFakes = {
+      work_status_cleanup: {
+        offer: () => ({ shown: cleanupPlan() }),
+        // Three removed, the fourth removing, and the run holds there for a look.
+        press: (tell) => {
+          const became = { kind: "done", did: { left: "nothing", freeBeforeBytes: null, freeAfterBytes: null } } as const;
+          const steps = [0, 1, 2].flatMap((n) => [{ n, became: null }, { n, became }]);
+          [...steps, { n: 3, became: null }].forEach((step, index) => setTimeout(() => tell(step), 20 * (index + 1)));
+          return new Promise(() => {});
+        },
+      },
+    };
+    const answerAct = (name: keyof ActFakes, asked: { ask?: string; input?: unknown; steps?: { onmessage: (step: unknown) => void } }): unknown => {
+      const fake = acts[name] as { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
+      return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
+    };
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
@@ -333,6 +351,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
       if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
+      if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
       if (command === "pick_source_directory") return answer(root);
       if (command === "work_status_set_agent_sessions_read") {
@@ -359,19 +378,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         calls.loadOn = Boolean(args.on);
         return answer(null);
       }
-      if (command === "work_status_cleanup_run") {
-        // Three removed, the fourth removing, and the run holds there for a look.
-        // The page's channel handler is called directly: the look's runtime owns the callbacks.
-        const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
-        const keys = cleanupPlan().remove;
-        const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
-        steps.push({ event: "removing", key: keys[3]!.key });
-        steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
-        return answer(null);
-      }
       if (command === "work_status_stop_server") return answer(structuredClone(monitor.stop));
-      if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
-      if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
     const record = (command: string, args: Args = {}) => {

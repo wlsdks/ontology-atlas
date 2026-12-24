@@ -393,6 +393,12 @@ fn run_own(
     run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, kind.timeout_code()))
 }
 
+/// A local change with its failure as it was, for [`super::changed`].
+pub(super) fn run_own_change(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
+    let args = &hardened_git::as_own_run(args);
+    run_in_own_group(cwd, args, LocalRun::Write.terms()).map_err(|FailedRun(error, _)| error)
+}
+
 /// A local question, answered in text.
 pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Read, args).map(GitRun::from)

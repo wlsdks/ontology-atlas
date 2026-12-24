@@ -198,6 +198,24 @@ export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "r
 export type ConnectorId = string;
 
 /**
+ * A server and what its row in the file is.
+ */
+export type ConnectorRow = { server: Connector,
+/**
+ * Which bytes the row was, for a change made on what the screen showed of it.
+ */
+version: string,
+/**
+ * Which line runs, for this computer's approval of it: all that decides what starts and what it is
+ * given. It covers a value the page is not told no more than the mark in its place does.
+ */
+line: string,
+/**
+ * Its arguments or its address show a secret.
+ */
+isLineSecret: boolean, };
+
+/**
  * The transports an agent session carries.
  */
 export type ConnectorTransport = "stdio" | "http";
@@ -211,13 +229,28 @@ export type ConnectorVariable = { name: string,
  */
 secretRef: string | null,
 /**
- * As the file holds it, under a name that is no credential's.
+ * As the file holds it. None beside a keychain place, which wins over it, and none under a
+ * credential's name.
  */
 value: string | null,
 /**
- * The file holds a value in plain text under a credential's name.
+ * `value` as a person who is asked to allow it may read it, only the secret in it masked. None
+ * where the whole of it is to be hidden, for its name says that it is a secret.
  */
-hasPlainSecret: boolean, };
+shown: string | null,
+/**
+ * The file holds a value in plain text under a credential's name, so its server is not started.
+ */
+hasPlainSecret: boolean,
+/**
+ * The file holds a secret in plain text and its server still starts: the page may hand `value` on,
+ * and neither shows nor keeps it.
+ */
+isExposed: boolean,
+/**
+ * No new value may be written in plain text under this name.
+ */
+isSecretName: boolean, };
 
 export type ConnectorsChangeAsked = { change: ConnectorChange,
 /**
@@ -225,11 +258,20 @@ export type ConnectorsChangeAsked = { change: ConnectorChange,
  */
 seen?: string | null,
 /**
+ * The version of the row a save or a removal is about, as the screen showed it; none for a server
+ * the screen did not have.
+ */
+shown?: string | null,
+/**
  * Asked by a guided setup, which changes only the server it set up itself.
  */
 expected?: ExpectedRow | null, };
 
-export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready", connectors: Array<Connector>,
+export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready",
+/**
+ * The rows that read, in their order.
+ */
+rows: Array<ConnectorRow>, unread: UnreadRows,
 /**
  * Which bytes these were, for a change made on them. It says nothing else of them.
  */
@@ -678,6 +720,15 @@ export type TurnOutcome = "completed" | "cancelled" | "failed";
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
+
+/**
+ * The rows without an id, a name or a transport an agent session carries. They stay in the file.
+ */
+export type UnreadRows = { count: number,
+/**
+ * One of them holds a secret in plain text.
+ */
+hasSecret: boolean, };
 
 /**
  * An environment variable or a header as the page sends it. It never holds the plain text the file

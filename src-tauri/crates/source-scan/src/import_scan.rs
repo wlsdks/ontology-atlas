@@ -21,6 +21,7 @@ use crate::import_coverage::ImportCoverage;
 use crate::import_edges::{ExternalImport, Findings, ImportEdge, UnresolvedImport};
 use crate::import_rollup::EdgeStats;
 use crate::jvm_resolution::{JvmSource, place_jvm_imports};
+use crate::kept_readings;
 use crate::module_grouping::module_of;
 use crate::path_facts::{PathFacts, join_below};
 use crate::python_resolution::{PythonResolver, discover_root_packages};
@@ -190,6 +191,7 @@ pub fn scan_imports(
             FileReading::Go(..) => {}
         }
     });
+    kept_readings::end_scan();
     place_jvm_imports(&facts, &ignore, &jvm_sources, &mut findings);
 
     let module_edges = group_by_module(

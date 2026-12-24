@@ -7,14 +7,14 @@ use super::*;
 fn connector(row: &Value) -> Connector {
     let text = json!({ "version": 1, "connectors": [row] }).to_string();
     match read(text.as_bytes()) {
-        ConnectorsFile::Ready { mut connectors, .. } => connectors.remove(0),
+        ConnectorsFile::Ready { mut rows, .. } => rows.remove(0).server,
         told => panic!("{told:?}"),
     }
 }
 
 fn servers(text: &str) -> Vec<Connector> {
     match read(text.as_bytes()) {
-        ConnectorsFile::Ready { connectors, .. } => connectors,
+        ConnectorsFile::Ready { rows, .. } => rows.into_iter().map(|row| row.server).collect(),
         told => panic!("{told:?}"),
     }
 }
@@ -29,6 +29,22 @@ fn change_of(asked: &Value) -> ConnectorChange {
     } else {
         ConnectorChange::Save(connector(&asked["put"]))
     }
+}
+
+/// The change on the row of its id as the file has it now, which is what the screen shows.
+fn changed(
+    held: Option<&[u8]>,
+    change: &ConnectorChange,
+) -> Result<Option<String>, ConnectorsRefused> {
+    let id = match change {
+        ConnectorChange::Save(server) => &server.id,
+        ConnectorChange::Remove { id } | ConnectorChange::Switch { id, .. } => id,
+    };
+    let shown = match ConnectorsFile::of(held) {
+        ConnectorsFile::Ready { rows, .. } => rows.into_iter().find(|row| row.server.id == *id),
+        _ => None,
+    };
+    super::changed(held, change, shown.map(|row| row.version).as_deref())
 }
 
 fn after(text: &str, change: &ConnectorChange) -> String {
@@ -107,7 +123,10 @@ fn a_saved_server_keeps_what_else_its_row_holds() {
         name: "NOTION_TOKEN".into(),
         secret_ref: Some("connector:c1:NOTION_TOKEN".into()),
         value: None,
+        shown: None,
         has_plain_secret: false,
+        is_exposed: false,
+        is_secret_name: true,
     });
     c1.url = Some("https://mcp.example".into());
     c1.command = None;
@@ -135,6 +154,25 @@ fn a_token_typed_by_hand_goes_when_its_own_server_is_saved() {
     assert!(after(ODD, &other).contains("planted"));
     let saved = after(ODD, &ConnectorChange::Save(c2));
     assert_eq!(saved, ODD.replace(",\"value\":\"planted\"", ""));
+}
+
+#[test]
+fn a_value_that_is_no_secret_stays_when_its_server_is_saved() {
+    const HELD: &str = r#"{"version":1,"connectors":[{"id":"c1","name":"n","transport":"stdio","command":"/bin/n","args":[],"env":[{"name":"MAX_TOKENS","value":"4096"},{"name":"TOKEN_FILE","value":"/run/t"}],"headers":[],"enabled":false}]}"#;
+    let [mut server] = <[Connector; 1]>::try_from(servers(HELD)).unwrap();
+    server.env.push(ConnectorVariable {
+        name: "AUTH".into(),
+        value: Some("none".into()),
+        ..server.env[0].clone()
+    });
+    let saved = after(HELD, &ConnectorChange::Save(server));
+    for kept in [
+        r#""value":"4096""#,
+        r#""value":"/run/t""#,
+        r#""value":"none""#,
+    ] {
+        assert!(saved.contains(kept), "{saved}");
+    }
 }
 
 #[test]
@@ -178,4 +216,98 @@ fn what_would_not_read_back_is_refused_and_no_value_is_quoted() {
         let variables = vec!["notion.API_KEY".to_owned()];
         assert_eq!(refused, ConnectorsRefused::PlainSecret { variables });
     }
+}
+
+fn rows_of_file(text: &str) -> Vec<crate::connectors::ConnectorRow> {
+    match read(text.as_bytes()) {
+        ConnectorsFile::Ready { rows, .. } => rows,
+        told => panic!("{told:?}"),
+    }
+}
+
+/// Whoever changed the row since it was shown keeps what they wrote.
+#[test]
+fn a_server_that_is_not_the_one_shown_is_neither_saved_nor_removed() {
+    let shown = rows_of_file(ODD).remove(1);
+    let theirs = ODD.replace("\"enabled\":false}", "\"enabled\":true}");
+    let id = shown.server.id.clone();
+    let save = ConnectorChange::Save(shown.server.clone());
+    let remove = ConnectorChange::Remove { id };
+    let made = |held: Option<&str>, change: &ConnectorChange, shown: Option<&str>| {
+        super::changed(held.map(str::as_bytes), change, shown)
+    };
+    let refused = Err(ConnectorsRefused::ServerChanged);
+    let version = Some(&*shown.version);
+    for change in [&save, &remove] {
+        assert_eq!(made(Some(&theirs), change, version), refused);
+        assert_eq!(made(Some(ODD), change, None), refused);
+        assert!(made(Some(ODD), change, version).unwrap().is_some());
+    }
+    let without = made(Some(ODD), &remove, version).unwrap().unwrap();
+    assert_eq!(made(Some(&without), &save, version), refused);
+    assert_eq!(made(None, &save, version), refused);
+    assert_eq!(made(Some(&without), &remove, version), Ok(None));
+    assert!(made(Some(&without), &save, None).unwrap().is_some());
+}
+
+#[test]
+fn of_two_servers_with_one_id_only_the_one_shown_is_changed() {
+    let text = json!({ "version": 1, "connectors": [
+        { "id": "c1", "name": "first", "transport": "stdio", "command": "/bin/first" },
+        { "id": "c1", "name": "second", "transport": "stdio", "command": "/bin/second" },
+    ] })
+    .to_string();
+    let second = rows_of_file(&text).remove(1);
+    let made = |change: ConnectorChange| {
+        let written = super::changed(Some(text.as_bytes()), &change, Some(&second.version));
+        let names = servers(&written.unwrap().unwrap())
+            .into_iter()
+            .map(|one| one.name);
+        names.collect::<Vec<_>>()
+    };
+    let renamed = Connector {
+        name: "third".into(),
+        ..second.server.clone()
+    };
+    assert_eq!(made(ConnectorChange::Save(renamed)), ["first", "third"]);
+    assert_eq!(
+        made(ConnectorChange::Remove {
+            id: second.server.id.clone()
+        }),
+        ["first"]
+    );
+}
+
+#[test]
+fn a_secret_that_stands_may_stay_and_no_new_one_is_written() {
+    let text = json!({ "version": 1, "connectors": [{
+        "id": "c1", "name": "db", "transport": "stdio", "command": "/bin/db",
+        "env": [{ "name": "DB_PASS", "value": "stands" }, { "name": "LOG", "value": "debug" }],
+    }] })
+    .to_string();
+    let mut server = servers(&text).remove(0);
+    let save = |server: &Connector| {
+        changed(
+            Some(text.as_bytes()),
+            &ConnectorChange::Save(server.clone()),
+        )
+    };
+
+    server.env[1].value = Some("info".into());
+    assert_eq!(
+        save(&server).unwrap().unwrap(),
+        text.replace("debug", "info")
+    );
+    for (at, value) in [(0, "typed"), (1, "postgres://app:typed@db.example")] {
+        let mut typed = server.clone();
+        typed.env[at].value = Some(value.into());
+        let variables = vec![format!("db.{}", typed.env[at].name)];
+        assert_eq!(
+            save(&typed),
+            Err(ConnectorsRefused::PlainSecret { variables })
+        );
+    }
+    server.env[0].value = None;
+    server.env[0].secret_ref = Some("connector:c1:DB_PASS".into());
+    assert!(!save(&server).unwrap().unwrap().contains("stands"));
 }

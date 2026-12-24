@@ -1,8 +1,8 @@
 /** Merging a green pull request: what `main` allows, the tests it shares with `main`, and the merge. */
 
-import { macosUncheckedNote, ownVerdict, readChecks } from './check-state.mjs';
+import { ownVerdict, readChecks } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
-import { redOnMain, startMacosRunIfDue, startWholeRunIfDue } from './main-health.mjs';
+import { redOnMain, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
 
 /** GitHub refuses a merge while another one is moving `main`, or while it still tries this one. */
 const MERGE_ATTEMPTS = 6;
@@ -139,14 +139,10 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
   if (merged.state === 'refused') return refused(merged.why);
   if (merged.state === 'changed') return merged;
   log(`PR #${pr.number} is merged at ${short(fresh.headRefOid)}; main's own run checks it next`);
-  if (other.unchecked) {
-    log(`PR #${pr.number}: ${macosUncheckedNote(other.unchecked)}`);
-    gh.comment(pr.number, macosUncheckedNote(other.unchecked));
-  }
   const kept = deps.git.deleteBranch(fresh.headRefName, fresh.headRefOid);
   if (kept) log(`kept ${fresh.headRefName} on GitHub: ${kept}`);
   startWholeRunIfDue(deps);
-  startMacosRunIfDue(deps);
+  startWholeRustRunIfDue(deps);
   deps.git.prune();
   return { state: 'merged' };
 }

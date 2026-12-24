@@ -5,21 +5,28 @@
 //! The rules are `workaround-count`'s; this module reads the repository, keeps what lives while the
 //! app runs, and answers the page. Each command runs on the blocking pool and fails with a coded
 //! string (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed:<reason>` or
-//! `worktree-gone`).
+//! `worktree-gone`). A fix is deleted by the act `fix_worktree_delete`, and every other command that
+//! changes the repository takes its turn.
 
 pub(crate) mod briefs;
 pub(crate) mod count;
 pub(crate) mod fix_check;
 pub(crate) mod fix_worktree;
 pub(crate) mod history;
+pub(crate) mod operations;
 
-use tauri::AppHandle;
+use std::path::Path;
+
+use act_door::{Claim, Turn, Turns};
+use atlas_contract::FailureCode;
 use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager};
 use workaround_count::{
     CheckPrepared, FixRecord, FixStarted, FixVerdict, WorkaroundProgress, WorkaroundReport,
 };
 
 use crate::blocking::run_blocking;
+use fix_worktree::FixStarts;
 
 /// Counts the repository that holds `vault_root`: the working tree first, sent on `on_progress`,
 /// then one week at a time; the answer is the whole report.
@@ -38,6 +45,12 @@ pub(crate) async fn workarounds_read(
     .await
 }
 
+fn turn_in(turns: &Turns, repo_root: &Path) -> Result<Turn, String> {
+    turns
+        .wait([Claim::repository(repo_root)])
+        .map_err(|refused| refused.code().to_string())
+}
+
 /// Makes a worktree and an `atlas/fix-` branch from the checked-out commit for one place's shape.
 #[tauri::command]
 pub(crate) async fn workarounds_fix_start(
@@ -46,7 +59,12 @@ pub(crate) async fn workarounds_fix_start(
     place_id: String,
     shape: String,
 ) -> Result<FixStarted, String> {
-    run_blocking(move || fix_worktree::start(&app, &vault_root, &place_id, &shape)).await
+    run_blocking(move || {
+        let repo_root = fix_worktree::repository_of_vault(&vault_root)?;
+        let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
+        fix_worktree::start(&app, &turn, &repo_root, &place_id, &shape)
+    })
+    .await
 }
 
 /// The fixes Atlas started in the repository that holds `vault_root`, read from Git.
@@ -65,7 +83,12 @@ pub(crate) async fn workarounds_fix_check_prepare(
     app: AppHandle,
     fix_id: String,
 ) -> Result<CheckPrepared, String> {
-    run_blocking(move || fix_check::prepare(&app, &fix_id)).await
+    run_blocking(move || {
+        let repo_root = app.state::<FixStarts>().known_repository_of(&fix_id)?;
+        let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
+        fix_check::prepare(&app, &turn, &fix_id)
+    })
+    .await
 }
 
 /// Recounts the fix and judges it with the checking conversation's result line, null when the
@@ -76,19 +99,12 @@ pub(crate) async fn workarounds_fix_judge(
     fix_id: String,
     check_line: Option<String>,
 ) -> Result<FixVerdict, String> {
-    run_blocking(move || fix_check::judge(&app, &fix_id, check_line.as_deref())).await
-}
-
-/// Deletes the fix's worktree and its branch.
-#[tauri::command]
-pub(crate) async fn workarounds_fix_discard(app: AppHandle, fix_id: String) -> Result<(), String> {
-    run_blocking(move || fix_worktree::discard(&app, &fix_id)).await
-}
-
-/// Deletes the worktree of a fix whose branch is merged.
-#[tauri::command]
-pub(crate) async fn workarounds_fix_remove(app: AppHandle, fix_id: String) -> Result<(), String> {
-    run_blocking(move || fix_worktree::remove(&app, &fix_id)).await
+    run_blocking(move || {
+        let repo_root = app.state::<FixStarts>().known_repository_of(&fix_id)?;
+        let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
+        fix_check::judge(&app, &turn, &fix_id, check_line.as_deref())
+    })
+    .await
 }
 
 /// The first message of a conversation that writes concepts for a folder no concept covers.
