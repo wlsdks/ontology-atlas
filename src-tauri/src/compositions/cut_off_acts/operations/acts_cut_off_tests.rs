@@ -58,7 +58,13 @@ fn acts_cut_off_says_why_the_log_was_not_read() {
     let (data, first) = atlas_over("");
     assert_eq!(told(&first, NOWHERE), Ok(json!([])));
     let second = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
-    assert_eq!(told(&Reads::through(second, |_| None), NOWHERE), Err("another-atlas"));
+    assert_eq!(
+        told(&Reads::through(second, |_| None), NOWHERE),
+        Err("another-atlas")
+    );
     let nowhere = Door::without_a_log(Turns::shared_with_nobody());
-    assert_eq!(told(&Reads::through(nowhere, |_| None), NOWHERE), Err("cannot-record"));
+    assert_eq!(
+        told(&Reads::through(nowhere, |_| None), NOWHERE),
+        Err("cannot-record")
+    );
 }

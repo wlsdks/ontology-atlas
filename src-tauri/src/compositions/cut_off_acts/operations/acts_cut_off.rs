@@ -2,7 +2,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use act_door::{Failure, Unended};
-use atlas_contract::{Budget, Count, DoorCode, Fetch, Fetches, Halt, Millis, Operation, Text, wire};
+use atlas_contract::{
+    Budget, Count, DoorCode, Fetch, Fetches, Halt, Millis, Operation, Text, wire,
+};
 use serde_json::Value;
 
 use crate::compositions::cut_off_acts::reads::Reads;
