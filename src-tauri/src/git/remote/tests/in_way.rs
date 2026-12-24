@@ -67,8 +67,8 @@ impl Pair {
             );
             let other = scratch.work.with_file_name("other");
             test_git_settings::set(&other, &test_git_settings::TESTER);
-            Scratch::forget_origin(&scratch.work);
-            Scratch::forget_origin(&other);
+            test_git_settings::forget_addresses(&scratch.work);
+            test_git_settings::forget_addresses(&other);
         });
         let other = scratch.work.with_file_name("other");
         scratch.follow_origin(&scratch.work);
@@ -419,7 +419,7 @@ fn looking_at_the_merge_starts_no_program_the_repository_names() {
 fn a_repository_inside_stops_the_pull_only_where_its_files_would_go() {
     let commit = |folder: &Path| {
         fs::create_dir(folder).unwrap();
-        git_in(folder, &["init", "-q"]);
+        test_git_settings::repository(folder, &[]);
         write(folder, "s.md", "s\n");
         git_in(folder, &["add", "-A"]);
         let who = [

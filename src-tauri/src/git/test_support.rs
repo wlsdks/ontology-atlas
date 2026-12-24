@@ -127,18 +127,6 @@ impl Scratch {
         test_git_settings::set(clone, &[("remote.origin.url", &url)]);
     }
 
-    /// Takes the place of `origin` out of the config of `clone`, which is to be cloned to another.
-    pub(super) fn forget_origin(clone: &Path) {
-        let config = clone.join(".git").join("config");
-        let named = fs::read_to_string(&config).unwrap();
-        let lines = named.lines().filter(|line| !line.contains("url = "));
-        fs::write(
-            &config,
-            lines.flat_map(|line| [line, "\n"]).collect::<String>(),
-        )
-        .unwrap();
-    }
-
     pub(super) fn origin_main(&self) -> Option<String> {
         let out = Command::new("git")
             .args(["rev-parse", "--verify", "-q", "refs/heads/main"])

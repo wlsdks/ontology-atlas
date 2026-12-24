@@ -61,7 +61,7 @@ const LIBRARY_CONCEPT: &str = "---\nuid: 0b9b3d52-2f4e-4a4c-9a55-6c1f8f0e4a11\ns
 fn pinned_repository() -> (crate::test_folder::TestFolder, String) {
     let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-repo");
     let root = folder.to_path_buf();
-    git_ok(&root, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&root, &[]);
     for (key, value) in [
         ("user.email", "test@example.invalid"),
         ("user.name", "atlas test"),

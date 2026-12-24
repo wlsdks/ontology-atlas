@@ -200,9 +200,15 @@ fn a_deleted_document_is_named_by_what_the_last_commit_has() {
 #[test]
 fn more_files_than_are_drawn_are_counted_and_the_first_are_sent() {
     let planted = Planted::new("changes-many", &[("a.txt", "1\n")]);
-    let more = MAX_ROWS + 20;
-    for at in 0..more {
-        planted.write(&format!("many/{at:05}.txt"), "1\n");
+    const FOLDERS: usize = 20;
+    let in_each = MAX_ROWS / FOLDERS + 1;
+    let more = FOLDERS * in_each;
+    for at in 0..in_each {
+        planted.write(&format!("many/00/{at:03}.txt"), "1\n");
+    }
+    let many = planted.work.join("many");
+    for folder in 1..FOLDERS {
+        test_git_settings::clone_folder(&many.join("00"), &many.join(format!("{folder:02}")));
     }
     planted.write("map/last.md", "1\n");
     let map = planted.work.join("map");
@@ -210,7 +216,7 @@ fn more_files_than_are_drawn_are_counted_and_the_first_are_sent() {
     assert_eq!(changes["total"], more + 1);
     let sent = paths(&changes);
     assert_eq!(sent.len(), MAX_ROWS);
-    assert_eq!(sent[..2], ["map/last.md", "many/00000.txt"]);
+    assert_eq!(sent[..2], ["map/last.md", "many/00/000.txt"]);
     assert_eq!(git_changed_file_count(planted.vault()), Some(more + 1));
 }
 

@@ -91,27 +91,7 @@ impl Fixture {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();
         let repo = root.join("repo");
-        fs::create_dir_all(&repo).unwrap();
-        git(&repo, init);
-        // The person's own identity, which Atlas's commit of the fix uses; each worktree checked
-        // out as committed, where Windows's `core.autocrlf` would write CR LF.
-        for (key, value) in [
-            ("user.name", "Atlas Test"),
-            ("user.email", "test@example.invalid"),
-            ("commit.gpgsign", "false"),
-            ("core.autocrlf", "false"),
-        ] {
-            git(&repo, &["config", key, value]);
-        }
-        write(
-            &repo,
-            VIEW,
-            &format!("export function open(input) {{\n  {LATE_FOCUS}\n}}\n"),
-        );
-        write(&repo, LINT, "export default [];\n");
-        write(&repo, "README.md", "repo\n");
-        git(&repo, &["add", "."]);
-        git(&repo, &["commit", "-qm", "base"]);
+        test_git_settings::ready(&format!("{init:?}"), &repo, |repo| Self::plant(repo, init));
         before_fix(&repo);
         let fixes = root.join("data").join("fix-worktrees");
         fs::create_dir_all(&fixes).unwrap();
@@ -126,6 +106,30 @@ impl Fixture {
             fix_id: started.fix_id,
             last_base: std::cell::RefCell::default(),
         }
+    }
+
+    fn plant(repo: &Path, init: &[&str]) {
+        fs::create_dir(repo).unwrap();
+        git(repo, init);
+        // The person's own identity, which Atlas's commit of the fix uses; each worktree checked
+        // out as committed, where Windows's `core.autocrlf` would write CR LF.
+        for (key, value) in [
+            ("user.name", "Atlas Test"),
+            ("user.email", "test@example.invalid"),
+            ("commit.gpgsign", "false"),
+            ("core.autocrlf", "false"),
+        ] {
+            test_git_settings::set(repo, &[(key, value)]);
+        }
+        write(
+            repo,
+            VIEW,
+            &format!("export function open(input) {{\n  {LATE_FOCUS}\n}}\n"),
+        );
+        write(repo, LINT, "export default [];\n");
+        write(repo, "README.md", "repo\n");
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "base"]);
     }
 
     /// The cause fixed: the focus happens when the input mounts.
@@ -619,7 +623,7 @@ fn an_agents_settings_never_reach_the_fix_branch() {
     // A repository inside the fix is not committed either, and is named.
     let inner = fixture.worktree.join("vendor/inner");
     fs::create_dir_all(&inner).unwrap();
-    git(&inner, &["init", "-q"]);
+    test_git_settings::repository(&inner, &[]);
 
     let prepared = fixture.prepare().unwrap();
 

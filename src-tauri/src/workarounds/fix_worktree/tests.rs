@@ -22,6 +22,20 @@ struct Scene {
     starts: FixStarts,
 }
 
+fn git_in(cwd: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
 impl Scene {
     /// Each folder spelled as the app hands it over: the checkout as a granted vault's repository
     /// (`std::fs::canonicalize`), the fix folder as `fixes_root` gives it, and the folder the test
@@ -32,9 +46,17 @@ impl Scene {
         let elsewhere_folder = TestFolder::plain("fix-elsewhere");
         let repo = repo_folder.join("my repo");
         let fixes = data_folder.join("fix-worktrees");
-        fs::create_dir_all(&repo).unwrap();
         fs::create_dir_all(&fixes).unwrap();
-        let scene = Self {
+        test_git_settings::ready("", &repo, |repo| {
+            // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
+            test_git_settings::repository(repo, &test_git_settings::TESTER);
+            test_git_settings::set(repo, &[("core.autocrlf", "false")]);
+            fs::write(repo.join("a.ts"), "one\n").unwrap();
+            fs::write(repo.join("b.ts"), "two\n").unwrap();
+            git_in(repo, &["add", "."]);
+            git_in(repo, &["commit", "-qm", "start"]);
+        });
+        Self {
             repo,
             fixes,
             elsewhere: elsewhere_folder.to_path_buf(),
@@ -42,18 +64,7 @@ impl Scene {
             _data_folder: data_folder,
             _elsewhere_folder: elsewhere_folder,
             starts: FixStarts::default(),
-        };
-        scene.git(&["init", "-q", "-b", "main"]);
-        scene.git(&["config", "user.email", "test@example.invalid"]);
-        scene.git(&["config", "user.name", "atlas test"]);
-        scene.git(&["config", "commit.gpgsign", "false"]);
-        // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
-        scene.git(&["config", "core.autocrlf", "false"]);
-        fs::write(scene.repo.join("a.ts"), "one\n").unwrap();
-        fs::write(scene.repo.join("b.ts"), "two\n").unwrap();
-        scene.git(&["add", "."]);
-        scene.git(&["commit", "-qm", "start"]);
-        scene
+        }
     }
 
     fn dirty(self) -> Self {
@@ -64,26 +75,8 @@ impl Scene {
         self
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "a step of the fixture, called on it like the others"
-    )]
-    fn git_in(&self, cwd: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(cwd)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8_lossy(&out.stdout).into_owned()
-    }
-
     fn git(&self, args: &[&str]) -> String {
-        self.git_in(&self.repo, args)
+        git_in(&self.repo, args)
     }
 
     fn status(&self) -> String {
@@ -432,7 +425,7 @@ fn remove_takes_a_merged_fix_and_refuses_an_open_one() {
     );
 
     fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    git_in(&worktree, &["commit", "-qam", "fix"]);
     assert_eq!(scene.state_of(&started.fix_id), FixState::Open);
     scene.git(&["merge", "-q", "--ff-only", &started.branch]);
     assert_eq!(scene.state_of(&started.fix_id), FixState::Merged);
@@ -476,7 +469,7 @@ fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
 
     let worktree = PathBuf::from(&merged.worktree);
     fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    git_in(&worktree, &["commit", "-qam", "fix"]);
     scene.git(&["merge", "-q", "--ff-only", &merged.branch]);
     remove_in(&scene.starts, &scene.fixes, &merged.fix_id).unwrap();
 
@@ -524,7 +517,7 @@ fn remove_keeps_a_worktree_with_uncommitted_changes() {
     let started = scene.start(FOLDER, SHAPE).unwrap();
     let worktree = PathBuf::from(&started.worktree);
     fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    git_in(&worktree, &["commit", "-qam", "fix"]);
     scene.git(&["merge", "-q", "--ff-only", &started.branch]);
     fs::write(worktree.join("later.ts"), "not committed\n").unwrap();
 
@@ -540,7 +533,7 @@ fn remove_takes_a_worktree_holding_only_settings_left_out() {
     let started = scene.start(FOLDER, SHAPE).unwrap();
     let worktree = PathBuf::from(&started.worktree);
     fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    git_in(&worktree, &["commit", "-qam", "fix"]);
     scene.git(&["merge", "-q", "--ff-only", &started.branch]);
     fs::create_dir_all(worktree.join(".codex")).unwrap();
     fs::write(worktree.join(".codex/config.toml"), "left out\n").unwrap();

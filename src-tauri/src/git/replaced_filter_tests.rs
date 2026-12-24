@@ -29,17 +29,22 @@ struct Encrypted {
 impl Encrypted {
     /// `plan.secret.md` is committed through the filter, `open.md` without one.
     fn new(name: &str) -> Self {
-        let scratch = Scratch::new(name);
+        let clean = "filter.shift.clean=tr a-z b-za";
+        let scratch = Scratch::made(name, "", |scratch| {
+            scratch.commit(".gitattributes", "*.secret.md filter=shift\n");
+            scratch.commit("open.md", "open\n");
+            fs::write(scratch.work.join("plan.secret.md"), PLAIN).unwrap();
+            scratch.git(&["-c", clean, "add", "plan.secret.md"]);
+            scratch.git(&["-c", clean, "commit", "-qm", PLAIN]);
+        });
         let ran = scratch.work.join(".git").join("filter-ran");
         let mark = ran.to_string_lossy().replace('\\', "/");
         for (part, letters) in [("clean", "a-z b-za"), ("smudge", "b-za a-z")] {
             let program = format!("touch '{mark}'; tr {letters}");
-            scratch.git(&["config", &format!("filter.shift.{part}"), &program]);
+            let name = format!("filter.shift.{part}");
+            test_git_settings::set(&scratch.work, &[(&name, &program)]);
         }
-        scratch.git(&["config", "filter.shift.required", "true"]);
-        scratch.commit(".gitattributes", "*.secret.md filter=shift\n");
-        scratch.commit("open.md", "open\n");
-        scratch.commit("plan.secret.md", PLAIN);
+        test_git_settings::set(&scratch.work, &[("filter.shift.required", "true")]);
         let planted = Self { scratch, ran };
         assert_eq!(planted.stored("HEAD:plan.secret.md"), STORED.trim());
         planted.settle();

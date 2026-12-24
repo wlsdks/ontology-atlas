@@ -79,6 +79,20 @@ pub fn repository(folder: &Path, settings: &[(&str, &str)]) {
     set(folder, settings);
 }
 
+/// Takes every address out of the config of the repository at `folder`, for one that is to be cloned
+/// to another place: see [`ready`].
+///
+/// # Panics
+///
+/// When the config cannot be read or written.
+pub fn forget_addresses(folder: &Path) {
+    let config = folder.join(".git").join("config");
+    let named = fs::read_to_string(&config).expect("the repository's config");
+    let lines = named.lines().filter(|line| !line.contains("url = "));
+    let without: String = lines.flat_map(|line| [line, "\n"]).collect();
+    fs::write(&config, without).expect("the repository's config");
+}
+
 /// Adds `settings` to the config of the repository at `folder`, without a start of Git.
 ///
 /// # Panics
