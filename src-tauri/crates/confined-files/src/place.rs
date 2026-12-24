@@ -75,6 +75,7 @@ fn identity(path: &Path) -> Option<Identity> {
 
 #[cfg(not(unix))]
 fn identity(path: &Path) -> Option<Identity> {
+    std::fs::metadata(literal_path(path)).ok()?;
     Some(folded(
         &crate::literal_path::plain_path(path).to_string_lossy(),
     ))
