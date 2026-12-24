@@ -55,7 +55,8 @@ impl Fetches<ActsCutOff> for Reads {
 
 impl From<Unended> for CutOffAct {
     fn from(line: Unended) -> Self {
-        let named = ["branch", "folder", "name"].map(|key| line.will.get(key).and_then(Value::as_str));
+        let named =
+            ["branch", "folder", "name"].map(|key| line.will.get(key).and_then(Value::as_str));
         let on = named.into_iter().flatten().next().map(str::to_string);
         let port = || Some(format!(":{}", line.will.get("port")?.as_u64()?));
         let on = on.or_else(port);

@@ -21,7 +21,7 @@ fn code(refused: DoorCode) -> String {
 
 /// The remote is claimed by the config that names it. A folder outside a repository has none yet, and
 /// the change itself says so.
-fn claims(vault: &Path, part: Part) -> Vec<Claim> {
+pub(crate) fn claims_of(vault: &Path, part: Part) -> Vec<Claim> {
     let work = || Claim::repository(vault);
     let remote = || {
         let args = [
@@ -46,7 +46,7 @@ fn claims(vault: &Path, part: Part) -> Vec<Claim> {
 #[cfg(not(windows))]
 pub(crate) fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
     let running = Running::start(Doing::Fetch, Part::Remote, repo_root.to_path_buf());
-    let Ok(turn) = turns.wait(claims(repo_root, Part::Remote)) else {
+    let Ok(turn) = turns.wait(claims_of(repo_root, Part::Remote)) else {
         return false;
     };
     running.has_its_turn();
@@ -63,7 +63,7 @@ pub(super) fn with_turn<T>(
     change: impl FnOnce(&Turn, &GrantedVault) -> Result<T, String>,
 ) -> Result<T, String> {
     let running = Running::start(doing, part, vault.to_path_buf());
-    let turn = turns.wait(claims(vault, part)).map_err(code)?;
+    let turn = turns.wait(claims_of(vault, part)).map_err(code)?;
     running.has_its_turn();
     change(&turn, vault)
 }
@@ -104,7 +104,7 @@ pub(super) async fn in_turn_until_stopped<T: Send + 'static>(
             return Ok(None);
         };
         let running = Running::start(Doing::Commit, Part::Work, repo_root);
-        let claims = claims(&vault, Part::Work);
+        let claims = claims_of(&vault, Part::Work);
         let turn = Turns::of_the_app().wait_unless(claims, &|| running.is_stopped());
         let Some(turn) = turn.map_err(code)? else {
             return Ok(Some(stopped));

@@ -114,6 +114,8 @@ pub(crate) use runner::lone_local_git_read;
 pub(crate) use runner::{LocalReadFailure, local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
 pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
+/// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
+pub(crate) use turn::claims_of;
 /// Fetches `origin` and drops the branches it no longer has, on a person's press.
 #[cfg(not(windows))]
 pub(crate) use turn::fetch_prune_origin;

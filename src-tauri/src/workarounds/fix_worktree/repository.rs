@@ -206,14 +206,8 @@ pub(super) fn record_of(common: &Path, place: &Path) -> Option<PathBuf> {
 /// Drops the repository's records of the places in `folder` that are gone. A folder that stands
 /// there again is another's, and stays.
 pub(super) fn forget_gone(_: &Turn, repo_root: &Path, folder: &Path) -> Result<(), String> {
-    let common = common_dir(repo_root)?;
-    for entry in recorded_worktrees(repo_root)? {
-        if is_a_place(folder, &entry.path)
-            && fs::symlink_metadata(&entry.path).is_err()
-            && let Some(record) = recorded_admin(&common, &entry.path)
-        {
-            fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
-        }
+    for record in records_of_gone(repo_root, folder)? {
+        fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
     }
     Ok(())
 }
@@ -294,6 +288,17 @@ pub(super) fn unmark(repo_root: &Path, branch: &str) {
     let section = format!("branch.{branch}");
     let removal = ["config", "--local", "--remove-section", &section];
     let _ = git(repo_root, LocalRun::Write, &removal);
+}
+
+pub(super) fn records_of_gone(repo_root: &Path, folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let common = common_dir(repo_root)?;
+    let recorded = recorded_worktrees(repo_root)?.into_iter();
+    let gone = recorded.filter(|entry| {
+        is_a_place(folder, &entry.path) && fs::symlink_metadata(&entry.path).is_err()
+    });
+    Ok(gone
+        .filter_map(|entry| recorded_admin(&common, &entry.path))
+        .collect())
 }
 
 /// What a `git` run printed and whether it succeeded.

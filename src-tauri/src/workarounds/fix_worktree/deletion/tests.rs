@@ -2,7 +2,7 @@
 
 use std::path::Path;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
 use serde_json::{Value, json};
@@ -796,6 +796,90 @@ fn others_change_the_repository_while_the_folder_is_deleted_and_the_branch_waits
     assert_eq!(offer["shown"]["stands"], "branch-only");
     assert_eq!(fix.pressed(&offer), "whole");
     assert!(!fix.scene.has_branch(&fix.started.branch));
+}
+
+/// A fix whose commit only its branch and `held` at the remote hold.
+fn held_by_the_remote(turns: Turns) -> Fix {
+    let fix = Fix::started_with(turns);
+    fix.commit("a.ts", "fixed\n");
+    let fixed = fix.git(&["rev-parse", "HEAD"]);
+    fix.scene
+        .git(&["update-ref", "refs/remotes/origin/held", fixed.trim()]);
+    fix
+}
+
+fn prune(repo_root: &Path) {
+    let gone = ["update-ref", "-d", "refs/remotes/origin/held"];
+    crate::git::run_local(repo_root, crate::git::LocalRun::Write, &gone).unwrap();
+}
+
+#[test]
+fn a_prune_under_way_as_the_question_is_answered_goes_first_and_keeps_the_fix() {
+    let turns = Turns::shared_with_nobody();
+    let fix = held_by_the_remote(turns.clone());
+    let offer = fix.offer();
+    assert_eq!(offer["shown"]["commits"], json!([]));
+    let fetch = turns
+        .wait(claims_of(&fix.scene.repo, Part::Remote))
+        .unwrap();
+    std::thread::scope(|scope| {
+        let (tell, told) = std::sync::mpsc::channel();
+        let (fix, offer) = (&fix, &offer);
+        scope.spawn(move || tell.send(fix.pressed(offer)));
+        let early = told.recv_timeout(Duration::from_secs(1));
+        prune(&fix.scene.repo);
+        drop(fetch);
+        assert!(early.is_err(), "it was deleted beside the prune: {early:?}");
+        assert_eq!(told.recv().unwrap(), "target-changed");
+    });
+    assert!(fix.stands_whole());
+    assert_eq!(fix.offer()["shown"]["commits"].as_array().unwrap().len(), 1);
+}
+
+/// It waits until the folders are set aside, and what it took away is seen after them.
+#[test]
+fn a_prune_that_begins_after_the_last_look_leaves_every_commit_a_name() {
+    for is_on_the_branch in [true, false] {
+        let turns = Turns::shared_with_nobody();
+        let fix = held_by_the_remote(turns.clone());
+        if !is_on_the_branch {
+            fix.git(&["reset", "-q", "--hard", "HEAD~1"]);
+        }
+        fix.holds_many_files();
+        let repo_root = fix.scene.repo.clone();
+        let (line, root) = (turns.clone(), repo_root.clone());
+        fix.until_it_ends(move || {
+            // Whoever holds a turn is refused another, so a thread of its own asks.
+            let asks = || line.now(claims_of(&root, Part::Remote)).is_err();
+            let is_kept_out = std::thread::scope(|scope| scope.spawn(asks).join().unwrap());
+            is_kept_out
+                .then_some(())
+                .ok_or_else(|| "a fetch may run".into())
+        });
+        let offer = fix.offer();
+        assert_eq!(offer["shown"]["commits"], json!([]));
+        assert_eq!(offer["shown"]["unnamedCommits"], 0);
+        let aside = fix.aside();
+        let until = Instant::now() + Duration::from_secs(20);
+        let told = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !aside.exists() {
+                    assert!(Instant::now() < until, "the folder was never set aside");
+                    std::thread::yield_now();
+                }
+                let _fetch = turns.wait(claims_of(&repo_root, Part::Remote)).unwrap();
+                prune(&repo_root);
+            });
+            fix.pressed(&offer)
+        });
+        assert_eq!(told, "branch-kept");
+        let shown = &fix.offer()["shown"];
+        let commits = shown["commits"].as_array().unwrap().len();
+        let unnamed = shown["unnamedCommits"].as_u64().unwrap();
+        let expected = if is_on_the_branch { (1, 0) } else { (0, 1) };
+        assert_eq!((commits, unnamed), expected);
+        assert_eq!(fix.pressed(&fix.offer()), "whole");
+    }
 }
 
 /// A link a job left in the worktree, or in place of it or of a check worktree, goes as a link.

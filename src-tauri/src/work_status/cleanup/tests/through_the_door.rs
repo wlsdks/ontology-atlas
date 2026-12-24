@@ -15,6 +15,7 @@ use super::*;
 use crate::acp::session::AcpSessions;
 use crate::compositions::cut_off_acts::operations::ActsCutOff;
 use crate::compositions::cut_off_acts::reads::Reads;
+use crate::git::{Part, claims_of};
 use crate::vault::EnforcedScope;
 use crate::work_status::acts_in_tests::{Acts, Told};
 use crate::work_status::cleanup::removal::{Merged, MergedSeen, remove};
@@ -197,6 +198,69 @@ fn what_changed_between_the_offer_and_the_press_is_not_removed() {
             Err("cleanup-nothing-to-put-back")
         );
     }
+}
+
+/// What a fetch leaves where the merged branch is not in the base any more.
+fn origin_goes_back(repo: &Repo) {
+    let reference = "refs/remotes/origin/main";
+    repo.git(&["update-ref", reference, &format!("{reference}^1")]);
+}
+
+#[test]
+fn a_fetch_under_way_as_the_question_is_answered_goes_first_and_keeps_the_worktree() {
+    let repo = Repo::new("door-fetch-first");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    let fetch = atlas
+        .turns
+        .wait(claims_of(&repo.main, Part::Remote))
+        .unwrap();
+    let (began, has_begun) = mpsc::channel();
+    let press = atlas.press_telling(
+        &removal,
+        Box::new(move |_| {
+            let _ = began.send(());
+        }),
+    );
+    let early = has_begun.recv_timeout(Duration::from_secs(1));
+    origin_goes_back(&repo);
+    drop(fetch);
+    assert!(early.is_err(), "it began beside the fetch");
+    let told = atlas.pool.block_on(press).unwrap().unwrap();
+    assert_eq!(end_of(&told[0]), "cleanup-changed");
+    assert!(path.exists() && repo.head_of("feat/one").is_some());
+}
+
+/// Asked by a thread of its own, as whoever holds a turn is refused another.
+fn is_kept_from_the_remote(turns: &Turns, repository: &Path) -> bool {
+    let asks = || turns.now(claims_of(repository, Part::Remote)).is_err();
+    std::thread::scope(|scope| scope.spawn(asks).join().unwrap())
+}
+
+#[test]
+fn a_fetch_that_begins_after_the_last_look_waits_until_all_is_removed() {
+    let repo = Repo::new("door-fetch-after");
+    let paths = ["feat/one", "feat/two"].map(|branch| repo.merged_worktree(branch));
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    let (turns, main) = (atlas.turns.clone(), repo.main.clone());
+    let (tell, told) = mpsc::channel();
+    let press = atlas.press_telling(
+        &removal,
+        Box::new(move |_| {
+            let _ = tell.send(is_kept_from_the_remote(&turns, &main));
+        }),
+    );
+    assert!(atlas.pool.block_on(press).unwrap().is_ok());
+    let kept_out: Vec<bool> = told.iter().collect();
+    assert!(
+        kept_out.len() >= 2 && kept_out.iter().all(|it| *it),
+        "{kept_out:?}"
+    );
+    assert!(paths.iter().all(|path| !path.exists()));
+    let next = atlas.turns.now(claims_of(&repo.main, Part::Remote));
+    assert!(next.is_ok(), "the remote is free again");
 }
 
 /// As in the plan's own test, everything but the safe two stands after the press.
@@ -541,7 +605,7 @@ fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_endi
         &stand_ins.join("git"),
         &format!(
             "for argument in \"$@\"; do if [ \"$argument\" = remove ]; then\n\
-             : > '{}'; while [ -e '{}' ]; do sleep 0.05; done; exit 1\n\
+             : > '{}'; i=0; while [ -e '{}' ] && [ $i -lt 1200 ]; do i=$((i+1)); sleep 0.05; done; exit 1\n\
              fi; done\n\
              PATH='{search_path}' exec git \"$@\"",
             arg(&arrived),

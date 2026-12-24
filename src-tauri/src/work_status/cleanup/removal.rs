@@ -11,7 +11,7 @@ use super::plan::{
     recheck, settings_of,
 };
 use super::removed::Removed;
-use crate::git::{Changed, changed};
+use crate::git::{Changed, Part, changed, claims_of};
 use crate::work_status::operations::{
     CleanupFailure, CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState,
     WorkStatusCleanup, WorkStatusCleanupInput,
@@ -193,11 +193,11 @@ impl Performs<WorkStatusCleanup> for Running {
     }
 
     fn claims(targets: &[(Merged, MergedSeen)]) -> Vec<Claim> {
-        let repository = targets
-            .first()
-            .map(|(_, seen)| Claim::repository(&seen.root));
+        // Its remote too: what is on it made these safe to remove.
+        let repository = targets.first();
+        let repository = repository.map(|(_, seen)| claims_of(&seen.root, Part::Both));
         std::iter::once(Claim::act::<WorkStatusCleanup>())
-            .chain(repository)
+            .chain(repository.into_iter().flatten())
             .collect()
     }
 }

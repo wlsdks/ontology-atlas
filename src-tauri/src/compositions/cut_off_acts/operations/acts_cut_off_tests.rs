@@ -38,9 +38,7 @@ fn acts_cut_off_names_each_change_without_an_ending_by_what_its_line_says() {
         r#"{"v":2,"at":"2027","id":"c","n":0,"act":"later","will":{"places":[1]}}"#,
         "\n",
     ));
-    let act = |id: &str, n: u64, act: &str, at: u64, on: Option<&str>, newer: bool| {
-        json!({ "id": id, "n": n, "act": act, "atMs": at, "on": on, "isOfANewerAtlas": newer })
-    };
+    let act = |id: &str, n: u64, act: &str, at: u64, on: Option<&str>, newer: bool| json!({ "id": id, "n": n, "act": act, "atMs": at, "on": on, "isOfANewerAtlas": newer });
     let all = json!([
         act("a", 0, "removal", 7, Some("feat/x"), false),
         act("a", 1, "removal", 8, Some("y"), false),
