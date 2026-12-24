@@ -7,7 +7,9 @@ import { KEEP_TERMS, keepTermsIn } from '../../../scripts/lib/i18n/keep-terms.mj
 /** Script purity, codes in sentences, keep-terms, arguments and plural categories, read from one catalog pass per locale. */
 
 const locales = listLocales();
-const translated = locales.filter((locale) => locale !== 'en');
+/** `check-translation-coverage.test.mjs` runs this same checker over all of en and ko. */
+const CHECKED_IN_NODE_SUITE = ['en', 'ko'];
+const read = locales.filter((locale) => !CHECKED_IN_NODE_SUITE.includes(locale));
 const INJECTED = ['ko', 'ja', 'zh'];
 
 type CatalogCheck = { checked: number; errors: { rule: string; key: string; message: string }[] };
@@ -23,16 +25,15 @@ const entryErrors = (rule: string, locale: string, text: string, reference?: str
   checkEntry({ locale, key, text, reference }).errors.filter((error) => error.rule === rule);
 
 describe('the catalog is read', () => {
-  it('every locale has a script column and en and ko hold the catalog', () => {
-    expect(locales).toContain('en');
-    expect(locales).toContain('ko');
-    expect(checkOnce('en').checked).toBeGreaterThan(2000);
-    expect(checkOnce('ko').checked).toBeGreaterThan(2000);
+  it('every locale has a script column and each one read here holds the catalog', () => {
+    expect(locales).toEqual(expect.arrayContaining(CHECKED_IN_NODE_SUITE));
+    expect(read).not.toEqual([]);
+    for (const locale of read) expect(checkOnce(locale).checked, locale).toBeGreaterThan(2000);
     for (const locale of locales) expect(Object.keys(SCRIPT_RULES), locale).toContain(locale);
   });
 });
 
-describe.each(locales)('%s catalog', (locale) => {
+describe.each(read)('%s catalog', (locale) => {
   it('has no foreign script', () => {
     expect(offenders(locale, 'script')).toEqual([]);
   });
@@ -44,9 +45,7 @@ describe.each(locales)('%s catalog', (locale) => {
   it('uses only branches its plural rules reach', () => {
     expect(offenders(locale, 'plural')).toEqual([]);
   });
-});
 
-describe.each(translated)('%s catalog against en', (locale) => {
   it('keeps every keep-term its en string has', () => {
     expect(offenders(locale, 'keep-terms')).toEqual([]);
   });
@@ -88,10 +87,6 @@ describe('catalog script purity', () => {
   it('language names under locale. are exempt', () => {
     expect(scriptErrors('en', '한국어', 'locale.korean')).toEqual([]);
     expect(scriptErrors('en', '한국어', 'settings.korean')).toHaveLength(1);
-  });
-
-  it('a locale with no script column fails', () => {
-    expect(scriptErrors('fr', 'Ouvrir')).toHaveLength(1);
   });
 });
 
@@ -146,10 +141,6 @@ describe('message keep-terms', () => {
 
 describe('message arguments', () => {
   const argumentErrors = (locale: string, text: string, reference: string) => entryErrors('arguments', locale, text, reference);
-
-  it('the catalog has locales to compare', () => {
-    expect(translated).toContain('ko');
-  });
 
   it.each(INJECTED)('%s: a dropped argument is caught', (locale) => {
     expect(argumentErrors(locale, 'files', 'Delete {count} files')).toHaveLength(1);

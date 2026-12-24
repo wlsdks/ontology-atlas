@@ -87,7 +87,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
-    expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
+    expand = DEFAULT_EXPAND, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, agentMarksFolder = null,
     relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
@@ -913,7 +913,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const { handlersRef, handlers, wrappedHandlers } = useTopologyInput({
     heldCamera,
     onFreeCameraMoveRef,
-    wheelIntent,
     navigationSpeed,
     worldRef,
     cameraRef,

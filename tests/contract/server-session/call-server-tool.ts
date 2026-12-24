@@ -19,6 +19,15 @@ export interface ServerToolCall {
   arguments: Record<string, unknown>;
 }
 
+export interface ServerSessionOptions {
+  /** The code folder the launcher names: the vault itself by default, `null` to name none, as a client config that gives only the vault does. */
+  repoRoot?: string | null;
+  /** The folder the server starts in, which it searches for a repository when none is named; this checkout by default. */
+  startIn?: string;
+  /** The name the client greets the server with. */
+  clientName?: string;
+}
+
 const runServer = runJsonRpcProcess as unknown as (options: Record<string, unknown>) => Promise<{
   responses: RpcResponse[];
 }>;
@@ -41,21 +50,23 @@ function answerOf(response: RpcResponse | undefined): ServerToolAnswer {
 /**
  * Calls tools of the MCP server over stdio, the way an agent does, in one session over `vault`.
  * It starts `mcp/src/index.js`, the command every client config names, so the answers are the
- * installed server's whichever program that command starts. `repoRoot` names the code folder when
- * the vault sits inside a repository; it defaults to the vault itself.
+ * installed server's whichever program that command starts.
  */
 export async function callServerTools(
   vault: string,
   calls: readonly ServerToolCall[],
-  options: { repoRoot?: string } = {},
+  options: ServerSessionOptions = {},
 ): Promise<ServerToolAnswer[]> {
+  // `undefined` starts the server without the variable, even when this process has it.
+  const repoRoot = options.repoRoot === null ? undefined : (options.repoRoot ?? vault);
   const { responses } = await runServer({
     command: process.execPath,
     args: [join(process.cwd(), 'mcp', 'src', 'index.js')],
     timeoutMs: 60_000,
-    env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: options.repoRoot ?? vault },
+    cwd: options.startIn,
+    env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: repoRoot },
     requests: [
-      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'contract-test', version: '1' } } },
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: options.clientName ?? 'contract-test', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       ...calls.map((call, index) => ({
         jsonrpc: '2.0',
@@ -72,7 +83,7 @@ export async function callServerTool(
   vault: string,
   name: string,
   args: Record<string, unknown>,
-  options: { repoRoot?: string } = {},
+  options: ServerSessionOptions = {},
 ): Promise<ServerToolAnswer> {
   const [answer] = await callServerTools(vault, [{ name, arguments: args }], options);
   return answer;

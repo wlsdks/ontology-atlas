@@ -1333,8 +1333,7 @@ in a test browser that installs the faked app runtime). The bundled
                            "download this app" to someone who is already running it, and the
                            shell chrome and the content always agree on which of the two
 /topology                  map + contextual relation editor + change review. Any link labelled
-                           "map" or "edit relation" points here, not at / (gate:
-                           tests/contract/routes/map-destination-route.contract.test.ts)
+                           "map" or "edit relation" points here, not at /
 /architecture              the Harness destination (relabelled from Architecture since
                            2026-09-13; route unchanged). Tabs on ?view=: context,
                            guardrails, checks and improve (app only, with a connected

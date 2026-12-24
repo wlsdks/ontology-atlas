@@ -21,23 +21,11 @@ const node = (id: string, kind: HittableNodeInput["kind"] = "element"): Hittable
 const OVERVIEW_ZOOM = 1;
 
 describe("draw/hit lockstep contract", () => {
-  it("a node the draw lets through is hit whatever the channel is", () => {
+  it("a node the draw painted at any alpha is hit, whichever channel revealed it", () => {
     // Not enumerating channel names is the point — a value in the map is enough. A
     // sixth or seventh channel needs no edit here, and that is the evidence for
     // "cannot drift structurally".
-    for (const alpha of [0.5, 0.75, 1]) {
-      const drawn = new Map([["n", alpha]]);
-      expect(
-        isNodeHittable(node("n"), OVERVIEW_ZOOM, null, undefined, undefined, undefined, null, drawn),
-        `alpha=${alpha}`,
-      ).toBe(true);
-    }
-  });
-
-  it("any alpha the draw paints is hittable, so what is drawn can be hit", () => {
-    // A node is not painted at these alphas unless something deliberately revealed it, and a deliberate
-    // reveal must answer the pointer, so every value in this band is hittable.
-    for (const alpha of [0.03, 0.2, 0.49]) {
+    for (const alpha of [0.03, 0.2, 0.5, 1]) {
       const drawn = new Map([["n", alpha]]);
       expect(
         isNodeHittable(node("n"), OVERVIEW_ZOOM, null, undefined, undefined, undefined, null, drawn),

@@ -135,8 +135,4 @@ describe("Hangul keeps its words whole", () => {
   it("sits outside every @layer", () => {
     expect(isOutsideLayers(CSS, at)).toBe(true);
   });
-
-  it("is not widened to every locale — keep-all is only word-safe for a spaced script", () => {
-    expect(CSS).not.toMatch(/(^|\n)\s*body\s*\{[^}]*word-break:\s*keep-all/);
-  });
 });

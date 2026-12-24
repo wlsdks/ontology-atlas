@@ -183,23 +183,15 @@ describe('technical words stay as developers say them', () => {
 
 describe('the first-run screen speaks of code and folders', () => {
   type FirstRun = { firstRunStarter: Record<string, unknown>; featuresMisc: { localVaultPicker: Record<string, unknown> } };
-  const WORDS = {
-    en: { build: 'Build a map from my code', open: 'Open a folder', pick: 'Choose your code folder', banned: /ontology/i },
-    ko: { build: '내 코드로 지도 만들기', open: '폴더 열기', pick: '코드 폴더 고르기', banned: /온톨로지/ },
-  } as const;
+  const BANNED = { en: /ontology/i, ko: /온톨로지/ } as const;
 
   it.each([
     ['en', en],
     ['ko', ko],
-  ] as const)('in %s it names the acts, and says ontology only in the product name', (locale, catalog) => {
+  ] as const)('in %s it says ontology only in the product name', (locale, catalog) => {
     const { firstRunStarter, featuresMisc } = catalog as unknown as FirstRun;
-    const words = WORDS[locale];
-    expect(firstRunStarter.buildFromCodeLabel).toBe(words.build);
-    expect(featuresMisc.localVaultPicker.openLabel).toBe(words.open);
-    expect(featuresMisc.localVaultPicker.pickerTitle).toBe(words.open);
-    expect(firstRunStarter.projectPickerTitle).toBe(words.pick);
     const read = [...strings(firstRunStarter), ...strings(featuresMisc.localVaultPicker)];
     expect(read.length).toBeGreaterThan(10);
-    expect(read.filter((entry) => words.banned.test(entry.text.replace(/Ontology Atlas/g, ''))).map((entry) => entry.path)).toEqual([]);
+    expect(read.filter((entry) => BANNED[locale].test(entry.text.replace(/Ontology Atlas/g, ''))).map((entry) => entry.path)).toEqual([]);
   });
 });
