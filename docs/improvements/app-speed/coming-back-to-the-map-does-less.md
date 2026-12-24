@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-25
-result: "a return to the map takes 1.06 s of processor time instead of 1.62"
+result: "a return to the map takes 1.00 s of processor time instead of 1.62"
 ---
 
 # Coming back to the map does less
@@ -32,9 +32,9 @@ Processor time of one return, the hidden test app on a clone of this repository,
 
 | | Before (one return) | After (mean of three) |
 |---|---|---|
-| App | 0.39 s | 0.17 s |
-| Page | 0.61 s | 0.52 s |
-| Drawing process | 0.62 s | 0.38 s |
+| App | 0.39 s | 0.23 s |
+| Page | 0.61 s | 0.43 s |
+| Drawing process | 0.62 s | 0.35 s |
 
 ## What we compared it with
 
