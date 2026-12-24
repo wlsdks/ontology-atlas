@@ -9,9 +9,10 @@ import { expect, it } from 'vitest';
  * contracts run for each. Only the frozen records are left out.
  */
 
-// Neither line matches the pattern it makes, so this file is searched like any other.
+// No line holds a name it makes, so this file is searched like any other.
 const TOOL = ['screen', 'capture'].join('');
-const CAPTURES = `${TOOL}|[C]GDisplayCreateImage|[C]GWindowListCreateImage`;
+/** Plain texts and no pattern: Git finds these three through the whole repository with a seventh of the work. */
+const CAPTURES = [TOOL, ...['Display', 'WindowList'].map((what) => ['CG', what, 'CreateImage'].join(''))];
 
 /** Every line that may name the tool: the one call, which takes a window id, and texts about it. */
 const NAMED = [
@@ -28,7 +29,7 @@ const NAMED = [
 
 it('no file captures a display or a region, only a window by its id', () => {
   // A comment counts too: a pattern that skips comments can be led past a call by a `//` in a string.
-  const found = execFileSync('git', ['grep', '--untracked', '-I', '-i', '-E', CAPTURES, '--', '.', ':!docs/records'], { encoding: 'utf8' });
+  const found = execFileSync('git', ['grep', '--untracked', '-I', '-i', '-F', ...CAPTURES.flatMap((name) => ['-e', name]), '--', '.', ':!docs/records'], { encoding: 'utf8' });
   const lines = found.trimEnd().split(/\r?\n/).map((line) => line.replace(/:\s*/, ': '));
   expect(
     lines.sort(),

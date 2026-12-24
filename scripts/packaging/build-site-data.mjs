@@ -68,9 +68,9 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
-/** The digest of everything the program is built from (`programDigest`), this script among it. */
-export function siteDataInputsDigest(root) {
-  return programDigest(root, { crate: PROGRAM_CRATE, files: siteDataBuildInputs(root), scripts: [fileURLToPath(import.meta.url)] });
+/** The digest of everything the program is built from (`programDigest`), this script and `scripts` among it. */
+export function siteDataInputsDigest(root, scripts = []) {
+  return programDigest(root, { crate: PROGRAM_CRATE, files: siteDataBuildInputs(root), scripts: [fileURLToPath(import.meta.url), ...scripts] });
 }
 
 /**

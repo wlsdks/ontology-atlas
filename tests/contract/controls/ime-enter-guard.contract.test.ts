@@ -4,6 +4,8 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { everyNode } from '../../helpers/parsed-source';
+
 const ROOT = process.cwd();
 const HELPER = 'isImeComposing';
 const HELPER_MODULE = '@/shared/lib/keyboard/ime-composition';
@@ -60,6 +62,15 @@ function isEnterKeyCode(sides: readonly ts.Expression[]): boolean {
   return readsKeyCode && isThirteen;
 }
 
+/** The kinds `isEnterTest` answers for; it is asked of no other. */
+const CAN_TEST_ENTER = new Set([
+  ts.SyntaxKind.BinaryExpression,
+  ts.SyntaxKind.CaseClause,
+  ts.SyntaxKind.ArrayLiteralExpression,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.MethodDeclaration,
+]);
+
 function isEnterTest(node: ts.Node): boolean {
   if (ts.isBinaryExpression(node) && EQUALITY.has(node.operatorToken.kind)) {
     const sides = [node.left, node.right];
@@ -112,18 +123,15 @@ function sitesIn(rel: string, source: string): Site[] {
   const file = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true, kind);
   const helperInScope = importsHelper(file);
   const sites: Site[] = [];
-  const visit = (node: ts.Node) => {
-    if (isEnterTest(node)) {
-      const fn = enclosingFunction(node);
-      sites.push({
-        file: rel,
-        line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
-        guarded: helperInScope && fn !== null && callsHelper(fn),
-      });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
+  everyNode(file, (node) => {
+    if (!CAN_TEST_ENTER.has(node.kind) || !isEnterTest(node)) return;
+    const fn = enclosingFunction(node);
+    sites.push({
+      file: rel,
+      line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+      guarded: helperInScope && fn !== null && callsHelper(fn),
+    });
+  });
   return sites;
 }
 
@@ -135,8 +143,9 @@ function scan() {
       const rel = path.relative(ROOT, abs).split(path.sep).join('/');
       scanned += 1;
       const source = readFileSync(abs, 'utf8');
-      // Parsing is the cost, and no Enter handler can be written without one of these words.
-      if (/Enter|keyCode|which/.test(source)) sites.push(...sitesIn(rel, source));
+      // Parsing is the cost, and no Enter handler can be written without one of these: the key by its whole
+      // name, unlike `onMouseEnter`, or its number, which is read as a property.
+      if (/\b(?:Enter|NumpadEnter)\b|\.\s*(?:keyCode|which)\b/.test(source)) sites.push(...sitesIn(rel, source));
     }
   }
   return { sites, scanned };
