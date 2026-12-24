@@ -427,6 +427,24 @@ describe('connectors panel explains what runs before enabling', () => {
     expect(vault.writes).toHaveLength(0);
   });
 
+  it.each([
+    ['address', 'headers', { transport: 'http', command: undefined, url: 'https://mcp.old.example/mcp' }, 'https://mcp.new.example/mcp', 'changeCarriesToUrl'],
+    ['command', 'env', {}, '/usr/local/bin/npx', 'changeCarriesToCommand'],
+  ] as const)('names the saved values that go to another %s, before it is saved', async (_, place, server, line, sentence) => {
+    const own = (name: string) => ({ name, secretRef: `connector:c1:${name}` });
+    const given = [own('Authorization'), own('NEVER_ENTERED'), { name: 'DB_PASS', value: 'typed-in-the-file' }, { name: 'REGION', value: 'eu' }];
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [], ...server, [place]: given }));
+    bridge.stored.set('connector:c1:Authorization', 'alue');
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    await screen.findByTestId('connectors-item-secret-missing');
+    expect(screen.queryByTestId('connectors-item-line-hint')).toBeNull();
+    fireEvent.change(screen.getByTestId('connectors-item-line'), { target: { value: line } });
+    expect(screen.getByTestId('connectors-item-line-hint')).toHaveTextContent(ko.connectors[sentence].replace('{names}', 'Authorization, DB_PASS'));
+    expect(vault.writes).toHaveLength(0);
+  });
+
   it('sends the token to the keychain and clears the input', async () => {
     const vault = fakeConnectorsVault(seeded(stdioRecord));
     draw(<Panel handle={vault.handle} />);
@@ -1450,6 +1468,7 @@ describe('a connector a shared folder switched on, in the app', () => {
 
     openDetail();
     expect(await screen.findByTestId('connectors-item-variable-exposed')).toHaveTextContent(ko.connectors.exposedValue);
+    expect(screen.getByTestId('connectors-item-variables-ask-again')).toHaveTextContent(ko.connectors.variableAsksAgain);
     expect(screen.queryByTestId('connectors-item-variable-value')).toBeNull();
     expect(document.body.innerHTML).not.toContain('typed-in-the-file');
 
@@ -1459,6 +1478,7 @@ describe('a connector a shared folder switched on, in the app', () => {
     await waitFor(() => expect(screen.queryByTestId('connectors-item-exposed')).toBeNull());
     expect(row).toHaveAttribute('data-connector-enabled', 'false');
     expect(screen.getByTestId('connectors-item-waiting')).toHaveTextContent(ko.connectors.waitingChanged);
+    expect(screen.queryByTestId('connectors-item-variables-ask-again')).toBeNull();
   });
 
   it('moves nothing the person has not read into the keychain, where nobody can', async () => {

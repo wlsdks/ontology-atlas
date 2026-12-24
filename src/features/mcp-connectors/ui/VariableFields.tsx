@@ -212,6 +212,11 @@ export function VariableFields({
           );
         }),
       )}
+      {isAllowed ? (
+        <p data-testid={`${testIdPrefix}-item-variables-ask-again`} className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+          {t('variableAsksAgain')}
+        </p>
+      ) : null}
     </div>
   );
 }

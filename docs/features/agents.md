@@ -408,8 +408,9 @@ vault server.
   Rust, one line before it leaves for the agent.
 - **A row that asks for another command or address opens the field that takes it.** A server's
   settings change its command or its address as they change its name, by a press, and refuse one
-  that could not run. This Mac's consent was for the old one, so the field says before the save
-  that the server waits to be allowed again, and no session gets it until then. While the row
+  that could not run. Before the save the field names the saved values that go to the new
+  one. This Mac's consent was for the old one, so the field also says that the server waits to
+  be allowed again, and no session gets it until then. While the row
   holds a token in plain text the field waits too: a save would drop it.
 - **A name another agent's settings also hold is said, with the rename beside it.** The two servers
   are set up apart, so a change of one does not reach the other. A name can be changed in the

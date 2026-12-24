@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { connectorProblems, type ConnectorProblem, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 
-import { lineOf, lineProblem } from '../model/connector-line';
+import { lineOf, lineProblem, secretsGiven } from '../model/connector-line';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import { useOneSave } from '../model/use-one-save';
 import type { MovesToken } from '../model/variable-keychain';
@@ -32,6 +32,11 @@ export function ServerFields({
 }: ServerFieldsProps & { connector: ConnectorRecord }) {
   const t = useTranslations('connectors');
   const saves = useOneSave();
+  const secrets = secretsGiven(connector, keychain).join(', ');
+  const lineHints = [
+    ...(secrets ? [t(connector.transport === 'stdio' ? 'changeCarriesToCommand' : 'changeCarriesToUrl', { names: secrets })] : []),
+    ...(isAllowed ? [t('changeAsksAgain')] : []),
+  ];
   return (
     <>
       <SavedField
@@ -56,7 +61,7 @@ export function ServerFields({
           return problem ? t(`problem.${problem}`) : null;
         }}
         isAskedFor={askedFor === 'line'}
-        hint={isAllowed ? t('changeAsksAgain') : null}
+        hint={lineHints.join(' ') || null}
         control="line"
         saves={saves}
         onSave={(line) => onChangeLine(connector, line)}
