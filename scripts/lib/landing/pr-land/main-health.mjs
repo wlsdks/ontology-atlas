@@ -1,6 +1,7 @@
 /** What main's own runs say about its health: its post-merge checks and whole browser runs, never a landing gate. */
 
 import { PLAN_JOB } from '../../../ci/rust-impact.mjs';
+import { MACOS_JOBS } from './check-state.mjs';
 import { neverAcquiredRunner } from './workflow-runs.mjs';
 
 /** How old main's newest macOS verdict may grow: GitHub started no schedule from 2026-10-30 to 2026-12-08. */
@@ -57,6 +58,17 @@ export const MAIN_RUN_CHECKS = [
     staleHours: MACOS_RUN_STALE_HOURS,
     macosRun: true,
   },
+  {
+    // A push starts a macOS job only for a change that needs one, so a later green push may have
+    // checked none, or other crates: only a run of every crate, or this one rerun, settles it. The
+    // merge that waived a macOS job no runner took leaves it to this push.
+    workflow: 'windows-beta-check.yml',
+    events: ['push', 'schedule', 'workflow_dispatch'],
+    name: 'macOS part of a merge',
+    red: 'no run of every Rust crate has passed since, so main may still be red on macOS; fix it, then `gh workflow run windows-beta-check.yml --ref main` settles it',
+    idle: null,
+    macosDebt: true,
+  },
 ];
 const MAIN_RUN_STALE_HOURS = 48;
 
@@ -77,6 +89,27 @@ export function unrunJobs({ jobs, idleJobs = [] }) {
   if (red.length === 0 || !red.every(neverAcquiredRunner)) return null;
   const idle = new Set(idleJobs);
   return red.map((job) => job.name).filter((name) => !idle.has(name));
+}
+
+/**
+ * The newest push run whose macOS jobs failed or never got a runner, with those that only never ran
+ * as `unrunJobs`; `null` once a newer hourly or manual run, which checks every crate, passed, and
+ * when a run's jobs cannot be read. `rows` are finished and unfinished runs, newest first.
+ */
+export function macosDebt({ rows, jobsOf }) {
+  for (const row of rows) {
+    if (row.event !== 'push') {
+      if (row.conclusion === 'success') return null;
+      continue;
+    }
+    if (!['failure', 'cancelled'].includes(row.conclusion)) continue;
+    const jobs = jobsOf(row.databaseId);
+    if (!jobs) return null;
+    const red = jobs.filter((job) => MACOS_JOBS.has(job.name) && !['success', 'skipped'].includes(job.conclusion));
+    if (red.length === 0) continue;
+    return { ...row, conclusion: 'failure', ...(red.every(neverAcquiredRunner) ? { unrunJobs: red.map((job) => job.name) } : {}) };
+  }
+  return null;
 }
 
 export function describeMainRun(check, run, nowMs = Date.now()) {
@@ -121,14 +154,20 @@ export function fullBrowserRunKind(conclusion, artifactNames) {
 
 /** One line per red or stalled check on main; reading them never blocks a landing. */
 export function mainHealthWarnings(deps) {
-  return MAIN_RUN_CHECKS
-    .map((check) => describeMainRun(check, readCheckRun(deps, check), deps.now()))
-    .filter(Boolean);
+  const named = new Set();
+  return MAIN_RUN_CHECKS.flatMap((check) => {
+    const run = readCheckRun(deps, check);
+    const line = describeMainRun(check, run, deps.now());
+    // The newest push run and its macOS part may be one red run: one line names it.
+    if (!line || (run.url && named.has(run.url))) return [];
+    named.add(run.url);
+    return [line];
+  });
 }
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun) }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun), macosDebt: Boolean(check.macosDebt) }) ?? null;
 }
 
 /** The red whole browser run on main, for the body of the train being cut. */

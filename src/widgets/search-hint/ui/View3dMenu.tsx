@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Check, FileText, Hexagon, History, Map as MapIcon, RefreshCcw, Sun, TriangleAlert, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Check, FileText, Hexagon, History, LayoutGrid, Map as MapIcon, RefreshCcw, Sun, TriangleAlert, Waypoints } from 'lucide-react';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -51,6 +51,8 @@ export interface ViewMenuActions {
   onRelayout: () => void;
   arranging?: boolean;
   onOpenDocuments?: () => void;
+  /** Opens the selected project arranged by domain. */
+  onOpenDomains?: () => void;
   /** The Recent changes lens, which keeps recently changed concepts bright; it lives only here. */
   recentChanges?: ViewMenuToggle & {
     days: number;
@@ -138,6 +140,7 @@ export function View3dMenu({
 }) {
   const t = useTranslations('searchWidgets.hint');
   const tControls = useTranslations('topology.controls');
+  const tRail = useTranslations('navRail');
   const tWorkarounds = useTranslations('topology.workarounds');
   const value = useMapView();
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -327,6 +330,14 @@ export function View3dMenu({
               icon={<FileText aria-hidden />}
               label={tControls('documentsLabel')}
               onClick={runAndClose(actions.onOpenDocuments)}
+            />
+          ) : null}
+          {actions.onOpenDomains ? (
+            <MenuRow
+              data-testid="map-open-domains"
+              icon={<LayoutGrid aria-hidden />}
+              label={tRail('projects')}
+              onClick={runAndClose(actions.onOpenDomains)}
             />
           ) : null}
         </>

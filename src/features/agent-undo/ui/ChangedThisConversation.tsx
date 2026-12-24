@@ -3,13 +3,13 @@ import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { UndoChangedGroup, UndoHeldBack } from '@/shared/lib/agent-undo';
+import type { UndoChangedGroup, UndoConversationChanges, UndoHeldBack } from '@/shared/lib/agent-undo';
 import { CloseButton, controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
-import { filesOfRequest, splitRequests, standingFiles, type RequestFile } from '../model/request-files';
+import { filesOfRequest, othersIn, splitRequests, standingFiles, type OthersChanges, type RequestFile } from '../model/request-files';
 import { useRequestStart } from '../model/request-starts';
 
 /** The words for each reason: beside the file, on its request's disabled Undo, and after a refusal. */
@@ -112,6 +112,7 @@ export function ChangedThisConversation({
       <ChangedFiles
         latest={latest}
         earlier={earlier}
+        changedByOthers={changes?.changedByOthers ?? []}
         blocked={blocked}
         undoing={undoing}
         onUndo={(ids) => void undo(ids)}
@@ -152,9 +153,10 @@ export function ChangedThisConversation({
   );
 }
 
-function ChangedFiles({ latest, earlier, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
+function ChangedFiles({ latest, earlier, changedByOthers, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
   latest: readonly UndoChangedGroup[];
   earlier: readonly (readonly UndoChangedGroup[])[];
+  changedByOthers: UndoConversationChanges['changedByOthers'];
   blocked: boolean;
   undoing: string | null;
   onUndo: (groups: readonly string[]) => void;
@@ -234,6 +236,7 @@ function ChangedFiles({ latest, earlier, blocked, undoing, onUndo, onClose, noti
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
         {notices}
         {hasLatest && (!isLong || showsFiles) ? <FileList id={`${id}-files`} files={files} /> : null}
+        <OthersNote {...othersIn(latest, changedByOthers)} />
         {offersUndoAll ? undoAll : null}
         {earlier.length > 0 ? (
           <div className={cn('flex flex-col', hasLatest && 'border-t border-[color:var(--color-divider)] pt-1')}>
@@ -257,6 +260,7 @@ function ChangedFiles({ latest, earlier, blocked, undoing, onUndo, onClose, noti
                     <EarlierRequest
                       key={request[0]!.id}
                       groups={request}
+                      others={othersIn(request, changedByOthers)}
                       blocked={blocked}
                       undoing={undoing === request[0]!.id}
                       onUndo={() => onUndo(request.map((group) => group.id))}
@@ -301,8 +305,23 @@ function FileList({ id, files }: { id?: string; files: readonly RequestFile[] })
   );
 }
 
-function EarlierRequest({ groups, blocked, undoing, onUndo }: {
+/** What Undo leaves alone, and what it may take along, said before the press. */
+function OthersNote({ setApart, mayBeInside }: OthersChanges) {
+  const t = useTranslations('agentUndo');
+  if (setApart.length === 0 && !mayBeInside) return null;
+  return (
+    <div data-testid="agent-undo-others" className="flex min-w-0 flex-col gap-0.5 text-label tracking-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]">
+      {setApart.length > 0 ? (
+        <p>{t('othersSetApart', { paths: setApart.slice(0, FILES_NAMED).join(', '), more: Math.max(0, setApart.length - FILES_NAMED) })}</p>
+      ) : null}
+      {mayBeInside ? <p>{t('othersMayBeInside')}</p> : null}
+    </div>
+  );
+}
+
+function EarlierRequest({ groups, others, blocked, undoing, onUndo }: {
   groups: readonly UndoChangedGroup[];
+  others: OthersChanges;
   blocked: boolean;
   undoing: boolean;
   onUndo: () => void;
@@ -314,7 +333,10 @@ function EarlierRequest({ groups, blocked, undoing, onUndo }: {
   const isHalfUndone = groups.some((group) => !group.undone && group.undoUnfinished);
   return (
     <li data-testid="agent-undo-group" data-undone={isUndone ? 'true' : 'false'} className="flex items-start justify-between gap-2">
-      <FileList files={files} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <FileList files={files} />
+        <OthersNote {...others} />
+      </div>
       {isUndone ? (
         <span className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">{t('undone')}</span>
       ) : (

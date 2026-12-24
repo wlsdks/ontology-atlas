@@ -34,6 +34,8 @@
     "openMcp": "MCP接続を開く",
     "copyFailed": "コピーできませんでした。もう一度お試しください",
     "goesCode": "Claudeが読んだコードはAnthropicに送られます。ファイルはこのコンピュータに残ります。",
+    "harnessAsk": "エージェントがまだありませんか？",
+    "harnessOpen": "エージェントがここで読むファイルを見る",
     "goesNotes": "Claudeが読んだ文書はAnthropicに送られます。ファイルはこのコンピュータに残ります。"
   },
   "drawing": {

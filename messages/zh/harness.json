@@ -112,6 +112,8 @@
   "differsFromCodex": "与 Codex 副本不同",
   "differsFromClaude": "与 Claude Code 副本不同",
   "importedByClaudeMd": "由 CLAUDE.md 导入",
+  "readWithoutClaudeMd": "Claude Code 也会读取",
+  "readWithoutClaudeMdHint": "没有 CLAUDE.md 时，Claude Code 2.1.277 及更高版本会直接读取 AGENTS.md。如果上级文件夹中有 CLAUDE.md，或存在 CLAUDE.local.md、.claude/CLAUDE.md，则不会读取，而 Atlas 不会查找这些文件。",
   "detailReadBy": "读取工具",
   "detailSize": "大小",
   "detailDeclared": "声明",

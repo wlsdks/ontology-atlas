@@ -11,8 +11,11 @@ import {
   requeueAfterDiscard,
   splitTrain,
   trainHistoryRows,
+  unverifiedComment,
 } from '../landing-train.mjs';
+import { ownVerdict, readChecks, unfinishedRun } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
+import { ownRunReruns } from './own-run-reruns.mjs';
 import { LEASE_MINUTES, LOCK_REF, lockTrains } from './landing-lock.mjs';
 import { abandonTrain, closeMovedTrain, cutTrain, discardTrain, eject, firstMovedTrain, pollTrain, settleHead } from './train-steps.mjs';
 
@@ -48,17 +51,43 @@ export function chooseBatch({ deps, args }) {
   return choice.size;
 }
 
-/** The queue in order, after taking out every pull request the conductor must refuse. */
-function readQueue(deps) {
+/**
+ * The queued pull requests a train may carry, in order, and how many still wait for their own CI.
+ * One it must refuse, one red on its own CI and one whose head no run judged leave the queue: a
+ * train is never the first run to judge a change. A red `judgeRed` reruns, or cannot decide yet,
+ * keeps its place. Those `riding` a train are left out.
+ */
+function readQueue({ deps, args, requiredContexts, riding, judgeRed }) {
   const queue = [];
-  for (const pr of deps.gh.listQueue()) {
+  let waiting = 0;
+  for (const listed of deps.gh.listQueue()) {
+    if (riding.has(listed.number)) continue;
+    const pr = { ...listed, ...deps.gh.readPr(listed.number) };
     const refusal = refuseLanding(pr);
     if (refusal) {
       deps.log(`#${pr.number} ${refusal.split('\n')[0]}; taking it out of the queue`);
       eject(deps, pr.number, refusal === CONFLICT_INSTRUCTION ? conflictComment({}) : ejectComment({ reason: `it ${refusal}` }));
-    } else queue.push(pr);
+      continue;
+    }
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
+    if (own.state === 'green') queue.push(pr);
+    else if (own.state === 'red') {
+      const { action, why, reran, unreadable } = judgeRed(pr, own.failed);
+      // Right after a rerun the checks may still list the red it replaces, while the run says `queued`.
+      const mayChange = (reran || action === 'not-run') && unfinishedRun(deps, pr.headRefOid);
+      if (['rerun', 'wait'].includes(action) || unreadable || mayChange) {
+        waiting += 1;
+        continue;
+      }
+      deps.log(`#${pr.number} is red on its own CI (${own.failed.map((check) => check.name).join(', ')}); taking it out of the queue`);
+      eject(deps, pr.number, ejectComment({ reason: action === 'capacity' ? `${why}.` : 'its own CI is red.', failed: own.failed }));
+    } else if (own.state === 'running' || unfinishedRun(deps, pr.headRefOid)) waiting += 1;
+    else {
+      deps.log(`#${pr.number}: no CI run judged ${pr.headRefOid.slice(0, 9)}; taking it out of the queue`);
+      eject(deps, pr.number, unverifiedComment({ sha: pr.headRefOid }));
+    }
   }
-  return queue;
+  return { queue, waiting };
 }
 
 /**
@@ -121,6 +150,8 @@ function makeHolder({ deps, token }) {
  * Hold the lock and run trains until the queue is empty or the deadline passes. Never stops
  * mid-train: the deadline stops new trains, and the conductor stays until the ones in flight end.
  *
+ * A queued pull request whose own CI still runs keeps its place, and the conductor waits for it.
+ *
  * Up to `MAX_IN_FLIGHT` trains fly at once. The head is cut from `main`; while its CI runs, the
  * next one is cut from the head's head, so its CI runs concurrently on exactly the tree `main`
  * becomes if the head lands. Verdicts are acted on in order: a speculative train lands only after
@@ -134,6 +165,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
   if (!holder.take({ force })) return { state: 'lost' };
   deps.log('landing lock acquired: this process conducts trains until the queue is empty');
   const batchSize = chooseBatch({ deps, args });
+  const judgeRed = ownRunReruns({ deps, flaky: args.flaky });
   const speculate = args.speculate !== false;
   let splits = [];
   const rebuilds = new Map();
@@ -144,6 +176,8 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
   // An empty queue behind the head is read again only every few minutes, not on every poll.
   let quietUntil = Number.NEGATIVE_INFINITY;
   let keys = 0;
+  // Queued pull requests still waiting for their own CI when the queue was last read.
+  let waiting = 0;
   const countErrors = (errored = []) => {
     for (const number of errored) {
       const count = (errors.get(number) ?? 0) + 1;
@@ -163,7 +197,9 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
         if (parent && !maySpeculate({ enabled: speculate, inFlight: flight.length, parent, blockedOn })) break;
         if (parent && deps.now() < quietUntil) break;
         const riding = new Set(flight.flatMap((train) => train.numbers));
-        const next = nextTrain({ queue: readQueue(deps).filter((pr) => !riding.has(pr.number)), splits, batchSize });
+        const read = readQueue({ deps, args, requiredContexts, riding, judgeRed });
+        waiting = read.waiting;
+        const next = nextTrain({ queue: read.queue, splits, batchSize });
         if (next.batch.length === 0) {
           if (parent) quietUntil = deps.now() + SPECULATION_QUEUE_RECHECK_SECONDS * 1000;
           break;
@@ -192,6 +228,11 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
           deps.log('deadline reached between trains; handing the queue to the next lander');
           return { state: 'deadline', landed };
         }
+        if (waiting > 0) {
+          deps.waitingFor?.('CI running');
+          holder.hold(POLL_SECONDS);
+          continue;
+        }
         deps.log('the queue is empty');
         return { state: 'drained', landed };
       }
@@ -218,7 +259,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
 
       while (flight.length > 0 && flight[0].verdict) {
         const head = flight[0];
-        const result = settleHead({ train: head, deps, requiredContexts, token });
+        const result = settleHead({ train: head, deps, requiredContexts, args, token });
         if (result.outcome === 'wait') break;
         flight.shift();
         holder.drop(head.key);

@@ -5,15 +5,16 @@ import {
   EMPTY_BEFORE_REFIRE,
   describeFastPath,
   fastPathEligibility,
+  macosUncheckedNote,
   needsSharedTests,
   rootInputs,
-  runIdsFromChecks,
   trainCiStep,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
+import { readChecks, runInFlight, unfinishedRun } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
+import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
+import { ownRunReruns } from './own-run-reruns.mjs';
 
 /**
  * How often `pnpm pr:land <n>` reads its own pull request's CI. One GraphQL read each, none from
@@ -77,13 +78,8 @@ function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
  * rules and reuses a shared-tests proof for this `main`; without one that rule stays deferred.
  */
 export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = [], proofs = null, runTests = true }) {
-  const rollup = pr.statusCheckRollup ?? [];
-  const checks = requiredCheckState({ rollup, requiredContexts });
+  const { checks, other } = readChecks({ pr, deps, requiredContexts, allowFailing });
   const sha = pr.headRefOid;
-  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
-  const other = checks.state === 'green'
-    ? withUnfinishedRuns({ other: listed, allowFailing, listRuns: () => deps.gh.listWorkflowRuns(sha) })
-    : listed;
   let mergeClean = null;
   let containsMain = null;
   let prFiles = null;
@@ -143,15 +139,17 @@ export function takeFastLock(deps, token, number) {
 }
 
 /**
- * `{ merged, verdict }`: `verdict` is the first reading, which `landingRoute` routes when it did not merge.
+ * `{ merged, verdict }`: `verdict` is the first reading, or `null` when it was green and lost its
+ * turn to merge directly. `--no-fast` reads the checks alone.
  *
  * The last check and the merge run under the fast-path lock, which a train's merge also takes,
  * so no other lander's merge lands between them. `main` moving before that lock is rechecked,
  * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train.
  */
 export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
+  if (!args.fast) return { merged: false, verdict: readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }) };
   const proofs = new Map();
-  const evaluate = (runTests) => evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
+  const evaluate = (runTests, head = pr) => evaluateFastPath({ pr: head, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
   const verdict = evaluate(true);
   deps.log(`fast path for PR #${pr.number}:`);
   for (const line of describeFastPath(verdict)) deps.log(`  ${line}`);
@@ -164,9 +162,11 @@ export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
     const releaseFast = deps.onExit(() => deps.gh.releaseLock(FAST_LOCK_REF));
     let again;
     try {
-      // `main` is read again here, right before the merge; the shared tests ran outside the lock.
-      again = evaluate(false);
-      if (again.eligible) return mergeDirectly({ pr, deps, verdict: again });
+      // `main` and the checks are read again here, right before the merge; the shared tests ran
+      // outside the lock, long enough for a check to start or fail.
+      const fresh = deps.gh.readPr(pr.number);
+      again = evaluate(false, fresh);
+      if (again.eligible) return mergeDirectly({ pr: fresh, deps, verdict: again });
       if (!needsSharedTests(again)) {
         for (const line of describeFastPath(again).filter((l) => l.startsWith('FAIL'))) deps.log(`  now ${line}`);
         deps.log('no longer eligible; taking the train');
@@ -198,6 +198,10 @@ function mergeDirectly({ pr, deps, verdict }) {
     return { merged: false, verdict: null };
   }
   deps.log(`PR #${pr.number} merged on the fast path at ${pr.headRefOid.slice(0, 9)}; post-merge CI on main still runs`);
+  if (verdict.other.unchecked) {
+    deps.log(`PR #${pr.number}: ${macosUncheckedNote(verdict.other.unchecked)}`);
+    deps.gh.comment(pr.number, macosUncheckedNote(verdict.other.unchecked));
+  }
   if (merged.sha && verdict.mainSha && deps.git.fetch(['main'])) {
     const parent = deps.git.revParse(`${merged.sha}^1`);
     if (parent && parent !== verdict.mainSha) {
@@ -212,83 +216,46 @@ function mergeDirectly({ pr, deps, verdict }) {
 /**
  * Run a pull request's own CI and wait for its verdict: mark a draft ready, which fires the one
  * run, then read its required contexts every `OWN_CI_POLL_SECONDS`. `green` and `red` carry the
- * last read; `stopped` says why it gave up, and the caller decides what that costs.
+ * last read; `stopped` says why it gave up, and the caller decides what that costs. `startOnly`
+ * also returns `running` once the run is under way: from then on a queue label cannot stop it.
  */
-export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = null }) {
+export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = null, startOnly = false }) {
   const { gh, log } = deps;
-  // One rerun of only the failed jobs per head, when the runner rather than the code failed them
-  // (`rerunVerdict`). `tryRerun` answers `rerun`, `wait` (the run still has jobs going; GitHub
-  // reruns only a finished run), `not-run` (only cancellations: something replaced the run),
-  // `capacity` (no runner took a job, rerun after rerun; `capacityReason` says which) or the reason
-  // it hands the pull request back.
-  let rerunHead = null;
-  // Reruns of jobs no runner took, per head and per run: they judge no code, so they spend neither
-  // the one rerun nor the attempt number that rerun expects.
-  const runnerReruns = new Map();
-  const runnerRerunsOf = new Map();
-  let capacityReason = null;
-  const tryRerun = (failed, sha, rollup) => {
-    const spent = runnerReruns.get(sha) ?? 0;
-    const unacquired = cancelledRedVerdict({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null, reruns: spent });
-    if (unacquired.action === 'wait') return 'wait';
-    if (unacquired.action === 'capacity') {
-      capacityReason = `no runner took ${unacquired.names.join(', ')} after ${RUNNER_RERUNS} reruns of run ${unacquired.runIds.join(', ')}; that is runner capacity, not the code`;
-      return 'capacity';
-    }
-    if (unacquired.action === 'rerun') {
-      runnerReruns.set(sha, spent + 1);
-      for (const id of unacquired.runIds) runnerRerunsOf.set(id, (runnerRerunsOf.get(id) ?? 0) + 1);
-      if (unacquired.runIds.some((id) => !gh.rerunFailed(id))) return `GitHub refused to rerun run ${unacquired.runIds.join(', ')}`;
-      log(`PR #${pr.number}: ${unacquired.names.join(', ')} was cancelled before any runner took it at ${sha.slice(0, 9)}; `
-        + `rerunning run ${unacquired.runIds.join(', ')} on the same head (${spent + 1} of ${RUNNER_RERUNS})`);
-      return 'rerun';
-    }
-    if (rerunHead === sha) return 'its failed jobs were rerun once already';
-    if (!failed.some((check) => check.conclusion === 'FAILURE')) return 'not-run';
-    const verdict = rerunVerdict({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null, flaky: args.flaky ?? [] });
-    if (!verdict.rerun) return verdict.why;
-    const ids = runIdsFromChecks(failed);
-    if (ids.length === 0) return 'no workflow run to rerun was named';
-    if (ids.some((id) => runStillGoing(rollup, id))) return 'wait';
-    // A run on a second attempt was rerun already, by this lander or anyone; an unreadable attempt
-    // is not a first.
-    if (ids.some((id) => (gh.readRunAttempt?.(id) ?? null) !== 1 + (runnerRerunsOf.get(id) ?? 0))) return 'its run was rerun already';
-    rerunHead = sha;
-    if (ids.some((id) => !gh.rerunFailed(id))) return `GitHub refused to rerun run ${ids.join(', ')}`;
-    log(`PR #${pr.number} is red on ${failed.map((check) => check.name).join(', ')} at ${sha.slice(0, 9)}, `
-      + `${verdict.cause === 'flaky' ? 'named --flaky' : 'stopped before any step judged the code'}; `
-      + `re-running only the failed jobs of run ${ids.join(', ')} once on the same head before handing it back`);
-    return 'rerun';
-  };
+  const judgeRed = ownRunReruns({ deps, flaky: args.flaky });
+  let rerunning = false;
+  // What a draft already showed says nothing about the run marking it ready starts, whose aggregate
+  // check replaces an older red one only at its end.
+  const beforeReady = new Set((pr.isDraft ? pr.statusCheckRollup ?? [] : []).map((check) => check.detailsUrl));
   let cancelledReads = 0;
   if (red) {
-    const first = tryRerun(red, pr.headRefOid, pr.statusCheckRollup ?? []);
-    if (first === 'capacity') return { state: 'stopped', reason: capacityReason, pr };
-    if (!['rerun', 'wait', 'not-run'].includes(first)) return { state: 'red', failed: red, pr, reran: false, why: first };
-    if (first !== 'rerun') log(`PR #${pr.number}'s red run is ${first === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
+    const first = judgeRed(pr, red);
+    if (first.action === 'capacity') return { state: 'stopped', reason: first.why, pr };
+    if (first.action === 'red') return { state: 'red', failed: red, pr, reran: false, why: first.why };
+    rerunning = first.action === 'rerun';
+    if (!rerunning) log(`PR #${pr.number}'s red run is ${first.action === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
   } else if (pr.isDraft) {
     if (!gh.markReady(pr.number)) return { state: 'stopped', reason: 'GitHub refused to mark it ready, so its CI never started' };
-    log(`PR #${pr.number} was a draft; marked ready, so its own CI runs now instead of a train's`);
-  } else log(`PR #${pr.number}'s own CI is running on ${pr.headRefOid.slice(0, 9)}; waiting for it instead of a train`);
+    log(`PR #${pr.number} was a draft; marked ready, so its own CI runs now`);
+  } else log(`waiting for PR #${pr.number}'s own CI on ${pr.headRefOid.slice(0, 9)}`);
   let head = pr.headRefOid;
   let idle = 0;
   let refires = 0;
   let current = pr;
   while (deps.now() < deadline) {
-    deps.waitingFor?.(rerunHead || runnerReruns.size > 0 ? 'rerun of an infrastructure failure' : 'CI running');
+    deps.waitingFor?.(rerunning ? 'rerun of an infrastructure failure' : 'CI running');
     deps.sleep(OWN_CI_POLL_SECONDS);
     current = gh.readPr(pr.number);
     if (current.state !== 'OPEN') return { state: 'stopped', reason: `it is ${String(current.state).toLowerCase()} now`, pr: current };
     if (current.isDraft) return { state: 'stopped', reason: 'it was turned back into a draft while its CI ran', pr: current };
+    // GitHub starts no run for a head that conflicts, and no train could carry it.
+    if (refuseLanding(current) === CONFLICT_INSTRUCTION) return { state: 'stopped', reason: `it ${CONFLICT_INSTRUCTION}`, pr: current };
     if (current.headRefOid !== head) {
       log(`PR #${pr.number}'s head moved to ${current.headRefOid.slice(0, 9)}; waiting for that push's CI`);
       head = current.headRefOid;
       idle = 0;
       cancelledReads = 0;
     }
-    const rollup = current.statusCheckRollup ?? [];
-    const checks = requiredCheckState({ rollup, requiredContexts });
-    const other = otherCheckState({ rollup, requiredContexts, allowFailing: args.allowFailing });
+    const { checks, other } = readChecks({ pr: current, deps, requiredContexts, allowFailing: args.allowFailing });
     const inFlight = runInFlight(current);
     idle = checks.neverRan && !inFlight ? idle + 1 : 0;
     const step = trainCiStep({ checks, other, inFlight, emptyRollupObservations: idle, refires });
@@ -299,23 +266,22 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       refires += 1;
       idle = 0;
     } else if (step.action === 'red') {
-      const verdict = tryRerun(step.failed, current.headRefOid, rollup);
-      if (verdict === 'rerun' || verdict === 'wait') continue;
-      if (verdict === 'capacity') return { state: 'stopped', reason: capacityReason, pr: current };
-      if (verdict === 'not-run') {
+      if (step.failed.every((check) => beforeReady.has(check.url)) && unfinishedRun(deps, head)) continue;
+      const { action, why, reran } = judgeRed(current, step.failed);
+      if (action === 'rerun') rerunning = true;
+      if (action === 'rerun' || action === 'wait') continue;
+      if (action === 'capacity') return { state: 'stopped', reason: why, pr: current };
+      if (action === 'not-run') {
         cancelledReads += 1;
         if (cancelledReads >= EMPTY_BEFORE_REFIRE) {
           return { state: 'stopped', reason: `its run on ${current.headRefOid.slice(0, 9)} was cancelled and nothing replaced it`, pr: current };
         }
         continue;
       }
-      const reran = rerunHead === current.headRefOid && verdict === 'its failed jobs were rerun once already';
-      return { state: 'red', failed: step.failed, pr: current, reran, why: reran ? null : verdict };
+      return { state: 'red', failed: step.failed, pr: current, reran: reran && !why, why };
     }
-    else if (step.action === 'green'
-      && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(head) }).state !== 'running') {
-      return { state: 'green', pr: current };
-    }
+    else if (step.action === 'green') return { state: 'green', pr: current };
+    else if (startOnly && inFlight) return { state: 'running', pr: current };
   }
   return { state: 'stopped', reason: `its CI gave no verdict within ${args.timeoutMinutes} minutes`, pr: current };
 }

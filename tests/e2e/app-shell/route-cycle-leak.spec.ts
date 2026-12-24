@@ -7,13 +7,14 @@ import { waitForDomQuiet, waitForPageSettled } from "../settle";
 
 const DOCS = syntheticVault(990, 10);
 
-const STOPS: { go: { rail?: string; tab?: string; push?: string }; url?: RegExp; ready: string }[] = [
+const STOPS: { go: { rail?: string; tab?: string; push?: string; keys?: string }; url?: RegExp; ready: string }[] = [
   { go: { rail: "architecture" }, url: /\/architecture\//, ready: '[data-testid="harness-scroll"]' },
   { go: { rail: "library" }, url: /\/library\//, ready: '[data-testid="library-workspace-panel"]' },
   { go: { push: "/en/docs/" }, url: /^(?=.*\/docs\/)(?=.*[?&]slug=)/, ready: '[data-testid="map-documents-panel"]' },
   // A codebase folder's rail has no Automations tile; the router reaches it as its address does.
   { go: { push: "/en/automations/" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
-  { go: { rail: "projects" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },
+  // Domains opens from Map's View menu or its key.
+  { go: { keys: "gp" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },
   { go: { rail: "agents" }, url: /\/agents\//, ready: '[data-testid="agents-page"]' },
   { go: { tab: "agents-tab-models" }, ready: '[data-testid="ai-connection-view"]' },
   { go: { rail: "git" }, url: /\/git\//, ready: '[data-testid="git-page"]' },
@@ -25,6 +26,7 @@ async function visit(page: Page, stop: (typeof STOPS)[number]): Promise<void> {
   if (go.rail) await page.getByTestId(`app-nav-rail-item-${go.rail}`).click();
   else if (go.tab) await page.getByTestId(go.tab).click();
   else if (go.push) await routerPush(page, go.push);
+  else if (go.keys) for (const key of go.keys) await page.keyboard.press(key);
   if (stop.url) await expect(page).toHaveURL(stop.url);
   await page.locator(stop.ready).first().waitFor();
   await waitForDomQuiet(page);

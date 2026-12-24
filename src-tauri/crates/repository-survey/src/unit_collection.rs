@@ -11,6 +11,7 @@
 //! its own walk, and entry, main and library export files are read through `SurveyFiles` for a
 //! row's line.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -28,6 +29,7 @@ use crate::folder_tree::{FolderTree, ROOT, TreeFile};
 use crate::git_ignored_paths::nfc;
 use crate::jvm_file_facts::{JvmFileFacts, read_jvm_file};
 use crate::operator_rows::{OperatorRows, operator_rows};
+use crate::rust_test_modules::without_test_modules;
 use crate::source_class::{SourceClass, UnreadReason, class_of};
 use crate::survey_files::SurveyFiles;
 use crate::tooling_path::is_tooling;
@@ -164,7 +166,7 @@ fn relative_below(root: &Path, path: &Path) -> Option<String> {
         .join("/")))
 }
 
-fn has_source_extension(name: &str) -> bool {
+pub(crate) fn has_source_extension(name: &str) -> bool {
     extension_of(name).is_some_and(|extension| {
         SOURCE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
     })
@@ -278,7 +280,14 @@ fn survey_file(source: &(dyn SourceFiles + Sync), path: String, absolute: &Path)
     };
     let class = class_of(&path, &text);
     let lines = count_lines(&text);
-    let reading = (class == SourceClass::Product).then(|| read_product(&path, &text));
+    let reading = (class == SourceClass::Product).then(|| {
+        let product = if path.ends_with(".rs") {
+            without_test_modules(&text)
+        } else {
+            Cow::Borrowed(text.as_str())
+        };
+        read_product(&path, &product)
+    });
     SurveyedFile {
         path,
         class,

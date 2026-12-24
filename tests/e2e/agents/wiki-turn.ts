@@ -20,7 +20,7 @@ async function installUndoStore(page: Page): Promise<void> {
   await page.addInitScript(() => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
     type Written = { paths: readonly string[]; change?: string; edited?: boolean };
-    type Group = { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: string; heldBack: string | null }[] };
+    type Group = { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: string; heldBack: string | null }[] };
     const groups: Group[] = [];
     let next: Written[] = [];
     let turns = 0;
@@ -34,7 +34,7 @@ async function installUndoStore(page: Page): Promise<void> {
         })),
       })),
       unrecorded: false,
-      cutShort: null,
+      cutShort: null, changedByOthers: [],
     });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') return { turnId: String(turns + 1), cost: { files: 3, readFiles: 3, readBytes: 300, storedBytes: 300 }, elapsedMs: 1, storeBytes: 300 };
@@ -44,7 +44,7 @@ async function installUndoStore(page: Page): Promise<void> {
       if (command === 'agent_undo_end_turn') {
         if (next.length > 0) turns += 1;
         next.forEach(({ paths, change = 'created', edited }, index) => groups.push({
-          id: `${turns}-${index + 1}`, turn: turns, undone: false, undoUnfinished: false,
+          id: `${turns}-${index + 1}`, turn: turns, undone: false, undoUnfinished: false, mayHoldOthers: false,
           files: paths.map((path) => ({ path, change, heldBack: edited ? 'edited' : null })),
         }));
         next = [];

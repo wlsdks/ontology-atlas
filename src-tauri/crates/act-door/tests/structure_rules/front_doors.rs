@@ -9,6 +9,8 @@ use crate::tree_names::File;
 
 /// The modules of the app crate that have a front door.
 const DOORS: [&str; 2] = ["git", "llm"];
+/// What stands behind a door for the root alone: Tauri's commands, and the catalogue's operations.
+const BEHIND: [&str; 3] = ["commands", "operations", "reads"];
 const ROOT: &str = "src/lib.rs";
 /// The one module that names the HTTP client.
 const NETWORK: &str = "src/llm";
@@ -18,19 +20,25 @@ pub fn offences(files: &[File]) -> Vec<String> {
         .iter()
         .filter(|file| file.place.starts_with("src/") && file.place != ROOT);
     let named = |file: &File, door: &str| {
-        let is_past = |pair: &[String]| matches!(pair, [module, part] if module == door && part == "commands");
-        let mut paths = file.paths.iter();
-        paths.any(|path| path.windows(2).any(is_past))
+        let is_past = |part: &str| {
+            file.paths.iter().any(|path| {
+                path.windows(2)
+                    .any(|pair| matches!(pair, [module, named] if module == door && named == part))
+            })
+        };
+        BEHIND.into_iter().find(|part| is_past(part))
     };
     others
         .flat_map(|file| {
-            let past = DOORS.into_iter().filter(|door| named(file, door));
-            past.map(|door| {
-                format!(
-                    "[T24] `{}` names `{door}::commands`: only `lib.rs` does, to register them: ask \
+            let is_inside = |door: &str| file.place.starts_with(&format!("src/{door}/"));
+            let outside = DOORS.into_iter().filter(move |door| !is_inside(door));
+            outside.filter_map(move |door| {
+                let part = named(file, door)?;
+                Some(format!(
+                    "[T24] `{}` names `{door}::{part}`: only `lib.rs` does, to register them: ask \
                      through what `src/{door}.rs` names",
                     file.place
-                )
+                ))
             })
         })
         .collect()

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, unacquired } from './recorded-rollup.mjs';
-import { runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
+import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green } from './recorded-rollup.mjs';
+import { ownVerdict, runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
 import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
 import { trainCiStep } from '../landing-train.mjs';
 
@@ -164,8 +164,31 @@ describe('checks main does not require', () => {
   });
 });
 
+describe('what its own run says about a head', () => {
+  const run = (name, status, conclusion = null) => ({ name, status, conclusion, workflowName: 'Checks', startedAt: '2026-12-14T23:36:23Z' });
+  const lanes = (status, conclusion) => [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', status, conclusion)];
+  // Protection requires one context, which GitHub creates only after the lanes it needs finish.
+  const verdict = (rollup) => ownVerdict({
+    checks: requiredCheckState({ rollup, requiredContexts: ['Required checks'] }),
+    other: otherCheckState({ rollup, requiredContexts: ['Required checks'] }),
+  });
+
+  it('is green only when the required context passed and nothing else is red or running', () => {
+    const required = run('Required checks', 'COMPLETED', 'SUCCESS');
+    assert.equal(verdict([...lanes('COMPLETED', 'SUCCESS'), required]).state, 'green');
+    assert.equal(verdict([...lanes('IN_PROGRESS'), required]).state, 'running');
+    assert.deepEqual(verdict([...lanes('COMPLETED', 'FAILURE'), required]).failed.map((check) => check.name), ['MCP']);
+  });
+
+  it('runs before the required context exists, and is unrun when every job was skipped or none came', () => {
+    assert.equal(verdict(lanes('IN_PROGRESS')).state, 'running');
+    assert.equal(verdict(DRAFT_ROLLUP.concat(run('Required checks', 'COMPLETED', 'SKIPPED'))).state, 'unrun');
+    assert.equal(verdict([]).state, 'unrun');
+  });
+});
+
 describe('a red of jobs no runner took', () => {
-  const step = trainStep(unacquired());
+  const step = trainStep([...green(), UNACQUIRED_CHECK]);
   const recorded = (id) => (Number(id) === UNACQUIRED_RUN_ID ? UNACQUIRED_RUN_JOBS : null);
   const withLint = (change) => () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, ...change } : job));
 

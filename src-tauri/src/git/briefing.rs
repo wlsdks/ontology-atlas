@@ -23,6 +23,7 @@ use crate::vault::grants::SourceRefusal;
 use crate::vault::project_binding::resolve_binding_metadata;
 use crate::vault::scope::validate_vault_dir;
 
+pub(super) mod last_work;
 pub(super) mod prs;
 pub(super) mod source_chat;
 
@@ -33,6 +34,7 @@ const COMMIT_LIMIT: usize = 2_000;
 const HISTORY_BYTES: usize = 8 * 1024 * 1024;
 const PATH_LIMIT: usize = 20_000;
 const PATCH_BYTES: usize = 32 * 1024;
+const READ_DEADLINE: Duration = Duration::from_secs(30);
 const RECEIPT_LIMIT: usize = 32;
 const RECEIPT_BYTES: usize = 32 * 1024 * 1024;
 
@@ -194,10 +196,17 @@ pub(super) fn read_bounded_git(
     args: &[&str],
     limit: usize,
 ) -> Result<BoundedOutput, String> {
+    read_bounded_git_within(root, args, limit, READ_DEADLINE)
+}
+fn read_bounded_git_within(
+    root: &Path,
+    args: &[&str],
+    limit: usize,
+    deadline: Duration,
+) -> Result<BoundedOutput, String> {
     let mut command = git_command(root, args).map_err(|_| "unreadable")?;
     command.env("GIT_NO_REPLACE_OBJECTS", "1");
-    let printed =
-        run_up_to(command, Duration::from_secs(30), limit as u64).map_err(|_| "unreadable")?;
+    let printed = run_up_to(command, deadline, limit as u64).map_err(|_| "unreadable")?;
     let truncated = printed.status.is_none();
     if printed.status.is_some_and(|status| !status.success()) {
         return Err("unreadable".into());
@@ -367,8 +376,11 @@ struct Receipt {
     bytes: usize,
 }
 static RECEIPTS: OnceLock<Mutex<Vec<Receipt>>> = OnceLock::new();
+fn digest_of(path: &str) -> [u8; 32] {
+    Sha256::digest(path.as_bytes()).into()
+}
 fn remember(identity: Identity, result: &ChangeBriefing, start: i64, end: i64) {
-    let receipt = Receipt {
+    issue(Receipt {
         identity,
         base: result.base.clone(),
         tip: result.tip.clone(),
@@ -388,13 +400,17 @@ fn remember(identity: Identity, result: &ChangeBriefing, start: i64, end: i64) {
             .iter()
             .flat_map(|c| c.paths.iter())
             .chain(result.net_paths.iter().flatten())
-            .map(|path| Sha256::digest(path.as_bytes()).into())
+            .map(|path| digest_of(path))
             .collect(),
-    };
+    });
+}
+fn issue(receipt: Receipt) {
     let mut receipts = RECEIPTS
         .get_or_init(Default::default)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // The page reads the last work again at every look, which must not push the others out.
+    receipts.retain(|held| held.snapshot != receipt.snapshot);
     while !receipts.is_empty()
         && (receipts.len() >= RECEIPT_LIMIT
             || receipts.iter().map(|r| r.bytes).sum::<usize>() + receipt.bytes > RECEIPT_BYTES)
@@ -869,7 +885,7 @@ fn read_patch_identity(
     if before.head != head {
         return ChangeBriefingPatch::unavailable("stale");
     }
-    let path_digest: [u8; 32] = Sha256::digest(path.as_bytes()).into();
+    let path_digest = digest_of(path);
     let issued = RECEIPTS
         .get_or_init(Default::default)
         .lock()
@@ -894,10 +910,10 @@ fn read_patch_identity(
     };
     let from = base.unwrap_or(&empty);
     let range = base.map_or_else(|| tip.to_string(), |base| format!("{base}..{tip}"));
-    let is_shown = GuardedChange::between(&before.root, from, tip, &range)
-        .is_ok_and(|change| !change.would_print(path));
-    if !is_shown {
-        return ChangeBriefingPatch::unavailable("unavailable");
+    match GuardedChange::between(&before.root, from, tip, &range) {
+        Ok(change) if !change.would_print(path) => {}
+        Ok(_) => return ChangeBriefingPatch::unavailable("withheld"),
+        Err(_) => return ChangeBriefingPatch::unavailable("unavailable"),
     }
     let Ok(out) = read_bounded_git(
         &before.root,

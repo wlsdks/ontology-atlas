@@ -171,9 +171,13 @@ impl Place {
         let store = self.store();
         let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
         self.first_write();
-        store.close_group(CONVERSATION, &turn, false).unwrap();
+        store
+            .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         self.second_write();
-        store.end_turn(CONVERSATION, &turn, false).unwrap();
+        store
+            .end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         store
     }
 }
@@ -369,9 +373,13 @@ fn a_snapshot_cut_short_anywhere_leaves_the_next_turn_its_undo() {
             Err(error) => return (reached, vec![format!("the next turn has no undo: {error}")]),
         };
         place.first_write();
-        store.close_group(CONVERSATION, &turn, false).unwrap();
+        store
+            .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         place.second_write();
-        store.end_turn(CONVERSATION, &turn, false).unwrap();
+        store
+            .end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         // A copy kept in this launch must still be there for the next one.
         let store = place.relaunched();
         match place.undo(&store) {
@@ -488,7 +496,9 @@ fn a_quit_during_a_turn_keeps_the_undo_of_its_last_write() {
     let store = place.store();
     let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
     place.first_write();
-    store.close_group(CONVERSATION, &turn, false).unwrap();
+    store
+        .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     place.second_write();
     UndoStore::end_open_turns(&place.stores).unwrap();
 
@@ -508,7 +518,9 @@ fn a_crash_during_a_turn_names_the_files_no_write_lists() {
     let store = place.store();
     let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
     place.first_write();
-    store.close_group(CONVERSATION, &turn, false).unwrap();
+    store
+        .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     let told = |store: &UndoStore| store.changes(CONVERSATION).unwrap().cut_short;
 
     let store = place.relaunched();
@@ -516,13 +528,17 @@ fn a_crash_during_a_turn_names_the_files_no_write_lists() {
 
     let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
     place.second_write();
-    store.close_group(CONVERSATION, &turn, false).unwrap();
+    store
+        .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     place.put("twice.md", "four\n");
     place.put("changed.md", "written while the app was closed\n");
 
     let store = place.relaunched();
     let next = store.begin_turn("another", false).unwrap().turn_id;
-    store.end_turn("another", &next, false).unwrap();
+    store
+        .end_turn("another", &next, false, AgentWindow::Unknown)
+        .unwrap();
     let cut_short = told(&store).unwrap();
     assert!(cut_short.changed.iter().eq(["changed.md", "twice.md"]));
     assert_eq!(store.changes("another").unwrap().cut_short, None);
@@ -530,7 +546,9 @@ fn a_crash_during_a_turn_names_the_files_no_write_lists() {
 
     let store = place.relaunched();
     let ended = store.begin_turn("ended", false).unwrap().turn_id;
-    store.end_turn("ended", &ended, false).unwrap();
+    store
+        .end_turn("ended", &ended, false, AgentWindow::Unknown)
+        .unwrap();
     place.put("left alone.md", "edited while the app was closed\n");
     assert_eq!(place.relaunched().changes("ended").unwrap().cut_short, None);
 }
@@ -596,7 +614,9 @@ fn a_removed_store_whose_deletion_was_cut_short_is_ended_by_the_next_launch() {
             let store = place.store();
             let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
             place.first_write();
-            store.end_turn(CONVERSATION, &turn, false).unwrap();
+            store
+                .end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown)
+                .unwrap();
             assert!(UndoStore::mark_taken_off(&place.stores, &place.vault).unwrap());
             let run = FaultRun::under(&place.root, at, fault());
             let _ = UndoStore::forget(&place.stores, &place.vault);
@@ -624,7 +644,9 @@ fn a_store_that_cannot_be_deleted_whole_still_says_whose_it_is() {
         let store = place.store();
         let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
         place.first_write();
-        store.end_turn(CONVERSATION, &turn, false).unwrap();
+        store
+            .end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         assert!(UndoStore::mark_taken_off(&place.stores, &place.vault).unwrap());
         let run = FaultRun::under(&place.root, at, Fault::Fails);
         UndoStore::forget(&place.stores, &place.vault).unwrap_err();
@@ -660,7 +682,9 @@ fn a_crash_told_before_the_folder_could_be_read_is_settled_by_a_later_look() {
     let store = place.store();
     let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
     place.put("changed.md", "two\n");
-    store.close_group(CONVERSATION, &turn, false).unwrap();
+    store
+        .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     let store = place.relaunched();
     let told = || store.changes(CONVERSATION).unwrap().cut_short;
 
@@ -688,9 +712,9 @@ fn recording_a_turn_cut_short_anywhere_lists_whole_writes_only() {
         let mut wrong = Vec::new();
         let run = FaultRun::under(&place.root, at, fault());
         place.first_write();
-        let _ = store.close_group(CONVERSATION, &turn, false);
+        let _ = store.close_group(CONVERSATION, &turn, false, AgentWindow::Unknown);
         place.second_write();
-        let _ = store.end_turn(CONVERSATION, &turn, false);
+        let _ = store.end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown);
         let reached = run.reached();
         drop(run);
         if place.folder() != after {
@@ -752,16 +776,19 @@ fn a_sweep_cut_short_anywhere_keeps_every_copy_a_record_names() {
         let old = place.store();
         let turn = old.begin_turn("forgotten", false).unwrap().turn_id;
         place.put("left alone.md", "passing words\n");
-        old.end_turn("forgotten", &turn, false).unwrap();
+        old.end_turn("forgotten", &turn, false, AgentWindow::Unknown)
+            .unwrap();
         place.put("left alone.md", "the person's own\n");
         let store = place.store().with_retention(-1, u64::MAX);
         let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
         place.first_write();
-        store.close_group(CONVERSATION, &turn, false).unwrap();
+        store
+            .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         place.second_write();
         let mut wrong = Vec::new();
         let run = FaultRun::under(&place.root, at, fault());
-        let ended = store.end_turn(CONVERSATION, &turn, false);
+        let ended = store.end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown);
         let reached = run.reached();
         drop(run);
         let store = if name == "dies" {
@@ -800,7 +827,9 @@ fn a_copy_the_store_lost_is_kept_again_by_the_next_snapshot() {
         file.set_modified(long_ago).unwrap();
     }
     let first = store.begin_turn("first", false).unwrap();
-    store.end_turn("first", &first.turn_id, false).unwrap();
+    store
+        .end_turn("first", &first.turn_id, false, AgentWindow::Unknown)
+        .unwrap();
     let index = place
         .stores
         .join(vault_index::vault_key(&place.vault))
@@ -817,7 +846,9 @@ fn a_copy_the_store_lost_is_kept_again_by_the_next_snapshot() {
     let store = place.relaunched();
     let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
     place.first_write();
-    store.end_turn(CONVERSATION, &turn, false).unwrap();
+    store
+        .end_turn(CONVERSATION, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     place.undo(&store).unwrap();
     assert_eq!(place.folder(), before());
 }
@@ -897,7 +928,9 @@ fn undo_waits_for_the_next_turn_to_end() {
     assert_eq!(place.folder(), after);
     place.put("twice.md", "four\n");
     assert!(matches!(place.undo(&store), Err(UndoError::TurnRunning)));
-    store.end_turn(CONVERSATION, &next, false).unwrap();
+    store
+        .end_turn(CONVERSATION, &next, false, AgentWindow::Unknown)
+        .unwrap();
     let outcome = place.undo(&store).unwrap();
     assert!(outcome.refused.is_empty(), "{:?}", outcome.refused);
     assert_eq!(place.folder(), before());

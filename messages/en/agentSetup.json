@@ -90,7 +90,8 @@
   "codex": {
     "terminal": "Codex signs in from the terminal for now. Sign in there once, and Atlas uses that sign-in.",
     "setUp": "Set up Codex",
-    "needsNode": "Codex is on this computer but needs Node.js. You can install it on the next screen."
+    "needsNode": "Codex is on this computer but needs Node.js. You can install it on the next screen.",
+    "account": "You need a ChatGPT plan that includes Codex, or an OpenAI API key billed by use. What Codex reads in your folder goes to OpenAI."
   },
   "remove": {
     "action": "Remove…",
