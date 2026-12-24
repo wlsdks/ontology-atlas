@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
 import { checkCommitMessage, formatRejection } from '../../.githooks/commit-msg-language.mjs';
 import { runWithInput, spawnWithInput } from '../lib/spawn-with-input.mjs';
@@ -26,6 +26,20 @@ async function eachOf(items, check) {
 }
 
 const shellCall = (command) => (typeof command === 'string' ? { tool_name: 'Bash', tool_input: { command } } : command);
+
+/** The reason a guard gives for refusing a call, or null when it lets the call run. Only the guard runs, never the command. */
+async function refusalOf(hook, command, options) {
+  const result = await runHook(hook, shellCall(command), options);
+  assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+  if (result.stdout === '') return null;
+  const { permissionDecision, permissionDecisionReason } = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(permissionDecision, 'deny');
+  return permissionDecisionReason;
+}
+const refusesEach = (hook, commands, reason) => eachOf(commands, async (command) =>
+  assert.match((await refusalOf(hook, command)) ?? 'ran', reason, `${hook}: ${JSON.stringify(command)}`));
+const runsEach = (hook, commands) => eachOf(commands, async (command) =>
+  assert.equal(await refusalOf(hook, command), null, `${hook}: ${JSON.stringify(command)}`));
 
 const HOOK_CONFIGS = [
   {
@@ -128,65 +142,66 @@ describe('agent hooks', () => {
 
   it('blocks publish commands at shell command boundaries', async () => {
     const [claude, codex] = HOOK_CONFIGS;
-    await eachOf([
-      ...[
-        'npm publish',
-        'cd mcp && npm publish',
-        'echo ok\nnpm publish',
-        'pnpm publish --access public',
-        'echo ok; yarn publish',
-        'npm pack',
-        { tool_name: 'functions.exec_command', tool_input: { cmd: 'pnpm publish --access public' } },
-        'pnpm --dir mcp publish',
-        'pnpm -C mcp publish',
-        'npm --prefix mcp publish',
-        'bun publish',
-        '(cd mcp; npm publish)',
-        'env NPM_CONFIG_TAG=next npm publish',
-        'NPM_TOKEN=x sudo -u root npm publish',
-        'npx -y npm@10 publish',
-        "bash -lc 'cd mcp && pnpm publish'",
-        'echo "$(npm publish)"',
-        "npm publish 'unbalanced",
-        'npm pu',
-        'npm pub',
-        'npm publ --access public',
-        'npm publi',
-        'npm publis',
-        'npm exec -- npm pub',
-        'pnpm exec npm pub',
-        'npm pa',
-        'npm pac',
-      ].map((command) => [claude.publishHook, command]),
-      [codex.publishHook, 'cd mcp && npm publish'],
-      [codex.publishHook, { tool_name: 'functions.exec_command', tool_input: { cmd: 'pnpm publish --access public' } }],
-    ], async ([hook, command]) => {
-      const result = await runHook(hook, shellCall(command)), said = `${hook}: ${JSON.stringify(command)}`;
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.match(result.stdout, /"permissionDecision": "deny"/, said);
-      assert.match(result.stdout, /npm publish guard/, said);
-    });
+    await refusesEach(claude.publishHook, [
+      'npm publish',
+      'cd mcp && npm publish',
+      'echo ok\nnpm publish',
+      'pnpm publish --access public',
+      'echo ok; yarn publish',
+      { tool_name: 'functions.exec_command', tool_input: { cmd: 'pnpm publish --access public' } },
+      'pnpm --dir mcp publish',
+      'pnpm -C mcp publish',
+      'npm --prefix mcp publish',
+      'bun publish',
+      '(cd mcp; npm publish)',
+      'env NPM_CONFIG_TAG=next npm publish',
+      'NPM_TOKEN=x sudo -u root npm publish',
+      'npx -y npm@10 publish',
+      "bash -lc 'cd mcp && pnpm publish'",
+      'echo "$(npm publish)"',
+      "npm publish 'unbalanced",
+      'npm pu',
+      'npm pub',
+      'npm publ --access public',
+      'npm publi',
+      'npm publis',
+      'npm exec -- npm pub',
+      'pnpm exec npm pub',
+      // A comment, a quoted `<<` and a here-string end where the shell ends them.
+      'echo ok # note\nnpm publish',
+      'echo "a <<EOF"\nnpm publish',
+      'cat <<<EOF\nnpm publish',
+      // A loop, a wrapper no list names, and a here-document a shell or the shell itself runs.
+      'for a in b; do npm publish; done',
+      'timeout 60 npm publish',
+      "bash <<'EOF'\nnpm publish\nEOF",
+      'cat <<EOF\n$(npm publish)\nEOF',
+      // A shifted number is no here-document.
+      'x=$((1<<2))\nnpm publish',
+      '((n = 1 << 4))\nnpm publish --access public',
+      // Nor are two arrows inside `${…}`.
+      'echo ${x#*<<}\nnpm publish\n}',
+    ], /^npm publish guard: A package publish/);
+    await refusesEach(claude.publishHook, ['npm pack', 'npm pa', 'npm pac'], /^npm publish guard: 'npm pack'/);
+    await refusesEach(codex.publishHook, [
+      'cd mcp && npm publish',
+      { tool_name: 'functions.exec_command', tool_input: { cmd: 'pnpm publish --access public' } },
+    ], /^npm publish guard/);
   });
 
   it('allows read-only package commands and non-Bash tools', async () => {
     const [claude, codex] = HOOK_CONFIGS;
-    await eachOf([
-      ...[
-        { tool_name: 'Bash', tool_input: { command: 'npm pack --dry-run' } },
-        { tool_name: 'Bash', tool_input: { command: 'npm whoami && npm view ontology-atlas-mcp' } },
-        { tool_name: 'Bash', tool_input: { command: 'cat <<EOF\nnpm publish\nEOF' } },
-        { tool_name: 'Read', tool_input: { command: 'npm publish' } },
-        { tool_name: 'Bash', tool_input: { command: 'git commit -m "npm publish"' } },
-        { tool_name: 'Bash', tool_input: { command: 'echo npm publish && rg "pnpm publish" docs' } },
-        { tool_name: 'Bash', tool_input: { command: 'pnpm vitest run scripts/publish.test.mjs' } },
-        { tool_name: 'Bash', tool_input: { command: 'npm pa --dry-run && npm view publisher && npm run build' } },
-      ].map((payload) => [claude.publishHook, payload]),
-      [codex.publishHook, { tool_name: 'exec_command', tool_input: { cmd: 'npm pack --dry-run' } }],
-    ], async ([hook, payload]) => {
-      const result = await runHook(hook, payload);
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.equal(result.stdout, '', `${hook}: ${JSON.stringify(payload.tool_input)}`);
-    });
+    await runsEach(claude.publishHook, [
+      'npm pack --dry-run',
+      'npm whoami && npm view ontology-atlas-mcp',
+      'cat <<EOF\nnpm publish\nEOF',
+      { tool_name: 'Read', tool_input: { command: 'npm publish' } },
+      'git commit -m "npm publish"',
+      'echo npm publish && rg "pnpm publish" docs',
+      'pnpm vitest run scripts/publish.test.mjs',
+      'npm pa --dry-run && npm view publisher && npm run build',
+    ]);
+    await runsEach(codex.publishHook, [{ tool_name: 'exec_command', tool_input: { cmd: 'npm pack --dry-run' } }]);
   });
 
   /**
@@ -196,74 +211,145 @@ describe('agent hooks', () => {
   const [LANDING, CODEX_LANDING] = ['.claude/hooks/block-manual-landing.sh', '.codex/hooks/block-manual-landing.sh'];
 
   it('refuses landing a pull request by hand', async () => {
-    await eachOf([
-      ...[
-        'gh pr merge 1',
-        'gh pr merge 1572 --squash --delete-branch',
-        'cd /repo && gh pr merge 12 --admin',
-        'echo ok\ngh pr merge 3',
-        'gh pr update-branch 1572',
-        'gh pr create --title x --body y',
-        'gh pr create --fill',
-        'pnpm pr:land 1 && gh pr merge 2',
-        'gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash',
-        { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } },
-        { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } },
-      ].map((command) => [LANDING, command]),
-      [CODEX_LANDING, { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } }],
-      [CODEX_LANDING, { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } }],
-    ], async ([hook, command]) => {
-      const result = await runHook(hook, shellCall(command)), said = `${hook}: ${JSON.stringify(command)}`;
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.match(result.stdout, /"permissionDecision": "deny"/, said);
-      assert.match(result.stdout, /merge guard/, said);
-      // A refusal that does not name the replacement is a wall, not a gate.
-      assert.match(result.stdout, /pnpm pr:land/, said);
-    });
+    // A refusal that does not name the replacement is a wall, not a gate.
+    const refused = (command) => new RegExp(`^merge guard: \`${command}[^]*pnpm pr:land`);
+    await refusesEach(LANDING, [
+      'gh pr merge 1',
+      'gh pr merge 1572 --squash --delete-branch',
+      'cd /repo && gh pr merge 12 --admin',
+      'echo ok\ngh pr merge 3',
+      'pnpm pr:land 1 && gh pr merge 2',
+      'gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash',
+      { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } },
+      'gh -R o/r pr merge 1',
+      'gh pr -R o/r merge 1',
+      'gh pr --repo=o/r merge 1',
+      'gh pr "merge" 1',
+      "bash -lc 'gh pr merge 1'",
+      'gh \\\n  pr merge 1',
+      'gh api -X PUT "repos/o/r/pulls/$N/merge"',
+    ], refused('gh pr merge'));
+    await refusesEach(LANDING, [
+      'gh pr update-branch 1572',
+      'gh pr -R o/r update-branch 1572',
+      'gh api -X PUT repos/o/r/pulls/12/update-branch',
+    ], refused('gh pr update-branch'));
+    await refusesEach(LANDING, [
+      'gh pr create --title x --body y',
+      'gh pr create --fill',
+      { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } },
+      'gh -R o/r pr create --fill',
+      'gh pr new --fill',
+      'gh pr create --fill --draft=false',
+      // Another command's `-d`, and a body that only mentions the option, make no draft.
+      'gh pr create --fill; ls -d x',
+      'gh pr create --title x --body "opened without --draft on purpose"',
+    ], refused('gh pr create'));
+    await refusesEach(CODEX_LANDING, [
+      { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } },
+      { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } },
+    ], /^merge guard/);
   });
 
   it('passes the lander, a draft pull request, and every read-only gh command', async () => {
-    await eachOf([
-      ...[
-        { tool_name: 'Bash', tool_input: { command: 'pnpm pr:land 1572' } },
-        { tool_name: 'Bash', tool_input: { command: 'pnpm pr:land 1572 --cleanup /tmp/wt' } },
-        { tool_name: 'Bash', tool_input: { command: 'pnpm run pr:land 1572' } },
-        { tool_name: 'Bash', tool_input: { command: 'pnpm pr:queue' } },
-        { tool_name: 'Bash', tool_input: { command: 'pnpm pr:ci 1572' } },
-        { tool_name: 'Bash', tool_input: { command: 'node scripts/landing/pr-land.mjs 1572' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --title x --body y' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh pr create -d --fill' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh pr view 1572 --json state' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh pr checks 1572' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh pr list --state open' } },
-        { tool_name: 'Bash', tool_input: { command: 'gh api repos/o/r/pulls/12' } },
-        // A pull request body may quote the very commands this guard refuses.
-        { tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --body "$(cat <<EOF\nnever gh pr merge by hand\nEOF\n)"' } },
-        { tool_name: 'Read', tool_input: { command: 'gh pr merge 1' } },
-      ].map((payload) => [LANDING, payload]),
-      [CODEX_LANDING, { tool_name: 'exec_command', tool_input: { cmd: 'pnpm pr:land 1572' } }],
-    ], async ([hook, payload]) => {
-      const result = await runHook(hook, payload);
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.equal(result.stdout, '', `${hook}: ${JSON.stringify(payload.tool_input)}`);
-    });
+    await runsEach(LANDING, [
+      'pnpm pr:land 1572',
+      'pnpm pr:land 1572 --cleanup /tmp/wt',
+      'pnpm pr:land 1572 # not gh pr merge',
+      'pnpm run pr:land 1572',
+      'pnpm pr:queue',
+      'pnpm pr:ci 1572',
+      'node scripts/landing/pr-land.mjs 1572',
+      'pnpm integration:start -- --name fixes && pnpm integration:add fix/a fix/b',
+      'pnpm integration:pr -- --title "fix: join two fixes" --body-file body.md',
+      'gh pr create --draft --title x --body y',
+      'gh pr create -d --fill',
+      'gh -R o/r pr create --draft=true --fill',
+      'gh pr view 1572 --json state',
+      'gh pr -R o/r view 1572 --json mergeable',
+      'gh pr checks 1572',
+      'gh pr list --state open --search merge',
+      'gh api repos/o/r/pulls/12',
+      // A pull request body may quote the very commands this guard refuses.
+      'gh pr create --draft --body "$(cat <<EOF\nnever gh pr merge by hand\nEOF\n)"',
+      { tool_name: 'Read', tool_input: { command: 'gh pr merge 1' } },
+    ]);
+    await runsEach(CODEX_LANDING, [{ tool_name: 'exec_command', tool_input: { cmd: 'pnpm pr:land 1572' } }]);
   });
 });
 
-describe('guards without a working python3', () => {
-  it('refuse every call instead of letting it through', async () => {
-    const bin = await mkdtemp(join(tmpdir(), 'atlas-nopy-'));
+describe('guards that cannot run', () => {
+  /** `check` with a PATH on which `program` does not work. */
+  async function without(program, check) {
+    const bin = await mkdtemp(join(tmpdir(), `atlas-no-${program}-`));
     try {
-      await writeFile(join(bin, 'python3'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
-      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-      const guards = ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit'];
-      await eachOf(guards.flatMap((name) => [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]), async (hook) => {
-        const result = await runHook(hook, shellCall('npm publish'), { env });
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
+      await writeFile(join(bin, program), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+      await check({ env: { PATH: `${bin}:${process.env.PATH}` } });
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  }
+  const bothHosts = (name) => [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`];
+
+  it('refuse every call instead of letting it through, when their interpreter does not work', async () => {
+    await without('node', (options) => eachOf(['block-npm-publish', 'block-unsafe-git', 'block-manual-landing'].flatMap(bothHosts), async (hook) =>
+      assert.match((await refusalOf(hook, 'ls', options)) ?? 'ran', /node does not run here/, hook)));
+    await without('python3', async (options) => {
+      await eachOf(bothHosts('block-generated-edit'), async (hook) =>
+        assert.match((await refusalOf(hook, 'ls', options)) ?? 'ran', /python3 does not run here/, hook));
+      assert.match((await refusalOf('.codex/hooks/block-secret-read.sh', { tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }, options)) ?? 'ran', /python3/);
+    });
+  });
+
+  it('refuse a call they cannot read', async () => {
+    await eachOf(['block-npm-publish', 'block-unsafe-git', 'block-manual-landing'], async (name) => {
+      const result = await runHook(`.claude/hooks/${name}.sh`, 'not json');
+      assert.match(JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason, /could not be read/, name);
+      assert.match((await refusalOf(`.claude/hooks/${name}.sh`, `${'eval '.repeat(9)}ls`)) ?? 'ran', /nested too deep/, name);
+    });
+  });
+
+  // The host runs a command whose guard is late. These have an answer of their own, before the limit in the hook gives one.
+  it('answer a long or a tangled command, and refuse one that takes too much to read', async () => {
+    const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+    const hidden = 'git push -uf origin feat/x';
+    const shells = (many, levels) => Array.from({ length: levels }).reduce((inner) => `${'bash '.repeat(many)}-c ${quoted(inner)}`, hidden);
+    const names = [...'abcdefghijklmnopqrstuvwxyz'];
+    const [GIT, LANDING, PUBLISH] = ['block-unsafe-git', 'block-manual-landing', 'block-npm-publish'];
+    await eachOf([
+      [GIT, `git push origin 'x:${'*'.repeat(40)}z'; ${hidden}`],
+      [GIT, `ls ${'a '.repeat(60_000)}; ${hidden}`],
+      [GIT, 'git push '.repeat(10_000)],
+      [GIT, shells(60, 5)],
+      [GIT, `a=xxxxxxxxxx; ${names.slice(1).map((name, at) => `${name}=$${names[at]}$${names[at]};`).join('')} ${hidden}`],
+      [GIT, `${'cat <<a\n$('.repeat(40)}${hidden}`],
+      [GIT, `f0() { ls; }\n${names.map((_, at) => `f${at + 1}() { f${at}; f${at}; }`).join('\n')}\nf26; ${hidden}`],
+      [GIT, `${names.map((name) => `cd ${name}; `).join('')}${hidden}`],
+      [GIT, `${'$(('.repeat(20_000)}${hidden}`],
+      [PUBLISH, `npm publish; ls ${'a '.repeat(60_000)}`],
+      [PUBLISH, `npm publish;${'a;'.repeat(50_000)}`],
+      [LANDING, `${'gh api '.repeat(3_000)}; gh pr merge 3`],
+    ], async ([name, command]) => assert.match(
+      (await refusalOf(`.claude/hooks/${name}.sh`, command)) ?? 'ran',
+      /^(?!.*longer than 5 seconds)(?:git safety|merge|npm publish) guard: /,
+      `${name} ${command.slice(0, 60)}`,
+    ));
+    // Nothing to refuse, so the old patterns read this one too.
+    assert.equal(await refusalOf(`.claude/hooks/${GIT}.sh`, `git commit${' '.repeat(100_000)}x`), null);
+  });
+
+  it('refuse a call when no answer comes in five seconds, and do not wait for a pipe', async () => {
+    const bin = await mkdtemp(join(tmpdir(), 'atlas-late-guard-'));
+    try {
+      await writeFile(join(bin, 'node'), '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+      await eachOf(['block-npm-publish', 'block-unsafe-git', 'block-manual-landing'], async (name) => {
+        // The stand-in would end by itself after 30 seconds, and its call would then pass.
+        const reason = await refusalOf(`.claude/hooks/${name}.sh`, 'ls', { env: { PATH: `${bin}:${process.env.PATH}` } });
+        assert.match(reason ?? 'ran', /longer than 5 seconds/, name);
       });
-      const secret = await runHook('.codex/hooks/block-secret-read.sh', { tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }, { env });
-      assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
+      assert.equal(spawnSync('mkfifo', [join(bin, '.git')]).status, 0, 'fixture requires mkfifo');
+      const call = (command) => ({ tool_name: 'Bash', tool_input: { command }, cwd: bin });
+      assert.match((await refusalOf('.claude/hooks/block-unsafe-git.sh', call('git push; git push -uf origin feat/x'))) ?? 'ran', /A force push/);
     } finally {
       await rm(bin, { recursive: true, force: true });
     }
@@ -345,45 +431,361 @@ describe('source guard', () => {
 describe('Git safety guard', () => {
   const [CLAUDE, CODEX] = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
 
-  it('refuses bypass, force push, a push to main, and reset --hard in every spelling', async () => {
-    await eachOf([
-      ...[
-        'git commit --no-verify -m x',
-        'git commit -n -m x',
-        'git push --force origin feat/x',
-        'git push --force-with-lease',
-        'git -C ../wt push -f origin feat/x',
-        'git push origin main',
-        'git push origin HEAD:main',
-        'git push origin feat/x:refs/heads/main',
-        'git reset --hard origin/main',
-        'git -c core.x=1 reset --hard',
-        'pnpm lint && git push --force',
-      ].map((command) => [CLAUDE, command]),
-      [CODEX, 'git push --force origin feat/x'],
-    ], async ([hook, command]) => {
-      const result = await runHook(hook, shellCall(command));
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.match(result.stdout, /"permissionDecision": "deny"/, `${hook}: ${command}`);
-    });
+  const SAYS = {
+    bypass: /^git safety guard: `--no-verify` bypasses/,
+    shortBypass: /^git safety guard: `-n` is shorthand/,
+    force: /^git safety guard: A force push/,
+    main: /^git safety guard: This pushes straight to main/,
+    reset: /^git safety guard: `git reset --hard`/,
+    hooksOff: /^git safety guard: This leaves out this repository's Git hooks/,
+    onMain: /^git safety guard: This checkout is on main/,
+  };
+
+  /** Stand-in checkouts, made of the files the guard reads. */
+  const at = {};
+  before(async () => {
+    at.root = await mkdtemp(join(tmpdir(), 'atlas-guard-'));
+    const checkout = async (name, head, { gitdir = join(at.root, name, '.git'), shared } = {}) => {
+      at[name] = join(at.root, name);
+      await mkdir(join(at[name], 'src'), { recursive: true });
+      await mkdir(gitdir, { recursive: true });
+      await writeFile(join(gitdir, 'HEAD'), `ref: refs/heads/${head}\n`);
+      if (!shared) return;
+      await writeFile(join(gitdir, 'commondir'), `${shared}\n`);
+      await writeFile(join(at[name], '.git'), `gitdir: ${gitdir}\n`);
+    };
+    await checkout('onMain', 'main');
+    await checkout('onFeature', 'feat/x');
+    // Its Git folder is gone, as after a removed main checkout.
+    at.unreadable = join(at.root, 'unreadable');
+    await mkdir(at.unreadable);
+    await writeFile(join(at.unreadable, '.git'), `gitdir: ${join(at.root, 'gone')}\n`);
+    await checkout('worktree', 'feat/y', { gitdir: join(at.root, 'onMain/.git/worktrees/worktree'), shared: '../..' });
+    // Another worktree of this repository, by its shared Git folder.
+    const ours = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim();
+    await checkout('ourWorktree', 'feat/z', { gitdir: join(at.root, 'our-worktree-git'), shared: ours });
+  });
+  after(() => rm(at.root, { recursive: true, force: true }));
+  const runIn = (cwd, commands) => commands.map((command) => ({ tool_name: 'Bash', tool_input: { command }, cwd }));
+
+  it('refuses skipping the hooks', async () => {
+    await refusesEach(CLAUDE, [
+      'git commit --no-verify -m x',
+      'git push --no-verify origin feat/x',
+      'git commit "--no-verify" -m x',
+      'git commit --no-veri -m x',
+    ], SAYS.bypass);
+    await refusesEach(CLAUDE, ['git commit -n -m x', 'git commit -nm x', 'git commit -anm x', 'git commit "-n" -m x', 'git am -n a.patch'], SAYS.shortBypass);
   });
 
-  it('passes ordinary pushes, branches named after main, and read-only git', async () => {
-    await eachOf([
-      ...[
-        'git push -u origin chore/harness',
-        'git push origin main-5',
-        'git -C /a/b status',
-        'git reset --soft HEAD~1',
-        'git log --oneline main',
-        'git commit -m "$(cat <<EOF\nnever --no-verify\nEOF\n)"',
-      ].map((command) => [CLAUDE, command]),
-      [CODEX, 'git push -u origin chore/harness'],
-    ], async ([hook, command]) => {
-      const result = await runHook(hook, shellCall(command));
-      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.equal(result.stdout, '', `${hook}: ${command}`);
-    });
+  it('refuses leaving the hooks out through their setting', async () => {
+    const keys = 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null';
+    const away = `cd ${at.onFeature}`;
+    const commit = 'git -c core.hooksPath=/dev/null commit -m x';
+    await refusesEach(CLAUDE, [
+      'git -c core.hooksPath=/dev/null commit -m x',
+      'git -c CORE.HOOKSPATH= push origin feat/x',
+      'git -c user.name=a -c core.hooksPath=/dev/null merge feat/x',
+      'git --config-env=core.hooksPath=NONE commit -m x',
+      'git --config-env core.hooksPath=NONE commit -m x',
+      'KEY=core.hooksPath; git -c "$KEY=/dev/null" commit -m x',
+      `${keys} git commit -m x`,
+      `env ${keys} git push origin feat/x`,
+      `export ${keys}; git commit -m x`,
+      `GIT_CONFIG_PARAMETERS="'core.hooksPath=/dev/null'" git commit -m x`,
+      'git config core.hooksPath /dev/null',
+      'git config --local core.hooksPath ""',
+      'git config set core.hooksPath /dev/null',
+      'git config --unset core.hooksPath',
+      'git config --unset-all core.hooksPath',
+      'git config unset core.hooksPath',
+      'git config --remove-section core',
+      // Not known to be another repository, so it counts as this one.
+      `cd ${at.ourWorktree} && git -c core.hooksPath=/dev/null commit -m x`,
+      'cd /no-such-folder; git -c core.hooksPath=/dev/null commit -m x',
+      'cd "$ATLAS_NO_SUCH_NAME" && git config core.hooksPath /dev/null',
+      `cd ${at.onFeature}; cd -; git config core.hooksPath /dev/null`,
+      `(cd ${at.onFeature}); git config core.hooksPath /dev/null`,
+      // A redirect right before the bracket does not keep the subshell open.
+      `(cd ${at.onFeature} && ls >/dev/null); ${commit}`,
+      `cd ${at.onFeature} && git config --file ${process.cwd()}/.git/config core.hooksPath /dev/null`,
+      `cd ${at.onFeature} && git --git-dir=${process.cwd()}/.git -c core.hooksPath=/dev/null commit -m x`,
+      `cd ${at.onFeature} && GIT_DIR=${process.cwd()}/.git git config core.hooksPath /dev/null`,
+      // The `cd` did not run, not here, or perhaps not.
+      `${away} | true; ${commit}`,
+      `true | ${away}; ${commit}`,
+      `false && ${away}; ${commit}`,
+      `${away} & ${commit}`,
+      `${away} && ls & ${commit}`,
+      `f() { ${away}; }; ${commit}`,
+      `[ -d a ] && ${away}; ${commit}`,
+      `if ls; then ${away}; fi; ${commit}`,
+      `for a in b; do ${away}; done; ${commit}`,
+      `{ ${away}; } | cat; ${commit}`,
+      `cd /no-such-folder && ${away}; ${commit}`,
+      'git worktree add /no-such-folder && git -C /no-such-folder -c core.hooksPath=/dev/null commit -m x',
+      ...runIn(at.onFeature, ['git -C "$ATLAS_NO_SUCH_NAME" config core.hooksPath /dev/null']),
+    ], SAYS.hooksOff);
+  });
+
+  it('refuses a command or a settings file given to Git on the line itself', async () => {
+    await refusesEach(CLAUDE, [
+      "git -c alias.p='push --force' p origin feat/x",
+      "git -c alias.c='!git commit -n' c -m x",
+      'git --config-env=ALIAS.p=NONE p',
+      'git -c include.path=/tmp/x -c alias.p=status p',
+      'git -c include.path=/tmp/x commit -m x',
+      'git -c includeIf.onbranch:main.path=/tmp/x p',
+      "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0='push --force' git p",
+      `GIT_CONFIG_PARAMETERS="'alias.p=push --force'" git p`,
+    ], /^git safety guard: This gives Git a command of its own/);
+    await runsEach(CLAUDE, ['git config alias.st status', 'git config --get-regexp "^alias"', 'git commit -m "-c alias.p=push is refused"']);
+  });
+
+  it('lets a command read the hook setting, switch our hooks on, and use it where no hook of ours would run', async () => {
+    await runsEach(CLAUDE, [
+      'git config core.hooksPath',
+      'git config --type path core.hooksPath',
+      'git config --show-origin --get-all core.hooksPath',
+      'git config get core.hooksPath',
+      'git config --get core.hooksPath "^/"',
+      // What `scripts/prepare-worktree.mjs` runs on every install.
+      'git config core.hooksPath .githooks',
+      'git -c core.hooksPath=.githooks commit -m x',
+      'git -c core.hooksPath=/dev/null checkout feat/x',
+      'git -c core.hooksPath=/dev/null diff --stat',
+      'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.email GIT_CONFIG_VALUE_0=a@b.invalid git commit -m x',
+      'git config user.name "core.hooksPath"',
+      'git commit -m "core.hooksPath=/dev/null is refused"',
+      `git -C ${at.onFeature} config core.hooksPath hooks`,
+      `D=${at.root}; cd "$D/onFeature" && git -c core.hooksPath=/dev/null commit -m x`,
+      ...runIn(at.onFeature, ['git config --unset core.hooksPath']),
+    ]);
+  });
+
+  it('refuses a push that names no branch while main is checked out', async () => {
+    await refusesEach(CLAUDE, [
+      ...runIn(at.onMain, [
+        'git push',
+        'git push origin',
+        'git push origin HEAD',
+        'git push -u origin HEAD',
+        'git push origin @',
+        'git push -o ci.skip origin',
+        'git push -q 2>&1 | tail -1',
+        "bash -lc 'git push'",
+        'cd src && git push',
+        'git checkout HEAD~1 -- a.ts && git push',
+        'git rebase origin/main && git push',
+        // Another folder's branch says nothing about this one.
+        `git -C ${at.onFeature} switch feat/w && git push`,
+        `git switch feat/w && git -C ${at.onFeature} switch main && git switch main && git push`,
+        // This restores a file or folder; it switches nothing.
+        'git checkout src && git push',
+        'git checkout ./src; git push origin HEAD',
+        // Nobody can name the folder, so it may still be this one.
+        'cd "$ATLAS_NO_SUCH_NAME/x" && git push',
+        'cd "$(git rev-parse --show-toplevel)" && git push',
+        'git -C "$(git rev-parse --show-toplevel)" push',
+        'cd /no-such-folder; git push',
+        `cd ${at.onFeature} | cat; git push`,
+        `cd ${at.onFeature} & git push`,
+        `(cd ${at.onFeature} && ls 2>/dev/null); git push`,
+      ]),
+      ...runIn(at.onFeature, [
+        `cd ${at.onMain} && git push`,
+        `D=${at.root}; cd "\${D}/onMain"; git push origin HEAD`,
+        `git -C ${at.onMain} push`,
+        'git -C .. -C onMain push',
+        `(cd ${at.onMain}; git push)`,
+        `cd ${at.onMain} && X=$(git push)`,
+        'git switch main && git push',
+        'git checkout -q main; git push origin HEAD',
+        `ls && cd ${at.onMain}; git push`,
+        `if cd ${at.onMain}; then git push; fi`,
+        `f() { cd ${at.onMain}; }; f; git push`,
+        `f() { git push; }; cd ${at.onMain}; f`,
+        `for a in b c; do git push; cd ${at.onMain}; done`,
+        `cd ${at.onMain} && cat <<EOF\n$(git push)\nEOF`,
+      ]),
+    ], SAYS.onMain);
+    await refusesEach(CODEX, [{ tool_name: 'exec_command', tool_input: { cmd: 'git push', workdir: 'onMain' }, cwd: at.root }], SAYS.onMain);
+  });
+
+  it('counts a folder nobody can name as the checkout the guard stands in', async () => {
+    await cp('scripts/lib/guards', join(at.onMain, 'scripts/lib/guards'), { recursive: true });
+    await cp(CLAUDE, join(at.onMain, CLAUDE));
+    const [unknown, named] = runIn(at.onFeature, ['cd "$ATLAS_NO_SUCH_NAME" && git push', 'cd "$ATLAS_NO_SUCH_NAME" && git push origin feat/x']);
+    assert.match((await refusalOf(join(at.onMain, CLAUDE), unknown)) ?? 'ran', SAYS.onMain);
+    assert.equal(await refusalOf(join(at.onMain, CLAUDE), named), null);
+  });
+
+  it('lets a plain push run from another branch, or where the branch cannot be read', async () => {
+    await runsEach(CLAUDE, [
+      ...runIn(at.onFeature, [
+        `(cd ${at.onMain} && git pull -q 2>/dev/null) && git push`,
+        'git push',
+        'git push -u origin HEAD',
+        `(cd ${at.onMain} && git log -1); git push`,
+        `X="$(cd ${at.onMain} && git log -1)"; git push`,
+        `git -C ${at.onMain} log -1 && git push`,
+        `git -C ${at.onMain} switch main && git push`,
+        `cd ${at.onMain} | cat; git push`,
+        `f() { cd ${at.onMain}; }; git push`,
+      ]),
+      ...runIn(at.onMain, [
+        'git checkout feat/x && git push',
+        `ls && cd ${at.onFeature} && git push`,
+        `cd ${at.onFeature}; git push`,
+        'cd /no-such-folder || exit 1; git push',
+        `for a in b; do cd ${at.onFeature} && git push; done`,
+        'git switch -c feat/x && git push -u origin HEAD',
+        'git switch -c feat/x && cd src && git push',
+        'git checkout -b feat/x origin/main && git commit -m x && git push',
+        'git branch -m feat/x && git push',
+        'gh pr checkout 12 && git push',
+        `cd ${at.worktree} && git push`,
+        'git push origin feat/x',
+        'git push origin HEAD:feat/x',
+        'git push --tags',
+        'git push --dry-run',
+        'cd "$ATLAS_NO_SUCH_NAME/x" && git push origin feat/x',
+        `cd ${at.unreadable} && git push`,
+        `git switch feat/w && git -C ${at.onFeature} switch main && git push`,
+        `git --git-dir=${at.onFeature}/.git push`,
+      ]),
+    ]);
+  });
+
+  it('refuses a force push', async () => {
+    await refusesEach(CLAUDE, [
+      'git push --force origin feat/x',
+      'git push --force-with-lease',
+      'git push --force-with-lease=feat/x:abc origin feat/x',
+      'git -C ../wt push -f origin feat/x',
+      'pnpm lint && git push --force',
+      'git push -uf origin feat/x',
+      'git push origin +feat/x',
+      'git push origin "+HEAD:feat/x"',
+      'git push --mirror origin',
+    ], SAYS.force);
+    await refusesEach(CODEX, ['git push --force origin feat/x', { tool_name: 'exec_command', tool_input: { cmd: 'git push origin +feat/x' } }], SAYS.force);
+  });
+
+  it('refuses a push to main', async () => {
+    await refusesEach(CLAUDE, [
+      'git push origin main',
+      'git push origin main;',
+      'git push origin HEAD:main',
+      'git push origin feat/x:refs/heads/main',
+      'git push origin "main"',
+      "git push origin 'HEAD:main'",
+      'git push origin refs/heads/main',
+      'git push -u origin feat/x HEAD:heads/master',
+      'git push origin --delete main',
+      'git push origin :main',
+      "git push origin 'refs/heads/*'",
+      "git push origin 'refs/heads/ma*'",
+      "git push origin 'x:refs/*/m*n'",
+      'git push origin :',
+      'git push --all origin',
+    ], SAYS.main);
+  });
+
+  it('refuses reset --hard', async () => {
+    await refusesEach(CLAUDE, [
+      'git reset --hard origin/main',
+      'git reset --hard;',
+      'git -c core.x=1 reset --hard',
+      'git --no-pager reset --hard',
+      'git --git-dir a/.git --work-tree a reset --hard',
+      'git reset "--hard" HEAD~1',
+      'git reset -q --har',
+    ], SAYS.reset);
+  });
+
+  it('finds the Git command wherever a shell would start it', async () => {
+    await refusesEach(CLAUDE, [
+      'env A=1 git push --force',
+      '/usr/bin/git push --force',
+      "bash -lc 'git push --force'",
+      "sudo -u root sh -c 'cd a && git push --force'",
+      'eval "git push --force"',
+      '(git push --force)',
+      '{ git push --force; }',
+      'if git push --force; then echo ok; fi',
+      'for a in b; do git push --force; done',
+      'timeout 60 git push --force',
+      'echo a | xargs git push --force',
+      'git submodule foreach git push --force',
+      'echo ok # note\ngit push --force',
+      'git push \\\n  --force origin feat/x',
+      'echo "$(git push --force)"',
+      'echo `git push --force`',
+      "bash <<'EOF'\ngit push --force\nEOF",
+      'echo "git push --force" | sh',
+      'echo "git push --force" | bash -s x',
+      'bash <<< "git push --force"',
+      'cat <<EOF\n$(git push --force)\nEOF',
+      'echo "a <<EOF"\ngit push --force',
+      // One quoted word for another program, as the guard already caught it before it read words.
+      "ssh host 'cd a && git push --force origin b'",
+      "git push --force 'unbalanced",
+      // What only looks like a here-document or a quote hides nothing after it.
+      'x=$((1<<2))\ngit push -uf origin feat/x',
+      'x=$((1<<2))\ngit push -uf origin feat/x\n2',
+      '((n = 1 << 4 ))\ngit push -uf origin feat/x\n4',
+      'echo ${x:1<<2}\ngit push -uf origin feat/x\n2',
+      'echo "$(cat <<<EOF\n)"\ngit push -uf origin feat/x\necho "\nEOF\n)"',
+      'cat <<EOF\ngit push -uf origin feat/x',
+      'echo "unb\ngit push -uf origin feat/x',
+      '{ echo "git push -uf" | sh; }',
+      'echo "$(case x in x) git push -uf;; esac)"',
+      'echo "$(cat <<<EOF\ngit push -uf\nEOF\n)"',
+    ], SAYS.force);
+  });
+
+  it('passes ordinary pushes, branches named after main, and commands that only mention a refused one', async () => {
+    await runsEach(CLAUDE, [
+      'git push -u origin chore/harness',
+      'git push origin main-5',
+      'git push -u origin fix/main-window',
+      'git push origin HEAD:refs/heads/feat/main',
+      'git push origin feat/x:feat/main',
+      'git push origin v2.5.0',
+      // Deleting a merged branch on the remote.
+      'git push origin --delete feat/x',
+      'git push origin :feat/x',
+      'git push -d origin feat/x',
+      'git push --dry-run origin feat/x',
+      'git push --follow-tags origin feat/x',
+      'git -C /a/b status',
+      'git reset --soft HEAD~1',
+      'git reset -q HEAD -- a.ts',
+      'git log --oneline main',
+      'git log --grep=reset',
+      "git log --grep 'reset --hard' main",
+      'git commit -m "say why --force is refused"',
+      'git commit -m "git push --force to main is refused"',
+      'git commit -m "-n: name the option"',
+      'git commit --message "-n: name the option"',
+      'git commit -uno -am "a fix"',
+      'git push -of origin feat/x',
+      'git commit -F notes/main.txt',
+      'git commit -m "$(cat <<EOF\nnever --no-verify\nEOF\n)"',
+      "git commit -F - <<'EOF'\nfix: a\n\ngit push --force and `git reset --hard` stay refused\nEOF",
+      "x=$((1<<2)); git commit -F - <<'EOF'\nit's git push -uf that is refused\nEOF",
+      'git switch main && git pull --ff-only origin main && git push -u origin feat/x',
+      'git fetch origin main && git merge -n origin/main',
+      'rg "git push --force" docs && echo git reset --hard',
+      'printf %s git push --force',
+      // The text is what a script reads, not what a shell runs.
+      'echo "git push --force" | bash scripts/ask.sh',
+      'pnpm pr:land 12',
+      'pnpm integration:prune -- --yes',
+      { tool_name: 'Read', tool_input: { command: 'git push --force' } },
+    ]);
+    await runsEach(CODEX, ['git push -u origin chore/harness']);
   });
 });
 

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test from "node:test";
+
+import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
 
 const admittedSha = "a".repeat(40);
 
@@ -38,6 +40,10 @@ if (args[0] === "run" && args[1] === "list" && gateWorkflows.some((file) => args
   if (!args.includes("--commit") || !args.includes("${"a".repeat(40)}")) { err("gate runs listed without the tag's commit: " + args.join(" ")); process.exit(2); }
   if (scenario.gateListFails) process.exit(1);
   out(scenario.gateRuns?.[gateWorkflows.find((file) => args.includes(file))] ?? []);
+  process.exit(0);
+}
+if (args[0] === "pr" && args[1] === "create" && args.includes("--draft")) {
+  out("https://github.test/pull/1");
   process.exit(0);
 }
 if (args[0] === "workflow" && args[1] === "run" && args[2] === "publish-mcp-registry.yml") {
@@ -136,31 +142,103 @@ process.exit(2);
   return binPath;
 }
 
-function runReleaseRun(fakeGhPath, args = ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"], env = {}) {
-  return spawnSync(process.execPath, ["scripts/desktop-release/watch-macos-release-run.mjs", ...args], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      OATLAS_GH_BIN: fakeGhPath,
-      ...env,
-    },
-  });
+/** A program that notes each call in `log` and then does `body`. */
+function writeNoted(file, name, log, body) {
+  writeFileSync(file, `#!/bin/sh\necho "${name} $*" >> "${log}"\n${body}\n`);
+  chmodSync(file, 0o755);
+  return file;
 }
 
+/**
+ * Stand-ins for `git` and `pnpm` that note their calls, and behind them, first on PATH, traps for the
+ * real programs. The clone holds the tag's `tree`, and regenerating the facts changes them when
+ * `factsChange` says so.
+ */
+function writeStandIns(root, { tree, factsChange }) {
+  const noted = join(root, "programs.log");
+  const traps = join(root, "traps");
+  mkdirSync(traps);
+  for (const name of ["gh", "git", "pnpm"]) writeNoted(join(traps, name), name, join(root, "trapped.log"), "exit 97");
+  return {
+    PATH: `${traps}${delimiter}${process.env.PATH}`,
+    OATLAS_GIT_BIN: writeNoted(join(root, "stand-in-git"), "git", noted, `case "$1" in
+  rev-parse) ${tree ? `echo ${tree}` : "exit 1"} ;;
+  status) ${factsChange ? `echo " M ${RELEASE_FACTS_FILES[0]}"` : ":"} ;;
+esac`),
+    OATLAS_PNPM_BIN: writeNoted(join(root, "stand-in-pnpm"), "pnpm", noted, "exit 0"),
+  };
+}
+
+const linesOf = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : []);
+
+/** `run` gets the environment of stand-ins, the calls `gh` got and the calls `git` and `pnpm` got. No case may reach a real program. */
 function withFakeGh(scenario, run) {
   const root = mkdtempSync(join(tmpdir(), "omo-release-run-"));
   try {
-    const fakeGhPath = writeFakeGh(root, scenario);
-    run(fakeGhPath, () => JSON.parse(readFileSync(join(root, "state.json"), "utf8")).calls);
+    const standIns = { OATLAS_GH_BIN: writeFakeGh(root, scenario), ...writeStandIns(root, scenario) };
+    run(standIns, () => JSON.parse(readFileSync(join(root, "state.json"), "utf8")).calls, () => linesOf(join(root, "programs.log")));
+    assert.deepEqual(linesOf(join(root, "trapped.log")), [], "a real program was reached");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
+function runReleaseRun(standIns, args = ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]) {
+  return spawnSync(process.execPath, ["scripts/desktop-release/watch-macos-release-run.mjs", ...args], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: { ...process.env, ...standIns },
+  });
+}
+
+test("a test that hands in no stand-in for gh, git or pnpm is refused before anything starts", () => {
+  withFakeGh({}, (standIns, calls, programs) => {
+    const names = ["OATLAS_GH_BIN", "OATLAS_GIT_BIN", "OATLAS_PNPM_BIN"];
+    for (const missing of [...names.map((name) => [name]), names]) {
+      const result = runReleaseRun({ ...standIns, ...Object.fromEntries(missing.map((name) => [name, ""])) });
+      assert.equal(result.status, 1, missing.join());
+      assert.ok(result.stderr.includes(`would reach the real repository: ${missing.join(" and ")} not set`), result.stderr);
+    }
+    // Started as `node <this file>`, the test runner sets no mark of its own; one stand-in is mark enough.
+    const unmarked = runReleaseRun({ ...standIns, OATLAS_PNPM_BIN: "", NODE_TEST_CONTEXT: undefined });
+    assert.match(unmarked.stderr, /OATLAS_PNPM_BIN not set/);
+    assert.deepEqual([...calls(), ...programs()], []);
+  });
+});
+
+test("a stable cut puts the changed /download facts on their own branch and opens a draft for them", () => {
+  withFakeGh({ factsChange: true }, (standIns, calls, programs) => {
+    const result = runReleaseRun(standIns);
+    assert.equal(result.status, 0, result.stderr);
+    const branch = "chore/download-facts-v0.1.0";
+    const files = RELEASE_FACTS_FILES.join(" ");
+    assert.deepEqual(programs().filter((call) => !call.startsWith("git rev-parse")), [
+      "pnpm download:release-facts -- --tag=v0.1.0",
+      `git status --porcelain -- ${files}`,
+      "git fetch origin main --quiet",
+      `git checkout -B ${branch} origin/main --quiet`,
+      "pnpm download:release-facts -- --tag=v0.1.0",
+      `git add -- ${files}`,
+      "git commit --quiet -m chore: point /download at v0.1.0",
+      `git push --quiet -u origin ${branch}`,
+    ]);
+    assert.ok(calls().at(-1).startsWith(`pr create --draft --repo wlsdks/ontology-atlas --head ${branch} --base main`), calls().at(-1));
+    assert.match(result.stdout, /refresh PR: https:\/\/github\.test\/pull\/1/);
+  });
+});
+
+test("a stable cut whose /download facts already match commits and pushes nothing", () => {
+  withFakeGh({}, (standIns, calls, programs) => {
+    const result = runReleaseRun(standIns);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /already match v0\.1\.0; nothing to open/);
+    assert.deepEqual(programs().filter((call) => /^git (?:checkout|commit|push)/.test(call)), []);
+  });
+});
+
 test("desktop release run dispatches the protected-main workflow and watches it", () => {
-  withFakeGh({ emptyAttempts: 1 }, (fakeGhPath) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=3", "--interval-ms=1"]);
+  withFakeGh({ emptyAttempts: 1 }, (standIns) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=3", "--interval-ms=1"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /waiting for release-macos\.yml workflow_dispatch run/);
@@ -210,8 +288,8 @@ test("desktop release run reads its own helper's two return shapes", () => {
 });
 
 test("desktop release run fails when the dispatched workflow run never appears", () => {
-  withFakeGh({ neverAppears: true }, (fakeGhPath) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=1", "--interval-ms=1"]);
+  withFakeGh({ neverAppears: true }, (standIns) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=1", "--interval-ms=1"]);
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /no release-macos\.yml workflow_dispatch run appeared/);
@@ -233,8 +311,8 @@ test("desktop release run help describes protected-main dispatch and watch", () 
 });
 
 test("a direct stable cut also starts the whole browser suite on its tag", () => {
-  withFakeGh({}, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath);
+  withFakeGh({}, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(calls().some((call) => call.startsWith("workflow run e2e.yml") && call.includes("--ref v0.1.0")), calls().join("\n"));
     assert.match(result.stdout, /started e2e\.yml on v0\.1\.0/);
@@ -254,8 +332,8 @@ function browserRun(conclusion) {
 }
 
 test("a stable cut whose commit already passed a whole browser run starts no second one", () => {
-  withFakeGh({ browserRuns: [browserRun("success")] }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath);
+  withFakeGh({ browserRuns: [browserRun("success")] }, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(calls().some((call) => call.startsWith("workflow run e2e.yml")), false, calls().join("\n"));
     assert.match(result.stdout, /not starting e2e\.yml on v0\.1\.0: .*whole run and passed/);
@@ -263,16 +341,16 @@ test("a stable cut whose commit already passed a whole browser run starts no sec
 });
 
 test("a stable cut whose newest browser run failed starts the suite again", () => {
-  withFakeGh({ browserRuns: [browserRun("failure")] }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath);
+  withFakeGh({ browserRuns: [browserRun("failure")] }, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(calls().some((call) => call.startsWith("workflow run e2e.yml") && call.includes("--ref v0.1.0")), calls().join("\n"));
   });
 });
 
 test("a beta cut starts the browser suite, never refreshes /download, and prints the promotion", () => {
-  withFakeGh({ tag: "v0.1.0-beta.1" }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0-beta.1", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]);
+  withFakeGh({ tag: "v0.1.0-beta.1" }, (standIns, calls) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0-beta.1", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(calls().some((call) => call.startsWith("workflow run e2e.yml") && call.includes("--ref v0.1.0-beta.1")));
     assert.ok(calls().some((call) => call.startsWith("workflow run release-macos.yml") && call.includes("tag=v0.1.0-beta.1")));
@@ -292,8 +370,8 @@ function startedGateRuns(calls) {
 }
 
 test("a cut starts each CI run its gate needs before the release, when the commit has only push runs", () => {
-  withFakeGh({ gateRuns: { "checks.yml": [pushRun], "windows-beta-check.yml": [pushRun] } }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath);
+  withFakeGh({ gateRuns: { "checks.yml": [pushRun], "windows-beta-check.yml": [pushRun] } }, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(startedGateRuns(calls()), GATE_WORKFLOWS, calls().join("\n"));
     const order = calls().filter((call) => call.startsWith("workflow run "));
@@ -307,8 +385,8 @@ test("a cut starts no CI run the commit already has going, passed or failed, and
     "windows-beta-check.yml": [gateRun({ conclusion: "failure" })],
     "linux-check.yml": [pushRun],
   };
-  withFakeGh({ gateRuns }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath);
+  withFakeGh({ gateRuns }, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(startedGateRuns(calls()), [], calls().join("\n"));
     assert.match(result.stdout, /gh run rerun 8 --failed/);
@@ -317,8 +395,8 @@ test("a cut starts no CI run the commit already has going, passed or failed, and
 
 test("a CI run that cannot be listed or started is reported and does not stop the cut", () => {
   for (const scenario of [{ gateListFails: true }, { gateDispatchFails: true }]) {
-    withFakeGh(scenario, (fakeGhPath) => {
-      const result = runReleaseRun(fakeGhPath);
+    withFakeGh(scenario, (standIns) => {
+      const result = runReleaseRun(standIns);
       assert.equal(result.status, 0, result.stderr);
       for (const file of GATE_WORKFLOWS) {
         assert.ok(result.stdout.includes(`gh workflow run ${file} --repo wlsdks/ontology-atlas --ref v0.1.0`), result.stdout);
@@ -328,16 +406,16 @@ test("a CI run that cannot be listed or started is reported and does not stop th
 });
 
 test("a failed browser-suite dispatch is reported and does not stop the cut", () => {
-  withFakeGh({ tag: "v0.1.0-beta.1", browserDispatchFails: true }, (fakeGhPath) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0-beta.1", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]);
+  withFakeGh({ tag: "v0.1.0-beta.1", browserDispatchFails: true }, (standIns) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0-beta.1", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /start it yourself: gh workflow run e2e\.yml --repo wlsdks\/ontology-atlas --ref v0\.1\.0-beta\.1/);
   });
 });
 
 test("promotion dispatches the promote workflow from main, watches this run, lists the registry and refreshes /download", () => {
-  withFakeGh({ promoteFrom: "v0.1.0-beta.1" }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0", "--promote-from=v0.1.0-beta.1", "--attempts=2", "--interval-ms=1"]);
+  withFakeGh({ promoteFrom: "v0.1.0-beta.1" }, (standIns, calls) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0", "--promote-from=v0.1.0-beta.1", "--attempts=2", "--interval-ms=1"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /watching promote-release\.yml run 12345/);
     assert.ok(calls().some((call) => call === "workflow run publish-mcp-registry.yml --repo wlsdks/ontology-atlas --ref main -f tag=v0.1.0"));
@@ -347,7 +425,7 @@ test("promotion dispatches the promote workflow from main, watches this run, lis
 });
 
 test("refuses a tag outside the two shapes and a promotion that does not match its tag", () => {
-  withFakeGh({}, (fakeGhPath, calls) => {
+  withFakeGh({}, (standIns, calls) => {
     const cases = [
       [["--tag=v0.1.0-rc.1"], /--tag must be vMAJOR\.MINOR\.PATCH or vMAJOR\.MINOR\.PATCH-beta\.N/],
       [["--tag=v0.2.0", "--promote-from=v0.1.0-beta.1"], /promotes to v0\.1\.0, not v0\.2\.0/],
@@ -355,7 +433,7 @@ test("refuses a tag outside the two shapes and a promotion that does not match i
       [["--tag=v0.1.0-beta.1", "--refresh-only"], /nothing to refresh/],
     ];
     for (const [args, message] of cases) {
-      const result = runReleaseRun(fakeGhPath, args);
+      const result = runReleaseRun(standIns, args);
       assert.equal(result.status, 1, args.join(" "));
       assert.match(result.stderr, message);
     }
@@ -372,17 +450,10 @@ function filesRun(tree, overrides = {}) {
   };
 }
 
-function fakeGit(fakeGhPath, tree) {
-  const git = `${fakeGhPath}-git`;
-  writeFileSync(git, `#!/bin/sh\necho ${tree}\n`);
-  chmodSync(git, 0o755);
-  return git;
-}
-
 test("a cut builds the tag's release files on the tag before the release, once GitHub lists that run", () => {
   const tree = "d".repeat(40);
-  withFakeGh({ startedFilesRun: filesRun(tree, { status: "queued", conclusion: null }) }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=3", "--interval-ms=1"], { OATLAS_GIT_BIN: fakeGit(fakeGhPath, tree) });
+  withFakeGh({ tree, startedFilesRun: filesRun(tree, { status: "queued", conclusion: null }) }, (standIns, calls) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=3", "--interval-ms=1"]);
     assert.equal(result.status, 0, result.stderr);
     const order = calls();
     const files = order.findIndex((call) => call.startsWith("workflow run build-release-files.yml") && call.includes("--ref v0.1.0"));
@@ -407,8 +478,8 @@ test("desktop release run starts nothing the version branch already ran on the t
     "e2e.yml": prepared("Browser suite: whole run"),
     "build-release-files.yml": filesRun(tree, { status: "in_progress", conclusion: null }),
   };
-  withFakeGh({ treeRuns }, (fakeGhPath, calls) => {
-    const result = runReleaseRun(fakeGhPath, undefined, { OATLAS_GIT_BIN: fakeGit(fakeGhPath, tree) });
+  withFakeGh({ tree, treeRuns }, (standIns, calls) => {
+    const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(calls().filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]), ["release-macos.yml"]);
   });
