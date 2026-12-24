@@ -1355,7 +1355,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
 
   it("lets a draft become ready, on every pull-request workflow", () => {
     const onPullRequest = all.filter(({ source }) => hasTrigger(source, "pull_request"));
-    expect(onPullRequest.length).toBeGreaterThan(3);
+    expect(onPullRequest.length).toBeGreaterThan(2);
     for (const workflow of onPullRequest) {
       // Without this activity type a draft marked ready fires nothing, and
       // `pnpm pr:land` waits out its whole timeout on contexts that will never

@@ -65,10 +65,10 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
 
   /**
    * Hands the open's channel what Rust told, and keeps the number its names are held under. A page
-   * that has gone hears nothing: Rust can answer after the test's window is torn down.
+   * that has gone hears nothing: Rust can answer after the test's page is closed, or its window torn down.
    */
   const tell = (told: FolderTold) => {
-    if (!open || told.openId !== open.openId || open.page !== globalThis.window) return;
+    if (!open || told.openId !== open.openId || open.page !== globalThis.window || open.page?.closed) return;
     for (const message of told.messages) open.messages.onmessage(message as FolderMessage);
     const last = told.messages.at(-1);
     if (!last) return;

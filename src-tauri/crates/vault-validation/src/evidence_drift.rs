@@ -24,7 +24,7 @@ use crate::evidence_verdict::{
 };
 use crate::kept_history::KeptHistory;
 
-pub(crate) const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
+pub const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
 const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const ROW_LIMIT: usize = 50;
 
@@ -92,20 +92,32 @@ impl<'a> CitedPaths<'a> {
             add(own);
         }
         for element in elements {
-            let Some(reference) = named(Some(element)) else {
-                continue;
-            };
-            if let Some(element_path) = self.path_by_name.get(reference) {
-                add(element_path);
-            } else if !ONTOLOGY_SLUG_PREFIXES
-                .iter()
-                .any(|prefix| reference.starts_with(prefix))
-                && reference.contains('/')
-            {
-                add(reference);
+            let listed = named(Some(element))
+                .and_then(|reference| self.path_by_name.get(reference).copied());
+            if let Some(path) = listed.or_else(|| self.path_entry(element)) {
+                add(path);
             }
         }
         paths
+    }
+
+    /// The element entries of a document that are themselves paths: code it cites with no document
+    /// between.
+    pub fn path_entries<'f>(&self, frontmatter: &'f Frontmatter) -> impl Iterator<Item = &'f str> {
+        let elements = frontmatter.list("elements").unwrap_or_default();
+        elements
+            .iter()
+            .filter_map(|element| self.path_entry(element))
+    }
+
+    fn path_entry<'e>(&self, element: &'e str) -> Option<&'e str> {
+        named(Some(element)).filter(|reference| {
+            !self.path_by_name.contains_key(reference)
+                && !ONTOLOGY_SLUG_PREFIXES
+                    .iter()
+                    .any(|prefix| reference.starts_with(prefix))
+                && reference.contains('/')
+        })
     }
 }
 

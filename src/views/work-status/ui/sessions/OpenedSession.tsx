@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { useTranslations } from 'use-intl';
 
 import { useOpenFolderManifest } from '@/entities/vault-session';
-import { useCitingCapabilities } from '@/features/vault-ontology';
+import { useFileConcepts } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
@@ -62,6 +62,8 @@ export interface OpenedSessionProps {
   held: boolean;
   scrolled: boolean;
   activity: WorktreeActivity | null;
+  /** The folder the uncommitted files are named from. */
+  worktreePath: string | null;
   trail: StepTrailState;
   pointing: FieldPointing;
   map: MapOfRepository;
@@ -72,7 +74,7 @@ export interface OpenedSessionProps {
 }
 
 /** An opened session under its row: its newest steps and files, each list opening to all 15 minutes, its commits, and what else is known. */
-export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activity, trail, pointing, map, sharedWith, commitsAsked }: OpenedSessionProps) {
+export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activity, worktreePath, trail, pointing, map, sharedWith, commitsAsked }: OpenedSessionProps) {
   const t = useTranslations('workStatus');
   const { agent, hue } = row;
   const width = form.list.width - TEXT_INSET_PX;
@@ -92,7 +94,7 @@ export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activit
   return (
     <div data-testid="monitor-opened" className="motion-swap-in pb-3 pl-9.5 pr-3 text-label leading-label">
       <Steps key={`steps:${trail.status}`} row={row} room={Math.floor((width - STEP_SIDES_PX) / form.advance.label)} shown={alone ? STEPS_SHOWN.alone : STEPS_SHOWN.among} nowMs={nowMs} held={held} scrolled={scrolled} trail={trail} />
-      <Files key={`files:${trail.status}:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} trail={trail} pointing={pointing} colour={colour} map={map} />
+      <Files key={`files:${trail.status}:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} worktreePath={worktreePath} trail={trail} pointing={pointing} colour={colour} map={map} />
       {agent.background.length > 0 ? (
         <Part title={t('side.jobs')}>
           {agent.background.map(({ step }, index) => (
@@ -164,7 +166,7 @@ function Steps({ row, room, shown, nowMs, held, scrolled, trail }: { row: ListRo
   );
 }
 
-function Files({ row, room, shown, nowMs, held, activity, trail, pointing, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; trail: StepTrailState; pointing: FieldPointing; colour: string; map: MapOfRepository }) {
+function Files({ row, room, shown, nowMs, held, activity, worktreePath, trail, pointing, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; worktreePath: string | null; trail: StepTrailState; pointing: FieldPointing; colour: string; map: MapOfRepository }) {
   const t = useTranslations('workStatus');
   const words = useAgeWords();
   const [all, setAll] = useState(false);
@@ -202,7 +204,7 @@ function Files({ row, room, shown, nowMs, held, activity, trail, pointing, colou
         all ? <p className="flex h-6 items-center pl-3.75 text-[color:var(--color-text-tertiary)]">{t('field.moreFiles', { count: rest })}</p>
           : <button type="button" data-testid="monitor-more-files" onClick={() => setAll(true)} className={cn(MORE_CLASS, 'ml-3.75')}>{t('resources.rest', { count: rest })}</button>
       ) : null}
-      {map === 'same' ? <ConceptsOf files={latest.uncommitted} /> : null}
+      {map === 'same' ? <ConceptsOf files={latest.uncommitted} worktreePath={worktreePath} /> : null}
     </section>
   );
 }
@@ -234,18 +236,21 @@ function FileButton({ file, isMarked, session, pointing, children }: { file: Ope
 }
 
 /** The concepts of the open map that cite the files not committed yet, each with how many. */
-function ConceptsOf({ files }: { files: readonly OpenedFile[] }) {
+function ConceptsOf({ files, worktreePath }: { files: readonly OpenedFile[]; worktreePath: string | null }) {
   const t = useTranslations('workStatus.row');
   const { docs } = useOpenFolderManifest();
   const key = files.map(file => file.path).join('\0');
   const paths = useMemo(() => (key ? key.split('\0') : []), [key]);
-  const citing = useCitingCapabilities(paths, null);
+  const answers = useFileConcepts(paths, worktreePath, null);
   const concepts = useMemo(() => {
     const titles = new Map(docs.map(doc => [doc.slug, doc.title || doc.slug]));
     const count = new Map<string, number>();
-    for (const slugs of citing?.values() ?? []) for (const slug of slugs) count.set(slug, (count.get(slug) ?? 0) + 1);
+    for (const answer of answers?.values() ?? []) {
+      if (answer.kind !== 'touches') continue;
+      for (const { note, reason } of answer.marks) if (reason.kind === 'path') count.set(note, (count.get(note) ?? 0) + 1);
+    }
     return [...count].map(([slug, cited]) => ({ slug, title: titles.get(slug) ?? slug, cited })).sort((a, b) => b.cited - a.cited);
-  }, [citing, docs]);
+  }, [answers, docs]);
   if (concepts.length === 0) return null;
   return (
     <ul data-testid="monitor-opened-concepts" className="mt-1.5">

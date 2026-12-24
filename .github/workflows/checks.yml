@@ -72,8 +72,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          # The planner reads commits and trees only. The machines keep the full clone: `prepare` builds
-          # the docs vault, whose rename-aware history pass would fetch old contents one by one.
+          # The planner reads commits and trees only.
           filter: blob:none
 
       # A pull request's run skips the canary job, so that job alone is exempt from "every job passed".
@@ -278,10 +277,19 @@ jobs:
       # HEAD itself, which would let any count pass, so the plan names the commit it compared with.
       DECISION_BASE_REF: ${{ needs.plan.outputs.base }}
     steps:
+      # Every commit and tree, so a question about history gets its whole answer, and no old file
+      # contents: Git fetches one that is asked for, where a clone with less history would answer less.
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+          filter: blob:none
+
+      # The ratchets and the checks of added lines read the files as they were there. One comparison
+      # fetches them together, before any test could ask for them one by one, and its failure is red.
+      - name: Fetch the files the change is compared with
+        if: env.DECISION_BASE_REF != ''
+        run: git diff --no-renames --shortstat "$DECISION_BASE_REF" HEAD
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6

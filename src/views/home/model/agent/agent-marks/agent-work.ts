@@ -1,6 +1,6 @@
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
 import { segmentsBelow, TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
-import type { FileConcept } from '@/shared/lib/open-vault/evidence-protocol';
+import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -41,7 +41,7 @@ export interface OutsideAgent {
 }
 
 export interface AgentWorkPorts {
-  conceptsOf(at: OpenVaultIdentity, look: number, paths: readonly string[], workingFolder: string): Promise<readonly (FileConcept | null)[]>;
+  conceptsOf(at: OpenVaultIdentity, look: number, paths: readonly string[], workingFolder: string): Promise<readonly FileAnswer[]>;
   /** The most files one question may name. */
   filesPerQuestion: number;
   isTracked(folder: string, path: string): Promise<boolean>;
@@ -80,7 +80,8 @@ interface Turn {
 }
 
 interface Answer {
-  concept: FileConcept | null;
+  /** Each concept whose note the file is, or that cites it by path; a likeness marks none. */
+  concepts: readonly string[];
   revision: string;
 }
 
@@ -287,7 +288,7 @@ export class AgentWork {
     const need = (path: string, again: boolean) => {
       const answer = folder.answers.get(path);
       // A file just written may be a concept the folder holds only from its next revision on.
-      if (!answer || (again && answer.concept === null && answer.revision !== revision)) paths.add(path);
+      if (!answer || (again && answer.concepts.length === 0 && answer.revision !== revision)) paths.add(path);
     };
     for (const turn of folder.turns.values()) {
       for (const call of turn.calls) for (const path of call.paths) need(path, call.editsPaths);
@@ -302,12 +303,15 @@ export class AgentWork {
     const paths = this.unasked(folder, at).slice(0, this.ports.filesPerQuestion);
     if (paths.length === 0) return;
     folder.asking = true;
-    const answered = (concepts: readonly (FileConcept | null)[] | null) => {
+    const answered = (answers: readonly FileAnswer[] | null) => {
       folder.asking = false;
       const now = folder.graph.at;
       // The folder was opened anew, or its screen left, while the question was out: ask that one.
       if (now?.openId === at.openId) {
-        paths.forEach((file, i) => folder.answers.set(file, { concept: concepts?.[i] ?? null, revision: revisionOf(at) }));
+        paths.forEach((file, i) => {
+          const answer = answers?.[i];
+          folder.answers.set(file, { concepts: answer?.kind === 'touches' ? answer.marks.filter(({ reason }) => reason.kind === 'document' || reason.kind === 'path').map(({ concept }) => concept) : [], revision: revisionOf(at) });
+        });
       }
       this.settle(path, folder);
     };
@@ -352,11 +356,9 @@ export class AgentWork {
     };
   }
 
-  private conceptOf(folder: Folder, path: string): FileConcept | null | undefined {
-    const answer = folder.answers.get(path);
-    if (!answer?.concept) return answer?.concept;
-    const id = folder.graph.ids.get(answer.concept.concept);
-    return id === undefined ? null : { ...answer.concept, concept: id };
+  /** The concepts a file touches as the screen holds them; `undefined` until it is known. */
+  private touchedBy(folder: Folder, path: string): string[] | undefined {
+    return folder.answers.get(path)?.concepts.flatMap((concept) => folder.graph.ids.get(concept) ?? []);
   }
 
   private idsOf(folder: Folder, slugs: readonly string[]): string[] {
@@ -364,8 +366,8 @@ export class AgentWork {
   }
 
   private callOf(folder: Folder, call: TurnCall): AgentCall {
-    const found = call.paths.map((path) => this.conceptOf(folder, path));
-    const places = found.includes(undefined) ? null : [...new Set([...this.idsOf(folder, call.slugs), ...found.flatMap((concept) => concept?.concept ?? [])])];
+    const found = call.paths.map((path) => this.touchedBy(folder, path));
+    const places = found.includes(undefined) ? null : [...new Set([...this.idsOf(folder, call.slugs), ...found.flatMap((touched) => touched ?? [])])];
     return { id: call.id, verb: call.verb, status: call.status, places, file: call.paths.length === 1 ? lastPart(call.paths[0]!) : null };
   }
 
@@ -375,22 +377,20 @@ export class AgentWork {
     for (const call of turn.calls) {
       const order = turn.finished.get(call.id);
       if (call.status !== 'done' || order === undefined) continue;
-      for (const concept of this.idsOf(folder, call.writes)) told.push({ concept, reach: 'itself', order, tracked: true });
+      for (const concept of this.idsOf(folder, call.writes)) told.push({ concept, order, tracked: true });
       if (call.editsPaths) for (const path of call.paths) {
-        const found = this.conceptOf(folder, path);
-        if (found) told.push({ concept: found.concept, reach: found.fit === 'exact' ? 'itself' : 'inside', order, tracked: correction.tracked.has(path) });
+        for (const concept of this.touchedBy(folder, path) ?? []) told.push({ concept, order, tracked: correction.tracked.has(path) });
       }
     }
-    const said = told.map(({ concept, reach, order }): AgentChange => ({ concept, reach, order }));
+    const said = told.map(({ concept, order }): AgentChange => ({ concept, order }));
     if (correction.groups === null) return said;
-    const stood = correction.standing.map((path) => this.conceptOf(folder, path));
+    const stood = correction.standing.map((path) => this.touchedBy(folder, path));
     // Until every file has its answer the list cannot say what it lacks.
     if (stood.includes(undefined)) return said;
-    const standing = new Map<string, AgentChange['reach']>();
-    for (const found of stood) if (found && standing.get(found.concept) !== 'itself') standing.set(found.concept, found.fit === 'exact' ? 'itself' : 'inside');
+    const standing = new Set(stood.flatMap((touched) => touched ?? []));
     const kept = said.filter((change, i) => !told[i]!.tracked || !correction.complete || standing.has(change.concept));
     const known = new Set(kept.map((change) => change.concept));
-    const missed = [...standing].filter(([concept]) => !known.has(concept));
-    return [...kept, ...missed.map(([concept, reach]): AgentChange => ({ concept, reach, order: correction.order }))];
+    const missed = [...standing].filter((concept) => !known.has(concept));
+    return [...kept, ...missed.map((concept): AgentChange => ({ concept, order: correction.order }))];
   }
 }
