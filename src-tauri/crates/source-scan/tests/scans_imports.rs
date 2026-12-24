@@ -167,6 +167,34 @@ fn a_scan_that_stops_at_its_file_limit_counts_the_files_it_did_not_read() {
 }
 
 #[test]
+fn a_language_the_scan_does_not_read_is_counted_and_never_passes_as_supported() {
+    let scratch = Scratch::new("unread-languages");
+    let root = scratch.path();
+    write(root, "src/a.py", "import b\n");
+    write(root, "src/join.pyx", "import a\n");
+    write(root, "src/sort.PYX", "import a\n");
+    write(root, "src/style.css", "a {}\n");
+    write(root, "src/deploy.sh", "true\n");
+    let supported = |root| {
+        let coverage = scan(root, &ImportScanOptions::default()).coverage;
+        let named = coverage.limitations.join(" ").contains("Cython 2");
+        (coverage.all_detected_languages_supported, named)
+    };
+    assert_eq!(supported(root), (false, true));
+
+    let go = Scratch::new("unread-go");
+    write(go.path(), "src/a.ts", "");
+    write(go.path(), "src/tool/main.go", "package main\n");
+    assert_eq!(
+        supported(go.path()),
+        (false, false),
+        "no module at the root"
+    );
+    write(go.path(), "go.mod", "module example.com/app\n");
+    assert_eq!(supported(go.path()), (true, false));
+}
+
+#[test]
 fn a_repository_of_every_language_gives_edges_modules_and_go_package_evidence() {
     let scratch = Scratch::new("languages");
     let root = scratch.path();

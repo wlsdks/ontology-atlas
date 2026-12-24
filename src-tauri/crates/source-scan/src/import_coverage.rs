@@ -1,6 +1,8 @@
 //! What an import scan can and cannot see, said in every answer so an empty result is read as
 //! "nothing observed in the supported languages" and not as "no dependencies".
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::source_walk::LeftUnread;
@@ -50,6 +52,18 @@ fn past_limit_sentence(count: usize) -> String {
     )
 }
 
+/// An import written in a language the scan has no reader for is in no edge, whichever file it names.
+fn other_languages_sentence(by_language: &BTreeMap<&'static str, usize>) -> String {
+    let named: Vec<String> = by_language
+        .iter()
+        .map(|(language, count)| format!("{language} {count}"))
+        .collect();
+    format!(
+        "Source files in languages whose imports are not read here, by file count: {}. What they import is not among the edges, so an importer count may be short.",
+        named.join(", ")
+    )
+}
+
 impl ImportCoverage {
     /// `left_unread` is what the scan came across and did not read; it says nothing of a kind it
     /// left none of.
@@ -74,6 +88,10 @@ impl ImportCoverage {
         if left_unread.past_limit > 0 {
             limitations.push(past_limit_sentence(left_unread.past_limit));
         }
+        if !left_unread.by_language.is_empty() {
+            limitations.push(other_languages_sentence(&left_unread.by_language));
+        }
+        let has_c = autotools_c || left_unread.by_language.contains_key("C");
         limitations.push(
             "Observed edges are bounded static source evidence, not runtime execution or semantic depends_on approval.".to_string(),
         );
@@ -81,8 +99,8 @@ impl ImportCoverage {
             contract: "importScanCoverage:v1",
             supported_languages: ["go", "javascript", "python", "rust", "typescript"],
             supported_extensions: SUPPORTED_EXTENSIONS,
-            detected_unsupported_languages: if autotools_c { vec!["c"] } else { Vec::new() },
-            all_detected_languages_supported: !autotools_c,
+            detected_unsupported_languages: if has_c { vec!["c"] } else { Vec::new() },
+            all_detected_languages_supported: !has_c && left_unread.by_language.is_empty(),
             zero_edges_meaning: "no_supported_static_import_edges_observed",
             limitations,
             left_unread,

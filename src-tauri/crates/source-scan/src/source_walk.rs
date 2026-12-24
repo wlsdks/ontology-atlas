@@ -5,12 +5,12 @@
 //! so a monorepo cannot make a scan unbounded and a cap always keeps the same files. A scan counts
 //! the ones past its cap: a cut answer never reads as a whole one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use confined_files::{EntryKind, SourceFiles};
 
-use crate::source_language::{extension_of, extension_of_file};
+use crate::source_language::{extension_of, extension_of_file, language_not_read};
 
 /// Folders that hold what a build made, a tool cached, an editor kept or a virtual environment
 /// installed, never what a person wrote. One list for every scan of a repository: the import
@@ -43,6 +43,8 @@ pub const RUST_EXTENSION: &str = ".rs";
 /// Java and Kotlin yield file edges only.
 pub const JVM_EXTENSIONS: [&str; 2] = [".java", ".kt"];
 pub const GO_EXTENSION: &str = ".go";
+/// How [`LeftUnread::by_language`] names Go, which only a module at the root lets a scan read.
+pub const GO_LANGUAGE: &str = "Go";
 
 /// Whether a file with this extension is a module of a module graph: the scripts, Python and Rust.
 pub fn is_module_extension(extension: &str) -> bool {
@@ -270,6 +272,8 @@ pub struct LeftUnread {
     pub credential_named: usize,
     /// Past the most files the scan may read.
     pub past_limit: usize,
+    /// Of a language the scan has no reader for here, by its name.
+    pub by_language: BTreeMap<&'static str, usize>,
 }
 
 /// The files below `directory` the import scan reads, as [`list_source_files`] orders them, at most
@@ -293,15 +297,20 @@ pub fn list_scanned_files(
             if entry.kind != EntryKind::File {
                 return Flow::Continue;
             }
-            match extension_of(entry.name) {
-                Some(extension) if is_scanned_extension(extension) => {
-                    if found.len() < max_files {
-                        found.push(entry.path.to_path_buf());
-                    } else {
-                        left.past_limit += 1;
-                    }
+            let Some(extension) = extension_of(entry.name) else {
+                return Flow::Continue;
+            };
+            if !is_scanned_extension(extension) {
+                let language = (extension == GO_EXTENSION)
+                    .then_some(GO_LANGUAGE)
+                    .or_else(|| language_not_read(extension));
+                if let Some(language) = language {
+                    *left.by_language.entry(language).or_default() += 1;
                 }
-                _ => {}
+            } else if found.len() < max_files {
+                found.push(entry.path.to_path_buf());
+            } else {
+                left.past_limit += 1;
             }
             Flow::Continue
         },

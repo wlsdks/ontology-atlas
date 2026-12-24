@@ -27,7 +27,9 @@ use crate::python_resolution::{PythonResolver, discover_root_packages};
 use crate::rust_resolution::{RustResolver, read_root_package_name};
 use crate::script_resolution::ScriptResolver;
 use crate::source_language::extension_of_file;
-use crate::source_walk::{IgnoredNames, LeftUnread, RUST_EXTENSION, list_scanned_files};
+use crate::source_walk::{
+    GO_LANGUAGE, IgnoredNames, LeftUnread, RUST_EXTENSION, list_scanned_files,
+};
 use crate::tsconfig_aliases::read_tsconfig_aliases;
 use crate::workspace_packages::{
     WorkspaceDiscovery, WorkspacePackage, discover_workspace_packages,
@@ -141,6 +143,7 @@ pub fn scan_imports(
             .then_some(source_folders.as_slice()),
     );
     if let Some(go) = &go {
+        left.by_language.remove(GO_LANGUAGE);
         left.credential_named += go.left.credential_named;
         left.past_limit += go.left.past_limit;
     }
