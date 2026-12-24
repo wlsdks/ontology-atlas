@@ -68,6 +68,8 @@ function planned({ event, used = true, main = [], own = [], rust = true }: Case)
     // The layout program is asked for before the Rust cache and restored after it, by the same keys.
     if (each.id === "layout-lookup") names["steps.layout-lookup.outputs.cache-hit"] = String(main.includes("layout-program"));
     if (each.id === "own-layout-lookup") names["steps.own-layout-lookup.outputs.cache-hit"] = String(own.includes("layout-program"));
+    if (each.id === "rust-cache" || each.id === "build") names[`steps.${each.id}.outcome`] = "success";
+    if (each.id === "compiled-crates") names["steps.compiled-crates.outputs.cache-matched-key"] = "compiled-crates-";
     if (each.id === "rust-cache-lookup") names["steps.rust-cache-lookup.outputs.cache-hit"] = String(rust);
     if (each.name === BUILD) {
       built = PROGRAMS.map(({ id }) => id).filter((id) => evaluated(String(each.env?.[ASKED[id]]), names));
@@ -112,7 +114,7 @@ describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, handed, record
   it("is saved for everyone by main's own run alone, which never asks for what a pull request kept", () => {
     for (const used of [true, false]) {
       const { ran, built } = planned({ event: "repository_dispatch", used, main: other });
-      expect(built).toEqual([id]);
+      expect(built, "main keeps our compiled crates, so it builds all that use them").toEqual(PROGRAMS.map((each) => each.id));
       expect(ran).toContain(save);
       expect(ran.filter((name) => /pull request/.test(name))).toEqual([]);
       expect(planned({ event: "repository_dispatch", used, main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(BUILD);
@@ -148,6 +150,31 @@ it("builds every program again for main's Rust cache, which holds the libraries 
   expect(planned({ event: "repository_dispatch", main: all, rust: false }).built).toEqual(all);
   expect(planned({ event: "repository_dispatch", main: ["mcp-program"], rust: false }).built).toEqual(all);
   expect(planned({ event: "repository_dispatch", used: false, main: all }).ran.filter((name) => HAND.includes(name))).toEqual([]);
+});
+
+describe("our crates as main compiled them", () => {
+  const [RESTORE, DATE, SAVE] = ["Restore our crates as main compiled them", "Date the files that main compiled as old", "Save our compiled crates"];
+
+  it("are kept by main alone, which compiles them from their sources, and started from by a pull request that builds", () => {
+    const pull = planned({ event: "pull_request" }).ran;
+    expect(pull.slice(pull.indexOf(RUST_CACHE), pull.indexOf(RUST_CACHE) + 3), "the Rust cache replaces the folder, and an undated file compiles its crate").toEqual([RUST_CACHE, RESTORE, DATE]);
+    expect(pull.indexOf(BUILD)).toBeGreaterThan(pull.indexOf(DATE));
+    expect(pull).not.toContain(SAVE);
+    const main = planned({ event: "repository_dispatch" }).ran;
+    expect(main).toContain(SAVE);
+    expect(main).not.toContain(RESTORE);
+    const full = planned({ event: "workflow_dispatch" }).ran;
+    expect(full.filter((name) => [RESTORE, DATE, SAVE].includes(name)), "a release's own run compiles everything").toEqual([]);
+    expect(planned({ event: "pull_request", main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(RESTORE);
+  });
+
+  it("carry the commit they were compiled from, and only the plan job restores them", () => {
+    expect(paths(step("plan", RESTORE))).toEqual(["${{ steps.inputs.outputs.crates }}", "src-tauri/target/local/compiled-from"]);
+    expect(step("plan", SAVE)?.with).toEqual({ path: step("plan", RESTORE)?.with?.path, key: step("plan", RESTORE)?.with?.key });
+    expect(step("plan", BUILD)?.run).toContain('if [ "$SAVE" = "true" ]; then git rev-parse HEAD > src-tauri/target/local/compiled-from; fi');
+    const named = [...workflows].flatMap(([workflow, { jobs }]) => Object.values(jobs).flatMap(({ steps = [] }) => steps.filter((each) => String(each.with?.key).startsWith("compiled-crates-")).map((each) => `${workflow}: ${each.name}`)));
+    expect(named).toEqual([`checks.yml: ${RESTORE}`, `checks.yml: ${SAVE}`]);
+  });
 });
 
 describe("every workflow that takes a cached program", () => {
