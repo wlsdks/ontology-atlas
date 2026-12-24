@@ -2,9 +2,9 @@
 //! rows (`vault_document::recorded_unknowns`) and the rail's counts of them
 //! (`vault_document::recorded_unknown_counts`), each walked on the folder's read pool.
 
-use crate::open_vault::pool::{Pool, run_on};
+use super::pool::{Pool, run_on};
 
-use super::scope::canonical_root;
+use crate::vault::scope::canonical_root;
 
 /// Every unknown of the granted folder at `root_path`. A document that cannot be read is
 /// counted in the answer; only a folder that is not granted or cannot be opened fails the call.

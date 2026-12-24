@@ -1,6 +1,6 @@
 //! The TypeScript copy of the editor's save messages, generated from the Rust types and committed;
 //! this test fails while the two differ. Regenerate with
-//! `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.
+//! `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`.
 
 use std::path::Path;
 
@@ -29,7 +29,7 @@ fn generated_bindings() -> String {
     let config = Config::new();
     [
         format!(
-            "// Generated from `src-tauri/src/vault/{{save_over,edit/protocol}}.rs` by ts-rs; do not\n// edit. Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.\n"
+            "// Generated from `src-tauri/src/{{vault/save_over,open_vault/edit/protocol}}.rs` by ts-rs; do not\n// edit. Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`.\n"
         ),
         declaration::<SaveOver>(&config),
         declaration::<EditOf>(&config),
@@ -69,7 +69,7 @@ fn the_committed_typescript_bindings_match_the_rust_types() {
         .replace("\r\n", "\n");
     assert!(
         committed == generated,
-        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`"
+        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`"
     );
 }
 

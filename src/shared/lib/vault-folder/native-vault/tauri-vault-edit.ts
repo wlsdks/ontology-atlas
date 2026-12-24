@@ -13,7 +13,7 @@ import type {
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /**
- * The editor's saves, made in Rust by `vault-edit`'s editor entries (`src-tauri/src/vault/edit.rs`):
+ * The editor's saves, made in Rust by `vault-edit`'s editor entries (`src-tauri/src/open_vault/edit.rs`):
  * the page names what changes, Rust reads the note, checks the version the person saw and its
  * identity, and writes. Each answer names every note it wrote, so the page can mark its own saves.
  */

@@ -32,11 +32,13 @@ use self::protocol::{
     EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, MovedListEntry,
     NewFileReply, NewNodeRequest, ReferrerOutcome, RelationRequest, alongside,
 };
-use super::save_over::{EditOf, SaveOver};
-use super::scope::{canonical_root, normalize_relative_path};
-use super::write::{is_the_version_read, reading, remove_vault_entry, write_vault_text_file};
+use super::session::HeldFolders;
 use crate::blocking::run_blocking;
-use crate::open_vault::session::HeldFolders;
+use crate::vault::save_over::{EditOf, SaveOver};
+use crate::vault::scope::{canonical_root, normalize_relative_path};
+use crate::vault::write::{
+    is_the_version_read, reading, remove_vault_entry, write_vault_text_file,
+};
 
 /// A note as the save read it.
 struct ReadNote {
@@ -67,7 +69,7 @@ fn read_note(vault: &VaultRoot, slug: &str) -> Result<Option<ReadNote>, String> 
     let text = String::from_utf8(snapshot.bytes)
         .map_err(|_| String::from("stream did not contain valid UTF-8"))?;
     #[cfg(test)]
-    super::another_writer::may_change(&vault.path().to_string_lossy());
+    crate::vault::another_writer::may_change(&vault.path().to_string_lossy());
     Ok(Some(ReadNote { text, modified_ms }))
 }
 
@@ -155,7 +157,7 @@ fn load_referrers(vault: &VaultRoot, moved: &str) -> Result<Referrers, String> {
             .is_some_and(|snapshot| String::from_utf8_lossy(&snapshot.bytes).contains(name))
     };
     #[cfg(test)]
-    super::another_writer::may_change(&vault.path().to_string_lossy());
+    crate::vault::another_writer::may_change(&vault.path().to_string_lossy());
     Ok(Referrers {
         documents: loaded.documents().to_vec(),
         unread_naming: unread.into_iter().filter(names_moved).collect(),

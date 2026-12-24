@@ -11,7 +11,7 @@ use std::fs;
 use std::path::Path;
 
 /// Whole milliseconds since 1970 as the reading a conflict names and a page gets.
-pub(super) fn reading(milliseconds: i64) -> ::confined_files::ModifiedTime {
+pub(crate) fn reading(milliseconds: i64) -> ::confined_files::ModifiedTime {
     ::confined_files::ModifiedTime::from_nanoseconds(i128::from(milliseconds) * 1_000_000)
 }
 
@@ -61,7 +61,7 @@ fn checked(
 
 /// Whether the file now there is the version read: its modification time in whole milliseconds,
 /// as the read returned it. A file gone since is a change too.
-pub(super) fn is_the_version_read(expected: f64, current: Option<i64>) -> bool {
+pub(crate) fn is_the_version_read(expected: f64, current: Option<i64>) -> bool {
     let read = ::confined_files::ModifiedTime::from_milliseconds(expected.floor());
     current == Some(read.whole_milliseconds())
 }

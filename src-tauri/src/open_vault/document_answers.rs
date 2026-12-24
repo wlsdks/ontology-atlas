@@ -2,9 +2,9 @@
 //! person's dated answer (`vault_document::document_answers`), read on the folder's read pool
 //! before and after an agent records an answer.
 
-use crate::open_vault::pool::{Pool, run_on};
+use super::pool::{Pool, run_on};
 
-use super::scope::canonical_root;
+use crate::vault::scope::canonical_root;
 
 /// The questions and dated answers of the document `slug` in the granted folder at `root_path`.
 /// `null` for a slug `recorded_unknowns` would not read; only a folder that is not granted or

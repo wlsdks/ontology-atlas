@@ -244,7 +244,7 @@ confined-files = { path = "crates/confined-files" }
 # `\\?\` verbatim path Git cannot use (`src/workarounds/fix_worktree/`); already linked through
 # `confined-files`, so no new crate.
 dunce = "1.0"
-# The Unknowns screen's reader (`vault/recorded_unknowns.rs`); already linked through
+# The Unknowns screen's reader (`open_vault/recorded_unknowns.rs`); already linked through
 # `project-source`, so no new crate.
 vault-document = { path = "crates/vault-document" }
 # The organization folder's rules behind its commands (`src/organization/`).
@@ -286,7 +286,7 @@ open-folder = { path = "crates/open-folder" }
 # The questions the screens ask of the folder held (`src/open_vault/`): a workspace crate over crates
 # linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
-# The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
+# The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
 # The records of a vault as the page is told them (`src/vault/operations/`).
@@ -300,7 +300,7 @@ agent-file-scan = { path = "crates/agent-file-scan" }
 # spaces, order and dates the MCP server also answers with, and the copies of regex and the
 # normalizer those crates link (`answer-format` is linked above). No new crate.
 wiki-pages = { path = "crates/wiki-pages" }
-# The editor's saves (`src/vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
+# The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
 # server writes with. A workspace crate whose dependencies are all linked above; no new crate.
 vault-edit = { path = "crates/vault-edit" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
