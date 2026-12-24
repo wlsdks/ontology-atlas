@@ -197,7 +197,7 @@ export function WorkspacePane({
             total: connectors.connectors.length,
             count: connectors.connectors.filter(connectors.allowedHere).length,
           })
-        : t('kept.connectorsCount', { count: connectors.connectors.length });
+        : t('kept.connectorsCount', { count: connectors.unread.count });
   const schedulesCaption = !loadedHandle
     ? t('kept.noFolder')
     : kept.rounds === 'failed'

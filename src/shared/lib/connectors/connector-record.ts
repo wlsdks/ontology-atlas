@@ -1,9 +1,9 @@
 /**
  * `.ontology-atlas/connectors.json`: the external MCP servers attached to in-app agent sessions.
- * It is plain text in the person's folder, so it never holds a secret: a credential-shaped variable
+ * It is plain text in the person's folder, so it should hold no secret: a credential's variable
  * carries only a keychain `secretRef`. Rust reads and changes the file
- * (`src-tauri/crates/vault-records/src/connectors.rs`): it refuses to write a literal, and flags a
- * hand-written one without telling it, so saving that server drops it.
+ * (`src-tauri/crates/vault-records/src/connectors.rs`) and says what is a secret; it refuses to write
+ * a new literal and marks one written by hand.
  */
 
 import { readConnectorAddress } from './connector-address';
@@ -18,12 +18,11 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 
 /**
  * `secretRef` is the person's per-variable choice of keychain over file; its presence is that
- * choice. The name still sets a floor: a credential-shaped name may never carry a literal in the
- * file (Rust refuses it: `connectors-plain-secret`).
+ * choice. Rust sets a floor: it writes no new secret into the file (`connectors-plain-secret`).
  */
 export interface ConnectorValueEntry {
   name: string;
-  /** A literal. Refused at write time for a credential-shaped name. */
+  /** A literal. */
   value?: string;
   /** The keychain account holding the value. Present exactly when the keychain holds this one. */
   secretRef?: string;
@@ -32,6 +31,13 @@ export interface ConnectorValueEntry {
    * flag exists so the screen can say what happened.
    */
   secretLiteral?: boolean;
+  /**
+   * The file holds a secret in plain text and its server still starts. `value` is then for the agent
+   * alone: no screen shows it. Without one, a keychain place wins over what the file holds.
+   */
+  exposed?: boolean;
+  /** Rust writes no new value in plain text under this name. */
+  secretName?: boolean;
 }
 
 export interface ConnectorRecord {
@@ -54,21 +60,16 @@ export interface ConnectorRecord {
   enabled: boolean;
   /** Where it came from: a `DiscoverySource` id, `catalogue:…`, or `INSTALL_LINK_ORIGIN`. Informational only. */
   origin?: string;
+  /** Which row of the file this was, for a change made on it; none for a server not in the file yet. */
+  rowVersion?: string;
+  /** The digest Rust makes of what runs, which is what an approval keeps. */
+  line?: string;
+  /** What runs shows a secret in its arguments or its address. */
+  lineHoldsSecret?: boolean;
 }
 
 /** The `origin` of a connector whose form a link from outside Atlas filled in. */
 export const INSTALL_LINK_ORIGIN = 'install-link';
-
-/**
- * What a form asks of a name being typed. Rust asks the same of the file (`names_a_credential`), and
- * one fixture holds both. Deliberately broad: over-refusing costs one keychain step, under-refusing puts a live token in a
- * file that syncs and gets pasted into issues.
- */
-const SECRET_KEY_PATTERN = /(token|secret|password|passwd|credential|api[-_]?key|authorization|bearer|\bkey\b|_key|key_|key$)/i;
-
-export function looksLikeSecretKey(name: string): boolean {
-  return SECRET_KEY_PATTERN.test(name.trim());
-}
 
 /** Keyed by the record's id, not its name, so a rename does not orphan the token. */
 export function connectorSecretRef(connectorId: string, variableName: string): string {
@@ -139,7 +140,7 @@ export function connectorProblems(
       else if (address.hasUserInfo) problems.push('url-user-info');
     }
   }
-  if ([...record.env, ...record.headers].some(entryHoldsSecretLiteral)) {
+  if ([...record.env, ...record.headers].some((entry) => entry.secretLiteral)) {
     problems.push('secret-literal');
   }
   if (
@@ -171,8 +172,9 @@ export function runsHiddenCharacter(record: ConnectorRecord): boolean {
 }
 
 /**
- * What this Mac's allowance covers: everything but the switch and `origin`. Non-secret values
- * count, because `NODE_OPTIONS` or a base address changes what runs and where a token goes.
+ * What this Mac's allowance covers: everything but the switch and `origin`. Values count, because
+ * `NODE_OPTIONS` or a base address changes what runs and where a token goes. An approval keeps only
+ * its digest, which Rust tells as `line`; this text may hold a secret and is stored nowhere.
  */
 export function connectorFingerprint(connector: ConnectorRecord): string {
   const entries = (list: readonly ConnectorValueEntry[]) =>
@@ -191,9 +193,4 @@ export function connectorFingerprint(connector: ConnectorRecord): string {
     env: entries(connector.env),
     headers: entries(connector.headers),
   });
-}
-
-function entryHoldsSecretLiteral(entry: ConnectorValueEntry): boolean {
-  if (entry.secretLiteral) return true;
-  return typeof entry.value === 'string' && looksLikeSecretKey(entry.name);
 }

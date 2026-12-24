@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useMemo, useLayoutEffect, useState } from 'react';
 
+import type { UnreadRows } from '@/shared/contract/vault';
 import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import {
   type ConnectorReadResult,
   type ConnectorStore,
   type ConnectorWriteResult,
+  NONE_UNREAD,
   createVaultFileConnectorStore,
 } from '@/shared/lib/connectors/connector-store';
-import { forgetApproval, readMachineApprovals, recordApproval, useMachineApprovals } from '@/shared/lib/connectors/machine-approvals';
+import {
+  forgetApproval,
+  forgetLineTexts,
+  readMachineApprovals,
+  recordApproval,
+  useMachineApprovals,
+  type MachineApprovals,
+} from '@/shared/lib/connectors/machine-approvals';
 import { createConnectorSetup, type ConnectorSetup } from '@/shared/lib/connectors/connector-setup';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
@@ -23,6 +32,8 @@ export interface VaultConnectorsState {
   connectors: ConnectorRecord[];
   /** `<connector>.<variable>` for each plaintext credential the file still holds. */
   secretLiteralKeys: string[];
+  /** The rows of the file that no session can use, which `connectors` leaves out. */
+  unread: UnreadRows;
   /** Null on the web, where nothing attaches, so nothing is asked. */
   vaultRoot: string | null;
   allowedHere: (connector: ConnectorRecord) => boolean;
@@ -33,11 +44,8 @@ export interface VaultConnectorsState {
   allowHere: (connector: ConnectorRecord) => boolean;
   reload: () => Promise<void>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
-  upsert: (
-    connector: ConnectorRecord,
-    options?: { allowHere?: boolean },
-  ) => Promise<ConnectorWriteResult | null>;
-  remove: (id: string) => Promise<ConnectorWriteResult | null>;
+  upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
+  remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
 }
 
 /** Stable, so a consumer memoising on `connectors` does not rebuild its session descriptor. */
@@ -51,6 +59,7 @@ interface Loaded {
   unreadableCode: string | null;
   connectors: ConnectorRecord[];
   secretLiteralKeys: string[];
+  unread: UnreadRows;
 }
 
 /** What a read, or a write that read first, says of the file. */
@@ -76,7 +85,19 @@ function toLoaded(store: ConnectorStore, result: ConnectorReadResult): Loaded {
     ...standingOf(result),
     connectors: [...result.connectors],
     secretLiteralKeys: [...result.secretLiteralKeys],
+    unread: result.status === 'ok' ? result.unread : NONE_UNREAD,
   };
+}
+
+/** By the digest Rust tells; by the text of the line only until `forgetLineTexts` has been over the entry. */
+function approvesLine(approvals: MachineApprovals, vaultRoot: string | null, connector: ConnectorRecord): boolean {
+  if (connector.line === undefined) return false;
+  return [connector.line, connectorFingerprint(connector)]
+    .some((line) => approvals.approves('connector', vaultRoot, connector.id, line));
+}
+
+function allowLine(vaultRoot: string | null, { id, line }: ConnectorRecord): boolean {
+  return line !== undefined && recordApproval('connector', vaultRoot, id, line);
 }
 
 function createSetupLifetime(identity: object) {
@@ -106,10 +127,11 @@ export function useVaultConnectors(
   const setup = useMemo(() => store && vaultRoot ? createConnectorSetup(store, {
     leaseIdentity: handle!,
     current: session.isCurrent,
-    approved: (record) => readMachineApprovals().approves('connector', vaultRoot, record.id, connectorFingerprint(record)),
-    approve: (record) => recordApproval('connector', vaultRoot, record.id, connectorFingerprint(record)),
+    approved: (record) => approvesLine(readMachineApprovals(), vaultRoot, record),
+    approve: (record) => allowLine(vaultRoot, record),
   }) : null, [store, vaultRoot, session, handle]);
 
+  useEffect(() => { void forgetLineTexts(); }, []);
 
   useEffect(() => {
     if (!store) return;
@@ -128,9 +150,13 @@ export function useVaultConnectors(
   }, [store]);
 
   const run = useCallback(
-    async (job: (store: ConnectorStore) => Promise<ConnectorWriteResult>) => {
+    async (
+      job: (store: ConnectorStore) => Promise<ConnectorWriteResult>,
+      onSaved?: (connectors: readonly ConnectorRecord[]) => void,
+    ) => {
       if (!store) return null;
       const result = await job(store);
+      if (result.status === 'saved') onSaved?.(result.connectors);
       // A refused write changes only the status, so the reason sits beside a list that is still
       // true.
       setLoaded((previous) => ({
@@ -141,6 +167,10 @@ export function useVaultConnectors(
           result.status === 'saved' ? result.secretLiteralKeys
           : previous?.store === store ? previous.secretLiteralKeys
           : [],
+        unread:
+          result.status === 'saved' ? result.unread
+          : previous?.store === store ? previous.unread
+          : NONE_UNREAD,
       }));
       return result;
     },
@@ -154,8 +184,7 @@ export function useVaultConnectors(
 
   const approvals = useMachineApprovals();
   const allowedHere = useCallback(
-    (connector: ConnectorRecord) =>
-      approvals.approves('connector', vaultRoot, connector.id, connectorFingerprint(connector)),
+    (connector: ConnectorRecord) => approvesLine(approvals, vaultRoot, connector),
     [approvals, vaultRoot],
   );
   const isOnHere = useCallback(
@@ -174,8 +203,7 @@ export function useVaultConnectors(
   }, [approvals, vaultRoot, waitingHere]);
 
   // A press consents to the record as the screen shows it.
-  const allowHere = (connector: ConnectorRecord) =>
-    recordApproval('connector', vaultRoot, connector.id, connectorFingerprint(connector));
+  const allowHere = (connector: ConnectorRecord) => allowLine(vaultRoot, connector);
 
   return {
     setup,
@@ -183,6 +211,7 @@ export function useVaultConnectors(
     unreadableCode: current?.unreadableCode ?? null,
     connectors,
     secretLiteralKeys: current?.secretLiteralKeys ?? NO_KEYS,
+    unread: current?.unread ?? NONE_UNREAD,
     vaultRoot,
     allowedHere,
     isOnHere,
@@ -195,15 +224,17 @@ export function useVaultConnectors(
       if (enabled) allowHere(connector);
       return run((s) => s.setEnabled(connector.id, enabled));
     },
-    upsert: (connector, options) => {
-      const before = connectors.find(({ id }) => id === connector.id);
-      if (options?.allowHere || (before !== undefined && allowedHere(before))) allowHere(connector);
-      return run((s) => s.upsert(connector));
+    upsert: (connector) => {
+      const before = connectors.find(({ rowVersion }) => rowVersion !== undefined && rowVersion === connector.rowVersion);
+      const isAllowed = before !== undefined && allowedHere(before);
+      return run((s) => s.upsert(connector), (after) => {
+        // Rust saved it over the very row that was allowed, so what it is now is this person's own.
+        const its = after.filter(({ id }) => id === connector.id);
+        if (isAllowed && its.length === 1) allowHere(its[0]!);
+      });
     },
-    remove: async (id) => {
-      const result = await run((s) => s.remove(id));
-      if (result?.status === 'saved') forgetApproval('connector', vaultRoot, id);
-      return result;
-    },
+    remove: (connector) => run((s) => s.remove(connector), (after) => {
+      if (!after.some(({ id }) => id === connector.id)) forgetApproval('connector', vaultRoot, connector.id);
+    }),
   };
 }

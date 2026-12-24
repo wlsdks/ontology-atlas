@@ -4,7 +4,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
-import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
 
@@ -189,12 +189,53 @@ describe('useVaultConnectors', () => {
       .toEqual([expect.objectContaining({ command: '/bin/second' })]);
   });
 
+  it('keeps no value of an allowed line on this computer, and rewrites an allowance that held one', async () => {
+    const KEY = 'ontology-atlas:machine-approvals';
+    const folder = '/Users/probe/exposed';
+    const typed = record({ name: ' é "q" ', args: ['a\u0001\b\u2028/b\n'], env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }], enabled: true });
+    const seed = (rows: ConnectorRecord[]) => JSON.stringify({ version: 1, connectors: rows });
+    window.localStorage.setItem(KEY, JSON.stringify({ v: 1, allowed: [
+      ['connector', folder, 'c1', connectorFingerprint(typed)],
+      ['round', folder, 'r1', '{"kept":"as it is"}'],
+    ] }));
+    const vault = fakeConnectorsVault(seed([typed]), folder);
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.connectors).toHaveLength(1));
+    await waitFor(() => expect(window.localStorage.getItem(KEY)).not.toContain('typed-in-the-file'));
+    expect(window.localStorage.getItem(KEY)).toContain('as it is');
+
+    // What worked goes on working, and the agent still gets the value.
+    const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
+    expect(servers()).toEqual([expect.objectContaining({ env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }] })]);
+
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    expect(window.localStorage.getItem(KEY)).not.toContain('typed-in-the-file');
+    vault.files.set('.ontology-atlas/connectors.json', seed([{ ...typed, env: [{ name: 'DB_PASS', value: 'another' }] }]));
+    await act(async () => { await result.current.reload(); });
+    expect(servers()).toEqual([]);
+  });
+
+  it('keeps what was allowed when a save is refused, and says why', async () => {
+    const seed = (command: string) => JSON.stringify({ version: 1, connectors: [record({ command, enabled: true })] });
+    const vault = fakeConnectorsVault(seed('/bin/a'), '/Users/probe/refused');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.connectors).toHaveLength(1));
+    const shown = result.current.connectors[0]!;
+    act(() => { result.current.allowHere(shown); });
+    vault.files.set('.ontology-atlas/connectors.json', seed('/bin/theirs'));
+    let write: Awaited<ReturnType<VaultConnectorsState['upsert']>> = null;
+    await act(async () => { write = await result.current.upsert({ ...shown, name: 'mine' }); });
+    expect(write).toMatchObject({ status: 'changed' });
+    expect(result.current.allowedHere(shown)).toBe(true);
+    expect(result.current.allowedHere(result.current.connectors[0]!)).toBe(false);
+  });
+
   it('removes a connector from the folder', async () => {
     const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [record()] }));
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.connectors).toHaveLength(1));
     await act(async () => {
-      await result.current.remove('c1');
+      await result.current.remove(result.current.connectors[0]!);
     });
     expect(result.current.connectors).toHaveLength(0);
   });

@@ -25,6 +25,8 @@ export interface DiscoveredConnector {
   url: string | null;
   envKeys: string[];
   headerKeys: string[];
+  /** Those of both whose value goes to the keychain. */
+  secretKeys: string[];
 }
 
 /** Rust `DiscoverySource` — one config file and how reading it went. */

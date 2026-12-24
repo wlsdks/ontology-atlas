@@ -141,8 +141,9 @@ fn a_token_typed_into_the_connectors_file_never_reaches_the_page() {
     let told = told_of("connectors.json", &whole, CONNECTORS);
     let held = json!({
         "name": "NOTION_TOKEN", "secretRef": null, "value": null, "hasPlainSecret": true,
+        "isExposed": false, "isSecretName": true,
     });
-    assert_eq!(told["connectors"][0]["env"][0], held);
+    assert_eq!(told["rows"][0]["server"]["env"][0], held);
     let cut = whole.trim_end_matches('}');
     let damaged = told_of("connectors.json", cut, CONNECTORS);
     assert_eq!(damaged, json!({ "kind": "damaged" }));

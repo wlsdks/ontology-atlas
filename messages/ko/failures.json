@@ -16,6 +16,7 @@
   "connectors-damaged": "이 폴더의 MCP 서버 목록 파일을 읽지 못해 아무것도 저장하지 않았어요. .ontology-atlas/connectors.json을 열어 고치거나 지워 주세요.",
   "connectors-too-large": "이 MCP 서버를 더하면 목록 파일이 1MB를 넘어 저장하지 않았어요. 인수나 값을 줄인 뒤 다시 저장해 주세요.",
   "connectors-plain-secret": "토큰이 파일에 그대로 적힐 뻔해서 아무것도 저장하지 않았어요. 그 값은 키체인에 보관해 주세요.",
+  "connectors-server-changed": "여기에 보인 뒤로 이 MCP 서버가 바뀌어서 아무것도 바꾸지 않았어요. 지금 내용을 확인하고 다시 해 주세요.",
   "connectors-setup-conflict": "설정하는 동안 이 MCP 서버가 바뀌었거나 같은 이름의 서버가 있어서 아무것도 저장하지 않았어요. 목록에서 확인한 뒤 다시 설정해 주세요.",
   "not-utf8": "UTF-8이 아닌 파일이라 여기서 편집할 수 없어요. 저장하면 읽지 못한 글자가 바뀌어 버려요.",
   "mcp-entry-twice": "이 파일에 Ontology Atlas가 두 번 적혀 있어 Atlas가 아무것도 빼지 않아요. 파일을 열어 둘 중 하나를 지운 뒤 다시 해 주세요.",

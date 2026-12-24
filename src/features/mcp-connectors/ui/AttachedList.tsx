@@ -94,6 +94,7 @@ export function AttachedList({
         const mayTurnOn = problems.length === 0 && !awaitsKeychain;
         const collides = registeredNames.has(connector.name.trim());
         const runs = whatRuns(connector);
+        const exposed = [...connector.env, ...connector.headers].filter((entry) => entry.exposed).map((entry) => entry.name);
         const on = isOnHere(connector);
         const waiting = waitingHere.has(connector);
         const address = connector.transport === 'http' ? readConnectorAddress(connector.url ?? '') : null;
@@ -165,6 +166,24 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
+              </p>
+            ) : null}
+
+            {exposed.length > 0 ? (
+              <p
+                data-testid={`${testIdPrefix}-item-exposed`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('exposed', { keys: exposed.join(', ') })}
+              </p>
+            ) : null}
+
+            {connector.lineHoldsSecret ? (
+              <p
+                data-testid={`${testIdPrefix}-item-exposed-line`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('exposedLine')}
               </p>
             ) : null}
 
