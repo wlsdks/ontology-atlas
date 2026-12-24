@@ -285,8 +285,8 @@ fn check_repository(
     ended: impl Fn() -> bool + Clone + Send + Sync + 'static,
     branch: &mut Option<String>,
 ) -> Result<Option<(MapCheck, bool)>, Unfinished> {
-    let repo_root = match locate_repository(vault_dir, ended.clone())? {
-        RepositoryAround::At(root) => root,
+    let top = match locate_repository(vault_dir, ended.clone())? {
+        RepositoryAround::At(top) => top,
         RepositoryAround::NotRead => {
             return Err(Unfinished::Refused(
                 "the repository around this folder is not one Atlas reads",
@@ -294,18 +294,19 @@ fn check_repository(
         }
         RepositoryAround::NoRepository => return Ok(None),
     };
-    let repository = hardened_repository(&repo_root).stopping_when(ended.clone());
+    let repo_root = top.as_path();
+    let repository = hardened_repository(repo_root).stopping_when(ended.clone());
     *branch = repository.checked_out_branch()?;
-    let placed = place_folder(&repo_root, vault_dir)
+    let placed = place_folder(repo_root, vault_dir)
         .map_err(|_| Unfinished::Refused("the folder's name cannot be put to Git"))?;
     // A folder that cannot be listed would read as one without notes.
     std::fs::read_dir(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
     let vault = VaultRoot::open(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
     let (loaded, unreadable) = LoadedVault::load_readable(&vault, &DocumentCache::new())
         .map_err(|_| Unfinished::FolderUnreadable)?;
-    let source_root = ScanRoots::new(repo_root.clone(), repo_root.clone())
+    let source_root = ScanRoots::new(repo_root.to_path_buf(), repo_root.to_path_buf())
         .ok()
-        .and_then(|roots| roots.allow(&repo_root, "repository").ok())
+        .and_then(|roots| roots.allow(repo_root, "repository").ok())
         .ok_or(Unfinished::FolderUnreadable)?;
     let history = EvidenceHistory {
         repository: &repository,
@@ -316,7 +317,7 @@ fn check_repository(
         kept: &KeptHistory::default(),
     };
     let head = head_of(&repository, &placed.path)?;
-    let code = CodeSources::beside(vault_dir, &repo_root);
+    let code = CodeSources::beside(vault_dir, &top);
     let folders: Vec<Option<CodeFolder>> = code
         .sources
         .iter()

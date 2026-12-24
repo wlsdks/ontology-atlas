@@ -14,7 +14,7 @@ mod fake_worker;
 mod lifecycle;
 mod measure;
 mod preparation;
-mod process;
+pub(super) mod process;
 mod serving;
 mod tiny;
 mod transport;

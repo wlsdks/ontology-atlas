@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import type { ActivityLog } from '@/shared/contract/vault';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
@@ -125,8 +127,8 @@ describe('keeping an open vault current', () => {
 
   it('shows the activity log as Rust tells it, its counts too, and names the vault alone', async () => {
     const at = '2026-09-27T00:01:00.000Z';
-    const log = { kind: 'read', entries: [{ at, tool: 'add_concept', target: 'domains/shop', summary: 'add shop', agent: null, why: null }], newer: 2, damaged: 1 };
-    app.invoke.mockImplementation(async (command) => (command === 'vault_activity_log' ? log : undefined));
+    const log: ActivityLog = { kind: 'read', entries: [{ at, tool: 'add_concept', target: 'domains/shop', summary: 'add shop', agent: null, why: null }], newer: 2, damaged: 1 };
+    app.invoke.mockImplementation(invokeOf({ vault_activity_log: () => log }, () => undefined));
     const hook = await openVault();
     expect(hook.result.current.agentActivityLog).toEqual(log);
     expect(app.invoke).toHaveBeenCalledWith('vault_activity_log', { vaultPath: '/Users/dana/vault' });

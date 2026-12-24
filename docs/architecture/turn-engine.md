@@ -307,7 +307,7 @@ anything but a screen, and its permission rules exist twice.
 | **A. Keep today's**: the protocol client in the page | −− a reload loses the conversation and orphans the agent; no run can use it | 0 | ++ | − needs a page and a fake bridge | − every agent feature is written in two languages |
 | **B. Keep the client in the page, move only the rules** | − still dies with the page; a run still cannot start one | 0 | + | 0 | − |
 | **C. One engine in Rust, two runners, one judge** (chosen) | ++ survives reload and a closed window; one place decides; every line composed in Rust | + four threads a conversation become none (Q17) | − the largest move in this package: five slices (S14 to S18), with goldens and a switch | ++ a scripted agent and a table of judge cases, no window | ++ an agent program is one adapter file; a rule is one judge case |
-| **D. Adopt the protocol's published Rust library for the wire** | + | 0 | + less code to write | + | + |
+| **D. Adopt the protocol's published Rust library for the wire** (refused, S14) | − refuses lines the page accepts | − five more packages, and the order of every JSON map the app writes | + up to 1,400 lines fewer | + | + |
 
 **Evidence.** Section 1, each VERIFIED. The API runner's four traits show the seam exists and holds
 14,878 lines with tests today (N8). The port method is proven in this repository: that loop was
@@ -325,10 +325,20 @@ start of a turn is the same choice.
 where invariant I8 can be true. Which process holds the engine is decided in
 [processes.md](processes.md), section 8.1.
 
-**On D.** It was not evaluated: nobody read the library's code, licence or release history for this
-package. The wire types are therefore planned as hand-written `serde` types pinned by the goldens.
-Evaluating the library is the first task of S14, and adopting it changes no other file of this
-package (assumption A5).
+**On D.** S14 measured `agent-client-protocol-schema` 1.26.1 (Apache-2.0) on 2026-12-24 and wrote the
+types by hand (`turn-engine/src/protocol/wire.rs`, assumption A5).
+
+- It asks for `serde_json`'s `preserve_order`. Cargo switches a feature on for the whole build, so
+  every JSON map the app writes would change its order; `mcp-server` keeps it off for that reason.
+- It refused 11 of the goldens' 114 messages. Ten are lines of an agent that the page reads, most of
+  them scripted to be odd: an update of an unknown kind, a stop reason or a permission option it does
+  not name, a tool call without a title, an error without a code, half an emoji. The other is the
+  page's own, with the place of a secret in it. It reads further lines and drops what the page uses:
+  the list of models, the status `cancelled`, a command without a description.
+- It adds five packages and builds in 7.5 s from nothing, with what it needs; `turn-engine` adds none
+  and builds in 1.0 s.
+
+A tolerant envelope around it would have to read all of that a second time.
 
 **What would make us switch.** Goldens that the Rust runner cannot match after S16's walk: then the
 switch stays on the page client for that agent program and the engine serves the API runner and

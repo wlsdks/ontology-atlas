@@ -1,5 +1,5 @@
 //! What the app asks Git. What other modules may ask stands here, and the compiler refuses them
-//! everything below.
+//! everything below but `commands`, which the structure rules leave to `lib.rs` (T24).
 //!
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
@@ -54,8 +54,8 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 pub(crate) use code_sources::CodeSources;
 /// When a vault's notes and the code they cite last changed, and which code changed in meaning.
 pub(crate) use evidence::folder_history::FolderHistory;
-/// When each of a few paths last changed, for one question.
-pub(crate) use evidence::last_change_dates;
+/// When each of a few notes, or of a connected folder's files, last changed, for one question.
+pub(crate) use evidence::{code_dates, note_dates};
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub(crate) use kept_dates::KeptDates;
 
@@ -72,8 +72,9 @@ pub(crate) use base_line::base_reference;
 
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
-/// The environment Git starts in, for a crate that starts it by itself.
-pub(crate) use runner::environment;
+/// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on
+/// every run: nothing in it is taken out yet.
+pub(crate) use runner::environment_before_hardening;
 /// Fetches `origin` and drops the branches it no longer has, on a person's press.
 #[cfg(not(windows))]
 pub(crate) use runner::fetch_prune_origin;

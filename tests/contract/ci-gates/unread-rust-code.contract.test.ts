@@ -41,6 +41,9 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
+  'turn-engine: SessionRows': 'the answer to session/list, held to the goldens until the protocol runner reads it (S16)',
+  'turn-engine: TurnEnded': 'the answer to session/prompt, held to the goldens until the protocol runner reads it (S16)',
+  'turn-engine: takes_system_prompt': 'what an agent says of itself, held to the goldens until the protocol runner reads it (S16)',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

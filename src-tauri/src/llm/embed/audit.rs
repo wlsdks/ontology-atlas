@@ -3,8 +3,8 @@
 // download opens and closes the same way. A line that finds the log held by
 // another send waits for it, within a bound, instead of being lost.
 
-use super::super::AUDIT_BLOCKED_PREFIX;
 use super::super::local_endpoint::LOCAL_PROVIDER;
+use super::super::logged::AUDIT_BLOCKED_PREFIX;
 use super::{BuildPlan, EmbedError, LocalRunner, Sent};
 use crate::llm_audit::{
     self, AuditDownload, AuditDraft, AuditEmbedRun, AuditOutcome, AuditReservation, AuditScope,

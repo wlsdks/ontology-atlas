@@ -1,4 +1,6 @@
 //! What the catalogue answers to each of Running's reads, as the JSON the page receives.
+//!
+//! They ask this computer's real process list, and one of them starts a stand-in agent the others see.
 
 use std::path::Path;
 use std::process::Command;

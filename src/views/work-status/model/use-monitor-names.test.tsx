@@ -8,7 +8,7 @@ import { useMonitor } from './use-monitor';
 
 vi.mock('@/shared/lib/work-status/tauri-work-status', async original => ({
   ...(await original<object>()),
-  readAgentSessions: async () => ({ kind: 'ok', value: { status: 'read', readSerial: 1, rows: [] } }),
+  ...(await import('@/tests/helpers/late-read')).asReplies({ readAgentSessions: async () => ({ status: 'read' as const, readSerial: 1, rows: [] }) }),
   setAgentSessionsRead: async () => undefined,
   setSessionNamesRead: async () => undefined,
 }));

@@ -12,8 +12,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::ipc::{Channel, InvokeResponseBody};
 
-use super::super::command::{TurnControl, end_window, live_turns};
-use super::super::outbound::{Network, Transport};
+use super::super::command::{TurnControl, end_requests_of, live_turns};
 use super::super::protocol::TurnErrorCode;
 use super::super::tests::fake_provider::{self, FakeProvider, Received, Reply};
 use super::super::tests::harness::fake_folder_side;
@@ -22,6 +21,7 @@ use super::folder::VaultFolder;
 use super::protocol::{CompilePage, CompileSource, CompileTurnEnd, CompileTurnRequest};
 use super::tools::Surroundings;
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
 use crate::test_folder::TestFolder;
@@ -494,7 +494,7 @@ fn a_closed_window_ends_the_turn_and_a_new_one_starts_after_it() {
     wait_until("the runner holds the second request", || {
         provider.chats().len() == 2
     });
-    end_window(Some("compile-closed"));
+    end_requests_of(Some("compile-closed"));
     assert_eq!(run.end(), Ok(CompileTurnEnd::Cancelled));
     wait_until("the runner saw the hang-up", || {
         !provider.hung_up().is_empty()

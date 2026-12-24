@@ -11,7 +11,7 @@ use super::disk::{
 };
 use super::fetch::{Fetch, Head, Sink};
 use super::pins::{self, PinnedFile};
-use super::{DOWNLOAD_SOURCE, Progress, Stage};
+use super::{DOWNLOAD_SOURCE, ModelProgress, ModelStage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -224,7 +224,7 @@ pub(crate) struct Downloader<'a> {
     pub dir: &'a Path,
     pub vault_dir: &'a Path,
     pub cancel: &'a AtomicBool,
-    pub on_progress: &'a mut dyn FnMut(&Progress),
+    pub on_progress: &'a mut dyn FnMut(&ModelProgress),
 }
 
 /// The audit run, opened lazily: a run with nothing to fetch writes no line.
@@ -330,9 +330,9 @@ impl Downloader<'_> {
         let part = part_path(self.dir, file);
         remove_link(&target)?;
         remove_link(&part)?;
-        let verify = |on_progress: &mut dyn FnMut(&Progress), checked: u64| {
-            on_progress(&Progress {
-                stage: Stage::Verify,
+        let verify = |on_progress: &mut dyn FnMut(&ModelProgress), checked: u64| {
+            on_progress(&ModelProgress {
+                stage: ModelStage::Verify,
                 done: done_before + checked.min(file.bytes),
                 total,
             });
@@ -360,8 +360,8 @@ impl Downloader<'_> {
         let out = open_part(&part)?;
         let on_progress = &mut *self.on_progress;
         let mut on_bytes = |have: u64| {
-            on_progress(&Progress {
-                stage: Stage::Download,
+            on_progress(&ModelProgress {
+                stage: ModelStage::Download,
                 done: done_before + have,
                 total,
             });

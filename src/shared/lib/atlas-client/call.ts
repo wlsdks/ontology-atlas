@@ -6,7 +6,7 @@ import type { VaultOperations } from '@/shared/contract/vault';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. */
-type Operations = WorkStatusOperations & VaultOperations;
+export type Operations = WorkStatusOperations & VaultOperations;
 
 /** An input as a caller holds it: its lists may be read-only. */
 type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };

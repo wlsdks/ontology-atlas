@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-274 rows: 96 enforced, 17 ratcheted, 147 planned, 14 withdrawn
+275 rows: 97 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 13 |
 | invariant | 5 | 0 | 12 | 0 | 17 |
 | concurrency | 3 | 0 | 3 | 0 | 6 |
-| test | 13 | 0 | 10 | 0 | 23 |
+| test | 14 | 0 | 10 | 0 | 24 |
 | ratchet | 1 | 4 | 9 | 2 | 16 |
 
 ---
@@ -115,9 +115,8 @@ column; a row that names two slices is listed under both.
 | S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
-| S14 | R-FLAG-3 |
 | S15 | R-SIZE-1, R-PAGE-22, R-TURN-1, R-TURN-2, R9 |
-| S16 | R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
+| S16 | R-FLAG-3, R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
 | S17 | R-NAME-15, R-SIZE-4, R-DOC-2, R-VAL-1, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, T11, T13, R12 |
 | S18 | I8 |
 | S19 | R-TEST-2, R-STATE-3, R-TURN-11, R-BOT-1, R-BOT-3, R-BOT-7, R-BOT-8, R-BOT-11, I15 |
@@ -217,7 +216,7 @@ commit.
 | R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | enforced (`act-door/tests/structure_rules/tree_switches.rs`) | all |
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); the list is `structure_rules/variables.rs` | all |
-| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
+| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S16 | new |
 | R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | enforced for an operation (`scripts/catalogue/operation-new.test.mjs`): what its scaffold writes is what Q24 says. That a pull request used it is a person's reading; T1 to T6 refuse what a hand forgets | new |
@@ -382,13 +381,13 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | enforced for the board (`machine-facts/src/process_table/tests.rs`, `work_status/operations/answers_tests.rs`); the second owner planned, S09 | new |
+| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | enforced for the board (`machine-facts/src/process_table/tests.rs`, `work_status/operations/one_at_a_time_tests.rs`); the second owner planned, S09 | new |
 | R-FACT-2 | [facts.md 2.2](../facts.md) | type (the lane holds one read in flight); suite with a slow scripted source (Q26) | "[R-FACT-2] lane `git` queued a second read behind a slow one: skip the due read and count it" | enforced (`actor-kit/src/lane/tests.rs`); the count of skipped reads planned, S08, with the first timer | new |
 | R-FACT-3 | [facts.md 2.2](../facts.md) | suite: a scripted source that hangs, then one that fails | "[R-FACT-3] lane `session-list` handed a value after its deadline: count a miss, rest longer, and let its age decide" | enforced (`actor-kit/src/lane/tests.rs`) | new |
 | R-FACT-4 | [facts.md 2.2](../facts.md) | suite on the 50-worktree fixture (Q4) | "[R-FACT-4] one file notice caused 5 Git processes: mark the worktree dirty and let its repository's lane read the batch" | planned, S07 | new |
 | R-FACT-5 | [facts.md 2.3](../facts.md) | suite: the door suite with counting sources sees no read after the act and a receipt that names the owner's revision | "[R-FACT-5] the receipt names no revision of the owner: verify and settle ask the owner, and the receipt carries the revision it returns" | planned, S10 | new |
 | R-FACT-6 | [facts.md 2.3](../facts.md) | suite with counting sources: no read after the run ends | "[R-FACT-6] source `session-files` was read after run `r1` was paused: drop the run's lease with its end" | planned, S22 | new |
-| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | enforced for the five switches (`work_status/operations/answers_tests.rs`, `machine-facts/src/owner/tests.rs`); the leases planned, S06 | new |
+| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | enforced for the five switches (`work_status/operations/one_at_a_time_tests.rs`, `machine-facts/src/owner/tests.rs`); the leases planned, S06 | new |
 | R-FACT-8 | [facts.md 2.3](../facts.md) | suite: after the last lease ends, zero watchers (Q6) | "[R-FACT-8] an exit notice is still registered after the last lease ended: drop it with the lease" | planned, S06 | new |
 | R-FACT-9 | [facts.md 2.4](../facts.md) | suite of the client: a reply built from an older revision does not replace the newer one | "[R-FACT-9] a reply of revision 4 replaced one of revision 6: drop a reply older than what was seen" | planned, S08 | new |
 | R-FACT-10 | [facts.md 2.4](../facts.md) | count on the fleet fixture (Q9) | "[R-FACT-10] fact sheet `tower_agents` is 300 KiB on the fixture, over Q9: cap it, or make the growing part a stream or a fetch" | planned, S08 | new |
@@ -509,7 +508,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | T1 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T1] `listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`); `transports/page/tests.rs` compares the built catalogue with the page's types | all |
-| T2 | [ai-extension.md 6](../ai-extension.md) | architecture test (Rust); generator test (the page) | "[T2] `\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" | enforced for shipped code (`act-door/tests/structure_rules.rs`; the page: `page-bridges.contract.test.ts`); a test may type a name | all |
+| T2 | [ai-extension.md 6](../ai-extension.md) | architecture test (Rust); generator test (the page) | "[T2] `\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" | enforced for shipped code (`act-door/tests/structure_rules.rs`; the page: `page-bridges.contract.test.ts`); a test may type a name, and answers one only through the typed fakes (the same file) | all |
 | T3 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T3] split it: one operation, one file" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T4 | [ai-extension.md 6](../ai-extension.md) | generator test | "[T4] <the two files that share the name, or the summary's length>" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T5 | [ai-extension.md 6](../ai-extension.md) | generated-and-compared | "[T5] <the command that rewrites the generated files>" | enforced (`operations/generated_types_tests.rs` of each domain, `atlas-contract/tests/generated_types.rs`) | all |
@@ -531,6 +530,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`act-door/tests/structure_rules/module_cycles.rs`) | all |
+| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to register them: ask through what `src/git.rs` names" | enforced for `git` and `llm` (`act-door/tests/structure_rules/front_doors.rs`); `vault` joins `DOORS` with its front door | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
 

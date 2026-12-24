@@ -5,7 +5,7 @@
 use super::super::client::{self, BuiltinModel, Launch, Spawned, WorkerState};
 use super::super::download::file_matches;
 use super::super::fetch::{Fetch, Head, Sink};
-use super::super::infer::{self, Encoder, Runtime, groups};
+use super::super::infer::{self, Encoder, ModelRuntime, groups};
 use super::super::pins;
 use super::super::worker::{Model, Models, StoreModels, WORKER_IDLE, serve};
 use super::process::harness_child;
@@ -254,7 +254,7 @@ fn prepare_from_the_publisher_files() {
     let store = measured_store();
     store.delete().unwrap();
     let vault = measure_vault(&store);
-    let mut marks: Vec<(Stage, Instant)> = Vec::new();
+    let mut marks: Vec<(ModelStage, Instant)> = Vec::new();
     let launch = RealWorker {
         store: store.dir().to_path_buf(),
         idle: WORKER_IDLE,
@@ -284,7 +284,7 @@ fn prepare_from_the_publisher_files() {
     let after_5s = footprint().0;
     std::thread::sleep(Duration::from_secs(55));
     let after_60s = footprint().0;
-    let seconds = |stage: Stage| {
+    let seconds = |stage: ModelStage| {
         let at = marks.iter().position(|mark| mark.0 == stage).unwrap();
         let end = marks.get(at + 1).map_or(ended, |mark| mark.1);
         end.duration_since(marks[at].1).as_secs_f64()
@@ -293,9 +293,9 @@ fn prepare_from_the_publisher_files() {
     println!(
         "{{\"total_s\":{:.1},\"copy_and_hash_s\":{:.1},\"convert_in_worker_s\":{:.1},\"check_in_worker_s\":{:.1},\"kept_bytes\":{},\"app_before_mib\":{before:.0},\"app_peak_mib\":{peak:.0},\"app_after_mib\":{after:.0},\"app_after_5s_mib\":{after_5s:.0},\"app_after_60s_mib\":{after_60s:.0}}}",
         total_s,
-        seconds(Stage::Download),
-        seconds(Stage::Convert),
-        seconds(Stage::Check),
+        seconds(ModelStage::Download),
+        seconds(ModelStage::Convert),
+        seconds(ModelStage::Check),
         store.bytes()
     );
     assert!(store.is_ready());
@@ -489,7 +489,7 @@ fn one_batch_on_the_cpu() {
     .unwrap();
     let pid = model.worker_id().unwrap();
     let loaded = footprint_of(pid).0;
-    let runtime: Runtime = model.runtime();
+    let runtime: ModelRuntime = model.runtime();
     let started = Instant::now();
     session.embed_batch(&[passages[0]]).unwrap();
     let longest_s = started.elapsed().as_secs_f64();

@@ -1,7 +1,9 @@
 // Embeddings for search by meaning, from a model runner on this computer only.
 // Vault text is hostile and leaves only as JSON strings to a loopback address the
 // address check resolved and pinned; what comes back is numbers, checked before
-// anyone stores them. Every send is preceded by a synced audit line.
+// anyone stores them. Every send of folder text is
+// preceded by a synced audit line; a question about the model itself names the model alone and
+// writes none.
 
 mod audit;
 #[cfg_attr(
@@ -594,7 +596,7 @@ pub(crate) trait Embedder {
 pub(crate) trait EmbedSession {
     fn embed_batch(&mut self, passages: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
     /// `embed_batch` that returns `Cancelled` once `stop` is set; a source that cannot
-    /// stop inside a batch checks it only before starting. Set it with `turn_wait::stop`, or a
+    /// stop inside a batch checks it only before starting. Set it with `turn_wait::stop_embedding`, or a
     /// batch waiting for its turn reads it only once the turn frees.
     fn embed_batch_until(
         &mut self,
@@ -702,7 +704,10 @@ fn check_passages(passages: &[&str]) -> Result<usize, EmbedError> {
 /// What `LocalRunner::connect` refuses before anything is sent: an address that is not this
 /// computer (a name such as `localhost` is resolved, as connecting does), or a model name a runner
 /// cannot hold or that names a remote model.
-pub(crate) fn check_runner(base_url: &str, model: &str) -> Result<(), EmbedError> {
+pub(crate) fn check_runner_address_and_model(
+    base_url: &str,
+    model: &str,
+) -> Result<(), EmbedError> {
     loopback::local_endpoint(base_url, &loopback::system_resolve)?;
     validate_model(model)?;
     Ok(())

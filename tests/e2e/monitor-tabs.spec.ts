@@ -107,7 +107,7 @@ test.describe("Monitor's tabs", () => {
     await page.goBack();
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
 
-    await setSessions(page, four.sessions.map((session) => ({ ...(session as object), state: "working" })));
+    await setSessions(page, four.sessions.map((session) => ({ ...session, state: "working" as const })));
     await expect(pill).toHaveCount(0);
   });
 

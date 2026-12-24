@@ -6,7 +6,7 @@ mod connection;
 mod process;
 
 use super::audit::RunEnd;
-use super::infer::{self, Runtime};
+use super::infer::{self, ModelRuntime};
 use super::protocol::{Answer, Reply, Request};
 use super::{MODEL_NAME, ModelStore, pins};
 use crate::llm::embed::turn_wait::{self, HandBack};
@@ -151,7 +151,7 @@ pub(crate) struct BuiltinModel {
     sessions: AtomicUsize,
     release_pending: AtomicBool,
     last_used: Mutex<Option<Instant>>,
-    reported: Mutex<Option<Runtime>>,
+    reported: Mutex<Option<ModelRuntime>>,
     /// Who took each turn, `true` for a question.
     #[cfg(test)]
     pub turns: Mutex<Vec<bool>>,
@@ -160,6 +160,28 @@ pub(crate) struct BuiltinModel {
 }
 
 impl BuiltinModel {
+    pub(crate) const NAME: &'static str = MODEL_NAME;
+    pub(crate) const DIMENSIONS: usize = pins::DIMENSIONS;
+    /// A worker nobody asks ends itself after this long.
+    pub(crate) const WORKER_IDLE: Duration = super::worker::WORKER_IDLE;
+
+    /// The app's one model, in the store its worker looks in too; made without starting a worker.
+    pub(crate) fn of_the_app() -> Result<Self, EmbedError> {
+        let store =
+            super::worker::app_store().ok_or_else(|| EmbedError::Store("no-data-dir".into()))?;
+        Ok(Self::new(store))
+    }
+
+    /// What a download from nothing fetches.
+    pub(crate) fn download_bytes() -> u64 {
+        ModelStore::download_bytes()
+    }
+
+    /// What the model keeps on the disk once it is ready.
+    pub(crate) fn kept_bytes() -> u64 {
+        ModelStore::kept_bytes()
+    }
+
     pub(crate) fn new(store: ModelStore) -> Self {
         let mut model = Self::with_launch(store, Box::new(SelfLaunch), LIMITS, pins::DIMENSIONS);
         model.precheck = true;
@@ -207,7 +229,7 @@ impl BuiltinModel {
 
     /// Where the model runs and what it needs: as the worker reported it, or
     /// before any worker loaded, what this platform uses.
-    pub(crate) fn runtime(&self) -> Runtime {
+    pub(crate) fn runtime(&self) -> ModelRuntime {
         lock(&self.reported).unwrap_or_else(infer::expected_runtime)
     }
 
@@ -399,7 +421,7 @@ impl BuiltinModel {
     fn load(
         mut connection: Connection,
         limits: Limits,
-    ) -> Result<(Connection, Runtime), EmbedError> {
+    ) -> Result<(Connection, ModelRuntime), EmbedError> {
         let answer = connection.ask(|id| Request::Load { id }, limits.load);
         let runtime = match answer {
             Ok(Answer::Reply(Reply::Loaded {

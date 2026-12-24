@@ -340,6 +340,7 @@ export async function gitDocumentDiff(
 
 /** Rust `GitRestoreResult`. */
 export interface GitRestoreResult {
+  /** `false` when the document already had the text of `source`. */
   restored: boolean;
   path: string;
   source: string;

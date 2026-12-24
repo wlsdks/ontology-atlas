@@ -44,7 +44,7 @@ Reading only the end takes 0.08 ms, and cannot count.
 
 The first version could say "0 transfers recorded" above a transfer whose first line was missing. The
 writer had an older fault: it cut a request's line off to write it again with its end, and a crash in
-between lost the request. Now only the last sign is replaced.
+between lost the request. The end now has [a line of its own](a-request-and-its-end-are-two-lines.md).
 
 A reading from a cold disk was not measured. If 10 MB take over a second in the installed app, the count
 needs an index.
@@ -55,5 +55,5 @@ Our own design, slices S28c and S28d.
 
 ## Commits or pull requests
 
-Pull requests #5032 (`59f77015f8`) and #5056 (`110ddf88ab`, `f60900695d`, `6be2d3d88a`, `f2951107f1`),
-neither merged when this was written. Figures: the S28 spec of 2026-12-24.
+Pull request #5056, which contains the closed #5032 and was not merged when this was written:
+`59f77015f8`, `110ddf88ab`, `f60900695d`, `6be2d3d88a`, `f2951107f1`. Figures: the S28 spec of 2026-12-24.

@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::coded_error::coded;
-use crate::llm::http::{self, Call, Flow, Receive, Stop};
+use crate::llm::{Flow, Get, Receive, Stop};
 
 /// Larger than any package a release ships, so a runaway answer stops instead of filling the disk.
 const MAX_PACKAGE_BYTES: u64 = 1024 * 1024 * 1024;
@@ -509,17 +509,10 @@ fn download_into(
             redirect: None,
             failure: None,
         };
-        let call = Call {
-            https_only: true,
-            idle: Some(DOWNLOAD_IDLE),
-            max_body: MAX_PACKAGE_BYTES,
-            ..Call::get(address.as_str())
-        };
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
-        )]
-        let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
+        let streamed = Get::over_https(address.as_str())
+            .idle(DOWNLOAD_IDLE)
+            .max_body(MAX_PACKAGE_BYTES)
+            .stream(Stop::Never, Some(deadline), &mut writer);
         if let Some(failure) = writer.failure.take() {
             return Err(failure);
         }

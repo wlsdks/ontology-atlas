@@ -168,31 +168,51 @@ struct Requests {
 enum Standing {
     Begun,
     Ended,
+    /// Only the end is above.
+    EndOnly,
 }
 
 impl Requests {
     /// A run's end takes its start's place: the end says what was sent and how it ended. One without a
     /// start is a request like any other.
     fn push(&mut self, row: SentRow, link: Option<Link>) {
-        let mut is_counted = false;
-        let begun = match link {
-            Some(link @ (Link::Begins(_) | Link::Opens(_))) => {
-                let key = self.hasher.hash_one(link.id());
-                self.standing.insert(key, Standing::Begun);
-                Some(key)
-            }
-            Some(link @ Link::Closes(_)) => {
-                let key = self.hasher.hash_one(link.id());
-                if self.standing.get(&key) == Some(&Standing::Begun) {
-                    is_counted = true;
-                    self.standing.insert(key, Standing::Ended);
-                    self.kept.retain(|(_, begun)| *begun != Some(key));
-                }
-                None
-            }
-            None => None,
+        let Some(link) = link else {
+            return self.count(row, None);
         };
-        self.total += u64::from(!is_counted);
+        let key = self.hasher.hash_one(link.id());
+        let standing = self.standing.get(&key).copied();
+        match (link, standing) {
+            (Link::Begins(_), Some(Standing::EndOnly)) => self.fill(key, row),
+            // The same line twice.
+            (Link::Begins(_), Some(Standing::Begun | Standing::Ended)) => {}
+            (Link::Begins(_), None) | (Link::Opens(_), _) => {
+                self.standing.insert(key, Standing::Begun);
+                self.count(row, Some(key));
+            }
+            (Link::Closes(_), Some(Standing::Begun)) => {
+                self.standing.insert(key, Standing::Ended);
+                self.kept.retain(|(_, begun)| *begun != Some(key));
+                self.keep(row, None);
+            }
+            (Link::Closes(_), _) => self.count(row, None),
+        }
+    }
+
+    /// The request's own line after its end: the row the end made takes what the line says.
+    fn fill(&mut self, key: u64, start: SentRow) {
+        self.standing.insert(key, Standing::Ended);
+        if let Some((row, _)) = self.kept.iter_mut().find(|(_, begun)| *begun == Some(key)) {
+            let ended = row.ended;
+            *row = SentRow { ended, ..start };
+        }
+    }
+
+    fn count(&mut self, row: SentRow, begun: Option<u64>) {
+        self.total += 1;
+        self.keep(row, begun);
+    }
+
+    fn keep(&mut self, row: SentRow, begun: Option<u64>) {
         self.kept.push_back((row, begun));
         if self.kept.len() > self.most {
             self.kept.pop_front();
@@ -200,12 +220,13 @@ impl Requests {
     }
 
     /// Says how a request ended, in its row while that is kept; the first end holds. One that no line
-    /// above began is that request's only trace, and its row. `false` when it does not say enough for one.
+    /// above began makes a row, which the request's own line fills if it comes below. `false` when it does not say enough for one.
     fn end(&mut self, end: End) -> bool {
         let key = self.hasher.hash_one((LinkKind::Request, &end.of));
         match self.standing.get(&key) {
-            Some(Standing::Ended) => return true,
+            Some(Standing::Ended | Standing::EndOnly) => {}
             Some(Standing::Begun) => {
+                self.standing.insert(key, Standing::Ended);
                 for (row, _) in self
                     .kept
                     .iter_mut()
@@ -218,10 +239,10 @@ impl Requests {
                 let Some(row) = end.alone else {
                     return false;
                 };
-                self.push(row, None);
+                self.standing.insert(key, Standing::EndOnly);
+                self.count(row, Some(key));
             }
         }
-        self.standing.insert(key, Standing::Ended);
         true
     }
 }

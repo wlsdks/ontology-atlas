@@ -11,10 +11,11 @@ use source_scan::{
 pub(super) mod folder_history;
 pub(super) mod text;
 
-use super::repo::require_repo_root;
+use super::repo::{find_repo_root_or_refusal, require_repo_root};
 use super::runner::hardened_repository;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::project_binding::BoundSource;
+use crate::vault::scope::{canonical_source_root, validate_vault_dir};
 
 #[cfg(test)]
 mod tests;
@@ -85,10 +86,14 @@ impl EvidencePlaces {
     fn of(vault_path: &str) -> Result<Self, String> {
         let vault_dir = validate_vault_dir(vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
-        let vault = place_folder(&repo_root, &vault_dir)
+        Ok(Self::around(repo_root, &vault_dir))
+    }
+
+    fn around(repo_root: PathBuf, vault_dir: &Path) -> Self {
+        let vault = place_folder(&repo_root, vault_dir)
             .ok()
             .map(|placed| placed.path);
-        Ok(Self { repo_root, vault })
+        Self { repo_root, vault }
     }
 
     /// A name is checked as written, then placed under the vault, so the vault's own spelling
@@ -110,6 +115,21 @@ impl EvidencePlaces {
         })
     }
 
+    /// One row for each path asked, up to the cap.
+    fn changes(&self, mut wanted: Vec<WantedPath>) -> Result<Vec<PathLastChange>, String> {
+        let mut asked = HashSet::new();
+        wanted.retain(|path| asked.insert(path.key.clone()));
+        wanted.truncate(MAX_EVIDENCE_PATHS);
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let last = last_changes(&self.repo_root, &wanted)?;
+        let rows = wanted.iter().zip(last);
+        Ok(rows
+            .map(|(path, dated)| self.last_change(path, dated.as_ref()))
+            .collect())
+    }
+
     fn last_change(&self, path: &WantedPath, dated: Option<&DatingCommit>) -> PathLastChange {
         let entry = entry_at(&self.repo_root, &path.resolved);
         PathLastChange {
@@ -122,53 +142,50 @@ impl EvidencePlaces {
     }
 }
 
-/// Date vault-relative documents and repository-relative paths under the vault grant. A document
-/// of a vault Git cannot name (a line break or a name that is not text) gets no row, as a name Git
-/// cannot be asked about gets none.
-fn git_paths_last_change(
+/// When each note of the granted vault the page names last changed, by its path in the vault. No
+/// date is said of a vault in no repository; one Git refuses is an error.
+pub(crate) fn note_dates(
     vault_path: &str,
-    repo_paths: &[String],
-    vault_paths: &[String],
-) -> Result<Vec<PathLastChange>, String> {
-    let places = EvidencePlaces::of(vault_path)?;
-    let mut asked: HashSet<&str> = HashSet::new();
-    // Documents first: the cap is shared, and implementation paths must not starve
-    // concept documents.
-    let wanted: Vec<WantedPath> = vault_paths
-        .iter()
-        .filter_map(|raw| Some((raw, places.document(raw)?)))
-        .chain(
-            repo_paths
-                .iter()
-                .filter_map(|raw| Some((raw, EvidencePlaces::code(raw)?))),
-        )
-        .filter(|(raw, _)| asked.insert(raw))
-        .map(|(_, path)| path)
-        .take(MAX_EVIDENCE_PATHS)
-        .collect();
-    if wanted.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let last = last_changes(&places.repo_root, &wanted)?;
-
-    Ok(wanted
-        .iter()
-        .zip(last)
-        .map(|(path, dated)| places.last_change(path, dated.as_ref()))
-        .collect())
+    notes: &[String],
+) -> Result<HashMap<String, String>, String> {
+    let vault_dir = validate_vault_dir(vault_path)?;
+    let Some(repo_root) = find_repo_root_or_refusal(&vault_dir)? else {
+        return Ok(HashMap::new());
+    };
+    note_changes(&EvidencePlaces::around(repo_root, &vault_dir), notes).map(dates_of)
 }
 
-/// When each path of [`git_paths_last_change`] that has a commit in the window last changed, by the
-/// path as it was asked.
-pub(crate) fn last_change_dates(
-    vault_path: &str,
-    repo_paths: &[String],
-    vault_paths: &[String],
+/// [`note_dates`] for the files of a connected code folder, under the grant of that folder.
+pub(crate) fn code_dates(
+    connected: &BoundSource,
+    files: &[String],
 ) -> Result<HashMap<String, String>, String> {
-    let rows = git_paths_last_change(vault_path, repo_paths, vault_paths)?;
+    let folder = canonical_source_root(&connected.root.to_string_lossy())?;
+    match find_repo_root_or_refusal(&folder)? {
+        Some(top) if top == folder => code_changes(top, files).map(dates_of),
+        _ => Ok(HashMap::new()),
+    }
+}
+
+fn dates_of(rows: Vec<PathLastChange>) -> HashMap<String, String> {
     let dated = |row: PathLastChange| Some((row.path, row.last_changed_at?));
-    Ok(rows.into_iter().filter_map(dated).collect())
+    rows.into_iter().filter_map(dated).collect()
+}
+
+/// A note of a vault Git cannot name (a line break or a name that is not text) gets no row, as a
+/// name Git cannot be asked about gets none.
+fn note_changes(places: &EvidencePlaces, notes: &[String]) -> Result<Vec<PathLastChange>, String> {
+    let wanted = notes.iter().filter_map(|raw| places.document(raw));
+    places.changes(wanted.collect())
+}
+
+fn code_changes(repo_root: PathBuf, files: &[String]) -> Result<Vec<PathLastChange>, String> {
+    let places = EvidencePlaces {
+        repo_root,
+        vault: None,
+    };
+    let wanted = files.iter().filter_map(|raw| EvidencePlaces::code(raw));
+    places.changes(wanted.collect())
 }
 
 /// Paths one read of a folder looks at, in the order asked; the rest stay undated.

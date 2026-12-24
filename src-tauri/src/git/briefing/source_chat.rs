@@ -1,10 +1,7 @@
 //! The question of a source briefing: the records are the page's packet, and the repository they
 //! came from is checked to stand still around the answer.
 
-use crate::llm::chat::LlmChatEcho;
-use crate::llm::chat::source::{SourceModelCapacity, SourceQuestion, answer};
-use crate::llm::folder_side::InstalledFolderSide;
-use crate::llm::{requests, source_audit_dir};
+use crate::llm::{LlmChatEcho, SourceModelCapacity, SourceQuestion, ask_about_sources};
 
 #[expect(
     clippy::too_many_arguments,
@@ -12,9 +9,7 @@ use crate::llm::{requests, source_audit_dir};
 )]
 #[tauri::command]
 pub async fn source_briefing_chat(
-    app: tauri::AppHandle,
     window: tauri::WebviewWindow,
-    folder_side: tauri::State<'_, InstalledFolderSide>,
     request_id: String,
     source_path: String,
     head: String,
@@ -25,9 +20,6 @@ pub async fn source_briefing_chat(
     packet: String,
     expected_capacity: SourceModelCapacity,
 ) -> Result<LlmChatEcho, String> {
-    let mut ticket = requests::registry().claim(window.label(), &request_id)?;
-    let audit = source_audit_dir(&app)?;
-    let folder_side = InstalledFolderSide::clone(&folder_side);
     let question = SourceQuestion {
         base_url,
         model,
@@ -35,11 +27,8 @@ pub async fn source_briefing_chat(
         packet,
         expected_capacity,
     };
-    tauri::async_runtime::spawn_blocking(move || {
-        answer(&question, &mut ticket, &audit, &*folder_side, || {
-            super::verify_source_snapshot(&source_path, &head, &snapshot)
-        })
+    ask_about_sources(&window, &request_id, question, move || {
+        super::verify_source_snapshot(&source_path, &head, &snapshot)
     })
     .await
-    .map_err(|_| "analysis-failed".to_string())?
 }

@@ -4,7 +4,7 @@ use super::super::protocol::{
     Answer, FrameError, MAX_ANSWER_BYTES, MAX_REQUEST_BYTES, PROTOCOL, Reply, Request,
     decode_answer, encode_request, encode_vectors, read_frame, write_frame,
 };
-use super::super::worker::{requested, serve};
+use super::super::worker::{is_embed_worker, serve};
 use super::fake_worker::{Death, FakeModels, Gate, Log, vector_of};
 use super::*;
 use std::io::{PipeReader, PipeWriter, Write as _};
@@ -84,14 +84,14 @@ fn only_the_one_flag_starts_the_worker() {
     let args = |list: &[&str]| -> Vec<std::ffi::OsString> {
         list.iter().map(std::ffi::OsString::from).collect()
     };
-    assert!(requested(&args(&["atlas", "--embed-worker"])));
+    assert!(is_embed_worker(&args(&["atlas", "--embed-worker"])));
     for refused in [
         &["atlas"][..],
         &["atlas", "--embed-worker", "extra"],
         &["atlas", "--embed-worker=1"],
         &["atlas", "embed-worker"],
     ] {
-        assert!(!requested(&args(refused)), "{refused:?}");
+        assert!(!is_embed_worker(&args(refused)), "{refused:?}");
     }
 }
 

@@ -16,11 +16,12 @@ use super::super::golden_tests::{
     apply_departures, as_sent_now, case_key, cases, departures, golden, text,
 };
 use super::super::ordered_json::{self, Json};
-use super::super::outbound::{Keys, Network, Transport};
+use super::super::outbound::Keys;
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
 use super::super::scope::counted_chars;
 use crate::llm::folder_side::InstalledFolderSide;
 use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
 use crate::vault_agent_tools::AgentFolder;

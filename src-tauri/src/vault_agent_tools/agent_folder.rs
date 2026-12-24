@@ -1,4 +1,4 @@
-//! The folder and its tools as a model's turn takes them: the port `llm::folder_side` names,
+//! The folder and its tools as a model's turn takes them: the port `llm::FolderSide` names,
 //! filled with the granted vault and the app's tool conversations.
 
 use std::path::{Path, PathBuf};
@@ -7,10 +7,9 @@ use super::{
     Program, VaultAgentTool, allowed_tools, bundled_program, conversations, folder_to_connect,
     replies_sent_in,
 };
-use crate::llm::agent_turn::ordered_json;
-use crate::llm::agent_turn::provider::AgentTool;
-use crate::llm::agent_turn::tool_branches::ServerReply;
-use crate::llm::folder_side::{Conversation, FolderSide, ToolCall, WriteToHold};
+use crate::llm::{
+    AgentTool, Conversation, FolderSide, ServerReply, ToolCall, WriteToHold, tool_schema,
+};
 use crate::llm_audit::AuditToolReply;
 
 /// Names the program a conversation's child runs for the provider whose model asks.
@@ -87,14 +86,13 @@ impl FolderSide for AgentFolder {
     }
 }
 
-/// The catalog entry as the panel held it: its schema serialized by `serde_json` and read back
-/// by `JSON.parse`.
+/// The catalog entry as the panel held it.
 impl From<&VaultAgentTool> for AgentTool {
     fn from(tool: &VaultAgentTool) -> Self {
         Self {
             name: tool.name.clone(),
             description: tool.description.clone(),
-            parameters: ordered_json::js_normalized(&ordered_json::from_serde(&tool.input_schema)),
+            parameters: tool_schema(&tool.input_schema),
             read_only: tool.read_only,
             previews: tool.previews,
         }

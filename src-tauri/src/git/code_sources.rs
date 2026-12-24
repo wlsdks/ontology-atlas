@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use folder_answers::evidence::{AROUND, CodeSource, SourceChoice};
 use project_source::{BindingsRead, read_source_bindings};
 
-use super::repo::{find_repo_root, repository_around};
+use super::repo::{RepositoryTop, find_repo_root, repository_around};
 use crate::vault::scope::canonical_source_root;
 
 /// The sources of one folder, [`AROUND`] first, and the one each project takes.
@@ -21,8 +21,8 @@ pub(crate) struct CodeSources {
 
 impl CodeSources {
     /// The repository around a folder, whose top is `root`.
-    pub(super) fn around(root: &Path) -> CodeSource {
-        source(root, false, true)
+    pub(super) fn around(top: &RepositoryTop) -> CodeSource {
+        source(top.as_path(), false, true)
     }
 
     /// The sources of `vault`; fails when it is in no repository, or on a computer without Git.
@@ -32,16 +32,19 @@ impl CodeSources {
 
     /// [`Self::of`], where a folder in no repository is its own first source.
     pub(crate) fn of_any(vault: &Path) -> Self {
-        Self::of(vault).unwrap_or_else(|_| Self {
-            is_in_repository: false,
-            ..Self::beside(vault, vault)
-        })
+        Self::of(vault).unwrap_or_else(|_| Self::read(vault, None))
     }
 
-    /// `around` is the top of the repository `vault` is in. O(the binding file) and one short Git
-    /// run for each connected folder.
-    pub(crate) fn beside(vault: &Path, around: &Path) -> Self {
-        let mut sources = vec![Self::around(around)];
+    /// `around` is the repository `vault` is in. O(the binding file) and one short Git run for each
+    /// connected folder.
+    pub(crate) fn beside(vault: &Path, around: &RepositoryTop) -> Self {
+        Self::read(vault, Some(around))
+    }
+
+    fn read(vault: &Path, repository: Option<&RepositoryTop>) -> Self {
+        let around = repository.map_or(vault, RepositoryTop::as_path);
+        let is_in_repository = repository.is_some();
+        let mut sources = vec![source(around, false, true)];
         let bindings = match read_source_bindings(vault) {
             BindingsRead::Missing => Vec::new(),
             BindingsRead::Ok(bindings) => bindings,
@@ -50,7 +53,7 @@ impl CodeSources {
                 return Self {
                     sources,
                     choice: SourceChoice::new(HashMap::new(), AROUND + 1),
-                    is_in_repository: true,
+                    is_in_repository,
                 };
             }
         };
@@ -80,7 +83,7 @@ impl CodeSources {
         Self {
             sources,
             choice: SourceChoice::new(by_project, AROUND),
-            is_in_repository: true,
+            is_in_repository,
         }
     }
 

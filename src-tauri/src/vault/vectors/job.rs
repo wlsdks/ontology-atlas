@@ -114,7 +114,7 @@ impl Run {
 
     /// At the next batch, download chunk or file batch; nothing stored is lost.
     pub(super) fn request_stop(&self) {
-        crate::llm::embed::turn_wait::stop(&self.stop);
+        crate::llm::stop_embedding(&self.stop);
         self.progress.request_stop();
     }
 

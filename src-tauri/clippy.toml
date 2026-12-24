@@ -17,7 +17,7 @@ disallowed-types = [
 ]
 
 # Refused in the whole crate. The sends are allowed where the app sends (each call says so) and
-# the agent turn's one send is `outbound.rs`'s `Network::post`. A path in this crate is named by
+# the one send of a logged body is `Network::post` in `llm/logged.rs`. A path in this crate is named by
 # its library name: Clippy ignores a `crate::` path without a word.
 #
 # `canonicalize` spells a Windows path `\\?\C:\…`, which Git and Node refuse and which never
