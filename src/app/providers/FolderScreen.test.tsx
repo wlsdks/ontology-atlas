@@ -53,8 +53,8 @@ describe("FolderScreen", () => {
     [CODE, "/en/architecture/", FRESH, "teach"], [CODE, "/en/", FRESH, "teach"], [CODE, "/en/projects/", TYPED, "today"],
     [CODE, "/en/library/", TYPED, "today"], [CODE, "/en/topology/", TYPED, "today"],
     [TYPED, "/en/today/", CODE, "topology"], [TYPED, "/en/automations/", CODE, "topology"], [FRESH, "/en/teach/", CODE, "topology"],
-    [TYPED, "/en/today/", WIKI, "library"], [CODE, "/en/topology/", WIKI, "library"],
-  ])("from $0.name at %s into $2.name opens its first screen and names it once", (from, pathname, to, landing) => {
+    [TYPED, "/en/today/", WIKI, "library"], [CODE, "/en/architecture/", WIKI, "library"],
+  ])("from %j at %s into %j opens its first screen and names it once", (from, pathname, to, landing) => {
     change(from, pathname, to);
     expect(screen.queryByText("the screen")).toBeNull();
     expect(seen.opened).toEqual([`/${landing}/`]);
@@ -63,7 +63,8 @@ describe("FolderScreen", () => {
 
   it.each([
     [CODE, "/en/git/", FRESH], [CODE, "/en/automations/", TYPED], [FRESH, "/en/organization/", TYPED], [CODE, "/en/topology/", { ...CODE, name: "other" }], [CODE, "/en/projects/", { ...CODE, name: "other" }],
-  ])("from $0.name at %s into $2.name keeps a screen the new rail draws", (from, pathname, to) => {
+    [CODE, "/en/topology/", WIKI],
+  ])("from %j at %s into %j keeps a screen the new rail draws", (from, pathname, to) => {
     change(from, pathname, to);
     expect(screen.getByText("the screen")).toBeInTheDocument();
     expect(seen.opened).toEqual([]);
