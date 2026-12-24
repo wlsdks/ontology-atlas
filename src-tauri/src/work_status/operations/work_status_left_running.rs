@@ -5,7 +5,8 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, wire};
 
 use crate::work_status::running::Running;
 
-/// Asked before the page ends an agent, which ends what the agent started.
+/// Asked before the page ends an agent, which ends what the agent started. The end waits for the
+/// answer while the folder's next agent may already work, so the wait is short.
 pub(crate) struct WorkStatusLeftRunning;
 
 #[wire(input)]
@@ -19,7 +20,7 @@ impl Operation for WorkStatusLeftRunning {
 }
 
 impl Fetch for WorkStatusLeftRunning {
-    const DEADLINE: Duration = Duration::from_secs(5);
+    const DEADLINE: Duration = Duration::from_secs(1);
     type Input = WorkStatusLeftRunningInput;
     type Output = Option<bool>;
     type Failure = Infallible;

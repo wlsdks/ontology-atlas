@@ -5,10 +5,8 @@
 use std::path::Path;
 use std::process::Command;
 #[cfg(target_os = "macos")]
-use std::{
-    process::Stdio,
-    time::{Duration, Instant},
-};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use machine_calls::process_key::ProcessKey;
@@ -302,6 +300,36 @@ fn an_agent_left_something_running_only_while_a_command_it_started_runs() {
     );
     let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
     assert_eq!(left(refusing, 77), Value::Null);
+}
+
+/// The page holds the agent's end for this answer, while the next agent may already work in the folder.
+#[test]
+fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
+    let work = Path::new("/work");
+    let computer = ScriptedProcesses::running(PERSON, vec![process(77, 30, "node", work)]);
+    let (ends, held) = std::sync::mpsc::channel::<()>();
+    computer.before_each_listing(move |_, _| {
+        let _ended = held.recv();
+    });
+    let reads = Reads::open_on(computer);
+    let sessions = reads.app.state::<AcpSessions>();
+    sessions
+        .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
+        .expect("registers");
+    let asked_at = Instant::now();
+    let asked = reads.catalogue.dispatch(
+        &MINT.caller(),
+        "work_status_left_running",
+        &json!({ "agentPid": 77 }),
+    );
+    let Ok(Dispatched::Pending(fetch)) = asked else {
+        panic!("it is a fetch");
+    };
+    let answer = reads.pool.block_on(fetch.run());
+    let waited = asked_at.elapsed();
+    drop(ends);
+    assert!(answer.is_err(), "nothing was read, so nothing is told");
+    assert!(waited < Duration::from_millis(1_800), "it waited {waited:?}");
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing
