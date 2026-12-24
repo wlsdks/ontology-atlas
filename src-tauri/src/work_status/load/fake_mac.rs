@@ -5,9 +5,10 @@ use std::path::PathBuf;
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
-use crate::child_process::process_key::StartTime;
-use crate::work_status::agent_processes::{AgentTool, Birth, Listing, ProcessFacts};
 use crate::work_status::agent_sessions::plain_text::PlainText;
+use machine_calls::process_key::ProcessKey;
+use machine_calls::processes::Unlisted;
+use machine_facts::{AgentTool, Birth, Listing, ProcessFacts};
 
 pub(crate) const MIB: u64 = 1024 * 1024;
 pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
@@ -45,14 +46,22 @@ pub(crate) struct FakeMac {
     pub(crate) load_average_reads: usize,
 }
 
+/// Process `pid`, started at `moment` in the kernel's own unit.
+pub(crate) const fn started_at(pid: u32, moment: u64) -> ProcessKey {
+    ProcessKey::fixture_started(pid, moment)
+}
+
 impl LoadSource for FakeMac {
-    fn processes(&mut self) -> Option<Listing> {
+    fn processes(&mut self) -> Result<Listing, Unlisted> {
         self.listings += 1;
         if let Some(mut change) = self.before_listing.take() {
             change(self, self.listings);
             self.before_listing = Some(change);
         }
-        (!self.refuse_listing).then(|| Listing {
+        if self.refuse_listing {
+            return Err(Unlisted::Refused);
+        }
+        Ok(Listing {
             processes: self.processes.clone(),
             births: self.births.clone(),
         })
@@ -141,7 +150,7 @@ impl FakeMac {
         self.births.insert(
             pid,
             Birth {
-                started: StartTime::fixture(u64::from(pid)),
+                key: started_at(pid, u64::from(pid)),
                 uid: PERSON_UID,
             },
         );

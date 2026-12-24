@@ -18,6 +18,7 @@ export const rules = [
       /^src-tauri\/Cargo\.lock$/,
       /^src\/shared\/lib\/(?:[a-z-]+\/)*tauri-[a-z0-9-]+\.ts$/,
       /^src\/shared\/lib\/library\/source-citation\.ts$/,
+      /^src\/shared\/lib\/atlas-client\/call\.ts$/,
       /^src\/shared\/lib\/desktop-shell\/(?:cancellable-request|native-invoke)\.ts$/,
       /^src\/shared\/lib\/llm-connection\/source-briefing\.ts$/,
       /^src\/features\/library\/lib\/questions\/question-desk-brief\.ts$/,

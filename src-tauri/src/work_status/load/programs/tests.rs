@@ -2,10 +2,10 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::{MAX_PROGRAMS, OutsidePrograms, is_macos_own, program_name, shown_name};
-use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{EPOCH_SECONDS, FakeMac, MIB};
 use crate::work_status::load::offers::Offers;
 use crate::work_status::load::{Asked, sample};
+use machine_facts::AgentTool;
 
 fn outside(mac: &mut FakeMac) -> OutsidePrograms {
     sample(

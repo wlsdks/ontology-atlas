@@ -241,7 +241,8 @@ describe('Library retained answer refresh', () => {
     page.bridge.agent.read();
     page.bridge.agent.wait();
     if (manual) {
-      expect(await screen.findByTestId('acp-permission-card')).toHaveTextContent('The page keeps its shape');
+      const card = await screen.findByTestId('acp-permission-card');
+      await waitFor(() => expect(card, 'Rust judges the page after the card is drawn').toHaveTextContent('The page keeps its shape'));
       press(screen.getByTestId('acp-permission-reject'));
     } else {
       await waitFor(() => expect(page.bridge.sent.some(({ method, message }) => method === 'response' && message.id === 902

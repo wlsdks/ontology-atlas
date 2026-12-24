@@ -29,6 +29,11 @@ describe('platformOf', () => {
     [{ agentProcessesRead: known, loadRead: known }, 'macos'],
     [{ agentProcessesRead: known, loadRead: none }, 'linux'],
     [{ agentProcessesRead: none, loadRead: none }, 'windows'],
+    [{ agentProcessesRead: { kind: 'unknown', why: 'refused' }, loadRead: known }, 'macos'],
+    [{ agentProcessesRead: { kind: 'unknown', why: 'refused' }, loadRead: none }, 'linux'],
+    [{ agentProcessesRead: { kind: 'unknown', why: 'late' }, loadRead: known }, 'macos'],
+    [{ agentProcessesRead: { kind: 'unknown', why: 'failed' }, loadRead: known }, 'macos'],
+    [{ agentProcessesRead: { kind: 'unknown', why: 'stopped' }, loadRead: known }, 'macos'],
   ] as const)('%j is %s', (snapshot, platform) => {
     expect(platformOf(snapshot)).toBe(platform);
   });

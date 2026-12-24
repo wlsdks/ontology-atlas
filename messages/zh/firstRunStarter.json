@@ -26,6 +26,7 @@
   "errorRootRejected": "这个文件夹不能成为地图。请选择存放文档的文件夹，不要选系统文件夹或整个主目录。",
   "errorPathMissing": "找不到这个文件夹，可能已被移动或删除。请另选一个。",
   "errorGrantNeeded": "更新后，需要再选一次本体文件夹来确认访问权限。你的文档都还在。",
+  "errorNewerGrants": "您选择的文件夹列表由较新的 Atlas 保存，此 Atlas 无法读取，因此保留原样。如果文件夹仍在原处，重新选择即可在退出前打开它。在较新的 Atlas 中选择的文件夹可在那里打开。",
   "buildFromCodeWillCreate": "在 {project} 中创建 atlas 文件夹？",
   "buildFromCodeReuse": "{project} 已经有地图了",
   "buildFromCodeCreateGo": "创建",

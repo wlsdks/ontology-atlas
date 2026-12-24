@@ -31,25 +31,27 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist", "read_restorable"]
+written_by = ["Registry::forget_recorded", "Registry::persist"]
 kind = "record"
 consent = true
 cap = "1 MiB"
+newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist_sources", "read_restorable"]
+written_by = ["Registry::persist_sources"]
 kind = "record"
 consent = true
 cap = "1 MiB"
+newer_case = "a_newer_source_grants_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "last-places/1/last-places.json"
 owner = "ontology_atlas::vault::last_place"
-written_by = ["PlacesStore::mark_opened", "PlacesStore::save"]
+written_by = ["PlacesStore::note_opened", "PlacesStore::save"]
 kind = "derived"
 format = 1
 format_field = "v"
@@ -73,6 +75,7 @@ owner = "agent_undo::content_store"
 written_by = ["ContentStore::appender", "ContentStore::sweep"]
 kind = "record"
 cap = "256 MiB a pack, 1 GiB of copies"
+newer_case = "a_newer_undo_pack_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -80,33 +83,39 @@ path = "agent-undo/<vault key>/content/index.txt"
 owner = "agent_undo::content_store"
 written_by = ["ContentStore::appender", "ContentStore::sweep"]
 kind = "record"
+newer_case = "a_newer_undo_index_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "agent-undo/<vault key>/vault-scan.json"
-owner = "agent_undo::undo_store"
-written_by = ["UndoStore::save_scan"]
+owner = "agent_undo::undo_store::kept_files"
+written_by = ["write_scan"]
 kind = "derived"
+format = 1
+newer_case = "a_newer_undo_scan_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "agent-undo/<vault key>/vault-root"
-owner = "agent_undo::undo_store"
-written_by = ["UndoStore::begin_turn"]
+owner = "agent_undo::undo_store::kept_files"
+written_by = ["RecordedRoot::write"]
 kind = "record"
+newer_case = "a_newer_undo_vault_root_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "agent-undo/<vault key>/open-turn.json"
 owner = "agent_undo::cut_short_turn"
-written_by = ["OpenTurnMark::write"]
+written_by = ["OpenTurnMark::remove", "OpenTurnMark::write"]
 kind = "record"
+format = 1
+newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "harness-improve/settings.json"
 owner = "ontology_atlas::harness_improve::runtime::store"
-written_by = ["Store::save_settings", "Store::settings_or_create"]
+written_by = ["Store::save_settings"]
 kind = "record"
 consent = true
 format = 1
@@ -121,6 +130,7 @@ written_by = ["Store::save_ledger"]
 kind = "record"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_ledger_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -130,6 +140,7 @@ written_by = ["Store::save_dismissed"]
 kind = "record"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_dismissed_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -139,6 +150,7 @@ written_by = ["Store::save_findings"]
 kind = "derived"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_findings_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -148,6 +160,7 @@ written_by = ["Store::save_state"]
 kind = "derived"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_state_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -156,12 +169,13 @@ owner = "ontology_atlas::harness_improve::memory::writes"
 written_by = ["retire", "save_version"]
 kind = "record"
 cap = "90 days"
+newer_case = "a_newer_saved_version_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "recheck-pending/<vault key>.json"
 owner = "ontology_atlas::git::recheck"
-written_by = ["Vault::set_aside_pending", "Vault::write_pending"]
+written_by = ["Vault::write_pending", "recover_run"]
 kind = "record"
 format = 1
 newer_case = "a_newer_recheck_journal_is_kept_as_it_is"
@@ -193,6 +207,8 @@ kind = "derived"
 format = 1
 format_field = "version"
 cap = "16 MiB, 400 copies"
+newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
+told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
@@ -201,6 +217,9 @@ path = "public-pr-copies/lock"
 owner = "ontology_atlas::git::briefing::prs::cache::confined"
 written_by = ["Store::open"]
 kind = "derived"
+format = 1
+newer_case = "a_newer_pull_request_copies_pair_is_kept_as_it_is"
+told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
 
 [[file]]
 place = "app-data"
@@ -241,8 +260,10 @@ format_of = "Hugging Face tokenizers"
 place = "app-data"
 path = "models/bge-m3/manifest.json"
 owner = "ontology_atlas::llm::embed::builtin"
-written_by = ["ModelStore::convert_and_check"]
+written_by = ["ModelStore::convert_and_check", "ModelStore::note_opened"]
 kind = "derived"
+format = 1
+newer_case = "a_newer_model_manifest_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -273,6 +294,8 @@ path = "models/bge-m3/download/open-run.json"
 owner = "ontology_atlas::llm::embed::builtin::download"
 written_by = ["mark_open"]
 kind = "record"
+format = 1
+newer_case = "a_newer_open_run_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -334,8 +357,9 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
 owner = "ontology_atlas::acp::isolation::sign_in"
-written_by = ["SignIn::wait_within"]
+written_by = ["mark_signed_in_here"]
 kind = "record"
+newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -359,6 +383,8 @@ path = "bin/<program>"
 owner = "ontology_atlas::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
+told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -366,6 +392,8 @@ path = "bin/<program>.version"
 owner = "ontology_atlas::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
+told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -489,18 +517,21 @@ path = "undone/<run>/<path>"
 owner = "ontology_atlas::git::recheck"
 written_by = ["put_back"]
 kind = "record"
+newer_case = "a_newer_recheck_copy_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
 path = "undone/<round>/<path>"
 owner = "src/views/library/lib/rounds/use-rounds-runner.ts"
 kind = "record"
+newer_case = "a_newer_round_copy_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
 path = "removed/<time>/<path>"
 owner = "src/features/ontology-reset/model/move-concept-documents.ts"
 kind = "record"
+newer_case = "a_newer_removed_document_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -548,7 +579,7 @@ cap = "4,000,000 characters"
 place = "vault"
 path = "agent-activity.json"
 owner = "src/views/home/lib/agent/acp-agent-heartbeat.ts"
-kind = "record"
+kind = "scratch"
 
 [[file]]
 place = "vault"

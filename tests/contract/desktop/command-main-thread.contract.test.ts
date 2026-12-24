@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * A `#[tauri::command]` without `(async)` runs on the main thread and stops the event loop, which
  * also delivers emitted progress events. Commands that wait on network, subprocess or filesystem
@@ -9,6 +11,8 @@ import { describe, expect, it } from 'vitest';
  * Every command that stays sync is named below with its reason, so a new one is a decision.
  * A command that is `(async)` on a plain `fn` runs on a worker of the async runtime instead, and
  * hands that worker on before it waits.
+ * An operation of the catalogue names no thread: a query is answered on the main thread and a fetch
+ * on the blocking pool, so a read that waits must be declared a fetch.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -179,7 +183,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'open_vault/search/documents.rs', fn: 'open_vault_rank_documents', because: 'ranks every document of the open folder and reads up to 15 of their files' },
   { file: 'app_shell/app_log.rs', fn: 'reveal_app_log_dir', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'connectors/runtimes.rs', fn: 'resolve_connector_runtimes', because: 'looks for five programs in every PATH folder' },
-  { file: 'work_status/mod.rs', fn: 'work_status_field', because: 'lists every tracked file of up to 64 worktrees with git' },
   { file: 'work_status/mod.rs', fn: 'work_status_stop_server', because: 'writes a log line and waits for the signalled server to end' },
 ];
 
@@ -281,6 +284,9 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan, behind a lock no holder keeps across a wait' },
 ];
 
+/** Operations answered on the main thread, each with why it never waits. Any other read is a `Fetch`. */
+const QUERIES: { operation: string; because: string }[] = [];
+
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
 const LAUNCH_STEPS: { file: string; fn: string }[] = [{ file: 'app_shell/tray.rs', fn: 'install_native_tray' }];
 
@@ -294,6 +300,12 @@ function rustFiles(dir: string): string[] {
     if (entry.isDirectory()) return rustFiles(path);
     return entry.name.endsWith('.rs') ? [path] : [];
   });
+}
+
+/** The operations `body` declares, by kind; its tests declare their own. */
+function readsOf(body: string): { queries: string[]; fetches: string[] } {
+  const declared = (kind: string) => [...codeOnly(body).matchAll(new RegExp(`^[ \\t]*impl(?:<[^\\n]*>)? (?:\\w+::)*${kind} for (\\w+)`, 'gm'))].map((match) => match[1]!);
+  return { queries: declared('Query'), fetches: declared('Fetch') };
 }
 
 const COMMAND_ATTRIBUTE = /^[ \t]*#\[tauri::command\b/gm;
@@ -431,6 +443,25 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
       'these commands wait on something the app does not control, so a bare #[tauri::command] ' +
         'freezes the window and queues every event the wait was supposed to report',
     ).toEqual([]);
+  });
+
+  it('answers no read on the main thread that is not named here with why it never waits', () => {
+    const isTestFile = (path: string) => /(?:^|\/)(?:tests?|\w+_tests)(?:\.rs$|\/)/.test(path);
+    const shipped = repositoryFiles('src-tauri')
+      .filter((path) => /^src-tauri\/(?:crates\/[^/]+\/)?src\/.+\.rs$/.test(path) && !isTestFile(path))
+      .map((path) => readsOf(readFileSync(join(repoRoot, path), 'utf8')));
+
+    expect(shipped.flatMap(({ fetches }) => fetches).length, 'no fetch found').toBeGreaterThanOrEqual(12);
+    expect(
+      shipped.flatMap(({ queries }) => queries).sort(),
+      'a query runs on the main thread, so one that waits on a disk, a program or a lock freezes the window: ' +
+        'declare it a `Fetch`, or name it under QUERIES with why it never waits',
+    ).toEqual(QUERIES.map(({ operation }) => operation).sort());
+  });
+
+  it('tells a query from a fetch by its declaration', () => {
+    const declared = 'impl Query for OpenTabs {\n}\nimpl atlas_contract::Fetch for GitLog {\n}\n// impl Query for Commented {\n';
+    expect(readsOf(declared)).toEqual({ queries: ['OpenTabs'], fetches: ['GitLog'] });
   });
 
   it('keeps the folder picker on the main thread', () => {

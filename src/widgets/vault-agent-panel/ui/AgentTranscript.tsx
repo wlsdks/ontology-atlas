@@ -49,7 +49,6 @@ export function AgentTranscript({
   onHoverSlug,
   onPrefill,
   onOpenModels,
-  renderProposal = () => null,
 }: {
   turns: readonly AgentTurn[];
   names: ReadonlyMap<string, ConceptName>;
@@ -61,7 +60,6 @@ export function AgentTranscript({
   /** Seats words in the box and focuses it; never sends. */
   onPrefill: (text: string) => void;
   onOpenModels: () => void;
-  renderProposal?: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
@@ -129,7 +127,6 @@ export function AgentTranscript({
                   onHoverSlug={onHoverSlug}
                   onPrefill={onPrefill}
                   onOpenModels={onOpenModels}
-                  renderProposal={renderProposal}
                 />
               ),
             )}
@@ -182,7 +179,6 @@ function TranscriptEvent({
   onHoverSlug,
   onPrefill,
   onOpenModels,
-  renderProposal,
 }: {
   event: Exclude<AgentEvent, { kind: 'toolLine' }>;
   echoesSubject: boolean;
@@ -196,7 +192,6 @@ function TranscriptEvent({
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
   onOpenModels: () => void;
-  renderProposal: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
@@ -256,9 +251,6 @@ function TranscriptEvent({
         </div>
       );
     }
-
-    case 'proposal':
-      return renderProposal(event);
 
     case 'notice': {
       if (event.code === 'aborted') {

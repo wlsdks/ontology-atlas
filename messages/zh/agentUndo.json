@@ -51,6 +51,7 @@
     "keptChanging": "复制时文件一直在变化",
     "copyDamaged": "保存的副本缺失或已损坏",
     "notGranted": "这个文件夹已不再在 Atlas 中打开",
+    "newerStore": "此文件夹的撤销存储由较新的 Atlas 写入，因此此 Atlas 保留原样",
     "fileNotWritten": "无法写入文件夹中的文件",
     "storeUnavailable": "无法写入应用数据文件夹中的撤销存储"
   }

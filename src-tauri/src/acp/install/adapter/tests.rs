@@ -372,7 +372,7 @@ fn a_fetch_that_is_killed_ends_what_it_started_and_answers() {
     );
     let pid = std::fs::read_to_string(&npm).unwrap();
     let pid = pid.trim().parse().unwrap();
-    wait_until(|| !crate::child_process::signal::process_is_signallable(pid));
+    wait_until(|| !machine_calls::signal::process_is_signallable(pid));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -548,7 +548,7 @@ fn the_app_s_exit_ends_a_running_fetch_and_its_children() {
     );
     assert!(!fetches.is_fetching("claude-acp"));
     // Signal 0 probes whether npm's own child outlived the kill (only the group reaches it).
-    wait_until(|| crate::child_process::signal::probe_process(forked_pid.cast_unsigned()).is_err());
+    wait_until(|| !machine_calls::signal::process_is_signallable(forked_pid.cast_unsigned()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -564,7 +564,7 @@ fn a_fetch_spawned_after_the_exit_collected_its_pids_is_still_ended() {
         late.process_group(0);
     }
     let mut child = late.spawn().unwrap();
-    let key = crate::child_process::process_key::ProcessKey::of_child(&child).unwrap();
+    let key = machine_calls::process_key::ProcessKey::of_child(&child).unwrap();
     fetches.record_process("claude-acp", key);
     assert!(
         child.wait().unwrap().code().is_none(),

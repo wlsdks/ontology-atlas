@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { McpServerLaunch } from '@/shared/config';
@@ -66,11 +69,12 @@ describe('who holds the write checkpoint', () => {
     const isolated = [...block.slice(0, block.indexOf('];')).matchAll(/id:\s*"([^"]+)"/g)].map(
       (m) => m[1],
     );
-    expect(isolated.length, 'the Rust isolation table must not be empty').toBeGreaterThan(0);
-    for (const id of [...isolated, 'codex-acp', 'amp-acp', 'unknown-agent']) {
-      if (runtimeOwnsWriteGate(id)) {
-        expect(isolated, `${id} owns the gate but Rust does not isolate it`).toContain(id);
-      }
-    }
+    // Every runtime the app can start, so one named only on this side is looked at too.
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), 'src-tauri/src/acp-registry.json'), 'utf8'),
+    ) as { agents: Array<{ id: string }> };
+    const owners = registry.agents.map(({ id }) => id).filter(runtimeOwnsWriteGate);
+    expect(owners.length, 'no runtime of the registry owns the gate').toBeGreaterThan(0);
+    expect(owners.filter((id) => !isolated.includes(id)), 'owns the gate but Rust does not isolate it').toEqual([]);
   });
 });

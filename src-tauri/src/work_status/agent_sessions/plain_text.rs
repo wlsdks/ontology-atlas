@@ -16,8 +16,9 @@ pub(crate) const CODE_POINTS_PER_CHAR: usize = 4;
 /// A model's name longer than this is not a model's name, so none is shown.
 pub(crate) const MODEL_MAX_CHARS: usize = 40;
 
+/// Plain text from the person's own tool: shown, never parsed, linked or sent on.
 #[derive(Clone, PartialEq, Eq, Serialize)]
-#[serde(transparent)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct PlainText(String);
 
 /// A session's name: one line of plain text of at most `NAME_MAX_CHARS`.

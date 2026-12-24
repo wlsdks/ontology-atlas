@@ -23,10 +23,10 @@ const main: WorktreeRow = {
   lastCommitAt: COMMITTED_S, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [],
 };
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
-  stamp: 's', commits: [{ hash: 'a', subject: 'feat: read coupons', at: COMMITTED_S }], onBase: true, uncommitted: 0, latestFile: null, files: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch,
+  stamp: 's', commits: [{ hash: 'a', subject: 'feat: read coupons', at: COMMITTED_S }], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch,
 });
 const port = (first: number, patch: Partial<PortRow> = {}): PortRow => ({ ports: [first], holder: { kind: 'outside' }, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
-const withPorts = (ports: PortRow[] | null): Monitor['load'] => ({ ...LOAD_PENDING, status: 'read', sample: { status: 'read', sessions: {}, mac: null, ports } });
+const withPorts = (ports: PortRow[] | null): Monitor['load'] => ({ ...LOAD_PENDING, status: 'read', sample: { status: 'read', sessions: {}, mac: null, ports, outsidePrograms: null } });
 
 const open = (patch: Partial<Monitor> = {}) => render(
   <IntlProvider locale="en" messages={en}>
@@ -50,6 +50,18 @@ it('says no agent works, gives the command that starts one, and what the last co
   expect(screen.getByTestId('monitor-last-commit')).toHaveTextContent('Last commit 26 h ago' + 'feat: read coupons');
   expect(screen.getByTestId('monitor-nothing-left')).toHaveTextContent(words.idle.nothing);
   expect(screen.queryByTestId('monitor-session-list')).toBeNull();
+});
+
+it.each([
+  ['refused', words.idle.unreadBody],
+  ['late', words.idle.unreadBody],
+  ['failed', words.idle.unreadBody],
+  ['stopped', words.idle.stoppedBody],
+] as const)('says the agents were not read, never that none works, while the processes are unknown: %s', async (processesUnread, body) => {
+  open({ processesUnread, sessionList: 'pending' });
+  expect(await lead()).toHaveTextContent(words.idle.unreadTitle + body);
+  expect(screen.queryByText(words.idle.title)).toBeNull();
+  expect(screen.queryByTestId('monitor-start-command')).toBeNull();
 });
 
 it('claims only the agents it reads when another one is on this computer', async () => {
@@ -80,7 +92,7 @@ it('lists what is left: eight files and a count, the other worktrees in a line, 
   open({
     worktrees: [main, { ...main, id: 'b', branch: 'feat/b', mainCheckout: false }],
     activity: new Map([
-      ['main', read({ uncommitted: 143, files: Array.from({ length: 12 }, (_, at) => ({ path: `src/${at}.ts`, changedAt: 1 })) })],
+      ['main', read({ uncommitted: 143, files: Array.from({ length: 12 }, (_, at) => ({ path: `src/${at}.ts`, changedAt: 1, isNew: false })) })],
       ['b', read({ uncommitted: 2 })],
     ]),
     load: withPorts([port(3000, { ports: [3000, 3001, 3002], script: 'vite.js', folder: ['shop'] }), port(11434, { name: 'Sample Models', tool: 'other' })]),
