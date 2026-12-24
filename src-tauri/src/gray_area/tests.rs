@@ -46,7 +46,8 @@ impl Fixture {
         fs::write(code.join("src/a.ts"), "export const value = true;\n").unwrap();
         let code = crate::canonical_root(code.to_str().unwrap()).unwrap();
         let vault = crate::canonical_root(vault.to_str().unwrap()).unwrap();
-        let source_id = crate::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
+        let source_id =
+            ::project_source::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         fs::write(
             vault.join(".ontology-atlas/project-sources.json"),
@@ -156,7 +157,7 @@ fn a_picker_rejected_root_never_offers_source_recovery() {
     let f = Fixture::new();
     let sidecar = f.vault.join(".ontology-atlas/project-sources.json");
     let mut data: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
-    let source_id = crate::source_digest(&[b"folder", b"/"]);
+    let source_id = ::project_source::source_digest(&[b"folder", b"/"]);
     data["bindings"][0]["rootPath"] = json!("/");
     data["bindings"][0]["sourceId"] = json!(source_id);
     data["bindings"][0]["receipt"]["sourceId"] = json!(source_id);

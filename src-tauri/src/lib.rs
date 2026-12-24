@@ -95,7 +95,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use project_source::{run_source_git, source_digest};
+pub(crate) use project_source::run_source_git;
 use vault::location::default_vault_parent_dir;
 pub(crate) use vault::scope::{
     canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,

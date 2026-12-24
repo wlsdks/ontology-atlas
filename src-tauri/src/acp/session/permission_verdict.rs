@@ -305,7 +305,7 @@ pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
 /// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
 /// or unreadable.
 fn bound_projects(vault_root: &Path) -> Vec<String> {
-    let Ok(text) = crate::gray_area::scope::read_text(
+    let Ok(text) = crate::vault::read::read_text_without_links(
         vault_root,
         Path::new(".ontology-atlas/project-sources.json"),
     ) else {

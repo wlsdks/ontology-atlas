@@ -14,6 +14,7 @@ pub(crate) mod location;
 pub(crate) mod map_analysis_record;
 pub(crate) mod note_texts;
 pub(crate) mod operations;
+pub(crate) mod project_binding;
 pub(crate) mod read;
 pub(crate) mod reads;
 pub(crate) mod recorded_unknowns;

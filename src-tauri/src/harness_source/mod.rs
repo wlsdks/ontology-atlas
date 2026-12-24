@@ -9,7 +9,7 @@ mod tests;
 
 pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::gray_area::scope::resolve_binding_metadata;
+use crate::vault::project_binding::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;

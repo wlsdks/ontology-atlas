@@ -62,7 +62,7 @@ fn bound_vault(source: &str) -> Option<String> {
     }
     let source = crate::verbatim::canonicalize(source).unwrap();
     let vault = source.parent()?.join("bound");
-    let id = crate::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
+    let id = ::project_source::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
     let binding = json!({ "contractVersion": 1, "bindings": [{
         "projectSlug": "fixture", "sourceId": id, "rootPath": source, "kind": "git",
         "boundAt": "2026-01-01",
