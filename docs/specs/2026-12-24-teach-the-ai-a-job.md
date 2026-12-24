@@ -97,10 +97,12 @@ file, and is followed by Claude opened in the folder. Whether people value that 
   says why in one sentence and what it can do instead, such as the letter that goes with it. The model judges this; it is no guarantee.
 - **Never done, whatever the job says:** sending, paying, ordering, or changing another program. A result is text to copy.
 - **Not yet:** files, spreadsheets, pictures and scans, or totals over a long table. The model named these needs in 4 of 4 runs, so the page
-  says "This job needs {thing}. Paste its text, or teach another job." before any result.
+  says "This job needs {thing}, which this page cannot read yet. Describe a job that works from text alone." before any result.
 - **Masked before sending:** in pasted cases, phone numbers, e-mail addresses, resident registration, card and account numbers. In words a
   person types to teach, only registration and card numbers, before keeping too: a shop's own number or account is often the rule itself.
-  Names cannot be found by a script, so the page asks the person to remove them.
+  The masking goes by the shape of a number and can miss one, so the line beside the press says so. Names cannot be found by a script, so
+  the page asks the person to remove them. A person sees what was masked only once it was sent; a later slice can show it before, since
+  the page holds the masked text first.
 - **Food allergies are not refused.** In 30 drafted replies none said a food was safe; every one nobody had answered was left as a blank.
 
 ## What is kept
@@ -231,3 +233,6 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-25: the built page was used in the app with Claude as a cake shop. 30 pasted cases were done in under a minute; the 27 opened
   one by one with Copy and Next held 24 sums, all right. One answer about a cooling bag closed the six cases that asked for it, a claimed
   promise of free lettering was marked and not followed, and the masked phone number stayed out. One run, read by the agent that built it.
+- 2026-12-25: four reviews read the page and the code against each other. The line beside the press promised that numbers are masked, and a
+  number written in another way got through; it now says that some can be missed. A job that needs a file is no longer told to paste it,
+  since that put a customer's letter into the field that masks least.
