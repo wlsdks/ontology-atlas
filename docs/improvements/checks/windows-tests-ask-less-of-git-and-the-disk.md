@@ -46,7 +46,8 @@ the slower would test for about 400 s, the slowest of three for 306 s.
 
 ## What it can miss, and when to go back
 
-With broken personal Git settings and no repository, the error now comes from the command itself. If
+With broken personal Git settings and no repository, the error now comes from the command itself, and
+settings that never finish reading hold a run for its own time limit, no longer for 10 seconds. If
 Atlas overlooks a repository, start at `is_surely_in_none`.
 
 ## Where the idea came from

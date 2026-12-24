@@ -8,11 +8,12 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::HardeningError;
 use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
+use crate::git_folder::git_folder;
 use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
 use crate::program_keys::may_hold_one;
 use crate::text_files::{NamedTexts, refuse_unbounded};
@@ -236,10 +237,16 @@ pub(crate) fn is_surely_in_none(folder: &Path) -> bool {
             .ancestors()
             .all(|above| is_absent(above.join(".git")) && is_absent(above.join("HEAD")))
     };
+    // Windows trims a name such as `notes.` where a program does not ask it not to, so `git` may
+    // look in the folder `notes` beside it.
+    let is_kept_long = |folder: &Path| {
+        let given = git_folder(folder);
+        matches!(given.components().next(), Some(Component::Prefix(prefix)) if prefix.kind().is_verbatim())
+    };
     // `git` looks above the real folder; the one named is looked at as well, to be sure.
     [fs::canonicalize(folder), std::path::absolute(folder)]
         .into_iter()
-        .all(|folder| folder.is_ok_and(holds_none))
+        .all(|folder| folder.is_ok_and(|folder| !is_kept_long(&folder) && holds_none(folder)))
 }
 
 fn is_same_folder(one: &Path, other: &Path) -> bool {
@@ -685,6 +692,18 @@ mod tests {
 
         link(root.join("nowhere"), root.join("vault/.git")).expect("link");
         assert!(!is_surely_in_none(&vault), "a name that leads nowhere");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_windows_would_name_otherwise_is_left_to_git() {
+        let base = tempfile::tempdir().expect("folder");
+        let root = fs::canonicalize(base.path()).expect("folder");
+        for name in ["notes", "notes."] {
+            fs::create_dir(root.join(name)).expect("folder");
+        }
+        assert!(is_surely_in_none(&root.join("notes")));
+        assert!(!is_surely_in_none(&root.join("notes.")));
     }
 
     /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.
