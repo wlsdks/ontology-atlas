@@ -148,6 +148,24 @@ fn a_new_capability_stands_by_its_domain_among_many_projects() {
     }
 }
 
+/// A folder can open with captions past the share of the window they rest at: a save that brings no
+/// name takes none of them, and the next domain, whose name needs the room, does.
+#[test]
+fn a_save_that_brings_no_domain_takes_no_captions() {
+    let names: Vec<String> = (0..8).map(|k| format!("p{k}")).collect();
+    let mut sizes: Vec<(&str, Vec<usize>)> = (names.iter())
+        .map(|name| (name.as_str(), vec![3, 3]))
+        .collect();
+    let opened = drawn(&folder_of(&sizes), None);
+    assert!(!opened.compact_titles, "opens with captions");
+    sizes[0].1[0] += 1;
+    let capability = drawn(&folder_of(&sizes), Some(&sent(&opened)));
+    assert!(!capability.compact_titles, "a new capability");
+    sizes[0].1.push(3);
+    let domain = drawn(&folder_of(&sizes), Some(&sent(&capability)));
+    assert!(domain.compact_titles, "a new domain");
+}
+
 /// A concept that comes in no domain keeps off every project's mark, as it does off its domains.
 #[test]
 fn a_loose_concept_stands_on_no_project() {

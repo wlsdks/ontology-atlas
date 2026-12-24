@@ -1028,7 +1028,8 @@ pub(crate) fn lay_out_projects(input: &LayoutInput<'_>, stop: &Stop<'_>) -> Opti
         ..full
     });
     if let Some(pins) = input.pins {
-        let compact = pins.compact_titles || (rows.is_some() && grounds.captions_outgrow(full));
+        let compact =
+            pins.compact_titles || (rows.is_some() && grounds.captions_outgrow(full, pins));
         let frame = rows.filter(|_| compact).unwrap_or(full);
         if let Some(pass) = as_shown(grounds, pins, frame) {
             return Some(pass.into_layout(area, compact));

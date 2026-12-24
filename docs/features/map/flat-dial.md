@@ -64,8 +64,8 @@ the picture clearly larger, the layout is fitted to the name rows and the
 captions rest: a resting caption draws only what is to review, and a pointed-at or
 selected domain shows its whole caption; the resting lines, the scope line and
 the key still state the connections. A rebuild that keeps remembered
-positions keeps captions at rest; where they are shown, they rest once the names and captions would
-take half the window, about where a folder opens with them at rest. The hub reserves the circle
+positions keeps captions at rest; where they are shown, they rest with the first new domain that has
+the names and captions take half the window, about where a folder opens with them at rest. The hub reserves the circle
 its name and caption lines take, in screen pixels too. The clusters then spread to the overview's aspect, so
 the first fit fills the free map. Concepts outside every domain sit in an
 empty corner. Every domain and capability keeps a disc and a pick target,

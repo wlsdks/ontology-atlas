@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 
 use super::arrange::{joined, moved, shown_in};
 use super::{Grounds, Loose, PASSES_MOST, Pass, SCALE_MARGIN};
+use crate::Pins;
 use crate::cluster::footprint_of;
 use crate::fit::FitFrame;
 use crate::seed::hypot;
@@ -17,8 +18,8 @@ const COVERED: f64 = 0.65;
 /// The names get room for at most this many times what the members cover. Past that no scale gives
 /// every name its room, and a larger one only shows the map smaller, its marks over one another.
 const NAMES_MOST: f64 = 1.5;
-/// The share of the window past which a grown map's names keep their captions no longer. A folder opens
-/// with them at rest from about there on, so a save of one just opened takes none away.
+/// The share of the window past which a grown map's names keep their captions no longer. Most folders
+/// open with them at rest from about there on.
 const CAPTIONS_REST: f64 = 0.5;
 
 fn circle(r: f64) -> f64 {
@@ -73,10 +74,13 @@ impl Grounds<'_> {
         libm::sqrt(self.members() / left).max(1.0)
     }
 
-    /// Whether the names and captions of `full` take too much of the window, so the captions rest.
-    /// O(domains).
-    pub(super) fn captions_outgrow(&self, full: FitFrame<'_>) -> bool {
-        (self.window()).is_some_and(|window| self.names(full) >= window * CAPTIONS_REST)
+    /// Whether a save on the map `pins` hold brings a domain whose name, with the names and captions
+    /// of `full`, takes too much of the window, so the captions rest. A folder can open with captions
+    /// past that share: a save that brings no domain leaves them. O(domains).
+    pub(super) fn captions_outgrow(&self, full: FitFrame<'_>, pins: &Pins) -> bool {
+        let mut domains = self.input.model.domains.iter();
+        domains.any(|domain| !pins.positions.contains_key(&domain.id))
+            && (self.window()).is_some_and(|window| self.names(full) >= window * CAPTIONS_REST)
     }
 
     /// `pass` with the box round it, and the scale that shows the box, read at the size its names
