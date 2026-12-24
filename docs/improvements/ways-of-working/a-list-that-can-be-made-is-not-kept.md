@@ -11,7 +11,7 @@ result: "one file that 166 commits of 36 hours rewrote is gone; its merge confli
 
 ## The problem
 
-`docs/improvements/INDEX.md` held one line for every improvement. A command wrote it from the files
+The file `INDEX.md` of `docs/improvements/` held one line for every improvement. A command wrote it from the files
 beside it, and a check failed while it differed. So every branch that added an improvement changed the
 same file: 166 commits did in the 36 hours before 25 December 2026, counting merges. Two branches that
 added neighbouring lines met there. On that day a merge of `main` into one of our branches stopped at it,
