@@ -116,6 +116,7 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     fn perform(&self, cleared: Cleared<'_, Self::Target, Self::Seen>) -> Became<A::Did, A::Failure>;
     fn word(did: &A::Did) -> &'static str { "done" }
     fn claims(targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> { vec![Claim::act::<A>()] }
+    const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;     // section 7, "A full disk"
 }
 ```
 
@@ -125,6 +126,10 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
   review of each act looks for that.
 - **`Cleared` is the one proof** an effect function takes. It has no public constructor and no `Clone`,
   and it cannot be kept past the call (`atlas-contract/src/wrong_acts.rs`).
+- **What `Cleared` proves of the line is in its type.** `Cleared<Target, Seen>` means `LineStands`, which
+  only a line on the disk hands out, and it is all that `perform` takes. `Cleared<Target, Seen,
+  LineFollows>` is made only after the disk answered that it is full, and only the function an act names in
+  `REMOVES_REMADE` takes it. An act that names none has no function the door could hand it to.
 - **`Became`** is `Done`, `NotDone` or `Unknown`. Until the first act needs a settle step, each act
   answers it itself.
 
@@ -160,6 +165,9 @@ names a revision no owner raised and fails.
          Atlas closing is asked before 1 and again between 2 and 3
 ```
 
+One kind of act goes on where step 1 finds the disk full, and has one line after step 3 instead: section 7,
+"A full disk".
+
 - **Why the line comes before the second look.** The plan verified first and logged after. A line takes
   3 ms at the median and 7 ms at the worst here, and a target that changed in that time was changed all
   the same: planted in that order, the test `what_changed_while_its_line_was_written_is_left_alone`
@@ -189,7 +197,8 @@ names a revision no owner raised and fails.
 - **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
   its caller names, so the door and the writers of notes can share one deadline.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
-  `Door::unended` lists such lines, and nothing is repeated.
+  `Door::unended` lists such lines, and nothing is repeated. No line at all means that nothing was changed,
+  except for an act that `REMOVES_REMADE` output (section 7, "A full disk").
 
 **Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
 differs from the text above, the text above is what runs.
@@ -465,13 +474,42 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 ```
 
 `id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
-kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first press until
-Atlas quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
+kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first call of
+`Door::unended` or the first press until Atlas quits. Atlas is to call `Door::unended` as it starts, so that a
+press on a disk that filled up since finds the log open; no code of the app does yet. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
 never as text, which may name a path. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
 which S13 brings with a proof type of its own that no act which deletes a file can take.
+
+**A full disk: the line may follow the change, for output that is made again.** An act that clears build
+output is needed most when the disk is full, and the line it could not write would keep it from making the
+room. So an act may declare, by `REMOVES_REMADE`, that all it removes is made again by the next run of the
+tool that made it. For such an act alone:
+
+- **Only "no space left" counts** (`StorageFull`). No permission, any other failed write or flush, a used-up quota, a disk that
+  cannot lock and a second Atlas refuse it as they refuse every act.
+- **Nothing else is skipped.** The offer, the claims, the second look and the question whether Atlas closes
+  are the same.
+- **One line follows each change**, flushed. It holds both halves and says how it came, so nobody reads it as
+  a line that stood before: `{"v":1,…,"act":"…","will":{…},"became":"done","written":"afterwards"}`. The
+  next target asks for a line of its own first, so once there is room the order is the usual one.
+- **If that line fails too**, whatever the reason, the target's answer carries `"isUnrecorded": true` and the
+  next target is still begun. Atlas does not try that line again.
+- **No log yet and no room to make one:** the act goes on in the same way, and the log is made after the first
+  change. Until then Atlas holds no lock, so a second Atlas could clear at the same time. Each still looks
+  again before each change, and the act's own locks (Cargo's, for build output) decide between them.
+- **If Atlas dies between the change and its line**, the next start finds no line, or a torn one it skips. It
+  cannot know that the change was made, and `Door::unended` does not name it. So for these acts a missing
+  line is never told as "it did not happen"; what is there is read from the disk. A normal quit waits for
+  the line (`Door::drain`).
+
+It is safe because the worst a missing record hides is output that was made again: no source, no setting and no
+work of a person or an agent. The types keep every other act out, but they cannot check the declaration
+itself: a review of an act that sets `REMOVES_REMADE` asks whether each thing it removes is made again. Decided in
+[the build output spec](../specs/2026-12-25-build-output.md), whose first decision record comes with the
+act that uses it. It is apart from the unrecorded stop of record D7 below, which still deletes nothing.
 
 The plan, for what is not said above:
 
@@ -491,15 +529,16 @@ The plan, for what is not said above:
 - **One writer.** The log's writer takes an exclusive lock on the file. A process that cannot take
   it refuses every act with `cannot-record` (Q43). One instance is already promised by a plugin
   (`lib.rs:205`); this makes the promise checked at the one place it matters.
-- **If the log cannot be written, the act does not happen.** The door answers `cannot-record`.
+- **If the log cannot be written, the act does not happen.** The door answers `cannot-record`. What is made
+  again is the built exception above.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
-- **The one exception: an unrecorded stop** (record D7, decided by the owner on 2026-12-21). A full
+- **The one planned exception: an unrecorded stop** (record D7, decided by the owner on 2026-12-21). A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
   2.3.2: Ask before every write, a read switched off, unlisting, withdrawing a bot, removing a
-  connector or a key). The list is closed. Every other act is refused with `cannot-record`.
+  connector or a key). The list is closed. Every other act but the built exception is refused with `cannot-record`.
   - The receipt and the row say "Stopped. Not recorded.", or for a revocation what was taken away
     and "Not recorded."
   - The door keeps a note of each unrecorded stop in memory (Q28). When the log can be written

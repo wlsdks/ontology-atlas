@@ -10,8 +10,8 @@ use std::time::Instant;
 use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
-use crate::act_log::{ActLog, Unended};
-use crate::{Claim, Failure, Offered, Performs};
+use crate::act_log::{ActLog, LineFollows, Unended};
+use crate::{Claim, EffectOf, Failure, Offered, Performs};
 use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
 use desk::{Desk, Found, Offer};
@@ -87,7 +87,10 @@ impl Door {
         }))
     }
 
-    /// The changes an earlier Atlas left without an ending: it has no record of how they ended.
+    /// The changes an earlier Atlas left without an ending: it has no record of how they ended. An act
+    /// that `REMOVES_REMADE` output may also have made one that has no line at all.
+    ///
+    /// It takes the log, so Atlas asks at its start: a press on a disk that filled up since finds it open.
     pub fn unended(&self) -> Result<Vec<Unended>, Failure> {
         Ok(self.with_log(|log| Ok(log.unended().to_vec()))?)
     }
@@ -140,15 +143,27 @@ impl Door {
 
     /// Makes the changes offered, or waits for whoever does. It blocks for as long as they take, and
     /// only its first caller hears each step.
-    pub(crate) fn press(
+    pub(crate) fn press_of<A: Act, P: Performs<A>>(
         &self,
-        act: &'static str,
         id: OfferId,
         on_step: &OnStep,
     ) -> Result<Arc<[Ended]>, Failure> {
         // First, so that a press which cannot be recorded leaves its offer standing. A press under way
         // is still joined: the log it took is never given back.
-        self.with_log(|_| Ok(()))?;
+        if let Err(no_record) = self.with_log(|_| Ok(()))
+            && no_record.allows::<A, P>().is_none()
+        {
+            return Err(no_record.into());
+        }
+        self.press(A::NAME, id, on_step)
+    }
+
+    fn press(
+        &self,
+        act: &'static str,
+        id: OfferId,
+        on_step: &OnStep,
+    ) -> Result<Arc<[Ended]>, Failure> {
         let now = Instant::now();
         self.forget_the_old(now);
         let found = self.desk().begin(act, id, now)?;
@@ -208,6 +223,21 @@ impl Door {
 struct NoRecord {
     code: DoorCode,
     cause: Option<io::Error>,
+}
+
+impl NoRecord {
+    /// What may still make a change of this act: only what it declared, and only for want of space.
+    fn allows<A: Act, P: Performs<A>>(&self) -> Option<(EffectOf<A, P, LineFollows>, LineFollows)> {
+        P::REMOVES_REMADE.zip(self.for_want_of_space())
+    }
+
+    /// Never of a log that cannot be locked: that one may be another Atlas's, whatever the disk says.
+    fn for_want_of_space(&self) -> Option<LineFollows> {
+        let refused = self.cause.as_ref()?;
+        (self.code == DoorCode::CannotRecord)
+            .then(|| LineFollows::for_want_of_space(refused))
+            .flatten()
+    }
 }
 
 impl From<OwnLogRefused> for NoRecord {

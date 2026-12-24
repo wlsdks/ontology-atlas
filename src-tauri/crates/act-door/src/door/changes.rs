@@ -7,18 +7,20 @@ use serde_json::Value;
 
 use super::caught::{caught, let_go};
 use super::{Door, NoRecord, OfferId};
-use crate::act_log::Change;
-use crate::{Became, Failure, Performs};
+use crate::act_log::{Change, LineStands};
+use crate::{Became, EffectOf, Failure, Performs, Record};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
-/// and found as it was offered. Only the door makes one.
-pub struct Cleared<'now, Target, Seen> {
+/// and found as it was offered. Only the door makes one. With `LineFollows` for its `Line` the disk had
+/// no room for that line: `Performs::perform` does not take it, only what `REMOVES_REMADE` names does.
+pub struct Cleared<'now, Target, Seen, Line = LineStands> {
     target: &'now Target,
     seen: &'now Seen,
     press: OfferId,
+    _line: Line,
 }
 
-impl<Target, Seen> Cleared<'_, Target, Seen> {
+impl<Target, Seen, Line> Cleared<'_, Target, Seen, Line> {
     pub fn target(&self) -> &Target {
         self.target
     }
@@ -36,8 +38,18 @@ impl<Target, Seen> Cleared<'_, Target, Seen> {
 
 /// How the change of one target ended, as its caller is told.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Ended {
+    #[serde(flatten)]
+    how: How,
+    /// The disk had no room for its line before the change, and it could not be written afterwards.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    is_unrecorded: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
-pub(crate) enum Ended {
+enum How {
     Done { did: Value },
     NotDone { failure: OperationFailure },
     Unknown,
@@ -64,6 +76,15 @@ impl Step {
 
 pub type OnStep = Box<dyn Fn(Step) + Send>;
 
+impl From<How> for Ended {
+    fn from(how: How) -> Self {
+        Self {
+            how,
+            is_unrecorded: false,
+        }
+    }
+}
+
 struct Outcome {
     ended: Ended,
     /// How the log says it.
@@ -77,12 +98,13 @@ impl Outcome {
     /// The offer is spent, so the same press never can: only a new offer helps.
     fn not_done(failure: &impl FailureCode) -> Self {
         Self {
-            ended: Ended::NotDone {
+            ended: How::NotDone {
                 failure: OperationFailure {
                     retry: Retry::Never,
                     ..Failure::refused(failure).told()
                 },
-            },
+            }
+            .into(),
             word: failure.code(),
             stops_the_rest: None,
             disk_error: None,
@@ -96,9 +118,9 @@ impl Outcome {
         }
     }
 
-    const fn unknown(stops_the_rest: Option<DoorCode>) -> Self {
+    fn unknown(stops_the_rest: Option<DoorCode>) -> Self {
         Self {
-            ended: Ended::Unknown,
+            ended: How::Unknown.into(),
             word: "unknown",
             stops_the_rest,
             disk_error: None,
@@ -150,10 +172,20 @@ fn make_one<A: Act, P: Performs<A>>(
     };
     let written = door.with_log(|log| log.will(change, A::NAME, &will));
     let mut outcome = match written {
-        Ok(()) => look_and_perform::<A, P>(door, performer, change, target, seen),
-        Err(NoRecord { code, cause }) => Outcome {
-            disk_error: cause,
-            ..Outcome::last(code)
+        Ok(stands) => {
+            look_and_perform::<A, P, _>(door, performer, change, target, seen, P::perform, stands)
+        }
+        Err(no_record) => match no_record.allows::<A, P>() {
+            Some((remove, follows)) => {
+                let outcome = look_and_perform::<A, P, _>(
+                    door, performer, change, target, seen, remove, follows,
+                );
+                return recorded_afterwards(door, change, A::NAME, &will, outcome);
+            }
+            None => Outcome {
+                disk_error: no_record.cause,
+                ..Outcome::last(no_record.code)
+            },
         },
     };
     // Nothing is taken back for an ending that cannot be written: the line then stands without one.
@@ -163,14 +195,32 @@ fn make_one<A: Act, P: Performs<A>>(
     outcome
 }
 
-/// The line stands. Nothing else makes a `Cleared`, and nothing comes between it and the second read
-/// but the question whether Atlas closes.
-fn look_and_perform<A: Act, P: Performs<A>>(
+/// The next target is still begun without this line: it asks for its own.
+fn recorded_afterwards(
+    door: &Door,
+    change: Change,
+    act: &'static str,
+    will: &Record,
+    mut outcome: Outcome,
+) -> Outcome {
+    let written = door.with_log(|log| log.afterwards(change, act, will, outcome.word));
+    if let Err(NoRecord { cause, .. }) = written {
+        outcome.ended.is_unrecorded = true;
+        outcome.disk_error = cause;
+    }
+    outcome
+}
+
+/// Nothing else makes a `Cleared`, and nothing comes between it and the second read but the question
+/// whether Atlas closes.
+fn look_and_perform<A: Act, P: Performs<A>, Line>(
     door: &Door,
     performer: &P,
     change: Change,
     target: &P::Target,
     seen: &P::Seen,
+    effect: EffectOf<A, P, Line>,
+    line: Line,
 ) -> Outcome {
     let now = match caught(|| performer.look(target)) {
         Some(Ok(now)) => now,
@@ -183,12 +233,14 @@ fn look_and_perform<A: Act, P: Performs<A>>(
     let outcome = match caught(|| now == *seen) {
         Some(true) => match door.closing() {
             Some(code) => Outcome::last(code),
-            None => perform::<A, P>(
+            None => perform::<A, P, _>(
                 performer,
+                effect,
                 Cleared {
                     target,
                     seen: &now,
                     press: change.offer,
+                    _line: line,
                 },
             ),
         },
@@ -199,15 +251,16 @@ fn look_and_perform<A: Act, P: Performs<A>>(
     outcome
 }
 
-fn perform<A: Act, P: Performs<A>>(
+fn perform<A: Act, P: Performs<A>, Line>(
     performer: &P,
-    cleared: Cleared<'_, P::Target, P::Seen>,
+    effect: EffectOf<A, P, Line>,
+    cleared: Cleared<'_, P::Target, P::Seen, Line>,
 ) -> Outcome {
-    let made = caught(|| match performer.perform(cleared) {
+    let made = caught(|| match effect(performer, cleared) {
         Became::Done(did) => {
             let word = P::word(&did);
             serde_json::to_value(did).ok().map(|did| Outcome {
-                ended: Ended::Done { did },
+                ended: How::Done { did }.into(),
                 word,
                 stops_the_rest: None,
                 disk_error: None,

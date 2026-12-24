@@ -65,7 +65,7 @@ macro_rules! misuse {
 
 misuse!(
     ProofMadeByHand is "E0451" after an_act text performer_but_look look:
-    "fn effect(place: &Place, text: &Text) { write(Cleared { target: place, seen: text, press: panic!() }); }",
+    "fn effect(place: &Place, text: &Text) { write(Cleared { target: place, seen: text, press: panic!(), _line: panic!() }); }",
     not "fn effect(cleared: Cleared<'_, Place, Text>) { write(cleared); }"
 );
 
@@ -85,6 +85,18 @@ misuse!(
     ProofUsedTwice is "E0382" after an_act text performer_but_look look:
     "fn effect(cleared: Cleared<'_, Place, Text>) { write(cleared); write(cleared); }",
     not "fn effect(cleared: Cleared<'_, Place, Text>) { write(cleared); }"
+);
+
+misuse!(
+    PerformedWithoutItsLine is "E0308" after an_act text performer_but_look look:
+    "fn effect(notes: &Notes, cleared: Cleared<'_, Place, Text, act_door::LineFollows>) { notes.perform(cleared); }",
+    not "fn effect(notes: &Notes, cleared: Cleared<'_, Place, Text, act_door::LineStands>) { notes.perform(cleared); }"
+);
+
+misuse!(
+    UndeclaredEffectOnAFullDisk is "E0308" after an_act text performer_but_look look:
+    "const REMOVES: Option<act_door::EffectOf<NoteSave, Notes, act_door::LineFollows>> = Some(Notes::perform);",
+    not "const REMOVES: Option<act_door::EffectOf<NoteSave, Notes, act_door::LineStands>> = Some(Notes::perform);"
 );
 
 misuse!(
