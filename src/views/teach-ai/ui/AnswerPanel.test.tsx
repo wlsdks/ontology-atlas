@@ -4,10 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 
 import messages from '../../../../messages/ko.json';
-import { AnswerPanel, type AnswerPanelProps } from './AnswerPanel';
+import { AnswerPanel, type AnswerPanelProps, type Signing } from './AnswerPanel';
+
+type Shown = Partial<AnswerPanelProps & Pick<Signing, 'signs' | 'onSign'>>;
+const OWNER = { decidedBy: 'Owner', typedBy: 'Owner' };
 
 /** What a person's keys and focus do in the panel that writes a rule. */
-function Panel(props: Partial<AnswerPanelProps>) {
+function Panel({ signs = null, onSign = () => undefined, ...props }: Shown) {
   const [words, setWords] = useState(props.words ?? '');
   const [who, setWho] = useState('');
   return (
@@ -15,18 +18,16 @@ function Panel(props: Partial<AnswerPanelProps>) {
       subject="ask:tax"
       title="Tax?"
       placeholder=""
-      signs={null}
       onKeep={async () => null}
       leads
       {...props}
       words={words}
       onWords={setWords}
-      who={who}
-      onWho={setWho}
+      signing={{ signs, who, onWho: setWho, onSign }}
     />
   );
 }
-const show = (props: Partial<AnswerPanelProps>, before = null as React.ReactNode) => render(
+const show = (props: Shown, before = null as React.ReactNode) => render(
   <IntlProvider locale="ko" messages={{ teachAi: messages.teachAi }}>{before}<Panel {...props} /></IntlProvider>,
 );
 const answer = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Tax?' });
@@ -85,14 +86,14 @@ describe('AnswerPanel', () => {
     fireEvent.keyDown(answer(), commandEnter);
     // A second press while the first is being written keeps nothing twice.
     fireEvent.keyDown(answer(), commandEnter);
-    expect(onKeep.mock.calls).toEqual([['included', 'Owner']]);
+    expect(onKeep.mock.calls).toEqual([['included', OWNER]]);
   });
 
-  it('asks who decided before it keeps that it differs', () => {
+  it('asks for a name before it keeps that it differs', () => {
     const onDiffers = vi.fn(async () => null);
     show({ onDiffers });
     const [, name] = screen.getAllByRole('textbox');
-    const [, differs] = screen.getAllByRole('button');
+    const differs = screen.getByRole('button', { name: messages.teachAi.ask.differs });
     fireEvent.click(differs!);
     expect(onDiffers).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(name);
@@ -106,7 +107,7 @@ describe('AnswerPanel', () => {
     show({ onDiffers, signs: 'Owner', words: 'by the season' });
     const { differs } = messages.teachAi.ask;
     fireEvent.click(screen.getByRole('button', { name: differs }));
-    expect(onDiffers).toHaveBeenCalledExactlyOnceWith(`${differs}\nby the season`, 'Owner', 'by the season');
+    expect(onDiffers).toHaveBeenCalledExactlyOnceWith(`${differs}\nby the season`, OWNER, 'by the season');
   });
 
   it('offers the present name to change, and Escape brings it back without closing the panel', async () => {
@@ -130,7 +131,7 @@ describe('AnswerPanel', () => {
     expect(keep().disabled).toBe(true);
     fireEvent.change(name()!, { target: { value: 'Someone' } });
     await act(async () => fireEvent.click(keep()));
-    expect(onKeep).toHaveBeenCalledExactlyOnceWith('Tax is in', 'Someone');
+    expect(onKeep).toHaveBeenCalledExactlyOnceWith('Tax is in', { ...OWNER, decidedBy: 'Someone' });
   });
 
   it('says in the panel why it was not kept, until the next keep', async () => {
@@ -150,6 +151,39 @@ describe('AnswerPanel', () => {
     fireEvent.change(answer(), { target: { value: words } });
     fireEvent.keyDown(answer(), commandEnter);
     expect(onKeep).not.toHaveBeenCalled();
-    expect(onDiffers).toHaveBeenCalledWith(words, 'Owner', words);
+    expect(onDiffers).toHaveBeenCalledWith(words, OWNER, words);
+  });
+
+  it('names both when someone else decided the first answer', async () => {
+    const onKeep = vi.fn(async () => null);
+    const { sign, who, someoneElse, mine } = messages.teachAi.ask;
+    show({ onKeep, words: 'Tax is in' });
+    fireEvent.change(screen.getByLabelText(sign), { target: { value: 'Manager' } });
+    const link = () => screen.getByTestId('teach-someone-else');
+    expect(link()).toHaveTextContent(someoneElse);
+    fireEvent.click(link());
+    expect(document.activeElement).toBe(screen.getByLabelText(who));
+    expect(link()).toHaveTextContent(mine);
+    // Whose word it is must be said before it is kept.
+    expect(screen.getByTestId('teach-keep')).toBeDisabled();
+    fireEvent.click(link());
+    expect(screen.queryByLabelText(who)).toBeNull();
+    expect(screen.getByTestId('teach-keep')).toBeEnabled();
+    fireEvent.click(link());
+    fireEvent.change(screen.getByLabelText(who), { target: { value: 'Owner' } });
+    await act(async () => fireEvent.click(screen.getByTestId('teach-keep')));
+    expect(onKeep).toHaveBeenCalledExactlyOnceWith('Tax is in', { decidedBy: 'Owner', typedBy: 'Manager' });
+  });
+
+  it('signs with the name of this answer from now on when asked to', () => {
+    const onSign = vi.fn();
+    show({ onSign, signs: 'Mnager', words: 'x' });
+    fireEvent.click(screen.getByTestId('teach-change-name'));
+    fireEvent.change(screen.getByLabelText(messages.teachAi.ask.who), { target: { value: '' } });
+    expect(screen.getByTestId('teach-sign-from-now')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(messages.teachAi.ask.who), { target: { value: 'Manager ' } });
+    fireEvent.click(screen.getByTestId('teach-sign-from-now'));
+    expect(onSign).toHaveBeenCalledExactlyOnceWith('Manager');
+    expect(screen.queryByLabelText(messages.teachAi.ask.who)).toBeNull();
   });
 });

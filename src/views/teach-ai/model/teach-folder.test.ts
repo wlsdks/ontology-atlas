@@ -19,10 +19,12 @@ const preference = vi.hoisted(() => ({ signs: null as string | null, used: [] as
 vi.mock('@/shared/lib/preferences/taught-job-preference', () => ({
   composedPath: (path: string) => path.normalize('NFC'),
   readTaughtJobPreference: () => preference,
-  keepSignature: (_: string, signs: string) => { preference.signs = signs; },
+  keepSignature: (_: string, signs: string | null) => { preference.signs = signs; },
   noteJobSplit: (_: string, path: string, isSplit: boolean) => { preference.split = [...preference.split.filter((other) => other !== path), ...(isSplit ? [path] : [])]; },
   noteJobUsed: (_: string, path: string) => { preference.used = [path, ...preference.used.filter((other) => other !== path)]; },
 }));
+
+const OWNER = { decidedBy: 'Owner', typedBy: 'Owner' };
 
 const ok = <Value>(value: Value) => Promise.resolve({ kind: 'ok' as const, value });
 const RECEIPT = { created: [], changed: [] };
@@ -194,7 +196,7 @@ describe('an answer', () => {
     const { folder, work, turn, kept, first } = await begun();
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
-    await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, OWNER);
 
     expect(kept).toEqual([{
       job: { kind: 'new', name: 'Quotes', sentence: 'Write quotes', answer: { about: 'Tax', question: 'Tax?', words: 'It is included.' } },
@@ -228,7 +230,7 @@ describe('an answer', () => {
     const first = await turn(0);
     first.say({ questions: [question('Tax'), question('Price')], cases: [result(1, '[[Tax]]', ['Tax']), result(2, 'b')] });
     await waitFor(() => expect(work().cases[1]!.result).not.toBeNull());
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     expect(first.signal.aborted).toBe(false);
     expect(isQueued(work(), work().cases[0]!)).toBe(true);
     expect(waitsForRedo(work(), work().cases[0]!)).toBe(false);
@@ -250,7 +252,7 @@ describe('an answer', () => {
   it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
     const { folder, work, turn } = await tried();
     const progress = () => progressOf(work());
-    const wrong = () => folder.keep(work().id, { kind: 'wrong', caseId: 1, about: 'Corrected', words: 'shorter' }, 'Owner');
+    const wrong = () => folder.keep(work().id, { kind: 'wrong', caseId: 1, about: 'Corrected', words: 'shorter' }, OWNER);
     expect(progress()).toBeNull();
     await wrong();
     const redo = await turn(1);
@@ -277,7 +279,7 @@ describe('an answer', () => {
     const { folder, work, turn } = await pasted(['a', 'b', 'c']);
     (await turn(0)).say({ questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax']), result(2, '[[Tax]]', ['Tax'])] });
     await waitFor(() => expect(work().cases[1]!.result).not.toBeNull());
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     folder.stop(work().id);
     expect(work()).toMatchObject({ run: null, left: [1, 2, 3], failed: false });
     void folder.redoWaiting(work().id, 1);
@@ -294,7 +296,7 @@ describe('an answer', () => {
     first.say({ questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax'])] });
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     const again = await turn(1);
     again.say({ refusedLines: [{ case: 1, reason: 'blank' }] });
     again.end();
@@ -304,7 +306,7 @@ describe('an answer', () => {
 
   it('stays in the blank when the rewrite fails, and the rest is offered', async () => {
     const { folder, work, turn } = await tried();
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     (await turn(1)).end('failed');
     await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, left: [1, 2], noAnswer: { error: 'x' } }));
     expect(blankLook(work(), work().cases[0]!, 'tax')).toEqual({ kind: 'given', words: 'yes' });
@@ -314,7 +316,7 @@ describe('an answer', () => {
 
   it('is no part of what is copied until the case is done again, and a stopped one says so', async () => {
     const { folder, work, turn } = await tried();
-    await folder.keep(work().id, { kind: 'answer', words: 'three orders or more', settled: { words: 'three orders or more' }, typed: '' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'three orders or more', settled: { words: 'three orders or more' }, typed: '' }, OWNER);
     await turn(1);
     expect(blankLook(work(), work().cases[0]!, 'tax')).toEqual({ kind: 'given', words: 'three orders or more' });
     expect(copied(work(), 0)).toBe('[Tax]');
@@ -329,7 +331,7 @@ describe('an answer', () => {
 
   it('is not asked for again, and neither is a blank that differs each time', async () => {
     const { folder, work, turn } = await tried();
-    await folder.keep(work().id, { kind: 'answer', words: 'It differs.', settled: 'differs', typed: '' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'It differs.', settled: 'differs', typed: '' }, OWNER);
     expect(blankLook(work(), work().cases[0]!, 'tax')).toEqual({ kind: 'fill', words: null });
     (await turn(1)).say({ questions: [question('tax')], cases: [result(1, '[[tax]]', ['tax'])] });
     await waitFor(() => expect(work().cases[0]!.redoing).toBe(false));
@@ -338,7 +340,7 @@ describe('an answer', () => {
 
   it('is asked for again when two rules disagree', async () => {
     const { folder, work, turn } = await tried();
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     (await turn(1)).say({ questions: [question('Tax', [1, 2])], cases: [result(1, '[[Tax]]', ['Tax'])] });
     await waitFor(() => expect(openQuestions(work()).some(({ disagree }) => disagree.length === 2)).toBe(true));
   });
@@ -348,7 +350,7 @@ describe('an answer', () => {
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     const stood = work().cases.map(({ result }) => result);
-    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     const again = await turn(1);
     again.say({ cases: [result(1, 'Included')], rules: [1, 2] });
     await waitFor(() => expect(work().cases[0]!.result?.text).toBe('Included'));
@@ -367,7 +369,7 @@ describe('an answer', () => {
     const first = await turn(0);
     first.say({ questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax'])] });
     await waitFor(() => expect(work().cases[0]!.result).not.toBeNull());
-    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     first.say({ cases: [result(2, 'b')] });
     await waitFor(() => expect(work().cases[1]!.result).not.toBeNull());
     await folder.undo(write!);
@@ -379,7 +381,7 @@ describe('an answer', () => {
     const { folder, work, turn, first } = await begun();
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
-    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     folder.update(work().id, (now) => ({ ...now, field: 'pasted' }));
     void folder.doField(work().id);
     await turn(2);
@@ -391,7 +393,7 @@ describe('an answer', () => {
   it('to a job nothing is kept of writes its sentence anew, which every result was not made under', async () => {
     const { folder, work, turn } = await tried();
     const rule = { number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null };
-    await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, OWNER);
     expect(againOf(await turn(1), 1)?.now?.rules).toEqual([]);
   });
 });
@@ -420,7 +422,7 @@ describe('an answer that does not settle its question', () => {
     first.say({ questions: [question('Wrapping')], cases: [result(1, '[[Wrapping]]', ['Wrapping']), result(2, 'b')] });
     first.end();
     await waitFor(() => expect(set.work().run).toBeNull());
-    const keep = (words: string, settled: Settled = { words }, by = 'Owner') => set.folder.keep(set.work().id, { kind: 'answer', words, settled, typed: words }, by);
+    const keep = (words: string, settled: Settled = { words }, by = OWNER) => set.folder.keep(set.work().id, { kind: 'answer', words, settled, typed: words }, by);
     await keep('Delivery is 4,000.');
     expect(openQuestions(set.work())).toEqual([]);
     const again = await set.turn(1);
@@ -468,7 +470,7 @@ describe('an answer that does not settle its question', () => {
 
   it('is still unsettled under another name in the same words, with nothing done again', async () => {
     const { folder, work, turns, keep, failed } = await unsettled();
-    const write = await keep('Delivery is 4,000.', undefined, 'Someone');
+    const write = await keep('Delivery is 4,000.', undefined, { ...OWNER, decidedBy: 'Someone' });
     expect(turns).toHaveLength(2);
     expect(failed()).toMatchObject({ number: 3, decidedBy: 'Someone' });
     expect(openQuestions(work())).toHaveLength(1);
@@ -493,7 +495,7 @@ it('tells every request which blanks it asked about, answered or not, each under
   first.end();
   await waitFor(() => expect(work().run).toBeNull());
   const both = [question('Tax'), question('Late fee')].map(({ about, question: words }) => ({ about, question: words }));
-  await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'O');
+  await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
   const again = await turn(1);
   expect(told.at(-1)).toEqual(both);
   again.say({ cases: [result(1, 'a')] });
@@ -527,7 +529,7 @@ describe('the open case', () => {
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     expect(work()).toMatchObject({ opened: 1, asked: { about: 'Tax' } });
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     expect(work()).toMatchObject({ opened: 1, asked: { about: 'Price' } });
   });
 
@@ -605,7 +607,7 @@ describe('how a case stands', () => {
 
   it('waits for its press after a redo whose line was not taken, while the run goes on', async () => {
     const { folder, work, turn } = await tried();
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     (await turn(1)).say({ refusedLines: [{ case: 1, reason: 'blank' }] });
     await waitFor(() => expect(kinds(work())).toEqual(['left', 'writing']));
   });
@@ -615,7 +617,7 @@ describe('a job nothing is kept of', () => {
   it('is kept in the new words when its sentence is corrected, and an Undo brings the old ones back', async () => {
     const { folder, work, kept, files } = await begun();
     const rule = { number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null };
-    const write = await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, 'Owner');
+    const write = await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, OWNER);
     expect(kept).toEqual([{ job: { kind: 'new', name: 'Quotes', sentence: 'Write short quotes', answer: null }, decidedBy: 'Owner', typedBy: 'Owner' }]);
     expect(Object.keys(files)).toEqual(['Quotes']);
     expect(work()).toMatchObject({ jobPath: 'Quotes', sentence: 'Write short quotes' });
@@ -670,7 +672,7 @@ describe('a job whose file went or broke', () => {
     const { folder, calls, files, id, one } = await atWork();
     const { keep } = calls;
     calls.keep = () => Promise.reject('organization-file-changed: organization/rules/quotes.md');
-    const press = () => folder.keep(id, { kind: 'answer', words: 'tomor', settled: { words: 'tomor' }, typed: 'tomor' }, 'O');
+    const press = () => folder.keep(id, { kind: 'answer', words: 'tomor', settled: { words: 'tomor' }, typed: 'tomor' }, OWNER);
     const before = one();
     await expect(press()).rejects.toMatch('organization-file-changed');
     expect(one()).toEqual(before);
@@ -691,7 +693,7 @@ describe('a job whose file went or broke', () => {
     };
     delete files.quotes;
     await folder.reread();
-    await folder.keep(id, { kind: 'answer', words: 'tomorrow', settled: { words: 'tomorrow' }, typed: 'tomorrow' }, 'Someone');
+    await folder.keep(id, { kind: 'answer', words: 'tomorrow', settled: { words: 'tomorrow' }, typed: 'tomorrow' }, { ...OWNER, decidedBy: 'Someone' });
     expect(kept.map(({ job, decidedBy }) => [job.kind, decidedBy])).toEqual([['new', 'O'], ['kept', 'O'], ['kept', 'Someone']]);
     expect(days).toEqual(['2026-12-24', '2026-12-24', undefined]);
     expect(files.quotes).toEqual(['Write quotes', 'Tax is included', 'tomorrow']);
@@ -746,7 +748,7 @@ describe('a job in use', () => {
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     const rule = work().rules!.rules[0]!;
-    await folder.keep(work().id, { kind: 'correct', rule, words: rule.words, settled: { words: rule.words }, typed: rule.words }, 'Someone');
+    await folder.keep(work().id, { kind: 'correct', rule, words: rule.words, settled: { words: rule.words }, typed: rule.words }, { ...OWNER, decidedBy: 'Someone' });
     expect(kept).toMatchObject([{ job: { kind: 'correction', replaces: 1 }, decidedBy: 'Someone' }]);
     expect(work()).toMatchObject({ run: null, cases: [{ result: { text: 'a' }, redoing: false }] });
     expect(turns).toHaveLength(1);
@@ -809,7 +811,7 @@ describe('a job in use', () => {
     anew.end();
     await waitFor(() => expect(work().run).toBeNull());
     expect(kept).toEqual([]);
-    await folder.keep(work().id, { kind: 'wrong', caseId: 1, about: 'Corrected after a result', words: 'no greeting' }, 'Owner');
+    await folder.keep(work().id, { kind: 'wrong', caseId: 1, about: 'Corrected after a result', words: 'no greeting' }, OWNER);
     expect(kept[0]!.job).toMatchObject({ kind: 'kept', answer: { about: 'Corrected after a result', question: null, words: 'no greeting' } });
     expect(numbersOf(await turn(3))).toEqual([1, 2]);
   });
@@ -822,7 +824,7 @@ describe('a job in use', () => {
     await waitFor(() => expect(work().run).toBeNull());
     const rule = { ...work().rules!.rules[0]!, number: 2, isJobSentence: false };
     folder.update(work().id, (now) => ({ ...now, panel: { kind: 'correct', rule: 2 }, drafts: { 'correct:2': 'New' } }));
-    await folder.keep(work().id, { kind: 'correct', rule, words: 'New', settled: { words: 'New' }, typed: 'New' }, 'Owner');
+    await folder.keep(work().id, { kind: 'correct', rule, words: 'New', settled: { words: 'New' }, typed: 'New' }, OWNER);
     expect(kept[0]!.job).toEqual({ kind: 'correction', jobPath: work().jobPath, replaces: 2, words: 'New' });
     expect(work()).toMatchObject({ panel: null, drafts: {} });
     const second = await turn(1);
@@ -830,7 +832,7 @@ describe('a job in use', () => {
     second.say({ cases: [result(1, 'A')] });
     second.end();
     await waitFor(() => expect(work().run).toBeNull());
-    await folder.keep(work().id, { kind: 'correct', rule: work().rules!.rules[0]!, words: 'Newer', settled: { words: 'Newer' }, typed: 'Newer' }, 'Owner');
+    await folder.keep(work().id, { kind: 'correct', rule: work().rules!.rules[0]!, words: 'Newer', settled: { words: 'Newer' }, typed: 'Newer' }, OWNER);
     expect(numbersOf(await turn(2))).toEqual([1, 2]);
   });
 
@@ -848,14 +850,14 @@ describe('a job in use', () => {
     await waitFor(() => expect(work().run).toBeNull());
     expect(earlierCases(work()).map(({ result }) => result?.text)).toEqual(['[[Tax]]', 'b']);
     expect(work()).toMatchObject({ opened: 3, asked: { about: 'Tax' } });
-    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
     const third = await turn(2);
     expect(numbersOf(third)).toEqual([3]);
     third.say({ cases: [result(3, 'C')] });
     third.end();
     await waitFor(() => expect(work()).toMatchObject({ run: null, left: [] }));
     expect(waitsForRedo(work(), work().cases[0]!)).toBe(true);
-    await folder.keep(work().id, { kind: 'wrong', caseId: 3, about: 'Corrected', words: 'shorter' }, 'Owner');
+    await folder.keep(work().id, { kind: 'wrong', caseId: 3, about: 'Corrected', words: 'shorter' }, OWNER);
     expect(numbersOf(await turn(3))).toEqual([3]);
   });
 
@@ -899,7 +901,7 @@ describe('a job in use', () => {
       await new Promise<void>((resolve) => { write = resolve; });
       return keep(...said);
     };
-    const keeping = folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, 'Owner');
+    const keeping = folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, OWNER);
     await waitFor(() => expect(write).not.toBeNull());
     folder.leave();
     write!();
@@ -934,16 +936,40 @@ describe('a job in use', () => {
     typed(() => folder.update(id, (now) => withFilled(now, 1, 'day', 'Monday')), () => folder.update(id, (now) => withCopied(now, 1, textToCopy(now, now.cases[0]!)!)));
   });
 
+  it('names the one who decided and the one who typed, and signs with the one who typed', async () => {
+    const { folder, work, kept } = await tried();
+    folder.typeName('Manager');
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, { decidedBy: 'Owner', typedBy: 'Manager' });
+    expect(kept).toMatchObject([{ decidedBy: 'Owner', typedBy: 'Manager' }]);
+    expect([preference.signs, folder.get().who]).toEqual(['Manager', '']);
+  });
+
+  it('signs with no name after the first answer is taken back, and puts the name in its field', async () => {
+    const { folder, work } = await tried();
+    const said = (words: string) => ({ kind: 'answer', words, settled: { words }, typed: words } as const);
+    const first = await folder.keep(work().id, said('yes'), OWNER);
+    await folder.undo(first!);
+    expect([preference.signs, folder.get().who]).toEqual([null, 'Owner']);
+    // One chosen since stays, and so does the one that stood before a keep.
+    const again = await folder.keep(work().id, said('yes'), OWNER);
+    preference.signs = 'Manager';
+    await folder.undo(again!);
+    expect(preference.signs).toBe('Manager');
+    const later = await folder.keep(work().id, said('yes'), { decidedBy: 'Owner', typedBy: 'Manager' });
+    await folder.undo(later!);
+    expect(preference.signs).toBe('Manager');
+  });
+
   it('holds a job nothing was saved of', async () => {
     const { folder, work } = await tried();
     expect(holdsKeptWords()).toBe(true);
-    await folder.keep(work().id, { kind: 'sentence' }, 'Owner');
+    await folder.keep(work().id, { kind: 'sentence' }, OWNER);
     expect(holdsKeptWords()).toBe(false);
   });
 
   it('forgets what was typed about a rule that is taken back', async () => {
     const { folder, work } = await tried();
-    const kept = await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, 'Owner');
+    const kept = await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, OWNER);
     folder.update(work().id, (now) => ({ ...now, panel: { kind: 'correct', rule: kept!.rule }, drafts: { ...now.drafts, [`correct:${kept!.rule}`]: 'It is not.' } }));
     await folder.undo(kept!);
     expect(work()).toMatchObject({ panel: null, drafts: { 'ask:tax': 'It is included.' } });

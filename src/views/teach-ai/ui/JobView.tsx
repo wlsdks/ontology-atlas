@@ -5,13 +5,14 @@ import { showDocument } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
-import { useSignature } from '@/shared/lib/preferences/taught-job-preference';
+import { keepSignature, useSignature } from '@/shared/lib/preferences/taught-job-preference';
 import { controlClass } from '@/shared/ui';
 
 import { nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
-import type { TeachFolder, ToKeep } from '../model/teach-folder';
+import type { SaidBy, TeachFolder, ToKeep } from '../model/teach-folder';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
+import type { Signing } from './AnswerPanel';
 import { CaseList } from './CaseList';
 import type { ChangeWork } from './change-work';
 import { Letter } from './Letter';
@@ -19,9 +20,9 @@ import { RulesColumn, useRulesHeading } from './RulesColumn';
 import { holdsFocus, SECTION_WORD } from './teach-parts';
 
 /** One job, as mail is read: its cases at the left, the open one whole beside them, its rules at the right. */
-export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; work: JobWork; agent: TeachAgent; rules: KeepRules }) {
+export function JobView({ folder, work, who, agent, rules }: { folder: TeachFolder; work: JobWork; /** The person's name as typed, while none signs. */ who: string; agent: TeachAgent; rules: KeepRules }) {
   const t = useTranslations('teachAi');
-  const signs = useSignature(folder.rootPath);
+  const signing: Signing = { signs: useSignature(folder.rootPath), who, onWho: folder.typeName, onSign: (name) => keepSignature(folder.rootPath, name) };
   const focus = useFocusIntent();
   const heading = useRulesHeading(work);
   const one = openedCase(work);
@@ -41,8 +42,8 @@ export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; w
     const letter = document.querySelector<HTMLElement>(id === null ? '[data-letter]' : `[data-letter="${id}"]`);
     return letter?.querySelector<HTMLElement>('[data-testid=teach-ask] textarea') ?? letter;
   }, { preventScroll: true });
-  const keep = async (id: string, said: ToKeep, decidedBy: string) => {
-    const why = await rules.keep(id, said, decidedBy);
+  const keep = async (id: string, said: ToKeep, by: SaidBy) => {
+    const why = await rules.keep(id, said, by);
     // The panel it was typed in is gone, unless the next question took its place.
     if (why === null && said.kind !== 'sentence') focus.step(() => {
       if (holdsFocus()) return true;
@@ -97,7 +98,7 @@ export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; w
               <Letter
                 work={work}
                 one={one}
-                signs={signs}
+                signing={signing}
                 change={change}
                 keep={keep}
                 leads={!isFilled && work.panel === null}
@@ -115,7 +116,7 @@ export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; w
             </article>
           ) : null}
           <div className={cn('min-w-0', one && 'max-xl:border-t max-xl:border-[color:var(--color-divider)] max-xl:pt-5')}>
-            <RulesColumn work={work} signs={signs} change={change} rules={{ ...rules, keep }} isAlone={one === null} focus={focus} />
+            <RulesColumn work={work} signing={signing} change={change} rules={{ ...rules, keep }} isAlone={one === null} focus={focus} />
           </div>
         </div>
       </div>

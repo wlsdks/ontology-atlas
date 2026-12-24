@@ -9,7 +9,7 @@ import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPr
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isCopied, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, withoutDraft, without, withResult,
+  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, without, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -65,6 +65,8 @@ export interface TeachState {
   /** The first screen stands over the open job. */
   adding: boolean;
   first: FirstScreen;
+  /** The person's own name as typed, while none signs in this folder yet. */
+  who: string;
 }
 
 /** What a kept answer changed, for its Undo. */
@@ -79,6 +81,8 @@ export interface KeptWrite {
   rule: number;
   /** The job's sentence before it. */
   sentence: string;
+  /** The name it was the first to sign with; `null` when one signed already. */
+  signed: string | null;
   /** What was typed, and the panel it was typed in. */
   typed: { key: string; words: string } | null;
 }
@@ -89,6 +93,12 @@ export type ToKeep =
   | { kind: 'wrong'; caseId: number; about: string; words: string }
   | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled; typed: string }
   | { kind: 'sentence' };
+
+/** Whose word an answer is, and who typed it here. */
+export interface SaidBy {
+  decidedBy: string;
+  typedBy: string;
+}
 
 const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null };
 
@@ -101,7 +111,7 @@ export class TeachFolder {
   readonly rootPath: string;
   private runtimeId: string | null = null;
   private readonly calls: TeachCalls;
-  private state: TeachState = { works: null, unread: false, notRead: [], open: null, adding: false, first: NO_FIRST };
+  private state: TeachState = { works: null, unread: false, notRead: [], open: null, adding: false, first: NO_FIRST, who: '' };
   private readonly listeners = new Set<() => void>();
   /** The controller of each job's run; the first screen's under `null`. */
   private readonly running = new Map<string | null, AbortController>();
@@ -258,6 +268,10 @@ export class TeachFolder {
   leaveAdding(): void {
     if (this.state.open !== null) this.set({ adding: false });
   }
+
+  typeName = (who: string): void => {
+    this.set({ who });
+  };
 
   /* ---------- the first screen ---------- */
 
@@ -551,25 +565,27 @@ export class TeachFolder {
    * Keeps what a person said in the job's file and does the cases it touches again. A file that went
    * is written again first. `null` when there was nothing to keep; rejects when nothing was kept.
    */
-  async keep(id: string, asSaid: ToKeep, decidedBy: string): Promise<KeptWrite | null> {
+  async keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
     const numbers = await this.writeAgain(id);
     const work = this.work(id);
     if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;
     const said = asSaid.kind === 'correct' ? { ...asSaid, rule: { ...asSaid.rule, number: numbers.get(asSaid.rule.number) ?? asSaid.rule.number } } : asSaid;
     const { asked } = work;
     if (said.kind === 'answer' && !asked) return null;
-    const signed = readTaughtJobPreference(this.rootPath).signs;
     const answer = saidWords(work, said);
     const home = openedCase(work);
     // Another answer to a question the last one did not settle takes that one's place.
     const replaced = said.kind === 'correct' ? said.rule : said.kind === 'answer' && home ? unsettledBy(work, home, asked!.key) : null;
     const kept = await this.calls.keep(this.rootPath, {
       job: jobToKeep(work, said, answer, replaced),
-      decidedBy,
-      typedBy: signed ?? decidedBy,
+      ...by,
     });
     if (!kept) return null;
-    if (signed === null) keepSignature(this.rootPath, decidedBy);
+    const isFirstName = readTaughtJobPreference(this.rootPath).signs === null;
+    if (isFirstName) {
+      keepSignature(this.rootPath, by.typedBy);
+      this.typeName('');
+    }
     noteJobUsed(this.rootPath, kept.jobPath);
     if (work.split) noteJobSplit(this.rootPath, kept.jobPath, true);
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
@@ -586,7 +602,6 @@ export class TeachFolder {
     this.update(id, (now) => {
       const next: JobWork = {
         ...now,
-        drafts: withoutDraft(now.drafts, JOB_NAME_DRAFT),
         jobPath: kept.jobPath,
         file: 'there',
         name: kept.name,
@@ -596,7 +611,7 @@ export class TeachFolder {
       };
       if (said.kind === 'sentence') return next;
       if (said.kind === 'answer' && asked) {
-        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: withoutDraft(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
+        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: without(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
       }
       if (!changesResults) return closed(next);
       const clean = closed({ ...next, cases: next.cases.map((one) => (work.jobPath === null && isSentence ? underNewSentence(one) : { ...one, was: null })) });
@@ -618,6 +633,7 @@ export class TeachFolder {
       before: changesResults ? { cases: work.cases, settled: work.settled, left: work.left } : null,
       rule: kept.number,
       sentence: work.sentence,
+      signed: isFirstName ? by.typedBy : null,
       typed: typedWords(work, said),
     };
   }
@@ -664,7 +680,12 @@ export class TeachFolder {
    */
   async undo(write: KeptWrite): Promise<void> {
     await this.calls.undo(this.rootPath, write.receipt);
-    const { before } = write;
+    const { before, signed } = write;
+    // The name of an answer nobody gave signs nothing, unless it was chosen again since.
+    if (signed !== null && readTaughtJobPreference(this.rootPath).signs === signed) {
+      keepSignature(this.rootPath, null);
+      this.typeName(signed);
+    }
     const { run, left = [] } = this.work(write.workId) ?? {};
     const isGoing = run ? new Set(left) : null;
     if (before) this.stop(write.workId);
@@ -701,7 +722,7 @@ const holdsTyped = (work: JobWork) =>
 /** What was typed about a rule and what rests on it, under the rule's number in a file written again. */
 function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
   const drafts = Object.fromEntries(Object.entries(work.drafts).map(([key, words]) => {
-    const [, before, rule] = /^((?:who:)?correct:)(\d+)$/u.exec(key) ?? [];
+    const [, before, rule] = /^(correct:)(\d+)$/u.exec(key) ?? [];
     return [before ? `${before}${numbers.get(Number(rule)) ?? rule}` : key, words];
   }));
   const { panel } = work;
@@ -714,7 +735,7 @@ function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobW
 const withoutRule = (work: JobWork, rule: number): JobWork => ({
   ...work,
   panel: work.panel?.kind === 'correct' && work.panel.rule === rule ? null : work.panel,
-  drafts: withoutDraft(work.drafts, draftKey({ kind: 'correct', rule })),
+  drafts: without(work.drafts, draftKey({ kind: 'correct', rule })),
 });
 
 function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
@@ -736,7 +757,7 @@ const underNewSentence = (one: TaughtCase): TaughtCase =>
 
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {
-  return work.panel === null ? work : { ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) };
+  return work.panel === null ? work : { ...work, panel: null, drafts: without(work.drafts, draftKey(work.panel)) };
 }
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {

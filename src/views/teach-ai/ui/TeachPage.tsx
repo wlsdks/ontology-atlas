@@ -106,7 +106,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
               className="min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]"
             >
               {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} />
-                : <JobView key={work.id} folder={folder} work={work} agent={agent} rules={rules} />}
+                : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}
             </div>
           </div>
         )}

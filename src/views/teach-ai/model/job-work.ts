@@ -142,15 +142,6 @@ export const draftKey = (panel: OpenPanel | { kind: 'ask'; key: string }): strin
   return panel.kind === 'wrong' ? `wrong:${panel.caseId}` : `correct:${panel.rule}`;
 };
 
-/** Among the drafts: the name typed in the panel of `key`, while no name signs yet. */
-export const whoKey = (key: string) => `who:${key}`;
-
-/** The key under which the press that keeps a whole job holds its name. */
-export const JOB_NAME_DRAFT = 'job';
-
-/** The drafts without what was typed in the panel of `key`. */
-export const withoutDraft = (drafts: JobWork['drafts'], key: string) => without(without(drafts, key), whoKey(key));
-
 /** The cases of the latest press: the ones a question, a new rule and the count of results are about. */
 export function latestCases({ cases }: Pick<JobWork, 'cases'>): readonly TaughtCase[] {
   const press = Math.max(...cases.map((one) => one.press));
@@ -394,7 +385,7 @@ export function withAnswer(work: JobWork, key: string, settled: Settled): JobWor
   const cases = work.cases.map((one) => ({
     ...one, was: null, given: settled !== 'differs' && isTouched(one, { blank: key }) ? { ...one.given, [key]: settled.words } : one.given,
   }));
-  const drafts = withoutDraft(work.drafts, draftKey({ kind: 'ask', key }));
+  const drafts = without(work.drafts, draftKey({ kind: 'ask', key }));
   return { ...work, cases, drafts, settled: { ...work.settled, [key]: settled } };
 }
 

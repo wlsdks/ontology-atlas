@@ -13,10 +13,10 @@ import { Button, controlClass, RowDisclosure } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { draftKey, JOB_NAME_DRAFT, slugOfJob, whoKey, type JobWork } from '../model/job-work';
+import { draftKey, slugOfJob, type JobWork } from '../model/job-work';
 import { blankLabel } from '../model/result-text';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
-import { AnswerPanel } from './AnswerPanel';
+import { AnswerPanel, type Signing } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
 import { FIELD_GROUND, FOCUS_RING, KeepFailure, SECTION_WORD, TERTIARY, Warning } from './teach-parts';
 import { useSignedLine } from './use-rule-words';
@@ -37,9 +37,9 @@ export function useRulesHeading(work: JobWork): string {
 }
 
 /** What was settled, in the person's words, the newest first; each is pressed to correct it in its place. */
-export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
+export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
   work: JobWork;
-  signs: string | null;
+  signing: Signing;
   change: ChangeWork;
   rules: Pick<KeepRules, 'keep' | 'writeAgain' | 'undo' | 'last'>;
   /** No case is open beside them. */
@@ -78,7 +78,7 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
             key={rule.number}
             rule={rule}
             work={work}
-            signs={signs}
+            signing={signing}
             change={change}
             keep={rules.keep}
             isAlone={isAlone}
@@ -90,7 +90,7 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
       {isKept ? null : (
         <div className="border-t border-[color:var(--color-divider)] pt-3.25" data-testid="teach-not-saved">
           <p className={TERTIARY}>{t('rules.notSaved')}</p>
-          <KeepJob work={work} signs={signs} change={change} keep={rules.keep} onFailure={setFailure} />
+          <KeepJob work={work} signing={signing} keep={rules.keep} onFailure={setFailure} />
           {told}
         </div>
       )}
@@ -99,10 +99,10 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
   );
 }
 
-function Rule({ rule, work, signs, change, keep, isAlone, focus, onUndo }: {
+function Rule({ rule, work, signing, change, keep, isAlone, focus, onUndo }: {
   rule: JobEntry;
   work: JobWork;
-  signs: string | null;
+  signing: Signing;
   change: ChangeWork;
   keep: KeepRules['keep'];
   isAlone: boolean;
@@ -116,7 +116,6 @@ function Rule({ rule, work, signs, change, keep, isAlone, focus, onUndo }: {
   const key = draftKey(panel);
   const isOpen = work.panel?.kind === 'correct' && work.panel.rule === rule.number;
   const about = rule.isJobSentence ? t('rules.first') : rule.question === null ? t('wrong.press') : blankLabel(rule.about);
-  const setDraft = (draft: string, words: string) => change((now) => ({ ...now, drafts: { ...now.drafts, [draft]: words } }));
   const close = () => {
     change((now) => ({ ...now, panel: null }));
     focus.focus(key);
@@ -156,13 +155,11 @@ function Rule({ rule, work, signs, change, keep, isAlone, focus, onUndo }: {
           title={rule.question ?? t('wrong.question')}
           placeholder={t('ask.placeholder')}
           words={work.drafts[key] ?? rule.words}
-          onWords={(words) => setDraft(key, words)}
+          onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }))}
           standing={{ words: rule.words, decidedBy: rule.decidedBy }}
-          signs={signs}
-          who={work.drafts[whoKey(key)] ?? ''}
-          onWho={(who) => setDraft(whoKey(key), who)}
-          onKeep={(words, decidedBy) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, decidedBy)}
-          onDiffers={rule.question === null ? undefined : (words, decidedBy, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, decidedBy)}
+          signing={signing}
+          onKeep={(words, by) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, by)}
+          onDiffers={rule.question === null ? undefined : (words, by, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, by)}
           onCancel={close}
         />
       </RowDisclosure>
@@ -217,50 +214,50 @@ function WriteAgain({ press, onFailure }: Saying & { press: () => Promise<string
 }
 
 /** Keeps a job as it stands, questions left or not. The first keep of a folder asks for a name first. */
-function KeepJob({ work, signs, change, keep, onFailure }: Saying & { work: JobWork; signs: string | null; change: ChangeWork; keep: KeepRules['keep'] }) {
+function KeepJob({ work, signing, keep, onFailure }: Saying & { work: JobWork; signing: Signing; keep: KeepRules['keep'] }) {
   const t = useTranslations('teachAi');
   const focus = useFocusIntent();
   const [asksName, setAsksName] = useState(false);
   const [isKeeping, setIsKeeping] = useState(false);
-  const draft = whoKey(JOB_NAME_DRAFT);
-  const typed = work.drafts[draft] ?? '';
-  const name = (signs ?? typed).trim();
+  const { signs, who, onWho } = signing;
+  const name = (signs ?? who).trim();
   const press = async () => {
     if (isKeeping) return;
-    if (!name) {
+    // A name typed elsewhere, or put back by an Undo, is seen before it signs.
+    if (!name || (signs === null && !asksName)) {
       setAsksName(true);
       return;
     }
     setIsKeeping(true);
     onFailure(null);
-    onFailure(await keep(work.id, { kind: 'sentence' }, name));
+    onFailure(await keep(work.id, { kind: 'sentence' }, { decidedBy: name, typedBy: name }));
     setIsKeeping(false);
   };
   return (
     <div className={cn('flex flex-wrap items-center gap-2 pt-2', FIELD_GROUND)}>
       {asksName && signs === null ? (
-        <Input
-          autoFocus
-          size="sm"
-          aria-label={t('ask.who')}
-          placeholder={t('ask.whoExample')}
-          value={typed}
-          onChange={(event) => {
-            const { value } = event.target;
-            change((now) => ({ ...now, drafts: { ...now.drafts, [draft]: value } }));
-          }}
-          onKeyDown={(event) => {
-            if (isImeComposing(event)) return;
-            if (event.key === 'Enter' && name) void press();
-            else if (event.key === 'Escape') {
-              setAsksName(false);
-              focus.focus('press');
-            } else return;
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-          className="motion-swap-in w-48"
-        />
+        <>
+          <span aria-hidden className={cn(TERTIARY, 'motion-swap-in w-full')}>{t('ask.sign')}</span>
+          <Input
+            autoFocus
+            size="sm"
+            aria-label={t('ask.sign')}
+            placeholder={t('ask.signExample')}
+            value={who}
+            onChange={(event) => onWho(event.target.value)}
+            onKeyDown={(event) => {
+              if (isImeComposing(event)) return;
+              if (event.key === 'Enter' && name) void press();
+              else if (event.key === 'Escape') {
+                setAsksName(false);
+                focus.focus('press');
+              } else return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            className="motion-swap-in w-48"
+          />
+        </>
       ) : null}
       <Button ref={focus.target('press')} size="xs" variant="outline" busy={isKeeping} disabled={asksName && !name} onClick={() => void press()} data-testid="teach-keep-job">{t('made.keep')}</Button>
     </div>

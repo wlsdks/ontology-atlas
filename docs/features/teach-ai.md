@@ -62,6 +62,12 @@ Before the first job the panel holds one field and nothing else.
   **It differs each time** keeps that sentence and any words typed with it, and
   the blank stays in the result for the person to fill. **Copy the question** is
   for someone who must ask another person first.
+- **Who decided, and who typed.** The first answer asks for the person's own name
+  or role, which then signs every answer in this folder on this computer.
+  **Someone else decided this** opens a second field, and the file and the page
+  name both. Later **Change** names someone else for one answer, and **Sign with
+  this from now on** makes that name the signature. An Undo of the answer that
+  brought the signature takes the signature back too.
 - **Not like this.** On a result that is wrong, the person says what should
   differ, and that is kept as a rule too.
 - **Saving a job.** A job is saved with its first kept answer, with a corrected

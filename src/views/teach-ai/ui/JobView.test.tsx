@@ -32,7 +32,7 @@ function show(cases: TaughtCase[], more: Partial<JobWork> = {}, rules: Partial<K
   work = withOneOpen({ ...newWork('a', 'Quotes', 'q.md'), cases, ...more });
   const page = () => (
     <IntlProvider locale="ko" messages={messages}>
-      <JobView folder={folder} work={work} agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null, ...rules } as unknown as KeepRules} />
+      <JobView folder={folder} work={work} who="" agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null, ...rules } as unknown as KeepRules} />
     </IntlProvider>
   );
   const { rerender } = render(page());

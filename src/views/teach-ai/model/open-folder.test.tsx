@@ -35,7 +35,7 @@ it('keeps the work of a folder while another is open, and an Undo there stays wi
   await shop.arrive();
   const job = shop.get().works!.find(({ name }) => name === 'Quotes')!;
   shop.typeFirst('Write letters');
-  const kept = await shop.keep(job.id, { kind: 'wrong', caseId: 1, about: 'seen', words: 'No greeting' }, 'Owner');
+  const kept = await shop.keep(job.id, { kind: 'wrong', caseId: 1, about: 'seen', words: 'No greeting' }, { decidedBy: 'Owner', typedBy: 'Owner' });
   shop.update(job.id, (now) => ({ ...now, field: 'a letter' }));
 
   const other = open('/other');

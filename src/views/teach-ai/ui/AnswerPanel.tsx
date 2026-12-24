@@ -7,7 +7,19 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
+import type { SaidBy } from '../model/teach-folder';
 import { holdsFocus, KeepFailure, TERTIARY } from './teach-parts';
+
+/** The person's own name, which signs what they keep in this folder. */
+export interface Signing {
+  /** `null` before the first answer. */
+  signs: string | null;
+  /** The name as typed meanwhile, the same in every panel. */
+  who: string;
+  onWho: (who: string) => void;
+  /** Signs with `name` from now on. */
+  onSign: (name: string) => void;
+}
 
 export interface AnswerPanelProps {
   /** What the panel is about. */
@@ -24,15 +36,11 @@ export interface AnswerPanelProps {
   placeholder: string;
   words: string;
   onWords: (words: string) => void;
-  /** The name that signs in this folder, `null` before the first answer. */
-  signs: string | null;
-  /** The name typed here while no name signs yet; another panel has its own. */
-  who: string;
-  onWho: (who: string) => void;
+  signing: Signing;
   /** `null` once it was kept, else why not. */
-  onKeep: (words: string, decidedBy: string) => Promise<string | null>;
+  onKeep: (words: string, by: SaidBy) => Promise<string | null>;
   /** `words` say that it differs each time, and then what was `typed`. */
-  onDiffers?: (words: string, decidedBy: string, typed: string) => Promise<string | null>;
+  onDiffers?: (words: string, by: SaidBy, typed: string) => Promise<string | null>;
   /** What is kept already: other words, or another name, are something to keep. */
   standing?: { words: string; decidedBy: string };
   onCancel?: () => void;
@@ -42,25 +50,34 @@ export interface AnswerPanelProps {
   more?: ReactNode;
 }
 
+const NAME_FIELD = 'w-48 min-w-20 shrink';
+
 /** Where a person writes a rule, in its place on the page: a question's answer, a correction. */
 export function AnswerPanel({
-  subject, takesFocus = false, refused, leads, title, isTitled = true, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more,
+  subject, takesFocus = false, refused, leads, title, isTitled = true, placeholder, words, onWords, signing, onKeep, onDiffers, standing, onCancel, children, more,
 }: AnswerPanelProps) {
   const t = useTranslations('teachAi');
+  const { signs, who, onWho, onSign } = signing;
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const name = useRef<HTMLInputElement>(null);
+  const decider = useRef<HTMLInputElement>(null);
   const [isKeeping, setIsKeeping] = useState(false);
   const [failure, setFailure] = useState<{ subject: string; why: string } | null>(null);
-  // Another name for this answer alone. It ends with the panel, so the usual one signs the next.
+  // Who decided this answer alone, when it was not the person. It ends with the panel, so the usual name stands under the next.
   const [other, setOther] = useState<{ subject: string; name: string } | null>(null);
-  const named = signs !== null && other?.subject === subject ? other.name : null;
+  const named = other?.subject === subject ? other.name : null;
   const change = useRef<HTMLButtonElement>(null);
-  const asksName = signs === null || named !== null;
-  const decidedBy = (named ?? signs ?? who).trim();
+  const typedBy = (signs ?? who).trim();
+  const decidedBy = (named ?? typedBy).trim();
+  const by: SaidBy = { decidedBy, typedBy };
   const isNew = !standing || words !== standing.words || (named !== null && decidedBy !== standing.decidedBy);
-  const canKeep = words.trim() !== '' && isNew && decidedBy !== '';
+  const canKeep = words.trim() !== '' && isNew && typedBy !== '' && decidedBy !== '';
   const focus = useFocusIntent();
+  const signFromNow = () => {
+    onSign(decidedBy);
+    keepName();
+  };
   const keepName = () => {
     setOther(null);
     focus.focus(change, { preventScroll: true });
@@ -93,18 +110,18 @@ export function AnswerPanel({
     if (!canKeep) return;
     // Typed by hand it is the same rule as pressed.
     if (onDiffers && words !== standing?.words && words.trim().startsWith(t('ask.differs'))) differs();
-    else void act(() => onKeep(words.trim(), decidedBy));
+    else void act(() => onKeep(words.trim(), by));
   };
   const differs = () => {
-    if (!decidedBy) {
-      name.current?.focus();
+    if (!typedBy || !decidedBy) {
+      (typedBy ? decider : name).current?.focus();
       return;
     }
     const sentence = t('ask.differs');
     const typed = words.trim();
     const adds = typed !== '' && typed !== standing?.words.trim();
     const said = !adds ? sentence : typed.startsWith(sentence) ? typed : `${sentence}\n${typed}`;
-    void act(() => onDiffers!(said, decidedBy, typed));
+    void act(() => onDiffers!(said, by, typed));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (isImeComposing(event)) return;
@@ -119,23 +136,26 @@ export function AnswerPanel({
   };
 
   const cancel = onCancel ? <Button size="sm" variant="ghost" onClick={onCancel}>{t('cancel')}</Button> : null;
-  const nameField = (
-    <Input
-      ref={name}
-      autoFocus={named !== null}
-      aria-label={t('ask.who')}
-      placeholder={named === null ? t('ask.whoExample') : undefined}
-      value={named ?? who}
-      onFocus={(event) => named !== null && event.target.select()}
-      onChange={(event) => (named === null ? onWho(event.target.value) : setOther({ subject, name: event.target.value }))}
-      onKeyDown={(event) => {
-        if (named === null || event.key !== 'Escape' || isImeComposing(event)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        keepName();
-      }}
-      className="w-48 flex-none"
-    />
+  const deciderField = named === null ? null : (
+    <>
+      <span aria-hidden className={cn(TERTIARY, 'flex-none')}>{t('ask.who')}</span>
+      <Input
+        ref={decider}
+        autoFocus
+        aria-label={t('ask.who')}
+        placeholder={t('ask.whoExample')}
+        value={named}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setOther({ subject, name: event.target.value })}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || isImeComposing(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          keepName();
+        }}
+        className={NAME_FIELD}
+      />
+    </>
   );
   const link = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
   return (
@@ -143,13 +163,23 @@ export function AnswerPanel({
       {isTitled ? <h4 key={subject} className="motion-swap-in break-words pb-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h4> : null}
       {children}
       <Textarea ref={field} size={isTitled ? 'lg' : 'md'} aria-label={title} rows={1} autoGrow value={words} onChange={(event) => onWords(event.target.value)} placeholder={placeholder} />
-      {asksName ? (
-        <div className="motion-swap-in flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-2">
-          {named === null ? null : <span aria-hidden className={TERTIARY}>{t('ask.who')}</span>}
-          {nameField}
-          {named === null ? null : <button type="button" onClick={keepName} className={cn(link, 'min-w-0 truncate')}>{t('ask.keepName', { name: signs! })}</button>}
+      {signs === null ? (
+        // One line, open or not: the letter may not move under the press.
+        <div className="flex min-w-0 items-center gap-3 pt-2">
+          <span aria-hidden className={cn(TERTIARY, 'flex-none')}>{t('ask.sign')}</span>
+          <Input ref={name} aria-label={t('ask.sign')} placeholder={t('ask.signExample')} value={who} onChange={(event) => onWho(event.target.value)} className={NAME_FIELD} />
+          {deciderField}
+          <button ref={change} type="button" onClick={() => (named === null ? setOther({ subject, name: '' }) : keepName())} className={cn(link, 'flex-none')} data-testid="teach-someone-else">
+            {t(named === null ? 'ask.someoneElse' : 'ask.mine')}
+          </button>
         </div>
-      ) : null}
+      ) : named === null ? null : (
+        <div className="motion-swap-in flex min-w-0 items-center gap-3 pt-2">
+          {deciderField}
+          <button type="button" onClick={keepName} className={cn(link, 'min-w-0 truncate')}>{t('ask.keepName', { name: signs })}</button>
+          <button type="button" disabled={!decidedBy} onClick={signFromNow} className={cn(link, 'flex-none')} data-testid="teach-sign-from-now">{t('ask.signFromNow')}</button>
+        </div>
+      )}
       {failure?.subject === subject ? <div className="pt-3"><KeepFailure why={failure.why} /></div> : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2 pt-3">
         <Button size="sm" variant={leads ? 'primary' : 'outline'} disabled={!canKeep} onClick={keep} data-testid="teach-keep">{t('ask.keep')}</Button>

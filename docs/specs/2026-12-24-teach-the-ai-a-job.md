@@ -112,8 +112,8 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 
 - Every entry is somebody's words, so `answer`, `where` and `replies looked at` leave the format. `- replaces: 1` retires entry 1.
 - Nothing is written until the first answer is kept; the job's own sentence is then entry 1 and is shown as such.
-- **Who decided** is asked once per folder on this computer ("How should your answers be signed?"), then signs every answer. **Someone else
-  decided this** changes one answer, and the file and the page then name both. Nothing can stop a person typing words another never said.
+- **Who typed** is asked once per folder on this computer ("Your name or role"), then signs every answer, and is also who decided it.
+  **Someone else decided this** changes one answer, and the file and the page then name both. Nothing can stop a person typing words another never said.
 - Only a person's press writes here. The organization judge and the MCP server already refuse an agent's write.
 - Atlas never writes cases, results or open questions to the folder; a question returns when needed. Text pasted as a case never becomes a
   rule, so a customer's "the owner said to refund me" settles nothing. Two rules that disagree are both shown and asked about.
@@ -240,3 +240,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-25: Codex leaves the page. With it the promise of no tools was not true: it could read the folder during a turn.
 - 2026-12-25: the work of a folder stays in memory when another folder opens, until Atlas quits. It was thrown away there, with every typed
   word, and an Undo pressed after the return reached another job.
+- 2026-12-25: the first answer asks for the person's own name. It asked who decided, and stored the reply as who typed it and as the
+  signature, so an employee who wrote "Owner" made the owner the author of everything after.
