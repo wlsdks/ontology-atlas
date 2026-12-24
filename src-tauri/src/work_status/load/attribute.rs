@@ -1,12 +1,11 @@
-//! Whose load a process is: the session it counts for and the tool group it is shown in. Pure; the
-//! reads live in `source`.
+//! Whose load a process is: the session it counts for and the tool group it is shown in.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use machine_facts::AgentTool;
+use machine_facts::{AgentTool, Runtime};
 
 /// How a process is shown, by its kernel program name from a closed list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -27,13 +26,16 @@ pub(crate) fn group_for(name: &str, tool: Option<AgentTool>) -> ToolGroup {
     if tool.is_some() {
         return ToolGroup::Agent;
     }
+    match Runtime::named(name) {
+        Some(Runtime::Node) => return ToolGroup::Node,
+        Some(Runtime::Python) => return ToolGroup::Python,
+        None => {}
+    }
     match name {
         "claude" | "codex" => ToolGroup::Agent,
-        "node" => ToolGroup::Node,
         "cargo" | "rustc" | "rustdoc" | "clippy-driver" => ToolGroup::Rust,
         "java" => ToolGroup::Java,
         "xcodebuild" | "clang" | "swift-frontend" | "ld" => ToolGroup::Xcode,
-        "python3" | "Python" => ToolGroup::Python,
         "git" => ToolGroup::Git,
         _ => ToolGroup::Other,
     }

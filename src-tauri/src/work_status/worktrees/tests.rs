@@ -658,7 +658,7 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
         .spawn()
         .expect("the stand-in starts");
     let runtime = tauri::async_runtime::handle();
-    let machine = MachineFacts::of_this_computer(runtime.inner());
+    let machine = MachineFacts::of_this_computer(runtime.inner(), |_, _| None);
     let table = tauri::async_runtime::block_on(machine.processes(unhurried().left().unwrap()));
     let _ = child.kill();
     let _ = child.wait();

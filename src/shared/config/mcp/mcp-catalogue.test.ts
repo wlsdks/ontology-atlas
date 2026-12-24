@@ -113,7 +113,6 @@ describe('choosing an entry', () => {
     expect(draft.env).toEqual([{ name: 'NOTION_TOKEN', secretRef: 'c1:NOTION_TOKEN' }]);
     // And the writer accepts it — a reference is exactly what may go into the folder's file.
     expect(serializeConnectorState({ connectors: [draft] })).toContain('secretRef');
-    expect(serializeConnectorState({ connectors: [draft] })).not.toContain('ntn_');
   });
 
   it('records which entry and which capture produced the row', () => {

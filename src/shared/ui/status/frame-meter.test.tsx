@@ -1,6 +1,8 @@
-import { render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { writeFrameMeter } from '@/shared/lib/preferences/canvas-appearance-preferences';
 
 import { FrameMeter } from './frame-meter';
 import en from '../../../../messages/en.json';
@@ -28,5 +30,20 @@ describe('FrameMeter', () => {
     const raf = vi.spyOn(window, 'requestAnimationFrame');
     renderMeter();
     expect(raf).not.toHaveBeenCalled();
+  });
+
+  it('reads out the frames delivered once it is switched on', () => {
+    writeFrameMeter(true);
+    let frame: FrameRequestCallback = () => {};
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((next) => {
+      frame = next;
+      return 1;
+    });
+    renderMeter();
+    const start = performance.now();
+    act(() => {
+      for (let at = 1; at <= 20; at += 1) frame(start + at * 20);
+    });
+    expect(screen.getByText(/\b50\b/)).toBeInTheDocument();
   });
 });

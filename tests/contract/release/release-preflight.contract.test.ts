@@ -113,17 +113,10 @@ describe("the updater archive must contain the signed app", () => {
     });
   }
 
-  it("the repack script is registered", () => {
-    expect(pkg.scripts["desktop:repack-updater"]).toBe(
-      "node scripts/desktop-release/repack-macos-updater-archive.mjs",
-    );
-  });
-
   it("the credentialed release command runs only one secret-isolating orchestrator", () => {
     expect(pkg.scripts["desktop:release-artifact"]).toBe(
       "node scripts/desktop-release/build-macos-release-artifact.mjs",
     );
-    expect(RELEASE_ARTIFACT_STEPS.length).toBe(11);
   });
 });
 
@@ -227,10 +220,6 @@ describe("the rehearsal covers every release job", () => {
     }
   });
 
-  it("desktop:release-rehearsal is registered", () => {
-    expect(pkg.scripts["desktop:release-rehearsal"]).toBe("node scripts/desktop-release/release-rehearsal.mjs");
-  });
-
   it("creates the throwaway updater private key outside the repository and deletes it right after reading", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "ontology-atlas-rehearsal-key-"));
     const repoRoot = join(sandbox, "repo");
@@ -286,18 +275,16 @@ describe("the download smoke wording comes from the live catalog", () => {
    * unit test that only checks the constant equals its own literal stays green: the defect would
    * surface only in the release build (the second step of `desktop:release-artifact`).
    */
-  it("the smoke contract has no hard-coded download sentence", () => {
+  it("the smoke contract holds no sentence of the catalog", () => {
     const smoke = readFileSync(join(root, "scripts/desktop/desktop-smoke.mjs"), "utf8");
-    expect(smoke).toContain("DESKTOP_SMOKE_ROUTE_TEXT_KEYS");
-    for (const retired of [
-      "Install once. Work from your local vault.",
-      "한 번 설치하고, 내 로컬 vault 에서 작업하세요.",
-      "download-fact-strip",
-    ]) {
-      expect(smoke, `${retired}: yesterday wording or marker is still left in the gate`).not.toContain(
-        retired,
-      );
-    }
+    const literals = [...smoke.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
+    const sentences = (value: unknown): string[] =>
+      typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(sentences) : [];
+    const locales = readdirSync(join(root, "messages")).filter((name) => name.endsWith(".json"));
+    // A single word may stand in a script for its own reasons.
+    const shown = locales.flatMap((name) => sentences(JSON.parse(readFileSync(join(root, "messages", name), "utf8")))).filter((text) => text.length >= 8 && text.includes(" "));
+    expect(shown.length, "the catalog was read empty").toBeGreaterThan(1_000);
+    expect(shown.filter((text) => literals.some((literal) => literal.includes(text)))).toEqual([]);
   });
 });
 

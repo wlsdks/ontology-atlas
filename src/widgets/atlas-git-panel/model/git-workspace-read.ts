@@ -11,8 +11,6 @@ import {
 export type GitWorkspaceRead = {
   status: GitStatusResult;
   changes: GitChangeEntry[];
-  /** The subject Rust predicts for `changes`, from the same `git_diff` reply. */
-  summary: string;
   /** `changes` by status, from the same reply, so the counts never disagree with the list. */
   counts: GitChangeCounts;
   diffText: string;
@@ -72,7 +70,6 @@ export async function readGitWorkspace(
     return {
       status,
       changes: [],
-      summary: "",
       counts: NO_CHANGE_COUNTS,
       diffText: "",
       diffTooLarge: false,
@@ -87,7 +84,6 @@ export async function readGitWorkspace(
   return {
     status,
     changes: diff?.files ?? [],
-    summary: diff?.summary ?? "",
     counts: diff?.counts ?? NO_CHANGE_COUNTS,
     diffText: diff?.diff ?? "",
     diffTooLarge: diff?.tooLarge ?? false,

@@ -1,0 +1,528 @@
+[
+  {
+    "answer": null,
+    "args": {
+      "branch": null,
+      "description": null,
+      "files": [],
+      "subject": "Say what changed"
+    },
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "alsoHeld": [],
+      "files": 3,
+      "hash": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "state": "committed",
+      "stillStaged": [],
+      "stopped": false
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "committed"
+  },
+  {
+    "answer": {
+      "alsoHeld": [
+        {
+          "oldPath": null,
+          "path": "docs/index.md"
+        },
+        {
+          "oldPath": null,
+          "path": "src/app.ts"
+        }
+      ],
+      "files": 4,
+      "hash": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "state": "committed",
+      "stillStaged": [],
+      "stopped": false
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "committed with what a hook changed and added"
+  },
+  {
+    "answer": {
+      "alsoHeld": [
+        {
+          "oldPath": null,
+          "path": "docs/index.md"
+        },
+        {
+          "oldPath": null,
+          "path": "src/app.ts"
+        }
+      ],
+      "files": 4,
+      "hash": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "state": "committed",
+      "stillStaged": [
+        "docs/index.md",
+        "src/app.ts"
+      ],
+      "stopped": false
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "committed, and another Git holds the index"
+  },
+  {
+    "answer": {
+      "state": "stopped",
+      "stillStaged": []
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "stopped"
+  },
+  {
+    "answer": {
+      "alsoHeld": [],
+      "files": 3,
+      "hash": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "state": "committed",
+      "stillStaged": [],
+      "stopped": true
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "stopped once it was made"
+  },
+  {
+    "answer": {
+      "paths": [
+        "src/app.ts",
+        "src/new.ts"
+      ],
+      "state": "changed"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "changed since it was shown"
+  },
+  {
+    "answer": {
+      "state": "branchMoved"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "another branch"
+  },
+  {
+    "answer": {
+      "by": "hook",
+      "output": [
+        "src/app.ts: 1 problem",
+        "Tests failed."
+      ],
+      "state": "refused",
+      "stillStaged": []
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "refused by a hook"
+  },
+  {
+    "answer": {
+      "by": "hook",
+      "output": [
+        "src/app.ts: 1 problem",
+        "Tests failed."
+      ],
+      "state": "refused",
+      "stillStaged": [
+        "src/new.ts"
+      ]
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "refused, and another Git holds the index"
+  },
+  {
+    "answer": {
+      "by": "signing",
+      "output": [
+        "error: Load key \"/no/such/key\": No such file or directory",
+        "fatal: failed to write commit object"
+      ],
+      "state": "refused",
+      "stillStaged": []
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "refused by signing"
+  },
+  {
+    "answer": {
+      "by": "git",
+      "output": [
+        "Aborting commit due to empty commit message."
+      ],
+      "state": "refused",
+      "stillStaged": []
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "refused by Git"
+  },
+  {
+    "answer": {
+      "file": "/work/shop/.git/index.lock",
+      "state": "locked",
+      "stillStaged": []
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "another Git holds the index"
+  },
+  {
+    "answer": {
+      "operation": "merge",
+      "state": "operation"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "a merge is stopped"
+  },
+  {
+    "answer": {
+      "state": "noIdentity"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": "src/new.ts",
+          "stamp": "stamp of src/new.ts"
+        },
+        {
+          "oldPath": "docs/before.md",
+          "path": "docs/after.md",
+          "stamp": "stamp of docs/after.md"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "no email"
+  },
+  {
+    "answer": {
+      "files": [
+        {
+          "path": ".env",
+          "why": "removedKept"
+        },
+        {
+          "path": "tools/worktree",
+          "why": "ownRepository"
+        }
+      ],
+      "state": "notAllowed"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [
+        {
+          "oldPath": null,
+          "path": "src/app.ts",
+          "stamp": "stamp of src/app.ts"
+        },
+        {
+          "oldPath": null,
+          "path": ".env",
+          "stamp": "stamp of .env"
+        },
+        {
+          "oldPath": null,
+          "path": "tools/worktree",
+          "stamp": "stamp of tools/worktree"
+        }
+      ],
+      "subject": "Say what changed"
+    },
+    "state": "no tick"
+  },
+  {
+    "answer": {
+      "state": "noSubject"
+    },
+    "args": {
+      "branch": "main",
+      "description": null,
+      "files": [],
+      "subject": " "
+    },
+    "state": "no subject"
+  }
+]

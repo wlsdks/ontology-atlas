@@ -9,7 +9,6 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, it } from 'node:test';
 
-
 import { expectedToolsListAnnotationSummary } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 import {
   MAINTENANCE_KIND_VALUES,
@@ -18,7 +17,6 @@ import {
   RELATION_TYPE_VALUES,
   WRITE_RELATION_TYPE_VALUES,
 } from '../lib/dogfood-walk/server-contract/server-vocabularies.mjs';
-import { parseMcpToolMetadataFromDescription } from '../../mcp/scripts/package-metadata.mjs';
 import {
   checkPackage,
   checkMcpLeanTarballFiles,
@@ -233,14 +231,14 @@ describe('package contract helpers', () => {
    */
   it('keeps the MCP package description counts anchored to the generated registry surface', () => {
     const surface = generatedSurface();
-    const metadata = parseMcpToolMetadataFromDescription(
-      JSON.parse(readFileSync('mcp/package.json', 'utf-8')).description,
-    );
+    const counts = JSON.parse(readFileSync('mcp/package.json', 'utf-8')).description
+      .match(/(\d+) tools \((\d+) read \+ (\d+) write\)/);
 
-    assert.ok(metadata, 'mcp/package.json description must state the current tool surface');
-    assert.equal(Number(metadata.toolCount), surface.mcp.toolCount);
-    assert.equal(Number(metadata.readCount), surface.mcp.readToolCount);
-    assert.equal(Number(metadata.writeCount), surface.mcp.writeToolCount);
+    assert.ok(counts, 'mcp/package.json description must state the current tool surface');
+    assert.deepEqual(
+      counts.slice(1).map(Number),
+      [surface.mcp.toolCount, surface.mcp.readToolCount, surface.mcp.writeToolCount],
+    );
   });
 
   /**

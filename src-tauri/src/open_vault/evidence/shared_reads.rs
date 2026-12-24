@@ -111,6 +111,7 @@ impl<T> SharedReads<T> {
 mod tests {
     use super::*;
     use std::cell::Cell;
+    use std::task::{Context, Poll, Waker};
 
     const FIRST: Look = Look {
         open_id: 1,
@@ -161,33 +162,31 @@ mod tests {
         assert_eq!(ask(&reads, "main", saved, &ran), Some(4));
     }
 
+    /// Polled by hand, so the later asks are known to wait before the read they meet is let finish.
     #[test]
     fn asks_that_meet_wait_for_one_read() {
         let reads = SharedReads::default();
-        let (started, has_started) = std::sync::mpsc::channel();
+        let mut turn = Context::from_waker(Waker::noop());
         let (release, held) = tokio::sync::oneshot::channel::<()>();
-        std::thread::scope(|threads| {
-            let first = threads.spawn(|| {
-                tauri::async_runtime::block_on(reads.read("main", FIRST, async {
-                    started.send(()).unwrap();
-                    let _ = held.await;
-                    Ok(Some(7))
-                }))
-            });
-            has_started.recv().unwrap();
-            let second = threads.spawn(|| {
-                tauri::async_runtime::block_on(reads.read("main", FIRST, async { Ok(Some(8)) }))
-            });
-            let waiting = threads.spawn(|| {
-                tauri::async_runtime::block_on(reads.wait_for_running("main", FIRST));
-                reads.finished("main", FIRST).map(|read| *read)
-            });
-            release.send(()).unwrap();
-            assert_eq!(waiting.join().unwrap(), Some(7));
-            for asked in [first, second] {
-                assert_eq!(*asked.join().unwrap().unwrap().unwrap(), 7);
-            }
-        });
+        let mut first = std::pin::pin!(reads.read("main", FIRST, async {
+            let _ = held.await;
+            Ok(Some(7))
+        }));
+        let mut second = std::pin::pin!(reads.read("main", FIRST, async { Ok(Some(8)) }));
+        let mut waiting = std::pin::pin!(reads.wait_for_running("main", FIRST));
+        assert!(first.as_mut().poll(&mut turn).is_pending(), "it reads");
+        assert!(second.as_mut().poll(&mut turn).is_pending(), "it waits");
+        assert!(waiting.as_mut().poll(&mut turn).is_pending(), "it waits");
+
+        release.send(()).unwrap();
+        let done = [
+            first.as_mut().poll(&mut turn),
+            second.as_mut().poll(&mut turn),
+        ];
+        for read in done {
+            assert_eq!(read, Poll::Ready(Ok(Some(Arc::new(7)))));
+        }
+        assert!(waiting.as_mut().poll(&mut turn).is_ready());
     }
 
     #[test]

@@ -96,7 +96,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }, { status: "endedUnchecked" }] satisfies ServerStop[]) {
+for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }, { status: "endedUnchecked" }, { status: "sentUnchecked" }] satisfies ServerStop[]) {
   test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
     await openResources(page, CALM);
     const before = await places(page);

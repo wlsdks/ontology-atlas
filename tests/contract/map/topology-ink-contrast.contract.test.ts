@@ -53,9 +53,10 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const CANVAS = "#08090a";
+/** The ground the map paints on, never a copy of its value. */
+const CANVAS = readToken("color-map-ground");
 
-/** The ink ladder — its order is the hierarchy. The **order** is pinned, not the values. */
+/** The containment edges, dimmest first. */
 const EDGE_LADDER = ["map-edge-contains-l2", "map-edge-contains", "map-edge-contains-l0"];
 /** The canvas **label** ladder — the same hierarchy, read as words rather than marks.
  *  `project` is deliberately outside the order: it is Layer-0 amber, a different family. */
@@ -101,17 +102,12 @@ describe("topology ink contrast contract", () => {
     }
   });
 
-  it("the containment ink ladder keeps its order (l2 < default < l0)", () => {
-    const ratios = EDGE_LADDER.map((name) => contrast(readToken(name), CANVAS));
+  it("the depth inks brighten from leaf to top, and the project stroke is the brightest", () => {
+    // Node strokes and containment edges alias these steps; the case below pins that.
+    const ladder = ["map-ink-depth-leaf", "map-ink-depth-mid", "map-ink-depth-top", "map-node-stroke-project"];
+    const ratios = ladder.map((name) => contrast(readToken(name), CANVAS));
     for (let i = 1; i < ratios.length; i += 1) {
-      expect(ratios[i], EDGE_LADDER[i]).toBeGreaterThan(ratios[i - 1]);
-    }
-  });
-
-  it("the node stroke ladder keeps its order (element < capability < domain < project)", () => {
-    const ratios = NODE_LADDER.map((name) => contrast(readToken(name), CANVAS));
-    for (let i = 1; i < ratios.length; i += 1) {
-      expect(ratios[i], NODE_LADDER[i]).toBeGreaterThan(ratios[i - 1]);
+      expect(ratios[i], ladder[i]).toBeGreaterThan(ratios[i - 1]);
     }
   });
 
@@ -154,11 +150,6 @@ describe("topology ink contrast contract", () => {
     const loudestMark = contrast(readToken("map-node-stroke-project"), CANVAS);
     expect(depends).toBeGreaterThanOrEqual(MIN_CONTRAST);
     expect(depends).toBeLessThan(loudestMark);
-  });
-
-  it("the gate stage does not **demote** the edge ink", () => {
-    // The gateway no longer mounts a map, so reviving the `html[data-gateway-stage]` scope fails here.
-    expect(CSS).not.toMatch(/html\[data-gateway-stage\]\s*\{/);
   });
 
   it("the ink ladder stays above the 3:1 floor even **composited** with the depth clarity alpha", () => {

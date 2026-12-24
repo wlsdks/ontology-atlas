@@ -15,7 +15,7 @@ use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
 use crate::named_programs::{NamedPrograms, ReadRepository};
 use crate::pre_read::{Environment, Place, pre_read, printed_path};
-use crate::repository_files::{RepositoryFiles, Watched, rev_parse_path};
+use crate::repository_files::{Watched, rev_parse_path};
 
 /// Past these a run is refused, so that a folder made for it cannot hold the app for good. A
 /// submodule costs a few small reads, and `git status` itself starts a `git` in each, so a
@@ -297,22 +297,23 @@ fn recorded_in(
 ) -> Result<Arc<Vec<PathBuf>>, HardeningError> {
     let stamps = repository
         .lasting_files()
-        .map(RepositoryFiles::config_and_index_stamps);
+        .map(|files| files.config_and_index_stamps());
     if let (Some(now), Ok(all)) = (&stamps, kept().lock())
         && let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now)
     {
         return Ok(Arc::clone(folders));
     }
-    let records_none = repository.names_none
-        && repository
-            .files
-            .as_ref()
-            .is_some_and(|files| files.index_records_no_repository());
-    let folders = Arc::new(if records_none {
-        Vec::new()
+    let records_none = repository
+        .lasting_files()
+        .is_some_and(|files| files.index_records_no_repository());
+    let read = if records_none {
+        Some(Vec::new())
     } else {
         read_recorded(place, environment)?
-    });
+    };
+    let Some(folders) = read.map(Arc::new) else {
+        return Ok(Arc::default());
+    };
     if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock())
         && stamps.is_settled()
     {
@@ -321,7 +322,11 @@ fn recorded_in(
     Ok(folders)
 }
 
-fn read_recorded(place: &Place, environment: &Environment) -> Result<Vec<PathBuf>, HardeningError> {
+/// `None` when there was no `git` to say so.
+fn read_recorded(
+    place: &Place,
+    environment: &Environment,
+) -> Result<Option<Vec<PathBuf>>, HardeningError> {
     // The whole index from a folder anywhere below the top, named from the top. The one pathspec
     // is this crate's own, so it runs without the literal-pathspecs flag.
     let args = ["ls-files", "--stage", "-z", "--full-name", "--", ":/"];
@@ -329,13 +334,13 @@ fn read_recorded(place: &Place, environment: &Environment) -> Result<Vec<PathBuf
         recorded_repositories(stdout, NESTED_LIMIT)
     })?;
     let Some(read) = read else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     if read.code != 0 {
         return Err(HardeningError::NestedRepositoriesUnread);
     }
     if read.output.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Some(Vec::new()));
     }
     let top = rev_parse_path(place, environment, &["--show-toplevel"])?
         .ok_or(HardeningError::NestedRepositoriesUnread)?;
@@ -346,7 +351,8 @@ fn read_recorded(place: &Place, environment: &Environment) -> Result<Vec<PathBuf
                 .map(|path| top.join(path))
                 .ok_or(HardeningError::NestedRepositoriesUnread)
         })
-        .collect()
+        .collect::<Result<_, _>>()
+        .map(Some)
 }
 
 /// The paths `git ls-files --stage -z` prints with the mode of a recorded repository, and whether

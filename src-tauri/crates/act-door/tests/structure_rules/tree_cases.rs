@@ -1,0 +1,305 @@
+//! Each rule over every crate finds its planted fault, and what is right passes.
+
+use std::collections::BTreeMap;
+
+use crate::app_crate::{self, Lists};
+use crate::planted_cases::only;
+use crate::shipped_source::planted;
+use crate::tree_names::{self, File, Offender, planted_file};
+use crate::tree_switches;
+
+const NONE: [&str; 0] = [];
+
+fn said(offenders: Vec<Offender>) -> Vec<String> {
+    offenders.into_iter().map(|one| one.said).collect()
+}
+
+fn of_places(places: &[&str]) -> Vec<String> {
+    let files: Vec<File> = places.iter().map(|place| planted_file(place, "")).collect();
+    said(tree_names::offenders(&files))
+}
+
+#[test]
+fn a_file_or_folder_named_for_a_kind_is_named() {
+    only(
+        &of_places(&["src/vault/vectors/types.rs"]),
+        "[R-NAME-2] `src/vault/vectors/types.rs` is named for a kind: name it for what its types \
+         describe",
+    );
+    for place in [
+        "src/git/utils/branch.rs",
+        "src/git/path_helpers.rs",
+        "src/git/helpers_tests.rs",
+        "src/git/v2.rs",
+        "src/git/old.rs",
+        "src/git/option_b.rs",
+    ] {
+        only(&of_places(&[place]), "[R-NAME-2]");
+    }
+    let right = [
+        "crates/vault-edit/src/new_node.rs",
+        "src/acp/install/node/older.rs",
+        "src/vault/operations/generated_types_tests.rs",
+        "src/words_in_common.rs",
+    ];
+    assert_eq!(of_places(&right), NONE);
+}
+
+#[test]
+fn a_module_file_named_mod_is_named() {
+    only(
+        &of_places(&["src/git/mod.rs"]),
+        "[R-NAME-3] new `src/git/mod.rs`: write `name.rs` beside the folder",
+    );
+    assert_eq!(of_places(&["src/git.rs", "src/git/model.rs"]), NONE);
+}
+
+#[test]
+fn an_event_announced_by_name_is_named() {
+    let of = |text: &str| said(tree_names::named_events(&planted("desk", text)));
+    only(
+        &of("use tauri::Emitter; fn f(app: App) { app.emit(\"x-changed\", ()); }"),
+        "[R-NAME-8] `emit(\"x-changed\")` in `desk` is outside the signal hub: declare a topic in \
+         `topics!`",
+    );
+    for text in [
+        "use tauri::{App, Emitter as _}; fn f(app: App) { app.emit_to(MAIN, CHANGED, ()); }",
+        "fn f(app: App) { log::info!(\"{:?}\", tauri::Emitter::emit(&app, \"x\", ())); }",
+    ] {
+        only(&of(text), "[R-NAME-8]");
+    }
+    for text in [
+        "fn f(events: &mut Events) { events.emit(Body::Said(\"x\")); }",
+        "use tauri::Emitter; trait Emit { fn emit(&self, status: &Status); }",
+    ] {
+        assert_eq!(of(text), NONE, "{text}");
+    }
+}
+
+#[test]
+fn a_type_named_for_a_pattern_is_named() {
+    let of = |text| tree_names::type_name_offences(&[planted_file("src/a.rs", text)]);
+    only(
+        &of("struct SessionManager;"),
+        "[R-NAME-11] `struct SessionManager` in `src/a.rs`: name what it holds or decides (an \
+         owner, an actor, a table)",
+    );
+    for text in ["fn f() { enum FaultHandler {} }", "type WriteImpl = u8;"] {
+        only(&of(text), "[R-NAME-11]");
+    }
+    assert_eq!(of("struct Managers; struct ServiceName;"), NONE);
+}
+
+#[test]
+fn a_test_whose_name_is_no_sentence_is_named() {
+    let of = |text| tree_names::test_name_offences(&[planted_file("src/a_tests.rs", text)]);
+    only(
+        &of("#[test] fn test_remove() {}"),
+        "[R-NAME-14] test `test_remove` in `src/a_tests.rs`: name the behaviour and its condition \
+         as a sentence",
+    );
+    for text in [
+        "#[tokio::test(flavor = \"multi_thread\")] async fn removes_it() {}",
+        "proptest! { #[test] fn test_any_name_is_kept(name in \".*\") {} }",
+    ] {
+        only(&of(text), "[R-NAME-14]");
+    }
+    let right = "#[test] #[ignore] fn a_removed_worktree_is_reported_gone() {}
+        #[test] fn a_uid_is_a_uuid_version_4() {}
+        fn test_folder() {}";
+    assert_eq!(of(right), NONE);
+}
+
+#[test]
+fn a_file_of_one_kind_of_line_with_another_is_named() {
+    let register = "mod book; use book::ShelfBook;
+        pub(crate) fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
+            catalogue.fetch::<ShelfBook>(shelf.clone());
+        }";
+    let of = |place, more: &str| tree_names::line_offences(place, &format!("{register} {more}"));
+    let list = "src/shelf/operations.rs";
+    only(
+        &of(list, "fn title() -> u8 { 1 }"),
+        "[R-NAME-17] `src/shelf/operations.rs` holds a function body: it lists operations, put the \
+         logic in `operations/<name>.rs`",
+    );
+    let thinks = "fn register(c: &mut C) { if ready() { c.fetch::<Book>(1); } }";
+    only(&tree_names::line_offences(list, thinks), "[R-NAME-17]");
+    only(&of(list, "struct Book;"), "[R-NAME-17]");
+    only(
+        &of("crates/x/src/lib.rs", "const A: u8 = 1;"),
+        "[R-NAME-17]",
+    );
+    let ports = |text| tree_names::line_offences("crates/x/src/ports.rs", text);
+    only(&ports("trait Clock {} struct SystemClock;"), "[R-NAME-17]");
+
+    assert_eq!(ports("use std::time::Instant; pub trait Clock {}"), NONE);
+    let spelled = "atlas_contract::spelled_before_the_rules!(input: a::B;);";
+    assert_eq!(of(list, spelled), NONE);
+    assert_eq!(of("crates/x/src/lib.rs", "pub use book::Shelf;"), NONE);
+}
+
+#[test]
+fn a_lint_switched_off_for_ever_or_without_a_reason_is_named() {
+    let of = |text| {
+        said(tree_switches::lint_offenders(&planted_file(
+            "src/a.rs", text,
+        )))
+    };
+    only(
+        &of("#[allow(dead_code)] fn f() {}"),
+        "[R-LINT-2] `src/a.rs` holds `allow(dead_code)`: use `#[expect(…, reason = \"…\")]`",
+    );
+    for text in [
+        "#![allow(clippy::panic, reason = \"a test\")]",
+        "#![cfg_attr(windows, allow(dead_code, unused_imports))]",
+        "#[expect(dead_code)] fn f() {}",
+        "fn f() { quiet!(#[allow(unused_mut)] let mut a = 1;); }",
+    ] {
+        only(&of(text), "[R-LINT-2]");
+    }
+    let right = "#[expect(dead_code, reason = \"a build reads it\")]
+        #[cfg_attr(test, expect(unused, reason = \"it is\"))]
+        /// `#[allow(dead_code)]` is refused.
+        fn allow() {}";
+    assert_eq!(of(right), NONE);
+}
+
+#[test]
+fn a_feature_off_the_list_is_named() {
+    let of = |text: &str| {
+        tree_switches::undeclared_features("x", &text.parse().expect("a planted manifest"))
+    };
+    only(
+        &of("[features]\nfast-path = []"),
+        "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the \
+         root, or remove it",
+    );
+    only(
+        &of("[dependencies]\nrayon = { version = \"1\", optional = true }"),
+        "[R-FLAG-1] feature `rayon`",
+    );
+    let right = "[features]\ntypescript = [\"dep:ts-rs\"]\ntest-hooks = []
+        [dependencies]\nts-rs = { version = \"12\", optional = true }";
+    assert_eq!(of(right), NONE);
+}
+
+#[test]
+fn a_variable_nobody_listed_is_named() {
+    let listed = [("HOME", "the home folder"), ("desk", "a lookup")];
+    let of = |text: &str| {
+        let mut read = tree_switches::variables_read(&planted("desk", text));
+        for (name, _) in listed {
+            read.entry(name.to_string()).or_default();
+        }
+        tree_switches::variable_offences(&read, &listed)
+    };
+    only(
+        &of("fn f() { std::env::var(\"X\"); }"),
+        "[R-FLAG-2] `std::env::var(\"X\")` in `desk` is not on the list: add it with its purpose, \
+         or pass the value in",
+    );
+    for text in [
+        "const SWITCH: &str = \"FAST\"; fn f() { matches!(env::var_os(SWITCH), Some(_)); }",
+        "const TREE: Option<&str> = option_env!(\"BUILD_TREE\");",
+        "fn f() { given(\"FAST\"); } fn given(name: &str) { std::env::var(name); }",
+        "#[cfg(windows)] fn f() { std::env::var(if a { \"HOME\" } else { \"HOMEDRIVE\" }); }",
+    ] {
+        only(&of(text), "[R-FLAG-2]");
+    }
+    for text in [
+        "fn f() { std::env::var_os(\"HOME\"); std::env::vars_os(); }",
+        "fn f() { env!(\"CARGO_PKG_VERSION\"); }",
+        "#[cfg(test)] mod tests { fn f() { std::env::var(\"X\"); } }",
+        "fn f(var: impl Fn(&str)) { say(\"FAST\"); }",
+    ] {
+        assert_eq!(of(text), NONE, "{text}");
+    }
+    let whole = tree_switches::variables_read(&planted("shelf", "fn f() { std::env::vars(); }"));
+    only(
+        &tree_switches::variable_offences(&whole, &[]),
+        "[R-FLAG-2] `std::env::var(\"shelf\")`",
+    );
+    only(
+        &tree_switches::variable_offences(&BTreeMap::new(), &listed[..1]),
+        "[R-FLAG-2] nothing reads `HOME`: take it off the list",
+    );
+}
+
+#[test]
+fn a_test_of_one_module_from_outside_is_named() {
+    let of = |test: File, more: &[&str]| {
+        let mut files = vec![test];
+        files.extend(more.iter().map(|place| planted_file(place, "")));
+        let mut said = said(tree_names::offenders(&files));
+        said.retain(|one| one.starts_with("[R-TEST-10]"));
+        said
+    };
+    let test = || planted_file("crates/x/tests/ports.rs", "");
+    only(
+        &of(test(), &["crates/x/src/ports.rs"]),
+        "[R-TEST-10] `crates/x/tests/ports.rs` tests one module from outside: move it beside the \
+         module",
+    );
+    only(
+        &of(test(), &["crates/x/src/in/ports/mod.rs"]),
+        "[R-TEST-10]",
+    );
+
+    assert_eq!(of(test(), &["crates/y/src/ports.rs"]), NONE);
+    let whole = planted_file("crates/x/tests/catalogue.rs", "");
+    assert_eq!(of(whole, &["crates/x/src/ports.rs"]), NONE);
+    let starts = "const PROGRAM: &str = env!(\"CARGO_BIN_EXE_x\");";
+    let starts = planted_file("crates/x/tests/ports.rs", starts);
+    assert_eq!(of(starts, &["crates/x/src/ports.rs"]), NONE);
+}
+
+#[test]
+fn a_golden_with_its_own_switch_or_no_command_is_named() {
+    let of = |switch: &str, failure: &str| {
+        let text = format!(
+            "const SWITCH: &str = \"{switch}\";
+             const COMMAND: &str = \"cargo test -p x\";
+             #[test]
+             fn the_golden_is_what_rust_writes() {{
+                 if std::env::var_os(SWITCH).is_some() {{ write(); }}
+                 assert!(same, \"{failure}\");
+             }}"
+        );
+        let files = [planted_file("src/a_tests.rs", &text)];
+        said(tree_switches::golden_offenders(&files))
+    };
+    let told = "it differs: run `{SWITCH}=1 {COMMAND}`";
+    only(
+        &of("ATLAS_WRITE_GOLDENS", "it differs"),
+        "[R-TEST-11] this golden's failure does not name its rewrite command: `src/a_tests.rs`",
+    );
+    only(
+        &of("ATLAS_WRITE_GOLDENS", "rerun with {SWITCH}=1"),
+        "[R-TEST-11] this golden's failure",
+    );
+    only(
+        &of("SHELF_WRITE_BINDINGS", told),
+        "[R-TEST-11] `SHELF_WRITE_BINDINGS` in `src/a_tests.rs` rewrites a golden",
+    );
+    assert_eq!(of("ATLAS_WRITE_GOLDENS", told), NONE);
+    assert_eq!(of("ATLAS_PLAYS_THE_SERVER", "it differs"), NONE);
+}
+
+#[test]
+fn a_listed_offender_passes_and_one_that_is_gone_is_named() {
+    let found = |place| tree_names::offenders(&[planted_file(place, "")]);
+    let holding = |place| Lists {
+        tree: app_crate::listed(&found(place)),
+        ..Lists::default()
+    };
+    let committed = holding("src/git/mod.rs");
+    let same = found("src/git/mod.rs");
+    assert_eq!(app_crate::tree_offences(&committed, &same), NONE);
+    only(
+        &app_crate::tree_offences(&committed, &[]),
+        "[R-NAME-3] on `mod_files` and no longer an offender: src/git/mod.rs: run",
+    );
+    let lowered = committed.shared_with(&holding("src/vault/mod.rs"));
+    assert!(lowered.tree["mod_files"].is_empty(), "a list never grows");
+}

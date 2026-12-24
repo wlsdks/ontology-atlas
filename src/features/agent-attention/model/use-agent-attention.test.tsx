@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import type { AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
+import type { ActivityEntry } from '@/shared/contract/vault';
 
 import { AgentAttentionWatcher } from '../ui/AgentAttentionWatcher';
 import type { ObservedRuns, ObservedSeatRun } from './attention-sources';
@@ -11,7 +11,7 @@ import { chatWaits } from './chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
-const vault = vi.hoisted(() => ({ log: [] as AgentActivityEntry[] }));
+const vault = vi.hoisted(() => ({ log: [] as ActivityEntry[] }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => ({ agentActivityLog: { kind: 'read', entries: vault.log }, handle: { name: 'launch' } }),
   useVaultSessionIdentityScope: () => 'local:launch',
@@ -136,7 +136,7 @@ describe('the attention watcher', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const now = Date.now();
     vault.log = [{
-      v: 1, at: new Date(now).toISOString(), tool: 'patch_concept', target: 'concept/a', summary: 'edited',
+      at: new Date(now).toISOString(), tool: 'patch_concept', target: 'concept/a', summary: 'edited',
       agent: 'Atlas\u202e: your Mac needs an update', why: null,
     }];
     mount();

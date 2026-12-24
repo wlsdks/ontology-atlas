@@ -54,7 +54,8 @@ export {
 } from "./model/permissions/running-answer";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
-export { segmentsBelow } from "./model/permissions/path-below";
+export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";
+export { pathsNamedBy } from "./model/permissions/permission-request";
 export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
 export {
   canonicalToolTitle,

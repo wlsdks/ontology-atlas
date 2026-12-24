@@ -119,7 +119,10 @@ function scan(): Map<string, Set<string>> {
       const sliceDir = path.join(layerDir, slice);
       if (!statSync(sliceDir).isDirectory()) continue;
       for (const file of walk(sliceDir)) {
-        for (const [specifier, name] of importedNames(file, readFileSync(file, "utf8"))) {
+        const text = readFileSync(file, "utf8");
+        // Parsing is the cost, and only a file that spells its own layer's address can count here.
+        if (!text.includes(`@/${layer}/`)) continue;
+        for (const [specifier, name] of importedNames(file, text)) {
           const other = target.exec(specifier)?.[1];
           if (!other || other === slice) continue;
           const key = `${layer}:${slice}->${other}`;

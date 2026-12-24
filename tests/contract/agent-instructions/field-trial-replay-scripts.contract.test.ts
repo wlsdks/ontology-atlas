@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { vaultHandoffPrompt } from '@/features/acp-session/model/runtime-wiring/vault-handoff-prompt';
 import { readSkillProcedure } from '../../helpers/read-skill-procedure';
 
 /**
@@ -18,15 +19,10 @@ const SCRIPTS = join(ROOT, '.claude', 'skills', 'ontology-field-trial', 'scripts
 const SKILL = join(ROOT, '.claude', 'skills', 'ontology-field-trial', 'SKILL.md');
 
 const SHELL_SCRIPTS = ['acp-replay.sh'];
-const ALL_ASSETS = [...SHELL_SCRIPTS, 'scan-findings.mjs'];
 
 const read = (name: string) => readFileSync(join(SCRIPTS, name), 'utf8');
 
 describe('field trial replay scripts', () => {
-  it.each(ALL_ASSETS)('%s exists and is not empty', (name) => {
-    expect(statSync(join(SCRIPTS, name)).size).toBeGreaterThan(0);
-  });
-
   it.each([...SHELL_SCRIPTS, 'scan-findings.mjs'])('%s is executable', (name) => {
     expect(() => accessSync(join(SCRIPTS, name), constants.X_OK)).not.toThrow();
   });
@@ -78,11 +74,11 @@ describe('field trial replay scripts', () => {
   });
 
   it('acp-replay.sh holds no copy of the handoff it is supposed to read', () => {
-    // The sentence carries backticks in the source it comes from, so a paste of
-    // the real thing would slip past a plain substring check — the assertion
-    // would then have no subject and would pass forever. Compare without them.
-    const withoutCode = read('acp-replay.sh').replaceAll('`', '');
-    expect(withoutCode).not.toContain('atlas-vault MCP server is already connected');
+    // The handoff carries backticks, which a paste into the script would drop or escape, so both sides lose them.
+    const plain = (text: string) => text.replace(/[`\\]/g, '');
+    const sentences = plain(vaultHandoffPrompt(true, 'en')).split(/(?<=[.;:]) /).filter((sentence) => sentence.length > 40);
+    expect(sentences.length, 'the handoff was read empty').toBeGreaterThan(5);
+    const script = plain(read('acp-replay.sh'));
+    expect(sentences.filter((sentence) => script.includes(sentence))).toEqual([]);
   });
-
 });

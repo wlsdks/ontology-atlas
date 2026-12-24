@@ -268,6 +268,18 @@ mod tests {
         }
     }
 
+    /// The next thing asked of this token's entry is refused, once, as by a locked store.
+    fn fail_next(reference: &str) {
+        let entry = keyring_core::Entry::new_in_store(
+            &crate::secrets::test_key_store(),
+            SERVICE,
+            reference,
+        )
+        .unwrap();
+        let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
+        mock.set_error(keyring_core::Error::NoStorageAccess("locked".into()));
+    }
+
     #[test]
     fn a_reference_must_look_like_one() {
         assert!(validate_secret_ref("connector:c1:NOTION_TOKEN").is_ok());
@@ -288,9 +300,10 @@ mod tests {
         }
     }
 
+    /// Spaces and an order of keys that reading the line and writing it again would not keep.
     #[test]
     fn an_ordinary_line_is_returned_untouched_without_parsing() {
-        let line = r#"{"jsonrpc":"2.0","method":"session/prompt","params":{"text":"hello"}}"#;
+        let line = r#"{"method": "session/prompt", "id": 1, "params": {"text": "hello"}}"#;
         assert_eq!(resolve_secret_refs_with(line, &reader(&[])).unwrap(), line);
     }
 
@@ -334,14 +347,7 @@ mod tests {
         let reference = "connector:c-locked:NOTION_TOKEN";
         let stored = entry(reference).unwrap();
         stored.set_password("secret_live").unwrap();
-        let mock_entry = keyring_core::Entry::new_in_store(
-            &crate::secrets::test_key_store(),
-            SERVICE,
-            reference,
-        )
-        .unwrap();
-        let mock: &keyring_core::mock::Cred = mock_entry.as_any().downcast_ref().unwrap();
-        mock.set_error(keyring_core::Error::NoStorageAccess("locked".into()));
+        fail_next(reference);
         let line = r#"{"params":{"mcpServers":[{"name":"notion","env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c-locked:NOTION_TOKEN"}]}]}}"#;
         let error = resolve_secret_refs(line).unwrap_err();
         assert!(error.starts_with("key-store-locked"), "{error}");
@@ -390,21 +396,11 @@ mod tests {
 
     #[test]
     fn there_is_no_command_that_returns_the_whole_secret() {
-        // Only code above the test module is counted; a command that returns
-        // the `get_password` result directly would be caught here.
-        let source = include_str!("secrets.rs")
-            .split("#[cfg(test)]")
-            .next()
-            .unwrap();
-        let command_count = source.matches("#[tauri::command]").count();
-        let status_returns = source
-            .matches("Result<ConnectorSecretStatus, String>")
-            .count();
         assert_eq!(
-            command_count, status_returns,
-            "every connector secret command must return only ConnectorSecretStatus"
+            crate::secrets::command_answers(include_str!("secrets.rs")),
+            ["Result<ConnectorSecretStatus,String>"; 3],
+            "set, status and delete answer with a status alone"
         );
-        assert_eq!(command_count, 3);
     }
 
     #[test]
@@ -414,7 +410,7 @@ mod tests {
             .next()
             .unwrap()
             .to_string();
-        for printer in ["println!", "log::info", "log::debug", "log::warn", "dbg!"] {
+        for printer in ["print", "log::", "dbg!"] {
             assert!(
                 !body.contains(printer),
                 "no value may be printed: {printer}"
@@ -430,20 +426,80 @@ mod tests {
         assert_eq!(tail4("🔑🔒🔓🔐🗝"), "🔒🔓🔐🗝");
     }
 
-    #[test]
-    fn deleting_a_token_that_is_not_there_is_not_an_error() {
-        // The screen deletes tokens before the row, so absence must count as success
-        // here through the shared `crate::secrets` judgment.
-        assert!(is_cleared(Step::Missing, Step::Failed));
-        assert!(is_cleared(Step::Missing, Step::Missing));
-        assert!(!is_cleared(Step::Failed, Step::Failed));
+    const TOKEN: &str = "ntn_secret_live";
 
-        let body = include_str!("secrets.rs")
-            .split("#[cfg(test)]")
-            .next()
-            .unwrap();
-        assert!(body.contains("Err(keyring_core::Error::NoEntry) => Step::Missing"));
-        assert!(body.contains("if is_cleared(deleted, readback)"));
+    /// What the page is told of `TOKEN`: whether it is stored, and its last four characters. The
+    /// token itself is in no field of the answer.
+    fn told(
+        answer: impl Future<Output = Result<ConnectorSecretStatus, String>>,
+    ) -> Result<(bool, Option<String>), String> {
+        let status = tauri::async_runtime::block_on(answer)?;
+        let sent = serde_json::to_string(&status).unwrap();
+        assert!(!sent.contains(TOKEN), "the page got the whole token");
+        Ok((status.stored, status.last4))
+    }
+
+    #[test]
+    fn a_token_is_stored_checked_and_deleted_through_its_commands() {
+        let reference = || String::from("connector:c-whole-life:NOTION_TOKEN");
+        let stored = || {
+            entry("connector:c-whole-life:NOTION_TOKEN")
+                .unwrap()
+                .get_password()
+        };
+        assert_eq!(
+            told(connector_secret_status(reference())),
+            Ok((false, None))
+        );
+
+        let kept = Ok((true, Some("live".to_string())));
+        let typed = format!(" {TOKEN}\n");
+        assert_eq!(told(connector_secret_set(reference(), typed)), kept);
+        assert_eq!(stored().unwrap(), TOKEN);
+        assert_eq!(told(connector_secret_status(reference())), kept);
+
+        assert_eq!(
+            told(connector_secret_delete(reference())),
+            Ok((false, None))
+        );
+        assert!(matches!(stored(), Err(keyring_core::Error::NoEntry)));
+        // The screen deletes tokens before the row, so one that is already gone is no error.
+        assert_eq!(
+            told(connector_secret_delete(reference())),
+            Ok((false, None))
+        );
+    }
+
+    /// The store says the token is gone and still gives it back. Someone who hands the machine on
+    /// must not be told that it is.
+    #[test]
+    fn a_token_that_still_reads_after_its_delete_is_not_told_as_gone() {
+        let reference = || String::from("connector:c-kept:NOTION_TOKEN");
+        told(connector_secret_set(reference(), TOKEN.into())).unwrap();
+        crate::secrets::KEPT_ON_DELETE
+            .lock()
+            .unwrap()
+            .push(reference());
+        assert_eq!(
+            told(connector_secret_delete(reference())),
+            Err(CLEAR_FAILED.to_string())
+        );
+    }
+
+    #[test]
+    fn a_delete_the_store_refuses_is_reported_and_the_token_is_still_there() {
+        let reference = || String::from("connector:c-refused:NOTION_TOKEN");
+        told(connector_secret_set(reference(), TOKEN.into())).unwrap();
+        fail_next(&reference());
+        assert_eq!(
+            told(connector_secret_delete(reference())),
+            Err(CLEAR_FAILED.to_string())
+        );
+        assert_eq!(
+            told(connector_secret_status(reference())),
+            Ok((true, Some("live".to_string())))
+        );
+        told(connector_secret_delete(reference())).unwrap();
     }
 
     #[test]

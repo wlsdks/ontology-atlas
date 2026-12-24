@@ -188,7 +188,8 @@ function withFakeGh(scenario, run) {
 
 test("desktop GitHub release gate proves workflows, secrets, tag version, and clean release slot", () => {
   withFakeGh({}, (fakeGhPath, fakeGitPath) => {
-    const result = runReleaseGithub(fakeGhPath, fakeGitPath);
+    // `pnpm desktop:release-github -- --tag=…` hands the separator on.
+    const result = runReleaseGithub(fakeGhPath, fakeGitPath, ["--", `--tag=${APP_TAG}`]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /all required split-scope signing secret names/);
@@ -220,6 +221,7 @@ test("desktop GitHub release gate fails before tag push when Developer ID direct
     assert.match(result.stderr, /direct-download DMGs \(not Mac App Store submission\)/);
     assert.match(result.stderr, /APPLE_API_ISSUER_ID/);
     assert.match(result.stderr, /gh secret set APPLE_API_ISSUER_ID --env release-signing --repo wlsdks\/ontology-atlas/);
+    assert.doesNotMatch(result.stderr, /APPLE_CERTIFICATE_P12_BASE64/, "the certificate stays at repository scope");
   });
 });
 
@@ -233,65 +235,25 @@ test("desktop GitHub release gate requires the retained certificate and updater 
   });
 });
 
-test("desktop GitHub release gate rejects obsolete Apple ID repository secrets", () => {
-  withFakeGh({
-    repoSecretNames: [...repositorySecrets, "APPLE_ID"],
-  }, (fakeGhPath, fakeGitPath) => {
-    const result = runReleaseGithub(fakeGhPath, fakeGitPath);
+test("desktop GitHub release gate keeps API credentials out of repository scope, and obsolete Apple ID names only for a transition release", () => {
+  const obsolete = ["APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"];
+  for (const [names, transition, status, reasons] of [
+    [["APPLE_API_KEY_ID"], false, 1, [/over-scoped repository API secrets remain/]],
+    [["APPLE_API_KEY_ID"], true, 1, [/over-scoped repository API secrets remain/]],
+    [["APPLE_ID"], false, 1, [/obsolete or over-scoped repository signing secrets remain/]],
+    [obsolete, true, 0, [/transition release only/, /not referenced by release-macos\.yml/, /delete them only after this release passes/]],
+  ]) {
+    withFakeGh({ repoSecretNames: [...repositorySecrets, ...names] }, (fakeGhPath, fakeGitPath) => {
+      const result = runReleaseGithub(fakeGhPath, fakeGitPath, [
+        `--tag=${APP_TAG}`,
+        ...(transition ? ["--allow-obsolete-repository-secrets"] : []),
+      ]);
 
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /obsolete or over-scoped repository signing secrets remain/);
-    assert.match(result.stderr, /gh secret delete APPLE_ID --repo wlsdks\/ontology-atlas/);
-  });
-});
-
-test("desktop GitHub release gate allows obsolete Apple ID names only for one proven transition release", () => {
-  withFakeGh({
-    repoSecretNames: [
-      ...repositorySecrets,
-      "APPLE_ID",
-      "APPLE_APP_SPECIFIC_PASSWORD",
-      "APPLE_TEAM_ID",
-    ],
-  }, (fakeGhPath, fakeGitPath) => {
-    const result = runReleaseGithub(fakeGhPath, fakeGitPath, [
-      `--tag=${APP_TAG}`,
-      "--allow-obsolete-repository-secrets",
-    ]);
-
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /transition release only/);
-    assert.match(result.stderr, /not referenced by release-macos\.yml/);
-    assert.match(result.stderr, /delete them only after this release passes/);
-    assert.match(result.stderr, /gh secret delete APPLE_ID --repo wlsdks\/ontology-atlas/);
-  });
-});
-
-test("desktop GitHub release gate rejects API credential copies at repository scope", () => {
-  withFakeGh({
-    repoSecretNames: [...repositorySecrets, "APPLE_API_KEY_ID"],
-  }, (fakeGhPath, fakeGitPath) => {
-    const result = runReleaseGithub(fakeGhPath, fakeGitPath);
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /over-scoped repository API secrets remain/);
-    assert.match(result.stderr, /gh secret delete APPLE_API_KEY_ID --repo wlsdks\/ontology-atlas/);
-  });
-});
-
-test("desktop GitHub release transition never allows API credential copies at repository scope", () => {
-  withFakeGh({
-    repoSecretNames: [...repositorySecrets, "APPLE_API_KEY_ID"],
-  }, (fakeGhPath, fakeGitPath) => {
-    const result = runReleaseGithub(fakeGhPath, fakeGitPath, [
-      `--tag=${APP_TAG}`,
-      "--allow-obsolete-repository-secrets",
-    ]);
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /over-scoped repository API secrets remain/);
-    assert.match(result.stderr, /gh secret delete APPLE_API_KEY_ID --repo wlsdks\/ontology-atlas/);
-  });
+      assert.equal(result.status, status, `${names} transition=${transition}: ${result.stderr}`);
+      for (const reason of reasons) assert.match(result.stderr, reason);
+      for (const name of names) assert.match(result.stderr, new RegExp(`gh secret delete ${name} --repo wlsdks/ontology-atlas`));
+    });
+  }
 });
 
 test("desktop GitHub release gate requires release-signing to admit only main", () => {
@@ -340,16 +302,18 @@ test("desktop GitHub release gate explains that a PR-only workflow cannot receiv
     assert.equal(result.status, 1);
     assert.match(result.stderr, /release-macos\.yml is not available to GitHub/);
     assert.match(result.stderr, /merge that PR into the default branch before pushing the release tag/);
+    assert.match(result.stderr, /commit and push \.github\/workflows\/release-macos\.yml/);
+    assert.doesNotMatch(result.stderr, /gh api repos/, "the raw request says nothing a person can act on");
   });
 });
 
 test("desktop GitHub release gate blocks an existing same-tag release slot", () => {
-  withFakeGh({ releaseExists: true, releaseDraft: true }, (fakeGhPath, fakeGitPath) => {
+  withFakeGh({ releaseExists: true }, (fakeGhPath, fakeGitPath) => {
     const result = runReleaseGithub(fakeGhPath, fakeGitPath);
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, new RegExp(`release ${APP_TAG_PATTERN} already exists`));
-    assert.match(result.stderr, /Delete the existing draft release/);
+    assert.match(result.stderr, /Delete the existing public release/);
   });
 });
 

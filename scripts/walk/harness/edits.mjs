@@ -69,6 +69,19 @@ export const HARNESS_EDITS = [
   ),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
+  // Still a move, so that a walk can discard a file and find it again.
+  edit(
+    "src-tauri/src/app_shell/trash.rs",
+    `        NSFileManager::defaultManager()
+            .trashItemAtURL_resultingItemURL_error(&url, Some(&mut place))
+            .map_err(|error| error.localizedDescription().to_string())?;
+        let place = place.and_then(|place| place.path());
+`,
+    `        let _ = (&url, NSFileManager::defaultManager());
+        place.replace(crate::hidden_walk::to_trash(file)?);
+        let place = place.map(|place: PathBuf| place.display().to_string());
+`,
+  ),
   edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),
   edit("src-tauri/src/harness_scopes/mod.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
@@ -89,8 +102,8 @@ export const HARNESS_EDITS = [
 const DRIVER_FROM = new URL("./hidden_walk.rs", import.meta.url);
 const DRIVER_TO = "src-tauri/src/hidden_walk.rs";
 
-/** What opens a panel or another program on the person's screen; each place needs an edit above. */
-const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|Command::new\("(?:\/usr\/bin\/)?open"\)/g;
+/** What opens a panel or another program on the person's screen, or fills their Trash; each place needs an edit above. */
+const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)/g;
 
 function edit(file, from, to) {
   return { file, from, to };
@@ -107,7 +120,7 @@ export function editedText(file, text) {
   return edited;
 }
 
-/** The places left in one file that would still reach the person's screen. */
+/** The places left in one file that would still reach the person's screen or Trash. */
 export function screenReaches(text) {
   return text.match(REACHES_THE_SCREEN) ?? [];
 }

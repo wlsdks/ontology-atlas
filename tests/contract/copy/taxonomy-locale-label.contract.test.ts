@@ -48,52 +48,16 @@ function collectSourceFiles(dir: string, acc: string[] = []): string[] {
 }
 
 describe("taxonomy labels — both language areas are present, and there is one place to choose", () => {
-  it("every category default has both a Korean and an English label", () => {
+  it("every default has its own label in every routing locale, and only the Korean one is Hangul", () => {
     expect(DEFAULT_CATEGORIES.length).toBeGreaterThan(0);
-    for (const category of DEFAULT_CATEGORIES) {
-      expect(category.label.trim(), `category ${category.id}`).not.toBe("");
-      expect(
-        category.labelEn?.trim(),
-        `category ${category.id} has no English label — Korean goes straight onto the English screen`,
-      ).toBeTruthy();
-      expect(
-        HANGUL.test(category.labelEn ?? ""),
-        `labelEn of category ${category.id} is Korean`,
-      ).toBe(false);
-    }
-  });
-
-  it("every status default has both a Korean and an English label", () => {
     expect(DEFAULT_STATUSES.length).toBeGreaterThan(0);
-    for (const status of DEFAULT_STATUSES) {
-      expect(status.label.trim(), `status ${status.id}`).not.toBe("");
-      expect(
-        status.labelEn?.trim(),
-        `status ${status.id} has no English label — Korean goes straight onto the English screen`,
-      ).toBeTruthy();
-      expect(
-        HANGUL.test(status.labelEn ?? ""),
-        `labelEn of status ${status.id} is Korean`,
-      ).toBe(false);
-    }
-  });
-
-  it("in the English locale no default returns Korean", () => {
     for (const entry of [...DEFAULT_CATEGORIES, ...DEFAULT_STATUSES]) {
-      const en = pickTaxonomyLabel(entry, "en");
-      expect(HANGUL.test(en ?? ""), `${entry.id} → "${en}"`).toBe(false);
-      expect(pickTaxonomyLabel(entry, "ko")).toBe(entry.label);
-    }
-  });
-
-  it("every default carries a label for every routing locale", () => {
-    for (const entry of [...DEFAULT_CATEGORIES, ...DEFAULT_STATUSES]) {
+      const own: Record<string, string | undefined> = { ...entry.labels, ko: entry.label, en: entry.labelEn };
       for (const locale of routing.locales) {
-        const picked = pickTaxonomyLabel(entry, locale);
-        expect(picked?.trim(), `${entry.id} / ${locale}`).toBeTruthy();
-        if (locale !== "ko" && locale !== "en") {
-          expect(entry.labels?.[locale]?.trim(), `${entry.id} has no ${locale} label`).toBeTruthy();
-        }
+        const where = `${entry.id} / ${locale}`;
+        expect(own[locale]?.trim(), `${where} has no label of its own, so another language shows`).toBeTruthy();
+        expect(pickTaxonomyLabel(entry, locale), where).toBe(own[locale]);
+        expect(HANGUL.test(own[locale]!), where).toBe(locale === "ko");
       }
     }
   });

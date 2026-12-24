@@ -28,13 +28,14 @@ export function runJsonRpcProcess({
   command,
   args = [],
   env,
+  cwd,
   requests,
   timeoutMs = 1500,
   killGraceMs = 500,
   spawnImpl = spawn,
 }) {
   return new Promise((resolve, reject) => {
-    const child = spawnImpl(command, args, { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawnImpl(command, args, { env, cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     const stdoutDecoder = new StringDecoder('utf8');
     const stderrDecoder = new StringDecoder('utf8');
     const expected = expectedResponseCounts(requests);

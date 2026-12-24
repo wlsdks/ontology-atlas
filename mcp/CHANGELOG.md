@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Fixed — scan boundary: default root too wide (2026-12-24)
+
+- With `OATLAS_REPO_ROOT` unset and no Git repository around the vault or the
+  start folder, the server no longer takes its start folder as the repository.
+  `analyze_repo_structure`, `infer_imports`, `inspect_architecture` and
+  `validate_vault` then read nothing outside the vault, and `absorb_document`
+  asks for `allowOutsideRepo` for a file outside it.
+- What Git answers counts only when the top it names holds the `.git` entry and
+  contains the folder asked about. A repository's own settings no longer choose
+  the root, here or in `connect_project_source`.
+- The home folder is never taken as the repository, whether Git finds it from
+  the vault or from the start folder, nor is a vault that is itself the home
+  folder. The account's own record counts beside `HOME` and `USERPROFILE`.
+- `connection_info` reports this as `repoResolution: "none"`, a new value, with
+  the vault as `repoRoot`. A tool that needs the code answers with an error that
+  says why: Git found none, Git could not answer, or its answer is not taken.
+- Every refusal of a folder now says to set `OATLAS_REPO_ROOT` and where.
+- **What to change:** when the code is in no Git repository of its own and the
+  server is started outside the vault, or the vault is the home folder or lies
+  below one kept in Git, set `OATLAS_REPO_ROOT` to the code folder. A named repository and any
+  other repository Git finds work as before, and so does a start in the vault.
+
 ### Changed — each error code means one thing (2026-12-21)
 
 - A mistake in a call's arguments answers `invalid_arguments`, no longer

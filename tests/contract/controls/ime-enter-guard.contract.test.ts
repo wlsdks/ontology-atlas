@@ -134,7 +134,9 @@ function scan() {
     for (const abs of walk(path.join(ROOT, dir))) {
       const rel = path.relative(ROOT, abs).split(path.sep).join('/');
       scanned += 1;
-      sites.push(...sitesIn(rel, readFileSync(abs, 'utf8')));
+      const source = readFileSync(abs, 'utf8');
+      // Parsing is the cost, and no Enter handler can be written without one of these words.
+      if (/Enter|keyCode|which/.test(source)) sites.push(...sitesIn(rel, source));
     }
   }
   return { sites, scanned };

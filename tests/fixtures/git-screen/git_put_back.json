@@ -1,0 +1,62 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "state": "back"
+    },
+    "args": {
+      "putBack": 1
+    },
+    "state": "discarded"
+  },
+  {
+    "answer": {
+      "state": "gone"
+    },
+    "args": {
+      "putBack": 1
+    },
+    "state": "put back already"
+  },
+  {
+    "answer": {
+      "state": "back"
+    },
+    "args": {
+      "putBack": 2
+    },
+    "state": "deleted before"
+  },
+  {
+    "answer": {
+      "canCopy": true,
+      "paths": [
+        "map/orders.md"
+      ],
+      "state": "changedSince",
+      "withheld": false
+    },
+    "args": {
+      "putBack": 4
+    },
+    "state": "changed since"
+  },
+  {
+    "answer": {
+      "canCopy": false,
+      "paths": [
+        ".env"
+      ],
+      "state": "changedSince",
+      "withheld": true
+    },
+    "args": {
+      "putBack": 3
+    },
+    "state": "secret changed since"
+  }
+]

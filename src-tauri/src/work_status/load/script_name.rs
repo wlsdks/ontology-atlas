@@ -7,7 +7,8 @@ mod tests;
 
 use zeroize::Zeroize;
 
-use super::attribute::ToolGroup;
+use machine_facts::Runtime;
+
 use super::folders::FILE_NAME_MAX;
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::command_line::would_mask;
@@ -96,33 +97,33 @@ impl Drop for Erased<'_> {
     }
 }
 
-/// The script that the `kind` program whose block `read` writes was started with. `read` answers
+/// The script that the `runtime` program whose block `read` writes was started with. `read` answers
 /// how many bytes it wrote.
-pub(super) fn script_name(
-    kind: ToolGroup,
-    read: impl FnOnce(&mut [u8]) -> Option<usize>,
-) -> Option<PlainText> {
-    name_in(&mut vec![0; BLOCK_BYTES], kind, read)
+pub(crate) fn script_name(
+    runtime: Runtime,
+    read: &mut dyn FnMut(&mut [u8]) -> Option<usize>,
+) -> Option<String> {
+    name_in(&mut vec![0; BLOCK_BYTES], runtime, read).map(|name| name.text().to_string())
 }
 
 /// O(length of the block).
 fn name_in(
     block: &mut [u8],
-    kind: ToolGroup,
+    runtime: Runtime,
     read: impl FnOnce(&mut [u8]) -> Option<usize>,
 ) -> Option<PlainText> {
     let block = Erased(block);
     let written = read(block.0)?;
     let (program, mut arguments) = program_and_arguments(block.0.get(..written)?)?;
-    if !is_runtime(kind, file_name(as_text(program)?)) {
+    if !is_runtime(runtime, file_name(as_text(program)?)) {
         return None;
     }
     // A program may write any text over its arguments, a value of its environment too, and whoever
     // starts it may give it any name: only under the runtime's own are its words what was typed.
-    if !is_runtime(kind, file_name(as_text(arguments.next()?)?)) {
+    if !is_runtime(runtime, file_name(as_text(arguments.next()?)?)) {
         return None;
     }
-    shown(script_word(kind, arguments)?)
+    shown(script_word(runtime, arguments)?)
 }
 
 /// The program's path, then its arguments from its own name on: as many as the block counts, so
@@ -149,33 +150,31 @@ fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-fn is_runtime(kind: ToolGroup, name: &str) -> bool {
-    match kind {
-        ToolGroup::Node => matches!(name, "node" | "nodejs"),
-        ToolGroup::Python => name
+fn is_runtime(runtime: Runtime, name: &str) -> bool {
+    match runtime {
+        Runtime::Node => matches!(name, "node" | "nodejs"),
+        Runtime::Python => name
             .strip_prefix("python")
             .or_else(|| name.strip_prefix("Python"))
             .is_some_and(|version| version.bytes().all(|b| b.is_ascii_digit() || b == b'.')),
-        _ => false,
     }
 }
 
 /// The first of `words` that is no option and no option's value. `None` once an option is not
 /// listed: what follows it could be its value.
-fn script_word<'a>(kind: ToolGroup, mut words: impl Iterator<Item = &'a [u8]>) -> Option<&'a str> {
+fn script_word<'a>(runtime: Runtime, mut words: impl Iterator<Item = &'a [u8]>) -> Option<&'a str> {
     loop {
         let word = as_text(words.next()?)?;
         if word == "--" {
             return as_text(words.next()?);
         }
         if !word.starts_with('-') {
-            let is_command = kind == ToolGroup::Node && NODE_COMMANDS.contains(&word);
+            let is_command = runtime == Runtime::Node && NODE_COMMANDS.contains(&word);
             return (!is_command).then_some(word);
         }
-        let takes_next = match kind {
-            ToolGroup::Node => node_option_takes_next(word)?,
-            ToolGroup::Python => python_option_takes_next(word)?,
-            _ => return None,
+        let takes_next = match runtime {
+            Runtime::Node => node_option_takes_next(word)?,
+            Runtime::Python => python_option_takes_next(word)?,
         };
         if takes_next {
             words.next()?;
