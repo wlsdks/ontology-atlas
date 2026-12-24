@@ -245,7 +245,7 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
 #[cfg(unix)]
 #[test]
 fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
-    // Writer and reader (`llm-audit-log.ts`) share this fixture; only timestamp and
+    // Writer and reader (`vault-records/src/sent.rs`) share this fixture; only timestamp and
     // duration are excluded.
     let fixture = include_str!("../../../../tests/fixtures/llm-audit-log.sample.jsonl");
     let expected: serde_json::Value = fixture

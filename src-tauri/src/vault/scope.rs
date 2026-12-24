@@ -57,9 +57,9 @@ impl FolderRefused {
     }
 }
 
-/// Whether the disk may be asked about a path read from a file. A relative one names no place, and
+/// Whether the disk may be asked about a path read from a file or named by the page. A relative one names no place, and
 /// asking about a share or a device makes the computer call another one, with the person's sign-in,
-/// so those wait for a grant.
+/// so a share waits until the person chose a folder on its host, and a device for a grant.
 pub(crate) fn may_look_at(path: &Path) -> bool {
     use std::path::Prefix;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
@@ -67,15 +67,8 @@ pub(crate) fn may_look_at(path: &Path) -> bool {
     };
     match prefix.kind() {
         Prefix::Disk(_) | Prefix::VerbatimDisk(_) => path.is_absolute(),
-        // A grant keeps the long spelling of a share (`verbatim`), a record the plain one.
-        Prefix::UNC(server, share) => {
-            let mut long = std::ffi::OsString::from(r"\\?\UNC\");
-            long.push(server);
-            long.push(r"\");
-            long.push(share);
-            let below = path.components().skip(1).map(Component::as_os_str);
-            grants::is_source_granted(&PathBuf::from(long).join(below.collect::<PathBuf>()))
-        }
+        // By its host alone: the picker may spell a folder in other letters than the disk does.
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => grants::holds_a_folder_on(host),
         _ => grants::is_source_granted(path),
     }
 }
@@ -91,7 +84,8 @@ pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> 
 /// says anything about a path outside every grant: whether it exists, or is a file. A path spelled
 /// inside a folder the person chose, with no `..` to climb out, keeps its own failure: a granted
 /// folder deleted since, or a recorded one missing at launch (`grants::is_recorded_missing`). Any
-/// other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads.
+/// other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads, once the disk may be
+/// asked ([`may_look_at`]).
 fn granted_folder(
     root_path: &str,
     standing: fn(&Path) -> Standing,
@@ -107,6 +101,9 @@ fn granted_folder(
             .components()
             .any(|part| matches!(part, Component::ParentDir))
         && (ungranted(named).is_none() || grants::is_recorded_missing(named));
+    if !spelled_inside_a_choice && !may_look_at(named) {
+        return Err(ungranted(named).unwrap_or(FolderRefused::NotGranted));
+    }
     let root = match crate::verbatim::canonicalize(named) {
         Ok(root) => root,
         Err(error) if spelled_inside_a_choice => return Err(FolderRefused::Unresolved(error)),
@@ -482,6 +479,64 @@ mod tests {
                 "source-root-not-granted",
                 "{named}"
             );
+        }
+    }
+
+    /// Whether the disk was asked shows in a relative path to a granted folder: only the disk could
+    /// say where it leads. On Windows the same refusal keeps the computer from calling a share's host.
+    #[test]
+    fn a_path_the_disk_may_not_be_asked_about_is_refused_before_it_is() {
+        let here = crate::verbatim::canonicalize("src").unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&here));
+        assert!(canonical_root(&here.to_string_lossy()).is_ok());
+        for named in ["src", r"\\atlas.invalid\share"] {
+            assert_eq!(
+                canonical_root(named).unwrap_err(),
+                "vault-root-not-granted",
+                "[R-VAL-5] {named}"
+            );
+            assert_eq!(
+                canonical_source_root(named).unwrap_err(),
+                "source-root-not-granted",
+                "[R-VAL-5] {named}"
+            );
+        }
+    }
+
+    /// A vault on a network drive is granted by the long spelling and may be named by either.
+    #[cfg(windows)]
+    #[test]
+    fn a_share_the_person_chose_is_still_asked_for() {
+        let vault = PathBuf::from(r"\\?\UNC\localhost\atlas-no-such-share\vault");
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        for named in [
+            r"\\?\UNC\localhost\atlas-no-such-share\vault",
+            r"\\localhost\atlas-no-such-share\vault",
+            r"\\localhost\atlas-no-such-share\vault\notes",
+        ] {
+            assert!(
+                matches!(
+                    granted_vault_folder(named),
+                    Err(FolderRefused::Unresolved(_))
+                ),
+                "{named}"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_share_is_looked_at_only_on_a_host_that_holds_a_chosen_folder() {
+        let vault = PathBuf::from(r"\\?\UNC\files\work\Notes");
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        for (named, is_asked) in [
+            (r"\\FILES\Work\notes", true),
+            (r"\\?\UNC\files\work\notes", true),
+            (r"\\other\work\Notes", false),
+            (r"\\?\UNC\other\work\Notes", false),
+            (r"\\.\pipe\files", false),
+        ] {
+            assert_eq!(may_look_at(Path::new(named)), is_asked, "{named}");
         }
     }
 

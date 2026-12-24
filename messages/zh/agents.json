@@ -177,6 +177,8 @@
     "clearKey": "移除密钥",
     "localOneAtATime": "对话一次只使用一个服务器。连接这个会断开 {current}。",
     "auditSummary": "此文件夹中的发送记录：{count, plural, other {# 条}}",
+    "auditNewer": "未列在此处：较新的 Atlas 写入的 {count} 行，此 Atlas 无法读取。",
+    "auditDamaged": "未列在此处：{count} 行已损坏或不完整，无法读取。打开文件可查看剩余内容。",
     "auditRecent": "最近 {count} 条",
     "auditPurposeJudgment": "依据检查",
     "jev": {

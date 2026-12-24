@@ -4,22 +4,23 @@ slug: elements/native-sent-log-reader
 kind: element
 title: Native sent-log reader
 domain: domains/agent-access
-path: src-tauri/src/audit_read.rs
+path: src-tauri/crates/vault-records/src/sent.rs
 created_by: "agent:codex-mcp-client"
 ---
 
-Reads the granted vault's fixed `.ontology-atlas/llm-audit.jsonl` path in raw chunks for the Models sent-log count and five recent records.
+Reads the granted vault's `.ontology-atlas/llm-audit.jsonl` in one pass and tells the Models screen what left the computer: the five newest requests, the count of all of them, and how many lines are in neither.
 
-The native module reserves a caller-owned slot before file I/O, validates the opened file and current path generation around pulls and completion, and closes on terminal paths or lease expiry. Four slots bound executing source reads; responses retained by Tauri or the browser are outside that allocation bound. Source changes, failed access and expired reads are unavailable with Retry rather than fresh zero or partial evidence.
+A line of a newer format is counted as newer; a line that does not read, lacks an amount, or is still cut after a second read is counted as damaged. The screen says both numbers. A read that changed under it, failed or ran out of time is a failure with Retry, never a partial count.
 
-The renderer keeps the existing JSONL admission and normalization contract and publishes count and tail only after completion. This reader does not change transfer approval, acquire the writer lock, write audit history, archive records or delete data. The bounded native path uses Unix identity metadata. Other native platforms explicitly retain the existing file transport; failed bounded reads never switch to whole-file transport.
+## Includes
 
-Implementation evidence: `src-tauri/src/audit_read.rs`, `src-tauri/src/audit_read/tests.rs`, `src/shared/lib/vault-folder/native-vault/tauri-audit-source.ts`, `src/shared/lib/llm-connection/llm-audit-log.ts`, and `src/widgets/app-settings-menu/model/use-ai-connection.ts`.
+- The parser and the fold, which open no file: `src-tauri/crates/vault-records/src/sent.rs`.
+- The operation `vault_sent_log`: `src-tauri/src/vault/operations/vault_sent_log.rs`.
 
-Source-level responsibilities are confirmed by the reviewed implementation. Runtime evidence is scoped to the recorded fixtures; this entry does not claim broader accepted project meaning or an aggregate process-memory guarantee.
+## Excludes
+
+- Writing the log and approving a transfer. The writer (`src-tauri/src/llm_audit.rs`) only adds to a request's line, so a read meanwhile meets a line without its end, never a log without the request.
 
 ## Uncertainty
 
-- Windows bounded identity support is unverified. Existing Windows file reads remain, without a new chunking or memory claim.
-- Queued IPC buffer lifetime and WebKit memory are outside the source-allocation cap. Physical peak memory is not established by vector capacity.
-- Installed-app recovery evidence remains required before landing; source review alone does not establish general accepted project meaning.
+- The Windows build is linted here; its tests run only in CI.

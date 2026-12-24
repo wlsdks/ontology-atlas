@@ -314,9 +314,12 @@ export function pathsUnder(bridge: LibraryBridge, folder: string) {
   return [...bridge.files.keys()].filter((path) => path.startsWith(`${folder}/`));
 }
 
-/** Waits until the agent holds a request the page sent. */
+/**
+ * Waits until the agent holds a request the page sent. The agent starts first, about 0.4 s on an idle
+ * computer, so the usual one second is too short beside a whole run.
+ */
 export async function prompted(bridge: LibraryBridge, count = 1) {
-  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
+  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count), { timeout: 3000 });
   await waitFor(() => expect(bridge.agent.prompting).toBe(true));
 }
 

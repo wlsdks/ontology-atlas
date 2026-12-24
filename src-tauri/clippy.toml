@@ -40,6 +40,7 @@ disallowed-methods = [
   { path = "std::process::Child::wait_with_output", reason = "waits for ever: use child_process::command_output, or git::run_local for git" },
   { path = "std::fs::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
   { path = "confined_files::VaultSidecar::new", reason = "[R-VAL-5] take the vault as `AskedVault` and read through `GrantedVault::sidecar`" },
+  { path = "confined_files::VaultSidecar::of_real_path", reason = "[R-VAL-5] take the vault as `AskedVault` and read through `GrantedVault::sidecar`" },
   { path = "std::path::Path::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
   { path = "libc::kill", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
   { path = "libc::killpg", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },

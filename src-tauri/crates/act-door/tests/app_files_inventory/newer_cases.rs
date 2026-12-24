@@ -26,7 +26,6 @@ pub const NO_CASE_YET: [(&str, &[&str]); 4] = [
     (
         "S28",
         &[
-            ".ontology-atlas/llm-audit.jsonl",
             ".ontology-atlas/map-check-result.json",
             ".ontology-atlas/rounds-ledger.jsonl",
             "source-briefing/.ontology-atlas/llm-audit.jsonl",

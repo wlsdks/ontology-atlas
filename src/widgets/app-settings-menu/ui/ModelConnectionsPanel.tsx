@@ -43,8 +43,7 @@ export function ModelConnectionsPanel({
     applyJevStatus,
     keyReads,
     jevRead,
-    auditEntries,
-    auditTotal,
+    auditLog,
     refreshAudit,
   } = connection;
   const { expanded, setExpanded, rootRef, collapse } = useOpenRow();
@@ -127,7 +126,7 @@ export function ModelConnectionsPanel({
         </ModelGroup>
       </div>
 
-      <AuditSection entries={auditEntries} total={auditTotal} vaultRootPath={vaultRootPath} error={connection.auditError} retry={connection.refreshAudit} />
+      <AuditSection log={auditLog} vaultRootPath={vaultRootPath} error={connection.auditError} retry={connection.refreshAudit} />
 
       <p className="sr-only" aria-live="polite" data-testid="models-announcer">
         <span key={announcement.serial}>{announcement.message}</span>

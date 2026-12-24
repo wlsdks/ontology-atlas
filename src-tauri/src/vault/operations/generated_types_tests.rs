@@ -12,7 +12,9 @@ const GENERATED: &str = "src/shared/contract/vault.ts";
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types";
 
 fn page_types() -> PageTypes {
-    PageTypes::new("VaultOperations").fetch::<VaultActivityLog>()
+    PageTypes::new("VaultOperations")
+        .fetch::<VaultActivityLog>()
+        .fetch::<VaultSentLog>()
 }
 
 #[test]

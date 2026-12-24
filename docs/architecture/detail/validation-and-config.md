@@ -155,8 +155,11 @@ part with no-follow), and a query, which has no port, cannot touch a path at all
 *Held by.* The type: a bare text is no input, so a folder enters as an `AskedVault` or an
 `AskedRepository`, whose text is private; only the grants turn an `AskedVault` into a `GrantedVault`,
 and only that opens the vault's records. The lints: `clippy.toml` refuses `canonicalize` outside
-`verbatim` and `VaultSidecar::new` outside `GrantedVault`, and the family lint file sends every open
-to `confined-files`. `RelativePath` lands with the first operation that takes one.
+`verbatim` and a `VaultSidecar` made outside `GrantedVault`, and the family lint file sends every open
+to `confined-files`. The grant is asked before the disk: a relative path, or a share or a device outside
+every grant, is refused unlooked-at (`may_look_at` in `src-tauri/src/vault/scope.rs`), as asking about a
+share signs the person in to its host. A granted vault is held by its real path
+(`VaultSidecar::of_real_path`), so a link put in its place since is refused. `RelativePath` lands with the first operation that takes one.
 
 **R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** The older
 commands answer "not granted" until then. A launch that cannot name its data folder has read them too,

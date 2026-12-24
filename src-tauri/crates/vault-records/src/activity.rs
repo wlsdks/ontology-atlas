@@ -9,11 +9,14 @@ use confined_files::{FormatStanding, number_standing};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::log::{LogLine, Pass, each_line};
+use crate::log::{LogLine, Pass, each_line, fields_of};
 
 pub const ACTIVITY_LOG: &str = "activity.jsonl";
 /// As many entries as the bell's inbox and *Needs you* look back over.
 pub const ENTRIES_SHOWN: usize = 50;
+/// The most the lines of the entries told may weigh together. The longest line the server writes, for a
+/// batch of 50 relations with a reason of 300 characters each, is about 60 KB, so fifty of them fit.
+const ENTRIES_MAX_BYTES: usize = 4 * 1024 * 1024;
 /// The `v` this build's server writes.
 const FORMAT: u32 = 1;
 
@@ -47,44 +50,82 @@ pub enum ActivityLog {
 }
 
 impl ActivityLog {
-    /// Reads a whole log and keeps the last `most` entries. O(bytes) time, O(`most` + longest line)
-    /// memory.
+    /// Reads a whole log and keeps the last `most` entries, or fails when they weigh over
+    /// [`ENTRIES_MAX_BYTES`]: a shorter list would not say what it lacks. O(bytes) time,
+    /// O([`ENTRIES_MAX_BYTES`] + longest line) memory.
     pub fn read(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<Self>> {
-        let mut kept = VecDeque::with_capacity(most);
+        let mut last = LastEntries::of(most);
         let (mut newer, mut damaged) = (0_u64, 0_u64);
         let pass = each_line(from, is_out_of_time, |line| {
-            let read = match line {
-                LogLine::Whole(line) => parse(line),
-                LogLine::TooLong => Parsed::Damaged,
+            let (read, weight) = match line {
+                LogLine::Whole(line) => (parse(line), line.len()),
+                LogLine::TooLong => (Parsed::Damaged, 0),
                 LogLine::Unended(line) => match parse(line) {
                     // It is still being written, so it is no damage.
                     Parsed::Damaged => return,
-                    whole => whole,
+                    whole => (whole, line.len()),
                 },
             };
             match read {
-                Parsed::Entry(entry) => {
-                    if kept.len() == most {
-                        kept.pop_front();
-                    }
-                    kept.push_back(entry);
-                }
+                Parsed::Entry(entry) => last.push(entry, weight),
                 Parsed::Newer => newer += 1,
                 Parsed::Damaged => damaged += 1,
             }
         })?;
-        Ok(match pass {
-            Pass::OutOfTime => Pass::OutOfTime,
-            Pass::ToTheEnd(()) => Pass::ToTheEnd(Self::Read {
-                entries: kept.into(),
+        match pass {
+            Pass::OutOfTime => Ok(Pass::OutOfTime),
+            Pass::ToTheEnd(()) => Ok(Pass::ToTheEnd(Self::Read {
+                entries: last.whole()?,
                 newer: Count::of(newer),
                 damaged: Count::of(damaged),
-            }),
-        })
+            })),
+        }
+    }
+}
+
+/// The last `most` entries of a pass, each with the bytes of its line.
+struct LastEntries {
+    kept: VecDeque<(ActivityEntry, usize)>,
+    most: usize,
+    weight: usize,
+    has_let_go: bool,
+}
+
+impl LastEntries {
+    fn of(most: usize) -> Self {
+        Self {
+            kept: VecDeque::with_capacity(most),
+            most,
+            weight: 0,
+            has_let_go: false,
+        }
+    }
+
+    fn push(&mut self, entry: ActivityEntry, weight: usize) {
+        self.kept.push_back((entry, weight));
+        self.weight += weight;
+        while self.kept.len() > self.most || self.weight > ENTRIES_MAX_BYTES {
+            let Some((_, weight)) = self.kept.pop_front() else {
+                return;
+            };
+            self.weight -= weight;
+            self.has_let_go = true;
+        }
+    }
+
+    fn whole(self) -> io::Result<Vec<ActivityEntry>> {
+        // Fewer than asked for: one of them was let go for its weight.
+        if self.has_let_go && self.kept.len() < self.most {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the last entries of the log are over the size an answer may have",
+            ));
+        }
+        Ok(self.kept.into_iter().map(|(entry, _)| entry).collect())
     }
 }
 
@@ -109,11 +150,7 @@ struct Line {
 }
 
 fn parse(line: &[u8]) -> Parsed {
-    // serde would also read the fields from an array, in order.
-    if !line.trim_ascii_start().starts_with(b"{") {
-        return Parsed::Damaged;
-    }
-    let Ok(line) = serde_json::from_slice::<Line>(line) else {
+    let Some(line) = fields_of::<Line>(line) else {
         return Parsed::Damaged;
     };
     match number_standing(line.v.as_ref(), FORMAT) {
@@ -229,6 +266,35 @@ mod tests {
             .collect();
         assert_eq!(summaries, ["3", "4"]);
         assert_eq!((&told["newer"], &told["damaged"]), (&json!(1), &json!(1)));
+    }
+
+    /// Fifty of the longest lines this server writes: a batch of 50 relations, each with a reason of
+    /// 300 characters of four bytes.
+    #[test]
+    fn a_log_of_the_longest_lines_this_server_writes_is_told_whole_and_a_heavier_one_is_refused() {
+        let reasons = vec!["\u{1f5fa}".repeat(300); 50].join(" · ");
+        let line = |summary: &str| {
+            json!({ "v": 1, "at": "2026-07-21T10:00:00Z", "summary": summary, "why": reasons })
+                .to_string()
+                + "\n"
+        };
+        let own = line("own").repeat(ENTRIES_SHOWN);
+        let told = read(&own, ENTRIES_SHOWN);
+        assert_eq!(
+            told["entries"].as_array().map(Vec::len),
+            Some(ENTRIES_SHOWN)
+        );
+
+        let heavy = line(&"a".repeat(900_000)).repeat(10);
+        let refused = ActivityLog::read(heavy.as_bytes(), ENTRIES_SHOWN, || false);
+        assert!(refused.is_err(), "an answer of 9 MB crossed");
+
+        let since = heavy + &own;
+        assert_eq!(
+            read(&since, ENTRIES_SHOWN),
+            told,
+            "heavy lines older than those shown hide nothing"
+        );
     }
 
     /// The server appends beside this read, so the last line can be cut at any byte.

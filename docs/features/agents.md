@@ -291,6 +291,7 @@ and with whose key. The strip reads Agents | Models. Decision:
 - **Sent log** — one line with the whole count of Atlas's own transfers in
   `.ontology-atlas/llm-audit.jsonl` (coding agents talk to their providers themselves and are not
   in it), the newest five transfers, and a Finder button that selects the file once it exists.
+  Lines a newer Atlas wrote and damaged lines are not in that count; one line each says how many.
   Native connection checks, model replies and Jev checks read at most 4 MiB of
   response per request. Larger answers fail; a truncated reply is never returned
   as a successful answer. Credentials and request content stay inside the app

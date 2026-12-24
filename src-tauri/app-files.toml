@@ -439,6 +439,7 @@ written_by = ["reserve"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_sent_log_is_kept_as_it_is"
 
 [[file]]
 place = "vault"

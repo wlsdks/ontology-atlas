@@ -9,7 +9,8 @@
 //! it, for a test that sets no grants of its own through `EnforcedScope`.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
@@ -519,6 +520,22 @@ pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
         return answer;
     }
     holds(&lock())
+}
+
+/// Whether a granted folder is on a share of `host`, which Windows names in letters of either case.
+pub(crate) fn holds_a_folder_on(host: &OsStr) -> bool {
+    use std::path::Prefix;
+    let is_on = |root: &PathBuf| match root.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::UNC(named, _) | Prefix::VerbatimUNC(named, _) => {
+                named.eq_ignore_ascii_case(host)
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    let holds = |reg: &Registry| reg.vaults.iter().chain(&reg.sources).any(is_on);
+    thread_override(holds).unwrap_or_else(|| holds(&lock()))
 }
 
 /// Gate for project-source inspection, which may target the repo a granted vault

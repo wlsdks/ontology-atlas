@@ -404,3 +404,44 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - The number of lines a newer Atlas wrote reaches the page and no screen says it. It belongs in the
     bell's inbox, under the history, where "could not read the log" stands.
   - The browser fakes ask `site-data serve` for the log, so the page's fakes hold no parser either.
+- 2026-12-24: S28c, after its review. Where this and the text above differ, this holds.
+  - A read is `Changed` when it met the file's end before the size the file was opened at, judged as it
+    reads: the size asked afterwards missed a file that was cut and grew back. A pass that stopped for
+    time stays late. Not told: a file cut and grown past the reader's place between two of its reads.
+  - `GrantedVault::read_record` reads a record once more when it changed, within the same time.
+  - The last 50 entries may weigh 4 MiB together. The longest line the server writes, a batch of 50
+    relations with a reason of 300 characters each, is about 60 KB. Heavier ones are planted: the log
+    is then "could not be read", as a shorter list would not say what it lacks.
+  - The grant is asked before the disk for every folder the page names, and a granted vault swapped for
+    a link is refused. The sidecars of the server and of the crates it shares with the app
+    (`project-meaning`, `project-source`, `saved-constellations`) are not held to the second: the server
+    is given a vault by any path.
+- 2026-12-24: S28d, as built. Where this and the text above differ, this holds.
+  - Five rows cross, as many as the list shows, and a run that closed takes one of them: today's list
+    took the last five lines and could show fewer. A run's end is matched to its start by the id.
+  - Damaged lines are told on the screen beside the newer ones. This list is how a person checks what left
+    the computer, and a line nobody can read may be a request. A log with only such lines says
+    how many they are and gives no count of transfers: neither "0" nor "nothing sent yet" is known.
+  - A last line without its newline that does not read is damaged too, once a second read finds it still
+    cut: the app writes a request's line whole before it sends, so a line that stays cut is most likely a
+    request whose end was being written.
+  - A line whose `at` is no moment is damaged. No Atlas wrote one. The person loses its host, purpose and
+    outcome in the list, and is told that a line is missing from it.
+  - A name over 4 KiB, the most the app sends, makes its line damaged, which bounds the answer. No
+    question, note or tool name crosses.
+  - The writer changed with it, ahead of S28e. `finalize` cut the whole reserved line and appended the
+    longer one, so a read, a crash or a full disk between the two left a log without the request, and a
+    folder's first request read as "nothing sent yet". It now takes off the closing brace alone and appends
+    from the comma: whoever reads in between meets a line without its end, reads again, and otherwise counts
+    it as damaged. A finished line has the same bytes as before. An outcome that does not only add to the
+    reserved line cuts nothing and fails. A write that
+    fails puts the brace back, since an older Atlas appends without looking at how the file ends. A request
+    reserved after a line left cut (a crash) starts a line of its own.
+    The closing line of its own stays in S28e.
+  - A run's end whose start is in no line above is counted as a request, so the count is never below the rows.
+  - An amount that is missing or is no whole number makes its line damaged; the page used to say 0. Every
+    build since the first (`050a5f5d03`) wrote both amounts of `scope` on every line, and since the first
+    embedding run (`c5b2d4dca6`) all of a run's amounts on its two.
+  - Failures: `sent-log-changed`, `sent-log-unreadable`, and those of the vault. The three sentences of the
+    page are as they were.
+  - The path constant is in `src/shared/lib/llm-connection/sent-log.ts`, as the chat names the file too.

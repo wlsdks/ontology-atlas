@@ -65,7 +65,7 @@ impl Fetches<VaultActivityLog> for Reads {
             .vault_path
             .granted()
             .map_err(|refused| Halt::Refused(ActivityLogFailure::Vault(refused)))?;
-        let read = vault.sidecar().read_with(ACTIVITY_LOG, |log| {
+        let read = vault.read_record(ACTIVITY_LOG, |log| {
             ActivityLog::read(log, ENTRIES_SHOWN, || budget.left().is_err())
         });
         match read {
