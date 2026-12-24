@@ -253,7 +253,7 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
 | **T17** | a transport calls only the dispatcher | a file under `transports/` names a domain crate or a legacy module | "a transport calls `dispatch`: put the logic in an operation" |
-| **T18** | a composition has no window, and a feature stands alone | a file under `compositions/` names `tauri`, or one under `features/` names another feature | "pass what you need in as a port"; "move what both need down" |
+| **T18** | a composition has no window, and a feature stands alone | a file under `compositions/` names `tauri`, or one under `features/` names another feature, or a module or crate of Atlas that is not on `MAY_USE` | "pass what you need in as a port"; "move what both need down"; "what changes something is an act" |
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
 | **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |

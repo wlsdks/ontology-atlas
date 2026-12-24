@@ -122,6 +122,30 @@ fn what_is_answered_at_once_names_nothing_that_waits() {
 }
 
 #[test]
+fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
+    let templates = [
+        include_str!("../operation_templates/new_query.rs"),
+        include_str!("../operation_templates/new_cue.rs"),
+    ];
+    for template in templates {
+        let left = "ontology_atlas::shelf::operations::new_one";
+        let offences = found(LISTED, GOOD, &[(left, template)]);
+        assert!(
+            offences
+                .iter()
+                .any(|line| line.starts_with("[T8]") && line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+        let filled = template.replace(operations::UNSAID, "the lamp is a field of the feature");
+        let offences = found(LISTED, GOOD, &[(left, &filled)]);
+        assert!(
+            !offences.iter().any(|line| line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+    }
+}
+
+#[test]
 fn a_name_is_one_operations_in_lower_snake_case_with_a_short_summary() {
     let elsewhere = "ontology_atlas::desk::operations::shelf_book";
     let shared = found(LISTED, GOOD, &[(elsewhere, GOOD)]);
@@ -190,35 +214,13 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
 }
 
 #[test]
-fn a_feature_uses_the_app_and_no_other_feature_and_nothing_uses_it() {
-    let root = "";
-    let vault = ("vault", "pub(crate) fn root() {}");
-    let lamp = |text: &str| {
-        app(
-            root,
-            &[vault, ("features", ""), ("features::lamp::light", text)],
-        )
-    };
-    let fine = lamp("use super::Needs; use crate::features::lamp::Lamp; use crate::vault::root;");
-    assert_eq!(fine.misplaced, Vec::<String>::new());
-    assert!(fine.now.edges.is_empty(), "{:?}", fine.now.edges);
-    for other in [
-        "use super::super::clock::Clock;",
-        "use crate::features::clock::Clock;",
-    ] {
-        only(
-            &lamp(other).misplaced,
-            "[T18] `ontology_atlas::features::lamp::light` names the feature `clock`",
-        );
-    }
-    let used = app(
-        root,
-        &[
-            ("features", ""),
-            ("vault", "use crate::features::register;"),
-        ],
-    );
+fn a_module_that_names_the_features_is_a_new_edge() {
+    let uses = ("vault", "use crate::features::register;");
+    let used = app("", &[("features", ""), uses]);
     assert!(used.now.edges.contains("vault -> features"));
+    let feature = ("features::lamp", "use crate::vault::root;");
+    let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
+    assert!(of_a_feature.now.edges.is_empty());
 }
 
 /// An app crate of a root and the modules given.

@@ -276,13 +276,13 @@ src-tauri/src/
 | **shell** | — | no | no | no | no | only its own shell commands' helpers |
 | **transports** | no | — | no | no | yes: they call `dispatch` and nothing else | no |
 | **compositions** | no | no | — | yes | yes | no |
-| **features** | yes | no | no | yes | yes: queries, fetches and cues | yes, and no feature another (T18) |
+| **features** | the window's name | no | no | `atlas-contract` | yes: queries, fetches and cues | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
 | **legacy** | no | no | no | yes | yes | along today's edges only (R11) |
 
-Nothing but the root names a feature, and it does so by the list alone. A feature's own edges are on no
-list, because they leave with it. *Why a place and not a crate for each:* a small feature is mostly glue
-to the window and to modules that are still in the app crate, so a crate would need a port for each, and
-its manifest, its member line and its dependency line are three more places to edit and to undo.
+Nothing but the root names a feature, and it does so by the list alone. No feature names another. Its whole
+folder is read: only a fetch may wait on a disk or a program, and nothing in it changes a file (T8). *Why a
+place and not a crate for each:* a small feature is mostly glue to the window, so a crate would need a port
+for it, and its manifest, its member line and its dependency line are three more places to edit and to undo.
 
 **Evidence.**
 
@@ -336,7 +336,7 @@ One table for a person or an agent, with the test that says so if it is put else
 | a pure decision (a status rule, a permission rule, a plan step) | a rule crate | the lint file: it cannot read a file or the time |
 | a new way to touch the outside | a foundation crate, with its written exception | the lint file, and the exception tests |
 | an agent program, a model provider | its file in `agent-programs`, its row in `model-providers` | T11 to T13 |
-| a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T18, T25 and `feature-list.contract.test.ts` |
+| a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
 | something of the app itself that needs the window or the tray | `shell/` | R1: the fall-through list names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
 | a new domain | a new service crate from the scaffold | the legacy list refuses a new module |

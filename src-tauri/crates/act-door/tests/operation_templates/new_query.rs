@@ -20,7 +20,7 @@ impl Operation for NewQuery {
 }
 
 impl Query for NewQuery {
-    const NEVER_WAITS: &'static str = "what it reads is in memory";
+    const NEVER_WAITS: &'static str = "say why it never waits";
     type Input = NewQueryInput;
     type Output = NewQueryOutput;
     type Failure = Infallible;

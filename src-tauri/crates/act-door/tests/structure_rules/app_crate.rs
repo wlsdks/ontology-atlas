@@ -13,7 +13,7 @@ use crate::words::{self, Words};
 const APP: &str = "ontology_atlas";
 /// Where new code of the app crate goes; every other module is on the list.
 const PLACES: [&str; 4] = ["app_shell", "transports", "compositions", FEATURES];
-const FEATURES: &str = "features";
+pub const FEATURES: &str = "features";
 /// The crates a transport calls the dispatcher by.
 const DISPATCHER: [&str; 2] = ["act_door", "atlas_contract"];
 const LOWER: &str = "`ATLAS_LOWER_LISTS=1 cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test structure_rules`";
@@ -186,13 +186,6 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
                 }
             }
         }
-        misplaced.extend(other_features(module, &words).map(|other| {
-            format!(
-                "[T18] `{}` names the feature `{other}`: move what both need down, to `src/shared/` \
-                 of the page or a crate, so that each can leave alone",
-                module.path
-            )
-        }));
         for path in &words.paths {
             let first = path.first().map_or("", String::as_str);
             if from == "transports"
@@ -214,26 +207,6 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
         now,
         misplaced: misplaced.into_iter().collect(),
     }
-}
-
-/// The features beside its own that `module` names.
-fn other_features<'a>(module: &'a Module, words: &'a Words) -> impl Iterator<Item = String> + 'a {
-    let place: Vec<&str> = module.path.split("::").collect();
-    let own = (place.get(1) == Some(&FEATURES)).then(|| place.get(2).copied());
-    words.paths.iter().filter_map(move |path| {
-        let own = own??;
-        let ups = path.iter().take_while(|part| *part == "super").count();
-        let above = match path.first().map(String::as_str) {
-            Some("crate") => &place[..1],
-            _ if ups > 0 => place.get(..place.len().checked_sub(ups)?)?,
-            _ => return None,
-        };
-        let below = path.iter().skip(ups.max(1)).map(String::as_str);
-        let named: Vec<&str> = above.iter().copied().chain(below).collect();
-        let other = named.get(2).filter(|_| named.get(1) == Some(&FEATURES))?;
-        let is_module = other.starts_with(|c: char| c.is_ascii_lowercase());
-        (is_module && *other != own).then(|| (*other).to_string())
-    })
 }
 
 fn transport_offence(module: &str, named: &str) -> String {

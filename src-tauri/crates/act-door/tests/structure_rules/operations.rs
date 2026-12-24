@@ -12,7 +12,7 @@ use crate::words;
 /// Each kind of operation with the word its line starts with.
 const KINDS: [(&str, &str); 3] = [("Query", "query"), ("Fetch", "fetch"), ("Cue", "cue")];
 /// What a file that is answered at once does not name: each can wait, and a cue changes none of them.
-const CAN_WAIT: [&str; 12] = [
+pub const CAN_WAIT: [&str; 12] = [
     "fs",
     "net",
     "process",
@@ -26,6 +26,8 @@ const CAN_WAIT: [&str; 12] = [
     "hardened_git",
     "child_process",
 ];
+/// What the templates hold where a query or a cue says why it never waits.
+pub const UNSAID: &str = "say why it never waits";
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
 /// A read is named for what it returns.
@@ -43,6 +45,7 @@ struct Operation {
     module: String,
     name: Option<String>,
     summary: Option<String>,
+    never_waits: Option<String>,
     /// The word of each kind it implements.
     kinds: Vec<&'static str>,
 }
@@ -139,6 +142,10 @@ fn operations_of(module: &Module) -> Vec<Operation> {
             module: module.path.clone(),
             name: constant(block, "NAME"),
             summary: constant(block, "SUMMARY"),
+            never_waits: impls
+                .iter()
+                .filter(|(_, _, other)| other == type_name)
+                .find_map(|(block, _, _)| constant(block, "NEVER_WAITS")),
             kinds: impls
                 .iter()
                 .filter(|(_, _, other)| other == type_name)
@@ -149,6 +156,15 @@ fn operations_of(module: &Module) -> Vec<Operation> {
                 .collect(),
         })
         .collect()
+}
+
+/// The kinds of operation each module holds.
+pub fn kinds(modules: &[Module]) -> BTreeMap<String, Vec<&'static str>> {
+    let mut held: BTreeMap<String, Vec<&'static str>> = BTreeMap::new();
+    for one in modules.iter().flat_map(operations_of) {
+        held.entry(one.module).or_default().extend(one.kinds);
+    }
+    held
 }
 
 fn type_name(written: &Type) -> Option<String> {
@@ -325,11 +341,19 @@ pub fn naming_fault(name: &str) -> Option<String> {
     }
 }
 
-/// T8: a query or a cue whose file names what can wait. What its reader does is not seen.
+/// T8: a query or a cue whose file names what can wait. What its reader does is not seen,
+/// but in a feature, whose whole folder `feature_folders.rs` reads.
 fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
     let is_answered_at_once = |one: &&Operation| one.kinds.iter().any(|kind| *kind != "fetch");
     let mut offences = Vec::new();
     for operation in operations.iter().filter(is_answered_at_once) {
+        if operation.never_waits.as_deref() == Some(UNSAID) {
+            offences.push(format!(
+                "[T8] `{}::NEVER_WAITS` is the template's `{UNSAID}`: say what answers it, and why that \
+                 is there at once",
+                operation.type_name
+            ));
+        }
         let own = modules.iter().filter(|one| one.path == operation.module);
         let named: BTreeSet<String> = own
             .flat_map(|module| words::of(module).paths)

@@ -735,7 +735,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |
 | **T6** | an input refuses unknown fields | an input takes a field it does not know | "add `deny_unknown_fields` to `ListeningPortsInput`" |
 | **T7** | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
-| **T8** | a query or a cue cannot wait | its file names the file system, the network, a program, a thread or what runs them. What its reader does is not seen, so `NEVER_WAITS` says it | "`listening_ports` names `net`, which can wait: make it a `Fetch`, which has a deadline" |
+| **T8** | a query or a cue cannot wait | its file names the file system, the network, a program, a thread or what runs them. What its reader does is not seen, so `NEVER_WAITS` says it, and the template's own words there are refused. Of a feature the whole folder is read: only a fetch and the modules below it name these, and it names no function that changes a file | "`listening_ports` names `net`, which can wait: make it a `Fetch`, which has a deadline" |
 | **T9** | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
 | **T10** | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
 | **T11** | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |

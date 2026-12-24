@@ -15,7 +15,7 @@ impl Operation for NewCue {
 }
 
 impl Cue for NewCue {
-    const NEVER_WAITS: &'static str = "it hands the system one request";
+    const NEVER_WAITS: &'static str = "say why it never waits";
     type Input = NewCueInput;
     type Failure = Infallible;
 }
