@@ -39,10 +39,15 @@ every change. Following each test while it runs: exact, but it needs a store.
 A path put together from data. We recorded every read of all 1,590 unit test files once and found one
 such test; it now names its folder. The nightly run of everything is the net behind it.
 
+A test that names another file as its example. On 2026-12-23 a pull request passed its own CI and broke
+two such tests on `main`. For about 84 minutes every branch that touched a script was refused before
+its push, and two sessions each wrote a repair. The tests now look for an example themselves.
+
 ## Where the idea came from
 
 Our own review, after the same gap in the contract tests.
 
 ## Commits or pull requests
 
-The commit `chore(ci): choose unit tests by the files they read`.
+The commit `chore(ci): choose unit tests by the files they read`. The broken example: pull requests
+#5008 (cause), #5012 and #5013 (repairs); the 84 minutes lie between the merges of the first two.
