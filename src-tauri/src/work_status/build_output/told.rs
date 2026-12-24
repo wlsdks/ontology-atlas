@@ -115,13 +115,28 @@ pub(crate) enum ClearEnding {
 pub(crate) struct ClearedFolder {
     /// Free space right after it; `null` where the disk did not say.
     pub(super) free_bytes: Option<ByteSize>,
-    /// Atlas quit before the whole folder was gone.
-    pub(super) is_cut_short: bool,
+    pub(super) extent: ClearedExtent,
+}
+
+/// How much of a folder's build parts went. What is left is built upon.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClearedExtent {
+    Whole,
+    /// Atlas quit before the rest.
+    CutShort,
+    /// Something in it could not be deleted.
+    Partly,
 }
 
 impl ClearedFolder {
-    pub(crate) fn is_cut_short(&self) -> bool {
-        self.is_cut_short
+    /// The act log's word.
+    pub(crate) fn word(&self) -> &'static str {
+        match self.extent {
+            ClearedExtent::Whole => "done",
+            ClearedExtent::CutShort => "cut-short",
+            ClearedExtent::Partly => "partly",
+        }
     }
 
     pub(crate) fn recorded(&self) -> Record {
@@ -143,7 +158,7 @@ pub(crate) enum NotCleared {
     Stays,
     /// The person stopped before its turn.
     Stopped,
-    /// The folder could not be read or deleted.
+    /// The folder could not be read, or nothing in it could be deleted.
     DeleteFailed,
 }
 

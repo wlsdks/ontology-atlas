@@ -73,11 +73,7 @@ impl Performs<BuildOutputClear> for Running {
     }
 
     fn word(did: &ClearedFolder) -> &'static str {
-        if did.is_cut_short() {
-            "cut-short"
-        } else {
-            "done"
-        }
+        did.word()
     }
 
     fn recorded_after(did: &ClearedFolder) -> Record {

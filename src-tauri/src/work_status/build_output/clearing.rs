@@ -15,8 +15,8 @@ use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
 use super::{
-    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder,
-    ClearingStep, LastBuildOutputClear, NotCleared, this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent,
+    ClearedFolder, ClearingStep, LastBuildOutputClear, NotCleared, this_moment,
 };
 
 /// Of `Cargo.lock` and Cargo's note about the compiler: the largest seen are under a tenth of it.
@@ -188,14 +188,14 @@ impl Folder {
     /// since the look stays.
     pub(crate) fn clear(&self, seen: SystemTime) -> Became<ClearedFolder, NotCleared> {
         match self.cleared(seen) {
-            Ok((end, returned)) => {
+            Ok((extent, returned)) => {
                 self.press.count(|tally| {
                     tally.cleared += 1;
                     tally.returned = tally.returned.saturating_add(returned);
                 });
                 Became::Done(ClearedFolder {
                     free_bytes: self.press.free().map(ByteSize::of),
-                    is_cut_short: end == ClearEnd::Stopped,
+                    extent,
                 })
             }
             Err(refused) => {
@@ -207,7 +207,14 @@ impl Folder {
         }
     }
 
-    fn cleared(&self, seen: SystemTime) -> Result<(ClearEnd, u64), NotCleared> {
+    /// Bytes the disk gains when the step's folders go now.
+    fn returned_by(&self, should_stop: &dyn Fn() -> bool) -> Option<u64> {
+        let folders = self.place.parts(self.press.step);
+        let sizes = self.press.computer.held_alone(&folders, should_stop);
+        sizes.ok()??.last().copied()
+    }
+
+    fn cleared(&self, seen: SystemTime) -> Result<(ClearedExtent, u64), NotCleared> {
         let Press {
             of, computer, step, ..
         } = &*self.press;
@@ -230,7 +237,16 @@ impl Folder {
         let end = held
             .clear(step, &should_stop)
             .map_err(|refused| told(&refused))?;
-        Ok((end, clear.returned))
+        let extent = match end {
+            ClearEnd::Done => ClearedExtent::Whole,
+            ClearEnd::Stopped => ClearedExtent::CutShort,
+            ClearEnd::Partly => ClearedExtent::Partly,
+        };
+        let left = match extent {
+            ClearedExtent::Whole => 0,
+            _ => self.returned_by(&should_stop).unwrap_or(clear.returned),
+        };
+        Ok((extent, clear.returned.saturating_sub(left)))
     }
 }
 

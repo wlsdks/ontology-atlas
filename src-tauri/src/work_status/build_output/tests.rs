@@ -814,6 +814,26 @@ fn a_folder_that_cannot_be_deleted_is_a_failure_and_the_next_one_goes() {
 }
 
 #[test]
+fn a_folder_of_which_a_part_went_is_told_as_cleared_in_part() {
+    let desk = desk();
+    let main = built(&desk.main().join("target/debug"), 3 * HOUR);
+    desk.at_rest(true);
+    let offer = desk.offer("whole-profile").unwrap();
+    let ends = {
+        // Past `incremental`: its five files and folders went.
+        let _refused = FaultRun::under(&main, 5, Fault::Fails);
+        desk.press(&offer)
+    };
+    assert_eq!(ends[0]["did"]["extent"], "partly", "{ends:?}");
+    assert_eq!(desk.log()[1]["became"], "partly");
+    assert!(main.join("deps/libapp.rlib").exists());
+    let told = desk.at_rest(false);
+    let gained = json!({ "kind": "cleared", "gainedBytes": 2 * FILE_BYTES });
+    assert_eq!(told["lastClear"]["ending"], gained);
+    assert_eq!(told["figure"]["incrementalBytes"], 0, "read again");
+}
+
+#[test]
 fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
     let desk = desk();
     let main = built(&desk.main().join("target/debug"), 3 * HOUR);
@@ -828,7 +848,7 @@ fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
         }
     });
     let ends = desk.press(&offer);
-    assert_eq!(ends[0]["did"]["isCutShort"], true, "{ends:?}");
+    assert_eq!(ends[0]["did"]["extent"], "cut-short", "{ends:?}");
     assert_eq!(desk.log()[1]["became"], "cut-short");
     assert!(main.join("deps/libapp.rlib").exists());
 }

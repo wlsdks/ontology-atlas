@@ -12,7 +12,7 @@ const press = () => pressAtOnce('build_output_clear', input);
 
 it('presses the offer it was given and answers how each target ended', async () => {
   const ends = [
-    { kind: 'done', did: { freeBytes: 5, isCutShort: false } },
+    { kind: 'done', did: { freeBytes: 5, extent: 'whole' } },
     { kind: 'not-done', failure: { code: 'build-output-stays', class: 'not-now', retry: { kind: 'never' } } },
   ] as const;
   const asked: unknown[] = [];

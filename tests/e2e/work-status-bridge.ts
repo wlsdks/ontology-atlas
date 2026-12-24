@@ -294,7 +294,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           return { act: "build_output_clear", id: "offer-1", shown: null };
         }
         clearing("clearing", pressedStep);
-        return [{ kind: "done", did: { freeBytes: null, isCutShort: false } }];
+        return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
       },
       build_output_stop: () => {
         clearing("stopping");

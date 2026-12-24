@@ -28,7 +28,8 @@ use computer::Computer;
 use measuring::GivenUp;
 pub(super) use told::{
     BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputStep, ClearEnding,
-    ClearPhase, ClearedFolder, ClearingStep, LastBuildOutputClear, NotCleared, WhyNotOffered,
+    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, LastBuildOutputClear, NotCleared,
+    WhyNotOffered,
 };
 
 /// How long freed space may take to show on the disk.
