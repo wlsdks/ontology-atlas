@@ -11,5 +11,8 @@
   "discardAndQuit": "버리고 종료",
   "discardAndRestart": "버리고 다시 시작",
   "quitBodyDrafts": "저장하거나 보내지 않은 글이 있고, 종료하면 그 글은 사라져요. 문서 편집기에 쓰던 글은 임시저장되어 남아요.",
-  "restartBodyDrafts": "저장하거나 보내지 않은 글이 있고, 다시 시작하면 그 글은 사라져요. 문서 편집기에 쓰던 글은 임시저장되어 남아요."
+  "restartBodyDrafts": "저장하거나 보내지 않은 글이 있고, 다시 시작하면 그 글은 사라져요. 문서 편집기에 쓰던 글은 임시저장되어 남아요.",
+  "waiting": "저장하지 않은 글이 있어요: {name}",
+  "waitingSeveral": "저장하지 않은 글이 있어요: {name} 외 {count, number}개",
+  "waitingOpen": "이어서 쓰기"
 }

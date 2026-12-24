@@ -11,5 +11,8 @@
   "discardAndQuit": "Discard and quit",
   "discardAndRestart": "Discard and restart",
   "quitBodyDrafts": "Some text you typed is not saved or sent, and quitting loses it. What you wrote in the document editor is kept as a draft.",
-  "restartBodyDrafts": "Some text you typed is not saved or sent, and restarting loses it. What you wrote in the document editor is kept as a draft."
+  "restartBodyDrafts": "Some text you typed is not saved or sent, and restarting loses it. What you wrote in the document editor is kept as a draft.",
+  "waiting": "Unsaved writing: {name}",
+  "waitingSeveral": "Unsaved writing: {name} and {count, number} more",
+  "waitingOpen": "Go on writing"
 }
