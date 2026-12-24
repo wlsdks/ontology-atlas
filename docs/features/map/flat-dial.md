@@ -488,8 +488,8 @@ domain. A domain whose file was saved before its project's list goes to its proj
 the list names it. What moves travels from where it was last drawn, nothing else stirs,
 and the next change turns it from there; reduced motion places everything at once.
 
-When a save leaves a domain with no free place, the new concept stands where it overlaps
-least and that domain is laid out again once, gliding over `--motion-slow`. It waits until
+When a save leaves a domain with no free place, so that a new concept overlaps another or
+stands nearer another domain, that domain alone is laid out again once, gliding over `--motion-slow`. It waits until
 no agent's turn runs and the person has not touched the map for 600 ms, and no other
 domain moves (`crowded-settle.ts`).
 
