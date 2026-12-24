@@ -27,7 +27,7 @@ export function AuditSection({
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const shown = !error && vaultRootPath ? log : null;
-  const hasLog = shown !== null && shown.total + shown.newer + shown.damaged > 0;
+  const hasLog = shown !== null && shown.rows.length + shown.newer + shown.damaged > 0;
   return (
     <section aria-labelledby="ai-audit-title" className="min-w-0" data-testid="ai-audit-tail">
       <SettingsGroupHeading id="ai-audit-title" label={t('auditTitle')} />
@@ -50,7 +50,7 @@ export function AuditSection({
           <p className="text-body text-[color:var(--color-text-tertiary)]" data-testid="ai-audit-count" data-count={0}>
             {t('auditEmpty')}
           </p>
-        ) : log.total > 0 ? (
+        ) : log.rows.length > 0 ? (
           <p className="text-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-count" data-count={log.total}>
             {t('auditSummary', { count: log.total })}
           </p>

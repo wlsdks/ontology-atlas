@@ -28,7 +28,8 @@ const NAME_MAX_BYTES: usize = 4 * 1024;
 pub struct SentLog {
     /// The last ones, the newest at the end.
     pub rows: Vec<SentRow>,
-    /// Every request, also one of which only the end is in the file; a run of many counts once.
+    /// Every request that left, also one of which only the end is in the file; a run of many counts
+    /// once.
     pub total: Count,
     /// Lines a newer Atlas wrote. They are in no other number here.
     pub newer: Count,
@@ -94,6 +95,16 @@ pub enum SentEnded {
     Open,
     /// No line says how it ended.
     Unknown,
+}
+
+impl SentEnded {
+    /// Whether anything can have left, so that the request counts as a transfer.
+    fn has_left(self) -> bool {
+        match self {
+            Self::NotSent => false,
+            Self::Ok | Self::Denied | Self::Error | Self::Open | Self::Unknown => true,
+        }
+    }
 }
 
 /// How the file ended.
@@ -188,11 +199,18 @@ impl Requests {
             // The same line twice.
             (Link::Begins(_), Some(Standing::Begun | Standing::Ended)) => {}
             (Link::Begins(_), None) | (Link::Opens(_), _) => {
-                self.standing.insert(key, Standing::Begun);
+                // One that says itself that it never left has no end to wait for.
+                let standing = if row.ended.has_left() {
+                    Standing::Begun
+                } else {
+                    Standing::Ended
+                };
+                self.standing.insert(key, standing);
                 self.count(row, Some(key));
             }
             (Link::Closes(_), Some(Standing::Begun)) => {
                 self.standing.insert(key, Standing::Ended);
+                self.total -= u64::from(!row.ended.has_left());
                 self.kept.retain(|(_, begun)| *begun != Some(key));
                 self.keep(row, None);
             }
@@ -210,7 +228,7 @@ impl Requests {
     }
 
     fn count(&mut self, row: SentRow, begun: Option<u64>) {
-        self.total += 1;
+        self.total += u64::from(row.ended.has_left());
         self.keep(row, begun);
     }
 
@@ -229,6 +247,7 @@ impl Requests {
             Some(Standing::Ended | Standing::EndOnly) => {}
             Some(Standing::Begun) => {
                 self.standing.insert(key, Standing::Ended);
+                self.total -= u64::from(!end.ended.has_left());
                 for (row, _) in self
                     .kept
                     .iter_mut()

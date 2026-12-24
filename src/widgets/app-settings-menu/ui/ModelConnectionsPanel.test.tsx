@@ -625,6 +625,12 @@ describe('sent log', () => {
     expect(refused).not.toHaveTextContent('41');
   });
 
+  it('counts no transfer when the only request was refused, and never says the file does not exist', () => {
+    renderPanel(makeConnection({ auditLog: { ...sent([{ ...row, ended: 'not-sent' }]), total: 0 } }));
+    expect(screen.getByTestId('ai-audit-count')).toHaveTextContent(`${NS}.auditSummary:0`);
+    expect(screen.getByTestId('ai-audit-open')).toBeInTheDocument();
+  });
+
   it('says how many lines are not in the list, of a newer Atlas and damaged, and nothing when none is', () => {
     const view = renderPanel(makeConnection({ auditLog: sent([row], { newer: 2, damaged: 3 }) }));
     expect(screen.getByTestId('ai-audit-newer')).toHaveTextContent(`${NS}.auditNewer:2`);

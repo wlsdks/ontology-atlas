@@ -1029,7 +1029,7 @@ pass the door (S10).
     `evil.example`. An address of a body is now parsed once (`llm/address.rs`), and the parsed value
     is what is checked and what is sent to. It is https or this computer, by the one rule the
     address of a runner follows, and holds no id or password. A refused request ends its line as
-    `not-sent`, which the list in Settings shows as "Not sent".
+    `not-sent`, which the list in Settings shows as "Not sent" and no total counts.
   - `reqwest` is named inside `llm` alone, but for `reqwest::header`. The compiler cannot hold that
     and Clippy knows only the sends on its list, so T24 reads every file for it.
   - The question of a source briefing is one answer. Its caller had put together the page's request,
