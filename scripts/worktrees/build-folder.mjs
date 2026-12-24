@@ -64,9 +64,12 @@ export function builtWith(target, { release, host }) {
 
 const littleEndian = (hex) => BigInt(`0x${Buffer.from(hex, 'hex').reverse().toString('hex') || '0'}`).toString();
 
-/** One unit: the hashes it goes by, the hashes it was built against, and when it was last built. */
+/**
+ * One unit: the hashes it goes by, the hashes it was built against, and when it was last built, which
+ * its notes tell. The folder's own time is only for a unit without notes: a clone gives it a new one.
+ */
 function readUnit(folder) {
-  const unit = { folder, hashes: [], uses: [], builtAt: statSync(folder).mtimeMs };
+  const unit = { folder, hashes: [], uses: [], builtAt: 0 };
   const notes = path.join(folder, 'fingerprint');
   for (const name of filesIn(notes)) {
     const file = path.join(notes, name);
@@ -79,6 +82,7 @@ function readUnit(folder) {
       for (const dep of deps) unit.uses.push(String(dep[3]));
     } catch { /* a build that stopped half way leaves a note unwritten; its time still counts */ }
   }
+  if (unit.builtAt === 0) unit.builtAt = statSync(folder).mtimeMs;
   return unit;
 }
 

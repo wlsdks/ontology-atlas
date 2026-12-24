@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use confined_files::VaultRoot;
 use folder_answers::evidence::{CodeFacts, GitFacts};
 use hardened_git::RepoPath;
 use vault_document::{DocumentCache, LoadedVault};
@@ -20,7 +19,7 @@ use crate::git::evidence::folder_history::FolderHistory;
 use crate::git::kept_dates::KeptDates;
 use crate::git::repo::read_head;
 use crate::git::runner::run_git;
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -89,7 +88,9 @@ pub struct Standing {
 /// The code every document of the vault cites, by its vault-relative path, as `EvidenceRows` reads
 /// it from a held folder. O(documents).
 fn cited_by_document(vault_path: &str) -> Result<HashMap<String, Vec<String>>, String> {
-    let root = VaultRoot::open(&canonical_root(vault_path)?).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(vault_path)?
+        .open()
+        .map_err(|error| error.to_string())?;
     let (loaded, _) = LoadedVault::load_readable(&root, &DocumentCache::new())
         .map_err(|error| error.to_string())?;
     let documents = loaded.documents();

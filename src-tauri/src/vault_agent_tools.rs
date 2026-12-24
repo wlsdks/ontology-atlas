@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use crate::coded_error::coded;
 use crate::llm::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
-use crate::vault::opened_project::{plainly_spelled, project_root};
+use crate::vault::project_root;
 
 mod agent_folder;
 mod bound_folders;
@@ -185,6 +185,11 @@ fn stands_in_refused_repository(vault: &Path) -> bool {
         && !matches!(crate::git::find_repo_root(vault), Ok(Some(_)))
 }
 
+/// Without the `\\?\` Windows may put before a real path.
+fn plainly_spelled(folder: PathBuf) -> PathBuf {
+    confined_files::real_path(&folder).unwrap_or(folder)
+}
+
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.
 fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     let mut kept: Vec<(String, std::ffi::OsString)> = Vec::new();
@@ -213,8 +218,8 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
 }
 
 /// The granted vault, with a coded failure: no call has gone out when it fails.
-fn vault_root(vault_path: &str) -> Result<PathBuf, String> {
-    crate::canonical_root(vault_path).map_err(|error| {
+fn vault_root(vault_path: &str) -> Result<crate::vault::GrantedVault, String> {
+    crate::vault::GrantedVault::named(vault_path).map_err(|error| {
         if error == "vault-root-not-granted" {
             error
         } else {
@@ -580,7 +585,7 @@ impl Conversations {
         let key = conversation_key(window, conversation);
         let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
         let mut held = lock(&slot.held);
-        if held.as_ref().is_some_and(|child| child.vault() != vault) {
+        if held.as_ref().is_some_and(|child| child.vault() != &*vault) {
             // Another vault: the old child goes before a new one starts, and so do its replies
             // and the writes it held.
             *held = None;
@@ -701,7 +706,7 @@ impl Conversations {
             let at = writes.as_ref().and_then(|writes| {
                 writes
                     .iter()
-                    .position(|write| write.id == held_id && write.vault == vault)
+                    .position(|write| write.id == held_id && write.vault == *vault)
             });
             match (writes, at) {
                 (Some(writes), Some(at)) => writes.remove(at),

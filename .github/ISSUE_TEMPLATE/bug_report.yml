@@ -1,82 +1,68 @@
 name: 🐞 Bug report
-description: Something doesn't work as expected. Crashes, regressions, broken UI.
+description: Something does not work as it should.
 title: "[bug] "
-labels: ["bug", "needs-triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report. Please fill out the sections that apply.
-        한국어로 작성하셔도 OK 입니다.
+        한국어로 작성하셔도 됩니다. A security problem goes [here](https://github.com/wlsdks/ontology-atlas/security/advisories/new), not in an issue.
 
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened
-      description: A clear description of the bug.
-      placeholder: e.g. filling a relation socket on /ontology/studio throws a console error
-    validations:
-      required: true
-
-  - type: textarea
-    id: expected
-    attributes:
-      label: What you expected
-      placeholder: e.g. the socket should write the relation into the node's frontmatter
+      label: What happened, and what did you expect?
+      placeholder: I pressed Allow and the note stayed as it was. I expected the change to be written.
     validations:
       required: true
 
   - type: textarea
     id: reproduce
     attributes:
-      label: Steps to reproduce
-      description: Numbered list. Include vault state if relevant.
+      label: How can we see it too?
       placeholder: |
-        1. Run `pnpm dev`
-        2. Visit /ontology/studio
-        3. Click an empty relation socket
-        4. Open DevTools console
+        1. Open a folder with ...
+        2. Press ...
+        3. ...
     validations:
       required: true
 
   - type: dropdown
     id: surface
     attributes:
-      label: Surface
-      description: Which area is affected?
+      label: Where?
       options:
-        - "/ — topology hub (map + INDEX + datasheet)"
-        - "/topology"
-        - "/ontology/studio (workshop)"
-        - "/projects, /project/*"
-        - "/docs (vault picker)"
-        - "/download"
-        - Installed macOS app (window, updater, Connect agent)
-        - MCP server (ontology-atlas-mcp)
-        - CLI (ontology-atlas)
-        - Hosted demo (GitHub Pages)
+        - Map
+        - Domains
+        - Ontology
+        - Wiki
+        - Needs you
+        - Review
+        - Monitor
+        - Harness
+        - Automations
+        - Agent setup
+        - Git
+        - The MCP server, used from another agent
+        - Installing or updating
+        - The website
         - Other
     validations:
       required: true
 
   - type: input
-    id: env
+    id: version
     attributes:
-      label: Environment
-      description: OS / browser / Node / pnpm versions if relevant
-      placeholder: macOS 15.4 · Chrome 130 · Node 24.16 · pnpm 10
+      label: Atlas version and system
+      description: The version is in Settings › About.
+      placeholder: 2.17.13, macOS 15.4
+    validations:
+      required: true
+
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures, error text, anything else
+      description: Hide file names, keys and anything else you would not post in public.
     validations:
       required: false
-
-  - type: textarea
-    id: console
-    attributes:
-      label: Console / network output
-      description: Paste relevant DevTools console errors or terminal output. Hide secrets.
-      render: shell
-
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots
-      description: Drag-drop images. The app is dark-only, so one theme is enough.

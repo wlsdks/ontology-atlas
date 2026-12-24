@@ -41,7 +41,10 @@ impl Folder {
         let modified = std::fs::metadata(self.root.join(name))
             .and_then(|metadata| metadata.modified())
             .expect("a time");
-        reading(crate::vault::read::whole_milliseconds_since_epoch(modified)).milliseconds()
+        confined_files::ModifiedTime::from_nanoseconds(
+            i128::from(confined_files::epoch_milliseconds(modified)) * 1_000_000,
+        )
+        .milliseconds()
     }
 
     /// The version of the note on the disk, as a person who just opened it saw it.
@@ -114,7 +117,6 @@ fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
     use std::sync::mpsc::channel;
     use std::time::Duration;
 
-    use confined_files::VaultRoot;
     use open_folder::{Cancellation, FolderEvent, FolderMessage};
 
     let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
@@ -123,7 +125,9 @@ fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
     folders
         .start(
             "main",
-            VaultRoot::open(&folder.root).expect("a vault"),
+            crate::vault::GrantedVault::at(&folder.root)
+                .open()
+                .expect("a vault"),
             1,
             Arc::new(Cancellation::default()),
             Box::new(move |message: FolderMessage| {

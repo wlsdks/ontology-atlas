@@ -193,6 +193,10 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
                 let _: () = msg_send![view, insertText: &*typed, replacementRange: at];
             }
             "shot" => return shot(view, path, done),
+            "pids" => {
+                let page: i32 = msg_send![view, _webProcessIdentifier];
+                return done(format!("{{\"app\":{},\"page\":{page}}}", std::process::id()));
+            }
             _ => return done("\"unknown op\"".into()),
         }
         done("1".into());

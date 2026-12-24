@@ -8,9 +8,9 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import(
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const IDS = ['feat-a', 'feat-b'];
-const quiet = { worktrees: { 'feat-a': { watched: true, lastChangeAtMs: null, steps: [] }, 'feat-b': { watched: true, lastChangeAtMs: null, steps: [] } } };
+const quiet = { worktrees: { 'feat-a': { watchedSinceMs: 0, lastChangeAtMs: null, steps: [] }, 'feat-b': { watchedSinceMs: 0, lastChangeAtMs: null, steps: [] } } };
 const changedA = (atMs: number) => ({
-  worktrees: { ...quiet.worktrees, 'feat-a': { watched: true, lastChangeAtMs: atMs, steps: [{ atMs: atMs - (atMs % 10_000), count: 1 }] } },
+  worktrees: { ...quiet.worktrees, 'feat-a': { watchedSinceMs: 0, lastChangeAtMs: atMs, steps: [{ atMs: atMs - (atMs % 10_000), count: 1 }] } },
 });
 
 let visibility: DocumentVisibilityState = 'visible';

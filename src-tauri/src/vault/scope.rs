@@ -4,7 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use ::confined_files::{NamesOnDisk, VaultRoot};
+use ::confined_files::NamesOnDisk;
+
+use super::granted::GrantedVault;
 
 pub(crate) fn normalize_relative_path(relative_path: &str) -> Result<PathBuf, String> {
     let mut out = PathBuf::new();
@@ -39,21 +41,15 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
     if vault_path.trim().is_empty() {
         return Err(coded("vault-path-empty", ""));
     }
-    let path = PathBuf::from(vault_path);
-    if !may_look_at(&path) && !grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
+    granted_vault_folder(vault_path).map_err(|refused| match refused {
+        FolderRefused::Unread | FolderRefused::NotGranted => coded("vault-root-not-granted", ""),
+        // The person chose this folder, so the disk may be asked whether it is still there.
+        FolderRefused::Unresolved(_) if fs::metadata(vault_path).is_err() => {
+            coded("vault-path-missing", "")
+        }
+        FolderRefused::Unresolved(error) => coded("vault-path-unresolvable", error),
+        FolderRefused::NotAFolder => coded("vault-path-not-a-folder", ""),
+    })
 }
 
 /// [`canonical_root`], with each refusal told apart.
@@ -277,7 +273,7 @@ fn device_inode(path: &Path) -> Option<(u64, u64)> {
     fs::metadata(path).ok().map(|meta| (meta.dev(), meta.ino()))
 }
 
-pub(crate) fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, String> {
+fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, String> {
     let root = canonical_root(root_path)?;
     let canonical_path = crate::verbatim::canonicalize(path).map_err(|err| err.to_string())?;
     if !canonical_path.starts_with(&root) {
@@ -287,24 +283,57 @@ pub(crate) fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<Pa
 }
 
 /// The file a page names below the folder, whichever Unicode form of its name the disk holds.
-pub(crate) fn resolve_existing_inside(
+pub(super) fn resolve_existing_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
     if relative_path.is_ascii() {
         return ensure_inside_canonical(root_path, &resolve_inside(root_path, relative_path)?);
     }
-    resolve_named_inside(root_path, &names_on_disk(root_path)?, relative_path)
+    resolve_named_inside(
+        root_path,
+        &GrantedVault::named(root_path)?.names()?,
+        relative_path,
+    )
 }
 
-/// The spellings the folder's disk holds, for one request that opens many of its files.
-pub(crate) fn names_on_disk(root_path: &str) -> Result<NamesOnDisk, String> {
-    let root = VaultRoot::open(&canonical_root(root_path)?).map_err(|error| error.to_string())?;
-    Ok(NamesOnDisk::of(&root))
+/// Opens the file at `real`, a path [`resolve_existing_inside`] gave: a link put anywhere on it since
+/// then is refused, not followed.
+pub(super) fn open_real_file(real: &Path) -> Result<fs::File, String> {
+    #[cfg(unix)]
+    let file = {
+        use crate::directory_handles::{
+            FolderOpening, WalkError, open_file_at, open_folder_no_follow,
+        };
+        let (Some(folder), Some(name)) = (real.parent(), real.file_name()) else {
+            return Err("the path names no file".into());
+        };
+        let folder = open_folder_no_follow(folder, FolderOpening::PassThrough).map_err(
+            |error| match error {
+                WalkError::Root(error) | WalkError::Folder { error, .. } => error.to_string(),
+                WalkError::NotAbsolute | WalkError::UnsupportedComponent => {
+                    "the path is not a real one".into()
+                }
+            },
+        )?;
+        open_file_at(&folder, name).map_err(|(_, error)| error.to_string())?
+    };
+    #[cfg(windows)]
+    let file = confined_files::open_at_real_path(real).map_err(|error| error.to_string())?;
+    #[cfg(not(any(unix, windows)))]
+    let file = fs::File::open(real).map_err(|error| error.to_string())?;
+    if !file
+        .metadata()
+        .map_err(|error| error.to_string())?
+        .is_file()
+    {
+        return Err("not a regular file".into());
+    }
+    Ok(file)
 }
 
 /// [`resolve_existing_inside`], with the folder's names listed once for all of a request's files.
-pub(crate) fn resolve_named_inside(
+pub(super) fn resolve_named_inside(
     root_path: &str,
     names: &NamesOnDisk,
     relative_path: &str,
@@ -326,7 +355,7 @@ fn slash_joined(relative: &Path) -> String {
 const NAMED_TWICE: &str = "source-named-twice";
 
 #[cfg(not(unix))]
-pub(crate) fn resolve_write_target_inside(
+pub(super) fn resolve_write_target_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
@@ -383,7 +412,7 @@ fn create_folders_below(
 
 /// A held folder's refusal as the words every vault write answers with.
 #[cfg(windows)]
-pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
+pub(super) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
     match error {
         ::confined_files::HeldFolderError::Elsewhere { .. } => {
             "resolved path must stay inside the selected vault".to_string()
@@ -397,7 +426,7 @@ pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
 /// goes through it, so a junction swapped in after the path was resolved is refused and no file
 /// is created by its path.
 #[cfg(windows)]
-pub(crate) fn held_parent(
+pub(super) fn held_parent(
     target: &Path,
 ) -> Result<(::confined_files::HeldFolder, &std::ffi::OsStr), String> {
     let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
@@ -415,7 +444,7 @@ fn create_folders_below(_: &Path, _: &Path, folder: &Path) -> Result<(), String>
 /// Every missing folder of `path`, a resolved target inside the vault of `root_path`, made as
 /// [`create_folders_below`] makes them, and then the whole of `path` checked inside the vault.
 #[cfg(windows)]
-pub(crate) fn create_directory_inside(root_path: &str, path: &Path) -> Result<(), String> {
+pub(super) fn create_directory_inside(root_path: &str, path: &Path) -> Result<(), String> {
     let root = canonical_root(root_path)?;
     let mut ancestor = path;
     while !ancestor.exists() {
@@ -431,7 +460,7 @@ pub(crate) fn create_directory_inside(root_path: &str, path: &Path) -> Result<()
     ensure_inside_canonical(root_path, path).map(|_| ())
 }
 
-pub(crate) fn resolve_directory_target_inside(
+pub(super) fn resolve_directory_target_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
@@ -485,6 +514,29 @@ mod tests {
                 "{named}: {refused}"
             );
         }
+    }
+
+    #[test]
+    fn an_ungranted_path_gets_one_answer_and_a_deleted_vault_its_own() {
+        let base = crate::test_folder::TestFolder::canonical("one-answer");
+        let (vault, folder) = (base.join("vault"), base.join("folder"));
+        fs::create_dir(&vault).unwrap();
+        fs::create_dir(&folder).unwrap();
+        fs::write(base.join("file"), "x").unwrap();
+        fs::write(vault.join("file"), "x").unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        let answer = |path: &Path| validate_vault_dir(&path.to_string_lossy()).unwrap_err();
+        for named in [folder, base.join("file"), base.join("missing")] {
+            assert_eq!(
+                answer(&named),
+                "vault-root-not-granted",
+                "{}",
+                named.display()
+            );
+        }
+        assert_eq!(answer(&vault.join("file")), "vault-path-not-a-folder");
+        fs::remove_dir_all(&vault).unwrap();
+        assert_eq!(answer(&vault), "vault-path-missing");
     }
 
     #[test]

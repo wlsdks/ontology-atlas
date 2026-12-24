@@ -30,6 +30,10 @@ struct Moment {
 impl Moment {
     fn now(git_dir: &Path) -> Self {
         let locked = fs::symlink_metadata(git_dir.join("index.lock"));
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "Git's own folder of the worktree"
+        )]
         let index = VaultRoot::open(git_dir)
             .ok()
             .and_then(|folder| folder.confined_file(Path::new("index")))

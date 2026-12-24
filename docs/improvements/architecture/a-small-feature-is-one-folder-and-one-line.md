@@ -44,7 +44,7 @@ caught.
 The plan wanted stored choices gone at the next start. They now stay 30 days, since features come back.
 An older version does not know the moved choices and shows the defaults.
 
-The Rust side of the notices is not part of the folder yet, and only this one feature has moved.
+[The Rust side](a-small-feature-leaves-with-its-rust-side.md) followed. Only this one feature has moved.
 
 ## Where the idea came from
 

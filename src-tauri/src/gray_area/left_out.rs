@@ -4,8 +4,7 @@
 
 use super::rpc::InputNamespace;
 use super::scope::collect_markdown;
-use crate::vault::read::read_text_without_links;
-use confined_files::VaultRoot;
+use crate::vault::GrantedVault;
 use ontology_graph::{IdentityFault, compile};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -23,14 +22,14 @@ pub(super) struct LeftOut {
 
 /// The folder the reader is started on: the vault itself, or the copy without what was left out.
 pub(super) struct CheckedVault<'a> {
-    vault: &'a Path,
+    vault: &'a GrantedVault,
     copy: Option<ReadableCopy>,
     left_out: Vec<LeftOut>,
     documents: Vec<LoadedDocument>,
 }
 
 impl<'a> CheckedVault<'a> {
-    pub(super) fn of(vault: &'a Path) -> Result<Self, String> {
+    pub(super) fn of(vault: &'a GrantedVault) -> Result<Self, String> {
         let (documents, left_out) = without_identity(vault)?;
         let copy = if left_out.is_empty() {
             None
@@ -63,8 +62,8 @@ impl<'a> CheckedVault<'a> {
 
 /// The documents to check, and every one the compile would refuse the folder for, by slug. Leaving one out can only bring
 /// up a fault it hid, so the rest is judged again until none is left; each round drops a document.
-fn without_identity(vault: &Path) -> Result<(Vec<LoadedDocument>, Vec<LeftOut>), String> {
-    let root = VaultRoot::open(vault).map_err(|_| "vault_unavailable")?;
+fn without_identity(vault: &GrantedVault) -> Result<(Vec<LoadedDocument>, Vec<LeftOut>), String> {
+    let root = vault.open().map_err(|_| "vault_unavailable")?;
     let loaded =
         LoadedVault::load(&root, &DocumentCache::new()).map_err(|_| "vault_unavailable")?;
     let mut documents = loaded.documents().to_vec();
@@ -107,7 +106,7 @@ fn in_fault(fault: &IdentityFault) -> &[String] {
 struct ReadableCopy(InputNamespace);
 
 impl ReadableCopy {
-    fn without(vault: &Path, left_out: &[LeftOut]) -> Result<Self, String> {
+    fn without(vault: &GrantedVault, left_out: &[LeftOut]) -> Result<Self, String> {
         let copy = Self(InputNamespace::new()?);
         let mut files = Vec::new();
         collect_markdown(vault, vault, 0, &mut files)?;
@@ -118,7 +117,7 @@ impl ReadableCopy {
             {
                 continue;
             }
-            copy.put(&file, &read_text_without_links(vault, &file)?)?;
+            copy.put(&file, &vault.read_text(&file)?)?;
         }
         Ok(copy)
     }

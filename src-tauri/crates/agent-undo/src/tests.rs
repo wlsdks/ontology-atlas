@@ -662,7 +662,10 @@ fn a_group_says_when_the_agent_was_at_work_long_enough_to_hide_a_save() {
     let fixture = Fixture::new(&[("a.md", "a before\n")]);
     let store = fixture.store();
     let turn = store.begin_turn("long", false).unwrap().turn_id;
-    for (text, began) in [("brief\n", clock_ms()), ("long\n", clock_ms() - 60_000)] {
+    for (text, began) in [
+        ("brief\n", tool_start_ms()),
+        ("long\n", clock_ms() - 60_000),
+    ] {
         write(&fixture.vault, "a.md", text);
         store
             .close_group("long", &turn, false, AgentWindow::Since(began))

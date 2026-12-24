@@ -94,7 +94,7 @@ the same work, so only figures from one machine are compared.
 | Virus scanner off the work folders | Another project's run fell from 20 to 5 min, with other changes | 244 to 239 s, one run | Dropped. The scanner is already off on these machines |
 | Temporary files on the fast drive | Another project's jobs fell by 11 to 28 % ([study](../research/2026-12-24-keeping-main-healthy-at-high-volume.md)) | 283 to 244 s, one run on the slow drive | Kept, in place since 19 December |
 | Build once, hand the programs to the other machines | Each of three machines compiles the same code | 527 s against 468 s for two machines, worked out only | Dropped: by our guess, packing and sending cost more than they save. Not run |
-| Two machines in place of three | Each machine repeats the build | 468 against 402 s, but 15.6 against 20.1 machine minutes, worked out only | Open until the shorter Git tests are measured |
+| Two machines in place of three | Each machine repeats the build | With [less asked of Git and the disk](../improvements/checks/windows-tests-ask-less-of-git-and-the-disk.md) the slower of two would test for about 400 s, the slowest of three does for 306 s; two would save about 7 machine minutes a run. Worked out only | Dropped for now: over a minute longer. Look again when the Windows tests take under 2,800 s summed, from about 3,150 s |
 
 ### Tests
 
