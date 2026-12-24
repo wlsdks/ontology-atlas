@@ -198,7 +198,7 @@ impl FakeMac {
         );
         self.folders.insert(pid, PathBuf::from(folder));
         self.executables
-            .insert(pid, PathBuf::from("/usr/bin").join(name));
+            .insert(pid, PathBuf::from(format!("/usr/bin/{name}")));
         self.usage.insert(
             pid,
             Usage {
