@@ -130,13 +130,13 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Reading, no figure yet | Measuring build output | Your code and finished apps stay. Only the next build is slower. | Clear |
 | Something for step one | About {size} GB of build output to clear | The same | Clear |
 | Clearing; then waiting for space | Clearing build output | The same | Stop; then none |
-| Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code and finished apps stay. The next build starts over. | Clear {size} GB more |
-| Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code and finished apps stay. | None |
+| Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code stays. The next build starts over. | Clear {size} GB more |
+| Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code stays. | None |
 | Free space did not grow | Cleared, but free space did not grow | Space can come back late, or other files were saved. | Clear |
 | Failed | Build output could not be cleared | As before the press | Clear |
 | Nothing safe left | No build output to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
 | No `target`; Windows and Linux | No Cargo build output; Clearing build output works on macOS. | None | None, and no rule row |
-| Rule on, nothing done yet | Disk checked just now | Your code and finished apps stay. | None |
+| Rule on, nothing done yet | Disk checked just now | Your code stays. | None |
 | Rule could not check | Disk not checked for {age} | The same | Check again |
 
 - **Rule row:** Clear by itself when space runs short; on: Clear by itself below {size} GB free. **Its list:** What the
