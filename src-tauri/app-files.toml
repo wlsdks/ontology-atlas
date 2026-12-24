@@ -31,7 +31,7 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::forget_recorded", "Registry::persist", "Registry::put_back"]
+written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -41,7 +41,7 @@ newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist_sources"]
+written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources"]
 kind = "record"
 consent = true
 cap = "1 MiB"

@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import enMessages from '../../../../messages/en.json';
 import type { RecentVaultRow } from '../lib/recent-vault-row';
+import type { TellRemovals } from '../model/use-removal-notes';
 import { RecentVaultList } from './RecentVaultList';
 import { CHIP_LABEL_MAX_CHARS, chipLabel } from './VaultSwitchChip';
 
@@ -29,6 +30,10 @@ function record(name: string, extra: Partial<LocalFsHandleRecord> = {}): LocalFs
   };
 }
 
+const takesNothing = async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [] as string[], codeFolders: [] as string[] })), unlisted: 0 });
+/** The dialog offers a removal once it has said what goes with it. */
+const offered = () => waitFor(() => expect(screen.getAllByTestId('recent-vault-forget').at(-1)).toBeEnabled());
+
 function renderList(records: LocalFsHandleRecord[], currentKey: string | null = null) {
   const onOpen = vi.fn();
   const onForget = vi.fn();
@@ -42,6 +47,7 @@ function renderList(records: LocalFsHandleRecord[], currentKey: string | null = 
         onOpen={onOpen}
         onForget={onForget}
         onLocate={onLocate}
+        tellRemovals={takesNothing}
       />
     </IntlProvider>,
   );
@@ -207,6 +213,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
   function renderGathered(
     onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void,
     onReviewMissing?: (rows: readonly RecentVaultRow[]) => void,
+    tellRemovals: TellRemovals = takesNothing,
   ) {
     const onForget = vi.fn();
     render(
@@ -220,6 +227,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
           onForgetAll={onForgetAll}
           onLocate={vi.fn()}
           onReviewMissing={onReviewMissing}
+          tellRemovals={tellRemovals}
           footnote={<p data-testid="release-valve">release valve</p>}
         />
       </IntlProvider>,
@@ -247,7 +255,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     expect(screen.queryByTestId('recent-vault-missing-review')).toBeNull();
   });
 
-  it('reviews them in a dialog on a page, where each stays removable on its own', () => {
+  it('reviews them in a dialog on a page, where each stays removable on its own', async () => {
     mocks.reachability.mockReturnValue(reachability);
     const { onForget } = renderGathered(vi.fn());
 
@@ -265,6 +273,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     expect(review.textContent).toContain('/Users/dana/qa-run-b');
     expect(onForget).not.toHaveBeenCalled();
 
+    await offered();
     const forgetB = [...review.querySelectorAll<HTMLButtonElement>('[data-testid="recent-vault-forget"]')].find(
       (button) => button.getAttribute('aria-label')?.includes('qa-run-b'),
     );
@@ -288,13 +297,14 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     expect(screen.queryByTestId('recent-vault-missing-review')).toBeNull();
   });
 
-  it('forgets all of them in one call, only when that is pressed', () => {
+  it('forgets all of them in one call, only when that is pressed', async () => {
     mocks.reachability.mockReturnValue(reachability);
     const onForgetAll = vi.fn();
     const { onForget } = renderGathered(onForgetAll);
 
     fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
     expect(onForgetAll).not.toHaveBeenCalled();
+    await offered();
     fireEvent.click(screen.getByTestId('recent-vault-forget-missing'));
     expect(onForget).not.toHaveBeenCalled();
     expect(onForgetAll).toHaveBeenCalledTimes(1);
@@ -305,13 +315,40 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     ]);
   });
 
-  it('forgets them one by one when the seat has no bulk forget', () => {
+  it('forgets them one by one when the seat has no bulk forget', async () => {
     mocks.reachability.mockReturnValue(reachability);
     const { onForget } = renderGathered();
 
     fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
+    await offered();
     fireEvent.click(screen.getByTestId('recent-vault-forget-missing'));
     expect(onForget).toHaveBeenCalledTimes(3);
+  });
+
+  it('says under each missing folder what goes with it, and beside Forget all what only that takes', async () => {
+    mocks.reachability.mockReturnValue(reachability);
+    let answer: (told: Awaited<ReturnType<TellRemovals>>) => void = () => undefined;
+    const tellRemovals = vi.fn<TellRemovals>(() => new Promise((resolve) => { answer = resolve; }));
+    renderGathered(vi.fn(), undefined, tellRemovals);
+    fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
+
+    const review = screen.getByTestId('recent-vault-missing-review');
+    expect(within(review).getAllByTestId('recent-vault-forget')[0]).toBeDisabled();
+    expect(screen.getByTestId('recent-vault-forget-missing')).toBeDisabled();
+    expect(tellRemovals.mock.calls[0]?.[0].map((records) => records.length)).toEqual([1, 1, 1, 3]);
+
+    const nothing = { maps: [], codeFolders: [] };
+    await act(async () => answer({
+      removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: [] }, nothing, nothing, { maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'] }],
+      unlisted: 0,
+    }));
+    const rows = within(review).getAllByTestId('recent-vault-row');
+    expect(rows[0]).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
+    expect(rows[1]).not.toHaveTextContent('stays on the list');
+    const together = screen.getByTestId('recent-vault-forget-missing-note');
+    expect(together).toHaveTextContent('gives up its permission to read the code in work/code');
+    expect(together).not.toHaveTextContent('stays on the list');
+    expect(within(review).getAllByTestId('recent-vault-forget')[0]).toBeEnabled();
   });
 
   it('draws nothing, footnote included, until the probe has answered', () => {
@@ -341,10 +378,12 @@ describe('RecentVaultList keeps focus when a missing folder is forgotten', () =>
         onOpen={vi.fn()}
         onForget={vi.fn()}
         onLocate={vi.fn()}
+        tellRemovals={takesNothing}
       />
     </IntlProvider>
   );
-  const pressForget = (name: string) => {
+  const pressForget = async (name: string) => {
+    await offered();
     const forget = [...screen.getByTestId('recent-vault-missing-review').querySelectorAll<HTMLButtonElement>('[data-testid="recent-vault-forget"]')].find(
       (button) => button.getAttribute('aria-label')?.includes(name),
     )!;
@@ -357,7 +396,7 @@ describe('RecentVaultList keeps focus when a missing folder is forgotten', () =>
     mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'missing' });
     const { rerender } = render(pageList(all));
     fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
-    pressForget('gone-a');
+    await pressForget('gone-a');
 
     // The removal is still being written when the other folder answers that it is back.
     mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'ready' });
@@ -374,7 +413,7 @@ describe('RecentVaultList keeps focus when a missing folder is forgotten', () =>
     mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'missing', '/Users/dana/gone-late': 'unknown' });
     const { rerender } = render(pageList(all));
     fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
-    pressForget('gone-a');
+    await pressForget('gone-a');
 
     // A slow folder answers that it is gone in the same render the removal lands: the count holds.
     mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-b': 'missing', '/Users/dana/gone-late': 'missing' });

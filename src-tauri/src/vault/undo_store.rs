@@ -41,6 +41,13 @@ pub(crate) fn forget(root: &Path) -> Result<(), String> {
     })
 }
 
+/// Every folder left the list: no row is there to delete a store by.
+pub(crate) fn forget_every() -> Result<(), String> {
+    stores_root().map_or(Ok(()), |stores| {
+        UndoStore::forget_every(stores).map_err(|error| error.to_string())
+    })
+}
+
 /// Marks the store of a folder about to leave the list, so a launch can end a removal that a crash
 /// cut short. Answers whether this call made the mark.
 pub(crate) fn mark_taken_off(root: &Path) -> Result<bool, String> {

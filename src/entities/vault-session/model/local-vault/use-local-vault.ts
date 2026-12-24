@@ -619,6 +619,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     readListedPictures,
     open,
     openRecent,
+    tellRemovals,
     forgetRecent,
     close,
   } = useVaultChoice({ ...core, pickerTitle });
@@ -667,6 +668,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     openRecent,
     openExample,
     readListedPictures,
+    tellRemovals,
     forgetRecent,
     close,
     refresh,

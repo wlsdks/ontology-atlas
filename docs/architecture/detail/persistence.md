@@ -128,18 +128,32 @@ cannot take it out, unless the person chose it in this launch and that list sure
 removal reaches the list for a granted folder too, before anything is deleted; the grant itself lasts
 until Atlas quits.
 
-**A removal takes every recorded root that grants the folder** (`vault/grants/narrowing.rs`). A person
+**A removal takes every recorded root that grants the folder** (`vault/grants/narrowing.rs`,
+`TakenOff`). A person
 picks a project and Atlas lists the map inside it, so the root to take out is often above the folder.
 The page sends the folders that stay on its list; those that only a removed root granted are recorded
 in its place, in the same save, and one outside every such root adds nothing. A root that is itself
 still listed stays. When a staying row is the same folder by another name, only the row goes. When no
 root grants the folder, its undo store goes and the answer is `folder-permission-not-found`: the row
-goes and the person is told. A map that stays loses the code around it that only a removed root let
-Atlas read; the question says so beforehand when the map is inside the folder.
+goes and the person is told.
+
+**What a removal takes is told before the press, by the code that takes it.** `vault_removals_told`
+(`vault/removal.rs`) applies the same `TakenOff` to a copy of both records and compares what the next
+launch would let Atlas read, so the answer and the removal cannot differ. It names each map that stays
+and loses its code: the folders it is connected to, or, for a map connected to none, the project
+around its `atlas` or `docs/ontology`. A code folder that only removed maps read loses its recorded
+grant with them, in either record, and is named too; one that is itself listed stays. Both records
+change or neither. The limit: a missing map's connections cannot be read, so of its code only the
+project around it is known.
+
+**A pick is recorded when its folder is opened.** Until then the grant lasts for this launch alone, so
+a folder turned down at "Create an atlas folder?" leaves no grant that no row shows. Clear all in
+Settings empties both records and deletes every undo store, a row for them or not; Settings counts the
+grants no row shows. It refuses beside a newer Atlas's record, with neither changed.
 
 **An undo store goes with its folder.** One removed during a turn goes when that turn ends. When the
 person chose the folder, or one around it, again before that end, that turn keeps its undo and the
-rest of the store goes. A removal marks the store (`taken-off-the-list`) before the list is written, and
+rest of the store goes. An entry another program deletes first does not end the deletion. A removal marks the store (`taken-off-the-list`) before the list is written, and
 takes the mark off when it fails; choosing the folder again does too. So a launch can end what a crash
 cut short (`vault::undo_store::finish_removals`): it deletes each marked store whose folder no
 recorded root grants, and unmarks one whose folder is listed. Absence from the list alone deletes

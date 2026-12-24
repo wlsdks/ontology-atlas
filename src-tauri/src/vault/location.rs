@@ -32,10 +32,17 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
     Ok(Some(picked.to_string_lossy().to_string()))
 }
 
-/// The person chose `resolved`, a real path past the picker's refusals.
+/// The person picked `resolved`, a real path past the picker's refusals.
 pub(super) fn choose(resolved: &Path) {
-    grants::grant_vault_root(resolved);
-    super::undo_store::chosen_again(resolved);
+    grants::grant_picked_root(resolved);
+}
+
+/// The person opened the folder at `root`. A pick that waited for it is recorded only now: one turned
+/// down, as at "Create an atlas folder?", has no row to take it back by.
+pub(crate) fn opened(root: &Path) {
+    if let Some(picked) = grants::keep_picked_root(root) {
+        super::undo_store::chosen_again(&picked);
+    }
 }
 
 #[tauri::command]
@@ -83,9 +90,9 @@ pub(crate) fn ensure_default_vault_parent_dir() -> Result<String, String> {
     let parent = default_vault_parent_dir(&home);
     fs::create_dir_all(&parent).map_err(|err| err.to_string())?;
     let canonical = crate::verbatim::canonicalize(&parent).map_err(|err| err.to_string())?;
-    // The app's own "just start" container: creating a vault under it is a granted
-    // operation, so the create/list/write commands that follow are allowed.
-    grants::grant_vault_root(&canonical);
+    // Creating a vault under the app's own "just start" container is a granted operation, so the
+    // create/list/write commands that follow are allowed.
+    grants::grant_app_container(&canonical);
     Ok(canonical.to_string_lossy().to_string())
 }
 

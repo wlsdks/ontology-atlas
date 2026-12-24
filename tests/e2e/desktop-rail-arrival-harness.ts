@@ -219,6 +219,10 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
+  removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
+  /** Folders the app may read that no row shows; default 0. */
+  unlistedGrants?: number;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -392,6 +396,8 @@ export async function installDesktopRailRuntime(
       writable?: boolean;
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
+      removalTakes?: DesktopRuntimeOptions['removalTakes'];
+      unlistedGrants?: number;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -1226,6 +1232,14 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
+          case "vault_removals_told": {
+            const takes = input.removalTakes ?? {};
+            const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
+            return slow({
+              removals: (args.removals as string[][]).map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders") })),
+              unlisted: input.unlistedGrants ?? 0,
+            });
+          }
           case "vault_activity_log":
           case "vault_sent_log": {
             const vaultPath = String(args.vaultPath);
@@ -1540,6 +1554,8 @@ export async function installDesktopRailRuntime(
       models: options.models,
       writable: options.writable,
       folders: options.folders,
+      removalTakes: options.removalTakes,
+      unlistedGrants: options.unlistedGrants,
       ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
       vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
       externalFiles,

@@ -288,6 +288,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         onActiveReachability={learnActiveReachability}
         onOpen={(record) => void vault.openRecent(record)}
         onForget={forgetFolder}
+        tellRemovals={vault.tellRemovals}
         onForgetAll={(records) => void forgetFolders(records)}
         onLocate={() => void handleOpen()}
       />

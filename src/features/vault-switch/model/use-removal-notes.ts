@@ -1,0 +1,46 @@
+import { useCallback } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import type { LocalVaultActions } from '@/entities/vault-session';
+import type { Taken } from '@/shared/contract/vault';
+
+export type TellRemovals = LocalVaultActions['tellRemovals'];
+
+/** A folder with the one that holds it: a map and its project share a name, so the name alone reads as the folder that goes. */
+function placeOf(path: string): string {
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  const isInDocs = parts.at(-2) === 'docs' && parts.at(-1) === 'ontology';
+  return parts.slice(isInDocs ? -3 : -2).join(path.includes('\\') ? '\\' : '/');
+}
+
+/** What a press takes with it, in words: null when nothing more goes. Without an answer it says that. */
+export function useRemovalSentence(): (taken: Taken | null | undefined) => string | null {
+  const t = useTranslations('settingsFolder');
+  const format = useFormatter();
+  return useCallback(
+    (taken) => {
+      if (!taken) return t('recentForgetUnchecked');
+      const names = (paths: readonly string[]) => format.list(paths.map(placeOf), { type: 'conjunction' });
+      const { maps, codeFolders } = taken;
+      const said = [
+        maps.length > 0 ? t('recentForgetMapsStay', { count: maps.length, names: names(maps) }) : null,
+        codeFolders.length > 0 ? t('recentForgetCodeToo', { names: names(codeFolders) }) : null,
+      ].filter(Boolean);
+      return said.length > 0 ? said.join(' ') : null;
+    },
+    [t, format],
+  );
+}
+
+/** Asks the app what taking one folder off the list takes with it, for the question to say. */
+export function useRemovalNote(tellRemovals: TellRemovals): (record: LocalFsHandleRecord) => Promise<string | null> {
+  const sentenceOf = useRemovalSentence();
+  return useCallback(
+    async (record) => {
+      const told = await tellRemovals([[record]]).catch(() => null);
+      return sentenceOf(told?.removals[0]);
+    },
+    [tellRemovals, sentenceOf],
+  );
+}

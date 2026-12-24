@@ -527,7 +527,12 @@ pub(crate) async fn open_vault_start(
     let opening = async {
         match (root_path, files) {
             (Some(root_path), None) => {
-                let root = run_on(Pool::Folder, move || granted_root(&root_path)).await?;
+                let root = run_on(Pool::Folder, move || {
+                    let root = granted_root(&root_path)?;
+                    crate::vault::location::opened(root.path());
+                    Ok(root)
+                });
+                let root = root.await?;
                 Ok(Opened::Disk(root))
             }
             (None, Some(files)) => {

@@ -1071,6 +1071,24 @@ fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
 }
 
 #[test]
+fn forgetting_every_store_leaves_none_that_says_whose_it_is() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let other = Fixture::new(&[("a.md", "before\n")]);
+    for vault in [&fixture.vault, &other.vault] {
+        let store = UndoStore::new(&fixture.stores, vault);
+        let turn = store.begin_turn("own", false).unwrap().turn_id;
+        write(vault, "a.md", "two\n");
+        store.end_turn("own", &turn, false).unwrap();
+    }
+    UndoStore::forget_every(&fixture.stores).unwrap();
+    for vault in [&fixture.vault, &other.vault] {
+        let dir = fixture.stores.join(vault_index::vault_key(vault));
+        assert!(!dir.exists());
+        assert!(vault.join("a.md").exists());
+    }
+}
+
+#[test]
 fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
     use confined_files::fault_points::{Fault, FaultRun};
     let fixture = Fixture::new(&[("a.md", "before\n")]);

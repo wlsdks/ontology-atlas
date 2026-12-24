@@ -118,6 +118,8 @@
   "forgetFailed": "Could not remove {name} from the list. Try again.",
   "forgetNewer": "A newer Atlas saved the folder list, so this Atlas cannot take {name} off it. Take it off in that Atlas.",
   "forgetPermissionNotFound": "{name} is off the list, but Atlas could not find the permission it had for it, so it took none back.",
+  "forgetEveryNewer": "A newer Atlas saved the permissions, so this Atlas cannot take them back. Clear the list in that Atlas.",
+  "forgetEveryFailed": "The list is clear, but Atlas could not take back every permission. Try again.",
   "door": {
     "another": "Open another folder…",
     "missing": "{count} not found",

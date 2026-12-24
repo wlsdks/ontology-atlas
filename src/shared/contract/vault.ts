@@ -4,6 +4,8 @@
 export interface VaultOperations {
   /** What agents wrote in a vault, from its activity log. */
   vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog; code: 'activity-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** What taking folders off the folder list takes with it: which maps lose their code. */
+  vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-unreadable' | 'starting' };
   /** What left the computer for a model, from a vault's sent log. */
   vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }
@@ -35,6 +37,17 @@ newer: Count,
 damaged: Count, };
 
 /**
+ * Folders of the app's list, each by the path its row holds. They are looked up in the grants, and
+ * nothing of one is read but the code folders a granted one names.
+ */
+export type AskedFolders = Array<string>;
+
+/**
+ * Folders asked about together, once for each press that would take them off.
+ */
+export type AskedRemovals = Array<AskedFolders>;
+
+/**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
  * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
  * does not answer would freeze the window.
@@ -51,6 +64,19 @@ export type Count = number;
  * in `At`.
  */
 export type Moment = string;
+
+/**
+ * What each press asked about would take.
+ */
+export type RemovalsTold = {
+/**
+ * In the order they were asked.
+ */
+removals: Array<Taken>,
+/**
+ * Recorded permissions that would be left with every row gone.
+ */
+unlisted: Count, };
 
 export type SentEnded = "ok" | "denied" | "error" | "open" | "unknown";
 
@@ -96,6 +122,29 @@ to: string, purpose: SentPurpose, what: SentWhat, ended: SentEnded, };
  */
 export type SentWhat = { "kind": "vault", chars: Count, } | { "kind": "passages", passages: Count, chars: Count, } | { "kind": "question", chars: Count, } | { "kind": "pasted", chars: Count, } | { "kind": "download", model: string, } | { "kind": "unknown" };
 
+/**
+ * What one press would take besides the folders it names.
+ */
+export type Taken = {
+/**
+ * The rows that stay and whose map can no longer read its code, each as it was asked.
+ */
+maps: Array<string>,
+/**
+ * The code folders Atlas gives up its permission for.
+ */
+codeFolders: Array<string>, };
+
 export type VaultActivityLogInput = { vaultPath: AskedVault, };
+
+export type VaultRemovalsToldInput = {
+/**
+ * Every folder on the list, the open one too.
+ */
+listed: AskedFolders,
+/**
+ * The folders each press would take off.
+ */
+removals: AskedRemovals, };
 
 export type VaultSentLogInput = { vaultPath: AskedVault, };

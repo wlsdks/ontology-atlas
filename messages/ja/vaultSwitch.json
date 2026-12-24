@@ -118,6 +118,8 @@
   "forgetFailed": "{name}を一覧から削除できませんでした。もう一度お試しください。",
   "forgetNewer": "フォルダの一覧は新しいAtlasが保存したものです。このAtlasでは{name}を外せないため、そのAtlasで外してください。",
   "forgetPermissionNotFound": "{name}を一覧から外しましたが、このフォルダの許可の記録が見つからなかったため、許可は取り消せませんでした。",
+  "forgetEveryNewer": "許可は新しいAtlasが保存したものです。このAtlasでは取り消せないため、そのAtlasで一覧を消去してください。",
+  "forgetEveryFailed": "一覧は消去しましたが、許可の一部を取り消せませんでした。もう一度お試しください。",
   "door": {
     "another": "別のフォルダを開く…",
     "missing": "見つからない{count}件",

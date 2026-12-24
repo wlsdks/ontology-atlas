@@ -62,9 +62,10 @@
     "keywords": "recent folders history clear list",
     "label": "Recent folders",
     "count": "{count, plural, =0 {None saved} one {# folder} other {# folders}}",
-    "captionDesktop": "Saved in this app. Clearing the list does not touch the folders, but the agent's undo history for them is deleted too.",
+    "unlisted": "{count, plural, one {# more folder Atlas may read that no list shows} other {# more folders Atlas may read that no list shows}}",
+    "captionDesktop": "Saved in this app. Clearing the list does not touch the folders, but Atlas gives up its permission to read any of them, and the agent's undo history for them is deleted.",
     "forgetAll": "Clear all",
-    "forgetAllArmed": "Press again to clear all, with the agent's undo history"
+    "forgetAllArmed": "Press again to clear the list, permissions and undo history"
   },
   "storedHere": {
     "title": "Stored on this computer",

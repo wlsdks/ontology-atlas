@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { useForgetFolders } from '@/features/vault-switch';
+import { useForgetEverything } from '@/features/vault-switch';
 import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../../model/outbound-paths';
 import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
+import { useUnlistedGrants } from '../../model/use-unlisted-grants';
 import { StoredHereSettings } from '../pane-settings/StoredHereSettings';
 
 const isPlaceholder = (host: string): host is OutboundDestinationPlaceholder =>
@@ -116,8 +117,9 @@ export function PrivacyPane({
   const autoCheck = useUpdateAutoCheck();
   const approvals = useMachineApprovalList();
   const { recentVaults } = useLocalVaultState('recentVaults');
-  const { forgetRecent } = useLocalVaultActions();
-  const forgetFolders = useForgetFolders(forgetRecent);
+  const { forgetRecent, tellRemovals } = useLocalVaultActions();
+  const forgetEverything = useForgetEverything(forgetRecent);
+  const unlisted = useUnlistedGrants(recentVaults, tellRemovals);
 
   const paths = OUTBOUND_PATHS;
   const folders = byFolder(approvals);
@@ -235,14 +237,15 @@ export function PrivacyPane({
           settingId="recent-folders"
           testId="app-settings-recent-folders"
           label={t('recent.label')}
-          caption={`${t('recent.count', { count: recentVaults.length })} · ${t('recent.captionDesktop')}`}
+          caption={[t('recent.count', { count: recentVaults.length }), unlisted.count > 0 ? t('recent.unlisted', { count: unlisted.count }) : null, t('recent.captionDesktop')].filter(Boolean).join(' · ')}
           control={
-            recentVaults.length > 0 ? (
+            recentVaults.length > 0 || unlisted.count > 0 ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
                 armedLabel={t('recent.forgetAllArmed')}
                 onConfirm={async () => {
-                  if ((await forgetFolders(recentVaults)) === 'forgotten') forgetRememberedChoices();
+                  if ((await forgetEverything(recentVaults)) === 'forgotten') forgetRememberedChoices();
+                  unlisted.countAgain();
                 }}
                 testId="app-settings-recent-forget-all"
               />

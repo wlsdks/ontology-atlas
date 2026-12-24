@@ -1009,3 +1009,11 @@ pass the door (S10).
   - A review before anything used the types found what the first goldens left out: the names an Allow
     without a card rests on. They are recorded now. It also found that a member said twice erased
     the object it was in, since `serde` refuses a struct for it where the page takes the last one.
+- 2026-12-24: S29 part 3, as built. One operation, `vault_removals_told`, says what taking folders off
+  the list takes, by the code that takes it; the page's guess from the text of the paths is gone.
+  - The review's three faults have tests: the dialog of missing folders says what goes, a map at
+    `docs/ontology` is named and one whose nearer code folder or repository stays is not, and an undo
+    store loses every entry although one vanished.
+  - Three kinds of grants no row showed can no longer pile up: a pick turned down is never recorded,
+    a connected code folder goes with its last map, and Clear all empties both records.
+  - `vault_index_forget` takes no folder for Clear all, as the act still has no kind in the catalogue.
