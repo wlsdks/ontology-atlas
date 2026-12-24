@@ -299,7 +299,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   const { homeVisible } = home;
   const isFolderCurrent = useCallback(() => latestWorkVaultScopeRef.current === workVaultScope, [workVaultScope]);
-  const sendCompile = useCompileSender({ agent, model, locale, nativeVaultRootPath, isCurrent: isFolderCurrent, t, toast });
+  const compileSender = useCompileSender({ agent, model, locale, nativeVaultRootPath, isCurrent: isFolderCurrent, t, toast });
   const indexColumn = useLibraryIndexColumn({ segment, model });
   const { indexSegment, setReaderEl, indexFolded, libraryIsEmpty } = indexColumn;
   const sourcesHomeShown = homeVisible && indexSegment !== 'wiki';
@@ -323,7 +323,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     running: compileRunning || agent.localCompile.status === 'running',
     shown: bandShown,
     eligible: localRoute ? opensLocally : undefined,
-    send: sendCompile,
+    ...compileSender,
   });
   // A press away from the Sources home goes there: the home shows the run it starts. A local turn has its own card.
   const showSourcesHome = useCallback(() => {

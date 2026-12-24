@@ -23,22 +23,27 @@ function sender(isCurrent: () => boolean) {
   } as unknown as Parameters<typeof useCompileSender>[0]), { wrapper });
 }
 
+async function press({ result }: ReturnType<typeof sender>) {
+  const digests = await result.current.prepare(batch);
+  return digests === false ? false : result.current.send(batch, false, digests);
+}
+
 afterEach(() => vi.clearAllMocks());
 
 describe("the request that writes pages", () => {
   it("carries the digest of every source it names, though no page cites one yet", async () => {
     invoke.mockImplementation(async (_command: string, { relativePaths }: { relativePaths: string[] }) => relativePaths.map((relativePath) => ({ relativePath, sha256: DIGESTS[relativePath] })));
-    expect(await sender(() => true).result.current(batch, false)).toBe(7);
+    expect(await press(sender(() => true))).toBe(7);
     for (const [path, sha256] of Object.entries(DIGESTS)) expect(start.mock.calls[0]![0].text).toContain(`${path}: ${sha256}`);
   });
 
   it("is sent without digests when the files could not be read, and not at all once the folder changed or the screen left", async () => {
     invoke.mockRejectedValue(new Error("gone"));
-    expect(await sender(() => true).result.current(batch, false)).toBe(7);
+    expect(await press(sender(() => true))).toBe(7);
     expect(start.mock.calls[0]![0].text).not.toContain("sha256 은 여기 있어");
-    expect(await sender(() => false).result.current(batch, false)).toBe(false);
+    expect(await press(sender(() => false))).toBe(false);
     const left = sender(() => true);
-    const sent = left.result.current(batch, false);
+    const sent = press(left);
     left.unmount();
     expect(await sent).toBe(false);
     expect(start).toHaveBeenCalledOnce();

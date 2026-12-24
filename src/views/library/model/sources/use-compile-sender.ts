@@ -11,6 +11,7 @@ import { isDockColumn } from "../../lib/agent/dock-column";
 import { compileLine } from "../../lib/agent/request-lines";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { compileWriterId } from "../turns/writer-id";
+import type { Digests } from "./use-continue-press";
 
 /**
  * Builds the compile brief for a batch and starts it. Returns the number of the agent's request, or null
@@ -37,10 +38,13 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, is
     isMounted.current = true;
     return () => { isMounted.current = false; };
   }, []);
-  return useCallback(async (batch: readonly LibrarySourceRow[], onHome: boolean): Promise<number | null | false> => {
+  const { route } = agent;
+  const prepare = useCallback(async (batch: readonly LibrarySourceRow[]): Promise<Digests | false> => {
+    const digests = route === "local" ? null : await measured(nativeVaultRootPath, batch);
+    return isMounted.current && isCurrent() ? digests : false;
+  }, [isCurrent, nativeVaultRootPath, route]);
+  const send = useCallback((batch: readonly LibrarySourceRow[], onHome: boolean, digests: Digests): number | null | false => {
     try {
-      const hashes = agent.route === "local" ? null : await measured(nativeVaultRootPath, batch);
-      if (!isMounted.current || !isCurrent()) return false;
       return (onHome && !isDockColumn() ? agent.startAside : agent.start)({
         kind: 'compile',
         shown: compileLine(batch, t),
@@ -48,7 +52,7 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, is
         text: buildCompileBrief({
           sources: batch,
           existingPages: model.wikiPages,
-          hashes: hashes ?? undefined,
+          hashes: digests ?? undefined,
           locale,
           execution: agent.route === 'local' ? 'local' : 'acp',
           writerId: compileWriterId(agent.route, agent.localModel, agent.runtime),
@@ -61,11 +65,12 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, is
       toast.show(t("wiki.compileFailed"), "error");
       return false;
     }
-  }, [agent, isCurrent, locale, model.wikiPages, nativeVaultRootPath, t, toast]);
+  }, [agent, locale, model.wikiPages, nativeVaultRootPath, t, toast]);
+  return { prepare, send };
 }
 
 /** The digest of each file it could read; without one the agent is asked for it, so a failure stops nothing. */
-async function measured(root: string | null, batch: readonly LibrarySourceRow[]): Promise<ReadonlyMap<string, string> | null> {
+async function measured(root: string | null, batch: readonly LibrarySourceRow[]): Promise<Digests> {
   try {
     return root === null ? null : await nativeVaultFileHashes(root, batch.map((row) => row.path));
   } catch (error) {

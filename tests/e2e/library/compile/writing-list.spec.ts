@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { digest } from "../answers/library-question-desk-harness";
 import { beginTool, shopSources, startWriting } from "./writing-list-fixture";
 
 const rows = (page: Page) => page.getByTestId("library-writing-row");
@@ -83,5 +84,43 @@ test.describe("the wiki while it is written", () => {
     await expect(page.getByTestId("work-run-card"), "the list is the run's own card").toHaveCount(0);
     await page.getByTestId("library-writing-stop").click();
     await expect(page.getByTestId("library-writing-title")).toHaveText("문서를 쓰기 전에 멈췄어요");
+  });
+
+  test("says it waits for the person and leads to the request, then never takes a row back", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 950 });
+    const shop = shopSources("ko");
+    const harness = await startWriting(page, shop.files, "ko");
+    const [first, second] = [shop.sources[0]!, shop.sources[1]!];
+    // Atlas's own reader, as Claude's adapter reports it: no "read" kind, and the name as the disk spells it.
+    const readSource = (path: string, status: "in_progress" | "completed") => harness.tool(page, {
+      toolCallId: `atlas-${path}`, title: "mcp__atlas-vault__read_source", kind: "other", status, rawInput: { path: path.normalize("NFD") },
+    });
+    for (const path of [first, second]) await readSource(path, "in_progress");
+    for (const path of [first, second]) await readSource(path, "completed");
+    await expect.poll(() => states(page)).toEqual(["read", "read", "waiting", "waiting", "waiting", "waiting"]);
+
+    const command = { toolCallId: "digests", title: "shasum -a 256 sources/*", kind: "execute", rawInput: { command: "shasum -a 256 sources/*" } };
+    await page.getByRole("button", { name: "대화 닫기" }).click();
+    await harness.ask(page, { ...command, status: "pending" });
+    await expect(page.getByTestId("library-writing-title")).toHaveText("허락을 기다리고 있어요");
+    await expect(page.getByTestId("library-writing").locator("[data-tool-running]")).toHaveCount(0);
+    await page.getByTestId("library-writing-request").click();
+    await expect(page.getByTestId("acp-permission-reject")).toBeFocused();
+    await page.getByTestId("acp-permission-allow").click();
+    await harness.tool(page, { ...command, status: "completed" });
+    await expect(page.getByTestId("library-writing-title")).toHaveText("자료 6개를 읽고 있어요");
+
+    const shared = shop.pages.get(first)!;
+    const text = shared.text.replace(`  - ${first}\n`, `  - ${first}\n  - ${second}\n`)
+      .replace("source_hash:\n", `source_hash:\n  ${second}: ${digest(shop.files[second]!)}\n`)
+      .replace("## Decisions", `- 같은 내용이에요. [[src:${second}#l3]]\n\n## Decisions`);
+    await (await beginTool(page, harness, "Write", shared.path, text))();
+    // Its own page may still come, so only the finished run says where it was written.
+    await expect.poll(() => states(page)).toEqual(["page", "read", "waiting", "waiting", "waiting", "waiting"]);
+    await harness.answer(page, "두 자료를 한 문서에 썼어요.");
+    await expect.poll(() => states(page)).toEqual(["page", "covered", "unwritten", "unwritten", "unwritten", "unwritten"]);
+    await expect(rows(page).nth(1)).toContainText(`「${shared.title}」에 함께 썼어요`);
+    await rows(page).nth(1).getByRole("button").click();
+    await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "wiki");
   });
 });

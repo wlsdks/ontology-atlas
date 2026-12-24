@@ -32,9 +32,9 @@ describe.each([['en', en], ['ko', ko]] as const)('an agent that did not start (%
     expect(mocks.log.mock.calls).toEqual([['error', thrown]]);
   };
 
-  it('Compile says one sentence, keeps the batch unmarked and logs the text', async () => {
+  it('Compile says one sentence, keeps the batch unmarked and logs the text', () => {
     const { result } = renderHook(() => useCompileSender(shared(useTranslations('library')) as unknown as Parameters<typeof useCompileSender>[0]), { wrapper });
-    expect(await result.current([], false)).toBe(false);
+    expect(result.current.send([], false, null)).toBe(false);
     saidOnce();
   });
 
