@@ -58,8 +58,8 @@ describe("formatStepNumbers", () => {
    * Abbreviating without the total erases "I keep coming back here" — the very fact this
    * notation carries, which makes it loss rather than abbreviation.
    */
-  it("four or more are shortened and keep the total count alongside", () => {
-    expect(formatStepNumbers([1, 3, 5, 9])).toBe("1·…·9 (총 4회)");
+  it("four or more are shortened and keep the total count alongside, with no word of any one language", () => {
+    expect(formatStepNumbers([1, 3, 5, 9])).toBe("1·…·9 (×4)");
   });
 
   it("an empty list gives an empty string", () => {

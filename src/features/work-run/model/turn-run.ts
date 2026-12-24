@@ -63,6 +63,8 @@ export interface TurnRun {
   agent: string;
   door: TurnRunDoor;
   request: string;
+  /** The one file a shape fix may rewrite under the name it has, which its screen must still know when the person comes back. */
+  rewrites?: string;
   startedAt: number;
   endedAt: number | null;
   phase: TurnRunPhase;

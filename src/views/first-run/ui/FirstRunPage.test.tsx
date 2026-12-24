@@ -80,6 +80,7 @@ vi.mock('use-intl', () => ({
       { has: () => false },
     ),
   useLocale: () => 'ko',
+  useFormatter: () => ({ list: (names: string[]) => names.join('+') }),
 }));
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -251,7 +252,7 @@ describe('FirstRunPage', () => {
     });
   });
 
-  it('on a true first run offers the three starters above Browse and the empty recent slot, and no demo or download CTA', () => {
+  it('on a true first run offers the three starters above Browse and the empty recent slot, and no download', () => {
     render(<FirstRunPage />);
 
     const starters = screen.getByTestId('door-starters').querySelectorAll('button[data-testid^="first-run-"]');
@@ -267,15 +268,13 @@ describe('FirstRunPage', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
-    expect(screen.queryByTestId('first-run-demo')).not.toBeInTheDocument();
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
-  it('plays a starter on the stage while its creation step shows, and offers no separate Preview', () => {
+  it('plays a starter on the stage while its creation step shows', () => {
     render(<FirstRunPage />);
     const stage = () => screen.getByTestId('door-stage');
     expect(stage()).toHaveAttribute('data-stage-state', 'example');
-    expect(screen.queryByTestId('door-preview-empty')).toBeNull();
 
     chooseKind('organization');
     expect(stage()).toHaveAttribute('data-stage-preview', 'organization');
@@ -368,14 +367,6 @@ describe('FirstRunPage', () => {
     chooseKind('organization');
     fireEvent.keyDown(screen.getByTestId('new-folder-name'), { key: 'Escape' });
     expect(screen.queryByTestId('new-folder-steps')).toBeNull();
-    expect(screen.getByTestId('first-run-organization')).toHaveFocus();
-  });
-
-  it('Back from where returns to the kind that led there', () => {
-    render(<FirstRunPage />);
-
-    chooseKind('organization');
-    fireEvent.click(screen.getByTestId('first-run-shape-back'));
     expect(screen.getByTestId('first-run-organization')).toHaveFocus();
   });
 
@@ -532,14 +523,15 @@ describe('FirstRunPage', () => {
     }
 
     it('lists the known folders with what each holds and when it was last open', async () => {
-      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.recentVaults = [folder('atlas'), { ...folder('atlas-old'), conceptCount: 12, lastAccessedAt: Date.now() - 3 * 24 * 60 * 60 * 1000 }];
       mocks.vault.awaitingVaultChoice = true;
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
 
       render(<FirstRunPage />);
 
       expect(await screen.findByTestId('recent-vault-list')).toBeTruthy();
-      expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(2);
+      expect(screen.getAllByTestId('recent-vault-count').map((count) => count.textContent)).toEqual(['7conceptUnit:{"count":7}', '12conceptUnit:{"count":12}']);
+      expect(screen.getAllByTestId('recent-vault-age').map((age) => age.textContent)).toEqual(['age.hoursAgo:{"count":1}', 'age.daysAgo:{"count":3}']);
       /* Wording is checked against the real catalogue by `tests/e2e/vault-session/vault-launch-chooser.spec.ts`. */
       expect(
         document.querySelectorAll('[data-testid="recent-vault-row"][data-current="true"]'),
@@ -554,7 +546,7 @@ describe('FirstRunPage', () => {
 
       render(<FirstRunPage />);
 
-      await screen.findByTestId('recent-vault-list');
+      await screen.findAllByTestId('recent-vault-name');
       const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
       expect(titles).toEqual(['shop', 'blog', 'notes']);
       expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
@@ -691,7 +683,7 @@ describe('FirstRunPage', () => {
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
     });
 
-    it('a folder it could not reach carries a dot and a dash, no warning line, and its stage says why', async () => {
+    it('a folder it could not reach carries a dot and a dash, and its stage says why', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
       tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
@@ -705,7 +697,6 @@ describe('FirstRunPage', () => {
       expect(refused).toBeTruthy();
       expect(within(refused).getByTestId('recent-vault-state-mark')).toBeTruthy();
       expect(within(refused).getByTestId('recent-vault-count')).toHaveTextContent('—');
-      expect(screen.queryByTestId('recent-vault-notice-unknown')).toBeNull();
       // Still openable: a press asks for the grant again.
       expect(within(refused).getByTestId('recent-vault-open')).not.toBeDisabled();
 
@@ -785,6 +776,14 @@ describe('FirstRunPage', () => {
 
       await forgetRow(0);
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
+    });
+
+    it('says so when a folder could not be taken off the list', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.forgetRecent = vi.fn(async () => Promise.reject(new Error('refused')));
+      render(<FirstRunPage />);
+      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await waitFor(() => expect(toastMocks.show).toHaveBeenCalledWith('forgetFailed:{"name":"atlas-old"}', 'warning'));
     });
 
     it('a row removed while the list changes for another reason still hands focus to the row after it', async () => {

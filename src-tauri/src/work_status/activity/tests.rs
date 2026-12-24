@@ -1,16 +1,26 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
+
+#[cfg(unix)]
+use atlas_contract::Late;
+use atlas_contract::{Budget, Halt};
 
 use super::{
     COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject,
-    exclusively, join_git_path, last_changed_first, parse_log, parse_status, read_activity,
-    uncommitted,
+    exclusively, join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
 /// read take turns.
 static READS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn read_activity(root: &Path, id: &str, base: Option<&str>) -> Option<super::WorktreeActivity> {
+    super::read_activity(root, id, base, &Budget::of(Duration::from_mins(1))).expect("in time")
+}
 
 const SEP: char = '\u{1f}';
 
@@ -351,74 +361,202 @@ fn a_read_that_panics_frees_the_next_read() {
     assert_eq!(exclusively(|| 2), Some(2), "the place is free again");
 }
 
+/// `main` with one commit beside its worktree `feat`, one commit beyond it with one file edited.
 #[cfg(unix)]
-#[test]
-fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_still_answers() {
-    use std::time::{Duration, Instant};
-    let _turn = READS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir_temp = tempfile::tempdir().expect("a temporary folder");
-    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
-    let main = dir.join("main");
-    fs::create_dir_all(&main).unwrap();
-    git(&main, &["init", "-q", "-b", "main"]);
-    git(&main, &["config", "user.email", "test@example.invalid"]);
-    git(&main, &["config", "user.name", "atlas test"]);
-    git(&main, &["config", "commit.gpgsign", "false"]);
-    commit(&main, "base.md", "base");
-    git(
-        &main,
-        &[
-            "worktree",
-            "add",
-            "-q",
-            "-b",
-            "feat/x",
-            &git_arg(&dir.join("feat")),
-        ],
-    );
-    commit(&dir.join("feat"), "one.md", "feat: one");
-    let stand_ins = dir.join("stand-ins");
-    fs::create_dir_all(&stand_ins).unwrap();
-    crate::git::stand_in::git_that_never_finishes(&stand_ins, "log");
+struct Pair {
+    _dir: tempfile::TempDir,
+    main: PathBuf,
+    stand_ins: PathBuf,
+}
 
-    let deadline = Duration::from_secs(1);
-    let (answers, answered) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _installed = crate::git::stand_in::install(&stand_ins, deadline);
-        for id in ["feat", "feat"] {
-            let started = Instant::now();
-            let read = read_activity(&main, id, Some("main"));
-            if answers.send((read, started.elapsed())).is_err() {
-                return;
-            }
+#[cfg(unix)]
+const TWO_SECONDS: Duration = Duration::from_secs(2);
+
+#[cfg(unix)]
+impl Pair {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let base = crate::verbatim::canonicalize(dir.path()).unwrap();
+        let [main, feat, stand_ins] = ["main", "feat", "stand-ins"].map(|name| base.join(name));
+        fs::create_dir_all(&main).unwrap();
+        fs::create_dir_all(&stand_ins).unwrap();
+        git(&main, &["init", "-q", "-b", "main"]);
+        git(&main, &["config", "user.email", "test@example.invalid"]);
+        git(&main, &["config", "user.name", "atlas test"]);
+        git(&main, &["config", "commit.gpgsign", "false"]);
+        commit(&main, "base.md", "base");
+        let folder = git_arg(&feat);
+        git(&main, &["worktree", "add", "-q", "-b", "feat/x", &folder]);
+        commit(&feat, "one.md", "feat: one");
+        fs::write(feat.join("one.md"), "edited").unwrap();
+        Self {
+            _dir: dir,
+            main,
+            stand_ins,
         }
-    });
-    for round in 1..=2 {
-        let (read, took) = answered
-            .recv_timeout(deadline + Duration::from_secs(5))
-            .unwrap_or_else(|_| panic!("read {round} never answered"));
-        let read = read.unwrap_or_else(|| panic!("read {round} was turned away"));
-        assert_eq!(read.commits, None, "a read that timed out is unknown");
-        assert!(took < deadline + Duration::from_secs(5), "{took:?}");
+    }
+
+    fn read_within(&self, limit: Duration) -> Result<super::WorktreeActivity, Late> {
+        super::read_activity(&self.main, "feat", Some("main"), &Budget::of(limit))
+            .map(|read| read.expect("no other read runs"))
+    }
+
+    fn read_hung_on(
+        &self,
+        argument: &str,
+        limit: Duration,
+    ) -> Result<super::WorktreeActivity, Late> {
+        crate::git::stand_in::git_that_never_finishes(&self.stand_ins, argument);
+        let _installed = crate::git::stand_in::install(&self.stand_ins, limit);
+        self.read_within(limit)
+    }
+
+    fn lights_files(&self) -> bool {
+        uncommitted::current(&self.main)
+            .by_worktree
+            .contains_key("feat")
     }
 }
 
+#[cfg(unix)]
 #[test]
-fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
+fn a_base_git_cannot_read_hides_no_uncommitted_file() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    commit(&pair.main, "later.md", "base moves on");
+    let base = git(&pair.main, &["rev-parse", "HEAD"]);
+    let pipe = crate::git::test_support::PlantedPipe::over(&pair.main, &base);
+    let read = pair
+        .read_within(Duration::from_secs(3))
+        .expect("the files are answered in time");
+    assert_eq!(read.uncommitted, Some(1));
+    assert_eq!((read.commits, read.behind), (None, None));
+    assert_eq!(read.unpushed, Some(2), "it needs no base");
+    assert!(pair.lights_files());
+
+    pipe.lift();
+    let read = pair.read_within(Duration::from_secs(30)).expect("in time");
+    assert_eq!(read.commits.map(|commits| commits.len()), Some(1));
+    assert_eq!((read.behind, read.unpushed), (Some(1), Some(2)));
+    assert_eq!(read.committed_files, ["one.md"]);
+    assert!(read.whole);
+}
+
+/// A branch with no history in common with the base has no `base...HEAD`, however often Git is asked.
+#[cfg(unix)]
+#[test]
+fn what_git_refuses_for_good_leaves_nothing_to_ask_for() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    let feat = pair.main.with_file_name("feat");
+    git(&feat, &["checkout", "-q", "--orphan", "pages"]);
+    git(&feat, &["commit", "-qam", "pages alone"]);
+    let read = pair.read_within(Duration::from_secs(30)).expect("in time");
+    assert_eq!((read.committed_count, read.unpushed), (None, Some(1)));
+    assert!(read.whole);
+}
+
+/// What Git answered of the commits is kept while they stand still, so each read asks only what
+/// is left.
+#[cfg(unix)]
+#[test]
+fn a_question_git_was_late_for_is_the_only_one_asked_again() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    let without_diff = pair
+        .read_hung_on("diff", TWO_SECONDS)
+        .expect("the rest is answered");
+    assert_eq!(without_diff.committed_count, None);
+    assert_eq!(without_diff.behind, Some(0));
+    assert!(!without_diff.whole);
+    let without_log = pair
+        .read_hung_on("log", TWO_SECONDS)
+        .expect("the rest is answered");
+    assert_eq!(without_log.committed_count, Some(1));
+    assert_eq!(without_log.commits, without_diff.commits);
+    assert!(without_log.commits.is_some(), "the log was asked for again");
+}
+
+/// A push question counts the commits, so they are read though the files are late. The files read
+/// before stay lit, since Git was not heard on them.
+#[cfg(unix)]
+#[test]
+fn late_files_hide_no_new_commit_and_stay_lit() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    assert!(pair.read_within(Duration::from_secs(30)).is_ok());
+    assert!(pair.lights_files());
+    commit(&pair.main.with_file_name("feat"), "two.md", "feat: two");
+    let read = pair
+        .read_hung_on("status", Duration::from_secs(8))
+        .expect("the commits are answered");
+    assert_eq!((read.uncommitted, read.unpushed), (None, Some(3)));
+    assert!(!read.whole);
+    assert!(pair.lights_files());
+}
+
+/// The config is read before Git runs, within limits of its own: a stall there says nothing of the
+/// files or the commits, and nothing of it is kept.
+#[cfg(unix)]
+#[test]
+fn a_config_that_stalls_is_a_late_read_that_heals() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    assert!(pair.read_within(Duration::from_secs(30)).is_ok());
+    commit(&pair.main.with_file_name("feat"), "two.md", "feat: two");
+    crate::directory_handles::make_fifo(&pair.main.join(".git/stalls"));
+    git(&pair.main, &["config", "include.path", "stalls"]);
+    assert_eq!(pair.read_within(Duration::from_secs(8)), Err(Late));
+    assert!(pair.lights_files());
+
+    fs::remove_file(pair.main.join(".git/stalls")).unwrap();
+    let read = pair.read_within(Duration::from_secs(30)).expect("in time");
+    assert_eq!((read.unpushed, read.whole), (Some(3), true));
+}
+
+/// Git hangs in all of an activity read's questions, and the caller waits one deadline.
+#[cfg(unix)]
+#[test]
+fn a_git_that_hangs_in_every_read_costs_one_deadline_and_not_five() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pair = Pair::new();
+    let started = Instant::now();
+    let read = pair.read_hung_on("--literal-pathspecs", TWO_SECONDS);
+    let took = started.elapsed();
+    assert_eq!(read, Err(Late));
+    assert!(
+        took < Duration::from_secs(4),
+        "[I10] one deadline covers the whole read, not {took:?}"
+    );
+}
+
+#[test]
+fn a_git_read_ended_by_its_budget_is_late_and_not_refused() {
     use super::super::git_read::git_read;
     use crate::git::LocalReadFailure;
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
-    // Where a repository is takes no Git once it was asked, and then no time either.
+    let read = |args: &[&str], limit| git_read(&dir, args, &Budget::of(limit));
+    // Not where the repository is: that is known without Git once it was asked.
     let only_git_knows = ["rev-parse", "--is-inside-work-tree"];
-    assert!(git_read(&dir, &only_git_knows).is_ok());
-    let _installed = crate::git::stand_in::install(&dir, std::time::Duration::ZERO);
+    assert!(read(&only_git_knows, Duration::from_mins(1)).is_ok());
+    assert_eq!(read(&only_git_knows, Duration::ZERO), Err(Halt::Late));
     assert_eq!(
-        git_read(&dir, &only_git_knows),
-        Err(LocalReadFailure::TimedOut)
+        read(&["rev-parse", "--verify", "absent"], Duration::from_mins(1)),
+        Err(Halt::Refused(LocalReadFailure::Refused))
     );
 }
 
@@ -426,7 +564,6 @@ fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
 #[cfg(unix)]
 #[test]
 fn a_pipe_planted_where_a_worktree_record_is_read_is_refused_and_the_next_read_still_answers() {
-    use std::time::Duration;
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

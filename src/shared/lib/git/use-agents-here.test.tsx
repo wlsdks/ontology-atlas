@@ -41,6 +41,18 @@ describe('useAgentsHere', () => {
     expect(native.invoke).toHaveBeenLastCalledWith('git_agents_here', { vaultPath: '/repo', readSerial: null });
   });
 
+  it('asks nothing until Rust has heard that the read is on, and says so again until it has', async () => {
+    native.setAgentSessionsRead.mockRejectedValueOnce(new Error('lost on its way'));
+    const { result } = renderHook(() => useAgentsHere('/repo'));
+    await settle(0);
+    expect(native.invoke).not.toHaveBeenCalled();
+    await settle(AGENTS_ASK_MS);
+    expect(native.setAgentSessionsRead.mock.calls).toEqual([[true], [true]]);
+    expect(result.current).toEqual(working.sessions);
+    await settle(AGENTS_ASK_MS * 3);
+    expect(native.setAgentSessionsRead).toHaveBeenCalledTimes(2);
+  });
+
   it('never shows one folder the answer of another, even one that arrives late', async () => {
     let answerLate = (_: unknown) => {};
     native.invoke.mockImplementation((_, args: { vaultPath: string }) =>

@@ -39,7 +39,7 @@ pub(crate) struct AgentsHere {
 }
 
 /// The sessions in the worktree whose top is `top`, a session started in a folder below it too.
-/// `None` while another read runs or the person has the read switched off. The ask never says
+/// `None` while another read runs and unless the person has the read switched on. The ask never says
 /// `steps`, and by itself it keeps no session's name.
 pub(crate) fn agents_here(
     top: &Path,

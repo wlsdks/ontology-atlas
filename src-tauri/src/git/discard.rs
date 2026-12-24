@@ -18,7 +18,7 @@ use serde::Serialize;
 use super::held_text::OnlyAct;
 use super::repo::find_repo_root;
 use super::runner::validate_vault_dir;
-use crate::app_shell::trash::{of_this_computer, show};
+use crate::app_shell::trash::{show, system_trash};
 use crate::coded_error::coded;
 
 mod act;
@@ -110,7 +110,7 @@ pub fn git_discard_ask(
             stamp,
         };
         take_up_when_idle(&root);
-        let trash = of_this_computer();
+        let trash = system_trash();
         let case = Case::read(&root, &asked, trash.is_here())?;
         Ok(Some(match case {
             Case::Changed => GitDiscardQuestion::Changed,
@@ -145,7 +145,7 @@ pub fn git_discard(
             old_path,
             stamp,
         };
-        let trash = of_this_computer();
+        let trash = system_trash();
         let only_act = OnlyAct::wait(&root);
         take_up_unfinished(&root, &only_act);
         let answer = match Case::read(&root, &asked, trash.is_here())? {

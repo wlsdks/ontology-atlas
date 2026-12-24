@@ -59,7 +59,7 @@ impl Trash for SystemTrash {
 }
 
 /// The Trash of this computer; in a test the one it installed, and never the person's.
-pub(crate) fn of_this_computer() -> Box<dyn Trash> {
+pub(crate) fn system_trash() -> Box<dyn Trash> {
     #[cfg(not(test))]
     return Box::new(SystemTrash);
     #[cfg(test)]
@@ -156,7 +156,7 @@ mod tests {
         let folder = crate::test_folder::TestFolder::new("trash-test");
         let file = folder.join("a.txt");
         std::fs::write(&file, "one\n").unwrap();
-        assert!(of_this_computer().take(&file).is_err());
+        assert!(system_trash().take(&file).is_err());
         assert!(file.exists());
     }
 }

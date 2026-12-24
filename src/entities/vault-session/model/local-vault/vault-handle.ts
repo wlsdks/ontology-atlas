@@ -2,6 +2,7 @@ import { verifyHandlePermission, type LocalFsHandleRecord } from '@/entities/loc
 import { readPickedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
+import { refusedByNewerGrants } from '@/shared/lib/vault-folder/newer-grants';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { noteCodeFolder, noteOpenedProject, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
@@ -9,7 +10,7 @@ import { noteCodeFolder, noteOpenedProject, projectAroundMap } from '@/shared/li
  * Does the stored absolute path still resolve to a directory? `missing` means the folder moved or
  * was deleted; a record without a path has nothing to check and resolves.
  */
-type VaultRecordResolution = 'ok' | 'missing' | 'grant-needed';
+type VaultRecordResolution = 'ok' | 'missing' | 'grant-needed' | 'newer-grants';
 
 export async function tauriVaultRecordResolves(
   record: LocalFsHandleRecord,
@@ -22,6 +23,7 @@ export async function tauriVaultRecordResolves(
     // A real folder the user has not re-granted since the access-scope update refuses
     // with this code: the folder is present, so it is access to re-confirm, not a loss.
     // Any other failure (a canonicalize error, say) is treated as gone.
+    if (refusedByNewerGrants(error)) return 'newer-grants';
     const text = error instanceof Error ? error.message : String(error);
     return text.includes('not-granted') ? 'grant-needed' : 'missing';
   }

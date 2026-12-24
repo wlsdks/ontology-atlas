@@ -4,6 +4,7 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useSessionListReadEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
 import { setAgentSessionsRead } from '@/shared/lib/work-status/tauri-work-status';
 
 /** How often visible Git asks, as Monitor does; Rust reads the list at most once in 10 s for every screen together. */
@@ -22,7 +23,7 @@ interface AgentsHere {
   sessions?: AgentHere[];
 }
 
-/** `null` while a read runs or is switched off, so the caller keeps what it had. */
+/** `null` while a read runs, is not switched on or cannot tell which programs run, so the caller keeps what it had. */
 async function gitAgentsHere(vaultPath: string, readSerial: number | null): Promise<AgentsHere | null> {
   return (await nativeInvoke()?.<AgentsHere | null>('git_agents_here', { vaultPath, readSerial })) ?? null;
 }
@@ -46,6 +47,8 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
   useEffect(() => {
     if (!isOn) return undefined;
     let isOver = false;
+    /** Rust answers no ask before it hears "on", so one that was lost is sent again. */
+    const list = createSwitchedRead(() => setAgentSessionsRead(true), AGENTS_ASK_MS);
     let heldSerial: number | null = null;
     /** Absent while an ask runs. */
     let next: CancelDelay | undefined;
@@ -53,8 +56,11 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
       next = undefined;
       if (document.visibilityState === 'visible') {
         try {
-          const answer = await gitAgentsHere(vaultPath, heldSerial);
+          const reply = await list.ask(async () =>
+            isOver ? 'unwanted' : { kind: 'ok', value: await gitAgentsHere(vaultPath, heldSerial) },
+          );
           if (isOver) return;
+          const answer = reply.kind === 'ok' ? reply.value : null;
           if (answer?.sessions) {
             heldSerial = answer.readSerial;
             setSeen({ vaultPath, sessions: answer.sessions });
@@ -74,10 +80,7 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
       void ask();
     };
     document.addEventListener('visibilitychange', askWhenShown);
-    // Rust refuses every ask while it holds "off", so it hears "on" first.
-    void setAgentSessionsRead(true).finally(() => {
-      if (!isOver) void ask();
-    });
+    void ask();
     return () => {
       isOver = true;
       next?.();

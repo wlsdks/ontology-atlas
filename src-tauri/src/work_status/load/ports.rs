@@ -15,10 +15,11 @@ use super::folders::{FILE_NAME_MAX, FolderNames, Folders};
 use super::holder::{Holder, agent_of};
 use super::once_per_life::OncePerLife;
 use super::programs::shown_name;
-use crate::work_status::agent_processes::{ProcessFacts, self_and_ancestors};
 use crate::work_status::agent_sessions::plain_text::PlainText;
+use machine_facts::{ProcessFacts, self_and_ancestors};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum PortHolder {
     Session {
@@ -36,6 +37,7 @@ pub(crate) enum PortHolder {
 /// Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
 /// keep their id from sample to sample; anything else about the process stays in Rust.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ServerStopOffer {
     pub(crate) id: u64,
@@ -50,26 +52,27 @@ const STARTED_TOGETHER_SECONDS: u64 = 60;
 /// One server: a process that listens, or several that run a script of one name in one folder for
 /// one holder and started together. An agent program's own ports have no row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PortRow {
     /// Ascending, each once; never empty.
     pub(crate) ports: Vec<u16>,
     pub(crate) holder: PortHolder,
     pub(crate) tool: ToolGroup,
-    /// The program's name; `None` for one its kind tells, Node.js or Python, unless an app brought it.
+    /// The program's name; none for one its kind tells, Node.js or Python, unless an app brought it.
     pub(crate) name: Option<PlainText>,
-    /// The file name of the script it runs; `None` when it has none to show.
+    /// The file name of the script it runs; none when it has none to show.
     pub(crate) script: Option<PlainText>,
-    /// How many processes the row stands for.
+    /// How many processes the row stands for; more than one is never a session's and has no Stop.
     pub(crate) processes: u32,
     /// The name of its working folder, after the name of one above it when that tells more; empty
     /// when there is none to show.
     pub(crate) folder: Vec<PlainText>,
     /// When the oldest of its processes started, in seconds since the epoch.
     pub(crate) started_at: Option<i64>,
-    /// Its processes' own memory; `None` when not read of each.
+    /// Its processes' own memory; none when not read of each.
     pub(crate) memory_bytes: Option<u64>,
-    /// `None`: no Stop for this one.
+    /// None: no Stop for this one.
     pub(crate) stop: Option<ServerStopOffer>,
 }
 

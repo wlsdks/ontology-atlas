@@ -120,7 +120,7 @@ describe('useDialogFocusTrap', () => {
     expect(first).toHaveFocus();
   });
 
-  it('wraps Tab from the last control of the top dialog to its first', () => {
+  it('wraps Tab from the last control of the top dialog to its first, and Shift+Tab back', () => {
     render(
       <>
         <Surface name="sheet" />
@@ -131,6 +131,8 @@ describe('useDialogFocusTrap', () => {
 
     expect(pressTab()).toBe(true);
     expect(screen.getByText('dialog first')).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(screen.getByText('dialog last')).toHaveFocus();
   });
 
   it('hands Tab back to the surface underneath once the top dialog closes', () => {

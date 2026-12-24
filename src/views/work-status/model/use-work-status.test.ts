@@ -1,13 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { lateAfter } from '@/tests/helpers/late-read';
 import { WATCH_INTERVAL_MS, useWorkStatus } from './use-work-status';
 
 const bridge = vi.hoisted(() => ({
   readWorkStatus: vi.fn(),
   readWorkStatusFingerprint: vi.fn(),
 }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => bridge);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(bridge));
 
 let visibility: DocumentVisibilityState = 'visible';
 
@@ -24,6 +25,17 @@ async function flush() {
 }
 
 describe('useWorkStatus', () => {
+  it('asks again after a read that failed at the pace of a refused one, not at every look', async () => {
+    bridge.readWorkStatus.mockRejectedValue(new Error('atlas-defect'));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    expect(result.current.failure).toBe('failed');
+    await act(() => vi.advanceTimersByTimeAsync(4900));
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(4100));
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     visibility = 'visible';
@@ -82,6 +94,124 @@ describe('useWorkStatus', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(WATCH_INTERVAL_MS);
     });
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
+  const DEADLINE_MS = 30_000;
+  const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('keeps the board on screen through late reads, says so, and asks again a minute after each ended', async () => {
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockImplementation(async () => `moved-${Date.now()}`);
+    bridge.readWorkStatus.mockImplementation(lateAfter(DEADLINE_MS));
+    await settle(10 * 60_000);
+    expect(result.current).toEqual({ ...shown, failure: 'late' });
+    expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(8);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('says a first read was late, no other failure, and shows the board once one ends in time', async () => {
+    bridge.readWorkStatus.mockImplementationOnce(lateAfter(DEADLINE_MS));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await settle(DEADLINE_MS);
+    expect(result.current).toMatchObject({ snapshot: null, failure: 'late' });
+    await settle(65_000);
+    expect(result.current).toMatchObject({ snapshot: { root: '/repo' }, failure: null });
+  });
+
+  it('reads a folder that answers again at once, not at the end of the pause', async () => {
+    bridge.readWorkStatusFingerprint.mockImplementation(lateAfter(5000));
+    bridge.readWorkStatus.mockImplementationOnce(lateAfter(DEADLINE_MS));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await settle(DEADLINE_MS + 5000);
+    expect(result.current.failure).toBe('late');
+    bridge.readWorkStatusFingerprint.mockResolvedValue('back');
+    await settle(10_000);
+    expect(result.current).toMatchObject({ snapshot: { root: '/repo' }, failure: null });
+  });
+
+  it('shows that it reads when asked again after a late read, and keeps a board and the words of an ungranted folder', async () => {
+    bridge.readWorkStatus.mockImplementation(lateAfter(DEADLINE_MS));
+    const { result, rerender } = renderHook(({ attempt }) => useWorkStatus('/repo', attempt), { initialProps: { attempt: 0 } });
+    await settle(DEADLINE_MS);
+    expect(result.current.failure).toBe('late');
+    rerender({ attempt: 1 });
+    expect(result.current).toMatchObject({ snapshot: null, failure: null });
+    for (const [attempt, status] of ['ready', 'ungranted'].entries()) {
+      bridge.readWorkStatus.mockResolvedValue({ status, root: '/repo', whole: true, worktrees: [] });
+      rerender({ attempt: 2 * attempt + 2 });
+      await settle(1000);
+      rerender({ attempt: 2 * attempt + 3 });
+      expect(result.current.snapshot).toMatchObject({ status });
+      await settle(1000);
+    }
+  });
+
+  it('asks for the rest of a board with a late part within a minute, and no more once it is whole', async () => {
+    bridge.readWorkStatus.mockResolvedValueOnce({ status: 'ready', root: '/repo', whole: false, worktrees: [] });
+    renderHook(() => useWorkStatus('/repo'));
+    await settle(65_000);
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+    await settle(5 * 60_000);
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the board every minute while its digest cannot be taken, which hides every change', async () => {
+    bridge.readWorkStatusFingerprint.mockImplementation(lateAfter(5000));
+    renderHook(() => useWorkStatus('/repo'));
+    await settle(10 * 60_000);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(11);
+  });
+
+  const refused = { status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'unknown', why: 'refused' }, worktrees: [] };
+
+  it('keeps the board with its agents while the system refuses its processes, says its age, and reads at once when it tells them', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }, { id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue(refused);
+    await settle(30_000);
+    expect(result.current).toEqual({ ...shown, failure: 'late' });
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+    bridge.readWorkStatusFingerprint.mockResolvedValue('same');
+    bridge.readWorkStatus.mockResolvedValue(shown.snapshot);
+    await settle(4000);
+    expect(result.current).toMatchObject({ snapshot: shown.snapshot, failure: null });
+  });
+
+  it('keeps the board with its agents and says that nothing reads them any more once their reader stopped', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'unknown', why: 'stopped' } });
+    await settle(30_000);
+    expect(result.current).toEqual({ ...shown, failure: 'stopped' });
+  });
+
+  it('does not keep a board on which nobody worked, which would go on saying so', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue(refused);
+    await settle(30_000);
+    expect(result.current).toMatchObject({ snapshot: refused, failure: null });
+  });
+
+  it('shows a first read whose processes were refused, and asks again within ten seconds though its digest stands', async () => {
+    bridge.readWorkStatus.mockResolvedValueOnce(refused);
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    expect(result.current).toMatchObject({ snapshot: refused, failure: null });
+    await settle(10_000);
+    expect(result.current.snapshot?.agentProcessesRead).toEqual({ kind: 'known' });
     expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
   });
 });

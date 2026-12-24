@@ -24,7 +24,7 @@ import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
-import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { readStrictUtf8Text, withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import {
   editMovedText,
   editorSlug,
@@ -599,6 +599,24 @@ export function useDocWriteActions({
     },
     [selectedDoc, moveDoc, toast, t, failureSentence],
   );
+  /** Saves the document as it is: the writer gives an id to one that has none, which no Undo takes away again. */
+  const handleGiveUid = useCallback(async () => {
+    if (!selectedDoc) return;
+    try {
+      const file = await localVault.fileHandles.get(selectedDoc.slug)?.getFile();
+      if (!file) throw new Error(`no file handle for "${selectedDoc.slug}"`);
+      const text = await readStrictUtf8Text(file, `${selectedDoc.slug}.md`);
+      await localVault.saveDoc(selectedDoc.slug, text, { expectedText: withoutByteOrderMark(text) });
+      toast.show(t('frontmatterBlock.uidGiven'), 'success', undefined, {
+        description: resolveLocaleDisplayName(selectedDoc.frontmatter, locale, selectedDoc.title),
+      });
+    } catch (error) {
+      toast.show(
+        error instanceof VaultConflictError ? t('dialog.vaultConflict') : failureSentence(error, t('frontmatterBlock.uidNotGiven')).sentence,
+        'error',
+      );
+    }
+  }, [selectedDoc, localVault, locale, toast, t, failureSentence]);
   return {
     deleteTarget,
     setDeleteTarget,
@@ -624,5 +642,6 @@ export function useDocWriteActions({
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,
+    handleGiveUid,
   };
 }

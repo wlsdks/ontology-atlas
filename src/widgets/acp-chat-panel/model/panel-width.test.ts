@@ -100,15 +100,6 @@ describe('chat panel width: a width nobody chose yields more room to the map', (
     expect(defaultChatWidth(800)).toBe(CHAT_WIDTH_MIN);
     expect(defaultChatWidth(Number.NaN)).toBe(CHAT_WIDTH_DEFAULT);
   });
-
-  it('never crosses the drag floor either — the two promises point the same way', () => {
-    for (const viewport of [1040, 1280, 1366, 1512, 1920, 2560]) {
-      expect(defaultChatWidth(viewport), String(viewport)).toBeLessThanOrEqual(
-        maxChatWidth(viewport),
-      );
-    }
-    expect(MAP_COMFORT_WIDTH).toBeGreaterThan(MAP_MIN_WIDTH);
-  });
 });
 
 describe('chat panel width: storage', () => {

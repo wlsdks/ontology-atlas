@@ -63,6 +63,9 @@
       "namesMore": "，另有 {count} 篇"
     },
     "moveToKindFolder": "移入 {folder}",
+    "giveUid": "添加唯一编号",
+    "uidGiven": "已添加唯一编号",
+    "uidNotGiven": "无法保存编号，没有任何更改。",
     "validatorWarningsAriaLabel": "文件夹检查警告",
     "validatorIssues": {
       "unclosedFrontmatter": "文件顶部的 frontmatter 没有闭合，所以这篇文档进不了地图。",
@@ -111,6 +114,7 @@
     "rootRejectedBanner": "这个文件夹不能用作地图。请选择存放你文档的文件夹，而不是系统文件夹或整个主目录。",
     "pathMissingBanner": "找不到这个文件夹，可能已被移动或删除。请打开选择器重新选择。",
     "grantNeededBanner": "更新之后，请重新选择一次你的本体文件夹以确认访问权限。你的文档都还在。",
+    "newerGrantsBanner": "您选择的文件夹列表由较新的 Atlas 保存，此 Atlas 无法读取，因此保留原样。如果文件夹仍在原处，重新选择即可在退出前打开它。在较新的 Atlas 中选择的文件夹可在那里打开。",
     "permissionDeniedBanner": "Mac 不允许此应用读取该文件夹。请在系统设置中允许，或打开选择器选一个别处的文件夹。",
     "unknownErrorBanner": "无法读取该文件夹，也没有返回原因。请打开选择器重新选择。",
     "openPicker": "选择文件夹",

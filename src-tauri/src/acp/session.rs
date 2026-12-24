@@ -21,10 +21,10 @@ pub(crate) use runtime_removal::BusyChat;
 pub(crate) use stream::AcpStreamEvent;
 
 use crate::acp;
-#[cfg(test)]
-use crate::child_process::process_key::ProcessKey;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
 use crate::{connectors, git};
+#[cfg(test)]
+use machine_calls::process_key::ProcessKey;
 use permission_verdict::{
     command_reads_inside_project, permission_verdict_for_session, verdict_wire_name,
 };

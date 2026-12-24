@@ -97,12 +97,38 @@ know. There are four kinds and no fifth.
 | Kind | Another format number means | Unknown fields | Which files |
 |---|---|---|---|
 | **record**: the person's or the folder's truth, consent among it | a larger number: read nothing, write nothing, delete nothing, keep the file and say "written by a newer Atlas". A smaller number: read by its own reader, and rewritten in the new format only by an act the person can see | kept on rewrite | grants, allowances, switches, settings, the act log, the ledger, crash journals, undo records, the vault's sidecar records, frontmatter |
-| **derived**: rebuilt from records or sources | the file lives under a folder named by its format number, so two builds keep two copies and neither discards the other's; a folder no build has opened for 30 days is removed (Q53), unless it holds a name this build does not know, which keeps the whole folder | not kept | the derived index, caches, models, a window's place |
+| **derived**: rebuilt from records or sources | a later format lives under a folder named by its number, so two builds keep two copies and neither discards the other's. Format 1 stays at the path it always had (`vault-scan.json`, `public-pr-copies/copies.json`, `models/bge-m3`), and format 2 goes to `vault-scan/2/`, `public-pr-copies/2/`, `models/bge-m3-2`; the index and the last places had a folder per format already. Another format's own folder that no build has opened for 30 days, counted from its last open, is removed (Q53), unless it holds a name this build does not know, which keeps the whole folder | not kept | the derived index, caches, models, a window's place |
 | **log**: lines appended | a line of a larger number is kept and **counted**: the reader shows "N lines from a newer Atlas" beside what it can read, never a shorter log in silence; an unknown "will do" line of the act log is unsettled, never skipped | kept, lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl`, `map-analysis.jsonl`, `rounds-ledger.jsonl`, the act log's lines |
 | **scratch** | not read by another build | not kept | per operation |
 
-A record that does not parse is set aside beside itself, never deleted on sight; its copy goes
-after 30 days, except a grants copy, which is consent evidence and is kept.
+A record that does not parse is set aside beside itself by the save that replaces it, never deleted
+on sight; its copy goes after 30 days, except a grants copy, which is consent evidence and is kept.
+Only a file that states a larger number is a newer Atlas's; anything else that does not parse is
+damage. So a later format of a file that names no format today, the two grant lists and
+`vault-root`, must be an object whose `format` is its number.
+
+**A read that failed is an error, never an absent file.** Another program may hold the file, or a
+disk may be away. Only "not found" is absent. A record of app data is therefore read with
+`read_stored` and saved with `replace_stored` (`confined-files/src/stored_record.rs`): the read
+gives something to save with only for a file that is absent, damaged or this build's own, and the
+save refuses when the file is no longer the one that was read. The undo store's records and index,
+which are appended to and swept, follow the same rule with readers of their own.
+
+`agent-undo/…/content/index.txt` is lines, not JSON, and format 1 names no format. A later format's
+**first line** must be `format <number>`: an index is a newer Atlas's only by that line. Any other
+line that does not parse is one a crash cut short; it is passed over and the sweep goes on.
+
+**A delete the person asks for deletes what it names, whichever build wrote it.** Atlas never drops,
+overwrites or sweeps a newer file on its own. Delete in Settings takes every repository's Improve
+history, Clear takes every saved pull request copy, and Remove from list takes the folder's index,
+undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
+be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
+looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
+cannot take it out. The undo store of a folder removed during a turn goes when that turn ends,
+however it ends; a crash during the turn leaves it.
+
+A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
+what a turn cut short changed from both, and would else compare that turn with its own older scan.
 
 A new file names its format in a field called `format`, a whole number from 1. The six spellings
 that exist (`v`, `version`, `schema` as a number and as a string, `contractVersion`, SQLite
@@ -130,9 +156,9 @@ are written; these break the kind they belong to and change in the slice named:
 | `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
-| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S28, the writer with the readers, since the page parses the rewritten line today |
+| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | `activity.jsonl` S28c; `llm-audit.jsonl` its reader in S28d, then its writer in S28e, since the page parses the rewritten line today |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
-| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | S28 |
+| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log; the heartbeat `agent-activity.json` is scratch | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | the ledger, the check result and the heartbeat S28f; `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
 
 A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
 calls; its inventory test fails on day one for each file this table and S04's walk find.

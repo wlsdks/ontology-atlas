@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 76] = [
+pub const PASSES_ON: [&str; 77] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -12,6 +12,7 @@ pub const PASSES_ON: [&str; 76] = [
     "confined_files::durable_write::create_temporary",
     "confined_files::durable_write::write_file_durably",
     "confined_files::durable_write::write_file_durably_with",
+    "confined_files::format_folders::mark_opened",
     "confined_files::held_folder::HeldFolder::create_file_checked",
     "confined_files::held_folder::HeldFolder::create_file_with",
     "confined_files::held_folder::HeldFolder::create_first_free_with",
@@ -29,6 +30,7 @@ pub const PASSES_ON: [&str; 76] = [
     "confined_files::plain_file::platform::create_new",
     "confined_files::plain_file::platform::open_append",
     "confined_files::set_aside::set_aside",
+    "confined_files::stored_record::replace_stored",
     "confined_files::vault_sidecar::VaultSidecar::append_line",
     "confined_files::vault_sidecar::VaultSidecar::create_text_exclusive",
     "confined_files::vault_sidecar::VaultSidecar::replace_text",
@@ -56,7 +58,7 @@ pub const PASSES_ON: [&str; 76] = [
     "ontology_atlas::git::identity::own_config::create_with",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
-    "ontology_atlas::harness_improve::runtime::store::write_json",
+    "ontology_atlas::harness_improve::runtime::store::save",
     "ontology_atlas::llm::embed::builtin::convert::convert",
     "ontology_atlas::llm::embed::builtin::disk::open_for_sync",
     "ontology_atlas::llm::embed::builtin::disk::write_synced",
@@ -65,9 +67,8 @@ pub const PASSES_ON: [&str; 76] = [
     "ontology_atlas::llm_audit::log_file::windows::open_audit_file",
     "ontology_atlas::meaning_transition_archive::confined::publish_confined",
     "ontology_atlas::meaning_transition_archive::confined::publish_in_open_parent",
-    "ontology_atlas::vault::grants::read_persisted",
-    "ontology_atlas::vault::grants::set_aside_damaged",
-    "ontology_atlas::vault::grants::write_record",
+    "ontology_atlas::vault::grants::record::change_record",
+    "ontology_atlas::vault::grants::save",
     "ontology_atlas::vault::write::take_name",
     "ontology_atlas::vault::write::write_noting_conflict",
     "ontology_atlas::vault::write::write_vault_bytes_after_validation",
@@ -242,7 +243,12 @@ pub const NO_APP_FILE: [(&str, &str); 40] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
+    (
+        "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
+        "copies.json",
+        "removes another format's once unopened for 30 days",
+    ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",
         "in-use",

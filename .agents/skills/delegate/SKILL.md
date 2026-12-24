@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Before handing work to parallel agents: open the integration branch, generate each brief with `pnpm brief:new` (port, owned files, scratch, slice-only checks, no push) and add the task, decisions and acceptance. Not for work a few tool calls finish.
+description: Before handing work to parallel agents: decide which slices land alone and which join an integration branch, generate each brief with `pnpm brief:new` (port, owned files, scratch, slice-only checks, no push) and add the task, decisions and acceptance. Not for work a few tool calls finish.
 ---
 
 # delegate

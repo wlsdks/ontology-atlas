@@ -6,9 +6,11 @@ import ja from '../../../../messages/ja/acpChat.json';
 import ko from '../../../../messages/ko/acpChat.json';
 import zh from '../../../../messages/zh/acpChat.json';
 
-import { beginsWithOpening, groupRunConversations, isRunRequestText, requestOpening, requestWithoutCount, type HistoryRow } from './mapping-run-history';
+import { withRequestLine } from '@/features/acp-session';
 
-const OPENINGS = [en, ko, ja, zh].map((catalogue) => requestOpening(catalogue.suggest.mapArea.prompt));
+import { beginsWithOpening, groupRunConversations, isRunRequestText, requestOpening, requestWithoutCount, runRequestOpenings, type HistoryRow } from './mapping-run-history';
+
+const OPENINGS = [en, ko, ja, zh].flatMap((catalogue) => runRequestOpenings(catalogue.suggest.mapArea));
 const isRunRequest = (title: string) => isRunRequestText(title, OPENINGS);
 
 const conversation = (sessionId: string, title: string | null, updatedAt = `2026-11-23T10:${sessionId.padStart(2, '0')}:00Z`) =>
@@ -38,6 +40,14 @@ describe('the opening of the map-rest request', () => {
     expect(isRunRequest('这份代码中找到的 120 项功能里有 48 项（40%）在地图上。')).toBe(true);
   });
 
+  it.each([['en', en], ['ko', ko], ['ja', ja], ['zh', zh]] as const)('%s recognises a title made of the request as it is sent', (locale, catalogue) => {
+    const t = createTranslator({ locale, messages: { acpChat: catalogue }, namespace: 'acpChat' });
+    const sent = withRequestLine(t('suggest.mapArea.prompt', { mapped: 48, total: 120, percent: 40 }), t('suggest.mapArea.line', { part: 12 }));
+    expect(isRunRequest(sent)).toBe(true);
+    expect(isRunRequest(sent.replace(/\s+/g, ' ').slice(0, 80))).toBe(true);
+    expect(isRunRequest(withRequestLine('Read `sources/a.md`.', 'Read the new sources'))).toBe(false);
+  });
+
   it('recognises a title the agent cut short, once enough of its words agree', () => {
     expect(isRunRequest('48 of the 120 abilities fou')).toBe(true);
     expect(isRunRequest('48 of the 1')).toBe(false);
@@ -45,6 +55,7 @@ describe('the opening of the map-rest request', () => {
 
   it('does not take a conversation of the person\'s own for a request', () => {
     expect(isRunRequest('What does billing do?')).toBe(false);
+    for (const title of ['Ontology Atlas', 'Ontology Atlas:', 'Ontology Atlas: `']) expect(isRunRequest(title), title).toBe(false);
     expect(isRunRequest('48 of the tests failed; why?')).toBe(false);
     expect(isRunRequest('the 120 abilities found in this code are on the map')).toBe(false);
   });

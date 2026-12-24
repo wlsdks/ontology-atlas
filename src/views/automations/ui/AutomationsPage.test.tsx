@@ -451,16 +451,6 @@ describe('Automations manager', () => {
     expect(screen.getByTestId('automation-widens')).toHaveTextContent(en.automations.editWidens);
   });
 
-  it('opens a document round as its chain to edit', () => {
-    search = 'kind=documents';
-    const check: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
-      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    renderPage(runner({ rounds: [check] }));
-    chooseFromRowMenu('docs', 'automations-edit');
-    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', 'checkSources');
-    expect(screen.getByTestId('automation-block-then')).toHaveAttribute('data-block', 'leaveForReview');
-  });
-
   it('names the step a running pass is on', () => {
     const round: RoundRecord = { id: 'live', kind: 'ontology', name: 'Live review', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T06:00:00Z' };
@@ -521,6 +511,16 @@ describe('Automations manager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show 2 more runs' }));
     expect(within(history).getAllByRole('listitem')).toHaveLength(12);
     expect(screen.queryByTestId('automations-history-more')).toBeNull();
+  });
+
+  it('keeps the runs of the last schedule on screen after it is removed', () => {
+    const entry: RoundPassEntry = { v: 1, id: 'run-0', roundId: 'gone', roundName: 'Removed since',
+      kind: 'ontology', startedAt: '2026-09-20T08:00:00Z', endedAt: '2026-09-20T08:01:00Z',
+      outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1,
+      summary: 'Finding 0', trigger: 'clock' };
+    renderPage(runner({ rounds: [], ledger: ran(entry) }));
+    expect(document.querySelector('[data-placement]')).toHaveAttribute('data-placement', 'stage');
+    expect(within(screen.getByTestId('automations-history')).getByRole('listitem')).toHaveTextContent('Removed since');
   });
 
   it('says why a document pass redrafted nothing, in the sentence the Library ledger uses', () => {
@@ -587,9 +587,9 @@ describe('Automations manager', () => {
     });
 
   describe('the lane an address without one opens', () => {
-    const folder = (shape: { map: boolean; wiki: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
+    const folder = (shape: { map: boolean; wiki: boolean; sources?: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
 
-    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false }, 'ontology']] as const)(
+    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false, sources: true }, 'documents'], [{ map: false, wiki: false }, 'ontology']] as const)(
       'a folder that holds %o opens on %s', (shape, lane) => {
         mocks.vault = folder(shape);
         renderPage();

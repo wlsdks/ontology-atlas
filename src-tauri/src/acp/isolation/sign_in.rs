@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 #[cfg(unix)]
 use crate::acp::session::agent_process;
 #[cfg(unix)]
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 /// A browser sign-in a person completes by hand; past this the attempt is abandoned.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(10);
@@ -186,7 +186,7 @@ impl SignIn {
                     if !status.success() {
                         break;
                     }
-                    return std::fs::write(mark_path(&attempt.config_dir), b"")
+                    return mark_signed_in_here(&attempt.config_dir)
                         .map_err(|err| format!("repair-failed:mark:{err}"));
                 }
                 Ok(None) if started.elapsed() >= limit => {
@@ -236,6 +236,15 @@ pub(crate) fn is_under_way(config_dir: &Path) -> bool {
 
 pub(crate) fn signed_in_here(config_dir: &Path) -> bool {
     mark_path(config_dir).is_file()
+}
+
+/// Makes the mark, or leaves one already there with the bytes a newer Atlas may have put in it.
+fn mark_signed_in_here(config_dir: &Path) -> std::io::Result<()> {
+    std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(mark_path(config_dir))
+        .map(drop)
 }
 
 pub(super) fn forget_signed_in_here(config_dir: &Path) -> std::io::Result<()> {

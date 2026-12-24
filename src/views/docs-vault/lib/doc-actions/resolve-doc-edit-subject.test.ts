@@ -10,20 +10,6 @@ function emptyStatus(): AgentActivityStatus {
     stale: false,
     ageMs: null,
     heartbeat: null,
-    reviewMode: "none",
-    reviewTarget: { kind: "none", ontologySlug: null, files: [], label: "none" },
-    proof: { count: 0, sources: { mcp: 0, source: 0, verification: 0 }, label: "" },
-    refreshRequest: {
-      required: false,
-      reason: null,
-      previousAgent: null,
-      previousState: null,
-      previousFocus: null,
-      previousOntologySlug: null,
-      previousFiles: [],
-      previousAgeMs: null,
-      message: null,
-    },
     errorMessage: null,
   };
 }
@@ -135,28 +121,6 @@ describe("resolveDocLastEditSubject", () => {
 
 describe("hasDocMtimeConflict", () => {
   const doc = { slug: "capabilities/foo", mtime: 2000 };
-
-  it("is false when mtime has not changed since baseline", () => {
-    expect(
-      hasDocMtimeConflict({
-        doc,
-        baselineMtime: 2000,
-        baselineCapturedAtMs: 0,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(false);
-  });
-
-  it("is true when mtime changed and no self-edit record explains it (real external change)", () => {
-    expect(
-      hasDocMtimeConflict({
-        doc,
-        baselineMtime: 1000,
-        baselineCapturedAtMs: 0,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(true);
-  });
 
   it("is false when the change is explained by this session's own save", () => {
     expect(

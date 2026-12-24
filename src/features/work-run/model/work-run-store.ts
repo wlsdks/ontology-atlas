@@ -529,7 +529,7 @@ export const workRuns = {
     meaningDoor?.(kind);
   },
   /** `stop` ends the turn in its conversation; null while the caller gives it with `setTurnStop`. */
-  beginTurn({ stop, ...input }: { folder: string; folderName: string; owner: string; runtimeId: string; agent: string; door: TurnRunDoor; request: string; startedAt: number; waitsForAgent?: boolean; stop: (() => void) | null }): number {
+  beginTurn({ stop, ...input }: { folder: string; folderName: string; owner: string; runtimeId: string; agent: string; door: TurnRunDoor; request: string; rewrites?: string; startedAt: number; waitsForAgent?: boolean; stop: (() => void) | null }): number {
     nextId += 1;
     if (stop) turnStops.set(nextId, stop);
     const runs = withoutPast(snapshot.runs);

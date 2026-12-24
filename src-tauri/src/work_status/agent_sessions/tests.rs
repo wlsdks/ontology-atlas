@@ -5,7 +5,9 @@ use super::claude_sessions;
 use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
-use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+use crate::work_status::agent_processes::AgentProcess;
+use crate::work_status::switch::Switch;
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 
@@ -300,6 +302,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
         TimedOut,
         Failed,
         UnknownForm,
+        Refused,
         Unsupported,
     ]
     .iter()
@@ -315,6 +318,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
             r#""timedOut""#,
             r#""failed""#,
             r#""unknownForm""#,
+            r#""refused""#,
             r#""unsupported""#
         ]
     );
@@ -341,6 +345,26 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
     super::set_reading(false);
     assert_eq!(held(), Some(0));
     super::set_reading(true);
+}
+
+/// Where the list is never run, a refused process listing changes nothing about that.
+#[test]
+fn processes_the_system_refused_are_said_apart_from_a_list_that_is_never_run() {
+    let folder = std::env::temp_dir();
+    super::set_reading(true);
+    let ask = || super::sessions_read(&folder, None, &folder, Some(7), false);
+    let answer = serde_json::to_value(ask().expect("an answer")).expect("it serializes");
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            answer,
+            serde_json::json!({ "status": "refused", "readSerial": 7 })
+        );
+        super::set_reading(false);
+        assert!(ask().is_none(), "a read switched off says nothing");
+        super::set_reading(true);
+    } else {
+        assert_eq!(answer["status"], "unsupported");
+    }
 }
 
 /// Work status and For you each switch the read on as they mount; neither switch nor time runs
@@ -489,7 +513,7 @@ mod with_posix_paths {
         let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
         let sessions = [(41, Some(1_700_000_000))];
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.take(ReadStatus::Read, waiting());
         let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
@@ -817,7 +841,7 @@ mod the_call {
     fn assert_ended(pid: libc::pid_t) {
         let hang = Instant::now() + Duration::from_secs(10);
         // Signal 0 sends nothing; it only asks whether the pid names a process.
-        while crate::child_process::signal::process_is_signallable(pid.cast_unsigned()) {
+        while machine_calls::signal::process_is_signallable(pid.cast_unsigned()) {
             assert!(Instant::now() < hang, "process {pid} is still running");
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -1214,7 +1238,7 @@ fn the_five_second_pace_holds_for_steps_asks_only() {
 fn one_read_in_ten_seconds_serves_monitor_needs_you_and_git() {
     let start = Instant::now();
     let sessions = [(41, Some(1))];
-    let mut reader = super::Reader::default();
+    let mut reader = super::Reader::switched_on();
     let mut reads: Vec<(u64, bool)> = vec![];
     let mut ask = |second: u64, shows_names: bool| {
         let now = start + Duration::from_secs(second);
@@ -1258,26 +1282,31 @@ fn a_git_ask_reads_names_only_beside_a_screen_that_shows_them() {
         assert_eq!(asked, Some(true));
         kept
     };
-    let mut reader = super::Reader::default();
+    let mut reader = super::Reader::switched_on();
     assert_eq!(names_read(&mut reader, false), Some(false));
     reader.names_asked = Some(Instant::now());
     assert_eq!(names_read(&mut reader, false), Some(true));
-    reader.names_off = true;
-    assert_eq!(names_read(&mut reader, true), Some(false));
+    for unread in [Switch::Unread, Switch::Off] {
+        reader.names_switch = unread;
+        assert_eq!(names_read(&mut reader, true), Some(false), "{unread:?}");
+    }
 }
 
 #[test]
 fn a_read_switched_off_answers_git_nothing_and_reads_nothing() {
-    let mut reader = super::Reader {
-        off: true,
-        ..super::Reader::default()
-    };
-    let asked = reader.list_for_ask(Instant::now(), &[(41, Some(1))], false, |_| {
-        panic!("a read that is switched off ran")
-    });
-    assert_eq!(asked, None);
+    for unread in [Switch::Unread, Switch::Off] {
+        let mut reader = super::Reader {
+            list_switch: unread,
+            ..super::Reader::switched_on()
+        };
+        let asked = reader.list_for_ask(Instant::now(), &[(41, Some(1))], false, |_| {
+            panic!("a read whose switch is {unread:?} ran")
+        });
+        assert_eq!(asked, None);
+    }
 
     let nowhere = std::path::Path::new("/nowhere");
+    assert_eq!(super::agents_here(nowhere, &[], nowhere, None), None);
     super::set_reading(false);
     assert_eq!(super::agents_here(nowhere, &[], nowhere, None), None);
     super::set_reading(true);
@@ -1323,7 +1352,7 @@ mod for_git {
                 base,
                 repo,
                 inner,
-                reader: Reader::default(),
+                reader: Reader::switched_on(),
                 sessions: vec![],
             };
             planted.git(&["init", "-q", "-b", "main"]);

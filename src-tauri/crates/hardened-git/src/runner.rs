@@ -281,6 +281,8 @@ pub fn hardened_command<S: AsRef<str>>(
 /// Runs [`hardened_command`] with bounded output on both streams, an optional timeout, and no
 /// terminal input, unless the repository's own files say what it would print ([`known`]).
 pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
+    // Before all that a run has to ask first: the caller waits for that too.
+    let deadline = Instant::now().checked_add(invocation.timeout);
     if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }
@@ -293,16 +295,18 @@ pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunErr
         Known::Answer(answer) => return Ok(answer),
         Known::Ask(asking) => asking,
     };
-    let output = start_git(&invocation, environment)?;
+    let output = start_git(&invocation, environment, deadline)?;
     if let Some(asking) = asking {
         asking.keep(args, &output);
     }
     Ok(output)
 }
 
+/// The run itself, ended at `deadline`; no clock ends one that has none.
 fn start_git(
     invocation: &GitInvocation<'_>,
     environment: Vec<(OsString, OsString)>,
+    deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
     let stopped = || invocation.stop.is_some_and(|stop| stop());
     let mut command = hardened_command(
@@ -351,7 +355,6 @@ fn start_git(
         .take()
         .map(|pipe| StreamReader::start(pipe, limit));
 
-    let deadline = Instant::now().checked_add(invocation.timeout);
     let mut ending = Ending::new();
     let mut has_printed_all = stdout_reader.is_none();
     let status = loop {

@@ -1,6 +1,6 @@
 [mcp_servers.ontology-atlas]
 command = "node"
-args = ["/Users/jinan/side-project/ontology-atlas/mcp/src/index.js"]
+args = ["../../mcp/src/index.js"]
 
 [mcp_servers.ontology-atlas.env]
 OATLAS_VAULT = "."

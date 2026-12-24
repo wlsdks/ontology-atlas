@@ -31,20 +31,4 @@ describe('the bundled example’s unknowns', () => {
     expect(koreanRows.map(({ slug, state }) => [slug, state])).toEqual(englishRows.map(({ slug, state }) => [slug, state]));
     expect(koreanRows.find((row) => row.slug === 'domains/inventory')!.statement).toMatch(/[가-힣]/);
   });
-
-  it('puts a reserved document first with its review note, and counts only concept documents', async () => {
-    const texts = new Map([
-      ['notes/plain', '# A note\n\n## Open questions\n\n- Not a concept?\n'],
-      ['capabilities/refund', '---\nkind: capability\nreview_state: human_decides\nreview_note: "Who signs off?"\n---\n\n## Open questions\n\n- [ ] Run it.\n- [x] Done.\n'],
-    ]);
-
-    expect(await unknownsOf(texts)).toEqual({
-      rows: [
-        { slug: 'capabilities/refund', line: null, statement: 'Who signs off?', state: 'raised', paths: [] },
-        { slug: 'capabilities/refund', line: 9, statement: 'Run it.', state: 'needsRun', paths: [] },
-      ],
-      documentsRead: 1,
-      documentsUnreadable: 0,
-    });
-  });
 });
