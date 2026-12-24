@@ -1,52 +1,45 @@
 #!/usr/bin/env node
 /**
- * Which Rust crates a change can affect, so `windows-beta-check.yml` tests and lints only those.
+ * Which Rust checks a run of `windows-beta-check.yml` does.
  *
  *   node scripts/ci/rust-impact.mjs --base=origin/main         # what this checkout's change selects
  *   node scripts/ci/rust-impact.mjs --base=<rev> --head=<rev>  # what a past change selected
  *   node scripts/ci/rust-impact.mjs --event=push --before=<sha> --tree=<sha> --exclude-run=<id>
  *
+ * A pull request or a push to main tests the portable crates its change selects, on Linux, and starts
+ * none of `WHOLE_RUN_JOBS`. A scheduled or manual run is a whole run: it starts every one of them and
+ * tests every crate.
+ *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
  * `src-tauri/` file is the app's), and every crate that depends on a selected one, through any path
  * dependency `cargo metadata` lists or a Rust file that names another member's folder
- * (`crates/<name>/`), is selected too. The selection is then split by `rust-test-crates.mjs` into
- * the portable, platform and installed sets.
+ * (`crates/<name>/`), is selected too. `rust-test-crates.mjs` says which of them are portable.
  *
  * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it
  * (`pathsReadBy`). One that only a crate's tests name selects that crate without its dependents, whose
- * programs cannot differ. A path a test builds at run time from pieces is not seen; the manual run
- * each release requires tests every crate. The workflow's `paths:` filter has to let each such file
- * start it, which `rust-impact.test.mjs` holds.
+ * programs cannot differ. A path a test builds at run time from pieces is not seen; the whole run
+ * tests every crate. The workflow's `paths:` filter has to let each file that selects a portable
+ * crate start it, which `rust-impact.test.mjs` holds.
  *
- * Every crate runs for a manual run, a push with no earlier commit, a planner that cannot
+ * Every crate is selected by a push with no earlier commit, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
  * lockfile (beyond version fields), `.gitattributes`, this workflow, its nextest install action or the
  * crate-selection scripts.
  *
  * A file whose changed lines are all version fields (`[package] version`, an own crate's lockfile
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
- * pinned package versions and cutoff) selects nothing: a release bump runs no Rust job.
+ * pinned package versions and cutoff) selects nothing.
  *
- * The macOS jobs run for a pull request or push only when it changes one of `MACOS_INPUTS` or a file
- * only macOS compiles; an hourly
- * run on main tests and lints every crate there and runs nothing on the other systems.
+ * On a push or a whole run, an earlier run of the same tree that passed every job this plan
+ * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
  *
- * On a push or a manual run, an earlier run of the same tree that passed every job this plan
- * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs. An hourly run
- * reuses only an hourly run: a pull request's macOS jobs may have tested a share of the crates.
- * A job whose tests several machines share (`PARTS_OF_JOB`) is the verdict of its parts; the parts are
- * named here so an idle one is exempt from reuse as its verdict is.
- *
- * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set. Inside Actions
- * it also names the jobs left with nothing to check in a notice (`IDLE_JOBS_TITLE`), the one place
- * a reader of the finished run can learn the plan.
+ * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { macosOnlyRust } from './rust-macos-files.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -55,27 +48,19 @@ const WORKFLOW = 'windows-beta-check.yml';
 export const APP_PACKAGE = 'ontology-atlas';
 export const MCP_PACKAGE = 'mcp-server';
 
-/** The job each plan output starts, by its `name:` in the workflow; an idle job is exempt from reuse. */
-export const JOB_OF_OUTPUT = Object.freeze({
-  portable: 'Test portable Rust crates on Linux',
-  goldens: 'Compare the MCP program with the goldens on Windows',
-  windows: 'Test Rust on Windows',
-  windowsLint: 'Lint Rust on Windows',
-  lint: 'Lint Rust on macOS',
-  macos: 'Test Rust on macOS',
-  full: 'Every Rust crate',
-});
-/** The outputs whose jobs run on macOS: hourly on main, and before merge only for `MACOS_INPUTS`. */
-export const MACOS_OUTPUTS = Object.freeze(['lint', 'macos']);
-/** How many machines share a job's tests, by its `name:`; that job is then the verdict of its parts. */
-export const PARTS_OF_JOB = Object.freeze({ [JOB_OF_OUTPUT.windows]: 3 });
-/** The name of one part as the workflow writes it; GitHub reports it unfilled when the matrix job is skipped. */
-export const partName = (job, part = '${{ matrix.part }}') => `${job}, part ${part} of ${PARTS_OF_JOB[job]}`;
-/** The workflow job that runs this script, by its `name:`. */
-export const PLAN_JOB = 'Plan Rust checks';
-/** The title of the plan job's notice listing the jobs it leaves idle, joined by `IDLE_JOBS_SEPARATOR`. */
-export const IDLE_JOBS_TITLE = 'Rust jobs with nothing to check';
-const IDLE_JOBS_SEPARATOR = '; ';
+/** The job that tests the portable crates, by its `name:`: the one Rust test a pull request starts. */
+export const PORTABLE_JOB = 'Test portable Rust crates on Linux';
+/** The jobs only a whole run starts, by their `name:`. */
+export const WHOLE_RUN_JOBS = Object.freeze([
+  'Compare the MCP program with the goldens on Windows',
+  'Lint Rust on Windows',
+  'Test Rust on Windows',
+  'Lint Rust on macOS',
+  'Test Rust on macOS',
+  'Check and lint the app on Linux',
+]);
+/** Every job the plan can leave out. */
+export const JOB_OF_OUTPUT = Object.freeze([PORTABLE_JOB, ...WHOLE_RUN_JOBS]);
 
 const EVERY_CRATE = [
   /^rust-toolchain\.toml$/,
@@ -85,38 +70,7 @@ const EVERY_CRATE = [
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
   /^\.github\/actions\/install-cargo-nextest\//,
-  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)(?:\.test)?\.mjs$/,
-];
-
-/**
- * What makes a pull request or push wait for macOS beside the Rust only macOS compiles
- * (`rust-macos-files.mjs`): a file only the macOS app reads, the toolchain, and what decides how the
- * macOS jobs run. macOS branches in shared files are left to the hourly run: 27 of 46 Rust merges
- * touched one, so testing for them would keep most of the wait.
- */
-const MACOS_INPUTS = [
-  /^src-tauri\/(?:.+\/)?[^/]+\.(?:plist|entitlements)$/,
-  /^rust-toolchain\.toml$/,
-  /^\.github\/workflows\/windows-beta-check\.yml$/,
-  /^\.github\/actions\/install-cargo-nextest\//,
-  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)\.mjs$/,
-];
-
-/** What the Windows goldens comparison builds and reads besides the MCP program's crates. */
-const GOLDENS_INPUTS = [
-  /^tests\/differential\//,
-  /^scripts\/mcp\/(?:differential|server-build)\//,
-  /^scripts\/packaging\/(?:build-mcp-binary|rust-mcp-program)\.mjs$/,
-  /^scripts\/lib\/packaging\/mcp-binary\.mjs$/,
-  /^mcp\//,
-];
-
-/** What the Windows job's script steps test besides the crates: packaging, staging, launch, readiness. */
-const WINDOWS_SCRIPT_INPUTS = [
-  /^scripts\/(?:packaging|download|desktop|verify-windows|perf)\//,
-  /^scripts\/lib\/(?:packaging|verify-macos|web)\//,
-  /^scripts\/mcp\/server-build\//,
-  /^mcp\//,
+  /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/,
 ];
 
 /** Files whose change may be version fields alone. */
@@ -370,12 +324,6 @@ export function rustFilesOf(root) {
   };
 }
 
-/** Whether only macOS compiles a file of the checkout at `root`. */
-export function macosOnlyRustOf(root) {
-  const files = rustFiles(path.join(root, 'src-tauri'), new Set(['target', 'gen']));
-  return macosOnlyRust(files.map((file) => ({ file: path.relative(root, file).split(path.sep).join('/'), text: readFileSync(file, 'utf8') })));
-}
-
 const covers = (read, file) => {
   const folders = file.split('/');
   return read.split('/').every((part, at) => part === folders[at] || (part.startsWith('{') && folders[at] !== undefined));
@@ -453,8 +401,7 @@ export function withDependents(selected, graph) {
 
 /**
  * The plan for a list of `{ path, versionOnly, selection? }` changes, `selection` overriding
- * `cratesOfPath`: `{ mode, reason, crates, goldens, windowsScripts }`, `crates` holding every
- * selected package name.
+ * `cratesOfPath`: `{ mode, reason, crates }`, `crates` holding every selected package name.
  */
 export function planChanges(changes, graph) {
   const all = graph.packages.map((pkg) => pkg.name);
@@ -462,15 +409,11 @@ export function planChanges(changes, graph) {
   const alone = new Set();
   const versionOnly = [];
   let every = null;
-  let goldens = false;
-  let windowsScripts = false;
   for (const change of changes) {
     if (change.versionOnly) {
       versionOnly.push(change.path);
       continue;
     }
-    if (GOLDENS_INPUTS.some((pattern) => pattern.test(change.path))) goldens = true;
-    if (WINDOWS_SCRIPT_INPUTS.some((pattern) => pattern.test(change.path))) windowsScripts = true;
     const target = change.selection ?? cratesOfPath(change.path, graph);
     if (target.every) every ??= target.every;
     else {
@@ -478,100 +421,33 @@ export function planChanges(changes, graph) {
       for (const name of target.alone ?? []) alone.add(name);
     }
   }
-  if (every) return { mode: 'all', reason: `every crate: ${every}`, crates: all, goldens: true, windowsScripts: true };
+  if (every) return { mode: 'all', reason: `every crate: ${every}`, crates: all };
   const crates = [...new Set([...withDependents(direct, graph), ...alone])].sort();
   if (crates.length > 0) {
     const named = [...new Set([...direct, ...alone])].sort().join(', ');
-    return { mode: 'affected', reason: `${named} changed; ${crates.length} of ${all.length} crates with their dependents`, crates, goldens, windowsScripts };
+    return { mode: 'affected', reason: `${named} changed; ${crates.length} of ${all.length} crates with their dependents`, crates };
   }
   if (versionOnly.length > 0) {
-    return { mode: 'version-only', reason: `only version fields changed (${versionOnly.join(', ')})`, crates, goldens, windowsScripts };
+    return { mode: 'version-only', reason: `only version fields changed (${versionOnly.join(', ')})`, crates };
   }
-  return { mode: 'none', reason: 'no Rust crate input changed', crates, goldens, windowsScripts };
+  return { mode: 'none', reason: 'no Rust crate input changed', crates };
 }
 
-export function everyCratePlan(graph, reason) {
-  return { mode: 'full', reason, crates: graph.packages.map((pkg) => pkg.name), goldens: true, windowsScripts: true };
+/** Every crate; `mode` is `whole` for a whole run and `all` for a change that reaches each of them. */
+export function everyCratePlan(graph, reason, mode = 'all') {
+  return { mode, reason, crates: graph.packages.map((pkg) => pkg.name) };
 }
 
-/** The workflow outputs for a plan; `sets` is `rustTestCrates`' split. */
-export function planOutputs(plan, sets) {
-  const selected = new Set(plan.crates);
-  const any = (names) => names.some((name) => selected.has(name));
-  const total = sets.portable.length + sets.platform.length + sets.installed.length;
-  const portable = any(sets.portable);
-  const platform = any(sets.platform);
-  const installed = any(sets.installed);
-  return {
-    mode: plan.mode,
-    reason: plan.reason,
-    crates: [...selected].sort().join(' '),
-    portable,
-    platform,
-    installed,
-    windows: platform || installed || plan.windowsScripts,
-    macos: platform,
-    windowsLint: platform,
-    goldens: plan.goldens || selected.has(MCP_PACKAGE),
-    lint: selected.size > 0,
-    app: selected.has(APP_PACKAGE),
-    full: selected.size === total,
-  };
+/** The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable. */
+export function planOutputs(plan, portable) {
+  const { mode, reason } = plan;
+  const whole = mode === 'whole';
+  return { mode, reason, crates: [...plan.crates].sort().join(' '), portable: portable.some((name) => plan.crates.includes(name)), whole };
 }
 
-/**
- * The outputs one event starts. A manual run keeps them all, the hourly run only macOS's, and a pull
- * request or push leaves macOS's to the hourly run unless `paths` (null when unreadable) holds one of
- * `MACOS_INPUTS` or a file `onlyMacos` compiles; `left` names the jobs left that had something to check.
- */
-export function outputsForEvent(outputs, { event, paths, onlyMacos }) {
-  const without = (keys) => ({ ...outputs, ...Object.fromEntries(keys.map((key) => [key, false])) });
-  if (event === 'schedule') {
-    return { outputs: without(Object.keys(JOB_OF_OUTPUT).filter((key) => !MACOS_OUTPUTS.includes(key))), left: [] };
-  }
-  const needsMacos = !paths || paths.some((file) => onlyMacos(file) || MACOS_INPUTS.some((pattern) => pattern.test(file)));
-  if (event === 'workflow_dispatch' || needsMacos) return { outputs, left: [] };
-  return { outputs: without(MACOS_OUTPUTS), left: MACOS_OUTPUTS.filter((key) => outputs[key]).map((key) => JOB_OF_OUTPUT[key]) };
-}
-
-function idleOutputJobs(outputs) {
-  return Object.entries(JOB_OF_OUTPUT)
-    .filter(([output]) => !outputs[output])
-    .map(([, job]) => job);
-}
-
-/**
- * The jobs this plan gives nothing to check, a divided job followed by its parts; on a push each job
- * still starts to refresh main's Rust cache, a divided one as its first part.
- */
-export function jobsLeftIdle(outputs) {
-  return idleOutputJobs(outputs).flatMap((job) => [
-    job,
-    ...Array.from({ length: PARTS_OF_JOB[job] ?? 0 }, (_, index) => partName(job, index + 1)),
-  ]);
-}
-
-/** The job names a reused run need not have passed: the ones this plan leaves idle. */
+/** The job names a reused run need not have passed: the ones this plan leaves out. */
 export function idleJobs(outputs) {
-  const skippedMatrices = idleOutputJobs(outputs).filter((job) => PARTS_OF_JOB[job]).map((job) => partName(job));
-  return [...jobsLeftIdle(outputs), ...skippedMatrices];
-}
-
-/** The workflow command that records `jobsLeftIdle` as a notice on the plan job, or null when none is idle. */
-export function idleJobsNotice(outputs) {
-  const idle = jobsLeftIdle(outputs);
-  return idle.length === 0 ? null : `::notice title=${IDLE_JOBS_TITLE}::${idle.join(IDLE_JOBS_SEPARATOR)}`;
-}
-
-/** The job names in the message of an `idleJobsNotice`. */
-export function jobsOfIdleNotice(message) {
-  return String(message ?? '').split(IDLE_JOBS_SEPARATOR).filter(Boolean);
-}
-
-/** Every job idle: what a reused verdict, or a plan with nothing to run, starts. */
-export function reusedOutputs(outputs, run) {
-  const idle = Object.fromEntries(Object.keys(JOB_OF_OUTPUT).concat(['platform', 'installed', 'app']).map((key) => [key, false]));
-  return { ...outputs, ...idle, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, run: String(run) };
+  return [...(outputs.portable ? [] : [PORTABLE_JOB]), ...(outputs.whole ? [] : WHOLE_RUN_JOBS)];
 }
 
 function git(args) {
@@ -592,7 +468,6 @@ function parseArgs(argv) {
 
 /** The revision to compare with, or a reason every crate runs. */
 function baseFor(options) {
-  if (options.event === 'schedule' || options.event === 'workflow_dispatch') return { every: `a ${options.event} run tests every crate` };
   const base = options.base || (options.event === 'push' ? options.before : options.baseRef && `origin/${options.baseRef}`);
   if (!base || /^0+$/.test(base)) return { every: 'no earlier commit to compare with' };
   try {
@@ -633,12 +508,25 @@ function passingRunOfTree(options, exempt) {
   const result = spawnSync(
     process.execPath,
     [path.join(ROOT, 'scripts/desktop/find-passing-run-of-tree.mjs'), `--repo=${options.repo}`, `--workflow=${WORKFLOW}`,
-      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...exempt.map((job) => `--exempt-job=${job}`),
-      ...(options.event === 'schedule' ? ['--event=schedule'] : [])],
+      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...exempt.map((job) => `--exempt-job=${job}`)],
     { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } },
   );
   process.stderr.write(result.stderr ?? '');
   return /^run=(\d+)$/m.exec(result.stdout ?? '')?.[1] ?? null;
+}
+
+/** What one event checks: a whole run every crate, a pull request or push what its change selects. */
+function planFor(options, graph) {
+  if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
+    return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
+  }
+  const target = baseFor(options);
+  if (target.every) return everyCratePlan(graph, target.every);
+  try {
+    return planChanges(changesSince(target.base, options.head, graph), graph);
+  } catch (error) {
+    return everyCratePlan(graph, `the change cannot be read (${error instanceof Error ? error.message : String(error)})`);
+  }
 }
 
 function main() {
@@ -650,37 +538,17 @@ function main() {
       : execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--manifest-path', path.join(workspace, 'Cargo.toml')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
   );
   const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
-  const sets = rustTestCrates(workspace);
-  const target = baseFor(options);
-  let plan;
-  let paths = null;
-  if (target.every) {
-    plan = everyCratePlan(graph, target.every);
-  } else {
-    try {
-      const changes = changesSince(target.base, options.head, graph);
-      plan = planChanges(changes, graph);
-      paths = changes.filter((change) => !change.versionOnly).map((change) => change.path);
-    } catch (error) {
-      plan = everyCratePlan(graph, `the change cannot be read (${error instanceof Error ? error.message : String(error)})`);
-    }
-  }
-  const started = outputsForEvent(planOutputs(plan, sets), { event: options.event, paths, onlyMacos: macosOnlyRustOf(ROOT) });
-  let outputs = { ...started.outputs, run: '' };
-  const runsSomething = Object.keys(JOB_OF_OUTPUT).some((key) => outputs[key]);
-  if (options.event !== 'pull_request' && options.tree && runsSomething) {
+  let outputs = { ...planOutputs(planFor(options, graph), rustTestCrates(workspace).portable), run: '' };
+  if (options.event !== 'pull_request' && options.tree && outputs.portable) {
     const run = passingRunOfTree(options, idleJobs(outputs));
-    if (run) outputs = reusedOutputs(outputs, run);
+    if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, whole: false, run };
   }
   const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`);
   console.log(lines.join('\n'));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
-  const notice = idleJobsNotice(outputs);
-  if (process.env.GITHUB_ACTIONS === 'true' && notice) console.log(notice);
-  const left = started.left.length > 0 ? `Left to the hourly run on main: ${started.left.join(', ')}.` : '';
-  if (left) console.error(`[rust-impact] ${left}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left && `\n${left}\n`}`);
+    const left = outputs.mode === 'whole' ? '' : '\nWindows, macOS and the app on Linux are checked by the whole run of main, every four hours.\n';
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left}`);
   }
 }
 

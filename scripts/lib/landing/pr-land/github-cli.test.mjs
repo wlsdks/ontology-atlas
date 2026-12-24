@@ -10,7 +10,7 @@ describe('the jobs of a workflow run', () => {
     assert.equal(github.listRunJobs(7), null, 'a list longer than the page reads as unreadable');
     github.listRunJobs(7, { everyAttempt: true });
     assert.deepEqual(asked.map((args) => /filter=(\w+)/.exec(args[1])[1]), ['latest', 'all']);
-    assert.match(asked[1][3], /total_count.*created_at/);
+    assert.match(asked[1][3], /total_count.*completed_at/);
   });
 });
 

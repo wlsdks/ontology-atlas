@@ -28,7 +28,6 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   let cancelledReads = 0;
   if (red) {
     const first = judgeRed(pr, red);
-    if (first.action === 'capacity') return { state: 'stopped', reason: first.why, pr };
     if (first.action === 'red') return { state: 'red', failed: red, pr, reran: false, why: first.why };
     rerunning = first.action === 'rerun';
     if (!rerunning) log(`PR #${pr.number}'s red run is ${first.action === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
@@ -71,7 +70,6 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       const { action, why, reran } = judgeRed(current, step.failed);
       if (action === 'rerun') rerunning = true;
       if (action === 'rerun' || action === 'wait') continue;
-      if (action === 'capacity') return { state: 'stopped', reason: why, pr: current };
       if (action === 'not-run') {
         cancelledReads += 1;
         if (cancelledReads >= EMPTY_BEFORE_REFIRE) {

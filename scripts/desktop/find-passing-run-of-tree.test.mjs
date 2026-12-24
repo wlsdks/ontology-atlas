@@ -63,29 +63,3 @@ test("reuses a manual run only when it carries the full-set title", () => {
   assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "workflow_dispatch", displayTitle: "Checks: full set" }]), 1);
   assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "pull_request", displayTitle: "feat: x" }]), 1);
 });
-
-test("asks GitHub for one event's runs alone, so an hourly run never reuses a pull request's share", () => {
-  const dir = mkdtempSync(join(tmpdir(), "passing-run-of-tree-"));
-  try {
-    const gh = join(dir, "gh");
-    const runs = JSON.stringify([{ databaseId: 1, headSha: "head1", event: "pull_request" }]);
-    writeFileSync(gh, `#!/bin/sh
-case "$*" in
-  *"--event schedule"*) echo '[]' ;;
-  "run list"*) echo '${runs}' ;;
-  api*) echo ${tree} ;;
-  *) echo '{"jobs":[{"name":"Test Rust on macOS","conclusion":"success"}]}' ;;
-esac
-`);
-    chmodSync(gh, 0o755);
-    const run = (...args) => spawnSync(
-      process.execPath,
-      ["scripts/desktop/find-passing-run-of-tree.mjs", "--workflow=windows-beta-check.yml", `--tree=${tree}`, ...args],
-      { encoding: "utf8", env: { ...process.env, OATLAS_GH_BIN: gh, GITHUB_OUTPUT: "" } },
-    ).stdout.trim();
-    assert.equal(run(), "run=1");
-    assert.equal(run("--event=schedule"), "run=");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import '../lib/test-git/own-git-config.mjs';
-import { REQUIRED_CONTEXTS, DRAFT_ROLLUP, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, UNACQUIRED_WINDOWS_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
+import { REQUIRED_CONTEXTS, DRAFT_ROLLUP, green, red } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, ready, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { fastGates, runFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
@@ -237,10 +237,10 @@ describe('pnpm pr:land <n>', () => {
       }
     });
 
-    it('merges when the red is of the browser suite, the registry or an hourly macOS run, which stay warnings', () => {
+    it('merges when the red is of the browser suite, the registry or a whole Rust run, which stay warnings', () => {
       const world = fakeWorld({ prs: [ready(56)], mainRun: (workflow, events) => (events.join() === 'push' && workflow !== 'acp-registry.yml' ? { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' } : { ...RED, url: `https://x/${workflow}`, failedJobs: ['Test'] }) });
       assert.equal(land(world, ['56']), 0);
-      assert.ok(world.out.filter((line) => line.startsWith('ERROR warning:')).length >= 3);
+      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 3);
     });
   });
 
@@ -272,7 +272,7 @@ describe('pnpm pr:land <n>', () => {
   describe('a rerun just asked for, whose requeued jobs the rollup does not list yet', () => {
     const queuedFor = (reads) => {
       let left = reads;
-      return () => [{ id: 7, name: 'Windows x64 Beta Check', path: '.github/workflows/windows-beta-check.yml', status: left-- > 0 ? 'queued' : 'completed', conclusion: null }];
+      return () => [{ id: 7, name: 'Rust Checks', path: '.github/workflows/windows-beta-check.yml', status: left-- > 0 ? 'queued' : 'completed', conclusion: null }];
     };
 
     it('holds a merge that reads green', () => {
@@ -548,157 +548,6 @@ describe('pnpm pr:land <n>', () => {
     const world = fakeWorld({ prs: [component(20)], onOwnCiRead: (pr) => { pr.mergeable = 'CONFLICTING'; } });
     assert.equal(land(world, ['20']), 1);
     assert.ok(world.out.some((line) => /stopped waiting for its own CI: it conflicts with main/.test(line)));
-  });
-});
-
-describe('a macOS job no runner took', () => {
-  const GREEN_AT = '2026-09-26T10:05:00Z';
-  const minutesAfterGreen = (ms) => (ms - Date.parse(GREEN_AT)) / 60_000;
-  const others = () => green().map((run) => ({ ...run, completedAt: GREEN_AT }));
-  const row = (change = {}) => ({ ...UNACQUIRED_CHECK, status: 'QUEUED', conclusion: '', completedAt: '0001-01-01T00:00:00Z', ...change });
-  const cancelled = { status: 'COMPLETED', conclusion: 'CANCELLED', completedAt: GREEN_AT };
-  const jobs = (change = {}, name = UNACQUIRED_CHECK.name) => () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, name, status: 'queued', conclusion: null, ...change } : job));
-  const unfinished = () => [{ id: UNACQUIRED_RUN_ID, name: 'Windows x64 Beta Check', path: 'w.yml', status: 'in_progress', conclusion: null }];
-  /** When each merge happened, in minutes after every other check was green. */
-  const mergesOf = (world) => {
-    const at = [];
-    const mergePr = world.deps.gh.mergePr;
-    world.deps.gh.mergePr = (number, ...rest) => {
-      at.push(minutesAfterGreen(world.deps.now()));
-      return mergePr(number, ...rest);
-    };
-    return at;
-  };
-
-  for (const [title, check, runJobs, runs] of [
-    ['still queued', row(), jobs(), unfinished],
-    ['cancelled by GitHub for want of one', row(cancelled), jobs({ status: 'completed', conclusion: 'cancelled' }), () => []],
-  ]) {
-    it(`lets it merge ten minutes after everything else is green, not before, and says so on it: ${title}`, () => {
-      const world = fakeWorld({ prs: [component(62)], ownCi: () => [...others(), check], ownRuns: runs, runJobs });
-      const at = mergesOf(world);
-      assert.equal(land(world, ['62']), 0);
-      assert.ok(at[0] >= 10 && at[0] < 11, `merged after ${at[0]} minutes`);
-      assert.equal(called(world, 'rerunFailed').length, 0);
-      const note = /^PR #62: macOS was not checked before this merge: no runner took Lint Rust on macOS/;
-      assert.ok(world.out.some((line) => note.test(line)));
-      assert.match(world.pulls.get(62).comments.at(-1).body, /^macOS was not checked before this merge/);
-    });
-  }
-
-  it('is awaited once a runner took it, even while the rollup still reads queued, and its failure refuses', () => {
-    let reads = 0;
-    const failure = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
-    const ownCi = () => [...others(), (reads += 1) < 60 ? row() : failure];
-    const world = fakeWorld({ prs: [component(63)], ownCi, ownRuns: unfinished, runJobs: jobs({ status: 'in_progress', runner_name: 'GitHub Actions 7', steps: 3 }) });
-    assert.equal(land(world, ['63']), 1);
-    assert.ok(reads >= 60, 'it waited twenty minutes for the job');
-    assert.match(said(world), /ERROR {3}Lint Rust on macOS FAILURE/);
-  });
-
-  it('is awaited when an earlier attempt had a runner, since its rerun only queues it again', () => {
-    const failed = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
-    const ran = jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Install cargo-nextest'] });
-    const world = fakeWorld({
-      prs: [component(66)], ownCi: (n, reruns) => [...others(), reruns === 0 ? failed : row()], ownRuns: unfinished,
-      runJobs: (run, attempt) => (attempt === 1 ? ran() : jobs()()),
-    });
-    assert.equal(land(world, ['66', '--timeout-minutes=60']), 1);
-    assert.equal(called(world, 'rerunFailed').length, 1);
-    assert.deepEqual(merged(world), []);
-  });
-
-  it('waits ten minutes from its own queue time when that came after the last other check', () => {
-    const world = fakeWorld({ prs: [component(68)], ownCi: () => [...others(), row()], ownRuns: unfinished, runJobs: jobs({ created_at: '2026-09-26T10:20:00Z' }) });
-    const at = mergesOf(world);
-    assert.equal(land(world, ['68']), 0);
-    assert.ok(at[0] >= 25 && at[0] < 26, `merged ${at[0]} minutes after the others were green`);
-  });
-
-  it("is awaited while its attempts, or the head's runs, cannot be read", () => {
-    for (const unreadable of [{ ownRuns: unfinished, runJobs: () => null }, { runJobs: () => null }, { ownRuns: () => null, runJobs: jobs() }]) {
-      for (const check of [row(), row(cancelled)]) {
-        const world = fakeWorld({ prs: [component(69)], ownCi: () => [...others(), check], ...unreadable });
-        assert.equal(land(world, ['69', '--timeout-minutes=60']), 1);
-        assert.match(said(world), /gave no verdict within 60 minutes/);
-        assert.deepEqual(merged(world), []);
-      }
-    }
-  });
-
-  it('is read once more right before the merge, and a failure that came meanwhile refuses', () => {
-    const failed = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
-    let ended = false;
-    const ran = jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Lint Rust with clippy'] });
-    const world = fakeWorld({
-      prs: [component(73)], ownCi: () => [...others(), ended ? failed : row()], ownRuns: () => (ended ? [] : unfinished()), runJobs: () => (ended ? ran() : jobs()()),
-      mainMoves: () => ['src/elsewhere.ts'], sharedTests: () => ((ended = true), { state: 'passed', detail: 'ok' }),
-    });
-    assert.equal(land(world, ['73', '--timeout-minutes=60']), 1);
-    assert.match(said(world), /ERROR PR #73 is red on its own CI/);
-    assert.deepEqual(merged(world), []);
-  });
-
-  it('refuses at once when it failed, or was cancelled after it ran steps', () => {
-    for (const [check, runJobs] of [
-      [row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT }), jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Lint Rust with clippy'] })],
-      [row(cancelled), jobs({ status: 'completed', conclusion: 'cancelled', runner_name: 'r', steps: 4 })],
-    ]) {
-      const world = fakeWorld({ prs: [component(64)], ownCi: () => [...others(), check], runJobs });
-      assert.equal(land(world, ['64']), 1);
-      assert.ok(world.events.length < 10, 'it did not wait for the ten minutes');
-      assert.deepEqual(merged(world), []);
-    }
-  });
-
-  it("never lets another system's job go unchecked, nor its own while another job runs", () => {
-    const windows = { ...row(), name: 'Lint Rust on Windows' };
-    for (const [check, runJobs] of [
-      [[windows], jobs({}, 'Lint Rust on Windows')],
-      [[row(), { ...windows, status: 'IN_PROGRESS' }], jobs()],
-    ]) {
-      const world = fakeWorld({ prs: [component(65)], ownCi: () => [...others(), ...check], ownRuns: unfinished, runJobs });
-      assert.equal(land(world, ['65', '--timeout-minutes=60']), 1);
-      assert.deepEqual(merged(world), []);
-    }
-  });
-});
-
-describe('a job no runner ever took is runner capacity, not a verdict on the code', () => {
-  const recordedJobs = () => UNACQUIRED_WINDOWS_JOBS;
-  // The same job, cancelled after a runner took it and ran steps: a run something stopped.
-  const ranThenCancelled = () => UNACQUIRED_WINDOWS_JOBS.map((job) => (job.id === 149496992291 ? { ...job, runner_name: 'GitHub Actions 1000109213', steps: 4 } : job));
-  const mcpRed = () => red(['MCP'], UNACQUIRED_RUN_ID);
-
-  it('takes a job cancelled after it ran steps, or one whose run cannot be read, for a stopped run, and reruns neither', () => {
-    for (const runJobs of [ranThenCancelled, () => null]) {
-      const world = fakeWorld({ prs: [component(4324)], ownCi: () => unacquired(), runJobs });
-      assert.equal(land(world, ['4324']), 1);
-      assert.equal(called(world, 'rerunFailed').length, 0);
-      assert.deepEqual(merged(world), []);
-    }
-  });
-
-  it('reruns a pull request\'s own run on the unchanged head and merges it', () => {
-    const world = fakeWorld({ prs: [component(4326)], ownCi: (n, reruns) => (reruns === 0 ? unacquired() : green()), runJobs: recordedJobs });
-    assert.equal(land(world, ['4326']), 0);
-    assert.equal(called(world, 'rerunFailed').length, 1);
-    assert.equal(called(world, 'mergePr')[0][1], 4326);
-  });
-
-  it('keeps the own run\'s one --flaky rerun after a runner rerun', () => {
-    const ownCi = (n, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
-    const world = fakeWorld({ prs: [component(4327)], ownCi, runJobs: recordedJobs });
-    assert.equal(land(world, ['4327', '--flaky=MCP']), 0);
-    assert.equal(called(world, 'rerunFailed').length, 2);
-    assert.equal(called(world, 'mergePr')[0][1], 4327);
-  });
-
-  it('stops waiting on its own run after two reruns, naming runner capacity', () => {
-    const world = fakeWorld({ prs: [component(4328)], ownCi: () => unacquired(), runJobs: recordedJobs });
-    assert.equal(land(world, ['4328']), 1);
-    assert.equal(called(world, 'rerunFailed').length, 2);
-    assert.ok(world.out.some((line) => /stopped waiting for its own CI: no runner took Lint Rust on Windows after 2 reruns of run 48642893325; that is runner capacity, not the code/.test(line)));
   });
 });
 

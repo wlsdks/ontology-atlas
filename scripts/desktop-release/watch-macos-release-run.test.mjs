@@ -31,7 +31,7 @@ if (args[0] === "workflow" && args[1] === "run" && args[2] === "e2e.yml") {
   if (args[args.indexOf("--ref") + 1] !== tag) { err("browser suite dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
   process.exit(scenario.browserDispatchFails ? 1 : 0);
 }
-const gateWorkflows = ["checks.yml", "windows-beta-check.yml", "linux-check.yml"];
+const gateWorkflows = ["checks.yml", "windows-beta-check.yml"];
 if (args[0] === "workflow" && args[1] === "run" && gateWorkflows.includes(args[2])) {
   if (args[args.indexOf("--ref") + 1] !== tag) { err("gate run dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
   process.exit(scenario.gateDispatchFails ? 1 : 0);
@@ -350,7 +350,7 @@ test("a beta cut starts the browser suite, never refreshes /download, and prints
   });
 });
 
-const GATE_WORKFLOWS = ["checks.yml", "windows-beta-check.yml", "linux-check.yml"];
+const GATE_WORKFLOWS = ["checks.yml", "windows-beta-check.yml"];
 const pushRun = { databaseId: 7, status: "completed", conclusion: "success", createdAt: "2026-01-01T00:00:00Z", event: "push", displayTitle: "a merge" };
 const gateRun = (overrides = {}) => ({ ...pushRun, databaseId: 8, event: "workflow_dispatch", displayTitle: "Checks: full set", ...overrides });
 
@@ -372,7 +372,6 @@ test("a cut starts no CI run the commit already has going, passed or failed, and
   const gateRuns = {
     "checks.yml": [gateRun({ status: "in_progress", conclusion: "" })],
     "windows-beta-check.yml": [gateRun({ conclusion: "failure" })],
-    "linux-check.yml": [pushRun],
   };
   withFakeGh({ gateRuns }, (standIns, calls) => {
     const result = runReleaseRun(standIns);
@@ -463,7 +462,6 @@ test("desktop release run starts nothing the version branch already ran on the t
   const treeRuns = {
     "checks.yml": prepared("Checks: full set"),
     "windows-beta-check.yml": prepared("Windows"),
-    "linux-check.yml": prepared("Linux"),
     "e2e.yml": prepared("Browser suite: whole run"),
     "build-release-files.yml": filesRun(tree, { status: "in_progress", conclusion: null }),
   };

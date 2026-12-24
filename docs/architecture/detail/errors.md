@@ -60,7 +60,7 @@ lower bound (MEASURED, a Python scan over `src-tauri/src` and `src-tauri/crates`
   `isError` and "the structure that lets an agent repair it" (`answer.rs:56-75`).
 - **Unwrap is already held.** `unwrap_used`, `indexing_slicing` and `panic` are Clippy warnings for
   the workspace (VERIFIED `src-tauri/Cargo.toml:99-101`) and CI runs Clippy with `-D warnings`
-  (`.github/workflows/linux-check.yml:176`). `expect_used` is not on.
+  (`.github/workflows/windows-beta-check.yml`, after the merge). `expect_used` is not on.
 - **Panics unwind, on purpose.** `panic = "abort"` was weighed and refused: "today a panic inside one
   command fails that command and leaves the window standing" (VERIFIED `Cargo.toml:386-388`). A
   panic is written to `panic.log` by a hook that never touches the logger

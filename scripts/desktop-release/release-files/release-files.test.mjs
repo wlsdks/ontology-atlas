@@ -429,7 +429,7 @@ test("preparing starts every run the branch's tree lacks, the release files firs
   assert.equal(started.status, 0, started.stderr);
   assert.deepEqual(
     started.calls.filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]),
-    ["build-release-files.yml", "checks.yml", "windows-beta-check.yml", "linux-check.yml", "e2e.yml"],
+    ["build-release-files.yml", "checks.yml", "windows-beta-check.yml", "e2e.yml"],
   );
   const going = command("prepare-release.mjs", ["--ref=release/v9.8.7"], {
     "build-release-files.yml/runs": { workflow_runs: [runOf({ status: "in_progress", conclusion: null })] },

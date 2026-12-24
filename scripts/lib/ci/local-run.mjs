@@ -1,9 +1,10 @@
 /**
- * What `pnpm checks:changed` runs on this computer of the checks a change maps to. Whatever is left
- * out here runs in the pull request's own CI, whose plan reads the same mapping whole
- * (`classify-change.mjs`), so this file must never be asked from there.
+ * What `pnpm checks:changed` runs on this computer of the checks a change maps to. What is left out
+ * here runs in the pull request's own CI, whose plan reads the same mapping whole
+ * (`classify-change.mjs`), so this file must never be asked from there. The app's Rust tests and those
+ * of the platform crates are the exception: only main's whole run repeats them, after the merge.
  *
- * Two rows cover far more than the change, and CI repeats both (43 h of local steps, 2026-12-20 to
+ * Two rows cover far more than the change, and GitHub repeats both (43 h of local steps, 2026-12-20 to
  * 24): every unit test an import chain reaches took 13.8 h, and every Rust crate 11.3 h. Here the
  * first becomes the tests nearest to each changed file, the second the crates and app modules it is in.
  */
@@ -23,7 +24,7 @@ const APP_MODULE = /^src-tauri\/src\/([a-z0-9_]+)(?:\/|\.rs$)/;
 const CRATE_FOLDER = /^src-tauri\/crates\/([^/]+)\//;
 /** The crate root declares modules and holds none of its own to name. */
 const ROOT_MODULES = new Set(['lib', 'main']);
-/** Code or a condition for macOS alone. Its only other test before `main` is the hourly run there. */
+/** Code or a condition for macOS alone. No pull request tests it; main's whole run does, up to four hours after the merge. */
 const MACOS_CODE = /\btarget_os\s*=\s*"macos"/;
 
 const isUnitSweep = (row) => row.importGraph === true;

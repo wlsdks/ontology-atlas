@@ -1,104 +1,47 @@
-name: Windows x64 Beta Check
+name: Rust Checks
 
-# Narrow the trigger condition to **things only known on Windows** (2026-08-02).
+# Two kinds of run (2026-12-24):
 #
-# Measurement: #834 (pre-commit hook) triggered this 12-minute job **5 times** — totaling 60 minutes. That PR
-# did nothing more than add one line to the `prepare` script in `package.json`, having no relation to Windows
-# installers. Nearly half of the recent 40 runs were of this type.
+# - A pull request or a push to `main` audits the lockfile, checks formatting and tests the portable
+#   crates its change reaches, all on Linux. It starts no Windows or macOS job and no check of the app,
+#   so before a merge the app's own Rust tests run only on the author's computer
+#   (`pnpm checks:changed -- --run`).
+# - A whole run tests and lints every crate on Windows and macOS, compares the goldens on Windows, and
+#   checks, lints and tests the app on Linux. It runs on `main` every four hours, unless a run already
+#   passed it on the same tree, and by hand: `gh workflow run windows-beta-check.yml --ref <branch>` for
+#   an author whose change needs Windows or macOS.
 #
-# Exclude `package.json` and `pnpm-lock.yaml`. **Nothing is lost by excluding them** — both are
-# included in the RUNTIME list of `scripts/ci/classify-change.mjs`, so if they change, the full unit suite and the app and site build (`pnpm build`) already run on Linux. The three Windows release contract tests are also within `pnpm test:desktop:check` and run on every PR on Linux.
-# Thus, what those two files triggered was not "something only known on Windows."
+# Nothing waits for a whole run and it holds no merge. `pnpm pr:land` and `pnpm main:health` name a red
+# one with what merged since the last green one, and a release needs a green one of its exact Git tree
+# (`scripts/desktop/check-release-ci-runs.mjs`). The file keeps its older name because release tools
+# read it.
 #
-# The remaining list is **what goes directly into native outputs** (Rust source, bundled MCP servers,
-# scripts that bake and verify the binaries and staging, this workflow) and the files outside
-# `src-tauri/` that a crate's Rust reads: a change to one of those reached no Rust test at all.
+# These jobs ran on every pull request before. On 2026-12-24 they were two thirds of the 65 machine
+# minutes a pull request head used.
 #
-# This workflow builds no installer. `build-windows` in `build-release-files.yml` builds, scans, installs
-# and opens the one a release ships, from the release's exact Git tree; to check an installer alone,
-# dispatch that workflow. Narrowing the trigger here does not weaken it.
-#
-# Each run tests and lints only the crates its change can affect (the `plan` job,
-# `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
-# job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
-# passed every job its own plan would run on the same tree. A manual run selects every crate and
-# reuses only a run that did too; a release asks for one.
-#
-# **The macOS jobs run hourly on `main`, not on every pull request (2026-12-24).** Of 118 pull-request
-# runs with macOS jobs from 2026-12-20 to 23, GitHub gave no macOS runner to 48; the green ones took
-# 58 minutes at the 90th percentile against 15 without macOS, and one failure in the 118 was macOS's
-# alone. A pull request or push runs them when it changes a file only macOS compiles or reads, the
-# toolchain or this workflow (`MACOS_INPUTS` in `rust-impact.mjs`, `rust-macos-files.mjs`). The schedule tests and lints every crate on macOS
-# and nothing on the other systems, and reuses an earlier scheduled run of the same tree.
-# `release-macos.yml` reads this workflow's verdict on the tag's Git tree instead of testing again.
-#
-# Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
-# merges main in, runs the local lanes and marks the pull request ready, and `ready_for_review` is
-# what fires this job once, on the tree that is about to land.
-#
-# **This workflow deliberately carries no `merge_group` trigger, unlike `checks.yml`.**
-# `merge_group` supports no `paths` filter, so the trigger would run this 17-to-20-minute Windows job
-# on every merge group whatever it contains, and neither job here produces a required status context,
-# so it would gate nothing while doing so. The pre-merge signal is the `pull_request` trigger below
-# and the post-merge signal is the `push` to `main`, both path-filtered.
-# `tests/contract/security/workflow-security.contract.test.ts` holds that rule: a workflow that produces a
-# required context must carry `merge_group`, and this one must not.
+# This workflow builds no installer: `build-windows` in `build-release-files.yml` builds, scans,
+# installs and opens the one a release ships. It carries no `merge_group` trigger, since it produces no
+# required status context (`tests/contract/security/workflow-security.contract.test.ts`).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/build-release-files.yml"
-      - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".github/actions/install-cargo-nextest/**"
       - ".gitattributes"
-      - "mcp/**"
-      - "!mcp/**/*.test.mjs"
-      - "!mcp/**/*.md"
-      - "scripts/packaging/build-mcp-binary.mjs"
-      - "scripts/packaging/rust-mcp-program.mjs"
-      - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
-      - "scripts/ci/rust-macos-files.mjs"
-      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
-      - "scripts/mcp/server-build/**"
-      - "scripts/mcp/differential/**"
-      - "tests/differential/**"
-      - "scripts/download/stage-windows-release-assets.mjs"
-      - "scripts/desktop/check-app-folder.mjs"
-      - "scripts/desktop/find-passing-run-of-tree.mjs"
-      - "scripts/verify-windows/**"
-      - "scripts/lib/packaging/mcp-binary.mjs"
-      - "scripts/lib/verify-macos/**"
-      - "scripts/lib/web/built-folders.mjs"
-      - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
       - ".cargo/**"
-      # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
-      - "app/styles/tokens.css"
-      - "docs/ARCHITECTURE.md"
-      - "docs/experiments/**"
-      - "docs/ontology/**"
-      - "messages/*/harnessImprove.json"
-      - "messages/en/library.json"
+      # What selects a portable crate outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "messages/en/topology.json"
-      - "samples/storefront/**"
-      - "samples/storefront.ko/**"
-      - "src/**/*-protocol.ts"
-      - "src/app/**"
-      - "src/entities/analysis-record/model/analysis-record.mts"
-      - "src/features/acp-doctor/model/acp-doctor.ts"
-      - "src/features/*/contract.ts"
       - "src/shared/contract/**"
-      - "src/shared/lib/agent-chat/tauri-acp.ts"
-      - "src/shared/lib/open-vault/*-fixture.json"
-      - "src/views/for-you/ui/harness-text.ts"
       - "src/widgets/organization-map/ui/*.map.json"
-      - "templates/**"
+      - "templates/organization/**"
       - "tests/e2e/organization/fixture-map.json"
       - "tests/fixtures/**"
   push:
@@ -106,75 +49,37 @@ on:
       - main
     paths:
       - ".github/workflows/build-release-files.yml"
-      - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".github/actions/install-cargo-nextest/**"
       - ".gitattributes"
-      - "mcp/**"
-      - "!mcp/**/*.test.mjs"
-      - "!mcp/**/*.md"
-      - "scripts/packaging/build-mcp-binary.mjs"
-      - "scripts/packaging/rust-mcp-program.mjs"
-      - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
-      - "scripts/ci/rust-macos-files.mjs"
-      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
-      - "scripts/mcp/server-build/**"
-      - "scripts/mcp/differential/**"
-      - "tests/differential/**"
-      - "scripts/download/stage-windows-release-assets.mjs"
-      - "scripts/desktop/check-app-folder.mjs"
-      - "scripts/desktop/find-passing-run-of-tree.mjs"
-      - "scripts/verify-windows/**"
-      - "scripts/lib/packaging/mcp-binary.mjs"
-      - "scripts/lib/verify-macos/**"
-      - "scripts/lib/web/built-folders.mjs"
-      - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
       - ".cargo/**"
-      # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
-      - "app/styles/tokens.css"
-      - "docs/ARCHITECTURE.md"
-      - "docs/experiments/**"
-      - "docs/ontology/**"
-      - "messages/*/harnessImprove.json"
-      - "messages/en/library.json"
+      # What selects a portable crate outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "messages/en/topology.json"
-      - "samples/storefront/**"
-      - "samples/storefront.ko/**"
-      - "src/**/*-protocol.ts"
-      - "src/app/**"
-      - "src/entities/analysis-record/model/analysis-record.mts"
-      - "src/features/acp-doctor/model/acp-doctor.ts"
-      - "src/features/*/contract.ts"
       - "src/shared/contract/**"
-      - "src/shared/lib/agent-chat/tauri-acp.ts"
-      - "src/shared/lib/open-vault/*-fixture.json"
-      - "src/views/for-you/ui/harness-text.ts"
       - "src/widgets/organization-map/ui/*.map.json"
-      - "templates/**"
+      - "templates/organization/**"
       - "tests/e2e/organization/fixture-map.json"
       - "tests/fixtures/**"
-  # GitHub starts a schedule best-effort; `pnpm pr:land` says so when none finished for six hours.
+  # GitHub starts a schedule best-effort; `pnpm pr:land` starts a run when none did for six hours.
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 */4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Each push to main keeps a group of its own, so the next merge never cancels the run that saves
-# main's Rust caches (run 48770872567 was cancelled by the push after it), and a push never cancels
-# a manual run on main (the scheduled run 48753989708 was cancelled by a push); pull requests and
-# manual runs still cancel their superseded runs. A running hourly run is never cancelled: when runners
-# are slow, each hour would cancel the last and main would get no macOS verdict. One still waiting
-# gives way to the next.
+# Each push to main keeps a group of its own, so the next merge never cancels the run `pnpm pr:land`
+# reads, and a push never cancels a manual run on main; pull requests and manual runs still cancel
+# their superseded runs. A running scheduled run is never cancelled, or slow runners would leave main
+# without a verdict. One still waiting gives way to the next.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.event_name == 'schedule' && 'hourly' || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
@@ -248,9 +153,9 @@ jobs:
       - name: Check the formatting of the operations a macro lists
         run: rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check
 
-  # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
-  # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
-  # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
+  # Which crates this change can affect, or that this is a whole run; `rust-impact.mjs` says why in the
+  # run summary. A push or whole run that finds an earlier passing run of this tree for every job its
+  # plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
   # (`cargo metadata` compiles nothing), so the pinned toolchain is not installed for it.
   plan:
     name: Plan Rust checks
@@ -261,18 +166,9 @@ jobs:
       actions: read
       contents: read
     outputs:
-      mode: ${{ steps.impact.outputs.mode }}
       crates: ${{ steps.impact.outputs.crates }}
       portable: ${{ steps.impact.outputs.portable }}
-      platform: ${{ steps.impact.outputs.platform }}
-      macos: ${{ steps.impact.outputs.macos }}
-      installed: ${{ steps.impact.outputs.installed }}
-      windows: ${{ steps.impact.outputs.windows }}
-      windowsLint: ${{ steps.impact.outputs.windowsLint }}
-      goldens: ${{ steps.impact.outputs.goldens }}
-      lint: ${{ steps.impact.outputs.lint }}
-      app: ${{ steps.impact.outputs.app }}
-      full: ${{ steps.impact.outputs.full }}
+      whole: ${{ steps.impact.outputs.whole }}
       run: ${{ steps.impact.outputs.run }}
     steps:
       - name: Checkout
@@ -287,13 +183,12 @@ jobs:
         with:
           node-version: 24
 
-      # The planner's own rules, such as every file a crate reads starting this workflow, hold on every
-      # run: in the portable-crates job they ran only when it was planned, and a missing `paths:` entry
-      # first failed at a release.
+      # The planner's own rules, such as every file a portable crate reads starting this workflow, hold
+      # on every run, whatever it plans.
       - name: Check which crates are portable and which a change selects
         env:
           RUSTUP_TOOLCHAIN: stable
-        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs
+        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
       - name: Plan which Rust crates to check
         id: impact
@@ -307,82 +202,38 @@ jobs:
           node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --before="$PUSH_BEFORE"
           --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
 
-  # Passing this job marks a run that selected every crate, the only kind a manual run reuses; a run
-  # that skipped it tested a share, which a push of the same tree may still reuse.
-  every-rust-crate:
-    name: Every Rust crate
-    needs: plan
-    if: ${{ needs.plan.outputs.full == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 1
-    steps:
-      - name: Record that the plan selected every crate
-        run: echo "The plan selected every Rust crate."
-
-  # ── Where each Rust check runs (2026-11-29) ─────────────────────────────────────────────────
-  #
-  # One job did everything per OS, and the work it repeated set every Rust pull request's time: the
-  # macOS job built the release sidecar (2m41s), ran clippy (1m48s) and compiled and ran every
-  # workspace test in debug until its 15-minute limit cut it (train run 46218102209); the Windows job
-  # built the release sidecar (2m37s), built the program again for the goldens (1m21s), compared the
-  # goldens (5m24s) and ran every workspace test (4m11s) in a row, 15 to 19 minutes.
-  #
-  # Each set below is cut to the plan's crates (`RUST_CRATES`), and a job whose share is empty is
-  # skipped. `RUST_CRATES` is set on the cargo steps alone, never on a job: `Swatinem/rust-cache`
-  # hashes every `CARGO*` and `RUST*` variable it sees into its key, so a job-level selection gave
-  # every pull request whose selection differed from main's a key main never saved, and its Rust
-  # build started cold (run 48774137917: no cache found on Linux, macOS and Windows).
+  # Where each Rust check runs:
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
   #   the same on every OS.
   # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
-  #   and processes (`--set=platform`), each in a job of its own beside clippy. Windows also tests
-  #   the crates whose tests read the checkout's node_modules (`--set=installed`): it is the one Rust
-  #   test job that runs `pnpm install`.
+  #   and processes (`--set=platform`). Windows also tests the crates whose tests read the checkout's
+  #   node_modules (`--set=installed`): it is the one Rust test job that runs `pnpm install`.
   # - Clippy stays per OS: it can lint only the `cfg` branches the host compiles. Linting Windows or
   #   macOS from Linux with `--target` would need the MSVC or macOS SDK for the C build scripts
   #   (bundled SQLite, Tauri's Windows resources), which the runner does not have.
   # - Test and lint jobs place an empty stand-in for the sidecar: Tauri's `externalBin` needs the file
   #   to exist, and no test starts it (the MCP tests start the binary Cargo builds for them).
-  # - The goldens are compared in a job of their own, which builds the one program they need. The
-  #   Windows tests run in three, whose one verdict is `Test Rust on Windows`.
-  # - The release sidecar, the installer, the Defender scan and the install smoke are in
-  #   `build-release-files.yml` alone.
   #
-  # ── Main's Rust caches (2026-12-12) ────────────────────────────────────────────────────────────
-  #
-  # Only main saves a Rust cache, and a push to main that reuses a verdict, or whose plan leaves a
-  # job idle, used to skip that job, so nothing saved: on 2026-12-12 these jobs' newest entries held
-  # the lock hash of 2026-12-11 07:30 while main's had moved twice, and pull requests restored them
-  # by partial match (run 48881490403: Windows 13 min, macOS tests 8 min). So on every push each job
-  # below but the macOS ones, whose hourly run saves theirs, starts even when its plan output
-  # (`PLANNED`) is false. It then asks the cache service
-  # whether main holds its exact key (the lookup step downloads nothing) and stops there when it
-  # does; when it does not, it restores the nearest entry, compiles what the job compiles without
-  # running a test, and saves under the key. The steps before the lookup are the job's own, so the
-  # key is the one its pull requests compute. `find-passing-run-of-tree.mjs` counts a job whose
-  # lookup step ran as skipped, so a refresh never stands in for a test.
-  # `tests/contract/ci-gates/rust-cache-refresh.contract.test.ts` holds this shape.
+  # Only main saves a Rust cache, and every whole run of it saves each job's, so a pull request restores
+  # one at most a whole run old. `RUST_CRATES` is set on the cargo steps alone, never on a job:
+  # `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable it sees into its key, so a
+  # job-level selection gave pull requests a key main never saved
+  # (`tests/contract/ci-gates/rust-cache-refresh.contract.test.ts`).
   #
   # The cache action is v2.9.3, not v2.9.1. Cargo 1.100 builds each package in
   # `target/<profile>/build/<package>/<hash>/`, where older Cargo wrote `<package>-<hash>`; v2.9.1
-  # still cut a folder's name at its last hyphen before deciding to keep it, so `cfg-if`,
-  # `proc-macro2` and every other hyphen-named dependency left each entry it saved. Every crate that
-  # depends on one compiled again on an exact key hit: 75 of the goldens program's 108 packages, and
-  # 655 compilations in the Windows test and lint job. Run 48932058675 restored the goldens entry by
-  # its exact key and found 71 package folders, none of them `cfg-if` or `proc-macro2`. v2.9.2 keeps
-  # a folder whose whole name is a dependency's.
+  # still cut a folder's name at its last hyphen before deciding to keep it, so every hyphen-named
+  # dependency left each entry it saved, and what depends on one compiled again on an exact key hit.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
-    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     # budget: 360s (measured on 2026-12-18 and 19: 85 to 144 s warm; a Cargo.lock change compiles the
     # dependencies cold)
     timeout-minutes: 9
-    env:
-      PLANNED: ${{ needs.plan.outputs.portable }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -399,18 +250,7 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -418,11 +258,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-nextest
-        if: env.PLANNED == 'true'
         uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the portable crates
-        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         # A change can select only a portable crate that has no test, so that alone does not fail it.
@@ -432,15 +270,9 @@ jobs:
 
       # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
       - name: Doc-tests, the additions that must not compile
-        if: env.PLANNED == 'true'
         env:
           RUSTC_BOOTSTRAP: "1"
         run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests
-
-      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
-      - name: Refresh main's Rust cache with the portable crates' test build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
   # The goldens were recorded on macOS and Linux runs them all (the MCP lane of Checks); Windows runs
   # only the cases that touch what differs between file systems (`--file-system-only`: paths, links,
@@ -452,14 +284,12 @@ jobs:
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
     # dependency)
     timeout-minutes: 15
-    env:
-      PLANNED: ${{ needs.plan.outputs.goldens }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -483,19 +313,7 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          shared-key: windows-goldens-program
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -504,34 +322,25 @@ jobs:
           shared-key: windows-goldens-program
 
       - name: Install dependencies
-        if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build the MCP program for the goldens comparison
-        if: env.PLANNED == 'true'
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
-        if: env.PLANNED == 'true'
         run: pnpm test:mcp:differential
 
       - name: Compare the MCP program with the goldens on Windows
-        if: env.PLANNED == 'true'
         run: pnpm mcp:differential -- --file-system-only --record-leaves=differential-leaves.json
 
       # Every differing leaf with both values, for the entry a Windows difference needs.
       - name: Keep the differing leaves
-        if: env.PLANNED == 'true' && (failure())
+        if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: windows-differential-leaves
           path: differential-leaves.json
           if-no-files-found: ignore
-
-      # Not planned on this push, and main lacks this job's exact key: build the program it compares.
-      - name: Refresh main's Rust cache with the goldens program build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        run: pnpm mcp:differential:build
 
   # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
   # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
@@ -539,22 +348,16 @@ jobs:
   # (`RUST_LINT_COMMAND`). What each OS lints: Windows compiles the code that is `windows` or
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
-  # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
+  # so `check-rust-linux` installs them and lints the app crate there. Rustfmt is not per-OS, so it
   # runs once, in `format-rust`.
-  #
-  # Clippy and the tests ran in one job until 2026-12-12, so a train waited for their sum: in 23 runs
-  # the job's step medians were clippy 166 s and the tests 536 s, and Windows finished last in 26 of
-  # 29 trains. Apart, it waits for the longer of the two.
   lint-rust-windows:
     name: Lint Rust on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
     # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
     timeout-minutes: 15
-    env:
-      PLANNED: ${{ needs.plan.outputs.windowsLint }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -572,18 +375,7 @@ jobs:
           toolchain: 1.100.1
           components: clippy
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -591,47 +383,27 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
-      # empty stand-in saves building the MCP program, as `linux-check.yml` does.
+      # empty stand-in saves building the MCP program, as `check-rust-linux` does.
       - name: Place a stand-in MCP sidecar for cargo
-        if: env.PLANNED == 'true'
         shell: bash
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
 
       - name: Lint Rust with clippy
-        if: env.PLANNED == 'true'
         shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
-      # Not planned on this push, and main lacks this job's exact key: build what clippy builds.
-      - name: Refresh main's Rust cache with the Windows lint build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
-          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
-
-  # Three machines share the tests: of the job's 18 minutes the tests took 10 and their build 4 (run
-  # 50441913770, 2,841 tests, 2026-12-19), and nextest gives each test to one part by the hash of its
-  # name. Each part builds every test program, as one cache entry serves all three, so only the tests
-  # are divided. Part 1 also runs the script tests, alone when the plan selects no crate, and is the
-  # part that refreshes and saves main's cache. `Test Rust on Windows` below is their one verdict.
+  # One machine, since nobody waits for it: on 2026-12-24 three shared the tests and built every test
+  # program each. The limit allows for the slowest seen that day: 150 s of setup, 5.3 minutes of build,
+  # three times 338 s of tests, and a minute for the scripts and the key store come to about 26 minutes,
+  # and a cold build after a Cargo.lock change adds three.
   test-rust-windows:
-    name: Test Rust on Windows, part ${{ matrix.part }} of 3
+    name: Test Rust on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
     runs-on: windows-2022
-    # budget: 660s (estimated from run 50441913770: 150 s of setup, 230 s of test build, a third of
-    # 617 s of tests; a cold build, as after a Cargo.lock change, adds about 170 s)
-    timeout-minutes: 20
-    strategy:
-      # Every failure in one run, as nextest's `ci` profile gives within a part.
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON((needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true') && '[1, 2, 3]' || '[1]') }}
-    env:
-      PLANNED: ${{ needs.plan.outputs.windows }}
+    # budget: 1560s (estimated: the sum above; the three parts of 2026-12-24 took 11.2 minutes each on
+    # average, which sums to about 20 on one machine)
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -655,29 +427,16 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          # The parts build the same programs under one key, so one of them saves it.
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The tests write thousands of small files in the temporary folder, which is on C:, the system
       # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
       - name: Keep temporary files on the D drive
-        if: env.PLANNED == 'true'
         shell: pwsh
         run: |
           if (Test-Path D:\) {
@@ -687,46 +446,35 @@ jobs:
           else { Write-Host "No D: drive; temporary files stay in $env:TEMP" }
 
       - name: Install dependencies
-        if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Windows release contract tests
-        if: env.PLANNED == 'true' && matrix.part == 1
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
 
       - name: Desktop readiness
-        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm desktop:check
 
       # Only the app's build script needs the sidecar file (Tauri's `externalBin`), and no test starts
-      # it, so an empty stand-in replaces a debug build of the MCP program: 34 s on each of the three
-      # machines (median of 243, 2026-12-21 to 23), after which the test build compiled 20 of its 22
-      # crates again with the tests' features.
+      # it, so an empty stand-in replaces a debug build of the MCP program: 34 s (median of 243,
+      # 2026-12-21 to 23), after which the test build compiled 20 of its 22 crates again with the
+      # tests' features.
       - name: Place a stand-in MCP sidecar for cargo
-        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         shell: bash
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
       # portable ones run on Linux), and the stand-in above replaces its release sidecar build.
       - name: Native vault bridge unit tests on Windows
-        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
       - name: Install cargo-nextest
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         uses: ./.github/actions/install-cargo-nextest
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        # A small selection can leave a part no test, so that alone does not fail it.
         run: >-
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
-          --partition hash:${{ matrix.part }}/3 --no-tests=warn
           $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       # The key store against the runner's own Credential Manager. `ATLAS_REAL_KEY_STORE=1` lets the
@@ -735,10 +483,8 @@ jobs:
       # `--no-capture` prints each `ran` line, and fewer than two fails the step, so a test that
       # skipped cannot pass for one that ran.
       - name: Run the key-store tests against the Windows Credential Manager
-        if: env.PLANNED == 'true' && matrix.part == 1 && needs.plan.outputs.app == 'true'
         shell: bash
         env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
           ATLAS_REAL_KEY_STORE: "1"
         run: |
           log="$(mktemp)"
@@ -751,45 +497,15 @@ jobs:
             exit 1
           fi
 
-      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
-      # Nothing runs, so the JavaScript dependencies stay uninstalled.
-      - name: Refresh main's Rust cache with the Windows test build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
-          cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
-
-  # The one verdict of the parts above, under the name a reused run, `pnpm pr:land` and
-  # `pnpm main:health` read. A matrix result is `success` only when every part that started
-  # succeeded, and a part that did not run is not a pass. On a push whose plan leaves the tests idle
-  # this is skipped: part 1 then only refreshes main's cache, which is no verdict.
-  test-rust-windows-verdict:
-    name: Test Rust on Windows
-    needs: [plan, test-rust-windows]
-    if: ${{ needs.plan.outputs.windows == 'true' && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Require every part
-        env:
-          PARTS: ${{ needs.test-rust-windows.result }}
-        run: |
-          if [ "$PARTS" != "success" ]; then
-            echo "::error::the Windows test parts reported $PARTS"
-            exit 1
-          fi
-          echo "every Windows test part passed"
-
   # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
     runs-on: macos-15
-    # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
-    timeout-minutes: 7
+    # budget: 320s (measured on 2026-12-24: 138 to 311 s)
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -817,32 +533,18 @@ jobs:
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
       # empty stand-in saves building the MCP program, as the Windows lint job does.
       - name: Place a stand-in MCP sidecar for cargo
-        if: needs.plan.outputs.app == 'true'
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Lint Rust with clippy
-        if: needs.plan.outputs.full == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
-
-      - name: Lint the selected Rust crates with clippy
-        if: needs.plan.outputs.full != 'true'
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=all) --all-targets -- -D warnings
 
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
     runs-on: macos-15
-    # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
-    # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
-    # of a 12-minute limit). A change that reaches many crates runs 4,388 tests instead of the app's
-    # 2,586: on 2026-12-22 a 15-minute limit cut one off twice, none failed, with 38 tests and
-    # then 1 still to run (build 3m28s to 4m10s, tests about 10 minutes).
-    timeout-minutes: 25
-    env:
-      PLANNED: ${{ needs.plan.outputs.platform }}
+    # budget: 1280s (measured on 2026-12-24: 945 to 1279 s; a 15-minute limit cut it off twice before)
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -869,20 +571,139 @@ jobs:
       # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
       # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
       - name: Place a stand-in MCP sidecar for cargo
-        if: needs.plan.outputs.app == 'true'
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the app and platform crates on macOS
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
       - name: Doc-tests, what no caller may do with a process
-        if: env.PLANNED == 'true'
         env:
           RUSTC_BOOTSTRAP: "1"
         run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p machine-calls --target-dir src-tauri/target/doc-tests
+
+  # The Linux app compiles code no other job sees: every `cfg(target_os = "linux")` branch (the
+  # Secret Service keyring, the AppImage MCP copy, the NVIDIA guard) and the GTK/WebKitGTK half of
+  # Tauri, whose headers the hosted runner lacks.
+  #
+  # It runs in `ubuntu:22.04` (glibc 2.35), the floor the Linux release promises, so a dependency that
+  # needs a newer system library fails here before a tag. The image is pinned by digest so a verdict
+  # depends only on the tree; bump it deliberately.
+  check-rust-linux:
+    name: Check and lint the app on Linux
+    needs: plan
+    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # budget: 1500s (estimated: apt about 2 min; a cold check of the app crate took 1m17s on a
+    # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it, and
+    # the Linux tests' debug build about as long again)
+    timeout-minutes: 40
+    steps:
+      # What the checkout and the toolchain install need. apt has no wait of its own, so each fetch is
+      # bounded and retried.
+      - name: Install the checkout and toolchain prerequisites
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" update
+          apt-get "${apt_options[@]}" install -y --no-install-recommends ca-certificates curl git
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.1
+          components: clippy
+
+      # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
+      # crates.
+      - name: Install the Tauri build dependencies
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" install -y --no-install-recommends \
+            build-essential file pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev libxdo-dev libdbus-1-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: linux-app-check
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Tauri's build script requires the `externalBin` file to exist; check and clippy never run it,
+      # so an empty stand-in saves building the MCP program.
+      - name: Place a stand-in MCP sidecar for cargo
+        run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      - name: Check the app crate on Linux
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
+
+      - name: Lint the app crate on Linux with clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
+
+      - name: Install cargo-nextest
+        uses: ./.github/actions/install-cargo-nextest
+
+      # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
+      # worker compiles and then panics. These are the app tests whose Linux branch differs: the
+      # keyring readers, the AppImage MCP copy and the NVIDIA guard. No Secret Service runs here;
+      # the readers must return an error, never panic. The bare words are substring filters, as
+      # under `cargo test`.
+      - name: Run the app's Linux-only tests
+        run: >-
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib
+          on_a_runtime_worker keyring agent_setup:: graphics_tests::
+
+      # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
+      # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to
+      # write an item as keyring 3.6.3 wrote it and to count items.
+      - name: Install a Secret Service for the key-store tests
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" install -y --no-install-recommends dbus gnome-keyring libsecret-tools
+
+      # `--unlock` reads a password on standard input, creates the login keyring with it and unlocks
+      # it, so the default collection exists, as the secret-service crate's own CI starts it; the
+      # password is a throwaway. `ATLAS_REAL_KEY_STORE=1` lets the tests in `secrets.rs`
+      # `real_key_store` write under the `ontology-atlas-ci-probe` service alone; `--no-capture`
+      # prints each `ran` line, and fewer than two fails the step, so a test that skipped cannot
+      # pass for one that ran. The runtime-worker probe then runs again, now with the store present.
+      - name: Run the key-store tests against a real Secret Service
+        shell: bash
+        env:
+          ATLAS_REAL_KEY_STORE: "1"
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          log="$(mktemp)"
+          dbus-run-session -- bash -euo pipefail -c '
+            printf "%s" ci-probe | gnome-keyring-daemon --components=secrets --daemonize --unlock
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+              --no-capture real_key_store 2>&1 | tee "$0"
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+              the_system_store_read_on_a_runtime_worker_never_panics
+          ' "$log"
+          ran="$(grep -c 'real key store: ran ' "$log" || true)"
+          if [ "$ran" -lt 2 ]; then
+            echo "::error::$ran of the 2 key-store tests ran against the Secret Service"
+            exit 1
+          fi

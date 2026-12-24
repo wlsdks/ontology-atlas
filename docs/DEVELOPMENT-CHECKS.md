@@ -149,8 +149,8 @@ pass leaves three gaps:
   fails there. Build the history such a test needs in a temporary repository
   (`src-tauri/src/workarounds/count/tests.rs`).
 - **The platform.** Only macOS branches run here. A `#[cfg(windows)]` or
-  `#[cfg(target_os = "linux")]` test runs only in `windows-beta-check.yml` or
-  `linux-check.yml`. `pnpm rust:lint:windows` compiles and lints the Windows
+  `#[cfg(target_os = "linux")]` test runs only in the whole run of
+  `windows-beta-check.yml`, up to four hours after the merge. `pnpm rust:lint:windows` compiles and lints the Windows
   branches of the platform crates from this computer (`RUST_CRATES=ontology-atlas`
   adds the app crate) but runs none of them. A `\\?\C:\…` path or a CRLF
   checkout shows only on Windows, so the two commonest causes now fail here
@@ -185,23 +185,40 @@ fail in two months. The whole hook includes preparation in its reported
 duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); beyond that contract a Rust change runs no
-Rust in the hook, because CI compiles, lints and tests it on every OS it ships
-on, and `pnpm checks:changed` names the changed crates' and app modules' `pnpm rust:test` locally, and that of a
+Rust in the hook, because `pnpm checks:changed -- --run` does it before the hand-over
+and the whole run of `main` does it on every OS after the merge, and `pnpm checks:changed` names the changed crates' and app modules' `pnpm rust:test` locally, and that of a
 crate whose Rust names a changed file by its repository path, as a shared case table.
 
-Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
-native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
-crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
-`cfg(target_family)`, `std::os::*`) and no file system or process in its
-sources tests once, on Linux; the app and every other crate test on macOS and on
-Windows. The macOS jobs run hourly on `main` with every crate; a pull request or
-push runs them only when it changes a file no other system compiles
-(`rust-macos-files.mjs`), the toolchain or this workflow, because GitHub often has
-no macOS runner to give. When none started on main for six hours, `pnpm pr:land`
-starts a manual run; `pnpm main:health` names a red, cut-off or missing one. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
-selects (changed crates and their dependents; version fields alone select none;
-manual runs select every crate). `Plan Rust checks` also runs the planner's own tests on every run,
-so a file a crate reads that would not start this workflow fails the pull request, not a release. Clippy runs per OS, because it lints only the `cfg` branches its host
+**Before a merge, GitHub does not test the app's Rust.** The app's own Rust
+tests, and those of every crate that touches files, processes or the operating
+system, run only on the author's computer: `pnpm checks:changed -- --run`, which
+runs the changed crates and the app modules the change is in, not the whole app.
+Windows, macOS and the app on Linux are checked on `main` up to four hours after
+the merge. An author whose change needs one of them starts a whole run on the
+branch: `gh workflow run windows-beta-check.yml --ref <branch>`.
+
+Rust runs in `windows-beta-check.yml` (`Rust Checks`). A pull request or a push to
+`main` that touches Rust gets the dependency audit, the formatting check, the plan
+and the tests of the portable crates it reaches, all on Linux.
+`node scripts/ci/rust-test-crates.mjs` splits the workspace: a crate with no OS
+branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`, `cfg(target_family)`,
+`std::os::*`) and no file system or process in its sources is portable, and
+`node scripts/ci/rust-impact.mjs` selects the changed ones and their dependents
+(version fields alone select none). `Plan Rust checks` also runs the planner's own
+tests, so a file a portable crate reads that would not start this workflow fails
+the pull request.
+
+A **whole run** tests and lints every crate on Windows and macOS, compares the
+goldens on Windows, tests the portable crates and checks, lints and tests the app
+on Linux. It runs on `main` every four hours, unless one already passed on the
+same tree, and by hand. When none started for six hours, `pnpm pr:land` starts
+one: GitHub fires a schedule best-effort and once fired none for five weeks
+(`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
+It holds no merge. Every landing and `pnpm main:health` name a red one with its
+failed jobs and what merged since the last green one, and a release waits for a
+green one of its exact Git tree.
+
+Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace, Windows lints
 the platform crates; `pnpm rust:lint:windows` runs the Windows one locally. Rustfmt is the same on every OS, so `Check Rust formatting`
 runs it once on Linux beside the plan, and a formatting slip fails the run
@@ -226,44 +243,30 @@ runs Git links `test-git-settings`, so no Git setting of this computer decides a
 backtrace shows and not the types a debugger reads (`[profile.dev]`);
 `CARGO_PROFILE_DEV_DEBUG=full cargo build` makes one that has both. `RUST_CRATES` sits on the cargo steps alone, because
 `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable into its key
-and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in one job. The
-Windows tests run on three machines: each builds every test program and runs
-the third nextest gives it by the hash of the test's name, with temporary files
-on the D: drive the checkout is on, and `Test Rust on Windows` is the one
-verdict of the three. Test
-and lint jobs place an empty stand-in for
-Tauri's `externalBin`, so no pull-request job compiles the release profile it
-does not ship. A push reuses a run that passed every job its plan would run on the same tree (the pull request's,
-`scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
-has tested. Only main saves a Rust cache, so on every push each Rust job
-but the macOS ones, whose hourly run saves theirs, starts: one its plan leaves out asks whether main holds its exact cache key,
-stops when it does, and otherwise compiles without testing and saves the key
-(`rust-cache-refresh.contract.test.ts`). A manual run selects every crate and reuses only a run that did too.
-The installer is built, scanned, installed and opened in
-`build-release-files.yml` alone. GitHub fires a schedule best-effort and once
-fired none for five weeks
-(`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`),
-so a landing starts what a schedule missed.
+and a job-level selection kept pull requests from reading main's cache. The
+Windows tests run on one machine, since nobody waits for them, with temporary
+files on the D: drive the checkout is on. Test and lint jobs place an empty
+stand-in for Tauri's `externalBin`, so none compiles the release profile. A push
+reuses a run that passed the portable tests on the same tree (the pull request's,
+`scripts/desktop/find-passing-run-of-tree.mjs`), and a whole run reuses only a
+whole run. Only main saves a Rust cache, and each whole run of it saves every
+job's (`rust-cache-refresh.contract.test.ts`). The installer is built, scanned,
+installed and opened in `build-release-files.yml` alone.
 
-Linux-only code compiles in `linux-check.yml`, which no other job can do
-because the hosted runner lacks the GTK/WebKitGTK headers. On a pull request or
-push that touches `src-tauri/**` it installs them in `ubuntu:22.04`, the glibc
-floor the Linux release promises, and runs `cargo check` and clippy over the
+The app on Linux needs a job of its own, `check-rust-linux`, because the hosted
+runner lacks the GTK/WebKitGTK headers. It installs them in `ubuntu:22.04`, the
+glibc floor the Linux release promises, and runs `cargo check` and clippy over the
 app crate with an empty stand-in sidecar, then the app tests whose Linux branch
 differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
-compile cannot see a runtime panic. Every run does the same work, so a push whose
-tree an earlier run passed reuses that verdict (`find-passing-run-of-tree.mjs`)
-and only refreshes main's Rust cache when its exact key is missing, installing
-the GTK/WebKitGTK headers only then.
+compile cannot see a runtime panic.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
 `Checks` run and a full-set run (a dispatch with no `compare_to`,
-`scripts/desktop-release/check-release-full-checks.mjs`) and a manual
-`Windows x64 Beta Check` run, which selects every crate, and a push or manual
-`Linux App Check` run on the tag's commit to be green, waits up to 35 minutes for one still
+`scripts/desktop-release/check-release-full-checks.mjs`) and a whole
+`Rust Checks` run, scheduled or manual, on the tag's commit to be green, waits up to 35 minutes for one still
 going, and prints the next step: a rerun of a red run's failed jobs, or a
-manual Beta Check or Linux App Check run where none exists. The release still builds, signs,
+whole Rust run where none exists. The release still builds, signs,
 notarizes, scans, installs and verifies what it ships, and checks the shipped
 MCP program against its size ceiling.
 
@@ -386,26 +389,17 @@ A shared test that fails runs once more. When it fails again and `main` alone
 fails it with the same words on this computer, the pull request merges only
 while `main`'s own runs on GitHub are all green, and the log says so.
 
-While a `Checks` or Windows run of a push to `main` is red, it merges nothing
+While a `Checks` or `Rust Checks` run of a push to `main` is red, it merges nothing
 and names the run and the failed job; it asks once more right before the merge.
 `--repairs-main` merges the repair. The red is lifted by its own green rerun, or
 by a green run of a push made after its first attempt ended: one made earlier
 may have checked only its own difference. A run cut off by a time limit is red,
 and so is one being rerun. One that only lacked a machine, or that a person
 cancelled before a job failed, does not count, and one that cannot be read is a
-warning.
+warning. A red whole run (Windows, macOS, the app on Linux) holds nothing: the
+landing names it and goes on.
 
 The branch on GitHub is deleted only while it ends at the merged commit.
-
-When every other check is green and no attempt of a macOS Rust job ever got a
-runner, the landing waits 10 minutes from the later of the last green one and
-the job's own queue time, then merges and says in the log and on the pull
-request that macOS was not checked. The checks are read again right before the
-merge, and an answer GitHub does not give means wait. The push to `main` asks
-for a Mac again; when its macOS jobs fail or get no runner, `pnpm main:health`
-names the newest such run until that run, rerun, or a later hourly or manual run
-of every crate passes. A macOS job that ever started is awaited, its failure
-refuses, and no job of another system is ever left out.
 
 While `main`'s newest whole browser run is red, or older than 48 hours, it
 prints one line naming that run and its failing spec files. It still merges:
@@ -436,8 +430,7 @@ each failed lane behind it must have stopped at a setup step (checkout,
 toolchain, dependency install, cache, a handed-over artifact) or at no step at
 all. A lane that stopped at a test, lint or build step is handed back without a
 rerun, since the same commit is judged the same way; `--flaky=<job>` names a
-lane known to flake, which then reruns once without naming the aggregate. A
-job no runner took reruns up to twice, but for the macOS jobs above.
+lane known to flake, which then reruns once without naming the aggregate.
 
 Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
 the repository's common Git folder: the pull request, its start and end, its
@@ -479,15 +472,15 @@ shows each lane's last time and the range of its recent passes from it.
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
-| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings; hourly on main, before merge only for macOS-only code |
-| Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS; hourly on main, before merge only for macOS-only code |
-| Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
-| Native · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings, beside the tests rather than before them |
-| Native · test Rust on Windows (x3, then one verdict) | 660 s per part | estimated from one machine's 1,090 s (run 50441913770, 2026-12-19: 150 s of setup, 230 s of build, 617 s for 2,841 tests) | the app and the platform crates on Windows |
-| Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
-| Native · key store on a real Secret Service and Credential Manager (`linux-check.yml`; `windows-beta-check.yml` part 1; `ATLAS_REAL_KEY_STORE=1`) | 90 s | estimated: the package install about 30 s, the tests seconds; never run before this change | a key saved through `StoredKey` reads back and deletes; an item keyring 3.6.3 wrote is read, updated in place as one item, and deleted |
-| Native · reuse a passing run of the same tree (push, manual; `linux-check.yml` on push) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
-| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks, the native tests and the Linux check |
+| Whole run · lint Rust on macOS | 320 s | 138 to 311 s (2026-12-24) | `unix` and macOS-only lint findings, on `main` every four hours |
+| Whole run · test Rust on macOS | 1280 s | 945 to 1279 s (2026-12-24) | the app and the platform crates on the shipped OS, on `main` every four hours |
+| Whole run · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
+| Whole run · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings |
+| Whole run · test Rust on Windows | 1560 s | estimated, one machine: setup 150 s, a build of 3.4 to 5.3 min and three parts of 206 to 338 s of tests (2026-12-24) | the app and the platform crates on Windows |
+| Whole run · check, lint and test the app on Linux | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
+| Whole run · key store on a real Secret Service and Credential Manager (`ATLAS_REAL_KEY_STORE=1`) | 90 s | estimated: the package install about 30 s, the tests seconds; never run before this change | a key saved through `StoredKey` reads back and deletes; an item keyring 3.6.3 wrote is read, updated in place as one item, and deleted |
+| Native · reuse a passing run of the same tree (push, whole run) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks and a whole Rust run |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
 | Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and open the map, and each is attested |
 | Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
@@ -592,7 +585,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check, the newest merge whose macOS jobs failed or got no runner while no run of every crate has passed since, a red hourly macOS Rust run or none for six hours, or a job of one that no runner took and so never ran, with its rerun command (a Rust job its plan left idle counts for nothing); exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
+| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks or Rust run, a red whole Rust run with what merged since the last green one, none for six hours, or a job of one that no runner took, with its rerun command; exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm mcp:build-local` · `pnpm mcp:build-binary` | The MCP program. The local one is what an agent or a test starts from a checkout: `[profile.local]` in `src-tauri/Cargo.toml`, without the shipping link, at `src-tauri/binaries/local/`; the Git hooks build it. The other has the shipping profile, at `src-tauri/binaries/`, where Tauri packages the app from; the commands that package the app run it first. `mcp/src/index.js` starts the newer of the two |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
 | `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature. Built without LTO, as CI's shared MCP program is, so both use one set of compiled dependencies |
@@ -614,7 +607,7 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While a Checks or Windows run on `main` is red and not lifted only `--repairs-main` merges. A macOS job no runner takes holds it 10 minutes. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While a Checks or Rust run of a push to `main` is red and not lifted only `--repairs-main` merges. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |

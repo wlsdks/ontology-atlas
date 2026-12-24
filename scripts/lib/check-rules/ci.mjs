@@ -7,7 +7,7 @@
  * exact pin of its YAML writer), and the file itself.
  */
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
-  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|run-ci-lane|rust-impact|rust-macos-files|rust-test-crates|suggest-focused-checks)\.mjs$/,
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|run-ci-lane|rust-impact|rust-test-crates|suggest-focused-checks)\.mjs$/,
   /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|local-run|package-script-files|playwright-server-owner|quarantine|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
   /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
@@ -55,7 +55,7 @@ export const PLANNED_PATHS = Object.freeze([
   /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
   /^LICENSE$/,
   /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig(?:\.[^/]+)?\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
-  // Cargo's settings for every crate; `rust-impact.mjs` starts each Rust lane on it.
+  // Cargo's settings for every crate; `rust-impact.mjs` selects every crate on it.
   /^\.cargo\/config\.toml$/,
   // A third-party directory reads this at the repository root and nothing here builds from it,
   // so it is known and drives no lane. `glama.json` names who may maintain the Glama listing.

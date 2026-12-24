@@ -127,7 +127,7 @@ jobs:
       - name: Verify bundled ACP registry is current
         run: pnpm acp:registry:check
 
-  # The code's tests ran before the tag: `Checks`, the native Rust tests in `Windows x64 Beta Check`.
+  # The code's tests ran before the tag: `Checks`, the native Rust tests in a whole run of `Rust Checks`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
   # commit or on another commit with the same Git tree, such as the version branch before its merge.
   # A push to main tests only what its change affects,
@@ -155,7 +155,7 @@ jobs:
             scripts/desktop
             scripts/desktop-release
 
-      - name: Require green Checks and Windows x64 Beta Check runs on the release commit
+      - name: Require green Checks and whole Rust Checks runs on the release commit
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
