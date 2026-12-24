@@ -6,7 +6,6 @@
 
 mod base_line;
 mod briefing;
-#[cfg(not(windows))]
 mod changed;
 mod changes;
 mod classify;
@@ -91,7 +90,6 @@ pub(crate) use base_line::base_reference;
 // What the caller asks in Git's own words, through the one hardened way Atlas starts Git.
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
-#[cfg(not(windows))]
 pub(crate) use changed::{Changed, changed};
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;

@@ -87,8 +87,15 @@ waits for the merge, since the map counts the checkout. Otherwise it names why
 (nothing removed, no check, a check that passes on the old code or fails on the
 new, a new workaround) and offers **Send this back** to the same conversation.
 Once the removed lines leave the checked-out files (merge, squash or rebase),
-the counts step down once and **Remove the worktree** is offered. **Discard the
-fix** deletes the worktree and branch after a confirmation. Results live only
+the counts step down once and **Remove the worktree** is offered. It and
+**Discard the fix** ask the same question first, which names what would be lost:
+commits on no other branch, files not committed, what Atlas left out of the fix,
+and what Git ignores. Atlas then ends the fix's conversations, looks once more,
+and deletes the worktree and last its branch. If anything changed since the
+question it deletes nothing. It keeps a worktree that holds another repository or
+an unfinished Git operation, or whose branch is in use elsewhere, and says why.
+The worktree of an agent that ended before it took the brief goes unasked, and
+only while it holds nothing. Results live only
 while Atlas runs: after a restart a fix is found again from Git and reads "Not
 counted yet" with **Check again**. A worktree moved or deleted by hand is
 reported and nothing else is deleted. Where a fix lives:

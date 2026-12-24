@@ -1,9 +1,13 @@
 //! A person's change of `connectors.json`. The page names the change and the version it saw; the text
 //! of the file is read, changed and written here, and the page is told the file as it is after.
 
+use std::io::Read;
+
 use atlas_contract::FailureCode;
 use vault_records::VaultRecord;
-use vault_records::connectors::{ConnectorsChangeAsked, ConnectorsFile, ConnectorsRefused};
+use vault_records::connectors::{
+    ConnectorsChangeAsked, ConnectorsFile, ConnectorsRefused, FILE_MAX_BYTES,
+};
 
 use super::asked_vault::AskedVault;
 use super::save_over::Over;
@@ -34,7 +38,8 @@ fn change_connectors(
     let held = vault
         .read_record(ConnectorsFile::FILE, |file| {
             let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).map(|_| bytes)
+            let mut within = Read::take(file, FILE_MAX_BYTES + 1);
+            within.read_to_end(&mut bytes).map(|_| bytes)
         })
         .map_err(|error| {
             log::debug!("{RELATIVE_PATH} was not read: {error}");
@@ -76,7 +81,7 @@ mod tests {
     use crate::test_folder::TestFolder;
     use crate::vault::another_writer::AnotherWriter;
     use serde_json::{Value, json};
-    use std::fs;
+    use std::fs::{self, File};
 
     const PLANTED: &str = "ntn_planted_by_hand";
 
@@ -98,9 +103,19 @@ mod tests {
 
     /// The page's request, made on what the file is told as now.
     fn change(root: &TestFolder, change: &Value) -> Result<ConnectorsFile, String> {
-        let held = fs::read(root.join(RELATIVE_PATH)).ok();
+        let held = File::open(root.join(RELATIVE_PATH)).ok().map(|file| {
+            let mut bytes = Vec::new();
+            file.take(FILE_MAX_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .unwrap();
+            bytes
+        });
         let told = serde_json::to_value(ConnectorsFile::of(held.as_deref())).unwrap();
-        let asked = json!({ "change": change, "seen": told.get("version") });
+        let rows = told.get("rows").and_then(Value::as_array);
+        let shown = rows
+            .and_then(|rows| rows.iter().find(|row| row["server"]["id"] == change["id"]))
+            .map(|row| &row["version"]);
+        let asked = json!({ "change": change, "seen": told.get("version"), "shown": shown });
         change_connectors(
             &AskedVault::from(root.as_path()),
             &serde_json::from_value(asked).unwrap(),
@@ -207,6 +222,23 @@ mod tests {
         drop(scope);
         assert_eq!(refused, "vault-root-not-granted");
         assert!(!elsewhere.join(".ontology-atlas").exists());
+    }
+
+    /// A sparse file of 4 GB: read whole, it would take the memory of the app.
+    #[test]
+    fn a_file_past_the_limit_is_refused_and_not_read_to_its_end() {
+        let root = vault_with(Some("{\"version\":1,\"connectors\":[]}"));
+        let file = File::options()
+            .write(true)
+            .open(root.join(RELATIVE_PATH))
+            .unwrap();
+        file.set_len(4 << 30).unwrap();
+        let started = std::time::Instant::now();
+        assert_eq!(
+            change(&root, &save(server("a", "/bin/a"))).unwrap_err(),
+            "connectors-damaged"
+        );
+        assert!(started.elapsed().as_millis() < 500);
     }
 
     #[test]

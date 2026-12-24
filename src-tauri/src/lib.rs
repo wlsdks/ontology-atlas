@@ -117,6 +117,10 @@ fn register_operations<R: tauri::Runtime>(
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads);
     vault::operations::register(catalogue, &vault::reads::Reads);
+    workarounds::operations::register(
+        catalogue,
+        &workarounds::fix_worktree::deletion::Fixes::of(app),
+    );
     features::register(app, catalogue);
 }
 
@@ -304,7 +308,7 @@ pub fn run() {
         .manage(source_search::SourceSearches::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
-        .manage(workarounds::fix_worktree::FixConversations {
+        .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
@@ -486,8 +490,6 @@ pub fn run() {
             workarounds::workarounds_fix_list,
             workarounds::workarounds_fix_check_prepare,
             workarounds::workarounds_fix_judge,
-            workarounds::workarounds_fix_discard,
-            workarounds::workarounds_fix_remove,
             workarounds::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
@@ -1048,7 +1050,7 @@ mod startup_tests {
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::ImproveHistory{forget:harness_improve::runtime::forget,})",
-            "workarounds::fix_worktree::FixConversations{\
+            "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
             "letlaunched=webview_verify::launch_folders();",

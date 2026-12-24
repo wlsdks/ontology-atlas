@@ -56,7 +56,7 @@ describe('guarded service setup', () => {
       f.replace([inspection.record, sibling]); secrets.refs.add(secretRef); return { secretRef, stored: true, last4: null };
     });
     expect((await f.setup.save(inspection, 'TOKEN', 'test', f.current, () => {})).ok).toBe(true);
-    expect((await f.store.read()).connectors).toContainEqual(sibling);
+    expect((await f.store.read()).connectors).toContainEqual(expect.objectContaining({ id: 'sibling', name: 'other', command: '/bin/changed' }));
   });
   it.each(['stage', 'secret', 'activate'] as const)('stops after an already-issued %s operation when the flow is cancelled', async (phase) => {
     const held = deferred(); const started = deferred();
@@ -107,7 +107,7 @@ describe('ambiguous and unconfirmed metadata', () => {
     const f = fixture([imported, unrelated]);
     secrets.refs.add('connector:shared-id:TOKEN');
     expect(await f.inspect()).toBe('setupConflict');
-    expect((await f.store.read()).connectors).toEqual([imported, unrelated]);
+    expect((await f.store.read()).connectors).toMatchObject([imported, unrelated]);
     expect(f.writes).toHaveLength(0); expect(secrets.set).not.toHaveBeenCalled(); expect(f.approve).not.toHaveBeenCalled();
   });
   it('reopens an unconfirmed first write under the same ID instead of treating it as deletion', async () => {

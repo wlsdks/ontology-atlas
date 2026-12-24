@@ -13,6 +13,7 @@ use crate::script_imports::{ScriptImport, read_script_imports};
 use crate::source_language::SourceLanguage;
 
 /// The imports a file holds, in the form its language places them.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileReading {
     Rust(RustDependencies),
     Python(Vec<PythonImport>),

@@ -31,8 +31,6 @@ export const WORKAROUND_COMMANDS = [
   "workarounds_fix_list",
   "workarounds_fix_check_prepare",
   "workarounds_fix_judge",
-  "workarounds_fix_discard",
-  "workarounds_fix_remove",
   "workarounds_map_folder_brief",
 ] as const;
 

@@ -452,10 +452,9 @@
       "merged": "Merged: {count, number} fewer this week",
       "seeChange": "See the change",
       "discard": "Discard the fix",
-      "discardConfirm": "Delete the worktree {path} and the branch {branch}? What the agent changed there is lost. Your checkout is not touched.",
+      "discardConfirm": "Delete the worktree {path} and the branch {branch}? Your checkout is not touched.",
       "discardYes": "Delete worktree and branch",
       "removeWorktree": "Remove the worktree",
-      "removeConfirm": "Delete the worktree {path}? Its branch is already merged. Anything Atlas left out of the fix is deleted with it.",
       "nothingRemoved": "Not counted: the change removes none of the counted workarounds.",
       "noCheck": "Not counted: the change adds no check, so the workaround can come back.",
       "checkPassesOld": "Not counted: {check} passes on the old code too, so it would not catch the workaround.",
@@ -468,14 +467,32 @@
         "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code.",
         "notCommitted": "Atlas did not commit the fix: it holds something other than ordinary files and links, or a file over 10 MB, or more than 50 MB in all.",
         "notCommittedFiltered": "Atlas did not commit the fix: Git passes a file it changed through a program first, to encrypt it for example, and Atlas would store the file without that. Commit it with Git in your own terminal.",
-        "notCommittedNoIdentity": "Atlas did not commit the fix: Git has no name or email for your commits here, and Atlas does not invent one. Set both in a terminal with git config user.name and git config user.email, then check again."
+        "notCommittedNoIdentity": "Atlas did not commit the fix: Git has no name or email for your commits here, and Atlas does not invent one. Set both in a terminal with git config user.name and git config user.email, then check again.",
+        "busy": "Atlas is still making another change in this repository. Check again when it ends."
       },
       "checkAgain": "Check again",
       "sendBack": "Send this back to {agent}",
       "stopped": "The agent stopped before finishing. {branch} keeps what it changed.",
-      "startFailed": "{agent} did not start: {reason}. The new worktree held no change and was removed.",
+      "startFailed": "Atlas could not make a worktree for this fix, so {agent} did not start.",
       "openAgents": "Open Agent setup",
-      "worktreeGone": "The worktree {path} is no longer there, so this fix cannot be checked. The branch {branch} is kept if it still exists."
+      "worktreeGone": "The worktree {path} is no longer there, so this fix cannot be checked. The branch {branch} is kept if it still exists.",
+      "agentExited": "{agent} ended before it took the work.",
+      "looking": "Looking at what would be lost…",
+      "deleting": "Atlas is deleting the worktree and the branch.",
+      "emptyDeleted": "The new worktree held no change and was deleted.",
+      "worktreeStays": "The worktree {path} stays: it holds work that stands nowhere else.",
+      "branchKept": "The worktree is deleted. Git did not delete the branch {branch}, so it is still there.",
+      "notDeleted": "The worktree was not deleted.",
+      "deletionUnknown": "Atlas could not tell whether all of this was deleted. Run git worktree list and git branch in a terminal to see whether {branch} is still there.",
+      "nothingLost": "Nothing is lost: no commit is only on this branch, and no file here is uncommitted.",
+      "lost": "What is lost",
+      "lossMore": "and {count, number} more",
+      "loss": {
+        "commits": "{count, plural, one {# commit is only on this branch and is lost:} other {# commits are only on this branch and are lost:}}",
+        "uncommitted": "{count, plural, one {# file is not committed and is lost:} other {# files are not committed and are lost:}}",
+        "leftOut": "{count, plural, one {Atlas left # file out of the fix, and it is lost:} other {Atlas left # files out of the fix, and they are lost:}}",
+        "ignored": "{count, plural, one {Git ignores # file or folder here, and it is lost:} other {Git ignores # files or folders here, and they are lost:}}"
+      }
     },
     "empty": {
       "none": "No workarounds in {files, plural, one {# file} other {# files}}. Animation loops and named delays are not counted.",

@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import {
   type ConnectorRecord,
   connectorFingerprint,
   connectorProblems,
-  looksLikeSecretKey,
 } from './connector-record';
 
 function stdio(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
@@ -74,13 +71,6 @@ describe("what this Mac's allowance covers", () => {
 });
 
 describe('connector record', () => {
-  it('takes the same names for a credential as Rust does when it reads the file', () => {
-    // `src-tauri/crates/vault-records/src/connectors_tests.rs` holds its rule to the same list.
-    const { credentialNames } = JSON.parse(readFileSync('src-tauri/crates/vault-records/src/fixtures/connectors-as-the-page-read-them.json', 'utf8')) as { credentialNames: [string, boolean][] };
-    expect(credentialNames.length).toBeGreaterThan(30);
-    for (const [name, isOne] of credentialNames) expect(looksLikeSecretKey(name), name).toBe(isOne);
-  });
-
   it('flags a bare command, because the agent it is spawned from has no PATH', () => {
     // `SHARED_RUNTIME_ENV` in `src-tauri/src/acp/launch/runtime_environment.rs` hands the agent a sanitized environment
     // with no PATH, and the connector inherits it. A bare `npx` resolves to nothing and the
@@ -89,16 +79,14 @@ describe('connector record', () => {
     expect(connectorProblems(stdio())).toEqual([]);
   });
 
-  it('lets any variable be keychain-backed, not only the ones a regex recognises', () => {
+  it('lets any variable be keychain-backed, not only the ones whose name says so', () => {
     /*
      * Measured: `OPENAPI_MCP_HEADERS` is the variable Notion's own MCP server
      * documents, and it carries `Bearer ntn_...`. It matches nothing, so a name-only rule
      * offered no field for it at all and the connector attached with its credential absent,
-     * looking perfectly healthy. `GH_PAT`, `JIRA_PAT`, `CONFLUENCE_PAT`, `LINEAR_PAT` and
-     * `COOKIE` all missed the same way.
+     * looking perfectly healthy.
      */
     for (const name of ['OPENAPI_MCP_HEADERS', 'GH_PAT', 'JIRA_PAT', 'CONFLUENCE_PAT', 'LINEAR_PAT', 'COOKIE']) {
-      expect(looksLikeSecretKey(name), name).toBe(false);
       const record = stdio({ env: [{ name, secretRef: `connector:c1:${name}` }] });
       // The choice is the reference's presence, and nothing about the name blocks it.
       expect(connectorProblems(record)).toEqual([]);

@@ -1,15 +1,13 @@
 //! What a command, a target or prose hides: secrets by the name, the option or the shape that gives
 //! them away. Read from the text alone, which may be a shell line, a script or a sentence.
 
-use super::substitution_end;
-
 /// What a secret-named value is shown as.
-pub(crate) const MASK: &str = "••••";
+pub const MASK: &str = "••••";
 
 /// Whether a variable, flag, header or key of this name holds a secret: `*_TOKEN`, `*_KEY`,
 /// `*SECRET*`, `*PASSWORD*`, `Authorization`, a cookie and the like. Case and `-`/`_` do not
 /// matter. Masking a value that was no secret costs a word; missing one would show it.
-pub(crate) fn is_secret_name(name: &str) -> bool {
+pub fn is_secret_name(name: &str) -> bool {
     let name: String = name
         .chars()
         .map(|c| {
@@ -38,6 +36,45 @@ pub(crate) fn is_secret_name(name: &str) -> bool {
             name,
             "AUTHORIZATION" | "PROXY_AUTHORIZATION" | "COOKIE" | "SET_COOKIE" | "AUTH" | "PASS"
         )
+}
+
+/// Whether a variable or a header an MCP server is given under this name is a secret. Broader than
+/// [`is_secret_name`], since such a name is never a word of prose: one name too many costs a step in
+/// the keychain, one too few leaves a live token in a file that syncs.
+pub fn is_secret_variable(name: &str) -> bool {
+    is_secret_name(name) || names_a_credential(name)
+}
+
+/// The names whose value Atlas never took from a vault's file.
+pub fn names_a_credential(name: &str) -> bool {
+    const PARTS: [&str; 11] = [
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "credential",
+        "apikey",
+        "api-key",
+        "authorization",
+        "bearer",
+        "_key",
+        "key_",
+    ];
+    let name = name.to_ascii_lowercase();
+    let is_in_word =
+        |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
+    name.ends_with("key")
+        || PARTS.iter().any(|part| name.contains(part))
+        || name.match_indices("key").any(|(at, key)| {
+            let (before, rest) = name.as_bytes().split_at(at);
+            !is_in_word(before.last()) && !is_in_word(rest.get(key.len()))
+        })
+}
+
+/// Whether the text shows a secret: a token by its shape, a password in an address, or the value of a
+/// name or an option that says it is one.
+pub fn holds_secret(text: &str) -> bool {
+    mask_secrets(text) != text
 }
 
 /// `API_TOKENS` holds secrets and `max_tokens` a count, so its value decides.
@@ -89,11 +126,11 @@ const JSON_TOKEN_START: &str = "eyJ";
 const TOKEN_MIN_TAIL: usize = 16;
 
 /// The byte at `index`, or NUL past the end: no rule here matches NUL.
-pub(super) fn byte_at(bytes: &[u8], index: usize) -> u8 {
+pub fn byte_at(bytes: &[u8], index: usize) -> u8 {
     bytes.get(index).copied().unwrap_or(0)
 }
 
-pub(super) fn is_name_byte(byte: u8) -> bool {
+pub fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
 }
 
@@ -110,7 +147,7 @@ fn ends_value(byte: u8) -> bool {
 /// `MASK`: `NAME=value`, `NAME: value`, `"name": "value"`, `--name value`, `--name=value`,
 /// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`, `eyJ…`, and
 /// what `SECRET_OPTIONS` lists. O(length) but for an `@` looked for within `PASSWORD_MAX_BYTES`.
-pub(crate) fn mask_secrets(text: &str) -> String {
+pub fn mask_secrets(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
@@ -672,4 +709,58 @@ fn skip_blanks(bytes: &[u8], from: usize) -> usize {
 
 fn is_quote(byte: u8) -> bool {
     byte == b'"' || byte == b'\''
+}
+
+/// Where a `(…)` opened at `open` closes, past nested parentheses and quotes; the text's end if
+/// it never does.
+pub fn substitution_end(bytes: &[u8], open: usize) -> usize {
+    let mut depth = 0usize;
+    let mut at = open;
+    while at < bytes.len() {
+        match byte_at(bytes, at) {
+            b'(' => depth += 1,
+            b')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return at + 1;
+                }
+            }
+            b'\\' => at += 1,
+            quote @ (b'\'' | b'"') => {
+                at += 1;
+                while at < bytes.len() && byte_at(bytes, at) != quote {
+                    if quote == b'"' && byte_at(bytes, at) == b'\\' {
+                        at += 1;
+                    }
+                    at += 1;
+                }
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    bytes.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_variables_name_is_judged_more_broadly_than_a_word_of_prose() {
+        for name in [
+            "GH_PAT",
+            "COOKIE",
+            "DB_PASS",
+            "KEY_ID",
+            "MY_TOKENS",
+            "bearer",
+        ] {
+            assert!(is_secret_variable(name), "{name}");
+        }
+        for name in ["PATH", "NODE_ENV", "DATABASE_URL", "COMPASS"] {
+            assert!(!is_secret_variable(name), "{name}");
+        }
+        assert!(!is_secret_name("tokens") && !is_secret_name("key"));
+    }
 }

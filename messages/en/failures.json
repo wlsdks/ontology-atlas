@@ -16,6 +16,7 @@
   "connectors-damaged": "The file that lists this folder's MCP servers could not be read, so nothing was saved. Open .ontology-atlas/connectors.json and fix or delete it.",
   "connectors-too-large": "This MCP server would make the file that lists them larger than 1 MB, so it was not saved. Shorten its arguments or values, then save again.",
   "connectors-plain-secret": "A token would have been written in plain text, so nothing was saved. Keep that value in the keychain instead.",
+  "connectors-server-changed": "This MCP server has changed since it was shown here, so nothing was changed. Check it as it is now, then try again.",
   "connectors-setup-conflict": "This MCP server changed while it was being set up, or another one has its name, so nothing was saved. Check it in the list, then set it up again.",
   "not-utf8": "This file is not UTF-8, so it cannot be edited here. Saving it would replace the characters it cannot decode.",
   "mcp-entry-twice": "This file names Ontology Atlas twice, so Atlas takes nothing out. Open the file, delete one of the two, then try again.",
@@ -185,5 +186,16 @@
   "cleanup-unsupported": "Atlas cannot clean up worktrees on this system, because it cannot tell which folders are in use. Remove one in a terminal with git worktree remove.",
   "cleanup-nothing-to-put-back": "Atlas no longer holds what this cleanup removed. The commits are still in your main branch, so you can make a branch from them in a terminal.",
   "cleanup-branch-taken": "Another branch has this name now, so Atlas did not put the old one back. Rename the new branch, then put back again.",
-  "cleanup-folder-taken": "Something else is where this folder was, so Atlas did not put it back. Move it away, then put back again."
+  "cleanup-folder-taken": "Something else is where this folder was, so Atlas did not put it back. Move it away, then put back again.",
+  "fix-unknown": "This fix is no longer there.",
+  "fix-worktree-gone": "The worktree of this fix is no longer where Atlas made it, so nothing was deleted.",
+  "fix-operation-open": "A rebase, merge or another Git command stopped half way in this worktree, so Atlas left it alone. Finish or cancel it there, then try again.",
+  "fix-head-elsewhere": "This worktree is no longer on the branch of the fix, and commits made in it could be lost, so Atlas left it alone. Switch it back to that branch, then try again.",
+  "fix-branch-in-use": "Another worktree is using the branch of this fix, so Atlas left both alone. Switch that one to another branch, then try again.",
+  "fix-holds-repository": "Another repository or worktree is inside this one and would be deleted with it, so Atlas left it alone. Move it out, then try again.",
+  "fix-still-changing": "Files in this worktree are still changing, so Atlas left it alone. Try again when the work in it has ended.",
+  "fix-unreadable": "Atlas could not read everything in this worktree, so it deleted nothing.",
+  "fix-agent-still-running": "Atlas could not stop the agent that works in this worktree, so it deleted nothing. Stop the agent, then try again.",
+  "fix-changed-since": "Something in this worktree changed after you saw what would be lost, so Atlas deleted nothing. Look again.",
+  "fix-worktree-partly-deleted": "Only a part of the worktree could be deleted. The rest and the branch are still there. Close any program that uses a file in it, then try again."
 }

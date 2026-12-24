@@ -1218,9 +1218,32 @@ pass the door (S10).
     `Performs` and a macro for failure codes were tried and saved nothing.
   - *Wrong if* a second caller, a bot or a run, may push, pull or restore: it needs an offer on a card, and
     that act is written then, with that caller (S19, S22).
+- 2026-12-24: S12 is built: `fix_worktree_delete` replaces Discard and Remove of a fix's worktree, and the
+  fix's three other commands that write take a turn.
+  - "Commits only here" asks every other branch, tag and remote branch, so whether HEAD holds the branch is
+    no question of its own. `git log --all` would have said that nothing is lost: it counts the HEAD of the
+    very worktree that is deleted.
+  - One digest covers every file's stamp, ignored files too, so a note written after the question opened
+    keeps the worktree. It is read before and after the status, and the act looks once more after the
+    fix's conversations have ended.
+  - Kept, each with a reason: another repository or worktree inside, an unfinished Git operation there, a
+    HEAD on no branch or another, the branch in use elsewhere. Cleanup and this act share those checks in
+    `hardened-git`.
+  - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
+  - A turn is taken only in a command's own file and lent as `&Turn`.
+  - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
+    waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
   - By the narrower I2 above: a server taken off the list can be added again.
   - So the change crosses as the vault's other checked saves do, by a command on the handler list,
     which grew by one line (`vault_connectors_change`) in `shrinking-lists.toml`.
   - What a guided setup checked on the page (its server as it saw it, no other of that name) is
     checked in Rust, on the bytes that are then written.
+- 2026-12-24: S30, after its security review.
+  - What a secret looks like has one owner, the crate `secret-text`: the shown command line and the
+    server list both ask it, and the page has no rule of its own.
+  - "A secret typed by hand never reaches the page's messages" holds for the names Atlas always withheld.
+    A server that works with a secret under a name newly known would stop without it, and the page is what
+    starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
+    the arguments or the address crosses too, since the person allows that line by reading it.
+  - A save or a removal names the version of its row, so a change nobody saw is not undone.
