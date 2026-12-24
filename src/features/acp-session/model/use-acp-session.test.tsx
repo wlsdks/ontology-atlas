@@ -180,7 +180,7 @@ import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
-import { TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
+import { TEXT_DRAW_MS, TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
 import { unavailableTaskBaseline } from './tauri-task-baseline';
 
 describe('queued permission identity', () => {
@@ -248,6 +248,78 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+describe('streamed text is drawn together', () => {
+  const update = (body: Record<string, unknown>) => bridge.listener?.(JSON.stringify({
+    jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: body },
+  }));
+  const say = (text: string) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+  const finish = () => bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'end_turn' } }));
+  const answerOf = (events: readonly import('./conversation/acp-events').AcpEvent[]) =>
+    events.flatMap((event) => (event.kind === 'agent' ? [event.text] : []));
+
+  async function answering(putAway = false) {
+    let draws = 0;
+    const view = renderHook((props: { putAway: boolean }) => {
+      draws += 1;
+      return useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', putAway: props.putAway });
+    }, { initialProps: { putAway } });
+    const starting = view.result.current.start();
+    await waitFor(() => expect(bridge.release).not.toBeNull());
+    await act(async () => { bridge.release?.(); await starting; });
+    bridge.holdPrompt = true;
+    let sent!: Promise<unknown>;
+    act(() => { sent = view.result.current.send('question'); });
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    vi.useFakeTimers();
+    return { ...view, sent, draws: () => draws };
+  }
+
+  it('shows the first words at once and draws a hundred more chunks in a few turns of the screen', async () => {
+    const { result, draws } = await answering();
+    act(() => { say('0'); });
+    expect(answerOf(result.current.events)).toEqual(['0']);
+
+    const before = draws();
+    for (let chunk = 1; chunk <= 100; chunk += 1) {
+      act(() => { say('.'); });
+      act(() => { vi.advanceTimersByTime(2); });
+    }
+    act(() => { vi.advanceTimersByTime(TEXT_DRAW_MS); });
+    expect(answerOf(result.current.events)).toEqual([`0${'.'.repeat(100)}`]);
+    expect(draws() - before).toBeLessThanOrEqual(200 / TEXT_DRAW_MS + 1);
+  });
+
+  it('draws the text before a tool call with the call, never after it', async () => {
+    const { result } = await answering();
+    act(() => { say('I will '); });
+    act(() => { say('look.'); update({ sessionUpdate: 'tool_call', toolCallId: 't-1', title: 'Read', status: 'pending' }); });
+    expect(result.current.events.slice(-2).map((event) => event.kind)).toEqual(['agent', 'tool']);
+    expect(answerOf(result.current.events)).toEqual(['I will look.']);
+  });
+
+  it('has the whole answer in the same drawing that says the turn is over', async () => {
+    const { result, sent } = await answering();
+    act(() => { say('All '); });
+    act(() => { say('done.'); });
+    await act(async () => { finish(); await sent; });
+    expect(result.current.status).toBe('ready');
+    expect(answerOf(result.current.events)).toEqual(['All done.']);
+    expect(result.current.lastTurnUpdateAt).toBeNull();
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(result.current.lastTurnUpdateAt, 'a late timer said the ended turn is alive').toBeNull();
+  });
+
+  it('a panel put away draws less often and catches up the moment it is back', async () => {
+    const { result, rerender } = await answering(true);
+    act(() => { say('a'); });
+    act(() => { say('b'); });
+    act(() => { vi.advanceTimersByTime(TEXT_DRAW_MS * 2); });
+    expect(answerOf(result.current.events)).toEqual(['a']);
+    rerender({ putAway: false });
+    expect(answerOf(result.current.events)).toEqual(['ab']);
+  });
+});
+
 describe('analysis turn capture', () => {
   const answer = (text: string) => bridge.listener?.(JSON.stringify({
     jsonrpc: '2.0', method: 'session/update',
@@ -275,7 +347,7 @@ describe('analysis turn capture', () => {
     Object.freeze(firstAnswer);
     act(() => answer('answer.'));
     expect(firstAnswer).toMatchObject({ kind: 'agent', text: 'A cited ' });
-    expect(result.current.events.at(-1)).toMatchObject({ kind: 'agent', id: firstAnswer?.id, text: 'A cited answer.' });
+    await waitFor(() => expect(result.current.events.at(-1)).toMatchObject({ kind: 'agent', id: firstAnswer?.id, text: 'A cited answer.' }));
     rerender({ observer: second });
     await act(async () => { finish(); await sent; });
     expect(firstDone).toHaveBeenCalledTimes(1);

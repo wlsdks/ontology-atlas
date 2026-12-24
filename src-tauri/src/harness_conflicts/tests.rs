@@ -14,7 +14,7 @@ use super::trial_folder::TrialFolder;
 use super::{Opened, Remembered, holds_secrets, locked};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::vault::{EnforcedScope, grant_source_root};
 use crate::work_status::operations::{WorkStatusRead, WorkStatusReadInput};
 use crate::work_status::running::Running;
 

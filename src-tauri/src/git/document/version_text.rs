@@ -25,7 +25,7 @@ use super::super::runner::run_git;
 use super::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 use super::{NamedCommit, is_file_at, read_identity, validate_restore_source, vault_document_path};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -168,11 +168,11 @@ struct Folder {
 
 impl Folder {
     fn open(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = validate_vault_dir(vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         Ok(Self {
-            vault_dir,
+            vault_dir: vault_dir.into_path(),
             repo_root,
             vault_spec,
         })

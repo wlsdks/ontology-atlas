@@ -19,7 +19,7 @@ use super::repo::{find_repo_root, unfinished};
 use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
 use super::runner::{GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod chosen;
 mod entries;
@@ -131,7 +131,7 @@ pub fn git_commit_chosen(
     files: Vec<FileChosen>,
 ) -> Result<Option<GitCommitAnswer>, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let Some(message) = Message::written(&subject, description.as_deref()) else {
             return Ok(Some(GitCommitAnswer::NoSubject));
         };
@@ -148,7 +148,7 @@ pub fn git_commit_chosen(
 #[tauri::command(async)]
 pub fn git_commit_stop(vault_path: String) -> Result<bool, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = find_repo_root(&vault_dir)?;
         Ok(repo_root.is_some_and(|repo_root| running::stop(&repo_root)))
     })

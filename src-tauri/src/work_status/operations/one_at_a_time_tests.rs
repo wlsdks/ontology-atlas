@@ -23,7 +23,7 @@ use tokio::runtime::{Builder, Runtime};
 use super::register;
 use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 use crate::work_status::running::Running;
 use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
@@ -606,9 +606,39 @@ fn the_file_pulse_watches_the_worktrees_it_is_sent() {
         assert_eq!(ask(json!(["main"])), Value::Null);
         return;
     }
-    let read = json!({ "main": { "watched": true, "lastChangeAtMs": null, "steps": [] } });
-    assert_eq!(ask(json!(["main"])), json!({ "worktrees": read }));
+    let read = ask(json!(["main"]));
+    let main = &read["worktrees"]["main"];
+    assert!(main["watchedSinceMs"].is_i64(), "{read}");
+    assert_eq!(
+        (&main["lastChangeAtMs"], &main["steps"]),
+        (&Value::Null, &json!([]))
+    );
     assert_eq!(ask(json!(["nowhere"])), json!({ "worktrees": {} }));
+}
+
+#[test]
+fn the_git_screen_learns_what_moved_in_the_open_folders_worktree_alone() {
+    let folder = repository();
+    let vault = folder.path().join("docs");
+    std::fs::create_dir(&vault).expect("a folder");
+    let reads = Reads::open();
+    let ask = || reads.answer("work_status_open_worktree", &json!({ "vaultPath": vault }));
+    let first = ask();
+    assert_eq!(
+        first["watchedSinceAt"].is_string(),
+        cfg!(target_os = "macos")
+    );
+    assert_eq!(ask()["stamp"], first["stamp"]);
+    std::fs::write(folder.path().join(".git/index.lock"), "").expect("a lock");
+    assert_ne!(
+        ask()["stamp"],
+        first["stamp"],
+        "another Git holds the index"
+    );
+
+    let input = json!({ "vaultPath": vault });
+    let refused = Reads::open_with_nothing_granted().answer("work_status_open_worktree", &input);
+    assert_eq!(refused, Value::Null, "a folder nobody granted");
 }
 
 #[cfg(not(target_os = "macos"))]

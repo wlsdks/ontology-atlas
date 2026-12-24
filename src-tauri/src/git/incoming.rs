@@ -16,7 +16,7 @@ use super::changes::get_porcelain_status;
 use super::commits::{GitCommitInfo, read_history};
 use super::repo::{get_remote_url, get_upstream_ref, require_repo_root, vault_pathspec};
 use super::runner::run_git;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -57,7 +57,7 @@ pub struct GitIncoming {
 #[tauri::command(async)]
 pub fn git_incoming(vault_path: String) -> Result<GitIncoming, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         let Some(upstream) = get_upstream_ref(&repo_root)? else {

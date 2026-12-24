@@ -1,7 +1,8 @@
 use super::window::{WINDOW_MAX_BYTES, WINDOW_MAX_LINES, window_of};
 use super::*;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
 use serde_json::{Value, json};
+
+use crate::vault::{EnforcedScope, grant_source_root};
 
 const PLANTED: &str = "sk-test-PLANTED";
 

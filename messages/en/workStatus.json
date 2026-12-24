@@ -71,7 +71,7 @@
     "needsList": "Session names come from the session list, which is off."
   },
   "pulse": {
-    "status": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
+    "status": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. While Git is in front, it does so for the open folder's worktree. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {

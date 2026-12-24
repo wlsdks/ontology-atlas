@@ -1,6 +1,7 @@
 use crate::lower_hex::lower_hex;
-use crate::vault::read::read_text_without_links;
 use serde_json::Value;
+
+use crate::vault::{GrantedSource, GrantedVault};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", lower_hex(&Sha256::digest(bytes)))
 }
 
-pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
+pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
     let mut files = Vec::new();
     collect_markdown(vault, vault, 0, &mut files)?;
     files.sort();
@@ -19,7 +20,7 @@ pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
     let mut hash = Sha256::new();
     let mut total = 0;
     for path in files {
-        let text = read_text_without_links(vault, &path)?;
+        let text = vault.read_text(&path)?;
         total += text.len();
         if total > 8 * 1024 * 1024 {
             return Err("vault_limit".into());
@@ -442,7 +443,11 @@ fn capture_directory(
     }
     Ok(())
 }
-pub(crate) fn source_witness(root: &Path, source: &SourceObservation, path: &str) -> Value {
+pub(crate) fn source_witness(
+    root: &GrantedSource,
+    source: &SourceObservation,
+    path: &str,
+) -> Value {
     use serde_json::json;
     if !excerpt_source_path(Path::new(path)) {
         return json!({"path":path,"status":"refused","reason":"source_path_refused"});
@@ -453,7 +458,7 @@ pub(crate) fn source_witness(root: &Path, source: &SourceObservation, path: &str
     }
     let captured = entry
         .and_then(|e| e.text.clone())
-        .or_else(|| read_text_without_links(root, Path::new(path)).ok());
+        .or_else(|| root.read_text(Path::new(path)).ok());
     let Some(text) = captured else {
         return json!({"path":path,"status":"refused","reason":"source_bytes_unavailable"});
     };

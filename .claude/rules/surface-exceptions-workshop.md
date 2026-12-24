@@ -69,19 +69,19 @@ new decision record.
 
 ## Watching the repository's worktrees for file changes
 
-The sixth, for Work status only:
+The sixth, for Work status and, for its one worktree, Git:
 
 | | |
 |---|---|
-| Watch | the OS's file-change notices (the shipped `notify` crate) for the folder of each worktree drawn as a room; one watcher for every room; never a shelf worktree's own folder or a folder Git does not list for this repository; a notice from a worktree nested inside a watched folder is dropped, never counted |
-| When | while Work status is visible and its Watch file changes switch (on by default) is on; hidden or switched off, no watcher is alive, and switched off, no count is held |
+| Watch | the OS's file-change notices (the shipped `notify` crate) for the folder of each worktree drawn as a room, or while Git asks of the open folder's worktree alone; one watcher at a time; never a shelf worktree's own folder or a folder Git does not list for this repository; a notice from a worktree nested inside a watched folder is dropped, never counted |
+| When | while Work status is visible or Git is in front, and the Watch file changes switch (on by default) is on; hidden or switched off, no watcher is alive, and switched off, no count is held |
 | Counted | a notice whose path is not under `.git`, not under a fixed list of dependency and build folder names, and not ignored by Git; Git gives that verdict through `runner.rs`, at most one call per worktree in 10 s, never twice for one path until that worktree's `.gitignore` changes |
 | Kept in Rust memory | per worktree: the time of the last counted change, counts per 10 s step for 60 minutes (99 at most), and a one-way hash of each path Git already judged (4,096 at most) |
-| Returned to the page | per worktree: that time, those counts, and whether it is watched |
+| Returned to the page | per worktree: that time, those counts, and since when it is watched; Git gets no count |
 | Never | a file opened or stat'ed; a name or path from a notice in a payload, log, file or the network |
 | Platforms | macOS; no other platform watches |
 | Gate | the tests under `src-tauri/src/work_status/file_pulse/` |
-| Record | `1c163935` |
+| Record | `1c163935`; Git: `10c3e187` |
 
 Another folder, a kept name or path, or a watch while hidden needs a new
 decision record.

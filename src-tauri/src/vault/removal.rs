@@ -83,7 +83,8 @@ fn code_of(place: &Path) -> MapCode {
             .map(|binding| at_its_place(Path::new(&binding.root_path)));
         return MapCode::Known(places.collect());
     }
-    let project = project_around(place).filter(|_| !is_code_itself(place));
+    let project =
+        project_around(place).filter(|_| !(is_vault_granted(place) && is_code_itself(place)));
     let likely = project.map(Path::to_path_buf).into_iter().collect();
     if is_read {
         MapCode::Known(likely)

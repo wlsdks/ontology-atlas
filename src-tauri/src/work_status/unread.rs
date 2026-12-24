@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::vault::grants::SourceRefusal;
+use crate::vault::SourceRefusal;
 
 /// Why nothing was read of a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

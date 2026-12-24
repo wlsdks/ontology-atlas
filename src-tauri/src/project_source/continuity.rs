@@ -10,9 +10,10 @@
 use super::{ProjectSourceInspection, run_source_git, source_digest};
 use crate::git;
 use crate::lower_hex::lower_hex;
-use crate::vault::scope::{canonical_root, canonical_source_root, normalize_relative_path};
 use confined_files::{EntryKind, ProbeFolder, is_within, real_path};
 use serde::Serialize;
+
+use crate::vault::{GrantedSource, GrantedVault, normalize_relative_path};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
@@ -256,8 +257,8 @@ pub(crate) fn inspect_project_source_continuity(
     target_slug: String,
 ) -> Result<ProjectSourceContinuityInspection, String> {
     crate::blocking::in_place(|| {
-        let selected_source = canonical_source_root(&source_root)?;
-        let vault = canonical_root(&vault_root)?;
+        let selected_source = GrantedSource::named(&source_root)?;
+        let vault = GrantedVault::named(&vault_root)?;
         let slug = normalize_relative_path(&target_slug)?;
         if slug.extension().is_some() || slug.as_os_str().is_empty() {
             return Err("continuity target must be a vault slug without an extension".into());

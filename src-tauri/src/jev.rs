@@ -286,7 +286,7 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
     crate::blocking::in_place(|| {
         // The judgment writes an audit line under the vault and sends the payload out, so
         // the vault must be a granted root — checked before the keychain is touched.
-        let vault = crate::canonical_root(&vault_path)?;
+        let vault = crate::vault::GrantedVault::named(&vault_path)?;
         validate_payload(&payload)?;
         let secret = entry().get_password().map_err(|err| {
             crate::secrets::key_read_error(&err, "Jev", || coded("secret-missing", "Jev"))

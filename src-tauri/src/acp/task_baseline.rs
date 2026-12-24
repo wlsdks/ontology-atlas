@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 /// The most notes one baseline reads.
 pub(crate) const MAX_DOCUMENTS: usize = 1_000;
@@ -121,7 +121,9 @@ fn capture(
     let Some(paths) = scope.paths() else {
         return Ok(scope.failed(CaptureFailure::DocumentMissing, Progress::default()));
     };
-    let vault = VaultRoot::open(&canonical_root(root_path)?).map_err(|err| err.to_string())?;
+    let vault = GrantedVault::named(root_path)?
+        .open()
+        .map_err(|err| err.to_string())?;
     let first = match read_pass(&vault, &paths) {
         Ok(pass) => pass,
         Err((reason, progress)) => return Ok(scope.failed(reason, progress)),

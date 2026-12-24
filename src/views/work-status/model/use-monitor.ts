@@ -187,15 +187,11 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
     [pulse.status, pulse.worktrees],
   );
-  const changedAt = useMemo(
-    () => new Map([...pulse.worktrees].flatMap(([key, worktree]) => (worktree.lastChangeAtMs === null ? [] : [[key, worktree.lastChangeAtMs] as const]))),
-    [pulse.worktrees],
-  );
   const heldWorktrees = useMemo(
     () => new Set(worktrees.filter(isHeld).map(worktree => worktree.id)),
     [worktrees],
   );
-  const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
+  const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, pulse.worktrees);
   const trail = useStepTrail(readyRoot, steps && list);
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);

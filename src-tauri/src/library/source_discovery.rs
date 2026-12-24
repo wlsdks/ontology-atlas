@@ -14,7 +14,7 @@ use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, composed_name, va
 use vault_document::LoadedVault;
 use vault_document::schema::RepeatedFixesPage;
 
-use crate::canonical_source_root;
+use crate::vault::GrantedSource;
 
 use super::discovery_rules::{
     DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES,
@@ -150,11 +150,11 @@ fn walk_roots(roots: &[DiscoveryRoot]) -> SourceDiscoveryReport {
         // Only a granted vault or the repo a granted vault lives in; the renderer
         // supplies these from the vault root and its project-source bindings, so a
         // forged root cannot enumerate names/sizes/mtimes under an arbitrary directory.
-        let Ok(canonical) = canonical_source_root(&root.root_path) else {
+        let Ok(canonical) = GrantedSource::named(&root.root_path) else {
             report.unreadable_roots.push(root.label.clone());
             continue;
         };
-        if crate::vault_root_rejection(&canonical).is_some() {
+        if crate::vault::vault_root_rejection(&canonical).is_some() {
             report.unreadable_roots.push(root.label.clone());
             continue;
         }
@@ -238,9 +238,9 @@ fn not_yet_held(vault: &VaultRoot, vault_path: &str, candidates: &mut Vec<Source
 #[tauri::command(async)]
 pub fn discover_source_candidates(vault_path: String, label: String) -> SourceDiscoveryReport {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path)
+        let vault = crate::vault::GrantedVault::named(&vault_path)
             .ok()
-            .and_then(|root| VaultRoot::open(&root).ok());
+            .and_then(|root| root.open().ok());
         let Some(vault) = vault else {
             return SourceDiscoveryReport {
                 unreadable_roots: vec![label],

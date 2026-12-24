@@ -35,11 +35,12 @@ impl AgentFolder {
 
 impl FolderSide for AgentFolder {
     fn granted_vault(&self, vault_path: &str) -> Result<PathBuf, String> {
-        crate::vault::scope::validate_vault_dir(vault_path)
+        crate::vault::GrantedVault::named_or_code(vault_path)
+            .map(crate::vault::GrantedVault::into_path)
     }
 
     fn is_granted(&self, vault: &Path) -> bool {
-        crate::vault::grants::is_vault_granted(vault)
+        crate::vault::is_vault_granted(vault)
     }
 
     fn tools(&self) -> Vec<AgentTool> {

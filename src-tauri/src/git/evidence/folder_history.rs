@@ -22,7 +22,7 @@ use super::super::runner::hardened_repository;
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod kept_reads_tests;
@@ -145,7 +145,7 @@ fn folder_history_by(
 /// The paths under the folder that differ from the last commit, or may: one Git could not compare
 /// has no date a commit can vouch for. `None` when Git could not say.
 fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<String>> {
-    let vault_dir = validate_vault_dir(root).ok()?;
+    let vault_dir = GrantedVault::named_or_code(root).ok()?;
     let pathspec = vault_pathspec(&places.repo_root, &vault_dir);
     let read = get_folder_changes(&places.repo_root, &pathspec).ok()?;
     let vault = places.vault.as_ref()?;
