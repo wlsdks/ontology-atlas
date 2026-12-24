@@ -26,7 +26,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
   const t = useTranslations("searchWidgets.globalSearch.screens");
   return useMemo(() => {
     const shown = isExample ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(shape);
-    const wordsOf = (words: string) => words.split(",").map((word) => word.trim()).filter(Boolean);
+    const wordsOf = (words: string) => words.split("|");
     const railName = (id: DestinationId) => tRail(id === "organizationMap" ? "map" : id === "unverified" ? "changes" : id);
     const destinations = [...shown].map((id): SearchScreen => ({
       id,
