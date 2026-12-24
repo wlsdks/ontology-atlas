@@ -151,7 +151,7 @@ names a revision no owner raised and fails.
 
 ```
  OFFER   offer(input)   → what a person is shown, and an id that stands for ten minutes (Q14)
- PRESS   the id         → its first press begins | a later one gets the same answer | busy | offer-expired
+ PRESS   the id         → its first press begins, once its claims are free | a later one gets the same answer | offer-expired
          for each target, in the offer's order:
            1 LINE       "will": one line, flushed to the disk
            2 LOOK       the target is read again; what is seen must equal what the offer saw
@@ -176,7 +176,7 @@ names a revision no owner raised and fails.
   place is known by the folders that hold it, so it is one place under each of its paths and before its
   file is made (`confined-files/src/place.rs`); two names that differ in case alone count as one, which
   can only make a press wait. An act that names none runs once at a time. A press that finds a claim
-  taken is refused with `act-busy` at once, and its offer stands.
+  taken waits for it, before its line and before its second look ([Turns](#41-turns)).
 - **A press that is joined holds a blocking thread** until the first one ends, one for each caller. The
   door sets no bound on them; the page does, which has one press of an offer under way.
 - **What stops one target and what stops the rest.** A target that changed, or that its act refuses,
@@ -186,7 +186,7 @@ names a revision no owner raised and fails.
   an act gave it costs none. No code of an act runs while a lock of the door is held.
 - **A target that was refused is asked for anew.** Its failure says `never` whatever its class, because the
   offer is spent and the same press gets the same answer. A press refused as a whole keeps its offer.
-- **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
+- **A quit** closes the door (`Door::close`) and then waits for what runs, and for whoever else holds a turn (`Door::drain`), until a moment
   its caller names, so the door and the writers of notes can share one deadline.
   [Quitting](#quitting-with-an-act-under-way) says how the app uses the two.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
@@ -209,6 +209,27 @@ names a revision no owner raised and fails.
 - **Not built: one call that offers and presses at once.** When a feature needs it, it takes only acts whose
   `shown` is `null`, tells what became of every target, and has no queue by name: what an act touches, its
   claims, decides what waits.
+
+### 4.1 Turns
+
+Invariant I2 asks a change with no way back to pass the door. Every other change of a repository takes a
+**turn**, and an act takes the same turn for its claims (`act-door/src/turns.rs`, `Turns::of_the_app`):
+
+- **All claims or none, first come first served.** Whoever waits holds nothing, so two that wait cannot
+  lock each other, and nobody passes one who waits for the same thing. A turn is given back as it is dropped, a
+  panic included.
+- **`wait` waits 30 seconds at most** (Q32), then answers `act-busy`; an act's offer still stands. `now`
+  answers `act-busy` at once, for what may run only while nothing else does.
+- **A quit** answers everyone who waits with `app-closing` and waits for whoever holds.
+- **A thread that holds a turn and asks again** would wait for itself, so it is refused at once with
+  `atlas-defect`. A helper thread it started is not known as its own, and waits out the 30 seconds.
+- **It is memory of one process.** A second Atlas, an agent or a terminal that runs Git takes no turn; Git's own lock
+  and the second look are what hold there.
+
+First ask whether a change can keep what it takes; that is worth more to a person than a line in a log. Of
+312 commands 134 change something, and beside Cleanup's four only three have no way back. A door for all of
+them would have cost about 125 more commands at about 200 lines each (an estimate). *Wrong if* a second
+caller, a bot or a run, may push, pull or restore: that act is written then, with its offer on a card.
 
 ### Quitting with an act under way
 
@@ -503,7 +524,7 @@ person's presses write. A log that cannot be written (`cannot-record`), a disk t
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
 never as text, which may name a path. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
-which S13 brings with a proof type of its own that no act which deletes a file can take.
+which the first stop that is an act brings (S16, S17).
 
 The plan, for what is not said above:
 
@@ -602,9 +623,9 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
 | `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
-| stop a dev server (built with a log and a lock of its own), stop leftovers (decided in `ed30a160`, not built) | acts, built once on the door | S11 |
-| `workarounds/fix_worktree.rs` removal, worktree removal (ninth exception) | acts with a worktree target | S12 |
-| switches the page sets today (`work_status_set_*`) | Consent acts | S13 |
+| stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11 |
+| `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` | S12 |
+| Git's commands that change a repository | the same commands, each holding a turn | S36 |
 | `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |
 
 Each slice keeps every feature: the same press does the same thing, now through the door.

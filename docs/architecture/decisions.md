@@ -41,6 +41,8 @@ their names. An act passes seven steps written once: admit, offer, verify, log, 
 A command of the app itself that needs the window or the tray stays an ordinary command and is never
 an operation.
 
+What has to be an act was narrowed on 2026-12-24 by record `22feecfa`: a change with no way back.
+
 **Replaces.** Core spec 5.11, "no dispatcher in front of commands until a second caller exists".
 The record's own falsifier has come true: a run and an agent in a turn are callers.
 

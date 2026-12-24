@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use act_door::{Door, Drained};
+use act_door::{Door, Drained, Turns};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::blocking;
@@ -12,33 +12,37 @@ use crate::blocking;
 mod tests;
 
 pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Door {
-    match app.path().app_data_dir() {
+    let door = match app.path().app_data_dir() {
         Ok(folder) => Door::with_log_in(folder),
         Err(error) => {
             log::warn!("no folder for the act log, so every act is refused: {error}");
             Door::default()
         }
-    }
+    };
+    door.sharing(Turns::of_the_app())
 }
 
 /// What still ran when a quit stopped waiting.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct CutShort {
-    /// The one in hand is left with its line and no ending, by which a later start finds it.
-    acts: Drained,
+    /// Acts, and whatever else held a turn. An act is left with its line and no ending, by which a
+    /// later start finds it.
+    changes: Drained,
     /// Saves of files and keychain work.
     operations: usize,
 }
 
 impl CutShort {
     pub(crate) const NOTHING: Self = Self {
-        acts: Drained::All,
+        changes: Drained::All,
         operations: 0,
     };
 
     pub(crate) fn log(&self) {
-        if self.acts == Drained::SomeStillRun {
-            log::warn!("exit cut an act short; its line in the act log has no ending");
+        if self.changes == Drained::SomeStillRun {
+            log::warn!(
+                "exit cut a change short; if it was an act, its line in the act log has no ending"
+            );
         }
         if self.operations > 0 {
             let count = self.operations;
@@ -54,7 +58,7 @@ pub(crate) fn finish_work(door: &Door, limit: Duration) -> CutShort {
     blocking::close();
     let until = Instant::now() + limit;
     CutShort {
-        acts: door.drain(until),
+        changes: door.drain(until),
         operations: blocking::drain(until),
     }
 }

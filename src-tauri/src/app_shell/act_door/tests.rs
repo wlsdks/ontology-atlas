@@ -3,14 +3,16 @@ use std::sync::mpsc;
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
-use act_door::{Door, Drained};
+use act_door::{Door, Drained, Turns};
+use atlas_contract::DoorCode;
 use serde_json::json;
 
-use super::{CutShort, finish_work};
+use super::{CutShort, finish_work, of};
 use crate::transports::page::tests::acts::Acting;
 use crate::{Shutdown, blocking, shut_down};
 
 const LIMIT: Duration = Duration::from_secs(1);
+const SOON: Duration = Duration::from_millis(10);
 
 /// The changes the next start of Atlas finds without an ending in the log as it stands now.
 fn left_without_an_ending(data: &Path) -> usize {
@@ -60,7 +62,7 @@ fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start(
     });
 
     let expected = CutShort {
-        acts: Drained::SomeStillRun,
+        changes: Drained::SomeStillRun,
         operations: 0,
     };
     assert_eq!(finish_work(&door, LIMIT), expected);
@@ -92,7 +94,7 @@ fn an_act_and_a_save_that_both_hang_hold_a_quit_until_one_moment() {
 
     let began = Instant::now();
     let expected = CutShort {
-        acts: Drained::SomeStillRun,
+        changes: Drained::SomeStillRun,
         operations: 1,
     };
     assert_eq!(finish_work(&door, LIMIT), expected);
@@ -120,4 +122,16 @@ fn a_press_after_a_quit_began_changes_nothing_and_leaves_no_line() {
     assert_eq!(page.labels().stuck(), 0);
     let log = std::fs::read_to_string(data.path().join("acts.log")).unwrap();
     assert_eq!(log, "");
+}
+
+#[test]
+fn a_quit_closes_and_waits_for_the_turns_of_the_whole_app() {
+    let app = tauri::test::mock_app();
+    let door = of(app.handle());
+    let turn = Turns::of_the_app().wait([]).unwrap();
+    assert_eq!(finish_work(&door, SOON).changes, Drained::SomeStillRun);
+    let next = spawn(|| Turns::of_the_app().wait([]).map(drop));
+    assert_eq!(next.join().unwrap(), Err(DoorCode::AppClosing));
+    drop(turn);
+    assert_eq!(finish_work(&door, LIMIT), CutShort::NOTHING);
 }
