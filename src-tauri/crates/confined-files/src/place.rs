@@ -1,0 +1,139 @@
+//! Whether two paths lead to one place, also where nothing is yet.
+
+use std::fs::File;
+use std::io::Read;
+use std::path::{Component, Path, PathBuf, absolute};
+
+use icu_normalizer::ComposingNormalizerBorrowed;
+
+use crate::literal_path::literal_path;
+use crate::real_path;
+
+#[cfg(test)]
+mod tests;
+
+/// A `.git` file and a `commondir` hold one path.
+const POINTER_LIMIT: u64 = 64 * 1024;
+
+/// A place on the disk, known by every folder that holds it and the names from there. So it stays the
+/// same place when its file is made, replaced or renamed over, and under each real path macOS gives it.
+///
+/// It may take two places for one, never one for two: names that differ in case alone are one name,
+/// and a place none of whose folders can be asked for is every place. A link to nothing is a name.
+#[derive(Debug)]
+pub struct Place(Vec<Reached>);
+
+#[derive(Debug, PartialEq, Eq)]
+struct Reached {
+    from: Identity,
+    /// Folded, from there to the place.
+    names: String,
+}
+
+impl Place {
+    pub fn of(path: &Path) -> Self {
+        let whole = with_its_folders_resolved(path);
+        let mut reached = Vec::new();
+        let mut names = String::new();
+        for above in whole.ancestors() {
+            if let Some(from) = identity(above) {
+                let names = names.clone();
+                reached.push(Reached { from, names });
+            }
+            if let Some(name) = above.file_name() {
+                names = format!("/{}{names}", folded(&name.to_string_lossy()));
+            }
+        }
+        Self(reached)
+    }
+
+    /// Of what every worktree of a repository shares, by any folder in one of them.
+    pub fn of_repository(folder: &Path) -> Self {
+        let real = with_its_folders_resolved(folder);
+        let shared = real.ancestors().find_map(shared_git_folder);
+        Self::of(&shared.unwrap_or(real))
+    }
+
+    pub fn is_same(&self, other: &Self) -> bool {
+        let is_unknown = self.0.is_empty() || other.0.is_empty();
+        is_unknown || self.0.iter().any(|reached| other.0.contains(reached))
+    }
+}
+
+#[cfg(unix)]
+type Identity = (u64, u64);
+/// Windows gives a folder one real path.
+#[cfg(not(unix))]
+type Identity = String;
+
+#[cfg(unix)]
+fn identity(path: &Path) -> Option<Identity> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(path).ok()?;
+    Some((metadata.dev(), metadata.ino()))
+}
+
+#[cfg(not(unix))]
+fn identity(path: &Path) -> Option<Identity> {
+    Some(folded(
+        &crate::literal_path::plain_path(path).to_string_lossy(),
+    ))
+}
+
+/// The real path of the nearest folder that is there, and the names after it.
+fn with_its_folders_resolved(path: &Path) -> PathBuf {
+    let path = absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let found = path
+        .ancestors()
+        .find_map(|above| Some((above, real_path(above).ok()?)));
+    let Some((above, mut whole)) = found else {
+        return path;
+    };
+    for part in path
+        .strip_prefix(above)
+        .into_iter()
+        .flat_map(Path::components)
+    {
+        match part {
+            Component::Normal(name) => whole.push(name),
+            Component::ParentDir => {
+                whole.pop();
+            }
+            _ => {}
+        }
+    }
+    whole
+}
+
+/// One spelling for the letters a disk may take for one another.
+fn folded(name: &str) -> String {
+    let nfc = ComposingNormalizerBorrowed::new_nfc();
+    let one_case = nfc.normalize(name).to_uppercase().to_lowercase();
+    nfc.normalize(&one_case).into_owned()
+}
+
+/// `None` where `folder` is not the top of a worktree.
+fn shared_git_folder(folder: &Path) -> Option<PathBuf> {
+    let entry = folder.join(".git");
+    let kind = std::fs::metadata(literal_path(&entry)).ok()?;
+    if kind.is_dir() {
+        return Some(entry);
+    }
+    let own = folder.join(pointed_path(&entry, "gitdir:")?);
+    let shared = pointed_path(&own.join("commondir"), "").map(|shared| own.join(shared));
+    Some(shared.unwrap_or(own))
+}
+
+/// The path a one-line file holds after `prefix`.
+fn pointed_path(file: &Path, prefix: &str) -> Option<PathBuf> {
+    let file = literal_path(file);
+    // Opening a pipe would wait for its writer.
+    std::fs::metadata(&file)
+        .ok()
+        .filter(std::fs::Metadata::is_file)?;
+    let mut text = String::new();
+    let opened = File::open(&file).ok()?;
+    opened.take(POINTER_LIMIT).read_to_string(&mut text).ok()?;
+    let path = text.strip_prefix(prefix)?.trim_start_matches(' ');
+    Some(path.trim_end_matches(['\n', '\r']).into())
+}

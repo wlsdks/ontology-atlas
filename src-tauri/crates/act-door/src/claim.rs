@@ -1,17 +1,17 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use atlas_contract::Act;
-use confined_files::real_path;
+use confined_files::Place;
 
-/// What a press holds until it ends. Two presses that hold an equal claim never run at once.
-#[derive(Debug, PartialEq, Eq)]
+/// What a press holds until it ends. Two presses whose claims meet never run at once.
+#[derive(Debug)]
 pub struct Claim(Held);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum Held {
     Act(&'static str),
-    Repository(PathBuf),
-    File(PathBuf),
+    Repository(Place),
+    File(Place),
 }
 
 impl Claim {
@@ -20,26 +20,24 @@ impl Claim {
         Self(Held::Act(A::NAME))
     }
 
-    /// `top` is the folder of the repository's main worktree, however it is spelled.
-    pub fn repository(top: &Path) -> Self {
-        Self(Held::Repository(one_spelling(top)))
+    /// The repository of `folder` with all its worktrees; `folder` lies in any of them.
+    pub fn repository(folder: &Path) -> Self {
+        Self(Held::Repository(Place::of_repository(folder)))
     }
 
     /// The file may not be there yet.
     pub fn file(path: &Path) -> Self {
-        Self(Held::File(one_spelling(path)))
+        Self(Held::File(Place::of(path)))
     }
-}
 
-fn one_spelling(path: &Path) -> PathBuf {
-    let in_its_folder = || {
-        let folder = real_path(path.parent()?).ok()?;
-        Some(folder.join(path.file_name()?))
-    };
-    real_path(path)
-        .ok()
-        .or_else(in_its_folder)
-        .unwrap_or_else(|| path.to_path_buf())
+    pub(crate) fn meets(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Held::Act(one), Held::Act(other)) => one == other,
+            (Held::Repository(one), Held::Repository(other))
+            | (Held::File(one), Held::File(other)) => one.is_same(other),
+            _ => false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -47,16 +45,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_place_has_one_claim_however_it_is_spelled() {
+    fn a_claim_meets_its_own_kind_of_claim_on_one_place() {
         let folder = tempfile::tempdir().unwrap();
         let place = folder.path();
-        let roundabout = place.join("..").join(place.file_name().unwrap());
-        assert_eq!(Claim::repository(place), Claim::repository(&roundabout));
-        assert_eq!(
-            Claim::file(&place.join("new.md")),
-            Claim::file(&roundabout.join("new.md")),
-            "a file that is not there yet"
-        );
-        assert_ne!(Claim::file(place), Claim::repository(place));
+        let new = Claim::file(&place.join("new.md"));
+        assert!(new.meets(&Claim::file(&place.join("New.md"))));
+        assert!(!new.meets(&Claim::file(place)));
+        assert!(Claim::repository(place).meets(&Claim::repository(place)));
+        assert!(!Claim::file(place).meets(&Claim::repository(place)));
     }
 }

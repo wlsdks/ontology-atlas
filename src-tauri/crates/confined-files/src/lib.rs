@@ -39,6 +39,7 @@ mod memory_folder;
 mod modified_time;
 mod os_error;
 mod own_log;
+mod place;
 mod plain_file;
 mod plain_parts;
 mod private_names;
@@ -86,6 +87,7 @@ pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderErr
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use own_log::{Durable, OwnLog, OwnLogRefused};
+pub use place::Place;
 pub use plain_file::FileIdentity;
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
@@ -106,6 +108,7 @@ pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
     names_agent_instructions, raw_source_file_for_slug, unwritable_slug_reason,
+    without_invisible_characters,
 };
 pub use source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError,

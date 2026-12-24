@@ -138,6 +138,7 @@ impl Press {
     }
 
     fn holds_any_of(&self, claims: &[Claim]) -> bool {
-        self.claims.iter().any(|claim| claims.contains(claim))
+        let meets_one = |held: &Claim| claims.iter().any(|claim| held.meets(claim));
+        self.claims.iter().any(meets_one)
     }
 }
