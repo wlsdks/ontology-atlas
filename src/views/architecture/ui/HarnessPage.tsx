@@ -4,14 +4,16 @@ import { useTranslations } from 'use-intl';
 import { AGENT_TOOL_LABELS, type AgentTool } from '@/entities/agent-files';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useHarnessImprove } from '@/entities/harness-improve';
+import { topologyProjectNodeAddress } from '@/entities/project';
 import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { harnessImproveAvailable, type HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
-import { Button, FeatureStage, PageHeaderBar, RouteLoadingFallback, Select, Surface, TabBar } from '@/shared/ui';
+import { Button, CONNECT_STAGE_LINK_CLASS, FeatureStage, PageHeaderBar, RouteLoadingFallback, Select, Surface, TabBar } from '@/shared/ui';
 import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
+import { Link } from '@/shared/ui/routing/link';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
@@ -82,17 +84,21 @@ const REFUSED_BINDING_CODES: ReadonlySet<string> = new Set([
   'harness-binding-ambiguous',
 ]);
 
+/** The connection record itself could not be read, so whose folder it names is not known. */
+const UNREAD_RECORD = 'harness-binding-unreadable';
+
 function isRefusedBinding(code: string | null): code is string {
   return code !== null && REFUSED_BINDING_CODES.has(code);
 }
 
-/** The read named no repository the app may read: an ungranted folder, one that is gone, or a refused record. */
+/** The read named no repository the app may read: an ungranted folder, one that is gone, or a refused or unread record. */
 function leavesNoReadableRoot(code: string | null) {
-  return code === 'source-root-not-granted' || code === 'harness-source-missing' || isRefusedBinding(code);
+  return code === 'source-root-not-granted' || code === 'harness-source-missing' || code === UNREAD_RECORD || isRefusedBinding(code);
 }
 
 function failedReasonKey(code: string | null) {
   if (code === 'harness-source-missing') return 'failedMissing';
+  if (code === UNREAD_RECORD) return 'failedRecord';
   if (code === 'harness-unsupported-platform') return 'failedUnsupported';
   return 'failedBody';
 }
@@ -328,6 +334,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       ? { vaultHandle: localVault.handle, projectSlug: reportState.projectSlug, docs: localVault.manifest?.docs, onConnected: connected }
       : null;
   const another = connection ? <HarnessAnotherFolder connection={connection}>{connect('chooseOther')}</HarnessAnotherFolder> : null;
+  /* The project whose panel on the map says why the record could not be read; every project's does. */
+  const recordProject = (reportState.status === 'failed' && reportState.projectSlug) || projectSlugs[0];
   /* What Harness is, once: on Context, the first tab. A door's stage says what to do instead. */
   const lead = door || view !== 'context' ? null : (
     <p data-testid="harness-lead" className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -383,7 +391,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
             <Button variant="outline" size="lg" data-testid="harness-retry" onClick={() => setReloadNonce((n) => n + 1)}>
               {t('retry')}
             </Button>
-            {reportState.code === 'harness-unsupported-platform' ? null : another}
+            {reportState.code === UNREAD_RECORD && recordProject ? (
+              <Link {...topologyProjectNodeAddress(recordProject)} data-testid="harness-record-reason" className={CONNECT_STAGE_LINK_CLASS}>
+                {t('failedRecordReason')}
+              </Link>
+            ) : reportState.code === 'harness-unsupported-platform' ? null : another}
           </div>
         }
       />

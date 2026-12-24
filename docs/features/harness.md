@@ -92,7 +92,11 @@ connection record the app refuses before reading a file (`harness-binding-invali
 longer the folder recorded) gets the same stage (`HarnessRebindSource`,
 `data-harness-unread="binding-refused"`): it names the folder, says no file was read, and links to
 Projects, which measures and writes the record again; neither Improve nor Conflicts reads that
-folder meanwhile. The shell-wide
+folder meanwhile. A connection record that cannot be read at all (`harness-binding-unreadable`:
+damaged, written by a newer Atlas, or refused by the disk) is said as that, never as no code folder
+connected: the failed stage counts nothing, offers Read it again, and links to the project on the
+map, whose panel says which of the three it is. Needs you then names Harness among what it could not
+read. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
 What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.

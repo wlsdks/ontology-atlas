@@ -614,6 +614,22 @@ describe('honest degradation', () => {
     },
   );
 
+  it('says the connection record was not read, never that no folder is connected or that part of one failed', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.docs = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-binding-unreadable', message: 'malformed' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(new RegExp(`^${koMessages.harness.failedRecord}$`));
+    expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(state.improveRoot).toBeNull();
+    expect(screen.getByRole('link', { name: koMessages.harness.failedRecordReason })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+  });
+
   it('names the files it could not read in one line and still draws the tabs', async () => {
     const skipped = [
       { path: '.claude/skills/review/logo.png', reason: 'not-text' as const },
