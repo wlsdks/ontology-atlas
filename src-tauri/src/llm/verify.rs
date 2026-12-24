@@ -250,6 +250,7 @@ where
             response_chars,
             duration_ms,
         },
+        llm_audit::END_WAIT,
     )?;
 
     Ok(LlmVerifyResult {

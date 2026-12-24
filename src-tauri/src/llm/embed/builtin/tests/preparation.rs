@@ -496,7 +496,7 @@ fn a_store_is_not_ready_until_its_download_has_a_close_line() {
     }));
     let failed = served.prepare(&fake, &served.recipe());
     assert!(
-        matches!(failed.result, Err(EmbedError::AuditBlocked(_))),
+        matches!(failed.result, Err(EmbedError::EndUnrecorded(_))),
         "{:?}",
         failed.result
     );

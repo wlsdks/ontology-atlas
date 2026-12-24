@@ -10,7 +10,6 @@ use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::command::TurnControl;
-use super::notice::failure_code;
 use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
@@ -23,7 +22,7 @@ use crate::llm::folder_side::FolderSide;
 use crate::llm::host_of;
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::verify::Target;
-use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
+use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef, EndNotRecorded};
 
 /// How often a send that waits for another send on its vault looks again.
 const WAIT_POLL: Duration = Duration::from_millis(20);
@@ -78,8 +77,8 @@ impl Keys for Keychain {
 #[derive(Debug)]
 pub(super) struct Sent {
     pub answer: Result<(u16, String), Failure>,
-    /// `Err` is the code the audit log gave for the end.
-    pub closed: Result<(), String>,
+    /// `Err` when the end could not be recorded.
+    pub closed: Result<(), EndNotRecorded>,
 }
 
 /// What a transport failure means for the turn.
@@ -92,6 +91,10 @@ fn transport_failure(failure: &Failure) -> SendFailure {
         Failure::TimedOut | Failure::Deadline => SendFailure::TimedOut,
         Failure::Invalid(_) | Failure::TooLarge => SendFailure::Failed(failure.coded()),
     }
+}
+
+fn unrecorded(why: &EndNotRecorded) -> SendFailure {
+    SendFailure::AnswerUnrecorded(why.why().to_string())
 }
 
 /// What a request refused before it was built means for the turn.
@@ -136,7 +139,11 @@ fn send_logged(
         Ok((status, text)) => (Some(*status), text.chars().count()),
         Err(_) => (None, 0),
     };
-    let closed = llm_audit::record_end(line, &outcome(status, response_chars, duration_ms));
+    let closed = llm_audit::record_end(
+        line,
+        &outcome(status, response_chars, duration_ms),
+        llm_audit::END_WAIT,
+    );
     Sent { answer, closed }
 }
 
@@ -256,8 +263,8 @@ impl<'a> LoggedOutbound<'a> {
     }
 
     /// The model check of a local send, logged as a `verify` line like every request to a model
-    /// server. Only the model's name goes out, so a check whose line could not be written or
-    /// finished sent nothing of the question: the audit is what blocked it.
+    /// server. Only the model's name goes out. A check whose end could not be written has left, so it
+    /// is not told as blocked, though the question stays here.
     fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), SendFailure> {
         let line = llm_audit::reserve(self.vault, verify_draft(url, body), llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
@@ -282,7 +289,9 @@ impl<'a> LoggedOutbound<'a> {
                 answer: Err(failure),
                 ..
             } => Err(transport_failure(&failure)),
-            Sent { closed: Err(_), .. } => Err(SendFailure::AuditBlocked),
+            Sent {
+                closed: Err(why), ..
+            } => Err(unrecorded(&why)),
         }
     }
 
@@ -390,11 +399,7 @@ impl<'a> LoggedOutbound<'a> {
             Sent {
                 answer: Ok(_),
                 closed: Err(why),
-            } => Err(self.failed(SendFailure::AnswerUnrecorded(
-                failure_code(&why)
-                    .unwrap_or("audit-log-write-failed")
-                    .to_string(),
-            ))),
+            } => Err(self.failed(unrecorded(&why))),
             // With no answer the request's own failure is what the person can act on.
             Sent {
                 answer: Err(failure),

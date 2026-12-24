@@ -18,6 +18,17 @@ fn a_request_is_refused_once_its_wait_for_the_log_is_up() {
 }
 
 #[test]
+fn an_end_whose_wait_is_up_says_that_the_request_was_sent() {
+    let vault = temp_vault("end-refused");
+    let sent = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let holder = held_by_an_older_build(&vault);
+    let failure = record_end(sent, &ok_outcome(), Duration::from_millis(40)).unwrap_err();
+    assert_eq!(failure.why(), "audit-log-busy");
+    assert_eq!(String::from(failure), "audit-end-failed: audit-log-busy");
+    drop(holder);
+}
+
+#[test]
 fn the_end_of_a_sent_request_waits_longer_than_a_start() {
     let vault = temp_vault("end-waits");
     let sent = reserve(&vault, verify_draft(), SHORT).unwrap();
@@ -26,7 +37,7 @@ fn the_end_of_a_sent_request_waits_longer_than_a_start() {
         std::thread::sleep(Duration::from_millis(100));
         drop(holder);
     });
-    record_end(sent, &ok_outcome()).unwrap();
+    record_end(sent, &ok_outcome(), END_WAIT).unwrap();
     released.join().unwrap();
     let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
     assert_eq!(only_request(&log)["outcome"], "ok");
@@ -41,7 +52,7 @@ fn requests_of_many_threads_all_get_their_lines_whole() {
             scope.spawn(|| {
                 for _ in 0..5 {
                     let sent = reserve(&vault, verify_draft(), START_WAIT).unwrap();
-                    record_end(sent, &ok_outcome()).unwrap();
+                    record_end(sent, &ok_outcome(), END_WAIT).unwrap();
                 }
             });
         }

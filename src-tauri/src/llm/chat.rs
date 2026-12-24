@@ -296,6 +296,7 @@ where
     llm_audit::record_end(
         reservation,
         &agent_outcome(status, response_body.chars().count(), duration_ms),
+        llm_audit::END_WAIT,
     )?;
 
     // No status on network failure; never fabricate a 0.

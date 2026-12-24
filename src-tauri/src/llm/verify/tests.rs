@@ -133,6 +133,23 @@ fn a_gemini_key_rejected_with_400_is_a_rejection_not_a_failure() {
     fs::remove_dir_all(&vault).ok();
 }
 
+#[cfg(any(unix, windows))]
+#[test]
+fn a_check_whose_end_is_not_recorded_is_not_called_unsent() {
+    let vault = temp_vault("end-lost");
+    let result = verify_with(
+        "openai",
+        &vault,
+        &Target::Vendor { secret: "sk-test" },
+        |_| {
+            llm_audit::tests::block_the_end(&vault);
+            Ok(HttpEcho::status_only(200, 10))
+        },
+    );
+    let failure = result.unwrap_err();
+    assert!(failure.starts_with("audit-end-failed: "), "{failure}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_400_from_a_bearer_vendor_is_still_a_plain_failure() {

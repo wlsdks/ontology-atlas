@@ -129,10 +129,10 @@ fn requests_on_their_way_are_in_the_list_and_their_ends_take_no_row() {
     let (first, second) = (send(&vault), send(&vault));
     let on_their_way = vec!["unknown".to_string(); 2];
     assert_eq!(told(), (json!(2), json!(0), on_their_way));
-    record_end(second, &answered()).unwrap();
+    record_end(second, &answered(), START_WAIT).unwrap();
     let one_ended = vec!["unknown".to_string(), "ok".to_string()];
     assert_eq!(told(), (json!(2), json!(0), one_ended));
-    record_end(first, &answered()).unwrap();
+    record_end(first, &answered(), START_WAIT).unwrap();
     assert_eq!(told(), (json!(2), json!(0), vec!["ok".to_string(); 2]));
 }
 
@@ -143,7 +143,8 @@ fn a_request_whose_log_was_taken_away_is_never_nothing_sent() {
     let page = Page::granting(&vault);
     let on_its_way = send(&vault);
     std::fs::remove_file(audit_log_path(&vault)).unwrap();
-    record_end(on_its_way, &answered()).unwrap();
+    record_end(on_its_way, &answered(), START_WAIT).unwrap();
     let told = page.answer_of(LOG, &vault).unwrap();
-    assert_eq!((&told["total"], &told["damaged"]), (&json!(0), &json!(1)));
+    assert_eq!((&told["total"], &told["damaged"]), (&json!(1), &json!(0)));
+    assert_eq!(told["rows"][0]["to"], "127.0.0.1:11434");
 }

@@ -130,6 +130,36 @@ fn windows_refuses_a_symlinked_sidecar_without_touching_its_target() {
     fs::remove_dir_all(&outside).ok();
 }
 
+/// A virus scanner or a sync client that reads the log and lets nobody write to it.
+#[cfg(windows)]
+fn read_by_a_scanner(vault: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(audit_log_path(vault))
+        .unwrap()
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_an_end_waits_for_a_scanner_that_reads_the_log() {
+    let vault = temp_vault("win-scanner");
+    let sent = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let scanner = read_by_a_scanner(&vault);
+    let closed = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        drop(scanner);
+    });
+    record_end(sent, &ok_outcome(), END_WAIT).unwrap();
+    closed.join().unwrap();
+    let scanner = read_by_a_scanner(&vault);
+    let refused = reserve(&vault, verify_draft(), Duration::from_millis(40)).unwrap_err();
+    assert_eq!(refused, "audit-log-busy");
+    drop(scanner);
+}
+
 #[cfg(windows)]
 #[test]
 fn windows_reading_the_log_is_not_blocked_while_a_line_is_added() {
@@ -243,7 +273,7 @@ fn an_end_refuses_a_replaced_log_path_without_touching_its_target() {
     fs::write(&outside_log, b"outside-sentinel\n").unwrap();
     symlink(&outside_log, audit_log_path(&vault)).unwrap();
 
-    let result = record_end(reservation, &ok_outcome());
+    let result = record_end(reservation, &ok_outcome(), END_WAIT);
     let outside_after = fs::read(&outside_log).unwrap();
 
     fs::remove_file(audit_log_path(&vault)).ok();

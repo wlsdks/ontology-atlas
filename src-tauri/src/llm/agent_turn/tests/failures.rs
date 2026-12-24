@@ -156,7 +156,7 @@ fn a_model_name_that_cannot_be_sent_is_said_before_the_runner_is_asked() {
 /// request is out: its end can no longer be written.
 struct TakesTheLogAway {
     to: ToLoopback,
-    log: std::path::PathBuf,
+    folder: std::path::PathBuf,
 }
 
 impl Transport for TakesTheLogAway {
@@ -167,8 +167,7 @@ impl Transport for TakesTheLogAway {
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
         let answer = self.to.post(line, call, stop);
-        std::fs::remove_file(&self.log).unwrap();
-        std::fs::create_dir(&self.log).unwrap();
+        crate::llm_audit::tests::block_the_end(&self.folder);
         answer
     }
 }
@@ -180,7 +179,7 @@ fn an_answer_whose_end_could_not_be_recorded_is_not_shown_nor_called_unreachable
     let deps = super::super::command::Deps {
         transport: Arc::new(TakesTheLogAway {
             to: ToLoopback(provider.address),
-            log: crate::llm_audit::audit_log_path(&folder),
+            folder: folder.to_path_buf(),
         }),
         ..vendor_deps(provider.address)
     };
@@ -195,6 +194,34 @@ fn an_answer_whose_end_could_not_be_recorded_is_not_shown_nor_called_unreachable
     assert_eq!(last["code"], "answer-unrecorded");
     assert_eq!(last["detail"], "audit-log-tampered");
     assert!(!run.has_event("text"), "an unrecorded answer was shown");
+}
+
+/// The question stays here, but the check of its model has left.
+#[test]
+fn a_model_check_whose_end_could_not_be_recorded_is_not_called_unsent() {
+    let folder = vault("check-unrecorded");
+    let provider = FakeProvider::start(vec![Reply::ok(&anthropic_text("unused"))]);
+    let deps = super::super::command::Deps {
+        transport: Arc::new(TakesTheLogAway {
+            to: ToLoopback(provider.address),
+            folder: folder.to_path_buf(),
+        }),
+        ..local_deps()
+    };
+    let mut run = start(
+        "check-unrecorded",
+        turn(
+            ProviderName::Local,
+            &folder,
+            "c1",
+            Some(provider.base_url()),
+        ),
+        deps,
+        never_answer(),
+    );
+    let last = run.ends_with();
+    assert_eq!(provider.connections(), 1, "only the check went out");
+    assert_eq!(last["code"], "answer-unrecorded");
 }
 
 /// The closing request after the folder budget leaves like any round: its line is on disk, names

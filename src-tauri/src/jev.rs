@@ -284,6 +284,7 @@ where
             response_chars: body.chars().count(),
             duration_ms,
         },
+        llm_audit::END_WAIT,
     )?;
     let (status, _) = echo?;
     if !(200..300).contains(&status) {
@@ -488,6 +489,18 @@ mod tests {
         let line = fs::read_to_string(crate::llm_audit::audit_log_path(&vault)).unwrap();
         assert!(line.contains("\"outcome\":\"denied\""));
         fs::remove_dir_all(&vault).ok();
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_sent_judgment_whose_end_is_not_recorded_is_not_called_unsent() {
+        let vault = temp_vault("end-lost");
+        let result = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |_| {
+            crate::llm_audit::tests::block_the_end(&vault);
+            Ok((200, OK_ANSWER.into()))
+        });
+        let failure = result.unwrap_err();
+        assert!(failure.starts_with("audit-end-failed: "), "{failure}");
     }
 
     #[test]

@@ -234,7 +234,7 @@ fn sent(to: &str, id: &str) -> Value {
 }
 
 fn end(id: &str, outcome: &str) -> Value {
-    json!({ "v": 1, "at": "2026-12-24T07:00:01.000Z", "closes": id, "outcome": outcome, "httpStatus": 200, "responseChars": 1, "durationMs": 1 })
+    json!({ "v": 1, "at": "2026-12-24T07:00:01.000Z", "closes": id, "host": "gone.example", "outcome": outcome, "httpStatus": 200, "responseChars": 1, "durationMs": 1 })
 }
 
 fn ends(told: &Value) -> Vec<(&str, &str)> {
@@ -284,22 +284,44 @@ fn an_end_written_twice_says_no_more_than_once() {
     assert_eq!(ends(&told), [("a", "denied"), ("b", "unknown")]);
 }
 
-/// The end does not say where the request went, so there is no row to make of it: it is told as a line
-/// that could not be read, since something left the computer.
+/// Git or a person can take the log away while a request is under way.
 #[test]
-fn an_end_whose_request_is_not_in_the_file_is_told_and_one_whose_row_is_past_is_not() {
-    let gone = read(&log_of(&[end("1", "ok"), line("a")]), 5);
-    assert_eq!((counts(&gone), hosts(&gone)), ([1, 0, 1], vec!["a"]));
-    let past = read(&log_of(&[sent("a", "1"), line("b"), end("1", "ok")]), 1);
-    assert_eq!((counts(&past), hosts(&past)), ([2, 0, 0], vec!["b"]));
+fn an_end_whose_request_is_not_in_the_file_is_a_request_that_says_what_its_end_knows() {
+    let told = read(&log_of(&[line("a"), end("1", "denied"), end("1", "ok")]), 5);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    assert_eq!(
+        rows(&told)[1],
+        json!({
+            "sentAt": "2026-12-24T07:00:01.000Z",
+            "to": "gone.example",
+            "purpose": "unknown",
+            "what": { "kind": "unknown" },
+            "ended": "denied",
+        })
+    );
     let run_is_no_request = [run("a", "1", "start"), end("1", "ok")];
     let told = read(&log_of(&run_is_no_request), 5);
-    assert_eq!(
-        (counts(&told), ends(&told)),
-        ([1, 0, 1], vec![("a", "open")])
-    );
+    assert_eq!(counts(&told), [2, 0, 0]);
+    assert_eq!(ends(&told), [("a", "open"), ("gone.example", "ok")]);
+}
+
+#[test]
+fn an_end_whose_row_is_past_adds_nothing() {
+    let past = read(&log_of(&[sent("a", "1"), line("b"), end("1", "ok")]), 1);
+    assert_eq!((counts(&past), hosts(&past)), ([2, 0, 0], vec!["b"]));
+}
+
+#[test]
+fn an_end_that_names_no_request_or_no_host_of_a_missing_one_is_damage() {
     let nameless = with(end("1", "ok"), json!({ "closes": 1 }));
     assert_eq!(counts(&read(&log_of(&[nameless]), 5)), [0, 0, 1]);
+    let no_host = with(end("1", "ok"), json!({ "host": null }));
+    assert_eq!(
+        counts(&read(&log_of(std::slice::from_ref(&no_host)), 5)),
+        [0, 0, 1]
+    );
+    let told = read(&log_of(&[sent("a", "1"), no_host]), 5);
+    assert_eq!((counts(&told), ends(&told)), ([1, 0, 0], vec![("a", "ok")]));
 }
 
 #[test]

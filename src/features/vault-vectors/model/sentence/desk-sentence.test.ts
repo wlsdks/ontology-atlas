@@ -9,7 +9,7 @@ import { deskLine } from '../desk-line';
 import { deskAmount, deskSentence } from './desk-sentence';
 
 const catalogues = { en, ko, ja, zh } as const;
-const FAILURES: VectorFailure[] = ['download', 'modelCheck', 'needsDirect', 'diskShort', 'modelGone', 'modelFailed', 'write', 'auditBlocked', 'unreadable', 'runnerDown', 'modelMissing'];
+const FAILURES: VectorFailure[] = ['download', 'modelCheck', 'needsDirect', 'diskShort', 'modelGone', 'modelFailed', 'write', 'auditBlocked', 'auditEndFailed', 'unreadable', 'runnerDown', 'modelMissing'];
 const KEPT = { doneBytes: 412_000_000, totalBytes: 2_288_243_938, checking: false };
 
 const english = () => createTranslator({ locale: 'en', messages: en, namespace: 'library.questionDesk.meaning' });

@@ -53,6 +53,14 @@ pub(crate) fn held_by_an_older_build(vault: &Path) -> impl Drop + Send + use<> {
     LockedLog(open_audit_file(&canonical, SHORT).unwrap().1)
 }
 
+/// Takes the log away while a request is under way and leaves a folder in its place, so no end can be
+/// written.
+pub(crate) fn block_the_end(vault: &Path) {
+    let log = audit_log_path(vault);
+    fs::remove_file(&log).unwrap();
+    fs::create_dir(&log).unwrap();
+}
+
 pub(crate) fn only_request(log: &str) -> Value {
     let mut requests = requests_in(log);
     assert_eq!(requests.len(), 1, "{log}");
@@ -100,7 +108,7 @@ fn an_agent_line_records_which_tools_rode_along() {
         target: "capabilities/payment".into(),
     }]);
     let reservation = reserve(&vault, draft, SHORT).unwrap();
-    record_end(reservation, &ok_outcome()).unwrap();
+    record_end(reservation, &ok_outcome(), END_WAIT).unwrap();
     let raw = fs::read_to_string(audit_log_path(&vault)).unwrap();
     let line = only_request(&raw);
     assert_eq!(line["purpose"], "agent");
@@ -241,8 +249,8 @@ fn two_requests_in_flight_both_get_their_end_in_either_order() {
         outcome: "denied".into(),
         ..ok_outcome()
     };
-    record_end(second, &denied).unwrap();
-    record_end(first, &ok_outcome()).unwrap();
+    record_end(second, &denied, END_WAIT).unwrap();
+    record_end(first, &ok_outcome(), END_WAIT).unwrap();
     let requests = requests_in(&fs::read_to_string(audit_log_path(&vault)).unwrap());
     let ended: Vec<_> = requests
         .iter()
@@ -281,13 +289,13 @@ fn every_entry_is_ended_by_a_line_of_its_own_and_nothing_written_before_it_chang
         let id = start.as_object_mut().unwrap().remove("id").unwrap();
         assert_eq!(start, whole);
 
-        record_end(reservation, &ok_outcome()).unwrap();
+        record_end(reservation, &ok_outcome(), END_WAIT).unwrap();
         let mut end = added(1);
         let at = end.as_object_mut().unwrap().remove("at").unwrap();
         assert!(at.is_string());
         assert_eq!(
             end,
-            serde_json::json!({ "v": 1, "closes": id, "outcome": "ok", "httpStatus": 200, "responseChars": 42, "durationMs": 640 })
+            serde_json::json!({ "v": 1, "closes": id, "host": "api.anthropic.com", "outcome": "ok", "httpStatus": 200, "responseChars": 42, "durationMs": 640 })
         );
     }
 }
@@ -305,7 +313,7 @@ fn a_line_after_one_left_cut_starts_its_own() {
     let on_its_way = reserve(&vault, verify_draft(), SHORT).unwrap();
     reserve(&vault, verify_draft(), SHORT).unwrap();
     cut();
-    record_end(on_its_way, &ok_outcome()).unwrap();
+    record_end(on_its_way, &ok_outcome(), END_WAIT).unwrap();
     cut();
     reserve(&vault, verify_draft(), SHORT).unwrap();
     let log = fs::read_to_string(&path).unwrap();
@@ -376,7 +384,7 @@ fn writer_matches_the_shared_reader_fixture() {
         http_status: Some(401),
         ..ok_outcome()
     };
-    record_end(reservation, &denied).unwrap();
+    record_end(reservation, &denied, END_WAIT).unwrap();
     let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
     assert_is_the_fixture_request(&log, "verify", "denied");
 }

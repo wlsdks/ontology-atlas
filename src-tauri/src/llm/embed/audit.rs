@@ -128,15 +128,23 @@ fn blocked(error: String) -> EmbedError {
     EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}"))
 }
 
-/// The start of a run, or its end with an outcome.
-fn write_line(
+fn write_run_start(
     vault_dir: &Path,
     source: &dyn Source,
     line: &Line<'_>,
-    outcome: Option<&AuditOutcome>,
 ) -> Result<(), EmbedError> {
-    llm_audit::record_run(vault_dir, &draft(source, line), outcome, source.line_wait())
+    llm_audit::record_run_start(vault_dir, &draft(source, line), source.line_wait())
         .map_err(blocked)
+}
+
+fn write_run_end(
+    vault_dir: &Path,
+    source: &dyn Source,
+    line: &Line<'_>,
+    outcome: &AuditOutcome,
+) -> Result<(), EmbedError> {
+    llm_audit::record_run_end(vault_dir, &draft(source, line), outcome, source.line_wait())
+        .map_err(|failure| EmbedError::EndUnrecorded(failure.to_string()))
 }
 
 /// Returns the run id the closing line repeats.
@@ -166,7 +174,7 @@ pub(super) fn write_start(
         download: None,
     };
     // Left without outcome fields: the outcome belongs to the closing line.
-    write_line(vault_dir, source, &line, None)?;
+    write_run_start(vault_dir, source, &line)?;
     Ok(run)
 }
 
@@ -193,16 +201,16 @@ pub(super) fn write_close(
         }),
         download: None,
     };
-    write_line(
+    write_run_end(
         vault_dir,
         source,
         &line,
-        Some(&AuditOutcome {
+        &AuditOutcome {
             outcome: close.ended.outcome().into(),
             http_status: None,
             response_chars: 0,
             duration_ms: close.duration_ms,
-        }),
+        },
     )
 }
 
@@ -228,11 +236,14 @@ pub(super) fn reserve_query(
         .map_err(|error| EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}")))
 }
 
+/// Says how a question's request ended. The request is in the log since before it left, so when its
+/// end cannot be written the answer that arrived is still given, and the app log says so.
 pub(super) fn finish_query(
     reservation: AuditReservation,
     sent: &Result<Sent, EmbedError>,
     started: Instant,
-) -> Result<(), EmbedError> {
+    wait: Duration,
+) {
     let (outcome, http_status, response_chars) = match sent {
         Ok(sent) => ("ok", Some(sent.status), sent.response_chars),
         Err(EmbedError::Http(status) | EmbedError::Redirected(status)) => {
@@ -240,27 +251,15 @@ pub(super) fn finish_query(
         }
         Err(_) => ("error", None, 0),
     };
-    end_query(reservation, outcome, http_status, response_chars, started)
-}
-
-/// Closes a reserved query line; a source with no HTTP exchange passes no status.
-pub(super) fn end_query(
-    reservation: AuditReservation,
-    outcome: &str,
-    http_status: Option<u16>,
-    response_chars: usize,
-    started: Instant,
-) -> Result<(), EmbedError> {
-    llm_audit::record_end(
-        reservation,
-        &AuditOutcome {
-            outcome: outcome.into(),
-            http_status,
-            response_chars,
-            duration_ms: llm_audit::elapsed_ms(started),
-        },
-    )
-    .map_err(blocked)
+    let outcome = AuditOutcome {
+        outcome: outcome.into(),
+        http_status,
+        response_chars,
+        duration_ms: llm_audit::elapsed_ms(started),
+    };
+    if let Err(failure) = llm_audit::record_end(reservation, &outcome, wait) {
+        log::error!("an embed-query has no line of its end: {failure}");
+    }
 }
 
 fn download_line<'a>(download: &'a Download<'a>, hosts: &[String]) -> Line<'a> {
@@ -294,7 +293,7 @@ pub(super) fn write_download_start(
     source: &dyn Source,
     download: &Download<'_>,
 ) -> Result<(), EmbedError> {
-    write_line(vault_dir, source, &download_line(download, &[]), None)
+    write_run_start(vault_dir, source, &download_line(download, &[]))
 }
 
 pub(super) fn write_download_close(
@@ -316,15 +315,15 @@ pub(super) fn write_download_close_naming(
 ) -> Result<(), EmbedError> {
     let line = download_line(download, hosts);
     let outcome = download.ended.unwrap_or(RunEnd::Failed).outcome();
-    write_line(
+    write_run_end(
         vault_dir,
         source,
         &line,
-        Some(&AuditOutcome {
+        &AuditOutcome {
             outcome: outcome.into(),
             http_status: None,
             response_chars: 0,
             duration_ms,
-        }),
+        },
     )
 }

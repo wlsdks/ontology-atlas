@@ -89,6 +89,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
                 .map_or(0, |(_, body)| body.chars().count()),
             duration_ms: llm_audit::elapsed_ms(started),
         },
+        llm_audit::END_WAIT,
     )?;
     let (status, body) = echo?;
     if status != 200 || body.len() > 512 * 1024 {

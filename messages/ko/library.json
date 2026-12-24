@@ -40,6 +40,7 @@
       "modelMissing": "Ollama에 이 모델이 없어요: {model}.",
       "writeFailed": "이 컴퓨터의 캐시 폴더에 의미 검색을 저장하지 못했어요: {detail}.",
       "auditBlocked": ".ontology-atlas에 전송 기록을 쓸 수 없어서 아무것도 보내지 않았어요.",
+      "auditEndFailed": "내려받은 뒤 전송 기록을 남기지 못해 준비를 멈췄어요. 요청은 이미 보내졌을 수 있어요.",
       "unreadable": "이 폴더의 파일을 읽지 못했어요.",
       "unreadableRetry": "다시 시도",
       "unreadableReading": "읽는 중…",

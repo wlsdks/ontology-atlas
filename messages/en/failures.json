@@ -60,6 +60,7 @@
   "cloud-model-refused": "This model runs on Ollama's servers, not on this computer, so nothing was sent. Choose a model installed on this computer in Agent setup › Models.",
   "cloud-model-unconfirmed": "The runner did not confirm that this model runs on this computer, so nothing was sent. Try again, or choose another model.",
   "audit-blocked": "Nothing was sent, because the record of the call could not be written into the folder. Make sure the folder can be written to, then try again.",
+  "audit-end-failed": "How this request ended could not be written to the transfer log, so its result is not shown. The request may already have been sent. Check that this folder can be written to and that no other Atlas is using it, then try again.",
   "audit-vault-unreadable": "Could not open the folder the call is recorded in. Choose the folder again.",
   "audit-log-write-failed": "Could not write the record of this call, so nothing was sent. Make sure the folder can be written to.",
   "audit-log-busy": "Another request for this same folder is finishing its record. Wait a moment and try again.",

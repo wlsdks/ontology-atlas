@@ -19,23 +19,26 @@ pub(super) const SIDECAR_DIR_C: &std::ffi::CStr = c".ontology-atlas";
 #[cfg(any(unix, test))]
 pub(super) const AUDIT_FILE_C: &std::ffi::CStr = c"llm-audit.jsonl";
 
-/// The pause between two tries for a held lock doubles from the first to the second of these. A child
+/// The pause between two tries for a held log doubles from the first to the second of these. A child
 /// of ours between `fork` and `exec` never holds it: a writer unlocks before it closes (`LockedLog`).
 const FIRST_PAUSE: Duration = Duration::from_micros(250);
 const LONGEST_PAUSE: Duration = Duration::from_millis(16);
 #[cfg(unix)]
 const OPEN_RETRIES: u32 = 8;
 
-/// Asks for the lock until it is given or `wait` is up; at least once. A `flock` that could wait by
-/// itself has no time limit.
+/// Asks until there is an answer or `wait` is up; at least once. A `flock` that could wait by itself
+/// has no time limit.
 #[cfg(any(unix, windows))]
-pub(super) fn lock_within(
+pub(super) fn within<T>(
     wait: Duration,
-    mut try_lock: impl FnMut() -> std::io::Result<bool>,
-) -> Result<(), String> {
+    mut ask: impl FnMut() -> Result<Option<T>, String>,
+) -> Result<T, String> {
     let started = Instant::now();
     let mut pause = FIRST_PAUSE;
-    while !try_lock().map_err(|error| coded("audit-log-write-failed", error))? {
+    loop {
+        if let Some(answer) = ask()? {
+            return Ok(answer);
+        }
         let left = wait.saturating_sub(started.elapsed());
         if left.is_zero() {
             return Err(coded("audit-log-busy", ""));
@@ -43,7 +46,6 @@ pub(super) fn lock_within(
         std::thread::sleep(pause.min(left));
         pause = (pause * 2).min(LONGEST_PAUSE);
     }
-    Ok(())
 }
 
 /// The open log of one line. A child spawned while it is open shares its open file
@@ -169,10 +171,10 @@ pub(super) fn open_audit_file(
         ));
     }
 
-    lock_within(wait, || match try_lock_exclusive(&file) {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(false),
-        Err(error) => Err(error),
+    within(wait, || match try_lock_exclusive(&file) {
+        Ok(()) => Ok(Some(())),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+        Err(error) => Err(coded("audit-log-write-failed", error)),
     })?;
     Ok((super::audit_log_path(canonical_vault), file))
 }

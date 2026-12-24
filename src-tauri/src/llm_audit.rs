@@ -24,8 +24,8 @@ const AUDIT_FILE: &str = "llm-audit.jsonl";
 /// How long a request waits for the log before it is refused, unsent. A writer of this build holds it
 /// for one synced line; one up to 2.17.13 holds it until its own request is answered.
 pub(crate) const START_WAIT: Duration = Duration::from_secs(2);
-/// How long the end of a request waits. It was sent, so its answer is lost with its line.
-const END_WAIT: Duration = Duration::from_secs(15);
+/// How long the end of a request waits, where nobody was promised an answer sooner.
+pub(crate) const END_WAIT: Duration = Duration::from_secs(15);
 
 /// What left the vault and how much; connection checks are all 0.
 #[derive(Debug, Serialize)]
@@ -175,13 +175,14 @@ struct RequestLine<'a> {
     id: &'a str,
 }
 
-/// No `provider` and no `host`: a build up to 2.17.13 passes over a line without a provider, so it shows
-/// the request once, without its outcome, and not twice.
+/// The host again, so an end whose request's line was taken away still says where that went. No
+/// `provider`: a build up to 2.17.13 passes over a line without one, so it shows the request once.
 #[derive(Debug, Serialize)]
 struct EndLine<'a> {
     v: u8,
     at: String,
     closes: &'a str,
+    host: &'a str,
     #[serde(flatten)]
     outcome: &'a AuditOutcome,
 }
@@ -234,31 +235,77 @@ pub fn reserve(
     })
 }
 
+/// The end of a request that was sent is not in the log. The codes of a log that cannot be written say
+/// that nothing was sent, so this one has its own, and theirs is its detail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndNotRecorded(String);
+
+impl EndNotRecorded {
+    /// The code of what the log refused.
+    pub fn why(&self) -> &str {
+        self.0.split(':').next().unwrap_or_default()
+    }
+}
+
+impl std::fmt::Display for EndNotRecorded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&coded("audit-end-failed", &self.0))
+    }
+}
+
+impl From<EndNotRecorded> for String {
+    fn from(failure: EndNotRecorded) -> Self {
+        failure.to_string()
+    }
+}
+
 /// Writes how a sent request ended. Until then, and for good if this fails, the request is listed
 /// without an outcome.
-pub fn record_end(reservation: AuditReservation, outcome: &AuditOutcome) -> Result<(), String> {
-    let AuditReservation { vault, id, .. } = reservation;
+pub fn record_end(
+    reservation: AuditReservation,
+    outcome: &AuditOutcome,
+    wait: Duration,
+) -> Result<(), EndNotRecorded> {
+    let AuditReservation {
+        vault, id, host, ..
+    } = reservation;
     let line = EndLine {
         v: 1,
         at: now_iso(),
         closes: &id,
+        host: &host,
         outcome,
     };
-    append(&vault, &line, END_WAIT)
+    append(&vault, &line, wait).map_err(EndNotRecorded)
 }
 
-/// Writes the start of a run, or its end with an outcome.
-pub fn record_run(
+/// Writes the start of a run. On failure the caller must send nothing.
+pub fn record_run_start(
     vault_dir: &Path,
     draft: &AuditDraft,
-    outcome: Option<&AuditOutcome>,
     wait: Duration,
 ) -> Result<(), String> {
-    append(
-        &canonical_vault_dir(vault_dir)?,
-        &RunLine { draft, outcome },
-        wait,
-    )
+    let line = RunLine {
+        draft,
+        outcome: None,
+    };
+    append(&canonical_vault_dir(vault_dir)?, &line, wait)
+}
+
+/// Writes how a run ended.
+pub fn record_run_end(
+    vault_dir: &Path,
+    draft: &AuditDraft,
+    outcome: &AuditOutcome,
+    wait: Duration,
+) -> Result<(), EndNotRecorded> {
+    let line = RunLine {
+        draft,
+        outcome: Some(outcome),
+    };
+    canonical_vault_dir(vault_dir)
+        .and_then(|vault| append(&vault, &line, wait))
+        .map_err(EndNotRecorded)
 }
 
 /// Adds one whole line and syncs it, so what it records holds across a crash.

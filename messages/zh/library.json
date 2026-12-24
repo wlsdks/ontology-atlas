@@ -40,6 +40,7 @@
       "modelMissing": "Ollama 中已没有此模型：{model}。",
       "writeFailed": "无法把语义搜索保存到这台电脑的缓存文件夹：{detail}。",
       "auditBlocked": "Atlas 无法在 .ontology-atlas 中写入发送记录，因此没有发送任何内容。",
+      "auditEndFailed": "下载后无法写入传输记录，因此准备已停止。请求可能已经发出。",
       "unreadable": "Atlas 无法读取此文件夹的文件。",
       "unreadableRetry": "重试",
       "unreadableReading": "正在读取…",

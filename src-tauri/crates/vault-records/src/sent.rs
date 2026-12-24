@@ -28,7 +28,7 @@ const NAME_MAX_BYTES: usize = 4 * 1024;
 pub struct SentLog {
     /// The last ones, the newest at the end.
     pub rows: Vec<SentRow>,
-    /// Every request; a run of many counts once, also when only its end is in the file.
+    /// Every request, also one of which only the end is in the file; a run of many counts once.
     pub total: Count,
     /// Lines a newer Atlas wrote. They are in no other number here.
     pub newer: Count,
@@ -36,10 +36,11 @@ pub struct SentLog {
     pub damaged: Count,
 }
 
-/// One request, or one run of them.
+/// One request, or one run of them. A request whose own line is gone is told by its end.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SentRow {
+    /// When it was sent, or ended when only its end is in the file.
     pub sent_at: Moment,
     /// The host, or the provider's name on a line from before hosts were written.
     pub to: String,
@@ -59,6 +60,8 @@ pub enum SentPurpose {
     EmbedBuild,
     EmbedQuery,
     ModelDownload,
+    /// The request's own line is gone, and its end does not say it.
+    Unknown,
 }
 
 /// What left.
@@ -75,6 +78,8 @@ pub enum SentWhat {
     Pasted { chars: Count },
     /// A model's name and nothing else.
     Download { model: String },
+    /// The request's own line is gone, and its end does not say it.
+    Unknown,
 }
 
 #[wire(output)]
@@ -128,7 +133,7 @@ impl SentLog {
             };
             match read {
                 Parsed::Request(row, link) => requests.push(row, link),
-                Parsed::End { of, ended } => damaged += u64::from(!requests.end(&of, ended)),
+                Parsed::End(end) => damaged += u64::from(!requests.end(end)),
                 Parsed::Newer => newer += 1,
                 Parsed::Damaged => damaged += 1,
             }
@@ -194,34 +199,44 @@ impl Requests {
         }
     }
 
-    /// Says how a request ended, in its row while that is kept; the first end holds. `false` when no
-    /// line above began it.
-    fn end(&mut self, of: &str, ended: SentEnded) -> bool {
-        let key = self.hasher.hash_one((LinkKind::Request, of));
-        let Some(standing) = self.standing.get_mut(&key) else {
-            return false;
-        };
-        if *standing == Standing::Begun {
-            *standing = Standing::Ended;
-            for (row, _) in self
-                .kept
-                .iter_mut()
-                .filter(|(_, begun)| *begun == Some(key))
-            {
-                row.ended = ended;
+    /// Says how a request ended, in its row while that is kept; the first end holds. One that no line
+    /// above began is that request's only trace, and its row. `false` when it does not say enough for one.
+    fn end(&mut self, end: End) -> bool {
+        let key = self.hasher.hash_one((LinkKind::Request, &end.of));
+        match self.standing.get(&key) {
+            Some(Standing::Ended) => return true,
+            Some(Standing::Begun) => {
+                for (row, _) in self
+                    .kept
+                    .iter_mut()
+                    .filter(|(_, begun)| *begun == Some(key))
+                {
+                    row.ended = end.ended;
+                }
+            }
+            None => {
+                let Some(row) = end.alone else {
+                    return false;
+                };
+                self.push(row, None);
             }
         }
+        self.standing.insert(key, Standing::Ended);
         true
     }
 }
 
+/// The line a request's end is written as.
+struct End {
+    of: String,
+    ended: SentEnded,
+    /// The row it makes when the request's own line is not in the file.
+    alone: Option<SentRow>,
+}
+
 enum Parsed {
     Request(SentRow, Option<Link>),
-    /// The line a request's end is written as.
-    End {
-        of: String,
-        ended: SentEnded,
-    },
+    End(End),
     Newer,
     Damaged,
 }
@@ -275,10 +290,7 @@ fn parse(line: &[u8]) -> Parsed {
     };
     match number_standing(line.v.as_ref(), FORMAT) {
         FormatStanding::Own => match line.closes.as_str() {
-            Some(of) => Parsed::End {
-                of: of.to_string(),
-                ended: outcome(&line).unwrap_or(SentEnded::Unknown),
-            },
+            Some(of) => Parsed::End(end(&line, of)),
             None => {
                 request(&line).map_or(Parsed::Damaged, |(row, link)| Parsed::Request(row, link))
             }
@@ -287,6 +299,25 @@ fn parse(line: &[u8]) -> Parsed {
         FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
             Parsed::Damaged
         }
+    }
+}
+
+fn end(line: &Line, of: &str) -> End {
+    let ended = outcome(line).unwrap_or(SentEnded::Unknown);
+    let alone = || {
+        let to = line.host.as_str().filter(|host| !host.is_empty())?;
+        (to.len() <= NAME_MAX_BYTES).then_some(SentRow {
+            sent_at: line.at.as_str().and_then(Moment::parse)?,
+            to: to.to_string(),
+            purpose: SentPurpose::Unknown,
+            what: SentWhat::Unknown,
+            ended,
+        })
+    };
+    End {
+        of: of.to_string(),
+        ended,
+        alone: alone(),
     }
 }
 

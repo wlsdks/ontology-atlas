@@ -14,6 +14,7 @@ function listed(log: string, limit = 5) {
 const lines = readFileSync('tests/fixtures/llm-audit-log.sample.jsonl', 'utf8').trimEnd().split('\n');
 const isEnd = (line: string) => 'closes' in JSON.parse(line);
 
+// Its reader takes a line for a request only when `provider` is a string, so the `host` of an end gives it no row.
 describe('the sent log this build writes, read by release 2.17.13', () => {
   it('counts and shows every request once, without its outcome, and none is hidden', () => {
     const { total, rows } = listed(`${lines.join('\n')}\n`, 50);

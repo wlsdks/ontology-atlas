@@ -611,6 +611,13 @@ describe('sent log', () => {
     expect(download).toHaveTextContent(`${NS}.auditScopeDownload:bge-m3`);
   });
 
+  it('says of a request whose own line is gone where it went, and that the rest is not recorded', () => {
+    renderPanel(makeConnection({ auditLog: sent([{ ...row, purpose: 'unknown', what: { kind: 'unknown' }, ended: 'error' }]) }));
+    const gone = screen.getByTestId('ai-audit-row');
+    expect(gone).toHaveTextContent(`api.typesafe.ai · ${NS}.auditPurposeUnknown · ${NS}.auditScopeUnknown`);
+    expect(gone).toHaveTextContent(`${NS}.auditOutcomeError`);
+  });
+
   it('says how many lines are not in the list, of a newer Atlas and damaged, and nothing when none is', () => {
     const view = renderPanel(makeConnection({ auditLog: sent([row], { newer: 2, damaged: 3 }) }));
     expect(screen.getByTestId('ai-audit-newer')).toHaveTextContent(`${NS}.auditNewer:2`);
