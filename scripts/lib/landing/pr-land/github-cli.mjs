@@ -5,12 +5,14 @@
 
 import { execFileSync } from 'node:child_process';
 
-import { IDLE_JOBS_TITLE, jobsOfIdleNotice } from '../../../ci/rust-impact.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
-import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, macosDebt as newestMacosDebt, unrunJobs } from './main-health.mjs';
+import { WHOLE_RUN_EVENTS, countsAsWhole } from '../../../desktop/whole-rust-run.mjs';
+import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, unrunJobs } from './main-health.mjs';
 import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 
 const MAIN_FULL_RUN_CANDIDATES = 5;
+/** How many green Rust runs that left jobs out are read, about a second each, before a whole one is called missing. */
+const PARTIAL_RUST_RUNS = 2;
 /** A run that executed nothing finishes in about 45 s; any run that ran the suite takes 5 minutes or more. */
 const MAIN_FULL_RUN_MIN_MS = 2 * 60_000;
 
@@ -91,6 +93,16 @@ const PR_FIELDS = [
   'statusCheckRollup',
 ].join(',');
 
+/** `rows` up to and with the first green one; what lies behind it says nothing about main now. */
+function untilGreen(rows) {
+  const read = [];
+  for (const row of rows) {
+    read.push(row);
+    if (row.conclusion === 'success') break;
+  }
+  return read;
+}
+
 /** The GitHub side of `deps`, over the `gh` CLI. */
 export function createGithub(slug, run = ghRun) {
   const read = (args) => readOutcome(run(args, { allowFailure: true }));
@@ -110,24 +122,17 @@ export function createGithub(slug, run = ghRun) {
    */
   const listRunJobs = (runId, { everyAttempt = false } = {}) => {
     const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=${everyAttempt ? 'all' : 'latest'}&per_page=100`,
-      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, run_attempt, created_at, completed_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
+      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, run_attempt, completed_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
     return Array.isArray(jobs.value) ? jobs.value : null;
   };
   /**
-   * A red run on main with `unrunJobs` when jobs no runner took are all its red; its plan job's
-   * notice names the ones that had nothing to check. Any other red run carries its `failedJobs`; one
-   * whose jobs cannot be read carries neither.
+   * A red run on main with `unrunJobs` when jobs no runner took are all its red. Any other red run
+   * carries its `failedJobs`; one whose jobs cannot be read carries neither.
    */
-  const withUnrunJobs = (red, planJob) => {
+  const withUnrunJobs = (red) => {
     const jobs = Number.isSafeInteger(red.databaseId) ? listRunJobs(red.databaseId) : null;
     if (!jobs) return red;
-    let unrun = unrunJobs({ jobs });
-    const plan = planJob && unrun?.length > 0 ? jobs.find((job) => job.name === planJob) : null;
-    if (plan) {
-      const notices = read(['api', `repos/${slug}/check-runs/${plan.id}/annotations`,
-        '--jq', `[.[] | select(.title == "${IDLE_JOBS_TITLE}") | .message]`]).value;
-      if (Array.isArray(notices) && notices.length > 0) unrun = unrunJobs({ jobs, idleJobs: jobsOfIdleNotice(notices[0]) });
-    }
+    const unrun = unrunJobs({ jobs });
     if (unrun !== null) return { ...red, unrunJobs: unrun };
     const failed = jobs.filter((job) => !['success', 'skipped'].includes(job.conclusion) && !neverAcquiredRunner(job) && !readsOtherJobs(job));
     return { ...red, failedJobs: failed.map((job) => job.name) };
@@ -140,11 +145,35 @@ export function createGithub(slug, run = ghRun) {
   };
 
   /**
-   * Whether an hourly run ended `cancelled` because a job that was running reached its time limit.
-   * Nothing cancels a running hourly run; one still waiting gives way to the next and ran no step.
+   * Whether a scheduled run ended `cancelled` because a job that was running reached its time limit.
+   * Nothing cancels a running scheduled run; one still waiting gives way to the next and ran no step.
    */
   const wasCutOff = (row) => row.event === 'schedule'
     && (listRunJobs(row.databaseId) ?? []).some((job) => job.conclusion === 'cancelled' && !neverAcquiredRunner(job));
+
+  /**
+   * `rows` without the green runs that left a job of a whole Rust run out. It reads a run's jobs only
+   * when the caller gets that far, and throws when they cannot be read.
+   */
+  function* wholeRustRuns(rows) {
+    const jobsOf = (id) => {
+      const out = run(['api', `repos/${slug}/actions/runs/${id}/jobs?per_page=100`], { allowFailure: true });
+      if (typeof out !== 'string') throw new Error(`the jobs of run ${id} could not be read`);
+      return JSON.parse(out).jobs ?? [];
+    };
+    let partial = 0;
+    for (const row of rows) {
+      if (countsAsWhole(row, jobsOf)) yield row;
+      else if ((partial += 1) >= PARTIAL_RUST_RUNS) return;
+    }
+  }
+
+  /** The titles of the pull requests merged after `from` up to `to`, oldest first; `null` when unreadable. */
+  const mergedBetween = (from, to) => {
+    const titles = run(['api', '--paginate', `repos/${slug}/compare/${from}...${to}?per_page=100`,
+      '--jq', '.commits[].commit.message | split("\n")[0]'], { allowFailure: true });
+    return typeof titles === 'string' ? titles.split('\n').filter((title) => /\(#\d+\)$/.test(title)) : null;
+  };
 
   return {
     slug,
@@ -158,11 +187,10 @@ export function createGithub(slug, run = ghRun) {
      * The newest verdict of a check on main, among runs of the events it names. A run may be
      * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
-     * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`). With
-     * `macosDebt`, it is the newest push run whose macOS jobs still wait for a pass; with
-     * `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
+     * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`), and
+     * with `wholeRustRun` also what merged since the last green one. With `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false, macosDebt = false, holdsMerges = false } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -173,7 +201,7 @@ export function createGithub(slug, run = ghRun) {
         // Several events are filtered here too, and pushes crowd a short page. Merges come minutes
         // apart, so the newest finished push can stand behind many unfinished ones.
         '--limit', fullBrowser || events.length > 1 ? '100' : '30',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,headSha'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -182,17 +210,25 @@ export function createGithub(slug, run = ghRun) {
       } catch {
         return null;
       }
-      if (macosDebt) return newestMacosDebt({ rows, jobsOf: listRunJobs });
       if (holdsMerges) {
         const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson });
-        return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' }, planJob);
+        return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' });
       }
       if (!fullBrowser) {
-        const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (macosRun && wasCutOff(row)))) ?? null;
-        if (macosRun && !newest) return { conclusion: NO_RUN };
-        if (newest?.conclusion === 'cancelled') return { ...newest, conclusion: 'failure' };
-        const red = ['failure', 'timed_out', 'startup_failure'].includes(newest?.conclusion);
-        return red ? withUnrunJobs({ ...newest, conclusion: 'failure' }, planJob) : newest;
+        if (wholeRustRun) {
+          try {
+            rows = untilGreen(wholeRustRuns(rows));
+          } catch {
+            return null;
+          }
+        }
+        const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (wholeRustRun && wasCutOff(row)))) ?? null;
+        if (wholeRustRun && !newest) return { conclusion: NO_RUN };
+        if (!['failure', 'timed_out', 'startup_failure', 'cancelled'].includes(newest?.conclusion)) return newest;
+        const red = withUnrunJobs({ ...newest, conclusion: 'failure' });
+        if (!wholeRustRun || red.unrunJobs) return red;
+        const lastGreen = rows.find((row) => row.conclusion === 'success')?.headSha ?? null;
+        return { ...red, lastGreen, merges: lastGreen && mergedBetween(lastGreen, red.headSha) };
       }
       const finished = rows.filter((row) => ['success', 'failure'].includes(row.conclusion) && Number.isSafeInteger(row.databaseId)
         // Read artifacts only for a run long enough to have run specs, or one that went red.
@@ -224,7 +260,6 @@ export function createGithub(slug, run = ghRun) {
       const examined = rows.filter((row) => row.conclusion && row.conclusion !== 'cancelled').length;
       return newest ? { conclusion: NO_FULL_RUN, createdAt: newest.createdAt, url: newest.url, examined } : null;
     },
-    comment: (number, body) => ok(['pr', 'comment', String(number), '--body', body]),
     /** Merge exactly the head CI measured, with a merge commit, which keeps the original history. */
     mergePr: (number, { sha, title }) => {
       const result = run(['api', '-X', 'PUT', `repos/${slug}/pulls/${number}/merge`, '-f', 'merge_method=merge', '-f', `sha=${sha}`, '-f', `commit_title=${title}`], { allowFailure: true });
@@ -250,21 +285,22 @@ export function createGithub(slug, run = ghRun) {
     },
     /** Dispatches a whole browser run on main; false when GitHub refused it. */
     startWholeBrowserRun: () => typeof run(['workflow', 'run', 'e2e.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
-    /** When main's newest hourly or manual Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
-    newestMacosRunStart: () => {
-      const starts = ['schedule', 'workflow_dispatch'].map((event) => {
-        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '1', '--json', 'createdAt'], { allowFailure: true });
+    /** When main's newest whole Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
+    newestWholeRustRunStart: () => {
+      const starts = WHOLE_RUN_EVENTS.map((event) => {
+        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,conclusion,createdAt'], { allowFailure: true });
         if (typeof out !== 'string') return null;
         try {
-          return Math.max(0, ...JSON.parse(out).map((row) => Date.parse(row.createdAt)));
+          const { value } = wholeRustRuns(JSON.parse(out)).next();
+          return value ? Date.parse(value.createdAt) : 0;
         } catch {
           return null;
         }
       });
       return starts.includes(null) ? null : Math.max(...starts);
     },
-    /** Dispatches a run of every Rust crate on main; false when GitHub refused it. */
-    startMacosRun: () => typeof run(['workflow', 'run', 'windows-beta-check.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
+    /** Dispatches a whole Rust run on main; false when GitHub refused it. */
+    startWholeRustRun: () => typeof run(['workflow', 'run', 'windows-beta-check.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
     /** Every workflow run for one head sha, or `null` when unreadable. */
     listWorkflowRuns: (sha) => {
       const runs = read(['api', `repos/${slug}/actions/runs?head_sha=${sha}&per_page=100`,
