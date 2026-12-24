@@ -115,3 +115,9 @@ it('opens the file that cannot be read, from its job and from the list of such f
   fireEvent.click(screen.getByRole('button', { name: 'Mail.md 열기' }));
   expect(navigate.mock.calls).toEqual(['Quotes', 'Mail'].map((name) => [docsVaultAddress({ slug: `organization/rules/${name}` })]));
 });
+
+it('says why a text was not handed over in a job with no case yet', () => {
+  show([], { field: 'a', failed: true, refusal: new Error('x') });
+  expect(screen.getByTestId('teach-run-failed')).toBeInTheDocument();
+  expect(screen.queryByTestId('teach-results')).toBeNull();
+});

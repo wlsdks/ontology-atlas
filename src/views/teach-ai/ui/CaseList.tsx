@@ -106,39 +106,38 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
           />
         </RowDisclosure>
       </div>
+      {/* A text that could not be handed over leaves no case, and why is said here. */}
+      {cases.length > 0 || work.failed ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} /> : null}
       {cases.length > 0 ? (
-        <>
-          <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} />
-          <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 scroll-pb-11 overflow-y-auto overscroll-contain">
-            <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pl-2" onWalk={(element) => open(Number(element.dataset.case))}>
-              {placed ? (
-                <li
-                  aria-hidden
-                  data-selection-indicator="surface-y"
-                  data-animated={animated ? 'true' : 'false'}
-                  className="motion-indicator rounded-l-card bg-[color:var(--color-elevated)]"
-                  style={indicatorStyle}
-                />
-              ) : null}
-              {cases.map(row)}
-              {earlier.length > 0 ? (
-                <li className={cn('sticky bottom-0 z-1 bg-[color:var(--color-frame)] pr-3', !work.earlierOpen && 'mt-auto')}>
-                  <button
-                    type="button"
-                    aria-expanded={work.earlierOpen}
-                    onClick={() => change((now) => ({ ...now, earlierOpen: !now.earlierOpen }))}
-                    data-testid="teach-earlier"
-                    className={cn('flex h-11 w-full items-center gap-3 border-t border-[color:var(--color-divider)] pl-3 text-left text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_RING)}
-                  >
-                    <Fold size={ICON_SIZE.md} aria-hidden className="flex-none" />
-                    <span className="tabular-nums">{t('results.earlier', { count: earlier.length })}</span>
-                  </button>
-                </li>
-              ) : null}
-              {work.earlierOpen ? earlier.map(row) : null}
-            </RowList>
-          </div>
-        </>
+        <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 scroll-pb-11 overflow-y-auto overscroll-contain">
+          <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pl-2" onWalk={(element) => open(Number(element.dataset.case))}>
+            {placed ? (
+              <li
+                aria-hidden
+                data-selection-indicator="surface-y"
+                data-animated={animated ? 'true' : 'false'}
+                className="motion-indicator rounded-l-card bg-[color:var(--color-elevated)]"
+                style={indicatorStyle}
+              />
+            ) : null}
+            {cases.map(row)}
+            {earlier.length > 0 ? (
+              <li className={cn('sticky bottom-0 z-1 bg-[color:var(--color-frame)] pr-3', !work.earlierOpen && 'mt-auto')}>
+                <button
+                  type="button"
+                  aria-expanded={work.earlierOpen}
+                  onClick={() => change((now) => ({ ...now, earlierOpen: !now.earlierOpen }))}
+                  data-testid="teach-earlier"
+                  className={cn('flex h-11 w-full items-center gap-3 border-t border-[color:var(--color-divider)] pl-3 text-left text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_RING)}
+                >
+                  <Fold size={ICON_SIZE.md} aria-hidden className="flex-none" />
+                  <span className="tabular-nums">{t('results.earlier', { count: earlier.length })}</span>
+                </button>
+              </li>
+            ) : null}
+            {work.earlierOpen ? earlier.map(row) : null}
+          </RowList>
+        </div>
       ) : null}
     </div>
   );

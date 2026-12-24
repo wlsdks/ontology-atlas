@@ -1,0 +1,27 @@
+import { createRef } from 'react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it } from 'vitest';
+
+import messages from '../../../../messages/ko.json';
+import { newWork } from '../model/job-work';
+import type { FirstScreen } from '../model/teach-folder';
+import { JobTabs } from './JobTabs';
+
+afterEach(cleanup);
+
+it('keeps the tab of a new job that failed out of sight, marked, until its trouble is read', () => {
+  const show = (isAdding: boolean, trouble: FirstScreen['trouble']) => {
+    cleanup();
+    render(
+      <IntlProvider locale="ko" messages={messages}>
+        <JobTabs works={[newWork('a', 'Quotes', 'q.md')]} open={isAdding ? 'new' : 'a'} isAdding={isAdding} first={{ text: 'Write letters', run: null, trouble }} strip={createRef()} onOpen={() => undefined} onOpenNew={() => undefined} />
+      </IntlProvider>,
+    );
+    const tab = screen.queryByRole('tab', { name: messages.teachAi.jobs.new });
+    return tab && { marked: tab.querySelector('[data-tab-warning]') !== null };
+  };
+  expect(show(false, null)).toBeNull();
+  expect(show(false, { kind: 'needs', thing: 'a photo' })).toEqual({ marked: true });
+  expect(show(true, { kind: 'needs', thing: 'a photo' })).toEqual({ marked: false });
+});
