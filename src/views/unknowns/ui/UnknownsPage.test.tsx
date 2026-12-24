@@ -16,12 +16,14 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   invoke: bridge.invoke,
   isTauri: () => true,
 }));
+const agent = vi.hoisted(() => ({ route: 'copy', runtime: null as { id: string } | null, start: vi.fn() }));
 vi.mock('../model/use-unknowns-agent', () => ({
   useUnknownsAgent: () => ({
-    route: 'copy', runtime: null, runtimes: [], setRuntimeId: vi.fn(), mcpServers: [],
-    open: false, setOpen: vi.fn(), openingRequest: null, start: vi.fn(), withdraw: vi.fn(),
+    route: agent.route, runtime: agent.runtime, runtimes: [], setRuntimeId: vi.fn(), mcpServers: [],
+    open: false, setOpen: vi.fn(), openingRequest: null, start: agent.start, withdraw: vi.fn(),
   }),
 }));
+vi.mock('./UnknownsAgentDock', () => ({ UnknownsAgentDock: () => null }));
 
 const { UnknownsPage } = await import('./UnknownsPage');
 
@@ -128,4 +130,27 @@ it('goes to a domain\'s first line from the menu of what is not checked', async 
   expect(domain).toHaveTextContent('2');
   fireEvent.click(domain);
   expect(shownQuestion()).toHaveTextContent(UNREAD[0].statement);
+});
+
+it('sends only the open line when the person checks it from its detail', async () => {
+  agent.route = 'agent';
+  agent.runtime = { id: 'claude-acp' };
+  await openUnknowns('/vault/six', [...QUESTIONS, ...UNREAD]);
+  expect(screen.queryByTestId('unknowns-check-line')).toBeNull();
+  select(UNREAD[1].statement);
+  fireEvent.click(screen.getByTestId('unknowns-check-line'));
+  expect(agent.start).toHaveBeenCalledTimes(1);
+  const [kind, request] = agent.start.mock.calls[0] as [string, string];
+  expect(kind).toBe('settle');
+  expect(request).toContain(UNREAD[1].statement);
+  expect(request).not.toContain(UNREAD[0].statement);
+  agent.route = 'copy';
+  agent.runtime = null;
+});
+
+it('offers no check on a line while no agent can take it', async () => {
+  await openUnknowns('/vault/seven', [...QUESTIONS, ...UNREAD]);
+  select(UNREAD[1].statement);
+  expect(screen.getByTestId('unknowns-detail-next')).toBeInTheDocument();
+  expect(screen.queryByTestId('unknowns-check-line')).toBeNull();
 });

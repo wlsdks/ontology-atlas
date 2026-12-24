@@ -71,6 +71,7 @@ export function UnknownDetail({
   domainOf,
   siblings,
   unreadPlace,
+  onCheckLine,
   today,
   answer,
   onAnswerChange,
@@ -91,6 +92,8 @@ export function UnknownDetail({
   /** The concept's other rows, every state. */
   siblings: readonly RecordedUnknown[];
   unreadPlace: UnreadPlace | null;
+  /** Sends this line alone to the agent; `null` while no turn can start. */
+  onCheckLine: (() => void) | null;
   /** `YYYY-MM-DD`, the date the answer is written with. */
   today: string;
   /** The text typed for this row, kept by the page until its turn has started. */
@@ -206,6 +209,11 @@ export function UnknownDetail({
             </>
           ) : null}
         </dl>
+      ) : null}
+      {onCheckLine && unreadPlace && unreadPlace.kind !== 'reserved' ? (
+        <Button type="button" variant="outline" size="sm" data-testid="unknowns-check-line" onClick={onCheckLine} className="mt-4 self-start">
+          {t('checkLine')}
+        </Button>
       ) : null}
 
       {shownSiblings.length > 0 ? (
