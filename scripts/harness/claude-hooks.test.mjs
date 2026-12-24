@@ -1242,7 +1242,9 @@ describe('fast-sensor lane', () => {
     try {
       // The real ESLint, with one rule at the level that alone would exit 0.
       await symlink(join(process.cwd(), 'node_modules'), join(directory, 'node_modules'));
-      await writeFile(join(directory, 'package.json'), '{ "name": "sensor-fixture", "type": "module" }\n');
+      // This repository's pnpm: a newer default one installs first, and empties the linked `node_modules`.
+      const { packageManager } = JSON.parse(await readFile('package.json', 'utf8'));
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ name: 'sensor-fixture', type: 'module', packageManager }));
       await writeFile(join(directory, 'eslint.config.mjs'), 'export default [{ rules: { "no-var": "warn" } }];\n');
       const source = join(directory, 'scripts', 'example.mjs');
       await writeFile(source, 'export var planted = 1;\n');

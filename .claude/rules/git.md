@@ -49,8 +49,8 @@
   its body has a `No change record: <why no user can notice it>` line.
 - Never `gh pr merge` or `gh pr update-branch`; `block-manual-landing.sh`
   refuses them.
-- Finished work leaves the disk at once: `pr:land` clears the branch it landed
-  with its worktree; `pnpm worktrees:clean -- --apply` clears the rest.
+- Finished work goes at once: `pr:land` clears the branch it landed and its
+  worktree; `pnpm worktrees:clean -- --apply` clears the rest.
 - An integration branch's CI run is Checks; rendered slices attach their local
   spec runs.
 - Title: a conventional prefix. Body: the template's parts; `Test plan` names the
