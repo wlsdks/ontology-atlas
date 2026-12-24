@@ -310,11 +310,22 @@ The lines are in `turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2/`.
 
 **The program's own mode is part of Ask before every write.** The judge sees only what is asked.
 Narrowing therefore also sends `session/set_mode` to a mode that asks, and the conversation counts as
-narrowed on the program's side only when the program has answered; a refusal is told to the person.
-Which mode asks is the adapter's knowledge. A mode nobody has checked counts as one that may not ask.
+narrowed on the program's side only when the program is known to be in it. This adapter tells a real
+change before it answers, so its answer alone confirms none, unless the mode it last told is already
+the wanted one; a refusal to change to that one is no failure. The word must name this conversation.
+Of a mode stated both in `modes` and in `configOptions`, the one that may not ask counts.
+
+A program that leaves the asking mode is set back once in a request. If it refuses, says nothing for
+5 s or leaves again, the turn is stopped by the usual stop, and the person is told that files may have
+been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
+nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
+
+Open for Codex: whether `codex-acp` tells a change of mode at all. Until it is recorded, its answer to
+`session/set_mode` counts, unless it names another mode.
 
 **After every `session/load` the mode is set again before a prompt goes out,** whatever the setting
-says: the mode the person last saw, or one that asks. The adapter's maintainers saw 0.119.2 bring back
+says: the mode the person last saw, or one that asks. A move the program made by itself is told to the
+person and is not kept as the mode they last saw. The adapter's maintainers saw 0.119.2 bring back
 `bypassPermissions` for a conversation loaded in a new process (agentclientprotocol/claude-agent-acp
 PR 1922). Without an answer, or with one that names another mode, nothing is sent and the person is
 told. 0.120.0 no longer brings `bypassPermissions` back, but a later switch to Manual or Plan is still

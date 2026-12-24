@@ -342,7 +342,8 @@ export async function installLibraryWorkHarness(
   const scenario = options.scenario ?? "successful-write";
   const runtime = options.runtimeId ? ACP_RUNTIMES[options.runtimeId] : RUNTIME;
   const runtimes = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
-  const modes = options.modes ?? [{ id: "default", name: "Default" }];
+  // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
+  const modes = options.modes ?? [{ id: "default", name: "Default" }, ...(runtimes.some((row) => row.id === "codex-acp") ? [{ id: "read-only", name: "Read only" }] : [])];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
     ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, pathVerdict, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {

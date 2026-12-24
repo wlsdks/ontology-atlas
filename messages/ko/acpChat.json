@@ -343,7 +343,11 @@
   "trouble": {
     "mode": {
       "title": "에이전트가 먼저 묻는 방식으로 바뀌지 않았어요",
-      "hint": "묻지 않고 쓸 수 있어서 아무것도 보내지 않았어요. 「다시 시도」를 눌러 주세요."
+      "hint": "묻지 않고 쓸 수 있어서 아무것도 보내지 않았어요. 「다시 시도」를 누르거나, 아래 「새 대화」로 새로 시작하세요."
+    },
+    "modeInNewChat": {
+      "title": "에이전트가 먼저 묻는 방식으로 바뀌지 않았어요",
+      "hint": "이미 새 대화라서 또 새로 시작해도 같을 거예요. 이 에이전트로 계속하려면 설정 › 에이전트에서 「쓰기 전에 매번 묻기」를 끄세요. 그러면 에이전트가 묻지 않고 쓸 수 있어요."
     },
     "limit": {
       "title": "이 에이전트의 사용 한도에 도달했어요",
@@ -405,8 +409,8 @@
     "replayCutShort": "이 대화의 일부만 돌아왔어요. 에이전트는 여기서 새로 시작하고 위 내용을 기억하지 못해요.",
     "profileModeMoved": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요.",
     "profileModeMovedServerGate": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
-    "modeMoved": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
-    "modeMovedServerGate": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
+    "modeMoved": "에이전트가 이 대화를 {known, select, yes {{from} 방식에서 } other {}}{mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
+    "modeMovedServerGate": "에이전트가 이 대화를 {known, select, yes {{from} 방식에서 } other {}}{mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
     "autoAllowed": "묻지 않고 {detail}에 썼어요. 위키 서식에 맞아서요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
     "autoRefusedFor": "묻지 않고 거절했어요 · {detail}. {reason}.",
@@ -417,8 +421,12 @@
     "questionWithdrawn": "에이전트가 이 질문을 거뒀어요: {target}. 허용된 건 없어요.",
     "stoppedAfterAllow": "멈추기 직전에 허용했어요: {target}. 이미 쓰였을 수 있어요.",
     "stoppedAfterAllowRun": "멈추기 직전에 허용했어요: {target}. 이미 실행됐을 수 있어요.",
-    "modeSetBack": "「쓰기 전에 매번 묻기」가 켜져 있어서 Atlas가 에이전트를 {mode} 방식에서 옮겼어요. 이제 다시 먼저 물어요.",
-    "modeNotSetBack": "「쓰기 전에 매번 묻기」가 켜져 있는데 에이전트가 {mode} 방식에서 바뀌지 않았어요. 묻지 않고 쓸 수 있어요.",
+    "modeMovedAsking": "에이전트가 이 대화를 {from} 방식에서 {mode} 방식으로 옮겼어요.",
+    "modeMovedUnchecked": "에이전트가 이 대화를 {from} 방식에서 {mode} 방식으로 옮겼어요. 이 방식이 쓰기 전에 묻는지는 Atlas가 확인하지 못했어요.",
+    "modeSettingBack": "「쓰기 전에 매번 묻기」가 켜져 있어서 Atlas가 에이전트에게 {from} 방식에서 나오라고 요청하고 있어요.",
+    "modeSetBack": "「쓰기 전에 매번 묻기」가 켜져 있어서 Atlas가 에이전트를 {from} 방식에서 먼저 묻는 {mode} 방식으로 옮겼어요.",
+    "modeStopped": "「쓰기 전에 매번 묻기」가 켜져 있는데 에이전트가 {from} 방식에서 바뀌지 않아서 Atlas가 멈췄어요. 그사이 묻지 않고 파일을 썼을 수 있어요.",
+    "modeNotSetBack": "「쓰기 전에 매번 묻기」가 켜져 있는데 에이전트가 {from} 방식에서 바뀌지 않았어요. 묻지 않고 쓸 수 있어요.",
     "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요."
   },
   "suggest": {

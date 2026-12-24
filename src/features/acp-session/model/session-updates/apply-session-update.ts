@@ -31,8 +31,8 @@ export interface SessionUpdateTargets {
   setSlashCommands: Dispatch<SetStateAction<AcpSlashCommand[]>>;
   setChoices: (value: AcpSessionChoices | ((current: AcpSessionChoices) => AcpSessionChoices)) => void;
   choicesRef: RefObject<AcpSessionChoices>;
-  /** The agent moved the conversation to this mode by itself. */
-  onModeMoved: (modeId: string) => void;
+  /** The agent told that the conversation went from one mode to another; also for a move that was asked for. */
+  onModeMoved: (from: string | null, modeId: string) => void;
   push: (event: AcpEvent) => void;
   /** A chunk of streamed text, which is drawn together with those that follow it. */
   pushText: (event: AcpEvent) => void;
@@ -118,10 +118,11 @@ export function applySessionUpdate(
   }
   if (kind === 'current_mode_update' || kind === 'config_option_update') {
     // Options come again whenever one of them changes, so only another mode is a move.
-    const modeId = modeToldBy(update);
-    if (modeId === null || modeId === choicesRef.current.currentModeId) return;
+    const modeId = modeToldBy(update, choicesRef.current);
+    const from = choicesRef.current.currentModeId;
+    if (modeId === null || modeId === from) return;
     setChoices((previous) => applyCurrentMode(previous, modeId));
-    onModeMoved(modeId);
+    onModeMoved(from, modeId);
     return;
   }
   const evidence = Boolean(activeTurnRef.current?.observer);
