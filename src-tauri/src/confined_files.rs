@@ -402,9 +402,10 @@ mod tests {
             })
             .unwrap();
         watcher.watch(&folder, RecursiveMode::Recursive).unwrap();
-        // macOS can deliver seconds late under load.
+        // A busy Mac told this over a minute late, and the deletion of a file after that of one deleted
+        // later. So nothing but the wait can tell late from never; it ends at the event.
         let wait_for = |wanted: &dyn Fn(&Event) -> bool| {
-            std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(10)).ok())
+            std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(300)).ok())
                 .flatten()
                 .any(|event| event.paths.contains(&created) && wanted(&event))
         };

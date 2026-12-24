@@ -440,20 +440,6 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
       stale: false,
       ageMs: null,
       heartbeat: null,
-      reviewMode: "none",
-      reviewTarget: { kind: "none", ontologySlug: null, files: [], label: "none" },
-      proof: { count: 0, sources: { mcp: 0, source: 0, verification: 0 }, label: "" },
-      refreshRequest: {
-        required: false,
-        reason: null,
-        previousAgent: null,
-        previousState: null,
-        previousFocus: null,
-        previousOntologySlug: null,
-        previousFiles: [],
-        previousAgeMs: null,
-        message: null,
-      },
       errorMessage: null,
     };
   }

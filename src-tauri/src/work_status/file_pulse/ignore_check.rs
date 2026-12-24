@@ -28,17 +28,8 @@ const EXIT_POLL: Duration = Duration::from_millis(10);
 const PLAIN_PATH_PREFIX: &str = "./";
 
 /// The verdict on `relative_paths`, asked in that order, in the worktree at `folder`; `None`
-/// when Git could not say within `TIME_LIMIT`.
+/// when Git could not say within `limit`.
 pub(crate) fn ignored_paths<'a>(
-    folder: &Path,
-    relative_paths: impl Iterator<Item = &'a str>,
-) -> Option<Verdict> {
-    ignored_paths_within(folder, relative_paths, TIME_LIMIT)
-}
-
-/// [`ignored_paths`] with its time limit named, so a test of a Git that never answers waits for a
-/// short limit rather than the app's.
-pub(crate) fn ignored_paths_within<'a>(
     folder: &Path,
     relative_paths: impl Iterator<Item = &'a str>,
     limit: Duration,
@@ -117,19 +108,16 @@ fn run_capped(
     let deadline = Instant::now() + limit;
     // Read without collecting the child, so its group keeps its number until it is killed.
     let status = loop {
-        match crate::child_process::signal::exit_uncollected(&child) {
+        match machine_calls::signal::exit_uncollected(&child) {
             Ok(Some(exit)) => break Some(exit),
             Ok(None) if Instant::now() < deadline => std::thread::sleep(EXIT_POLL),
             _ => break None,
         }
     };
-    // The group is the one `process_group(0)` made, named by the child's own pid.
-    let _ = crate::child_process::signal::signal_group(
-        child.id(),
-        crate::child_process::signal::Signal::KILL,
-    );
+    // The group is the one `process_group(0)` made for this child.
+    machine_calls::signal::kill_group(&child);
     let _ = child.wait();
-    let crate::child_process::signal::Exit::Code(code) = status? else {
+    let machine_calls::signal::Exit::Code(code) = status? else {
         return None;
     };
     let left = deadline.saturating_duration_since(Instant::now());

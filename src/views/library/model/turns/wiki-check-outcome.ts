@@ -1,4 +1,6 @@
 import {
+  describeLintTurn,
+  lintLineIsClean,
   parseLintCandidates,
   parseLintFindings,
   type LintFinding,
@@ -31,13 +33,14 @@ function hasReportBlock(text: string | null): boolean {
 }
 
 /**
- * The agent's answer as a check result. Without the machine-readable list the answer is not read
- * as "nothing to fix": a clean report states its zero counts.
+ * The agent's answer as a check result. An answer without the machine-readable list, or one that
+ * lists nothing without stating zero counts, is not read as "nothing to fix".
  */
 export function wikiCheckReport(text: string | null): WorkRunOutcome {
   const findings = parseLintFindings(text);
   const candidates = parseLintCandidates(text);
-  if (!hasReportBlock(text)) return { kind: "unreadable" };
+  const listsNothing = findings.length + candidates.length === 0;
+  if (!hasReportBlock(text) || (listsNothing && !lintLineIsClean(describeLintTurn(text)))) return { kind: "unreadable" };
   const pages = new Set([...findings.flatMap((finding) => finding.pages), ...candidates.flatMap((candidate) => candidate.pages)]);
   return {
     kind: "report",

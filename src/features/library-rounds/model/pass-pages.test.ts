@@ -65,7 +65,7 @@ describe('the pages of one pass', () => {
   });
 
   it('refuses a write through a link, into a folder the scan did not see as a real folder, or anywhere under a linked folder', () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }], dirs: ['wiki', 'wiki/team', 'sources'], links: ['wiki/escape.md', 'wiki/elsewhere'] });
+    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }], dirs: ['wiki', 'wiki/team', 'wiki/elsewhere', 'sources'], links: ['wiki/escape.md', 'wiki/elsewhere'] });
     expect(pages.unsafe('wiki/new.md')).toBe(false);
     expect(pages.unsafe('wiki/team/new.md')).toBe(false);
     expect(pages.unsafe('sources/new.md')).toBe(false);
@@ -73,7 +73,7 @@ describe('the pages of one pass', () => {
       expect(pages.unsafe(path)).toBe(true);
       expect(pages.conflict(path)).toBe(true);
     }
-    expect(createPassPages({ complete: true, pages: [], links: ['wiki'] }).conflict('wiki/new.md')).toBe(true);
+    expect(createPassPages({ complete: true, pages: [], dirs: ['wiki'], links: ['wiki'] }).conflict('wiki/new.md')).toBe(true);
   });
 
   it('records the text a write left when its tool call ends, even when it reports a failure, and only for the latest write to the page', async () => {

@@ -291,6 +291,42 @@ describe('taking a folder off the list', () => {
     expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).toBeNull();
     expect(vaultVectorSource.read('/Users/dana/vaults/kept')).not.toBeNull();
   });
+
+  it.each([
+    ['folder-list-not-saved: the disk is full', { onNewerList: [], others: [record('old-notes')] }],
+    ['folder-list-newer: a newer Atlas wrote the record', { onNewerList: [record('old-notes')], others: [] }],
+    ['folder-traces-not-deleted: in use', { onNewerList: [], others: [record('old-notes')] }],
+  ])('keeps the folder listed and says so when the app refuses with %s', async (refusal, stillListed) => {
+    vaultVectorSource.write('/Users/dana/vaults/old-notes', { kind: 'builtin' });
+    forgetVaultIndex.mockRejectedValueOnce(refusal);
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    await act(async () => {
+      await expect(hook.result.current.forgetRecent(record('old-notes'))).rejects.toMatchObject(stillListed);
+    });
+    expect(store.forgetRecentLocalFsHandle).not.toHaveBeenCalled();
+    expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).not.toBeNull();
+  });
+
+  it('takes the other folders off and reads the list again when one of several is refused', async () => {
+    forgetVaultIndex.mockRejectedValueOnce('folder-list-newer: a newer Atlas wrote the record');
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    store.listRecentLocalFsHandles.mockClear();
+    await act(async () => {
+      await expect(hook.result.current.forgetRecent([record('kept'), record('gone')])).rejects.toMatchObject({ onNewerList: [record('kept')], others: [] });
+    });
+    expect(store.forgetRecentLocalFsHandle.mock.calls).toEqual([[record('gone')]]);
+    expect(store.listRecentLocalFsHandles).toHaveBeenCalled();
+  });
+
+  it('lets the folder go when only its search index could not be deleted', async () => {
+    forgetVaultIndex.mockRejectedValueOnce('could not delete the index');
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    await act(() => hook.result.current.forgetRecent(record('old-notes')));
+    expect(store.forgetRecentLocalFsHandle).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useLocalVaultInternal launch path', () => {

@@ -27,6 +27,7 @@ mod background_workers;
 mod confined_file_read;
 mod durable_write;
 pub mod fault_points;
+mod format_folders;
 #[cfg(windows)]
 mod held_folder;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
@@ -55,6 +56,7 @@ mod source_probes;
 mod source_snapshot;
 mod stable_read;
 mod stored_format;
+mod stored_record;
 mod temporary_name;
 mod vault_root;
 mod vault_sidecar;
@@ -72,6 +74,9 @@ pub use atomic_write::{
 pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
+pub use format_folders::{
+    is_another_format, mark_opened, prune_other_formats, prune_unopened_folder,
+};
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use markdown_walk::utf16_order;
@@ -111,7 +116,8 @@ pub use source_snapshot::{
 pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
-pub use stored_format::{FormatStanding, format_standing, written_by_newer_atlas};
+pub use stored_format::{FormatStanding, format_standing, reads_as_newer, written_by_newer_atlas};
+pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name, next_unguessable_temporary_name,

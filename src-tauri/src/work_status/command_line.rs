@@ -35,6 +35,7 @@ const ELLIPSIS: char = '…';
 /// A step's kind, from its command's words alone and only when certain. The page's `compiling`
 /// comes from program names, never from here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum StepKind {
     Test,
@@ -46,10 +47,12 @@ pub(crate) enum StepKind {
 
 /// What a step's line shows: the command or target as whole arguments, and what explains it.
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StepLine {
+    /// Whole arguments, the lead-in dropped and secret-named values masked, at most 160 characters.
     pub(crate) words: Vec<String>,
-    /// The whole command, masked; `None` for a step that is not a command.
+    /// The whole command, masked, at most 4,096 characters; none for a step that is not a command.
     pub(crate) full: Option<String>,
     pub(crate) description: Option<PlainText>,
     /// The lines of an inline script, loop or block that says nothing by itself.
@@ -71,6 +74,7 @@ impl std::fmt::Debug for StepLine {
 
 /// Where an explicit `git push` sends: its remote and refspecs as written, masked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PushTarget {
     pub(crate) remote: String,
@@ -78,6 +82,7 @@ pub(crate) struct PushTarget {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CommandLineRead {
     pub(crate) line: StepLine,

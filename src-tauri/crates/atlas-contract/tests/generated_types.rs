@@ -1,0 +1,73 @@
+//! `reading.ts` and `failure.ts` in `src/shared/contract/` are written from this crate's types and
+//! committed; this test fails while a file and its types differ.
+
+#![expect(
+    clippy::disallowed_methods,
+    reason = "this test reads and writes a generated source file, which is no vault"
+)]
+
+use std::convert::Infallible;
+use std::path::Path;
+
+use atlas_contract::page_types::PageTypes;
+use atlas_contract::{Operation, OperationFailure, Query, Reading};
+use ts_rs::TS;
+
+const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p atlas-contract --test generated_types";
+
+#[test]
+fn the_committed_typescript_matches_the_rust_types() {
+    let types = || PageTypes::new("NoOperations");
+    matches_the_committed("reading.ts", &types().shared::<Reading>().text(COMMAND));
+    matches_the_committed(
+        "failure.ts",
+        &types().shared::<OperationFailure>().text(COMMAND),
+    );
+}
+
+fn matches_the_committed(file: &str, generated: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../src/shared/contract")
+        .join(file);
+    if std::env::var_os("ATLAS_WRITE_CONTRACT").is_some() {
+        std::fs::write(&path, generated).expect("the TypeScript file is written");
+    }
+    let committed = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "[T5] src/shared/contract/{file} differs from the Rust types; run `{COMMAND}`"
+    );
+}
+
+#[test]
+#[should_panic(expected = "two Rust types reach the page as Reading")]
+fn one_name_is_never_two_types() {
+    #[derive(TS)]
+    #[ts(rename = "Reading")]
+    struct Another;
+
+    let _ = PageTypes::new("NoOperations")
+        .shared::<Reading>()
+        .shared::<Another>();
+}
+
+#[test]
+#[should_panic(expected = "the summary of shelf_book is one sentence on one line")]
+fn a_summary_is_one_sentence() {
+    struct ShelfBook;
+
+    impl Operation for ShelfBook {
+        const NAME: &'static str = "shelf_book";
+        const SUMMARY: &'static str = "The title at one place. Read from memory.";
+    }
+
+    impl Query for ShelfBook {
+        type Input = Option<bool>;
+        type Output = String;
+        type Failure = Infallible;
+    }
+
+    let _ = PageTypes::new("ShelfOperations").query::<ShelfBook>();
+}

@@ -12,7 +12,7 @@ import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
+import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
@@ -33,6 +33,7 @@ import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { ResourcesTab } from './resources/ResourcesTab';
 import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
+import { useAge } from './sessions/use-age';
 import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
@@ -61,12 +62,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
   const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
-  const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
+  const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
   const rootKnown = root !== null || (vault.restoreAttempted && settled);
-  const readPending = root !== null && snapshot === null && !failed;
-  const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
+  const readPending = root !== null && snapshot === null && failure === null;
+  const showsPreview = (!root && rootKnown) || isUngranted(snapshot?.status);
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
 
@@ -98,10 +99,10 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
     </Button>
   );
-  const stagePage = (stage: ReactNode) => (
+  const stagePage = (stage: ReactNode, meta?: ReactNode) => (
     // Keyed apart from the list's <main>: a reused node would carry the list's height into the stage's first frame.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="panes" title={t('title')} />
+      <PageHeaderBar frame="panes" title={t('title')} meta={meta} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
@@ -113,9 +114,9 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
-  const status = failed ? 'unreadable' : snapshot?.status;
-  if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+  const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
+  if (!root || isUngranted(status) || (readPending && previewHeld)) {
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
@@ -124,9 +125,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (status === 'unreadable') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
+  const againAction = { label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' };
+  if (status === 'late') {
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton);
+  }
   if (status === 'git-refused') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
-      action={{ label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton);
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
@@ -145,6 +149,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
+      heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
+      isStopped={failure === 'stopped'}
       chooseButton={chooseButton}
     />
   );
@@ -156,9 +162,17 @@ function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux
   return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
 }
 
-/** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+/** How old the board is, said while later reads of it are late or come without the processes. */
+function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   const t = useTranslations('workStatus');
+  const { words } = useAge(sinceMs, nowMs);
+  return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
+}
+
+/** The four tabs of one repository under one toolbar. */
+function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; chooseButton: ReactNode }) {
+  const t = useTranslations('workStatus');
+  const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
@@ -180,7 +194,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
       <PageHeaderBar
         frame="panes"
         title={t('title')}
-        meta={chooseButton}
+        meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
           <>
@@ -197,7 +211,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
-                count: key === 'sessions' && !monitor.reading ? running : undefined,
+                count: key === 'sessions' && !monitor.reading && monitor.processesUnread === null ? running : undefined,
               }))}
             />
             {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
@@ -206,10 +220,12 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
         actions={(
           <>
             <Vitals monitor={monitor} />
-            <WorkStatusReads line={sessionListLine(monitor.sessionList)} choices={switches} />
+            <WorkStatusReads line={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} choices={switches} />
           </>
         )}
       />
+      {/* Apart from the board's age, which shares one line with the toolbar and has no room for it. */}
+      {isStopped ? <p role="status" data-testid="work-status-stopped" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('idle.stoppedBody')}</p> : null}
       <div
         role="tabpanel"
         id={`monitor-tabpanel-${tab}`}

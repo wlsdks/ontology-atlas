@@ -59,6 +59,8 @@ export const PACING_HELPERS = [
 ];
 /** Starts only the program its caller names, so the caller is judged (`programsOf`), not this file. */
 const PROGRAM_STARTER = 'scripts/lib/spawn-with-input.mjs';
+/** What reads the `site-data` program's inputs. All it finds is in that program's digest, which every key holds. */
+const SITE_DATA_READERS = new Set([SITE_DATA_MODULE, 'scripts/lib/packaging/program-inputs.mjs']);
 const CODE = /\.[cm]?[jt]sx?$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 const COMPUTED_IMPORT = /\bimport\(\s*[^'"\s)]/;
@@ -163,7 +165,7 @@ function specInputs(spec, context) {
   let tree = false;
   let git = false;
   for (const file of new Set([...own.files, ...context.configFiles])) {
-    if (!CODE.test(file) || file === SITE_DATA_MODULE) continue;
+    if (!CODE.test(file) || SITE_DATA_READERS.has(file)) continue;
     const text = read(file).replace(COMMENT_LINE, '');
     if (file === spec ? samplesTime(text) : !file.startsWith('src/') && READS_CLOCK.test(text) && !PACING_HELPERS.includes(file)) {
       return { refusal: `samples time (${file})` };

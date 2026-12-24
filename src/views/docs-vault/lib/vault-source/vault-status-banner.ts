@@ -9,6 +9,7 @@ export function vaultStatusBanner({ status, errorCode, errorMessage }: Pick<Loca
   // A rejection is not a failure; do not leak the cause string.
   if (errorCode === 'root-rejected') return { key: 'vaultStatus.rootRejectedBanner' };
   if (errorCode === 'grant-needed') return { key: 'vaultStatus.grantNeededBanner' };
+  if (errorCode === 'newer-grants') return { key: 'vaultStatus.newerGrantsBanner' };
   if (errorCode === 'path-missing') return { key: 'vaultStatus.pathMissingBanner' };
   if (errorCode === 'permission-denied') return { key: 'vaultStatus.permissionDeniedBanner' };
   return errorMessage ? { key: 'vaultStatus.errorBanner', values: { message: errorMessage } } : { key: 'vaultStatus.unknownErrorBanner' };

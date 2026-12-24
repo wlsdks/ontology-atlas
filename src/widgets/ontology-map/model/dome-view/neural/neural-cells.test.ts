@@ -60,7 +60,8 @@ describe("Neural's route", () => {
   it('gives every dependency between the same two clusters one shared tract', () => {
     const a = neuralAxonControl('c1', 'c3', 10, 10, 390, 10, tracts);
     const b = neuralAxonControl('c2', 'c4', -10, -10, 410, -10, tracts);
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(Math.hypot(20, 20));
+    // Without a tract the two would bend at their chords' midpoints, 20 apart.
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(20 * (shape.gain - 1));
   });
 
   it('routes the same pair the same way on every call', () => {

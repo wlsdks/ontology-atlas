@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { waitForAnimationsDone } from "../settle";
 import { openSettings } from "./settings-reading-harness";
 import { TEXT_SIZE_ROOT_PERCENT, TEXT_SIZES, type TextSize } from "../../../src/shared/lib/preferences/text-size";
 import { CUT_TEXT, DEFAULT_ROOT_PX, openRouteInApp, TEXT_ZOOM_ROUTES } from "./text-zoom-probes";
@@ -28,13 +29,17 @@ for (const [width, height] of [[1040, 720]] as const) {
       await expect(page.getByTestId('app-settings-search')).toBeFocused();
     });
 
-    test('the close button stands clear of every pane, however far it is scrolled', async ({ page }) => {
+    test('the sheet keeps one size over every pane, and the close button stands clear of each', async ({ page }) => {
       await openSettings(page, 'ko');
+      const sheet = page.getByTestId('app-settings-popover');
+      await waitForAnimationsDone(sheet);
       const close = (await page.getByRole('button', { name: '설정 닫기' }).boundingBox())!;
+      const size = await sheet.boundingBox();
       for (const section of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
         await page.getByTestId(`app-settings-nav-${section}`).click();
         const pane = page.getByTestId(`app-settings-pane-${section}`);
         await expect(pane).toBeVisible();
+        expect(await sheet.boundingBox(), `the sheet moves or changes size over ${section}`).toEqual(size);
         const contentRight = await pane.evaluate((element) => Math.max(...[...element.children].map((child) => child.getBoundingClientRect().right)));
         expect(contentRight, `${section} runs under the close button`).toBeLessThanOrEqual(close.x);
       }

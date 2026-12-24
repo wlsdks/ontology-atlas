@@ -9,7 +9,7 @@ import { Button, EmptyState } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
 import { withoutNames } from '../../model/use-worktree-load';
-import { heldSamples, NO_SAMPLES } from '../bar/computer-vitals';
+import { heldSamples, NO_SAMPLES, STALE_AFTER_MS } from '../bar/computer-vitals';
 import { portLinesOf } from './port-lines';
 import { PortList } from './PortList';
 import { ProgramList } from './ProgramList';
@@ -20,7 +20,7 @@ import { leaveQuestion } from './stop-run';
 
 /**
  * The last samples that carried figures. Hiding the page ends every offer Rust made, so
- * `offersStand` is false from then until the next sample. What is held here past a failed sample loses its
+ * `offersStand` is false from then until the next sample, and for one too old to speak of now. What is held here past a failed sample loses its
  * ports and names with the rest.
  */
 function useLastSamples({ load: { sample, namesGone }, visible, nowMs }: Pick<Monitor, 'load' | 'visible' | 'nowMs'>) {
@@ -31,7 +31,8 @@ function useLastSamples({ load: { sample, namesGone }, visible, nowMs }: Pick<Mo
   const latest = held.latest?.sample ?? null;
   const [hiddenAfter, setHiddenAfter] = useState<LoadRead | null>(null);
   if (!visible && hiddenAfter !== latest) setHiddenAfter(latest);
-  return { latest, withCores: held.withCores?.sample ?? null, offersStand: visible && hiddenAfter !== latest };
+  const isStale = held.latest !== null && nowMs - held.latest.atMs > STALE_AFTER_MS;
+  return { latest, withCores: held.withCores?.sample ?? null, isStale, offersStand: visible && !isStale && hiddenAfter !== latest };
 }
 
 /** Why the computer is short of cores or of memory, beside the bar it concerns. */
@@ -53,7 +54,7 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const small = useViewportBelow(1200);
   const wide = !useViewportBelow(1801);
   const size: ResourceSize = small ? 's' : wide ? 'w' : 'm';
-  const { latest, withCores, offersStand } = useLastSamples(monitor);
+  const { latest, withCores, isStale, offersStand } = useLastSamples(monitor);
   const cause = useCause(load, latest);
   useEffect(() => leaveQuestion, []);
 
@@ -74,7 +75,7 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
     );
   }
 
-  const failed = load.status === 'failed';
+  const failed = load.status === 'failed' || isStale;
   const dim = failed || namesGone;
   const { coreCount, memoryTotalBytes } = latest.mac;
   const sessions = monitor.sessions.filter(session => session.endedAtMs === null);

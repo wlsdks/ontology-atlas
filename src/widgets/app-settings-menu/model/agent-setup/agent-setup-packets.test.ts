@@ -16,6 +16,28 @@ describe('buildAgentSetupPacket', () => {
       'Replace every <absolute path...> placeholder',
     );
   });
+
+  it('hands an agent at another root everything it needs to connect, prove it and keep the map in step', () => {
+    const packet = buildAgentSetupPacket('team-vault');
+    for (const line of [
+      'Agent root: <absolute path to your codebase root>',
+      'Ontology vault: `<absolute path to your team-vault folder>`',
+      'connection_info reports the current toolCount',
+      'tools/list includes finalize_project_meaning and query_ontology',
+      'query_ontology({"operation":"workspace_brief","limit":5})',
+      'query_ontology({"operation":"match_nodes","kind":"capability","sort":"degree","limit":10})',
+      'Post-change ontology sync:',
+      "open Agents and press Connect in your agent's MCP column",
+      '2. Restart Claude Code / Cursor / Codex from the agent root.',
+      'docs/AGENT-GRAPH-WORKFLOW.md',
+      'mcp/src/index.js',
+      '[mcp_servers.ontology-atlas]',
+      'codex mcp add ontology-atlas',
+    ]) {
+      expect(packet).toContain(line);
+    }
+    expect(packet).not.toContain('--verify-fallbacks');
+  });
 });
 
 describe('buildAgentSetupCopyText', () => {
