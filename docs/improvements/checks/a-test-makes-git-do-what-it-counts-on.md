@@ -46,4 +46,4 @@ are the same lesson for settings.
 
 ## Commits or pull requests
 
-`7649c98923`, in pull requests #5070 and #5056, neither merged when this was written.
+`7649c98923`, merged with pull request #5070.

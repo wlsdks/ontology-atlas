@@ -21,6 +21,10 @@ per worker thread. A file that replaces a module, fakes the clock or changes the
 disturb its neighbours, so 88 such files stay alone in a project of their own. A contract reads the
 shared files for those patterns and fails when a new one appears unlisted.
 
+Since 2026-12-24 there is no list. Three had grown to 116 files, and two branches that each added one met
+in the same lines. The runner now finds the patterns in the file's own text. A file that has to run alone
+for another reason says so in a line, `// @runs-alone: <why>`; one does.
+
 ## What it saved
 
 All contract tests on an 18-core Mac, six workers (2026-12-11): 20.0 s and 128 s of processor time
@@ -35,7 +39,7 @@ cache).
 ## What it can miss, and when to go back
 
 A test that leaves something behind for the next one. It shows as a failure that depends on the
-order. Put that file into the list of isolated ones.
+order. Write that line, with the reason, at the top of the file.
 
 ## Where the idea came from
 
@@ -45,4 +49,5 @@ named in the commit as the model.
 
 ## Commits or pull requests
 
-Commits `6c9dce9662` and `a22e0c04bb`.
+Commits `6c9dce9662` and `a22e0c04bb`. Without lists: `4b45afd855`, slice S34, part 5, not on `main` when this
+was written.
