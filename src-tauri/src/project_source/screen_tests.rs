@@ -259,7 +259,7 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     let merged = || {
         let epoch_end = 4_102_444_800;
         json!(
-            crate::git::briefing::git_change_briefing(vault.clone(), "shop".into(), 0, epoch_end)
+            crate::git::commands::git_change_briefing(vault.clone(), "shop".into(), 0, epoch_end)
                 .unwrap()
         )
     };

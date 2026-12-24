@@ -396,7 +396,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   );
 
   const workflow = readFileSync(new URL('../../.github/workflows/windows-beta-check.yml', import.meta.url), 'utf8');
-  const [clippy, format] = RUST_LINT_COMMAND.split(' && ');
+  const [clippy, ...formats] = RUST_LINT_COMMAND.split(' && ');
   const job = (name) => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
     assert.ok(start > -1, `windows-beta-check.yml has no ${name} job`);
@@ -421,7 +421,8 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
   assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
-  assert.ok(job('format-rust').includes(`run: ${format}`), '[R-LINT-4] rustfmt runs in format-rust, with no configuration of its own');
+  assert.equal(formats.length, 2);
+  for (const format of formats) assert.ok(job('format-rust').includes(`run: ${format}\n`), '[R-LINT-4] rustfmt runs in format-rust, with no configuration of its own');
   assert.match(job('format-rust'), /components: rustfmt/);
   assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');

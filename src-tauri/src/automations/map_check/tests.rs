@@ -191,7 +191,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     code.commit("2026-02-01T09:00:00+00:00");
     let _scope = EnforcedScope::granting(&[map.vault(), code.folder.to_path_buf()]);
 
-    crate::git::test_support::connect(&map.vault(), &[("shop", &code.folder)]);
+    crate::test_git::connect(&map.vault(), &[("shop", &code.folder)]);
     let checked = map.run().unwrap();
     let found: Vec<(MapCheckRule, &str, &str, Option<&str>)> = checked
         .findings
@@ -227,7 +227,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     );
     assert_eq!((checked.concepts, checked.compared), (4, 4));
 
-    crate::git::test_support::connect(&map.vault(), &[("shop", Path::new("/no/such/folder"))]);
+    crate::test_git::connect(&map.vault(), &[("shop", Path::new("/no/such/folder"))]);
     let checked = map.run().unwrap();
     assert!(checked.findings.is_empty());
     assert_eq!(

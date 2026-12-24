@@ -3,8 +3,8 @@ use std::path::Path;
 use atlas_contract::{Budget, Fetches, Halt};
 use serde_json::json;
 
-use super::asked_page_tests::{Page, with_record};
-use super::vault_sent_log::{SentLogFailure, VaultSentLog};
+use super::super::asked_page_tests::{Page, with_record};
+use super::*;
 use crate::llm_audit::{
     AuditDraft, AuditOutcome, AuditReservation, AuditScope, START_WAIT, audit_log_path, record_end,
     reserve,
@@ -147,4 +147,17 @@ fn a_request_whose_log_was_taken_away_is_never_nothing_sent() {
     let told = page.answer_of(LOG, &vault).unwrap();
     assert_eq!((&told["total"], &told["damaged"]), (&json!(1), &json!(0)));
     assert_eq!(told["rows"][0]["to"], "127.0.0.1:11434");
+}
+
+#[test]
+fn a_log_met_half_written_is_read_once_more_and_no_oftener() {
+    for (first, reads) in [(LastLine::Whole, 1), (LastLine::Cut, 2)] {
+        let mut asked = 0;
+        let told = settled(|| {
+            asked += 1;
+            Ok(Some(Pass::ToTheEnd((SentLog::default(), first))))
+        });
+        assert!(told.is_ok());
+        assert_eq!(asked, reads, "{first:?}");
+    }
 }

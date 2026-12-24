@@ -1,16 +1,15 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use confined_files::{FileStamp, ScanRoots, SourceRoot};
 use hardened_git::{GitReadError, GitRunError, RepoPath};
-use serde::Serialize;
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
 };
 
-pub(crate) mod folder_history;
-pub(crate) mod text;
+pub(super) mod folder_history;
+pub(super) mod text;
 
 use super::repo::require_repo_root;
 use super::runner::hardened_repository;
@@ -20,9 +19,8 @@ use crate::vault::scope::validate_vault_dir;
 #[cfg(test)]
 mod tests;
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct PathLastChange {
+#[derive(Debug)]
+struct PathLastChange {
     path: String,
     /// A moved file or folder reads `false`.
     exists: bool,
@@ -35,7 +33,7 @@ pub(crate) struct PathLastChange {
 }
 
 /// One walk over the history dates every wanted path, not one process per concept.
-pub(crate) const MAX_EVIDENCE_PATHS: usize = source_scan::MAX_DATED_PATHS;
+pub(super) const MAX_EVIDENCE_PATHS: usize = source_scan::MAX_DATED_PATHS;
 
 /// What a path below the repository is, learned without following a link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,7 +125,7 @@ impl EvidencePlaces {
 /// Date vault-relative documents and repository-relative paths under the vault grant. A document
 /// of a vault Git cannot name (a line break or a name that is not text) gets no row, as a name Git
 /// cannot be asked about gets none.
-pub(crate) fn git_paths_last_change(
+fn git_paths_last_change(
     vault_path: &str,
     repo_paths: &[String],
     vault_paths: &[String],
@@ -159,6 +157,18 @@ pub(crate) fn git_paths_last_change(
         .zip(last)
         .map(|(path, dated)| places.last_change(path, dated.as_ref()))
         .collect())
+}
+
+/// When each path of [`git_paths_last_change`] that has a commit in the window last changed, by the
+/// path as it was asked.
+pub(crate) fn last_change_dates(
+    vault_path: &str,
+    repo_paths: &[String],
+    vault_paths: &[String],
+) -> Result<HashMap<String, String>, String> {
+    let rows = git_paths_last_change(vault_path, repo_paths, vault_paths)?;
+    let dated = |row: PathLastChange| Some((row.path, row.last_changed_at?));
+    Ok(rows.into_iter().filter_map(dated).collect())
 }
 
 /// Paths one read of a folder looks at, in the order asked; the rest stay undated.

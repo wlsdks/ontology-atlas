@@ -112,31 +112,30 @@ fn a_test_whose_name_is_no_sentence_is_named() {
 
 #[test]
 fn a_file_of_one_kind_of_line_with_another_is_named() {
-    let register = "mod book; use book::ShelfBook;
-        pub(crate) fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
-            catalogue.fetch::<ShelfBook>(shelf.clone());
-        }";
-    let of = |place, more: &str| tree_names::line_offences(place, &format!("{register} {more}"));
-    let list = "src/shelf/operations.rs";
+    let list = "act_door::operations! { pub(crate) register for Shelf; fetch book::ShelfBook; }";
+    let of = |more: &str| {
+        let text = format!("use super::Shelf; {list} #[cfg(test)] mod book_tests; {more}");
+        tree_names::line_offences("src/shelf/operations.rs", &text)
+    };
     only(
-        &of(list, "fn title() -> u8 { 1 }"),
+        &of("fn title() -> u8 { 1 }"),
         "[R-NAME-17] `src/shelf/operations.rs` holds a function body: it lists operations, put the \
          logic in `operations/<name>.rs`",
     );
-    let thinks = "fn register(c: &mut C) { if ready() { c.fetch::<Book>(1); } }";
-    only(&tree_names::line_offences(list, thinks), "[R-NAME-17]");
-    only(&of(list, "struct Book;"), "[R-NAME-17]");
     only(
-        &of("crates/x/src/lib.rs", "const A: u8 = 1;"),
+        &of("fn register(c: &mut C) { c.fetch::<Book>(1); }"),
         "[R-NAME-17]",
     );
+    only(&of("struct Book;"), "[R-NAME-17]");
+    let root = |text| tree_names::line_offences("crates/x/src/lib.rs", text);
+    only(&root("mod book; const A: u8 = 1;"), "[R-NAME-17]");
     let ports = |text| tree_names::line_offences("crates/x/src/ports.rs", text);
     only(&ports("trait Clock {} struct SystemClock;"), "[R-NAME-17]");
 
     assert_eq!(ports("use std::time::Instant; pub trait Clock {}"), NONE);
     let spelled = "atlas_contract::spelled_before_the_rules!(input: a::B;);";
-    assert_eq!(of(list, spelled), NONE);
-    assert_eq!(of("crates/x/src/lib.rs", "pub use book::Shelf;"), NONE);
+    assert_eq!(of(spelled), NONE);
+    assert_eq!(root("mod book; pub use book::Shelf;"), NONE);
 }
 
 #[test]

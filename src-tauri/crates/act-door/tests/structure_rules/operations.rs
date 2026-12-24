@@ -4,13 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use syn::visit::{self, Visit};
 use syn::{Expr, ImplItem, Item, ItemImpl, Lit, Type};
 
-use crate::shipped_source::Module;
+use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
-/// Each kind of operation with the method of `CatalogueBuilder` that takes it.
+/// Each kind of operation with the word its line starts with.
 const KINDS: [(&str, &str); 2] = [("Query", "query"), ("Fetch", "fetch")];
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
@@ -29,7 +28,7 @@ struct Operation {
     module: String,
     name: Option<String>,
     summary: Option<String>,
-    /// The method that registers each kind it implements.
+    /// The word of each kind it implements.
     kinds: Vec<&'static str>,
 }
 
@@ -93,6 +92,7 @@ pub fn offences(
         .iter()
         .flat_map(|file| file_offences(file, &operations, modules))
         .collect();
+    offences.extend(modules.iter().flat_map(|list| line_offences(list, files)));
     for operation in &operations {
         offences.extend(name_offences(operation, kept));
     }
@@ -127,8 +127,8 @@ fn operations_of(module: &Module) -> Vec<Operation> {
                 .iter()
                 .filter(|(_, _, other)| other == type_name)
                 .filter_map(|(_, implemented, _)| {
-                    let (_, method) = KINDS.iter().find(|(kind, _)| kind == implemented)?;
-                    Some(*method)
+                    let (_, word) = KINDS.iter().find(|(kind, _)| kind == implemented)?;
+                    Some(*word)
                 })
                 .collect(),
         })
@@ -162,10 +162,9 @@ fn file_offences(
 ) -> Vec<String> {
     let shown = &file.shown;
     let (domain, stem) = file.module.rsplit_once("::").unwrap_or_default();
-    let unlisted = |method: &str, type_name: &str| {
+    let unlisted = |word: &str, type_name: &str| {
         format!(
-            "[T1] `{shown}` is not registered: add `catalogue.{method}::<{type_name}>(…);` to \
-             `operations.rs`"
+            "[T1] `{shown}` is not registered: add `{word} {stem}::{type_name};` to `operations.rs`"
         )
     };
     if !modules.iter().any(|module| module.path == file.module) {
@@ -181,7 +180,7 @@ fn file_offences(
             held.len()
         )];
     };
-    let [method] = operation.kinds.as_slice() else {
+    let [word] = operation.kinds.as_slice() else {
         return vec![format!(
             "[T3] `{}` of `{shown}` is {} kinds of operation: split it: one operation, one file",
             operation.type_name,
@@ -192,9 +191,10 @@ fn file_offences(
     let is_listed = modules
         .iter()
         .filter(|module| module.path == domain)
-        .any(|module| registers(module, method, &operation.type_name));
+        .flat_map(lines)
+        .any(|(file, type_name)| file == stem && type_name == operation.type_name);
     if !is_listed {
-        offences.push(unlisted(method, &operation.type_name));
+        offences.push(unlisted(word, &operation.type_name));
     }
     if let Some(name) = operation.name.as_deref().filter(|name| *name != stem) {
         offences.push(format!(
@@ -204,32 +204,44 @@ fn file_offences(
     offences
 }
 
-/// Whether a function of `module` calls `….<method>::<type_name>(…)`.
-fn registers(module: &Module, method: &str, type_name: &str) -> bool {
-    let mut calls = Registered(Vec::new());
-    for item in &module.items {
-        if let Item::Fn(function) = item {
-            calls.visit_item_fn(function);
-        }
+/// The file and the type of each line of `module`'s list.
+fn lines(module: &Module) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for line in module.items.iter().flat_map(listed_operations) {
+        let names: Vec<String> = line
+            .segments
+            .iter()
+            .map(|part| part.ident.to_string())
+            .collect();
+        let [file, type_name] = names.try_into().expect("a line is `kind file::Type;`");
+        found.push((file, type_name));
     }
-    calls
-        .0
-        .iter()
-        .any(|(called, of)| called == method && of == type_name)
+    found
 }
 
-struct Registered(Vec<(String, String)>);
-
-impl<'ast> Visit<'ast> for Registered {
-    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        if let Some(turbofish) = &call.turbofish
-            && let Some(syn::GenericArgument::Type(of)) = turbofish.args.first()
-            && let Some(name) = type_name(of)
-        {
-            self.0.push((call.method.to_string(), name));
-        }
-        visit::visit_expr_method_call(self, call);
+/// What a merge that keeps both sides of a list can leave: a line whose file is gone, or one twice.
+fn line_offences(list: &Module, files: &[OperationFile]) -> Vec<String> {
+    let mut times: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for line in lines(list) {
+        *times.entry(line).or_default() += 1;
     }
+    let place = &list.path;
+    let mut offences = Vec::new();
+    for ((file, type_name), times) in times {
+        if times > 1 {
+            offences.push(format!(
+                "[T1] `{file}::{type_name}` is listed twice in `{place}`: take one line out"
+            ));
+        }
+        let module = format!("{place}::{file}");
+        if !files.iter().any(|one| one.module == module) {
+            offences.push(format!(
+                "[T1] `{file}::{type_name}` is listed in `{place}` and `operations/{file}.rs` is \
+                 not there: take the line out"
+            ));
+        }
+    }
+    offences
 }
 
 fn name_offences(operation: &Operation, kept: &BTreeSet<String>) -> Vec<String> {

@@ -30,7 +30,7 @@ pub(crate) fn store_of(root_path: &str) -> Result<(UndoStore, PathBuf), String> 
 /// The stores' place and `root` at its real path. The folder may be gone, so the path names the
 /// store and is not checked against the grants.
 fn store_place(root: &Path) -> Option<(&'static Path, PathBuf)> {
-    let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let root = crate::verbatim::as_once_canonical(root);
     Some((stores_root().ok()?, root))
 }
 

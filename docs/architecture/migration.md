@@ -968,7 +968,27 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
+  groups with a line for each; every inner module is private, so `crate::git::status::…` from
+  another module no longer compiles. `vault` and `llm` are still open.
+  - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 26
+    now, so it is no shorter; what changed is that none is a part. Four answers replace what callers
+    put together: the repository of a folder with a search that can be stopped, a vault's code folders
+    with the repository around it, the dates of a few paths, and the environment Git starts in.
+  - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
+    macros of Tauri's, so it takes whole files, and the shapes of the answers come with them.
+  - The stand-in for Git is `src/test_git.rs`, beside `test_program.rs`, and no part of `git`.
+  - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
+    `llm` for the chat of a source briefing and the reads of a public pull request, and
+    `code_reader` for which files and lines stay hidden. The other nine modules are S32's.
 - 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
   now on, not from S10: a trial that day found that a new code passed every check without a sentence.
   Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
   with their placeholders and the agent's line.
+- 2026-12-24: S34, parts 2 and 3, as built. One line of `act_door::operations!` is an operation's
+  module, its entry and its page types, and the operation's file includes its own tests. The test
+  that compared the two lists is gone with the second list. Lists merge by `merge=union`, held by T1;
+  `conflicts:resolve` writes the page's types again and merges JSON by its keys, as two new failure
+  codes otherwise conflict in four message files. `cargo fmt` does not follow a module a macro
+  names, so the format check gives rustfmt those files. The register line of S10's acts, which takes
+  an owner beside the reader, is S10's to add.

@@ -363,8 +363,8 @@ fn a_committed_run_is_left_alone_while_git_does_not_answer() {
     {
         let programs = scratch.work.join(".git/stand-ins");
         fs::create_dir_all(&programs).unwrap();
-        crate::git::stand_in::git_that_never_finishes(&programs, "status");
-        let _installed = crate::git::stand_in::install(&programs, Duration::from_secs(2));
+        crate::test_git::stand_in::git_that_never_finishes(&programs, "status");
+        let _installed = crate::test_git::stand_in::install(&programs, Duration::from_secs(2));
         let error = recover_run(&opened).map(|_| ()).unwrap_err();
         assert!(error.starts_with("git-read-timeout"), "{error}");
     }
@@ -596,7 +596,7 @@ fn a_connected_code_folder_answers_for_its_own_files() {
     };
     assert_eq!(ask(&root), None, "nothing connects the folder yet");
 
-    crate::git::test_support::connect(Path::new(&vault), &[("shop", Path::new(&root))]);
+    crate::test_git::connect(Path::new(&vault), &[("shop", Path::new(&root))]);
     assert!(ask(&root).is_some_and(|diff| diff.contains("+pay(2);")));
     let around = scratch.work.to_string_lossy();
     assert_eq!(ask(&around), None, "a folder the record does not name");
@@ -627,7 +627,7 @@ fn a_connected_code_folder_sends_no_secret_and_names_a_hidden_edit() {
     code.commit("pay.ts", &format!("pay(2);\n// {SECRET}"));
     code.commit("ship.ts", "ship(1);\n");
     let root = crate::verbatim::canonicalize(&code.work).unwrap();
-    crate::git::test_support::connect(Path::new(&vault), &[("shop", &root)]);
+    crate::test_git::connect(Path::new(&vault), &[("shop", &root)]);
     let source = Some(root.to_string_lossy().into_owned());
     let request = |path: &str| RecheckDiffRequest {
         commit: from.clone(),

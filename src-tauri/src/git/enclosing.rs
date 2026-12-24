@@ -36,7 +36,7 @@ pub struct EnclosingRepository {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Enclosing {
+pub(super) enum Enclosing {
     WorkTree(PathBuf),
     UntrackedProject(PathBuf),
     Nothing,
@@ -87,7 +87,7 @@ pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitI
 /// What stands in for a project's binding when it does not stand: the granted work tree the folder
 /// lies in, or, with none, the untracked project above an Atlas-made `<project>/atlas`
 /// (`project_root`, which also requires its grant).
-pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
+pub(super) fn enclosing(vault: &Path, project: &str) -> Enclosing {
     enclosing_beside(vault, project, just_start_container().as_deref())
 }
 

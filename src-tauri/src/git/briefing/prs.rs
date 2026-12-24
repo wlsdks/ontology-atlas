@@ -12,8 +12,8 @@ use std::collections::hash_map::Entry;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub(crate) mod cache;
-pub(crate) mod inventory;
+pub(in crate::git) mod cache;
+pub(in crate::git) mod inventory;
 mod response;
 pub(super) use response::FetchError;
 use response::PullLookupFailure;

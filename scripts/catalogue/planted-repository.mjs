@@ -18,21 +18,16 @@ export interface ${domain}Operations {
 ${operation}}
 ${rest}`;
 
-const list = (type, name) => `use act_door::CatalogueBuilder;
-
-use super::reads::Reads;
+const list = (type, name) => `use super::reads::Reads;
 
 #[cfg(test)]
 mod generated_types_tests;
-mod ${name};
 
-use ${name}::${type};
-
-pub(crate) fn register(catalogue: &mut CatalogueBuilder, reads: &Reads) {
-    catalogue.fetch::<${type}>(reads.clone());
+act_door::operations! {
+    pub(crate) register for Reads;
+    fetch ${name}::${type};
 }
 `;
-const types = (type) => `fn page_types() -> PageTypes {\n    PageTypes::new("Operations")\n        .fetch::<${type}>()\n}\n`;
 
 const FILES = {
   'src/shared/contract/shelf-facts.ts': contract(
@@ -48,10 +43,10 @@ const FILES = {
   'src-tauri/src/desks.rs': 'use std::fmt;\n\nmod drawers;\n',
   'src-tauri/src/shelf_facts/operations.rs': list('ShelfBooks', 'shelf_books'),
   'src-tauri/src/shelf_facts/operations/shelf_books.rs': 'const NAME: &str = "shelf_books";\n',
-  'src-tauri/src/shelf_facts/operations/generated_types_tests.rs': types('ShelfBooks'),
+  'src-tauri/src/shelf_facts/operations/generated_types_tests.rs': 'fn the_committed_typescript_matches_the_rust_types() {}\n',
   'src-tauri/src/compositions/reading_room/operations.rs': list('RoomSeats', 'room_seats'),
   'src-tauri/src/compositions/reading_room/operations/room_seats.rs': 'const NAME: &str = "room_seats";\n',
-  'src-tauri/src/compositions/reading_room/operations/generated_types_tests.rs': types('RoomSeats'),
+  'src-tauri/src/compositions/reading_room/operations/generated_types_tests.rs': 'fn the_committed_typescript_matches_the_rust_types() {}\n',
   'src-tauri/src/compositions.rs': 'pub(crate) mod reading_room;\n',
   'src-tauri/crates/desk-rules/Cargo.toml': '[package]\nname = "desk-rules"\n\n[package.metadata.atlas]\nkind = "rule"\n',
   'src-tauri/crates/desk-care/Cargo.toml': '[package]\nname = "desk-care"\n\n[package.metadata.atlas]\nkind = "service"\ndomain = "machine"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n\n[lints]\nworkspace = true\n',
