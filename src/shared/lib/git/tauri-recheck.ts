@@ -150,7 +150,7 @@ export async function gitRecheckCommit(input: {
   /** What a person saw of each document; one that is not here, or is so no longer, is left as it is. */
   seen?: readonly SeenPart[];
 }): Promise<RecheckCommitResult | null> {
-  return (await inTurn(input.vaultPath, 'recheck', () => invoke<RecheckCommitResult>('git_recheck_commit', { ...input, documents: [...input.documents] }))) ?? null;
+  return (await inTurn(input.vaultPath, 'recheck', async () => invoke<RecheckCommitResult>('git_recheck_commit', { ...input, documents: [...input.documents] }))) ?? null;
 }
 
 export interface RecheckRecovered {
@@ -169,7 +169,7 @@ export async function gitRecheckUndo(input: {
   paths: readonly string[];
   message: string;
 }): Promise<RecheckUndoResult | null> {
-  return (await inTurn(input.vaultPath, 'recheck', () => invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] }))) ?? null;
+  return (await inTurn(input.vaultPath, 'recheck', async () => invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] }))) ?? null;
 }
 
 /** The change behind a stale concept: a commit of the repository its code is in, as `git_recheck_causes` reads it. */
