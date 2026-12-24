@@ -1,4 +1,5 @@
 import type { RecheckConcept } from '@/entities/library-round';
+import { cutText } from '@/shared/lib/cut-text';
 import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
 /**
@@ -32,7 +33,7 @@ export interface RecheckAnswer {
 
 const VERDICTS: readonly RecheckVerdict[] = ['accurate', 'outdated', 'unsure'];
 
-const cut = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, REASON_MAX_CHARS) : '');
+const cut = (value: unknown) => (typeof value === 'string' ? cutText(value.trim(), REASON_MAX_CHARS) : '');
 
 /**
  * The answers in the reply's last fenced JSON block, `{"answers": [...]}`. `null` when there is no

@@ -95,6 +95,11 @@ partlyListed: boolean, hasCode: boolean, totalFindings: Count,
  */
 tooMany: boolean,
 /**
+ * No check had finished before this one, so nothing is marked new. A file from before the field
+ * says no.
+ */
+isFirst: boolean,
+/**
  * False when which findings are new cannot be told, so nothing is marked new.
  */
 newKnown: boolean, findings: Array<KeptFinding>, };
@@ -157,7 +162,11 @@ foundConcepts: Count | null,
 /**
  * Distinct concepts with a new one.
  */
-newConcepts: Count, tooMany: boolean, newKnown: boolean, };
+newConcepts: Count, tooMany: boolean,
+/**
+ * No check had finished before this one.
+ */
+isFirst: boolean, newKnown: boolean, };
 
 /**
  * Only `checked` counts: any other end left the last finished check as it was.

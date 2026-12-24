@@ -340,7 +340,10 @@ export async function gitDocumentDiff(
 
 /** Rust `GitRestoreResult`. */
 export interface GitRestoreResult {
+  /** `false` when the document already had the text of `source`. */
   restored: boolean;
+  /** Whether the document differs from the last commit after the restore. */
+  uncommitted: boolean;
   path: string;
   source: string;
   /** What the document was before: `added` | `modified` | `deleted` | `renamed`, or `null` when it was clean. */

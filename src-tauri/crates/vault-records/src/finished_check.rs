@@ -37,7 +37,7 @@ pub enum FinishedCheckRead {
 
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the four yes or no facts of the file, each told under its own name"
+    reason = "the yes or no facts of the file, each told under its own name"
 )]
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +60,9 @@ pub struct FinishedCheck {
     pub total_findings: Count,
     /// More was found than is kept, so nothing is marked new.
     pub too_many: bool,
+    /// No check had finished before this one, so nothing is marked new. A file from before the field
+    /// says no.
+    pub is_first: bool,
     /// False when which findings are new cannot be told, so nothing is marked new.
     pub new_known: bool,
     pub findings: Vec<KeptFinding>,
@@ -163,6 +166,7 @@ fn parse(text: &[u8]) -> Option<FinishedCheck> {
         has_code: yes_or_no(&file, "hasCode")?,
         total_findings: Count::of(total_findings),
         too_many,
+        is_first: file.is_true("isFirst"),
         new_known,
         findings,
     })

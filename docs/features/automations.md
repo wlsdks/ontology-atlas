@@ -248,7 +248,9 @@ app never meets a kind it cannot read; a file Atlas cannot read is named in one 
 and the other schedules go on. The last finished check is `.ontology-atlas/map-check-result.json`,
 replaced whole, and each run adds a line to `rounds-ledger.jsonl`. A result a newer Atlas wrote is
 kept: the check says it does not count and why, and To recheck says the result cannot be read here. The
-run history says how many of its runs a newer Atlas wrote. It follows the same allowance as
+run history says how many lines of the folder's history a newer Atlas wrote and how many are damaged,
+counted over every schedule, and sleep gaps and undo lines count too. With either, a schedule that shows
+no run says that one may be missing, never "No runs yet". It follows the same allowance as
 every schedule above.
 
 A due check waits while the computer is busy. One due for a day no longer waits for the load, but still

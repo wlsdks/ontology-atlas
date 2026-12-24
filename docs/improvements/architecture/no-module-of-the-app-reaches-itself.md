@@ -47,7 +47,8 @@ The review found that a function handed down could be connected to nothing, and 
 doing nothing looks like success. Four are now pinned by a test.
 
 A function written in the root itself hides the link behind it from the test. The modules still reach
-past each other's front doors: 175 of 652 references, counted before this change.
+past each other's front doors: 175 of 652 references, counted before this change. For Git
+[that has ended](the-app-asks-git-in-one-place.md).
 
 ## Where the idea came from
 

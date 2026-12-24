@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::app_crate::{self, Lists};
+use crate::front_doors;
 use crate::planted_cases::only;
 use crate::shipped_source::planted;
 use crate::tree_names::{self, File, Offender, planted_file};
@@ -301,4 +302,24 @@ fn a_listed_offender_passes_and_one_that_is_gone_is_named() {
     );
     let lowered = committed.shared_with(&holding("src/vault/mod.rs"));
     assert!(lowered.tree["mod_files"].is_empty(), "a list never grows");
+}
+
+#[test]
+fn a_command_named_past_a_front_door_is_refused() {
+    let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
+    for text in [
+        "fn f() { crate::git::commands::git_push_only() }",
+        "use crate::git::{commands, find_repo_root};",
+        "use crate::git; fn f() { git::commands::git_push_only() }",
+        "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
+    ] {
+        only(
+            &of("src/project_source/screen_tests.rs", text),
+            "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does",
+        );
+    }
+    let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
+    assert_eq!(of("src/lib.rs", by_the_root), NONE);
+    let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
+    assert_eq!(of("src/acp.rs", through_the_door), NONE);
 }

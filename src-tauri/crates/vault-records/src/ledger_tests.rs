@@ -141,7 +141,7 @@ fn the_summary_older_builds_wrote_for_an_ontology_review_that_had_none_is_none()
 fn a_map_check_that_counts_has_its_counts_and_one_without_them_is_damaged() {
     let check = |change: Value| {
         let mut line = pass(
-            &json!({ "kind": "mapCheck", "outcome": "checked", "end": "checked", "counts": { "concepts": 87, "foundConcepts": null, "tooMany": true } }),
+            &json!({ "kind": "mapCheck", "outcome": "checked", "end": "checked", "counts": { "concepts": 87, "foundConcepts": null, "tooMany": true, "isFirst": true } }),
         );
         for (name, value) in change.as_object().expect("fields") {
             line[name] = value.clone();
@@ -155,9 +155,10 @@ fn a_map_check_that_counts_has_its_counts_and_one_without_them_is_damaged() {
         (
             &counts["concepts"],
             &counts["foundConcepts"],
-            &counts["newConcepts"]
+            &counts["newConcepts"],
+            &counts["isFirst"]
         ),
-        (&json!(87), &json!(null), &json!(0))
+        (&json!(87), &json!(null), &json!(0), &json!(true))
     );
     let failed = check(json!({ "end": "failedGit", "detail": "fatal: bad object" }));
     assert_eq!(failed["mapChecks"][0]["end"], "failed-git");
@@ -191,4 +192,14 @@ fn a_ledger_longer_than_the_writer_keeps_is_told_from_its_end_and_a_heavy_one_is
 fn a_ledger_not_read_to_its_end_in_time_gives_no_count() {
     let pass = RoundsLedger::read(&b"broken\n"[..], LINES_TOLD, || true).expect("reads");
     assert_eq!(pass, Pass::OutOfTime);
+}
+
+#[test]
+fn a_run_whose_answer_the_page_cut_inside_an_emoji_stays_in_the_history() {
+    let line = pass(&json!({ "summary": "CUT" }))
+        .to_string()
+        .replace("CUT", r"done \ud83d");
+    let ledger = read(&line);
+    assert_eq!(ledger["damaged"], 0);
+    assert_eq!(ledger["passes"][0]["summary"], "done \u{fffd}");
 }

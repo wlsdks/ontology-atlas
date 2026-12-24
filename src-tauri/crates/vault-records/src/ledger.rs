@@ -415,7 +415,7 @@ impl Word for MapCheckEnd {
 
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the four yes or no facts of the file, each told under its own name"
+    reason = "the yes or no facts of the file, each told under its own name"
 )]
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -432,6 +432,8 @@ pub struct MapCheckCounts {
     /// Distinct concepts with a new one.
     pub new_concepts: Count,
     pub too_many: bool,
+    /// No check had finished before this one.
+    pub is_first: bool,
     pub new_known: bool,
 }
 
@@ -634,6 +636,7 @@ fn map_check_counts(counts: &Fields) -> MapCheckCounts {
         },
         new_concepts: counts.count("newConcepts"),
         too_many: counts.is_true("tooMany"),
+        is_first: counts.is_true("isFirst"),
         new_known: counts.is_true("newKnown"),
     }
 }

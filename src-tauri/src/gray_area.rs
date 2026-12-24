@@ -284,7 +284,7 @@ fn read_evidence(
         .iter()
         .map(|path| source_witness(&binding.root, &source, path))
         .collect();
-    let drift = read_drift(vault_path, &binding.root.to_string_lossy(), &documents);
+    let drift = read_drift(vault_path, &binding, &documents)?;
     let basis = EvidenceBasis {
         project_slug,
         selected_uids,
@@ -367,7 +367,7 @@ fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
     files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
 }
 
-fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
+fn read_drift(vault: &str, connected: &BoundSource, docs: &[Value]) -> Result<Vec<Value>, String> {
     let doc_paths: Vec<_> = docs
         .iter()
         .map(|n| format!("{}.md", string(n, "slug")))
@@ -377,17 +377,14 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
         .map(|n| string(n, "path").to_string())
         .filter(|p| !p.is_empty())
         .collect();
-    let dates = |root: &str, repo_paths, vault_paths| {
-        crate::git::last_change_dates(root, repo_paths, vault_paths).unwrap_or_default()
-    };
-    let doc_dates = dates(vault, &[], &doc_paths);
-    let source_dates = dates(source, &source_paths, &[]);
-    docs.iter().filter_map(|doc| {
+    let doc_dates = crate::git::note_dates(vault, &doc_paths).map_err(|_| "vault_unavailable")?;
+    let source_dates = crate::git::code_dates(connected, &source_paths)?;
+    Ok(docs.iter().filter_map(|doc| {
         let slug = string(doc,"slug"); let path = string(doc,"path");
         let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;
         let before_date = crate::rfc3339::Timestamp::parse(before)?; let after_date = crate::rfc3339::Timestamp::parse(after)?;
         (after_date > before_date).then(|| json!({"slug":slug,"path":path,"documentChangedAt":before,"sourceChangedAt":after}))
-    }).collect()
+    }).collect())
 }
 
 fn check_basis(

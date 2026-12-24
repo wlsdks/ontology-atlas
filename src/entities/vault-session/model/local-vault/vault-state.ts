@@ -5,6 +5,7 @@ import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/share
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { NO_AGENT_ACTIVITY, type AgentActivityStatus } from '../agent-activity-status';
+import type { SidecarReadings } from './sidecar-readings';
 import type { AgentConfigStatus } from './vault-sidecars';
 import type { VaultOpenOptions, VaultOpenResult } from './vault-starter';
 
@@ -99,6 +100,7 @@ export interface VaultSessionCore {
   setState: Dispatch<SetStateAction<State>>;
   stateRef: RefObject<State>;
   setAwaitingVaultChoice: Dispatch<SetStateAction<boolean>>;
+  sidecarReadings: SidecarReadings;
   vaultReadSessionRef: RefObject<{ handle: FileSystemDirectoryHandle | null }>;
   pickerSequenceRef: RefObject<number>;
   mountedRef: RefObject<boolean>;

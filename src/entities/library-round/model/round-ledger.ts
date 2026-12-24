@@ -77,8 +77,9 @@ export function appendToLedgerText(current: string, run: RoundPassEntry | MapChe
 export interface RoundLedgerLines {
   passes: RoundPassEntry[];
   mapChecks: MapCheckRun[];
-  /** Lines a newer Atlas wrote, which this one cannot read. */
+  /** Lines a newer Atlas wrote, which this one cannot read: runs, sleep gaps and undo lines alike. */
   newer: number;
+  damaged: number;
 }
 
 export interface RoundLedger {
@@ -99,8 +100,8 @@ export function createRoundLedger(file: SidecarFile, ask: () => Promise<RoundsLe
     read: () =>
       enqueue(async () => {
         const ledger = await ask();
-        if (ledger.kind === 'absent') return { passes: [], mapChecks: [], newer: 0 };
-        return { passes: ledger.passes, mapChecks: ledger.mapChecks.map(mapCheckRunOf), newer: ledger.newer };
+        if (ledger.kind === 'absent') return { passes: [], mapChecks: [], newer: 0, damaged: 0 };
+        return { passes: ledger.passes, mapChecks: ledger.mapChecks.map(mapCheckRunOf), newer: ledger.newer, damaged: ledger.damaged };
       }),
     append: (run) =>
       enqueue(() =>

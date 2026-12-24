@@ -33,9 +33,17 @@ fn with(change: &Value) -> String {
 }
 
 #[test]
+fn a_first_check_is_told_as_the_first() {
+    let first =
+        with(&json!({ "isFirst": true, "newKnown": false, "findings": [], "totalFindings": 0 }));
+    assert_eq!(read(&first)["check"]["isFirst"], true);
+}
+
+#[test]
 fn a_finished_check_is_told_with_its_findings() {
     let mut told = check();
     told.as_object_mut().expect("fields").remove("v");
+    told["isFirst"] = json!(false);
     told["findings"] = json!([{
         "conceptId": "__proto__", "rule": "names-gone-file", "path": "src/old.ts",
         "changedAt": null, "daysBehind": null, "isNew": true,

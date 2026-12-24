@@ -66,3 +66,10 @@ fn a_heartbeat_of_a_newer_atlas_is_newer_even_past_the_size_of_one() {
     let large = json!({ "padding": "a".repeat(2 * 1024 * 1024), "v": 2 });
     assert_eq!(read(&large.to_string()), json!({ "kind": "newer" }));
 }
+
+#[test]
+fn a_request_the_page_cut_inside_an_emoji_still_tells_the_agent_at_work() {
+    let text = heartbeat().to_string();
+    let told = read(&text.replace("Write the reader", r"ship it \ud83d"));
+    assert_eq!(told["heartbeat"]["summary"], "ship it \u{fffd}");
+}

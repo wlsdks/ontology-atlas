@@ -7,7 +7,7 @@ import { type FinishedMapCheck, MAP_CHECK_RESULT_PATH, openFinishedMapCheckFile 
 const RULES = ['codeChanged', 'citedFileGone', 'namesGoneFile', 'descriptionBehind'] as const satisfies readonly FinishedMapCheck['findings'][number]['rule'][];
 const check: FinishedMapCheck = {
   id: 'run-1', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null,
-  concepts: 3, compared: 2, notDated: 1, leftOut: ['capabilities/ship'], partlyListed: false, hasCode: true, totalFindings: RULES.length, tooMany: false, newKnown: true,
+  concepts: 3, compared: 2, notDated: 1, leftOut: ['capabilities/ship'], partlyListed: false, hasCode: true, totalFindings: RULES.length, tooMany: false, isFirst: false, newKnown: true,
   findings: RULES.map((rule, index) => ({ conceptId: '__proto__', rule, path: 'src/old.ts', date: index ? null : '2026-12-01T00:00:00.000Z', daysBehind: index ? 3 : null, isNew: true })),
 };
 

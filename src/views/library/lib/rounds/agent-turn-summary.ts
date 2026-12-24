@@ -1,5 +1,6 @@
 import type { AcpTurnCompletion } from "@/features/acp-session";
 import { scopeNoteEffect } from "@/features/library-rounds";
+import { cutText } from "@/shared/lib/cut-text";
 
 const ANSWER_MAX_CHARS = 280;
 /** A recheck reply holds one answer per concept; anything longer is not one Atlas reads. */
@@ -42,7 +43,7 @@ export function summarizeAgentTurn(events: AcpTurnCompletion["events"]): AgentTu
   const refused: string[] = [];
   const called: string[] = [];
   const last = [...events].reverse().find((event) => event.kind === "agent")?.text ?? null;
-  const answer = last?.replace(/\s+/g, " ").trim().slice(0, ANSWER_MAX_CHARS) ?? null;
+  const answer = last === null ? null : cutText(last.replace(/\s+/g, " ").trim(), ANSWER_MAX_CHARS);
   const sourceReads = new Map<string, SourceRead>();
   for (const event of events) {
     if (event.kind === "tool" && event.status === "completed") {

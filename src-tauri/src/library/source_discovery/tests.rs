@@ -172,10 +172,10 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
     fs::remove_dir_all(fixture).unwrap();
 }
 
-/// A bound code root's Markdown is developer documentation, its HTML a served page and its tests'
-/// files expected outputs, never a suggestion.
+/// A bound code root's Markdown is developer documentation, its HTML a served page, its tests'
+/// files expected outputs and its program's data what the code reads, never a suggestion.
 #[test]
-fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
+fn pages_tests_and_a_programs_data_are_offered_only_from_the_open_folder() {
     let (fixture, vault) = fixture_with_vault("markdown-roots");
     let project = fixture.join("project");
     plant_file(&project.join("docs/design.md"), 300);
@@ -185,6 +185,10 @@ fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
     plant_file(&project.join("tests/goldens/layout.txt"), 300);
     plant_file(&project.join("src/Test/answers.tsv"), 300);
     plant_file(&project.join("src/__tests__/spec.ts.txt"), 300);
+    plant_file(&project.join("crates/keys/src/scan/found.TXT"), 300);
+    plant_file(&project.join("Scripts/data/mistakes.tsv"), 300);
+    plant_file(&project.join("src/contracts/lease.pdf"), 300);
+    plant_file(&project.join("research/answers.csv"), 300);
     let project = crate::verbatim::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
@@ -194,12 +198,20 @@ fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
         skip_relative: Vec::new(),
         open_folder: false,
     }]);
-    let found: Vec<&str> = report
+    let mut found: Vec<&str> = report
         .candidates
         .iter()
         .map(|c| c.relative_path.as_str())
         .collect();
-    assert_eq!(found, vec!["docs/design.pdf"]);
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        vec![
+            "docs/design.pdf",
+            "research/answers.csv",
+            "src/contracts/lease.pdf"
+        ]
+    );
     fs::remove_dir_all(fixture).unwrap();
 }
 

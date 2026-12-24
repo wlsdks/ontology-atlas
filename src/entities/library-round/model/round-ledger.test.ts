@@ -61,7 +61,7 @@ const gap = (id: string): RoundPassEntry => ({
 const run: MapCheckRun = {
   id: 'm1', roundId: 'nightly', roundName: 'Check the map', trigger: 'clock',
   startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z', end: 'checked',
-  counts: { concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true },
+  counts: { concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true },
   branch: 'main', otherBranch: null, detail: null, wallMs: 2_000, cpuMs: 6_600,
 };
 const ENDS = ['nothingCompared', 'noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'] as const satisfies readonly MapCheckRun['end'][];
@@ -72,7 +72,7 @@ describe('the rounds ledger of a folder', () => {
   it('reads back every field of the lines it wrote, oldest first, with map checks apart', async () => {
     const disk = openAppDisk();
     const ledger = createVaultRoundLedger(disk.folder);
-    expect(await ledger.read()).toEqual({ passes: [], mapChecks: [], newer: 0 });
+    expect(await ledger.read()).toEqual({ passes: [], mapChecks: [], newer: 0, damaged: 0 });
     const full = structuredClone<RoundPassEntry>(FULL);
     const checks = [run, ...ENDS.map((end): MapCheckRun => ({ ...run, id: end, end, counts: null, detail: 'fatal: bad object' }))];
     await ledger.append(full);
@@ -85,12 +85,12 @@ describe('the rounds ledger of a folder', () => {
     expect(newer).toBe(0);
   });
 
-  it('counts the runs a newer Atlas wrote, and keeps their lines when it adds its own', async () => {
+  it('counts the lines a newer Atlas wrote and those damaged, and keeps them when it adds its own', async () => {
     const newer = '{"v":2,"run":"2027"}';
     const disk = openAppDisk({ [LEDGER]: `${newer}\n{ broken\n` });
     const ledger = createVaultRoundLedger(disk.folder);
     await ledger.append(gap('own'));
-    expect(await ledger.read()).toMatchObject({ passes: [{ id: 'own' }], newer: 1 });
+    expect(await ledger.read()).toMatchObject({ passes: [{ id: 'own' }], newer: 1, damaged: 1 });
     expect(disk.text(LEDGER)!.split('\n').slice(0, 2)).toEqual([newer, '{ broken']);
   });
 

@@ -1,4 +1,5 @@
 import type { MapCheckCounts, MapCheckEnd as ToldEnd, MapCheckRun as ToldRun } from '@/shared/contract/vault';
+import { cutText } from '@/shared/lib/cut-text';
 import type { MapCheckRule } from '@/shared/lib/automations/tauri-map-check';
 
 /** The words a line in `rounds-ledger.jsonl` ends with, by the words Rust tells them in. */
@@ -37,13 +38,13 @@ const MAX_LINE_BYTES = 8_000;
 const MAX_TEXT = { name: 120, branch: 200, detail: 300 } as const;
 
 const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
-const cut = (text: string | null, length: number) => (text === null ? null : text.slice(0, length));
+const cut = (text: string | null, length: number) => (text === null ? null : cutText(text, length));
 
 /** Names the first new findings that fit the line. O(findings named). */
 export function mapCheckLedgerLine(run: MapCheckRun, newFindings: readonly MapCheckIdentity[]): MapCheckLedgerLine {
   const line: MapCheckLedgerLine = {
     ...run,
-    roundName: run.roundName.slice(0, MAX_TEXT.name),
+    roundName: cutText(run.roundName, MAX_TEXT.name),
     branch: cut(run.branch, MAX_TEXT.branch),
     otherBranch: cut(run.otherBranch, MAX_TEXT.branch),
     detail: cut(run.detail, MAX_TEXT.detail),

@@ -16,13 +16,9 @@ import { freshHeartbeat } from '../agent-activity-status';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
 import { createVaultArrivalStore } from '../vault-opening/vault-arrival';
-import {
-  comparableMapAnalysisRecord,
-  structurallyEqualStatus,
-  readVaultSidecars,
-  readVaultSidecarStatuses,
-} from './vault-sidecars';
-import { sidecarsNamedBy } from './sidecar-paths';
+import { sameSidecarStatuses } from './vault-sidecars';
+import { sidecarsNamedBy, VAULT_SIDECARS } from './sidecar-paths';
+import { SidecarReadings } from './sidecar-readings';
 import {
   FULL_STARTER_SHAPE,
   writeVaultStarter,
@@ -95,6 +91,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
   const heldIdentity = useCallback(() => windowOpenRef.current?.open.held()?.identity ?? null, []);
   /** `useVaultDocWrites`' own, which is made after the open that calls it. */
   const markSelfWriteRef = useRef<(slug: string) => void>(() => undefined);
+  const [sidecarReadings] = useState(() => new SidecarReadings());
   const vaultReadSessionRef = useRef<{ handle: FileSystemDirectoryHandle | null }>({ handle: null });
   const loadSequenceRef = useRef(0);
   const pickerSequenceRef = useRef(0);
@@ -273,8 +270,9 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     if (held && held.handle === handle && held.open.held() && live.manifestHandle === handle && !options.starter) {
       await held.open.pastRevision(options.before === undefined ? heldIdentity() : options.before, NEXT_REVISION_WAIT_MS);
       if (!isCurrent()) return null;
-      const sidecars = await readVaultSidecarStatuses(handle);
+      const reading = await sidecarReadings.read(handle, VAULT_SIDECARS);
       if (!isCurrent()) return null;
+      const sidecars = reading.take();
       setState((s) => (s.handle === handle ? { ...s, ...sidecars, lastLoadedAt: Date.now() } : s));
       return { starterWritten: 0, starterError: null };
     }
@@ -294,8 +292,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
        * The sidecar files are read while Rust reads the notes, so the screen is set once the rows are
        * whole. A starter changes the folder first, so it reads them after. A failure surfaces below.
        */
-      const sidecarsDuringRead = options.starter ? null : readVaultSidecarStatuses(handle).then(
-        (statuses) => ({ statuses }),
+      const sidecarsDuringRead = options.starter ? null : sidecarReadings.read(handle, VAULT_SIDECARS).then(
+        (reading) => ({ reading }),
         (error: unknown) => ({ error }),
       );
       let result = await readFolder(handle, isCurrent, onArrived);
@@ -328,22 +326,18 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         result = await readFolder(handle, isCurrent, null);
         if (!isCurrent()) return null;
       }
-      const sidecars = sidecarsDuringRead ? await sidecarsDuringRead : { statuses: await readVaultSidecarStatuses(handle) };
+      const sidecars = sidecarsDuringRead ? await sidecarsDuringRead : { reading: await sidecarReadings.read(handle, VAULT_SIDECARS) };
       if ('error' in sidecars) throw sidecars.error;
-      const { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWork, mapAnalysisRecord } =
-        sidecars.statuses;
       if (!isCurrent()) return null;
+      const statuses = sidecars.reading.take();
       const current = windowOpenRef.current?.open.held() ?? result;
       loadProgressStore.set(null);
-      const loaded: State = {
+      const loaded = (before: State): State => ({
+        ...before,
+        ...statuses,
         status: 'loaded',
         handle,
         manifest: current.manifest,
-        agentConfigStatus,
-        agentActivityStatus,
-        agentActivityLog,
-        acpWork,
-        mapAnalysisRecord,
         fileHandles: current.fileHandles,
         imageHandles: current.imageHandles,
         sourceHandles: current.sourceHandles,
@@ -353,7 +347,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         manifestHandle: handle,
         partialTotal: 0,
         example: false,
-      };
+      });
       setGoneHandle(null);
       carryOldDraftsOf(handle, current.fileHandles);
       if (arrivedPart) startTransition(() => setState(loaded));
@@ -369,7 +363,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       setState(failedState(handle, error));
       return null;
     }
-  }, [closeWindowOpen, failedState, heldIdentity, loadProgressStore, readFolder, stateRef, writeFolderContents]);
+  }, [closeWindowOpen, failedState, heldIdentity, loadProgressStore, readFolder, sidecarReadings, stateRef, writeFolderContents]);
 
   /** Looks whether the open folder still stands where it was opened, and keeps the answer. */
   const lookForFolder = useCallback(async (handle: FileSystemDirectoryHandle): Promise<boolean> => {
@@ -403,23 +397,16 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     }
     if (!isCurrent()) return false;
     const changed = heldIdentity()?.revision !== before?.revision;
-    const sidecars = await readVaultSidecarStatuses(handle);
+    const reading = await sidecarReadings.read(handle, VAULT_SIDECARS);
     if (!isCurrent()) return false;
+    const sidecars = reading.take();
     // State changes only when a sidecar did, or every check re-renders the whole app.
     setState((s) => {
       if (!isCurrent()) return s;
-      const same =
-        structurallyEqualStatus(s.agentConfigStatus, sidecars.agentConfigStatus) &&
-        structurallyEqualStatus(s.agentActivityStatus, sidecars.agentActivityStatus) &&
-        structurallyEqualStatus(s.agentActivityLog, sidecars.agentActivityLog) &&
-        s.acpWork.newerLines === sidecars.acpWork.newerLines &&
-        s.acpWork.receipts.length === sidecars.acpWork.receipts.length &&
-        s.acpWork.receipts.at(-1)?.updatedAt === sidecars.acpWork.receipts.at(-1)?.updatedAt &&
-        structurallyEqualStatus(comparableMapAnalysisRecord(s.mapAnalysisRecord), comparableMapAnalysisRecord(sidecars.mapAnalysisRecord));
-      return same ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
+      return sameSidecarStatuses(s, sidecars) ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
     });
     return changed;
-  }, [heldIdentity, lookForFolder]);
+  }, [heldIdentity, lookForFolder, sidecarReadings]);
 
   const refresh = useCallback(async () => {
     const handle = stateRef.current.handle;
@@ -454,10 +441,11 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     const named = sidecarsNamedBy(dotPathsOf(batch.changes));
     if (named.length === 0) return;
     const session = vaultReadSessionRef.current;
-    const sidecars = await readVaultSidecars(handle, named);
+    const reading = await sidecarReadings.read(handle, named);
     if (!mountedRef.current || vaultReadSessionRef.current !== session) return;
+    const sidecars = reading.take();
     setState((s) => (s.handle === handle ? { ...s, ...sidecars, lastLoadedAt: Date.now() } : s));
-  }, [checkWithDisk, loadedHandle]);
+  }, [checkWithDisk, loadedHandle, sidecarReadings]);
 
   useEffect(() => {
     if (!loadedHandle) return;
@@ -572,6 +560,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     setState,
     stateRef,
     setAwaitingVaultChoice,
+    sidecarReadings,
     vaultReadSessionRef,
     pickerSequenceRef,
     mountedRef,

@@ -159,6 +159,12 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn half_an_emoji_in_a_newer_record_does_not_hide_that_it_is_newer() {
+        let newer = r#"{"note":"cut \ud83d","v":2}"#;
+        assert!(written_by_newer_atlas(newer, "v", 1));
+    }
+
+    #[test]
     fn a_format_number_reads_alike_as_an_integer_and_as_a_whole_float() {
         let cases = [
             (json!({}), FormatStanding::Absent),
