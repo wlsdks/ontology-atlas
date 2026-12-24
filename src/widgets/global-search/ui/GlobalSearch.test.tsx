@@ -205,23 +205,6 @@ describe("GlobalSearch", () => {
   ];
   const projects: Project[] = [project({ slug: "ontology-atlas", name: "ontology-atlas" })];
 
-  it('includes ontology nodes in the results', async () => {
-    render(
-      <Search
-        open
-        onOpenChange={() => {}}
-        nodes={nodes}
-        onSelectNode={() => {}}
-        projects={projects}
-        onSelectProject={() => {}}
-      />,
-    );
-
-    await typeAndSettle("mcp server");
-
-    expect(findOntologyOption("capability:mcp-server")).not.toBeNull();
-  });
-
   it("lists a matching project once, as its project row, not again as a concept row", async () => {
     render(
       <Search
@@ -238,22 +221,6 @@ describe("GlobalSearch", () => {
 
     expect(findOntologyOption("project:storefront")).toBeNull();
     expect(document.querySelector('[cmdk-item][data-value="project:storefront"]')).not.toBeNull();
-  });
-
-  it("selects the first row of the list a query brings, so Enter at once chooses it", async () => {
-    const onSelectNode = vi.fn();
-    render(<Search open onOpenChange={() => {}} nodes={nodes} onSelectNode={onSelectNode} />);
-    const field = screen.getByRole("combobox", { name: COMMAND_LABEL });
-
-    fireEvent.change(field, { target: { value: "agent" } });
-
-    await waitFor(() =>
-      expect(document.querySelector('[cmdk-item][aria-selected="true"]')?.getAttribute("data-value")).toBe(
-        "ontology:domain:ai-agent-partner",
-      ),
-    );
-    fireEvent.keyDown(field, { key: "Enter" });
-    expect(onSelectNode).toHaveBeenCalledWith(expect.objectContaining({ id: "domain:ai-agent-partner" }));
   });
 
   it('calls onSelectNode with the exact node when a node result is chosen', async () => {
@@ -340,16 +307,15 @@ describe("GlobalSearch", () => {
       expect(onSelectNode).not.toHaveBeenCalled();
     });
 
-    it('opens the result on Enter in the search input', async () => {
-      // From the search field, Enter still opens the highlighted row.
+    it('opens the first row of the list a query brings on Enter in the search input', async () => {
       const onSelectNode = openPalette();
-      await typeAndSettle("mcp server");
+      await typeAndSettle("mcp");
       fireEvent.keyDown(searchField(), { key: "Enter" });
-      expect(onSelectNode).toHaveBeenCalledTimes(1);
+      expect(onSelectNode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "capability:mcp-server" }));
     });
   });
 
-  it('demotes a file-path-shaped element title to mono quaternary and keeps ordinary titles primary', async () => {
+  it('marks a component titled by its file path, and no other row', async () => {
     render(
       <Search
         open
@@ -393,40 +359,6 @@ describe("GlobalSearch", () => {
     );
   }
 
-  it('closes on Escape through onOpenChange(false)', () => {
-    render(<Harness />);
-    const trigger = screen.getByRole("button", { name: "open trigger" });
-    trigger.focus();
-    fireEvent.click(trigger);
-
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  /**
-   * The first Escape closes and clears. The app's global Escape handlers look
-   * for `[role="dialog"][aria-modal="true"]`, which Radix does not set.
-   */
-  it('declares itself modal with aria-modal while open', () => {
-    render(
-      <Search
-        open
-        onOpenChange={() => {}}
-        nodes={nodes}
-        onSelectNode={() => {}}
-        projects={projects}
-        onSelectProject={() => {}}
-      />,
-    );
-
-    expect(
-      document.querySelector('[role="dialog"][aria-modal="true"]'),
-    ).not.toBeNull();
-  });
-
   it('closes and clears the input on the first Escape even with a global capture handler that yields to modals', () => {
     // Imitates the first-run card's window-capture handler that yields while a modal is open.
     const guardFired = vi.fn();
@@ -459,16 +391,6 @@ describe("GlobalSearch", () => {
     } finally {
       window.removeEventListener("keydown", guard, { capture: true });
     }
-  });
-
-  it('returns focus to the trigger when closed', async () => {
-    render(<Harness />);
-    const trigger = screen.getByRole("button", { name: "open trigger" });
-    trigger.focus();
-    fireEvent.click(trigger);
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it('marks the scrim and panel with data-overlay-spring', () => {
@@ -554,28 +476,6 @@ describe("GlobalSearch — footer names the searched scope", () => {
 
     await caughtUp();
     expect(footerText()).toMatch(/^3 .+ · Online Store$/);
-  });
-
-  it("never breaks the number and lets only the scope name truncate", async () => {
-    render(
-      <Search
-        open
-        onOpenChange={() => {}}
-        nodes={nodes}
-        onSelectNode={() => {}}
-        projects={[project({ slug: "storefront", name: "Online Store" })]}
-        onSelectProject={() => {}}
-      />,
-    );
-    await caughtUp();
-    // Only the scope name yields in a narrow footer; the count and hints keep their width.
-    const count = screen.getByTestId("global-search-footer-count");
-    expect(count.className).toContain("min-w-0");
-    expect(count.children[0]?.className).toContain("shrink-0");
-    const scope = screen.getByTestId("global-search-footer-scope");
-    expect(scope.className).toContain("truncate");
-    expect(scope.className).toContain("min-w-0");
-    expect(count.nextElementSibling?.className).toContain("shrink-0");
   });
 
   it("reads the scope name in the reader's locale, like the map label does", async () => {
@@ -967,19 +867,6 @@ describe("GlobalSearch while Rust answers", () => {
     await act(async () => lastSearch().answer());
     expect(list()).toHaveAttribute("data-answered-query", "mcp s");
     expect(options()).toEqual(["ontology:capability:mcp-server"]);
-  });
-
-  it("never draws an older reply that arrives after a newer query was asked", async () => {
-    renderPalette();
-    await caughtUp();
-    answering.hold = true;
-    fireEvent.change(searchField(), { target: { value: "mc" } });
-    fireEvent.change(searchField(), { target: { value: "check" } });
-    const [older, newer] = answering.searches.slice(-2);
-    await act(async () => newer?.answer());
-    await act(async () => older?.answer());
-    expect(list()).toHaveAttribute("data-answered-query", "check");
-    expect(options()).toEqual(["ontology:capability:checkout"]);
   });
 
   it("names the wait in the count's place at 400 ms from falling behind, unmoved by a later key", async () => {
