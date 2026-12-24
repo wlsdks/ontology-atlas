@@ -316,6 +316,15 @@ describe("GlobalSearch", () => {
       expect(screen.queryByTestId("global-search-screens")).toBeNull();
     });
 
+    it("sends a customer's folder, which holds no concept, to the Wiki that searches its text", () => {
+      const onOpenScreen = vi.fn();
+      const destination = (id: "organization" | "library") => ({ id, destination: id, address: DESTINATION_ADDRESS[id], name: id, words: [] });
+      render(<Search open onOpenChange={vi.fn()} nodes={[]} onSelectNode={vi.fn()} screens={[destination("organization"), destination("library")]} onOpenScreen={onOpenScreen} />);
+      fireEvent.change(searchField(), { target: { value: "refund" } });
+      fireEvent.click(screen.getByTestId("global-search-open-wiki"));
+      expect(onOpenScreen).toHaveBeenCalledWith(DESTINATION_ADDRESS.library);
+    });
+
     it("offers to ask the agent about a name nothing matches, and only then", async () => {
       const onAskAgent = vi.fn();
       const onOpenChange = vi.fn();

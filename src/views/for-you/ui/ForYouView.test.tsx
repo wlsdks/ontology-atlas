@@ -144,6 +144,17 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
   });
 
+  it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {
+    const onOpen = vi.fn();
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
+    const title = document.createElement('h1');
+    title.dataset.pageTitle = 'true';
+    document.body.append(title);
+    fireEvent.keyDown(title, { key: 'Enter' });
+    title.remove();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
     renderView({ ...calm, [source]: { status: 'failed' } });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);

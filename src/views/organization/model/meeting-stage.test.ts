@@ -7,7 +7,7 @@ import { meetingStage } from './meeting-stage';
 const SEAT = { slug: 'organization/roles/lead', title: 'Claims lead', holder: null, unit: null, lines: 0 };
 
 function person(overrides: Partial<MeetingPerson> = {}): MeetingPerson {
-  return { seat: { slug: SEAT.slug, title: SEAT.title }, ask: [], couldSettle: [], promised: [], owed: [], saidAbout: [], lastWord: [], lastWordMore: 0, ...overrides };
+  return { seat: { slug: SEAT.slug, title: SEAT.title }, ask: [], couldSettle: [], promised: [], owed: [], saidAbout: [], lastWord: [], ...overrides };
 }
 
 const brief = (overrides: Partial<MeetingBrief>): MeetingBrief => ({ seats: [SEAT], room: [], betweenThem: [], people: [], ...overrides });

@@ -18,7 +18,6 @@ export interface MeetingBriefWords {
   why: (why: MeetingSettleWhy) => string;
   throughUnit: (unit: string) => string;
   stance: (says: string, subject: string, speakers: string) => string;
-  more: (count: number) => string;
   /** How many other claims rest on the words of a last-word line. */
   alsoBacks: (count: number) => string;
   nothing: string;
@@ -89,7 +88,6 @@ export function meetingBriefMarkdown(brief: MeetingBrief, today: string, words: 
           const line = `- [ ] ${word.title} · ${words.relationLabel(word.says)} · ${claimLine(word.claim, words, words.answerLabel(word.says, word.answer))}`;
           return word.alsoBacks > 0 ? `${line} · ${words.alsoBacks(word.alsoBacks)}` : line;
         }),
-        ...(person.lastWordMore > 0 ? [`- ${words.more(person.lastWordMore)}`] : []),
       ]),
     ];
     out.push(...(lines.length > 0 ? lines : ['', words.nothing]));
