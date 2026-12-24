@@ -293,6 +293,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::default())
+        .manage(vault::index::ImproveHistory {
+            forget: harness_improve::runtime::forget,
+        })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())

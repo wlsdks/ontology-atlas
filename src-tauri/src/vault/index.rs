@@ -743,6 +743,11 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Who keeps the Harness Improve history. The root names it: its module stands above the vault.
+pub(crate) struct ImproveHistory {
+    pub forget: fn(&Path) -> std::io::Result<()>,
+}
+
 /// A folder taken off the app's folder list: its index, its agent undo store and the Harness
 /// Improve history of the repositories at it are deleted at once, whichever build of Atlas wrote
 /// them, as the person asked for it; its last place on the map, in this build's file. Only for a
@@ -751,11 +756,18 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
 /// list when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index
 /// alone does not hold it there, as one left behind goes after two weeks.
 #[tauri::command]
-pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
-    run_blocking(move || forget_folder(&root_path)).await
+pub(crate) async fn vault_index_forget(
+    history: tauri::State<'_, ImproveHistory>,
+    root_path: String,
+) -> Result<(), String> {
+    let forget_history = history.forget;
+    run_blocking(move || forget_folder(&root_path, forget_history)).await
 }
 
-fn forget_folder(root_path: &str) -> Result<(), String> {
+fn forget_folder(
+    root_path: &str,
+    forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), String> {
     let root = PathBuf::from(root_path);
     if !root.is_absolute() {
         return Err("vault-index-forget-needs-an-absolute-path".into());
@@ -768,7 +780,7 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
     if !(is_granted || is_missing || was_recorded) {
         return Ok(());
     }
-    if let Err(why) = delete_traces(&root, crate::harness_improve::runtime::forget) {
+    if let Err(why) = delete_traces(&root, forget_history) {
         if was_recorded {
             super::grants::put_back_recorded_root(&real);
         }
@@ -825,6 +837,10 @@ mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
     use ::confined_files::fault_points::{Fault, FaultRun};
+
+    fn forget_folder(root_path: &str) -> Result<(), String> {
+        super::forget_folder(root_path, |_| Ok(()))
+    }
 
     fn temp_vault(label: &str) -> crate::test_folder::TestFolder {
         let dir = crate::test_folder::TestFolder::indexed(&format!("index-{label}"));
