@@ -1,4 +1,5 @@
 import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
+import { isRetainedAnswerPath } from "@/features/library";
 
 import type { WritingRun } from "../../lib/compile/writing-run";
 
@@ -61,10 +62,19 @@ export function writingList(run: WritingRun, sources: ReadonlyMap<string, Librar
   const isDone = (row: LibrarySourceRow) => pageOf(row) !== null || (!row.needsCompile && !row.page);
   const isRunning = run.end === null || !isSettled;
 
-  /** The page that cites a source with none of its own: the one this run wrote first. */
+  /**
+   * The page a source with none of its own went into: where its `sources` name it earliest, then the
+   * one named after it, then one this run wrote. A saved answer cites sources; none is written into it.
+   */
   const sharedPageOf = (row: LibrarySourceRow) => {
-    const listed = row.citedBy.flatMap((slug) => pages.get(slug) ?? []);
-    return listed.find((page) => run.landed.has(page.slug)) ?? listed[0] ?? null;
+    const rank = (page: LibraryWikiPage) => {
+      const at = page.sourcePaths.indexOf(row.path);
+      return [at < 0 ? page.sourcePaths.length : at, Number(nameKey(`${page.slug}.md`) !== nameKey(row.path)), Number(!run.landed.has(page.slug))] as const;
+    };
+    const listed = row.citedBy.flatMap((slug) => (isRetainedAnswerPath(slug) ? [] : pages.get(slug) ?? []));
+    const ranked = listed.map((page) => ({ page, rank: rank(page) }));
+    ranked.sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2]);
+    return ranked[0]?.page ?? null;
   };
 
   const begun = new Map<string, string>();

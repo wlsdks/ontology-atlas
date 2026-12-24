@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocale, useTranslations } from "use-intl";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
@@ -94,11 +94,13 @@ import { useAnswerFold, useAnswerPlace } from "../model/turns/use-answer-place";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
-export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHost = null }: {
+export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost = null, placesHost = null }: {
   segment: LibraryIndexSegment;
   /** The address: what is open in the Wiki, one step of Back for each thing opened. */
   search: LibrarySearch;
   goTo: GoTo;
+  /** Beside the header's title: how many pages the wiki lists. */
+  countHost?: HTMLElement | null;
   toolsHost?: HTMLElement | null;
   /** Beside the header's title: where the Wiki and Sources places stand while the index is folded. */
   placesHost?: HTMLElement | null;
@@ -106,6 +108,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
   const locale = useLocale();
+  const format = useFormatter();
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "selfEditTimestamps", "sourceHandles", "status");
@@ -485,6 +488,9 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         />
       ) : null;
 
+  // Only an answered folder is counted: until then a replaced answer cannot be told from a page.
+  const wikiCount = countHost && model.asked ? createPortal(format.number(model.wikiPages.length), countHost) : null;
+
   if (libraryIsEmpty) {
     return (
       <main
@@ -503,6 +509,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         {agentDock}
         {importDialog}
         {findDocumentsDialog}
+        {wikiCount}
       </main>
     );
   }
@@ -543,6 +550,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     >
       {/* A page being read is named by its own title. */}
       {reader.selectedWikiDoc && !writing.editing ? null : <h1 className="sr-only">{indexTitle}</h1>}
+      {wikiCount}
       {toolsHost ? createPortal(headerDoors, toolsHost) : null}
       {placesHost && indexFolded && !libraryIsEmpty ? (
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />

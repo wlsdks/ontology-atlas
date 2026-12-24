@@ -89,9 +89,17 @@ describe("the list of a run that writes pages", () => {
     expect([made.phase, kinds(made)[0]]).toEqual(["writing", "writing"]);
   });
 
-  it("names the page this run wrote when an older one cites a covered source too", () => {
-    const covered = { [REFUND]: sourceRow(REFUND, "compiled", { citedBy: ["wiki/refund-policy", FEES_PAGE] }) };
-    expect(list({ hasWritten: true, landed: new Set([FEES_PAGE]) }, covered).rows[1]).toMatchObject({ kind: "covered", page: { slug: FEES_PAGE } });
-    expect(list({ hasWritten: true }, covered).rows[1]).toMatchObject({ page: { slug: "wiki/refund-policy" } });
+  it("names the page a covered source stands earliest in, then the one named after it, then one this run wrote, and no saved answer", () => {
+    const DAILY = "wiki/2026-12-01";
+    const ANSWER = "wiki/answers/refunds";
+    const named = (cited: Record<string, readonly string[]>) => {
+      const held = new Map(Object.entries(cited).map(([slug, sourcePaths]) => [slug, { ...page(slug), sourcePaths }] as const));
+      const sources = new Map([[REFUND, sourceRow(REFUND, "compiled", { citedBy: Object.keys(cited) })]]);
+      return writingList(run({ sources: [REFUND], landed: new Set([DAILY]) }), sources, held, true).rows[0];
+    };
+    expect(named({ [DAILY]: [NOTES, FEES, REFUND], [FEES_PAGE]: [FEES, REFUND] })).toMatchObject({ kind: "covered", page: { slug: FEES_PAGE } });
+    expect(named({ [DAILY]: [NOTES, REFUND], "wiki/refund-policy": [FEES, REFUND] })).toMatchObject({ page: { slug: "wiki/refund-policy" } });
+    expect(named({ "wiki/2025": [NOTES, REFUND], [DAILY]: [NOTES, REFUND] })).toMatchObject({ page: { slug: DAILY } });
+    expect(named({ [ANSWER]: [REFUND], [DAILY]: [NOTES, REFUND] })).toMatchObject({ page: { slug: DAILY } });
   });
 });

@@ -29,7 +29,8 @@ A vault holds three kinds of file and **only one is the graph**. The Wiki draws 
 pages; the concept documents (the explicitly typed graph nodes) and the saved concept sets
 moved to the map's Documents view at `/docs` on 2026-12-03
 ([the map's Documents view](../map/documents-view.md)). No bar stands under the app's title bar: the
-title names the Wiki and holds the page's doors, and the index's rows lead between the Wiki and
+title names the Wiki, counts the pages the index lists (no answer another one replaced) and holds the
+page's doors, and the index's rows lead between the Wiki and
 Sources. While the index is folded (the agent dock open at a narrow window) the title bar holds the
 Wiki and Sources pair instead, so Sources stays one press away.
 
@@ -300,7 +301,8 @@ the source being worked on; when the agent is at none of them, the ring stands a
 only goes forward while the run goes on: a source read stays read, and a page whose write failed or was
 refused says it is not written yet. While the agent waits for the person, whatever it asks, the headline
 says so in place of the time, no ring turns, and `See the request` opens the conversation at its answer.
-A source whose facts went into another source's page names that page, and its row opens it. A page the
+A source whose facts went into another source's page names that page, and its row opens it: of several,
+the page whose `sources` name it earliest, then the one named after it, never a saved answer. A page the
 agent writes under another name is told by the source it cites; one that matches no row is named in the
 line. Past ten sources the rest are one line. **Stop** stands in the headline unless the conversation is
 beside it, which has its own. A stopped or failed run keeps its written rows, says what was not saved,

@@ -111,6 +111,7 @@ describe('Library retained answer refresh', () => {
     await screen.findByText(en.used);
     const [nextPath] = saved(page);
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+    await waitFor(() => expect(screen.getByTestId('library-wiki-count')).toHaveTextContent(/^1$/));
     const next = await noteTextThroughRust(page.bridge.text(nextPath!)!);
     expect(next.frontmatter.answer_previous).toBe('wiki/answers/original');
     expect(next.frontmatter.source_hash).toEqual({ [SOURCE]: 'unmeasured', [AUDIT]: 'unmeasured' });
