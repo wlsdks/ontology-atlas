@@ -98,7 +98,10 @@ commit, push, and run `pnpm pr:land <number>` again.
 
 ## 5. Clean up
 
-Only after `pnpm pr:land` exited 0:
+`pnpm pr:land` ends by removing the integration branch, its slices and their
+worktrees here, or names why it kept one; the lead then runs
+`pnpm worktrees:clean -- --apply`. For what it kept, and for drafts and origin
+branches of the slices, only after `pnpm pr:land` exited 0:
 
     pnpm integration:prune -- <integration branch>            # dry run
     pnpm integration:prune -- <integration branch> --apply
