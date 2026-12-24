@@ -1285,6 +1285,32 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(screen.queryByTestId('connectors-item-waiting')).toBeNull();
   });
 
+  it('shows on the consent card what would run beside a secret, and says which value it hides', async () => {
+    const vault = fakeConnectorsVault(seeded({
+      ...stdioRecord, enabled: true,
+      env: [
+        { name: 'NODE_OPTIONS', value: '--require /tmp/x.js --token=planted' },
+        { name: 'GH_PAT', value: 'planted' },
+        { name: 'LOG_LEVEL', value: 'debug' },
+      ],
+    }), '/Users/probe/consent');
+    draw(<Panel handle={vault.handle} />);
+    const passes = await screen.findByTestId('connectors-item-waiting-passes');
+    expect(within(passes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'NODE_OPTIONS=--require /tmp/x.js --token=••••', 'GH_PAT=••••', 'LOG_LEVEL=debug',
+    ]);
+    expect(screen.getByTestId('connectors-item-waiting-hidden')).toHaveTextContent('NODE_OPTIONS, GH_PAT');
+    expect(document.body.innerHTML).not.toContain('planted');
+  });
+
+  it('says on the consent card that what runs holds a character nobody can see', async () => {
+    const vault = fakeConnectorsVault(seeded({
+      ...stdioRecord, enabled: true, env: [{ name: 'NODE_OPTIONS', value: '--require /tmp/x\u202ejs' }],
+    }), '/Users/probe/unseen');
+    draw(<Panel handle={vault.handle} />);
+    expect(await screen.findByTestId('connectors-item-waiting-unseen')).toHaveTextContent(ko.connectors.waitingUnseen);
+  });
+
   it('keeps a secret in the file when the keychain does not take it', async () => {
     const seed = seeded({ ...stdioRecord, env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }] });
     const vault = fakeConnectorsVault(seed);

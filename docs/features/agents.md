@@ -369,6 +369,11 @@ vault server.
   Atlas did not take for a secret before (`GH_PAT`, `DB_PASS`, a password in an address), the
   server goes on working, the row warns, and the tick in its settings moves the value into the
   keychain. A secret in the arguments or the address is only warned of.
+- **What Allow would start is not hidden.** The consent card shows command, arguments and
+  address whole. Of a variable's value it masks only the secret; a value is hidden whole
+  when its name says it is a secret or it is too long to take apart. The card names what it
+  hides, says that a hidden part can still change what runs, and says when a character does
+  not show on screen.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
   changed since is refused, and the row then shows what it is now. Two rows with one id are
   both kept off, since neither the keychain nor this Mac's consent can tell them apart; one of

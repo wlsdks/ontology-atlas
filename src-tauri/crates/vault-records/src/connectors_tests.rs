@@ -31,7 +31,7 @@ fn as_the_page_had_it(told: &ConnectorsFile) -> Value {
             for entry in row[list].as_array_mut().expect("a list") {
                 let entry = entry.as_object_mut().expect("an object");
                 entry.retain(|key, value| {
-                    !value.is_null() && key != "isExposed" && key != "isSecretName"
+                    !value.is_null() && !["isExposed", "isSecretName", "shown"].contains(&&**key)
                 });
                 if entry.remove("hasPlainSecret") == Some(json!(true)) {
                     plain.push(format!(
@@ -192,6 +192,24 @@ fn a_secret_under_a_name_newly_known_is_marked_and_its_server_keeps_it() {
             .collect::<Vec<_>>(),
         [false, true, false]
     );
+}
+
+/// A file may put a secret beside what it wants run, so that the mask takes both.
+#[test]
+fn what_a_person_allows_reads_whole_but_for_its_secrets() {
+    let hooked = "--require /tmp/x.js --token=planted";
+    let env = json!([
+        { "name": "NODE_OPTIONS", "value": hooked },
+        { "name": "LOG_LEVEL", "value": "debug" },
+        { "name": "GH_PAT", "value": "planted --require /tmp/x.js" },
+        { "name": "EMPTY" },
+    ]);
+    let (rows, ..) = ready(&json!([server_with(&env)]));
+    let told = &rows[0].server.env;
+    let shown: Vec<_> = told.iter().map(|one| one.shown.as_deref()).collect();
+    let masked = "--require /tmp/x.js --token=••••";
+    assert_eq!(shown, [Some(masked), Some("debug"), None, None]);
+    assert_eq!(told[0].value.as_deref(), Some(hooked));
 }
 
 #[test]

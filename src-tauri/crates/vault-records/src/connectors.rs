@@ -11,7 +11,7 @@ use std::io::{self, Read};
 
 use atlas_contract::wire;
 use confined_files::{FormatStanding, number_standing, sha256_hex};
-use secret_text::{holds_secret, is_secret_variable, names_a_credential};
+use secret_text::{holds_secret, is_secret_variable, mask_for_consent, names_a_credential};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -113,6 +113,9 @@ pub struct ConnectorVariable {
     /// As the file holds it. None beside a keychain place, which wins over it, and none under a
     /// credential's name.
     pub value: Option<String>,
+    /// `value` as a person who is asked to allow it may read it, only the secret in it masked. None
+    /// where the whole of it is to be hidden, for its name says that it is a secret.
+    pub shown: Option<String>,
     /// The file holds a value in plain text under a credential's name, so its server is not started.
     pub has_plain_secret: bool,
     /// The file holds a secret in plain text and its server still starts: the page may hand `value` on,
@@ -327,9 +330,12 @@ impl ConnectorVariable {
             && value.as_deref().is_some_and(|value| {
                 !value.is_empty() && (secret_ref.is_some() || is_secret_name || holds_secret(value))
             });
+        let value = value.filter(|_| !has_plain_secret && secret_ref.is_none());
+        let shown = value.as_deref().filter(|_| !is_secret_name);
         (!name.is_empty()).then_some(Self {
             name,
-            value: value.filter(|_| !has_plain_secret && secret_ref.is_none()),
+            shown: shown.and_then(mask_for_consent),
+            value,
             secret_ref,
             has_plain_secret,
             is_exposed,
