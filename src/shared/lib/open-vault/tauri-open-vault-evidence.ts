@@ -33,6 +33,11 @@ export function staleNotesOfOpenVault(at: OpenVaultIdentity, look: number): Prom
   return askEvidence(at, look, { ask: 'stale-notes' });
 }
 
+/** Every concept of the page whose cited code moved after its note, a project too, with each file that did. */
+export function movedCodeOfOpenVault(at: OpenVaultIdentity, look: number): Promise<EvidenceAnswer<'stale-notes'>> {
+  return askEvidence(at, look, { ask: 'moved-code' });
+}
+
 /**
  * What the map says of each file: the concepts it touches, each with its reason, that none does, or
  * why it was not looked at. Names decide; no file is opened. `paths` are as an agent or Git wrote

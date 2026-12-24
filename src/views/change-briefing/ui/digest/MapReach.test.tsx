@@ -63,10 +63,10 @@ it('draws five concepts, then shows the rest on request', () => {
 });
 
 it('names a known kind of work in plain words and keeps the written type as a tag; an unknown type stays as written', () => {
-  render(<KindsLine kinds={{ kinds: [{ type: 'fix', count: 2 }, { type: 'design', count: 1 }], other: 1 }} counts={[2, 1, 1]} label="kinds" />);
+  render(<KindsLine kinds={{ kinds: [{ type: 'fix', count: 2 }, { type: 'spike', count: 1 }], other: 1 }} counts={[2, 1, 1]} label="kinds" />);
   const fix = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="fix"]')!;
   expect(fix.textContent).toBe('kind.fix 22fix');
-  const design = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="design"]')!;
-  expect(design.textContent).toBe('design1');
+  const spike = screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="spike"]')!;
+  expect(spike.textContent).toBe('spike1');
   expect(screen.getByRole('list', { name: 'kinds' }).querySelector('[data-digest-kind="other"]')!.textContent).toBe('kind.other1');
 });

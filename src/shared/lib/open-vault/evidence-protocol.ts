@@ -4,7 +4,7 @@
 /**
  * What a screen asks about evidence.
  */
-export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "concepts-of",
+export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "moved-code" } | { "ask": "concepts-of",
 /**
  * As an agent named them: absolute, in any worktree of a code folder, or relative.
  */

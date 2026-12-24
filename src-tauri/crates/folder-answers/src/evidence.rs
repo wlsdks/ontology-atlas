@@ -46,6 +46,9 @@ pub enum EvidenceQuestion {
     /// The notes of domains, capabilities and elements whose cited code moved after them, with
     /// the commits a recheck reads the difference from.
     StaleNotes,
+    /// The same of every concept with a note of its own, a project's too, as `states` lists them;
+    /// answered with `stale-notes`.
+    MovedCode,
     /// The concepts each of these files touches and why, by its name alone. At most
     /// [`FILES_PER_QUESTION_MAX`] are looked at, and none longer than [`FILE_PATH_BYTES_MAX`].
     ConceptsOf {

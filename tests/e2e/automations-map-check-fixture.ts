@@ -98,6 +98,12 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         if (!state.inGit) return { kind: "unread", why: "no-history" };
         return lastWork ? { kind: "found", work: lastWork.work } : { kind: "no-code", passedOver: 1 };
       },
+      cited_code: ({ documents, withLines }) => documents.map(({ document }) => {
+        const cites = /`([^`\s]+):L(\d+)-L(\d+)`/.exec(stub.__roundsStubFiles[document] ?? "");
+        const patch = withLines ? "@@ -1,3 +1,4 @@\n export function pay() {\n-  charge();\n+  reserve();\n+  capture();\n }\n" : null;
+        return { document, says: withLines ? "Charges a card." : null, comparedAt: "2026-12-01T09:00:00.000Z",
+          places: cites ? [{ path: cites[1], start: Number(cites[2]), end: Number(cites[3]), pathNow: cites[1], changed: 1, added: 1, patch, removedBy: null, refused: false }] : [] };
+      }),
     };
     stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
       if (Object.hasOwn(reads, command)) return (reads as Record<string, (input: unknown) => Promise<unknown>>)[command]!(args);
@@ -106,12 +112,14 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           return {
             repository: state.inGit, head: state.inGit ? commit : null, branch: state.inGit ? branch : null, remoteDefault: state.inGit ? "main" : null,
             hold: state.inGit && branch === "main" ? { reason: "branch", detail: branch } : null,
-            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`), changes: null })) } } : {}),
+            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`), changes: [{ change: 0, path }] })), changes: [{ commit, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z", breaking: false, reverts: false }] } } : {}),
           };
         case "git_source_briefing_patch": {
           const patch = lastWork?.patches[String(args.path)];
           return { status: patch === undefined ? "unavailable" : "measured", patch: patch ?? "", truncated: false };
         }
+        case "git_recheck_diffs":
+          return (args.requests as { commit: string; path: string }[]).map((request) => ({ commit: request.commit, path: request.path, refused: false, diff: "@@ -1,2 +1,3 @@\n export function pay() {\n-  charge();\n+  reserve();\n+  capture();\n", lines: 5, cut: false }));
         case "git_recheck_recover":
           return null;
         case "git_recheck_causes":

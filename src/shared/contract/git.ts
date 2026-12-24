@@ -2,16 +2,21 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface GitOperations {
-  /** What each named commit changed in the code files one document of the open folder cites. */
-  evidence_changes: { kind: 'fetch'; input: EvidenceChangesInput; output: EvidenceChanges; code: never };
+  /** For each document of a map, the code lines it gives as its evidence and how many of them changed since it was last checked. */
+  cited_code: { kind: 'fetch'; input: CitedCodeInput; output: Array<CitedCode>; code: 'cited-code-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
   last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
 }
 
+export type AskedDocument = {
 /**
- * Commits asked about together, each by its full name, so none reads as an option or a range.
+ * Vault-relative.
  */
-export type AskedCommits = Array<string>;
+document: string,
+/**
+ * The connected code folder its files are in; `null` for the repository around the vault.
+ */
+source?: string | null, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -28,22 +33,58 @@ lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
 
+export type CitedCode = { document: string,
+/**
+ * What the document on disk says above its first section; `null` when it says nothing there or
+ * the lines were not asked for.
+ */
+says: string | null,
+/**
+ * When the document last changed, which is when its places were last held to be right.
+ */
+comparedAt: Moment | null,
+/**
+ * In the order the document cites them; empty for one that cites no line.
+ */
+places: Array<CitedPlace>, };
+
+export type CitedCodeInput = { vaultPath: AskedVault, documents: Array<AskedDocument>, withLines: boolean, };
+
+export type CitedPlace = {
+/**
+ * Its name and lines when the document was last checked.
+ */
+path: string, start: Count, end: Count,
+/**
+ * Its name now; `null` for a file that is gone.
+ */
+pathNow: string | null,
+/**
+ * Of those lines, how many are no longer there as they were.
+ */
+changed: Count,
+/**
+ * Lines written between them, in place of none.
+ */
+added: Count,
+/**
+ * The lines and what stands in their place, as one hunk of a diff, which removes and adds
+ * nothing where they stayed the same; `null` when they were not asked for or may not be shown.
+ */
+patch: string | null,
+/**
+ * The commit that took the file away; `null` for one that is there, and without the lines.
+ */
+removedBy: RemovingCommit | null,
+/**
+ * The code reader refuses the file, or its text may hold a secret.
+ */
+refused: boolean, };
+
 /**
  * How many.
  */
 export type Count = number;
-
-export type EvidenceChanges = { "kind": "found", changes: Array<FinishedWork>, } | { "kind": "unread", why: UnreadWork, };
-
-export type EvidenceChangesInput = { vaultPath: AskedVault,
-/**
- * The document's path in the vault.
- */
-document: string,
-/**
- * The connected code folder its evidence is in; `null` for the repository around the vault.
- */
-source?: string | null, commits: AskedCommits, };
 
 export type FinishedWork = { sourceRoot: string,
 /**
@@ -85,5 +126,7 @@ export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": 
  * in `At`.
  */
 export type Moment = string;
+
+export type RemovingCommit = { commit: string, subject: string, committedAt: Moment, };
 
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";

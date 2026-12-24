@@ -153,7 +153,9 @@ pub(super) fn evidence_states(
                 project.as_deref(),
             );
         }
-        EvidenceQuestion::States => CitingNotes::of_concepts(rows, &SourceChoice::default()),
+        EvidenceQuestion::States | EvidenceQuestion::MovedCode => {
+            CitingNotes::of_concepts(rows, &SourceChoice::default())
+        }
         EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows, &SourceChoice::default()),
     };
     let cited = citing.cited_paths(AROUND);
@@ -164,10 +166,10 @@ pub(super) fn evidence_states(
         return EvidenceReply::Unreadable;
     };
     let (facts, unchanged) = (git.facts(rows, cited), [git.unchanged()]);
-    if *question == EvidenceQuestion::StaleNotes {
-        citing.stale_notes(&facts, &unchanged)
-    } else {
+    if *question == EvidenceQuestion::States {
         citing.states(&facts, &unchanged)
+    } else {
+        citing.stale_notes(&facts, &unchanged)
     }
 }
 
