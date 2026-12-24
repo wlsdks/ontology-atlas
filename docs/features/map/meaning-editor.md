@@ -109,14 +109,26 @@ permission card (below).
 
 - A change another program makes answers with a neutral notice that says it
   changed outside; one changed document has **Open document**. The app's own
-  writes raise no such notice. When the panel holds text for a document that
-  changed since it was read, its warning row opens the document.
-- When the open concept's document is deleted or moved outside, a warning names
-  it, the panel stays, and the text being typed stays in its field. When the file
+  writes, those of the Git screen included, raise no such notice. A document has
+  one notice, a later truth in place of the earlier one, and none while it is
+  open: its panel or page says it. Such news waits while a notice offers **Undo**.
+- A form compares each field with the text it opened, not with a time. When the
+  file says something else since, nothing is saved: the row under the field
+  offers the file's new text or saving the words typed. An untouched field is
+  never written, so an unrelated outside edit stays and asks nothing.
+- A document renamed or moved outside is followed to its new file, by its `uid`
+  or, without one, by its title and time together, and the notice names the file.
+- When the open concept's document is deleted outside, a warning names
+  it, and the text being typed stays in its field with its panel. An open full
+  detail stays too, with the title, path and last text, and says that the file is
+  gone. When the file
   is still in the folder but no longer reads as a concept (the block at its top
   stopped closing), the warning says that instead and offers **Open document**;
   the panel of a concept other documents still name says the same and opens the
   file, and does not offer to make one.
+- When the open folder itself is moved, a line under every screen says so within
+  about five seconds, offers another look or another folder, and leaves once the
+  folder is back (`src/app/providers/FolderGoneNotice.tsx`).
 
 ### Agent writes
 
