@@ -40,7 +40,10 @@ async function lastWords(socket) {
 
 before(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'repeat-changed-')));
-  git = (...args) => execFileSync('git', ['-c', 'user.email=fixture@example.com', '-c', 'user.name=fixture', '-c', 'commit.gpgsign=false', ...args], { cwd: root, env: cleanEnv(process.env), encoding: 'utf8' });
+  // The mixed orders come from the commit's hash. With the clock in it, 21 of 200 seeds drew
+  // an order in which the leaning tests pass, so the dates stand still.
+  const env = { ...cleanEnv(process.env), GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' };
+  git = (...args) => execFileSync('git', ['-c', 'user.email=fixture@example.com', '-c', 'user.name=fixture', '-c', 'commit.gpgsign=false', ...args], { cwd: root, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   symlinkSync(MODULES, join(root, 'node_modules'));
   writeFileSync(join(root, '.git', 'info', 'exclude'), 'node_modules\nclaimed*\n');
