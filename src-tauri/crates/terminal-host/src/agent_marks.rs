@@ -45,14 +45,15 @@ impl AgentMarks {
         self.draw(RUNS)
     }
 
-    /// What it runs when Claude Code left with `$left`.
-    pub(crate) fn left(&self) -> String {
-        self.draw("$left")
+    /// What it runs when Claude Code left with `status`, which the shell reads.
+    pub(crate) fn left(&self, status: &str) -> String {
+        self.draw(status)
     }
 
+    /// Without a single quote: the line keeps it inside a text that has those around it.
     fn draw(&self, step: &str) -> String {
         format!(
-            "builtin printf '\\033]7337;%s;%s\\007' {} {step}",
+            r#"builtin printf "\033]7337;%s;%s\007" {} {step}"#,
             self.name
         )
     }

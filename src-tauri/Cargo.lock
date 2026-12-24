@@ -4195,6 +4195,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "source-scan",
+ "started-work",
  "tauri",
  "tauri-build",
  "tauri-plugin-deep-link",
@@ -5794,6 +5795,23 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "started-work"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "hardened-git",
+ "icu_properties",
+ "machine-calls",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "terminal-host",
+ "test-git-settings",
+ "uuid",
+]
 
 [[package]]
 name = "static_assertions"

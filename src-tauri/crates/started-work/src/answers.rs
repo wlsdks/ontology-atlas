@@ -1,0 +1,308 @@
+use std::path::PathBuf;
+
+use serde::Serialize;
+use uuid::Uuid;
+
+/// Where the new branch begins: the branch Monitor compares with, as this computer last fetched it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartingPoint {
+    /// As Git shows it: `origin/main`, `main`, or a short commit id where no branch is checked out.
+    pub name: String,
+    pub is_remote: bool,
+    pub commit: String,
+    /// Milliseconds since 1970, as every time here.
+    pub committed_at: i64,
+    /// `None` where no fetch of it is recorded.
+    pub fetched_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Preview {
+    Would {
+        branch: String,
+        folder: PathBuf,
+        from: StartingPoint,
+        left_out: LeftOut,
+        /// What stands in the way with this text and this name.
+        problem: Option<Refusal>,
+    },
+    Refused {
+        why: Refusal,
+    },
+}
+
+/// The files Git ignores, which a new folder does not get.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LeftOut {
+    IgnoredFiles,
+    Nothing,
+    /// Git took too long to say.
+    Unknown,
+}
+
+/// Why nothing was made or changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Refusal {
+    NotSupportedHere,
+    NotGranted,
+    /// The folder is in no repository, or Git did not answer about it.
+    NoRepository,
+    NoCommit,
+    NameTaken {
+        /// A free name like it.
+        free: String,
+    },
+    NameInvalid,
+    /// Characters, as a person counts them.
+    TooLong {
+        most: usize,
+        count: usize,
+    },
+    /// The same words are being started in the same repository.
+    AlreadyStarting,
+    TooManyTerminals {
+        most: usize,
+    },
+    /// No task of this run has this id.
+    Unknown,
+    /// Its folder or its agent is being started.
+    Busy,
+    /// Claude Code still runs in one of its terminals, paused or not.
+    AgentRuns,
+    TerminalsRun,
+    /// Git lists no such folder any more.
+    FolderGone,
+    NoTerminal {
+        reason: String,
+    },
+    Quitting,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum StartAnswer {
+    Started {
+        task: StartedTask,
+    },
+    /// The folder and the branch are ready, and Continue starts the agent in them.
+    WithoutAgent {
+        task: StartedTask,
+        why: UnopenedAgent,
+    },
+    Refused {
+        why: Refusal,
+    },
+    /// Git made no worktree. Where something is `left`, the list holds a row that names it.
+    Failed {
+        said: Vec<String>,
+        timed_out: bool,
+        left: Left,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum UnopenedAgent {
+    TooManyTerminals { most: usize },
+    NoTerminal { reason: String },
+}
+
+/// What a failed start made and could not take away without force.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Left {
+    pub folder: Option<PathBuf>,
+    pub branch: Option<String>,
+}
+
+impl Left {
+    pub fn is_nothing(&self) -> bool {
+        self.folder.is_none() && self.branch.is_none()
+    }
+}
+
+/// The repository's own set-up did not end well; the folder is good.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetUp {
+    pub ended: SetUpEnd,
+    /// The last lines it printed, without colours.
+    pub said: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SetUpEnd {
+    Failed,
+    TimedOut,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartedTask {
+    /// Also the id of its Claude Code session.
+    pub id: Uuid,
+    /// The top of the repository it was started in.
+    pub repository: PathBuf,
+    /// The first line of what was typed.
+    pub title: String,
+    pub branch: String,
+    pub folder: PathBuf,
+    /// The commit the branch began at.
+    pub commit: String,
+    pub started_at: i64,
+    pub phase: Phase,
+    pub set_up: Option<SetUp>,
+    /// In the order they were opened. A plain shell that ended is none any more; an agent's stays,
+    /// with what it last showed.
+    pub terminals: Vec<TaskTerminal>,
+    /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
+    pub can_continue: bool,
+    /// Whether the first message is still held, to be sent if no conversation began yet.
+    pub holds_message: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Phase {
+    Making,
+    Ready,
+    /// It failed and this is still on the disk.
+    Failed {
+        left: Left,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskTerminal {
+    pub id: String,
+    pub kind: TerminalKind,
+    pub is_running: bool,
+    /// What the terminal's own Claude Code does; `None` in a plain shell.
+    pub agent: Option<Agent>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalKind {
+    Shell,
+    Claude,
+}
+
+/// Read from marks a program can forge, so it words a row and decides nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Agent {
+    /// The person's shell is still reading its own files.
+    Starting,
+    /// Also while it asks whether to trust the folder.
+    Running,
+    /// Put aside with Ctrl+Z; it goes on when its shell is left.
+    Paused,
+    /// The person's shell knows no `claude`.
+    NotFound,
+    Ended {
+        status: u8,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The page's types are `src/shared/lib/started-work/started-work-link.ts`.
+    #[test]
+    fn the_page_reads_these_names() {
+        let task = StartedTask {
+            id: Uuid::nil(),
+            repository: "/shop".into(),
+            title: "fix".into(),
+            branch: "fix".into(),
+            folder: "/shop-worktrees/fix".into(),
+            commit: "c".into(),
+            started_at: 1,
+            phase: Phase::Failed {
+                left: Left {
+                    folder: None,
+                    branch: Some("fix".into()),
+                },
+            },
+            set_up: Some(SetUp {
+                ended: SetUpEnd::TimedOut,
+                said: vec!["last".into()],
+            }),
+            terminals: vec![TaskTerminal {
+                id: "t".into(),
+                kind: TerminalKind::Claude,
+                is_running: true,
+                agent: Some(Agent::Ended { status: 1 }),
+            }],
+            can_continue: false,
+            holds_message: true,
+        };
+        let answer = StartAnswer::WithoutAgent {
+            task,
+            why: UnopenedAgent::TooManyTerminals { most: 12 },
+        };
+        let told = json!({
+            "is": "withoutAgent",
+            "why": { "is": "tooManyTerminals", "most": 12 },
+            "task": {
+                "id": "00000000-0000-0000-0000-000000000000",
+                "repository": "/shop",
+                "title": "fix",
+                "branch": "fix",
+                "folder": "/shop-worktrees/fix",
+                "commit": "c",
+                "startedAt": 1,
+                "phase": { "is": "failed", "left": { "folder": null, "branch": "fix" } },
+                "setUp": { "ended": "timedOut", "said": ["last"] },
+                "terminals": [{
+                    "id": "t",
+                    "kind": "claude",
+                    "isRunning": true,
+                    "agent": { "is": "ended", "status": 1 },
+                }],
+                "canContinue": false,
+                "holdsMessage": true,
+            },
+        });
+        assert_eq!(serde_json::to_value(answer).unwrap(), told);
+
+        let preview = Preview::Would {
+            branch: "fix".into(),
+            folder: "/f".into(),
+            from: StartingPoint {
+                name: "main".into(),
+                is_remote: false,
+                commit: "c".into(),
+                committed_at: 1,
+                fetched_at: None,
+            },
+            left_out: LeftOut::IgnoredFiles,
+            problem: Some(Refusal::TooLong { most: 1, count: 2 }),
+        };
+        let told = json!({
+            "is": "would",
+            "branch": "fix",
+            "folder": "/f",
+            "from": { "name": "main", "isRemote": false, "commit": "c", "committedAt": 1, "fetchedAt": null },
+            "leftOut": "ignoredFiles",
+            "problem": { "is": "tooLong", "most": 1, "count": 2 },
+        });
+        assert_eq!(serde_json::to_value(preview).unwrap(), told);
+        let refused = |why| serde_json::to_value(StartAnswer::Refused { why }).unwrap();
+        let why = Refusal::NotSupportedHere;
+        assert_eq!(
+            refused(why),
+            json!({ "is": "refused", "why": { "is": "notSupportedHere" } })
+        );
+    }
+}

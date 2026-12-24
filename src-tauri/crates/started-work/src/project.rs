@@ -1,0 +1,233 @@
+//! What Git and the disk say of a project before a task is started in it.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use confined_files::{ProbeFolder, composed_name, folded_name, is_repository_top_of};
+
+use crate::answers::{LeftOut, Refusal, StartingPoint};
+use crate::branch_name::{collide, folder_name, holds, numbered};
+use crate::git::{FindBase, Git, ListedFolder, listed_folders};
+use crate::tasks::Settings;
+
+const REMOTE_BRANCHES: &str = "refs/remotes/";
+const LOCAL_BRANCHES: &str = "refs/heads/";
+/// How long a look for ignored files may keep the person waiting.
+const LOOK_FOR_IGNORED: Duration = Duration::from_secs(2);
+
+pub(crate) struct Project {
+    /// The top of the checkout the person asked in.
+    pub(crate) top: PathBuf,
+    /// The Git folder that every worktree of the project shares; it tells one project from another.
+    pub(crate) shared: PathBuf,
+    /// Where the project's worktrees stand: `<main checkout>-worktrees`.
+    beside: PathBuf,
+    pub(crate) from: StartingPoint,
+    /// Every branch, here and on a remote, by its plain name.
+    branches: Vec<String>,
+    /// The folder of every worktree Git knows, also of one that is gone from the disk.
+    folders: Vec<ListedFolder>,
+}
+
+/// The top of the repository `asked` is in, which has to be granted itself: a folder may name
+/// another repository's as its own.
+pub(crate) fn granted_top(asked: &Path, settings: &Settings) -> Result<PathBuf, Refusal> {
+    if !(settings.is_granted)(asked) {
+        return Err(Refusal::NotGranted);
+    }
+    let git = Git::at(asked, (settings.environment)());
+    let top = git
+        .line(&["rev-parse", "--path-format=absolute", "--show-toplevel"])
+        .map(PathBuf::from)
+        .filter(|top| is_repository_top_of(top, asked))
+        .ok_or(Refusal::NoRepository)?;
+    if !(settings.is_granted)(&top) {
+        return Err(Refusal::NotGranted);
+    }
+    Ok(top)
+}
+
+impl Project {
+    pub(crate) fn read(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
+        let top = granted_top(asked, settings)?;
+        let git = Git::at(&top, (settings.environment)());
+        let folder_of = |name: &str| {
+            git.line(&["rev-parse", "--path-format=absolute", name])
+                .map(PathBuf::from)
+                .ok_or(Refusal::NoRepository)
+        };
+        let own = folder_of("--git-dir")?;
+        let shared = folder_of("--git-common-dir")?;
+        let folders = listed_folders(&git).ok_or(Refusal::NoRepository)?;
+        let main = if own == shared {
+            top.clone()
+        } else {
+            main_checkout(&folders, settings).unwrap_or_else(|| top.clone())
+        };
+        let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
+        Ok(Self {
+            beside: beside(&main).ok_or(Refusal::NoRepository)?,
+            branches: branches(&git).ok_or(Refusal::NoRepository)?,
+            top,
+            shared,
+            from,
+            folders,
+        })
+    }
+
+    pub(crate) fn folder_of(&self, branch: &str) -> PathBuf {
+        self.beside.join(folder_name(branch))
+    }
+
+    /// Whether a branch or a folder has this name, or one that Git or the disk takes for it.
+    /// `reserved` are the branches being made now.
+    pub(crate) fn is_taken(&self, branch: &str, reserved: &[String]) -> bool {
+        let folder = self.folder_of(branch);
+        let same_folder = |other: &Path| {
+            folded_name(&other.to_string_lossy()) == folded_name(&folder.to_string_lossy())
+        };
+        self.branches.iter().any(|one| collide(one, branch))
+            || reserved
+                .iter()
+                .any(|one| collide(one, branch) || same_folder(&self.folder_of(one)))
+            || self.folders.iter().any(|listed| same_folder(&listed.path))
+            || is_something_at(&folder)
+    }
+
+    /// `name`, or the first of `name-2`, `name-3` that is free. Below another branch none is, so
+    /// such a name loses its folders.
+    pub(crate) fn free_name(&self, name: &str, reserved: &[String]) -> String {
+        let is_below = self
+            .branches
+            .iter()
+            .chain(reserved)
+            .any(|one| holds(one, name));
+        let flat = folder_name(name);
+        let name = if is_below { &flat } else { name };
+        let mut number = 1;
+        loop {
+            let name = numbered(name, number);
+            if !self.is_taken(&name, reserved) {
+                return name;
+            }
+            number += 1;
+        }
+    }
+}
+
+/// `<name>-worktrees` next to the main checkout, as one name the disk holds.
+fn beside(main: &Path) -> Option<PathBuf> {
+    let name = composed_name(&main.file_name()?.to_string_lossy()).into_owned();
+    Some(main.parent()?.join(format!("{name}-worktrees")))
+}
+
+/// The checkout a linked worktree belongs to: Git lists it first. A bare repository has none, and
+/// for a submodule Git lists its Git folder there.
+fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
+    let first = folders.first().filter(|folder| !folder.is_bare)?;
+    let top = Git::at(&first.path, (settings.environment)()).line(&[
+        "rev-parse",
+        "--path-format=absolute",
+        "--show-toplevel",
+    ])?;
+    let top = PathBuf::from(top);
+    is_repository_top_of(&top, &first.path).then_some(top)
+}
+
+/// Whether the path names anything, a broken link too. A folder that cannot be looked into holds
+/// what is unknown, and Git says so when it is asked to write there.
+pub(crate) fn is_something_at(path: &Path) -> bool {
+    let Some((above, name)) = path.parent().zip(path.file_name()) else {
+        return true;
+    };
+    let Ok(above) = ProbeFolder::open(above) else {
+        return false;
+    };
+    matches!(above.facts(&name.to_string_lossy()), Ok(Some(_)))
+}
+
+fn branches(git: &Git) -> Option<Vec<String>> {
+    let listing = git.text(&[
+        "for-each-ref",
+        "--format=%(refname)",
+        LOCAL_BRANCHES,
+        REMOTE_BRANCHES,
+    ])?;
+    let plain = |name: &str| match name.strip_prefix(REMOTE_BRANCHES) {
+        Some(name) => name.split_once('/').map(|(_, branch)| branch.to_string()),
+        None => name.strip_prefix(LOCAL_BRANCHES).map(str::to_string),
+    };
+    Some(listing.lines().filter_map(plain).collect())
+}
+
+/// `None` in a repository without a commit.
+fn starting_point(git: &Git, shared: &Path, base_line: FindBase) -> Option<StartingPoint> {
+    let base = base_line(&|args| git.text(args));
+    let reference = base.as_ref().map_or("HEAD", |base| &base.reference);
+    let said = git.line(&[
+        "log",
+        "-1",
+        "--no-show-signature",
+        "--format=%H %h %ct",
+        reference,
+    ])?;
+    let mut said = said.split(' ');
+    let (commit, short, seconds) = (said.next()?, said.next()?, said.next()?);
+    let remote = reference.strip_prefix(REMOTE_BRANCHES);
+    let name = match (remote, &base) {
+        (Some(remote), _) => remote.to_string(),
+        (None, Some(base)) => base.branch.clone(),
+        (None, None) => git
+            .line(&["symbolic-ref", "--quiet", "--short", "HEAD"])
+            .unwrap_or_else(|| short.to_string()),
+    };
+    Some(StartingPoint {
+        fetched_at: base
+            .as_ref()
+            .filter(|_| remote.is_some())
+            .and_then(|base| fetched_at(shared, &base.branch)),
+        name,
+        is_remote: remote.is_some(),
+        commit: commit.to_string(),
+        committed_at: seconds.parse::<i64>().ok()?.saturating_mul(1_000),
+    })
+}
+
+/// When `branch` was last fetched: the newest `FETCH_HEAD` that names it. Git writes one in the
+/// worktree a fetch ran in.
+fn fetched_at(shared: &Path, branch: &str) -> Option<i64> {
+    let named = format!("branch '{branch}' of ");
+    let fetched_in = |folder: &ProbeFolder| {
+        const FETCH_HEAD: &str = "FETCH_HEAD";
+        let list = folder.read_prefix(FETCH_HEAD, 1024 * 1024).ok()?;
+        let facts = folder.facts(FETCH_HEAD).ok()??;
+        String::from_utf8_lossy(&list)
+            .contains(&named)
+            .then_some(facts.modified_ms)
+    };
+    let worktrees = shared.join("worktrees");
+    let own_folders = ProbeFolder::open(&worktrees).and_then(|folder| folder.list(""));
+    let of_worktrees = own_folders.into_iter().flatten();
+    ProbeFolder::open(shared)
+        .into_iter()
+        .chain(of_worktrees.filter_map(|entry| ProbeFolder::open(&worktrees.join(entry.name)).ok()))
+        .filter_map(|folder| fetched_in(&folder))
+        .max()
+}
+
+/// Whether the checkout holds files Git ignores.
+pub(crate) fn left_out(top: &Path, settings: &Settings) -> LeftOut {
+    let git = Git::at(top, (settings.environment)());
+    let ignored = [
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--directory",
+    ];
+    match git.run_within(&ignored, Some(LOOK_FOR_IGNORED)) {
+        Some(answer) if answer.success() && answer.stdout.is_empty() => LeftOut::Nothing,
+        Some(answer) if answer.success() => LeftOut::IgnoredFiles,
+        _ => LeftOut::Unknown,
+    }
+}

@@ -1,0 +1,954 @@
+//! Real repositories, real hooks and real terminals in a throwaway home, with a stand-in for Claude
+//! Code that writes down how it was started.
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the tests plant repositories and programs"
+)]
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
+use std::thread;
+
+use tempfile::TempDir;
+
+use super::*;
+use crate::answers::{Agent, SetUpEnd, StartingPoint, TerminalKind};
+
+const PATIENCE: Duration = Duration::from_secs(30);
+const SIZE: Size = Size { cols: 80, rows: 24 };
+
+/// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
+/// and Enter ends it.
+const STAND_IN: &str = r#"#!/bin/sh
+cd "$HOME/said" || exit 9
+echo "$OLDPWD" >> folders
+case "$1" in
+--resume)
+  echo "resume $2" >> calls
+  [ -e "began-$2" ] || exit 1 ;;
+--session-id)
+  echo "begin $2" >> calls
+  [ ! -e refuse ] || exit 1
+  if [ "$3" = -- ]; then printf '%s' "$4" > "message-$2"; fi
+  touch "began-$2" ;;
+esac
+read -r typed
+exit 0
+"#;
+
+fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<crate::git::BaseLine> {
+    ["refs/remotes/origin/main", "refs/heads/main"]
+        .into_iter()
+        .find(|reference| read(&["rev-parse", "--verify", "--quiet", reference]).is_some())
+        .map(|reference| crate::git::BaseLine {
+            branch: "main".into(),
+            reference: reference.into(),
+        })
+}
+
+const SETTINGS: Settings = Settings {
+    is_granted: |_| true,
+    environment: || std::env::vars_os().collect(),
+    base_line,
+    have_begun: |_| Vec::new(),
+};
+
+/// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
+struct Desk {
+    _folder: TempDir,
+    root: PathBuf,
+    work: StartedWork,
+}
+
+impl Drop for Desk {
+    fn drop(&mut self) {
+        self.work.host.end_all();
+    }
+}
+
+impl Desk {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().canonicalize().unwrap();
+        let home = root.join("home");
+        fs::create_dir_all(home.join("bin")).unwrap();
+        fs::create_dir(home.join("said")).unwrap();
+        fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
+        let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let desk = Self {
+            _folder: folder,
+            root,
+            work: StartedWork::new(SETTINGS, host),
+        };
+        desk.write_program("home/bin/claude", STAND_IN);
+        desk.repository("shop");
+        desk
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.root.join(name)
+    }
+
+    fn write_program(&self, name: &str, script: &str) {
+        let file = self.at(name);
+        fs::write(&file, script).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn repository(&self, name: &str) {
+        let folder = self.at(name);
+        test_git_settings::repository(&folder, &test_git_settings::TESTER);
+        fs::write(folder.join("note.md"), "one\n").unwrap();
+        git(&folder, &["add", "-A"]);
+        git(&folder, &["commit", "-qm", "one"]);
+    }
+
+    fn hook(&self, body: &str) {
+        self.write_program(
+            "shop/.git/hooks/post-checkout",
+            &format!("#!/bin/sh\n{body}\n"),
+        );
+    }
+
+    /// Every checkout of the repository passes its files through `body`.
+    fn filter(&self, body: &str) {
+        let shop = self.at("shop");
+        fs::write(shop.join(".gitattributes"), "*.md filter=own\n").unwrap();
+        git(&shop, &["add", "-A"]);
+        git(&shop, &["commit", "-qm", "filtered"]);
+        self.write_program("filter.sh", &format!("#!/bin/sh\n{body}\ncat\n"));
+        let program = self.at("filter.sh");
+        git(
+            &shop,
+            &["config", "filter.own.smudge", program.to_str().unwrap()],
+        );
+    }
+
+    fn ask(&self, message: &str) -> Ask {
+        Ask {
+            repository: self.at("shop"),
+            message: message.into(),
+            branch: None,
+            size: SIZE,
+        }
+    }
+
+    fn start(&self, message: &str) -> StartAnswer {
+        self.work.start(&self.ask(message))
+    }
+
+    #[track_caller]
+    fn started(&self, message: &str) -> StartedTask {
+        match self.start(message) {
+            StartAnswer::Started { task } => task,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn start_as(&self, branch: &str) -> StartAnswer {
+        self.work.start(&Ask {
+            branch: Some(branch.into()),
+            ..self.ask("work")
+        })
+    }
+
+    fn row(&self, id: Uuid) -> StartedTask {
+        self.work.row(id).unwrap()
+    }
+
+    fn agent(&self, id: Uuid) -> Option<Agent> {
+        let row = self.row(id);
+        let claude = row.terminals.iter().rev();
+        let mut claude = claude.filter(|one| one.kind == TerminalKind::Claude);
+        claude.next()?.agent
+    }
+
+    #[track_caller]
+    fn wait_for_agent(&self, id: Uuid, agent: Agent) {
+        until(
+            || self.agent(id) == Some(agent),
+            || format!("{agent:?} and not {:?}", self.agent(id)),
+        );
+    }
+
+    /// Enter in the newest terminal of the task, which ends the stand-in.
+    fn press_enter(&self, id: Uuid) {
+        let terminal = self.row(id).terminals.pop().unwrap();
+        self.work.host.write(&terminal.id, "\r").unwrap();
+    }
+
+    fn said(&self, name: &str) -> Option<String> {
+        fs::read_to_string(self.at("home/said").join(name)).ok()
+    }
+
+    #[track_caller]
+    fn wait_for_begin(&self, id: Uuid) {
+        let name = format!("began-{id}");
+        until(|| self.said(&name).is_some(), || name.clone());
+    }
+
+    fn calls(&self) -> Vec<String> {
+        let calls = self.said("calls").unwrap_or_default();
+        calls
+            .lines()
+            .map(|line| line.split(' ').next().unwrap().to_string())
+            .collect()
+    }
+
+    /// All a start may change: the branches, the worktrees and the names beside the project.
+    fn all_there_is(&self) -> (String, String, BTreeSet<String>) {
+        let shop = self.at("shop");
+        let names = fs::read_dir(&self.root).unwrap();
+        (
+            git(&shop, &["for-each-ref"]),
+            git(&shop, &["worktree", "list", "--porcelain"]),
+            names
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect(),
+        )
+    }
+
+    /// The person's own checkout: each file with its text, and what Git says of it.
+    fn own_checkout(&self) -> (String, Vec<(String, String)>) {
+        let shop = self.at("shop");
+        let mut files: Vec<_> = fs::read_dir(&shop)
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .filter(|entry| entry.file_type().unwrap().is_file())
+            .map(|entry| {
+                (
+                    entry.file_name().into_string().unwrap(),
+                    fs::read_to_string(entry.path()).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        (git(&shop, &["status", "--porcelain", "--branch"]), files)
+    }
+}
+
+#[track_caller]
+fn git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .args(["-c", "protocol.file.allow=always"])
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    let text = |bytes| String::from_utf8_lossy(bytes).trim_end().to_string();
+    assert!(
+        output.status.success(),
+        "{args:?}: {}",
+        text(&output.stderr)
+    );
+    text(&output.stdout)
+}
+
+#[track_caller]
+fn until(is_so: impl Fn() -> bool, told: impl Fn() -> String) {
+    let started = Instant::now();
+    while !is_so() {
+        assert!(started.elapsed() < PATIENCE, "never: {}", told());
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    let fetched = git(&shop, &["rev-parse", "HEAD"]);
+    git(&shop, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(&shop, &["config", "remote.origin.url", "nowhere"]);
+    fs::write(shop.join("later.md"), "two\n").unwrap();
+    git(&shop, &["add", "-A"]);
+    git(&shop, &["commit", "-qm", "not fetched"]);
+    fs::write(shop.join("note.md"), "half written\n").unwrap();
+    fs::write(shop.join("new.md"), "new\n").unwrap();
+    let before = desk.own_checkout();
+
+    let message = "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME\n둘째 줄\t끝 ";
+    let task = desk.started(message);
+    assert_eq!(task.branch, "결제-화면-고쳐-줘");
+    assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
+    assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
+    assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
+    assert_eq!(task.commit, fetched);
+
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.said(&format!("message-{}", task.id)).unwrap(), message);
+    assert_eq!(
+        desk.said("folders").unwrap().trim_end(),
+        task.folder.to_str().unwrap()
+    );
+    assert_eq!(git(&task.folder, &["rev-parse", "HEAD"]), fetched);
+    assert_eq!(
+        git(&task.folder, &["branch", "--show-current"]),
+        task.branch
+    );
+    assert_eq!(git(&task.folder, &["status", "--porcelain"]), "");
+    let follows = git(
+        &shop,
+        &["for-each-ref", "--format=%(upstream)", "refs/heads"],
+    );
+    assert_eq!(follows.trim(), "");
+    assert_eq!(desk.own_checkout(), before);
+}
+
+#[test]
+fn any_message_arrives_byte_for_byte_or_nothing_is_made() {
+    let desk = Desk::new();
+    let long = "가".repeat(100_000);
+    let mails = "a b\n".repeat(1_250);
+    for (message, branch) in [
+        ("--help", "help"),
+        ("-p x", "p-x"),
+        ("/clear now", "clear-now"),
+        (long.as_str(), "work-1"),
+        (mails.as_str(), "a-b"),
+        ("nul\0 here", "nul-here"),
+    ] {
+        let task = desk.started(message);
+        assert_eq!(task.branch, branch);
+        desk.wait_for_begin(task.id);
+        let said = desk.said(&format!("message-{}", task.id)).unwrap();
+        assert!(said == message.replace('\0', ""), "{branch}");
+        desk.work.end(task.id).unwrap();
+    }
+    let task = desk.started(" ");
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+
+    let before = desk.all_there_is();
+    let why = Refusal::TooLong {
+        most: 100_000,
+        count: 100_001,
+    };
+    let answer = desk.start(&format!("{long}가"));
+    assert_eq!(answer, StartAnswer::Refused { why });
+    assert_eq!(desk.all_there_is(), before);
+}
+
+#[test]
+fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    git(&shop, &["branch", "Fix-Login"]);
+    git(
+        &shop,
+        &["update-ref", "refs/remotes/origin/on-remote", "HEAD"],
+    );
+    git(&shop, &["branch", "feat/a"]);
+    let apart = confined_files::decomposed_name("검색 창").replace(' ', "-");
+    git(&shop, &["branch", &apart]);
+    fs::create_dir_all(desk.at("shop-worktrees/only-a-folder")).unwrap();
+    let tips = git(&shop, &["for-each-ref"]);
+
+    for (message, branch) in [
+        ("fix login", "fix-login-2"),
+        ("on remote", "on-remote-2"),
+        ("feat", "feat-2"),
+        ("검색 창", "검색-창-2"),
+        ("only a folder", "only-a-folder-2"),
+        ("fix login", "fix-login-3"),
+    ] {
+        assert_eq!(desk.started(message).branch, branch);
+    }
+    for (typed, free) in [
+        ("FIX-LOGIN", "FIX-LOGIN-4"),
+        ("검색 창", "검색-창-3"),
+        ("feat/a/b", "feat-a-b"),
+        ("only-a-folder", "only-a-folder-3"),
+    ] {
+        let why = Refusal::NameTaken { free: free.into() };
+        assert_eq!(desk.start_as(typed), StartAnswer::Refused { why });
+    }
+    let why = Refusal::NameInvalid;
+    assert_eq!(desk.start_as("a..b"), StartAnswer::Refused { why });
+
+    let StartAnswer::Started { task } = desk.start_as("feat/own name") else {
+        panic!("the person's own name is made")
+    };
+    assert_eq!(task.branch, "feat/own-name");
+    assert_eq!(task.folder, desk.at("shop-worktrees/feat-own-name"));
+    let now = git(&shop, &["for-each-ref"]);
+    for tip in tips.lines() {
+        assert!(now.lines().any(|line| line == tip), "{tip} moved");
+    }
+}
+
+#[test]
+fn hangul_stays_one_composed_name_in_git_and_on_the_disk() {
+    let desk = Desk::new();
+    let task = desk.started(&confined_files::decomposed_name("검색 창"));
+    assert_eq!(task.branch, "검색-창");
+    let branches = git(
+        &desk.at("shop"),
+        &[
+            "-c",
+            "core.quotePath=false",
+            "branch",
+            "--format=%(refname:short)",
+        ],
+    );
+    assert!(branches.lines().any(|branch| branch == "검색-창"));
+    let names = fs::read_dir(desk.at("shop-worktrees")).unwrap();
+    let names: Vec<_> = names.map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(names, ["검색-창"]);
+    assert!(is_same_folder(
+        &desk
+            .at("shop-worktrees")
+            .join(confined_files::decomposed_name("검색-창").as_ref()),
+        &task.folder
+    ));
+}
+
+#[test]
+fn a_parent_nobody_may_write_in_leaves_branches_and_disk_as_they_were() {
+    let desk = Desk::new();
+    let before = desk.all_there_is();
+    let allow = |mode| fs::set_permissions(&desk.root, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o555);
+    let answer = desk.start("결제 고쳐");
+    allow(0o755);
+    let StartAnswer::Failed {
+        said,
+        timed_out,
+        left,
+    } = answer
+    else {
+        panic!("{answer:?}")
+    };
+    assert!(
+        said.iter().any(|line| line.contains("Permission denied")),
+        "{said:?}"
+    );
+    assert!(!timed_out && left.is_nothing());
+    assert_eq!(desk.all_there_is(), before);
+    assert_eq!(desk.work.list().unwrap(), []);
+    assert_eq!(desk.started("결제 고쳐").branch, "결제-고쳐");
+}
+
+/// The repository's own filter takes away the right to clear, once Git has begun.
+#[test]
+fn what_cannot_be_cleared_is_named_and_nothing_is_forced() {
+    let desk = Desk::new();
+    let beside = desk.at("shop-worktrees");
+    let heads = desk.at("shop/.git/refs/heads");
+    desk.filter(&format!(
+        "chmod 555 '{}' '{}'; echo broken >&2; exit 1",
+        beside.display(),
+        heads.display()
+    ));
+    git(&desk.at("shop"), &["config", "filter.own.required", "true"]);
+    let answer = desk.start("clear me");
+    for folder in [&beside, &heads] {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let StartAnswer::Failed { said, left, .. } = answer else {
+        panic!("{answer:?}")
+    };
+    assert!(said.iter().any(|line| line == "broken"), "{said:?}");
+    assert_eq!(left.folder, Some(beside.join("clear-me")));
+    assert_eq!(left.branch.as_deref(), Some("clear-me"));
+    let rows = desk.work.list().unwrap();
+    assert_eq!(rows[0].phase, Phase::Failed { left });
+    assert!(!rows[0].can_continue && !rows[0].holds_message);
+    desk.work.take_off(rows[0].id).unwrap();
+    assert_eq!(desk.work.list().unwrap(), []);
+    assert!(
+        beside.join("clear-me").is_dir(),
+        "Atlas removes it on no press"
+    );
+}
+
+#[test]
+fn a_set_up_that_fails_floods_or_hangs_leaves_a_folder_the_agent_starts_in() {
+    let mut desk = Desk::new();
+    desk.hook("printf '\\033[31mno package\\033[0m\\n' >&2; exit 3");
+    let task = desk.started("it fails");
+    let set_up = task.set_up.unwrap();
+    assert_eq!(
+        (set_up.ended, set_up.said),
+        (SetUpEnd::Failed, vec!["no package".into()])
+    );
+    desk.wait_for_begin(task.id);
+
+    desk.hook("yes 0123456789 2>/dev/null | head -c 20000000; echo; echo last; exit 1");
+    let said = desk.started("it floods").set_up.unwrap().said;
+    assert_eq!((said.len(), said.last().unwrap().as_str()), (20, "last"));
+
+    desk.hook("echo waiting; sleep 600");
+    desk.work = desk.work.clone().with_most_time(Duration::from_secs(5));
+    let task = desk.started("it hangs");
+    let set_up = task.set_up.unwrap();
+    assert_eq!(
+        (set_up.ended, set_up.said),
+        (SetUpEnd::TimedOut, vec!["waiting".into()])
+    );
+    desk.wait_for_begin(task.id);
+}
+
+#[test]
+fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    let commit = git(&shop, &["rev-parse", "HEAD"]);
+    let start_in = |repository: &Path, message: &str| {
+        let ask = Ask {
+            repository: repository.into(),
+            ..desk.ask(message)
+        };
+        match desk.work.start(&ask) {
+            StartAnswer::Started { task } => task,
+            other => panic!("{other:?}"),
+        }
+    };
+
+    git(
+        &shop,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "elsewhere",
+            desk.at("linked").to_str().unwrap(),
+        ],
+    );
+    let task = start_in(&desk.at("linked"), "from a worktree");
+    assert_eq!(task.folder, desk.at("shop-worktrees/from-a-worktree"));
+    desk.work.end(task.id).unwrap();
+
+    fs::create_dir(shop.join("below")).unwrap();
+    let task = start_in(&shop.join("below"), "from below");
+    assert_eq!(
+        (task.folder, task.repository),
+        (desk.at("shop-worktrees/from-below"), shop.clone())
+    );
+    desk.work.end(task.id).unwrap();
+
+    desk.repository("part");
+    git(
+        &shop,
+        &[
+            "submodule",
+            "add",
+            "-q",
+            desk.at("part").to_str().unwrap(),
+            "part",
+        ],
+    );
+    let part = shop.join("part");
+    let task = start_in(&part, "in a submodule");
+    assert_eq!(task.folder, shop.join("part-worktrees/in-a-submodule"));
+    desk.work.end(task.id).unwrap();
+    git(
+        &part,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "other",
+            desk.at("part-linked").to_str().unwrap(),
+        ],
+    );
+    let task = start_in(&desk.at("part-linked"), "beside the submodule");
+    assert!(
+        !task.folder.starts_with(shop.join(".git")),
+        "{:?}",
+        task.folder
+    );
+    desk.work.end(task.id).unwrap();
+
+    git(&desk.root, &["clone", "-q", "--bare", "shop", "bare.git"]);
+    git(
+        &desk.at("bare.git"),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            desk.at("of-bare").to_str().unwrap(),
+            "main",
+        ],
+    );
+    let task = start_in(&desk.at("of-bare"), "of a bare one");
+    assert_eq!(task.folder, desk.at("of-bare-worktrees/of-a-bare-one"));
+    desk.work.end(task.id).unwrap();
+
+    git(&shop, &["checkout", "-q", "--detach"]);
+    git(&shop, &["branch", "-D", "main"]);
+    let Preview::Would { from, .. } = desk.work.preview(&shop, "x", None) else {
+        panic!("a detached HEAD is a place to begin")
+    };
+    assert!(
+        commit.starts_with(&from.name) && !from.is_remote,
+        "{from:?}"
+    );
+    assert_eq!(start_in(&shop, "detached").commit, commit);
+}
+
+#[test]
+fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
+    let desk = Desk::new();
+    test_git_settings::repository(&desk.at("empty"), &[]);
+    fs::create_dir(desk.at("plain")).unwrap();
+    let asked = |name: &str| {
+        let ask = Ask {
+            repository: desk.at(name),
+            ..desk.ask("work")
+        };
+        let StartAnswer::Refused { why } = desk.work.start(&ask) else {
+            panic!("{name}")
+        };
+        let preview = desk.work.preview(&desk.at(name), "work", None);
+        assert_eq!(preview, Preview::Refused { why: why.clone() });
+        why
+    };
+    assert_eq!(asked("empty"), Refusal::NoCommit);
+    assert_eq!(asked("plain"), Refusal::NoRepository);
+    assert_eq!(asked("nowhere"), Refusal::NoRepository);
+    assert!(!desk.at("empty-worktrees").exists());
+
+    let settings = Settings {
+        is_granted: |folder| !folder.ends_with("shop"),
+        ..SETTINGS
+    };
+    let work = StartedWork::new(settings, desk.work.host.clone());
+    fs::create_dir(desk.at("shop/below")).unwrap();
+    for folder in ["shop", "shop/below"] {
+        let ask = Ask {
+            repository: desk.at(folder),
+            ..desk.ask("work")
+        };
+        let why = Refusal::NotGranted;
+        assert_eq!(work.start(&ask), StartAnswer::Refused { why }, "{folder}");
+    }
+}
+
+#[test]
+fn a_missing_claude_code_leaves_the_folder_and_continue_starts_it_later() {
+    let desk = Desk::new();
+    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    let task = desk.started("no agent here");
+    desk.wait_for_agent(task.id, Agent::NotFound);
+    assert!(task.folder.join("note.md").is_file());
+    let row = desk.row(task.id);
+    assert!(row.can_continue && row.holds_message);
+
+    desk.write_program("home/bin/claude", STAND_IN);
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_begin(task.id);
+    assert_eq!(
+        desk.said(&format!("message-{}", task.id)).unwrap(),
+        "no agent here"
+    );
+}
+
+#[test]
+fn continue_sends_a_message_nobody_answered_once_and_starts_no_second_agent() {
+    let mut desk = Desk::new();
+    fs::write(desk.at("home/said/refuse"), "").unwrap();
+    let task = desk.started("the message");
+    desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+
+    fs::remove_file(desk.at("home/said/refuse")).unwrap();
+    let go_on = |desk: &Desk| desk.work.continue_task(task.id, SIZE);
+    go_on(&desk).unwrap();
+    assert_eq!(go_on(&desk), Err(Refusal::AgentRuns));
+    desk.wait_for_begin(task.id);
+    assert_eq!(
+        desk.said(&format!("message-{}", task.id)).unwrap(),
+        "the message"
+    );
+    assert!(!desk.row(task.id).can_continue);
+
+    desk.press_enter(task.id);
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    assert!(desk.work.list().unwrap()[0].holds_message);
+    // Known to have begun: even a Claude Code that forgot the session is told nothing any more.
+    desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    for file in ["message", "began"] {
+        fs::remove_file(desk.at(&format!("home/said/{file}-{}", task.id))).unwrap();
+    }
+    go_on(&desk).unwrap();
+    assert!(!desk.row(task.id).holds_message);
+    until(|| desk.calls().len() == 5, || format!("{:?}", desk.calls()));
+    assert_eq!(
+        desk.calls(),
+        ["begin", "resume", "begin", "resume", "begin"]
+    );
+    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+}
+
+#[test]
+fn a_second_press_makes_nothing_and_another_sentence_gets_a_name_of_its_own() {
+    let desk = Desk::new();
+    desk.hook(&format!(
+        "touch '{0}'; while [ ! -e '{1}' ]; do sleep 0.05; done",
+        desk.at("began").display(),
+        desk.at("go").display()
+    ));
+    let start = |message: &'static str| {
+        let (work, ask) = (desk.work.clone(), desk.ask(message));
+        thread::spawn(move || work.start(&ask))
+    };
+    let first = start("fix login");
+    until(|| desk.at("began").exists(), || "the hook".into());
+    let rows = desk.work.list().unwrap();
+    assert_eq!((rows.len(), &rows[0].phase), (1, &Phase::Making));
+    assert!(!rows[0].can_continue);
+    let id = rows[0].id;
+    assert_eq!(desk.work.take_off(id), Err(Refusal::Busy));
+    let busy = Err(Refusal::Busy);
+    assert_eq!(desk.work.open_terminal(id, SIZE), busy);
+
+    let why = Refusal::AlreadyStarting;
+    assert_eq!(desk.start("fix login"), StartAnswer::Refused { why });
+    let other = start("fix login!");
+    until(
+        || desk.work.list().unwrap().len() == 2,
+        || "the second row".into(),
+    );
+    let Preview::Would { branch, .. } = desk.work.preview(&desk.at("shop"), "fix login", None)
+    else {
+        panic!("it would")
+    };
+    assert_eq!(branch, "fix-login-3");
+    fs::write(desk.at("go"), "").unwrap();
+    for (start, name) in [(first, "fix-login"), (other, "fix-login-2")] {
+        let StartAnswer::Started { task } = start.join().unwrap() else {
+            panic!("{name}")
+        };
+        assert_eq!(task.branch, name);
+    }
+}
+
+#[test]
+fn an_end_of_atlas_in_the_middle_leaves_nothing_half_made() {
+    let desk = Desk::new();
+    desk.filter(&format!(
+        "touch '{}'; sleep 600",
+        desk.at("began").display()
+    ));
+    let before = desk.all_there_is();
+    let (work, ask) = (desk.work.clone(), desk.ask("cut short"));
+    let start = thread::spawn(move || work.start(&ask));
+    until(|| desk.at("began").exists(), || "the filter".into());
+    desk.work.stop();
+    let StartAnswer::Failed {
+        left, timed_out, ..
+    } = start.join().unwrap()
+    else {
+        panic!("it was stopped")
+    };
+    assert!(left.is_nothing() && !timed_out);
+    fs::remove_file(desk.at("began")).unwrap();
+    assert_eq!(desk.all_there_is(), before);
+    let why = Refusal::Quitting;
+    assert_eq!(desk.start("one more"), StartAnswer::Refused { why });
+}
+
+#[test]
+fn an_end_of_atlas_while_the_set_up_runs_leaves_a_folder_git_lists() {
+    let desk = Desk::new();
+    desk.hook(&format!(
+        "touch '{}'; sleep 600",
+        desk.at("began").display()
+    ));
+    let (work, ask) = (desk.work.clone(), desk.ask("cut short"));
+    let start = thread::spawn(move || work.start(&ask));
+    until(|| desk.at("began").exists(), || "the hook".into());
+    desk.work.stop();
+    let why = Refusal::Quitting;
+    assert_eq!(start.join().unwrap(), StartAnswer::Refused { why });
+    let folder = desk.at("shop-worktrees/cut-short");
+    assert_eq!(
+        git(&folder, &["status", "--porcelain", "--branch"]),
+        "## cut-short"
+    );
+    assert_eq!(desk.calls(), Vec::<String>::new());
+}
+
+#[test]
+fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
+    let desk = Desk::new();
+    let task = desk.started("two terminals");
+    desk.wait_for_begin(task.id);
+    let Ok(terminal) = desk.work.open_terminal(task.id, SIZE) else {
+        panic!("a shell opens")
+    };
+    desk.work
+        .host
+        .write(&terminal, "pwd > \"$HOME/said/pwd\"\r")
+        .unwrap();
+    until(
+        || desk.said("pwd").is_some_and(|pwd| !pwd.is_empty()),
+        || "the shell's folder".into(),
+    );
+    assert_eq!(
+        desk.said("pwd").unwrap().trim_end(),
+        task.folder.to_str().unwrap()
+    );
+    let kinds: Vec<_> = desk
+        .row(task.id)
+        .terminals
+        .iter()
+        .map(|one| one.kind)
+        .collect();
+    assert_eq!(kinds, [TerminalKind::Claude, TerminalKind::Shell]);
+    assert_eq!(desk.work.take_off(task.id), Err(Refusal::TerminalsRun));
+
+    assert_eq!(desk.work.end(task.id), Ok(Some(0)));
+    let row = desk.row(task.id);
+    let left: Vec<_> = row
+        .terminals
+        .iter()
+        .map(|one| (one.kind, one.is_running))
+        .collect();
+    assert_eq!(left, [(TerminalKind::Claude, false)]);
+    assert!(row.can_continue && row.holds_message && task.folder.is_dir());
+
+    git(
+        &desk.at("shop"),
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            task.folder.to_str().unwrap(),
+        ],
+    );
+    let gone = Err(Refusal::FolderGone);
+    assert_eq!(desk.work.continue_task(task.id, SIZE), gone);
+    assert_eq!(desk.work.open_terminal(task.id, SIZE), gone);
+    desk.work.take_off(task.id).unwrap();
+    assert_eq!(desk.work.end(task.id), Err(Refusal::Unknown));
+}
+
+#[test]
+fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() {
+    let desk = Desk::new();
+    desk.hook(&format!(
+        "touch '{0}'; while [ ! -e '{1}' ]; do sleep 0.05; done",
+        desk.at("began").display(),
+        desk.at("go").display()
+    ));
+    let (work, ask) = (desk.work.clone(), desk.ask("late"));
+    let start = thread::spawn(move || work.start(&ask));
+    until(|| desk.at("began").exists(), || "the hook".into());
+    let most = terminal_host::MOST_TERMINALS;
+    let others: Vec<String> = (0..most)
+        .map(|_| terminals::open_shell(&desk.work.host, &desk.root, SIZE).unwrap())
+        .collect();
+    let before = desk.all_there_is();
+    let why = Refusal::TooManyTerminals { most };
+    assert_eq!(desk.start("one more"), StartAnswer::Refused { why });
+    fs::write(desk.at("go"), "").unwrap();
+    let StartAnswer::WithoutAgent { task, why } = start.join().unwrap() else {
+        panic!("there is no room for its agent")
+    };
+    assert_eq!(why, UnopenedAgent::TooManyTerminals { most });
+    assert!(task.can_continue && task.holds_message);
+    assert_eq!(git(&desk.at("shop"), &["for-each-ref"]), before.0);
+
+    desk.work.host.end(&others[0]).unwrap();
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.said(&format!("message-{}", task.id)).unwrap(), "late");
+}
+
+#[test]
+fn a_preview_says_what_start_does_and_writes_nothing() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    git(
+        &shop,
+        &[
+            "clone",
+            "-q",
+            "--bare",
+            ".",
+            desk.at("remote.git").to_str().unwrap(),
+        ],
+    );
+    git(
+        &shop,
+        &[
+            "remote",
+            "add",
+            "origin",
+            desk.at("remote.git").to_str().unwrap(),
+        ],
+    );
+    let before = desk.all_there_is();
+    let preview = |work: &StartedWork, message: &str, branch: Option<&str>| match work
+        .preview(&shop, message, branch)
+    {
+        Preview::Would {
+            branch,
+            folder,
+            from,
+            left_out,
+            problem,
+        } => (branch, folder, from, left_out, problem),
+        Preview::Refused { why } => panic!("{why:?}"),
+    };
+    let (branch, folder, from, left_out, problem) = preview(&desk.work, "fix login", None);
+    assert_eq!((branch.as_str(), problem), ("fix-login", None));
+    assert_eq!(folder, desk.at("shop-worktrees/fix-login"));
+    assert_eq!(left_out, LeftOut::Nothing);
+    let commit = git(&shop, &["rev-parse", "HEAD"]);
+    let committed_at = git(&shop, &["log", "-1", "--format=%ct"])
+        .parse::<i64>()
+        .unwrap()
+        * 1_000;
+    let local = StartingPoint {
+        name: "main".into(),
+        is_remote: false,
+        commit,
+        committed_at,
+        fetched_at: None,
+    };
+    assert_eq!(from, local);
+    let free = "main-2".to_string();
+    let (branch, .., problem) = preview(&desk.work, "fix login", Some("Main"));
+    assert_eq!(branch, "Main");
+    assert_eq!(
+        problem,
+        Some(Refusal::NameTaken {
+            free: free.replace('m', "M")
+        })
+    );
+    let (.., problem) = preview(&desk.work, "fix login", Some("a b?"));
+    assert_eq!(problem, Some(Refusal::NameInvalid));
+    assert_eq!(desk.all_there_is(), before);
+
+    git(
+        &shop,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            desk.at("linked").to_str().unwrap(),
+            "-b",
+            "linked",
+        ],
+    );
+    git(&desk.at("linked"), &["fetch", "-q", "origin"]);
+    fs::write(shop.join(".git/info/exclude"), ".env\n").unwrap();
+    fs::write(shop.join(".env"), "x").unwrap();
+    let fetched = fs::metadata(shop.join(".git/worktrees/linked/FETCH_HEAD")).unwrap();
+    let now = StartedWork::new(SETTINGS, desk.work.host.clone());
+    let (_, _, from, left_out, _) = preview(&now, "fix login", None);
+    assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
+    assert_eq!(
+        from.fetched_at,
+        Some(epoch_milliseconds(fetched.modified().unwrap()))
+    );
+    assert_eq!(left_out, LeftOut::IgnoredFiles);
+}
