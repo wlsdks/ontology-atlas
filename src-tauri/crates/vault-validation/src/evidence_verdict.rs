@@ -13,6 +13,16 @@ pub struct PathChange {
     pub is_dir: bool,
     pub last_changed_at: Option<String>,
     pub last_commit: Option<String>,
+    /// The names commits gave the file after this path, the last one its name now; the other facts
+    /// are then the ones of the file there. Empty for a file no commit moved.
+    pub later_names: Vec<String>,
+}
+
+impl PathChange {
+    /// Where the file stands now, when commits moved it.
+    pub fn moved_to(&self) -> Option<&str> {
+        self.later_names.last().map(String::as_str)
+    }
 }
 
 /// A cited path and what is known of it; `None` when the walk was not asked about it.
@@ -158,6 +168,7 @@ mod tests {
             is_dir,
             last_changed_at: at.map(ToString::to_string),
             last_commit: None,
+            later_names: Vec::new(),
         }
     }
 

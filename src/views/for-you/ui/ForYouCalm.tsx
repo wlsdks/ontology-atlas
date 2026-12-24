@@ -3,8 +3,11 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type { HarnessImproveKind, HarnessImproveVerdict } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { buttonVariants } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { StateDot } from '@/shared/ui/measure';
+import { Link } from '@/shared/ui/routing/link';
 
 import type { ForYouLedger } from '../model/use-for-you-sources';
 import { changeLineOf, kindTitle, WATCH_SESSIONS } from './harness-text';
@@ -26,6 +29,8 @@ export interface CalmProps {
   /** The folder's concept count when the documents were read; `null` otherwise. */
   documents: number | null;
   ledger: ForYouLedger | null;
+  /** What Review lists; with any, the page points there instead of saying nothing is left. */
+  toReview: number;
   /** The lines naming sources that could not be read, drawn instead of the calm sentence. */
   notRead: ReactNode;
 }
@@ -36,7 +41,7 @@ type LedgerEntry =
   | { kind: 'never'; key: string; atMs: number; proposal: HarnessImproveKind };
 
 /** Nothing waits: what is still running, what was read, and what was decided before, each in a sentence. */
-export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmProps) {
+export function ForYouCalm({ nowMs, working, documents, ledger, toReview, notRead }: CalmProps) {
   const t = useTranslations('forYou');
   const format = useFormatter();
   const checked = ledger?.checkedAtMs ?? null;
@@ -74,9 +79,14 @@ export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmP
             {notRead ?? (
               <>
                 <h2 data-testid="for-you-calm" className={cn('break-keep text-hero leading-hero-lg font-[var(--font-weight-signature)]', PRIMARY)}>
-                  {t('calm')}
+                  {toReview > 0 ? t('toReview.title', { count: toReview }) : t('calm')}
                 </h2>
-                <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t('calmBody')}</p>
+                <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t(toReview > 0 ? 'toReview.body' : 'calmBody')}</p>
+                {toReview > 0 ? (
+                  <Link {...DESTINATION_ADDRESS.changes} data-testid="for-you-to-review" className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-5')}>
+                    {t('toReview.open')}
+                  </Link>
+                ) : null}
               </>
             )}
             {facts.length || entries.length ? (

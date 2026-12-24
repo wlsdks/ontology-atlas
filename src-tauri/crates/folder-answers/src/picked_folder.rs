@@ -203,9 +203,12 @@ fn is_map_place_of_another(path: &str) -> bool {
 }
 
 fn holds_build_file(names: &[ListedName]) -> bool {
-    names.iter().any(|entry| {
-        BUILD_FILES.contains(&entry.name.as_str()) || has_extension(&entry.name, &BUILD_EXTENSIONS)
-    })
+    names.iter().any(|entry| is_a_build_file(&entry.name))
+}
+
+/// Whether a file of this name says its folder is built as a program.
+pub fn is_a_build_file(name: &str) -> bool {
+    BUILD_FILES.contains(&name) || has_extension(name, &BUILD_EXTENSIONS)
 }
 
 /// A concept, the map's own README, or an organization document: what the note's own frontmatter says.

@@ -793,9 +793,11 @@ export function GlobalSearch({
             value={query}
             onValueChange={changeQuery}
             placeholder={
-              projects && projects.length > 0
-                ? t('placeholderWithProjects')
-                : t('placeholderOntologyOnly')
+              hasFilter
+                ? t('placeholderFiltered')
+                : projects && projects.length > 0
+                  ? t('placeholderWithProjects')
+                  : t('placeholderOntologyOnly')
             }
             className="flex-1 bg-transparent text-body-lg text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus:outline-hidden"
           />

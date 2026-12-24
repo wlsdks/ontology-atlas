@@ -232,6 +232,14 @@ describe('Recheck', () => {
     expect(lede()).toHaveTextContent('Their code changed after their documents were written.');
   });
 
+  it('says beside a moved file the name the document still has', () => {
+    const stale = { path: 'lib/refund.ts', citedAs: 'src/refund.ts', gone: false };
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', stale]]) });
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }));
+    expect(screen.getByTestId('recheck-pane-path')).toHaveTextContent('lib/refund.ts');
+    expect(screen.getByTestId('recheck-pane-cited-as')).toHaveTextContent('The file moved. The document still says src/refund.ts.');
+  });
+
   it('takes a check from the card, then says why the row stays and is still left, and offers Undo', () => {
     const recheck = goneList();
     const board = boardFor(recheck);

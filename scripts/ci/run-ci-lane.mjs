@@ -4,15 +4,15 @@ import { spawn as spawnAsync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decodePlan, FULL_LANE_COMMANDS, gatesLaneCommands, isRelatedSweep, PROGRAM_SIZE_COMMAND, programSizePlanned } from './classify-change.mjs';
+import { decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, lanesOn } from './classify-change.mjs';
 import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
 
 /*
  * Measurement files never ride a shard: a ratio's result depends on which files land beside it.
- * The sweeps name every other Vitest project here and the `perf` job (`checks.yml`) runs that one
- * alone. A project left out of this list runs in no sweep at all, so
+ * The sweeps name every other Vitest project here and the `perf` lane runs that one alone, after
+ * the machine's other lanes. A project left out of this list runs in no sweep at all, so
  * `vitest-shared-context.contract.test.ts` holds it to `vitest.config.ts`.
  */
 export const SWEPT_VITEST_PROJECTS = Object.freeze(['contract-node', 'contract-node-isolated', 'unit-node', 'unit-node-isolated', 'jsdom', 'jsdom-forks']);
@@ -99,25 +99,25 @@ export function commandsForLane({
   lane,
   plan,
   base,
-  shard = '1/3',
+  shard = '1/1',
   eventName = 'pull_request',
   platform = process.platform,
   prebuilt = false,
   quarantinedVitest = [],
 }) {
-  if (!plan?.lanes?.[lane] && !['static', 'web', 'e2e', 'program-size'].includes(lane)) {
+  // Every lane of one machine (`lanesOn`), which `runCiLane` runs side by side.
+  if (lane === 'change') {
+    return lanesOn(...shardParts(shard)).flatMap((each) =>
+      commandsForLane({ lane: each, plan, base, shard, eventName, platform, quarantinedVitest: QUARANTINE_LANES.includes(each) ? quarantinedVitest : [] }));
+  }
+  if (!plan?.lanes?.[lane] && !['static', 'web', 'e2e'].includes(lane)) {
     throw new Error(`unknown CI lane: ${lane}`);
   }
   // A push that reuses its tree's passing run verifies nothing again.
   if (plan.reusedFrom) return [];
 
-  // The size check the gates lane plans runs in its own job, whose fat-LTO build would hold up the lane.
-  if (lane === 'program-size') return programSizePlanned(plan) ? [PROGRAM_SIZE_COMMAND] : [];
-
   if (lane === 'gates') {
-    const commands = gatesLaneCommands(plan.full
-      ? [...FULL_LANE_COMMANDS.gates]
-      : [...plan.lanes.gates.commands]);
+    const commands = [...plan.lanes.gates.commands];
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
     }
@@ -154,12 +154,9 @@ export function commandsForLane({
     if (unit.affected) {
       if (!base) throw new Error('affected Vitest lane requires a comparison base');
       const sources = unique(joined.flatMap(relatedSources));
-      commands.push(
-        sharded(sources.length > 0
-          ? `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)} -- --passWithNoTests --exclude='tests/contract/**' ${sources.join(' ')} ${MEASURED_LANES_EXCLUDED}`
-          : `pnpm exec vitest run --changed=${shellArgument(base)} --exclude='tests/contract/**' ${MEASURED_LANES_EXCLUDED} --passWithNoTests`,
-        ),
-      );
+      commands.push(sharded(
+        `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)} -- --passWithNoTests --exclude='tests/contract/**' ${[...sources, MEASURED_LANES_EXCLUDED].join(' ')}`,
+      ));
     }
     if (unit.mode !== 'skip') commands.push(sharded(`pnpm exec vitest run tests/contract ${MEASURED_LANES_EXCLUDED}`));
     for (const command of unit.extraCommands.filter((entry) => !joined.includes(entry))) {
@@ -171,7 +168,7 @@ export function commandsForLane({
   }
 
   /*
-   * The measurement files the unit sweeps skip, alone on their own runner. `affected` lets
+   * The measurement files the unit sweeps skip. `affected` lets
    * Vitest's import graph choose which of them reach the change; `full` runs them all.
    */
   if (lane === 'perf') {
@@ -269,6 +266,42 @@ export function appendLaneReport({ env = process.env, record, appendFile = appen
   }
 }
 
+/**
+ * Commands that rewrite files other checks read (the bundled vault, the built folders). They run
+ * before anything else of their machine starts.
+ */
+const WRITES_TREE = /^pnpm (?:docs-vault:build|build:unless-built)$/;
+
+/**
+ * One machine's lanes. What rewrites the tree goes first and alone; then the gates and the MCP checks
+ * run beside the tests, each lane in its own order; the measurements go last and alone, because a
+ * ratio measured beside other work pays unevenly. The tests print as they run and the others when a
+ * command ends, so two never share a line. A red lane stops no other.
+ */
+export async function runMachine({ lanes, env = process.env, shard = '', stdout = process.stdout, stderr = process.stderr, run = runCommands, startBeside = startConcurrent }) {
+  const held = async (command, options) => {
+    const { status, output } = await startBeside(command, options);
+    stdout.write(output);
+    return { status };
+  };
+  const { gates = [], mcp = [], unit = [], perf = [] } = lanes;
+  const written = gates.filter((command) => WRITES_TREE.test(command));
+  const checked = gates.filter((command) => !WRITES_TREE.test(command));
+  // Lanes beside each other share the cores, and a test's hang limit (`vitest.config.ts`) has to know it.
+  const atOnce = [checked, mcp, unit].filter((commands) => commands.length > 0).length;
+  const start = (lane, commands, { spawn, runs = 1 } = {}) => (commands.length === 0 ? 0 : run({
+    commands, env: { ...env, ATLAS_RUNS_AT_ONCE: String(runs) }, lane, shard, stdout, stderr, ...(spawn ? { spawn } : {}),
+  }));
+  const codes = [await start('gates', written)];
+  codes.push(...await Promise.all([
+    start('gates', checked, { spawn: held, runs: atOnce }),
+    start('mcp', mcp, { spawn: held, runs: atOnce }),
+    start('unit', unit, { runs: atOnce }),
+  ]));
+  codes.push(await start('perf', perf));
+  return codes.some((code) => code !== 0) ? 1 : 0;
+}
+
 function runForeground(command, options) {
   return new Promise((resolve) => {
     const child = spawnAsync(command, options);
@@ -338,43 +371,37 @@ export async function runCommands({
 export async function runCiLane({ argv = process.argv.slice(2), env = process.env } = {}) {
   const lane = argv.find((arg) => arg.startsWith('--lane='))?.slice('--lane='.length);
   const base = argv.find((arg) => arg.startsWith('--base='))?.slice('--base='.length) || '';
-  const shard = argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length) || '1/3';
+  const shard = argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length) || '1/1';
   if (!lane) {
     process.stderr.write('[ci-lane] --lane is required\n');
     return 2;
   }
   try {
     const plan = planFromEnvironment(env);
-    const commands = commandsForLane({
-      lane,
+    const planned = (each, platform = process.platform) => commandsForLane({
+      lane: each,
       plan,
       base,
       shard,
       eventName: env.GITHUB_EVENT_NAME || 'pull_request',
+      platform,
       prebuilt: env.PLAYWRIGHT_PREBUILT === '1',
-      quarantinedVitest: QUARANTINE_LANES.includes(lane) ? quarantinedVitestFiles(readQuarantine()) : [],
+      quarantinedVitest: QUARANTINE_LANES.includes(each) ? quarantinedVitestFiles(readQuarantine()) : [],
     });
-    if (lane === 'gates' && process.platform !== 'darwin') {
-      const planned = commandsForLane({
-        lane,
-        plan,
-        base,
-        shard,
-        eventName: env.GITHUB_EVENT_NAME || 'pull_request',
-      prebuilt: env.PLAYWRIGHT_PREBUILT === '1',
-        platform: 'darwin',
-      });
-      for (const command of planned.filter((entry) => !commands.includes(entry))) {
-        appendLaneReport({ env, record: { lane, shard, command, status: 'skip', ms: 0 } });
-        process.stdout.write(
-          `[ci-lane] ${lane}: ${command} needs a Tauri toolchain and runs on the Windows beta job and the macOS release rehearsal instead of this ${process.platform} runner\n`,
-        );
-      }
+    const each = lane === 'change' ? lanesOn(...shardParts(shard)) : [lane];
+    const lanes = Object.fromEntries(each.map((name) => [name, planned(name)]));
+    for (const command of lanes.gates ? planned('gates', 'darwin').filter((entry) => !lanes.gates.includes(entry)) : []) {
+      appendLaneReport({ env, record: { lane: 'gates', shard, command, status: 'skip', ms: 0 } });
+      process.stdout.write(
+        `[ci-lane] gates: ${command} needs a Tauri toolchain and runs on the Windows beta job and the macOS release rehearsal instead of this ${process.platform} runner\n`,
+      );
     }
-    if (commands.length === 0) {
+    if (Object.values(lanes).every((commands) => commands.length === 0)) {
       process.stdout.write(`[ci-lane] ${lane}: no affected command\n`);
       return 0;
     }
+    if (lane === 'change') return runMachine({ lanes, env, shard });
+    const commands = lanes[lane];
     return runCommands({ commands, env, lane, shard });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

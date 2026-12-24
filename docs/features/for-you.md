@@ -27,6 +27,8 @@ Needs input), and the waiting count stays on its tile.
 - Nothing needs you now is said only after the documents, the Claude Code sessions and Harness have all
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
   could not be read, a line names it and links to the screen that shows why.
+- While Review holds something, the page with nothing waiting says how many instead and opens Review;
+  the rail's count stays what waits here.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
 - Read the queue on the left, from the title bar to the window's foot, in four groups with their

@@ -52,6 +52,7 @@
     "changedBy": "{name} 确认过，之后又有改动",
     "changedPlain": "确认过一次，之后又有改动",
     "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
+    "citedAs": "文件已移动。文档中写的仍是 <code>{path}</code>。",
     "fileGone": "文件不在",
     "namesGoneHeader": "提到了已不存在的文件 · {count}",
     "namesGone": "正文提到 {path}，该文件已于 {date} 删除",

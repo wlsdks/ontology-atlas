@@ -13,6 +13,8 @@ export type MapEvidenceAvailability = 'measured' | 'reading' | 'app-only' | 'unr
 
 export interface StaleEvidencePath {
   path: string;
+  /** The name the document has it by, when a commit moved it since. */
+  citedAs?: string | null;
   gone: boolean;
   changedAt: string | null;
   /** When the concept's own document last changed, the side the code change is measured against. */
@@ -94,6 +96,7 @@ function measured(reply: Measured, nodeAt: (at: number) => { id: string; sourceS
 function sameStalePath(a: StaleEvidencePath, b: StaleEvidencePath): boolean {
   return (
     a.path === b.path &&
+    a.citedAs === b.citedAs &&
     a.gone === b.gone &&
     a.changedAt === b.changedAt &&
     a.documentChangedAt === b.documentChangedAt &&

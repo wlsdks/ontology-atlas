@@ -678,8 +678,9 @@ describe('the tests a head behind main shares with main', () => {
       const lines = [];
       const run = (script) => runSharedTests({ repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'], contractCommands: [['node', ['-e', script]], ['node', ['-e', 'console.log(1)']]], log: (line) => lines.push(line) });
       const flag = JSON.stringify(join(root, 'node_modules/once'));
-      assert.deepEqual([run(`const fs = require('node:fs'); if (!fs.existsSync(${flag})) { fs.writeFileSync(${flag}, ''); process.exit(1); }`)].map(({ state, failsOnMain }) => [state, failsOnMain]), [['passed', []]]);
-      assert.ok(lines.some((line) => /passed the second time, so it is unsteady/.test(line)));
+      assert.deepEqual([run(`const fs = require('node:fs'); if (!fs.existsSync(${flag})) { fs.writeFileSync(${flag}, ''); console.log(' FAIL  src/a.test.ts > waits' + '\\n ✓ fine'); process.exit(1); }`)].map(({ state, failsOnMain }) => [state, failsOnMain]), [['passed', []]]);
+      const unsteady = lines.findIndex((line) => /passed the second time, so it is unsteady/.test(line));
+      assert.deepEqual(lines.slice(unsteady - 1, unsteady), ['   FAIL  src/a.test.ts > waits'], 'the log keeps which test was unsteady, and nothing that passed');
 
       const local = run("console.log('✓ fine ' + Date.now()); console.error(process.cwd() + ' has no fonts (' + process.pid % 9 + 'ms)'); process.exit(1)");
       assert.deepEqual([local.state, local.failsOnMain.length, local.detail], ['passed', 1, 'every other command exited 0']);

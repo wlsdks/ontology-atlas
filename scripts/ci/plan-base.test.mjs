@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { comparableBranch, usablePushBefore } from './plan-base.mjs';
+import { comparableBranch, lastGreenCommit, usablePushBefore } from './plan-base.mjs';
 
 const SHA = 'a'.repeat(40);
 
@@ -13,6 +13,16 @@ test('a push compares with its previous tip only when GitHub gave a real commit 
   assert.equal(usablePushBefore('abc123'), null, 'a short id is not the exact tip');
   assert.equal(usablePushBefore(`${SHA}\n`), null);
   assert.equal(usablePushBefore('A'.repeat(40)), null, 'only lowercase hex is a commit id');
+});
+
+test('a push compares with the newest green commit it contains', () => {
+  const [newest, older, oldest] = ['c', 'b', 'a'].map((letter) => letter.repeat(40));
+  const contains = (...commits) => (commit) => commits.includes(commit);
+  const greens = [newest, older, oldest].join(' ');
+  assert.equal(lastGreenCommit(greens, contains(newest, older, oldest)), newest);
+  assert.equal(lastGreenCommit(greens, contains(older, oldest)), older, 'a run of a later push covers nothing here');
+  assert.equal(lastGreenCommit(greens, contains()), null);
+  for (const unread of [undefined, '', ' ', 'HEAD', '0'.repeat(40), `$(id) ${'z'.repeat(40)}`]) assert.equal(lastGreenCommit(unread, () => true), null, unread);
 });
 
 test('a manual run compares only with a plain branch name', () => {

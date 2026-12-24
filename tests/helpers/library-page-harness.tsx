@@ -6,10 +6,11 @@
  * watcher's does. `leave()` unmounts
  * the page and `visit()` draws it again, which is what a route away and back does.
  */
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor as pollFor, within } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { folderOnDisk, HeldOpen } from '@/entities/vault-session/model/held-folder/held-open';
@@ -38,6 +39,21 @@ for (const name of ['setPointerCapture', 'releasePointerCapture'] as const) {
   Object.defineProperty(Element.prototype, name, { configurable: true, value: () => undefined });
 }
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
+
+/*
+ * What a leaving panel, a swap or a notice holds for a person's eye takes no time here: a case waits for the
+ * state after it, and `LibraryPage.leave-early` stood idle for over half its time, mostly behind those holds. The
+ * order stays, since an end still comes in a later task. Deadlines, polls and rests keep their time.
+ */
+vi.mock('@/shared/lib/scheduling/delays', async (original) => {
+  const delays = await original<typeof import('@/shared/lib/scheduling/delays')>();
+  return { ...delays, holdFor: (onEnd: () => void) => delays.holdFor(onEnd, 0) } satisfies typeof delays;
+});
+/* jsdom runs no transition, so the dock is never told its width has settled and would wait out the stand-in each time. */
+vi.mock('@/widgets/acp-chat-panel/model/dock-settle', async (original) => ({
+  ...(await original<typeof import('@/widgets/acp-chat-panel/model/dock-settle')>()),
+  DOCK_SETTLE_FALLBACK_MS: 0,
+}));
 
 type Runtime = {
   transformCallback: (callback: (payload: unknown) => void) => number;
@@ -198,6 +214,8 @@ export interface LibraryOptions extends LibraryBridgeOptions {
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
 export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, readerWidth = DESKTOP_READER_WIDTH_PX, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
+  // A notice outlives its page for ten seconds, and its Undo would be the first one the next case finds.
+  toast.dismiss();
   setWindowWidth(width);
   readerWidthPx = readerWidth;
   localStorage.clear();
@@ -262,6 +280,12 @@ function Screen({ search }: { search: LibrarySearch }) {
   return <main data-testid="away-screen" />;
 }
 
+/**
+ * `waitFor`, asked every 5 ms and not every 50. What the bridge was sent changes no element, so only the poll
+ * sees it. For a check that is cheap: a query by role over the whole page is not.
+ */
+export const waitFor = <T,>(check: () => T | Promise<T>): Promise<T> => pollFor(check, { interval: 5 });
+
 /** A pointer press as a browser makes it: the pointer goes down, the control takes focus, then the click lands. */
 export function press(element: HTMLElement) {
   fireEvent.pointerDown(element);
@@ -320,7 +344,7 @@ export function pathsUnder(bridge: LibraryBridge, folder: string) {
  * computer, so the usual one second is too short beside a whole run.
  */
 export async function prompted(bridge: LibraryBridge, count = 1) {
-  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count), { timeout: 3000 });
+  await pollFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count), { timeout: 3000, interval: 5 });
   await waitFor(() => expect(bridge.agent.prompting).toBe(true));
 }
 
