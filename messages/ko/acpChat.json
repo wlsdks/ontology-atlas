@@ -62,6 +62,11 @@
     "commandTitle": "명령을 실행하려고 해요",
     "commandBody": "허용하기 전에는 실행되지 않아요. 명령은 이 폴더 밖에도 닿을 수 있으니 아래에서 읽어 보세요.",
     "commandGoesOn": "명령이 아래로 이어져요. 끝까지 내려서 읽어 보세요.",
+    "changeGoesOn": "바뀌는 내용이 아래로 이어져요. 끝까지 내려서 읽어 보세요.",
+    "changeUntold": "파일에서 무엇을 바꾸는지 에이전트가 알려 주지 않았어요.",
+    "changeWholeFile": "파일 전체를 아래 내용으로 써요.",
+    "changeRemovedLine": "지우는 줄:",
+    "changeAddedLine": "더하는 줄:",
     "shown": {
       "blankLines": "[빈 줄 {count}개]",
       "blanks": "[연속된 공백 {count}자]",
@@ -204,6 +209,8 @@
     "statedInsideFolderTitle": "이 폴더의 이 파일들을 바꾸겠다고 해요",
     "insideFolderBody": "경로는 아래에 있어요. 허용하기 전에는 아무 일도 일어나지 않아요.",
     "insideProjectTitle": "내 프로젝트 안의 코드를 보려고 해요",
+    "changeInsideProjectTitle": "내 프로젝트 안의 코드를 바꾸려고 해요",
+    "reachInsideProjectTitle": "내 프로젝트 안에 접근하려고 해요",
     "insideProjectBody": "온톨로지 폴더 밖이지만 고른 프로젝트 안이에요. 허용하기 전에는 아무 일도 일어나지 않아요.",
     "ontologyWriteUnverifiedBody": "이 요청은 한 번 허용한 뒤에만 제안된 온톨로지 파일에 써요. 허용하기 전에 대상을 확인하세요."
   },

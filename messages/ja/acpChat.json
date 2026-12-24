@@ -62,6 +62,11 @@
     "commandTitle": "コマンドを実行しようとしています",
     "commandBody": "許可するまで実行されません。コマンドはこのフォルダの外にも届くことがあるので、下で内容を読んでください。",
     "commandGoesOn": "コマンドは下に続いています。最後までスクロールして読んでください。",
+    "changeGoesOn": "変更内容は下に続きます。最後までスクロールして読んでください。",
+    "changeUntold": "ファイルの何を変えるのか、エージェントは伝えていません。",
+    "changeWholeFile": "ファイル全体を下の内容で書き込みます。",
+    "changeRemovedLine": "削除する行：",
+    "changeAddedLine": "追加する行：",
     "shown": {
       "blankLines": "[空行{count}行]",
       "blanks": "[連続する空白{count}文字]",
@@ -204,6 +209,8 @@
     "statedInsideFolderTitle": "このフォルダ内の次のファイルを変更すると伝えています",
     "insideFolderBody": "パスは下のとおりです。許可するまで何も実行されません。",
     "insideProjectTitle": "プロジェクト内のコードを確認しようとしています",
+    "changeInsideProjectTitle": "プロジェクト内のコードを変更しようとしています",
+    "reachInsideProjectTitle": "プロジェクト内にアクセスしようとしています",
     "insideProjectBody": "オントロジーフォルダの外ですが、選択したプロジェクトの内側です。許可するまで何も実行されません。",
     "ontologyWriteUnverifiedBody": "この依頼は「今回のみ許可」を押した場合にのみ、提案されたオントロジーのファイルを書き込みます。許可する前に対象を確認してください。"
   },

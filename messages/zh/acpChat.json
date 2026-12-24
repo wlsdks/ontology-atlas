@@ -62,6 +62,11 @@
     "commandTitle": "它想运行一条命令",
     "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
     "commandGoesOn": "命令在下方还有内容。请滚动到底，读完全部内容。",
+    "changeGoesOn": "修改内容在下方继续。请滚动到底部读完。",
+    "changeUntold": "智能体没有说明要修改文件中的什么内容。",
+    "changeWholeFile": "用下面的内容写入整个文件。",
+    "changeRemovedLine": "删除的行：",
+    "changeAddedLine": "新增的行：",
     "shown": {
       "blankLines": "[{count} 个空行]",
       "blanks": "[连续 {count} 个空白字符]",
@@ -204,6 +209,8 @@
     "statedInsideFolderTitle": "它表示将修改此文件夹中的这些文件",
     "insideFolderBody": "路径见下方。在你允许之前不会有任何动作。",
     "insideProjectTitle": "它想查看你项目中的代码",
+    "changeInsideProjectTitle": "它想修改你项目中的代码",
+    "reachInsideProjectTitle": "它想访问你项目中的内容",
     "insideProjectBody": "这些代码在本体文件夹之外，但在你选择的项目之内。在你允许之前不会有任何动作。",
     "ontologyWriteUnverifiedBody": "只有点击“仅允许一次”后，此请求才会写入提议更改的本体文件。允许前请先核对目标。"
   },
