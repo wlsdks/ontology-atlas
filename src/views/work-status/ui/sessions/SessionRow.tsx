@@ -69,14 +69,17 @@ const Uncommitted = ({ row, count }: { row: ListRow; count: number }) => {
   );
 };
 
+const hasNoLine = ({ line, recent, allSubagents }: ListRow['agent']): boolean =>
+  line.kind === 'finished' || line.kind === 'ended' || (line.kind === 'programs' && line.programs.length === 0) || (line.kind === 'quiet' && recent.length === 0 && allSubagents.length === 0);
+
 /** What the lead does now, or did last; nothing for a session that finished or whose steps are not read. */
 function LeadLine({ row, form, nowMs, children }: { row: ListRow; form: RowForm; nowMs: number; children?: ReactNode }) {
   const t = useTranslations('workStatus');
   const { agent } = row;
   const { line } = agent;
-  if (line.kind === 'finished' || line.kind === 'ended') return null;
+  if (hasNoLine(agent)) return null;
   if (line.kind === 'programs') {
-    return line.programs.length === 0 ? null : (
+    return (
       <span className="block h-5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('row.programs', { programs: line.programs.map(program => t(`load.tool.${program}`)).join(', ') })}</span>
     );
   }
@@ -147,13 +150,12 @@ function WorkingRow({ row, form, nowMs, held, open, activity, onSelect }: Sessio
     </span>
   );
   if (form.dense && !open) {
-    const noLine = agent.line.kind === 'finished' || agent.line.kind === 'ended' || (agent.line.kind === 'programs' && agent.line.programs.length === 0);
     return (
       <button type="button" aria-expanded={false} onClick={onSelect} className={cn(SELECT_CLASS, 'flex flex-col justify-center px-3')} style={{ height: form.denseHeight }}>
         <span className="block w-full">
           {head('text-body leading-body')}
           <span className="block h-5 pl-6.5">
-            {noLine ? (
+            {hasNoLine(agent) ? (
               <span className="flex h-5 items-center text-label leading-label">{branch}</span>
             ) : (
               <LeadLine row={row} form={form} nowMs={nowMs}>

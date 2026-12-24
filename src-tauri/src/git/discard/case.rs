@@ -16,10 +16,10 @@ use crate::git::repository_files::{
 use crate::git::runner::filtered_files;
 
 /// The row the page shows.
-pub(super) struct Asked {
-    pub(super) path: String,
-    pub(super) old_path: Option<String>,
-    pub(super) stamp: String,
+pub(in crate::git) struct Asked {
+    pub(in crate::git) path: String,
+    pub(in crate::git) old_path: Option<String>,
+    pub(in crate::git) stamp: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

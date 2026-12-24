@@ -1,11 +1,12 @@
 use std::fs;
 
-use super::super::{GitRestoreResult, git_restore_file};
+use super::super::GitRestoreResult;
 use super::*;
 use crate::app_shell::trash::stand_in::{StandIn, install};
 use crate::git::changes::file_time;
-use crate::git::held_text::{BACK, GitPutBackAnswer, MOST_HELD, git_held_texts, git_put_back};
+use crate::git::held_text::{BACK, GitPutBackAnswer, MOST_HELD};
 use crate::git::repository_files::test_support::Planted;
+use crate::git::test_support::presses::{a_turn, git_held_texts, git_put_back, git_restore_file};
 
 const FILE: &str = "orders.md";
 /// Korean text with Windows line ends, and a last line without one.
@@ -59,6 +60,7 @@ fn held_count(planted: &Planted) -> usize {
 /// The step alone, over a file checked as `seen`.
 fn step(planted: &Planted, seen: Left) -> Result<Replaced, String> {
     let replacing = Replacing {
+        turn: &a_turn(),
         repo_root: &planted.work,
         path: FILE,
         source: "HEAD",
@@ -252,6 +254,7 @@ fn a_document_staged_as_new_stays_named_to_git_and_put_back_says_it_is_unstaged(
 
 fn on_another_disk_from_git(planted: &Planted, over: RestoreOver, seen: Left) -> Replaced {
     let replacing = Replacing {
+        turn: &a_turn(),
         repo_root: &planted.work,
         path: FILE,
         source: "HEAD",
@@ -360,6 +363,7 @@ fn a_restore_that_cannot_place_the_version_leaves_what_was_staged() {
     planted.git(&["add", FILE]);
     let staged = planted.git(&["ls-files", "--stage"]);
     let replacing = Replacing {
+        turn: &a_turn(),
         repo_root: &planted.work,
         path: FILE,
         source: &first,

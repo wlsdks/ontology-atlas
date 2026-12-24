@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
+use crate::git::repository_commit::running::Doing;
+use crate::git::test_support::presses::a_turn;
 
 const COVER: &str = "cover.psd";
 const ICON: &str = "icon.psd";
@@ -57,7 +59,13 @@ fn name_the_filter(planted: &Planted) {
 
 fn finish(planted: &Planted, files: &[&str]) -> Result<Value, String> {
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
-    let answer = commit_stopped_merge(&repo_root, None, files, || Ok(Vec::new()));
+    let answer = commit_stopped_merge(
+        &a_turn(),
+        &Running::start(Doing::Commit, repo_root),
+        None,
+        files,
+        || Ok(Vec::new()),
+    );
     answer.map(|answer| serde_json::to_value(answer).unwrap())
 }
 

@@ -6,6 +6,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -13,7 +14,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use self::listed::{ListedRow, SeenPart, Standing};
-use self::turn::Turn;
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
@@ -23,10 +23,12 @@ use super::own_commit::has_identity;
 use super::repo::{
     find_repo_root, find_repo_root_or_refusal, read_head, unfinished, vault_pathspec,
 };
+use super::repository_commit::running::Doing;
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
     run_git_with_deadline, would_go_unsigned,
 };
+use super::turn::{at_once, in_turn};
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
 use confined_files::StoredRecord;
@@ -41,7 +43,6 @@ mod listed;
 mod since;
 #[cfg(test)]
 mod tests;
-mod turn;
 
 /// Under the app's data folder, never the opened folder: a journal in the folder could be
 /// planted to make Atlas write chosen text into its documents when the folder opens.
@@ -807,6 +808,7 @@ impl Vault {
     /// most are made while nobody looks (`hardened_git::as_own_run`).
     fn commit_checked(
         &self,
+        turn: &Turn,
         expected_head: Option<&str>,
         message: &str,
         repo_paths: &[String],
@@ -822,27 +824,13 @@ impl Vault {
         let mut args: Vec<&str> = vec!["commit", "--only", "-m", message, "--"];
         args.extend(repo_paths.iter().map(String::as_str));
         let own = hardened_git::as_own_run(&args);
-        let out = run_git_with_deadline(&self.repo_root, &own, self.commit_deadline)
+        let out = run_git_with_deadline(turn, &self.repo_root, &own, self.commit_deadline)
             .map_err(|error| CommitStop::Refused(short_detail(&error)))?;
         if out.success {
             Ok(())
         } else {
             Err(CommitStop::Refused(short_detail(&git_error_text(&out))))
         }
-    }
-
-    fn wait_turn(&self) -> Turn {
-        Turn::wait(self.turn_name())
-    }
-
-    fn try_turn(&self) -> Option<Turn> {
-        Turn::try_now(self.turn_name())
-    }
-
-    fn turn_name(&self) -> &Path {
-        self.journal
-            .as_deref()
-            .unwrap_or_else(|| Path::new(&self.root))
     }
 
     /// Whether the document on disk is the committed one, its line endings aside.
@@ -922,8 +910,8 @@ fn is_pass_id(value: &str) -> bool {
     clippy::too_many_arguments,
     reason = "a Tauri command takes each argument by its name on the page"
 )]
-#[tauri::command(async)]
-pub fn git_recheck_commit(
+#[tauri::command]
+pub async fn git_recheck_commit(
     app: tauri::AppHandle,
     vault_path: String,
     round_id: String,
@@ -933,45 +921,43 @@ pub fn git_recheck_commit(
     documents: Vec<RecheckDocument>,
     seen: Option<Vec<SeenPart>>,
 ) -> Result<RecheckCommit, String> {
-    crate::blocking::in_place(|| {
-        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
+    let journals = journal_dir(&app)?;
+    in_turn(vault_path.clone(), Doing::Recheck, move |turn, _| {
+        let vault = open_vault_with_journal(&vault_path, &journals)?;
         if !is_pass_id(&round_id) || !is_pass_id(&pass_id) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
-        let Some(seen) = seen else {
-            return commit_documents(
+        let run = RunIds {
+            round: &round_id,
+            pass: &pass_id,
+        };
+        let commit = |documents| {
+            commit_documents(
+                turn,
                 &vault,
-                &round_id,
-                &pass_id,
+                run,
                 &expected_head,
                 &message,
                 documents,
                 || {},
-            );
+            )
         };
-        commit_as_seen(
-            &vault,
-            &vault_path,
-            &expected_head,
-            &seen,
-            documents,
-            |documents| {
-                commit_in_turn(
-                    &vault,
-                    &round_id,
-                    &pass_id,
-                    &expected_head,
-                    &message,
-                    documents,
-                    || {},
-                )
-            },
-        )
+        match seen {
+            None => commit(documents),
+            Some(seen) => commit_as_seen(
+                &vault,
+                &vault_path,
+                &expected_head,
+                &seen,
+                documents,
+                commit,
+            ),
+        }
     })
+    .await
 }
 
-/// Has `commit`, once this folder has no other run, take only the documents that are still what
-/// `seen` holds. It refuses a `HEAD` that
+/// Has `commit` take only the documents that are still what `seen` holds. It refuses a `HEAD` that
 /// is no longer `expected_head`, so what is compared here is what it commits on.
 fn commit_as_seen(
     vault: &Vault,
@@ -984,7 +970,6 @@ fn commit_as_seen(
     if !is_commit_name(expected_head) {
         return Err("recheck-request-invalid".into());
     }
-    let _turn = vault.wait_turn();
     let pressed = listed::compare_with_seen(vault, vault_path, expected_head, seen, documents)?;
     let mut result = commit(pressed.as_seen)?;
     result.changed_meanwhile.extend(pressed.changed);
@@ -993,33 +978,17 @@ fn commit_as_seen(
     Ok(result)
 }
 
-/// Commits `documents` once no other run of this folder is going.
-fn commit_documents(
-    vault: &Vault,
-    round_id: &str,
-    pass_id: &str,
-    expected_head: &str,
-    message: &str,
-    documents: Vec<RecheckDocument>,
-    before_commit: impl FnOnce(),
-) -> Result<RecheckCommit, String> {
-    let _turn = vault.wait_turn();
-    commit_in_turn(
-        vault,
-        round_id,
-        pass_id,
-        expected_head,
-        message,
-        documents,
-        before_commit,
-    )
+/// A run, by the names its journal has it under.
+#[derive(Debug, Clone, Copy)]
+struct RunIds<'a> {
+    round: &'a str,
+    pass: &'a str,
 }
 
-/// The commit itself, for a caller that holds the folder's turn.
-fn commit_in_turn(
+fn commit_documents(
+    turn: &Turn,
     vault: &Vault,
-    round_id: &str,
-    pass_id: &str,
+    run: RunIds<'_>,
     expected_head: &str,
     message: &str,
     documents: Vec<RecheckDocument>,
@@ -1062,13 +1031,13 @@ fn commit_in_turn(
         return Ok(result);
     }
     vault.write_pending(PendingRun {
-        round_id: round_id.to_string(),
-        pass_id: pass_id.to_string(),
+        round_id: run.round.to_string(),
+        pass_id: run.pass.to_string(),
         documents: taken.iter().map(|(document, _)| document.clone()).collect(),
     })?;
     for (document, _) in &taken {
         if let Err(error) = vault.write(&document.path, &document.after, &document.before) {
-            put_back(vault, pass_id, &taken, &mut result);
+            put_back(vault, run.pass, &taken, &mut result);
             vault.remove_pending();
             result.outcome = "refused";
             result.detail = Some(short_detail(&error));
@@ -1076,7 +1045,7 @@ fn commit_in_turn(
         }
     }
     before_commit();
-    match vault.commit_checked(Some(expected_head), message, &repo_paths) {
+    match vault.commit_checked(turn, Some(expected_head), message, &repo_paths) {
         Ok(()) => {
             vault.remove_pending();
             result.outcome = "committed";
@@ -1095,7 +1064,7 @@ fn commit_in_turn(
             }
         }
         Err(stop) => {
-            put_back(vault, pass_id, &taken, &mut result);
+            put_back(vault, run.pass, &taken, &mut result);
             vault.remove_pending();
             match stop {
                 CommitStop::Held(hold) => {
@@ -1153,27 +1122,33 @@ pub struct RecheckRecovered {
 /// now is an error. While a run of this
 /// Atlas is going, its journal is not a left one and nothing is put back. While Git does not say
 /// whether a document was committed, nothing is put back either and the journal stays.
-#[tauri::command(async)]
-pub fn git_recheck_recover(
+#[tauri::command]
+pub async fn git_recheck_recover(
     app: tauri::AppHandle,
     vault_path: String,
 ) -> Result<Option<RecheckRecovered>, String> {
-    crate::blocking::in_place(|| recover_in(&vault_path, &journal_dir(&app)?))
+    let journals = journal_dir(&app)?;
+    at_once(vault_path.clone(), move |turn, _| match turn {
+        Some(turn) => recover_in(&turn, &vault_path, &journals),
+        None => Ok(None),
+    })
+    .await
 }
 
 /// The app asks this of every folder it opens. No run starts outside a repository, so there is none
 /// to put back, which is no failure. In a repository Git refuses one may wait, so that is one.
-fn recover_in(vault_path: &str, journal_dir: &Path) -> Result<Option<RecheckRecovered>, String> {
+fn recover_in(
+    turn: &Turn,
+    vault_path: &str,
+    journal_dir: &Path,
+) -> Result<Option<RecheckRecovered>, String> {
     if find_repo_root_or_refusal(&GrantedVault::named_or_code(vault_path)?)?.is_none() {
         return Ok(None);
     }
-    recover_run(&open_vault_with_journal(vault_path, journal_dir)?)
+    recover_run(turn, &open_vault_with_journal(vault_path, journal_dir)?)
 }
 
-fn recover_run(vault: &Vault) -> Result<Option<RecheckRecovered>, String> {
-    let Some(_turn) = vault.try_turn() else {
-        return Ok(None);
-    };
+fn recover_run(_turn: &Turn, vault: &Vault) -> Result<Option<RecheckRecovered>, String> {
     let Some(journal) = &vault.journal else {
         return Ok(None);
     };
@@ -1253,31 +1228,33 @@ fn with_line_endings_of(text: &str, like: &str) -> String {
 /// left them, under the same holds as a run's commit. A run whose commit is no longer on this
 /// branch is `gone`. When Git refuses, every document Atlas changed for the undo is put back
 /// unless a person changed it meanwhile.
-#[tauri::command(async)]
-pub fn git_recheck_undo(
+#[tauri::command]
+pub async fn git_recheck_undo(
     app: tauri::AppHandle,
     vault_path: String,
     run_commit: String,
     paths: Vec<String>,
     message: String,
 ) -> Result<RecheckUndo, String> {
-    crate::blocking::in_place(|| {
-        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
+    let journals = journal_dir(&app)?;
+    in_turn(vault_path.clone(), Doing::Recheck, move |turn, _| {
+        let vault = open_vault_with_journal(&vault_path, &journals)?;
         if !is_commit_name(&run_commit) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
-        undo_run(&vault, &run_commit, paths, &message, || {})
+        undo_run(turn, &vault, &run_commit, paths, &message, || {})
     })
+    .await
 }
 
 fn undo_run(
+    turn: &Turn,
     vault: &Vault,
     run_commit: &str,
     paths: Vec<String>,
     message: &str,
     before_commit: impl FnOnce(),
 ) -> Result<RecheckUndo, String> {
-    let _turn = vault.wait_turn();
     if let Some(hold) = commit_place(&vault.repo_root)?.hold {
         return Ok(RecheckUndo::held(hold));
     }
@@ -1337,7 +1314,7 @@ fn undo_run(
         .iter()
         .map(|(_, repo_path, _, _)| repo_path.clone())
         .collect();
-    match vault.commit_checked(None, message, &repo_paths) {
+    match vault.commit_checked(turn, None, message, &repo_paths) {
         Ok(()) => {
             result.outcome = "undone";
             result.commit = vault.head();

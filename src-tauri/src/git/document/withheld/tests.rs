@@ -2,7 +2,6 @@ use super::raw_diff::{DiffedFile, moved_names};
 use super::{LOGIN_FILES, READERS, is_reached_without_links, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
-use crate::git::passages::git_passages;
 use crate::git::repository_changes::{git_file_lines, git_repository_changes};
 use crate::git::test_support::Scratch;
 use serde::Serialize;
@@ -71,7 +70,6 @@ fn nothing_is_shown_where_the_last_commit_cannot_be_read() {
     assert!(lines().is_err());
     assert!(git_diff(scratch.vault(), None).is_err());
     assert!(git_repository_changes(scratch.vault()).is_err());
-    assert!(git_passages(scratch.vault(), None).is_err());
 }
 
 /// Its new name says nothing, and its patch would show the old file's lines.
@@ -106,24 +104,16 @@ fn a_secret_file_moved_in_from_outside_the_folder_is_withheld() {
     let document = |source: Option<String>| {
         sent(git_document_diff(vault.clone(), path.into(), source, None).unwrap())
     };
-    let passages = |commit: Option<String>| {
-        let answer = sent(git_passages(vault.clone(), commit).unwrap());
-        assert_eq!(answer["documents"][0]["path"], path);
-        assert_eq!(answer["documents"][0]["content"], "secretName");
-        assert!(!answer.to_string().contains(".env"), "{answer}");
-    };
     scratch.git(&["mv", ".env", path]);
     let tree = sent(git_diff(vault.clone(), None).unwrap());
     assert_eq!(tree["withheld"], json!([path]));
     assert_eq!(document(None)["withheld"], "secretName");
-    passages(None);
 
     scratch.git(&["commit", "-qm", "move"]);
     let hash = scratch.git(&["rev-parse", "HEAD"]);
     let commit = sent(git_commit_diff(vault.clone(), hash.clone()).unwrap());
     assert_eq!(commit["withheld"], json!([path]));
-    assert_eq!(document(Some(hash.clone()))["withheld"], "secretName");
-    passages(Some(hash));
+    assert_eq!(document(Some(hash))["withheld"], "secretName");
 }
 
 #[cfg(unix)]
