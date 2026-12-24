@@ -124,13 +124,16 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     assert.deepEqual(fixture.commands(), []);
   });
 
-  test('changed script tests run once and their lint or test failure blocks the push', async (t) => {
+  test('changed files reach lint and their tests once, as names never run as commands, and either failure blocks the push', async (t) => {
     const file = "scripts/quote'$(touch PWNED)\nlocal.test.mjs";
-    const fixture = hookFixture(t, { [file]: "import test from 'node:test'; test('example', () => {});\n" });
+    const source = "src/quote'`touch PWNED`.ts";
+    const fixture = hookFixture(t, { [file]: "import test from 'node:test'; test('example', () => {});\n", [source]: 'export {};\n' });
     const green = await fixture.run();
     assert.equal(green.status, 0, green.stdout + green.stderr);
     const commands = fixture.commands();
-    assert.equal(commands.filter((args) => args.includes('eslint') && args.includes(file)).length, 1);
+    assert.deepEqual(commands.filter((args) => args.includes('eslint')), [
+      ['exec', 'eslint', '--max-warnings=0', '--no-warn-ignored', '--', file, source],
+    ]);
     assert.equal(commands.filter((args) => args.includes('--test') && args.includes(file)).length, 1);
     assert.equal(existsSync(join(fixture.cwd, 'PWNED')), false);
     for (const arg of ['eslint', '--test']) {
@@ -261,29 +264,6 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     assert.equal(ask(['mcp/src/index.js']), true, 'the mcp lane starts it');
     assert.equal(ask(['cli/package.json']), true);
     assert.equal(ask(['scripts/mcp/server-build/build-stale-server.test.mjs']), true, 'a script test whose imports enter mcp/ starts it');
-  });
-
-  test('a changed file name reaches eslint as data and is never executed', async () => {
-    const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-names-'));
-    try {
-      const git=(...args)=>execFileSync('git',args,{cwd,stdio:'pipe'});
-      git('init');
-      writeFileSync(join(cwd,'README.md'),'base'); git('add','.'); git('commit','-m','base');
-      git('update-ref','refs/remotes/origin/main','HEAD');
-      const hostile = ['src/probe$(touch PWNED).ts', "src/quote'`touch PWNED2`.ts"];
-      mkdirSync(join(cwd,'src'));
-      for (const name of hostile) writeFileSync(join(cwd,name),'export {};\n');
-      git('add','.'); git('commit','-m','names');
-      const bin=join(cwd,'bin'); mkdirSync(bin);
-      const eslintArgs=join(cwd,'eslint-args');
-      writeFileSync(join(bin,'pnpm'),`#!/bin/sh\nif [ "$1" = exec ] && [ "$2" = eslint ]; then shift 2; printf '%s\\n' "$@" >'${eslintArgs}'; fi\nexit 0\n`,{mode:0o755});
-      writeNodeShim(bin, { proof: false });
-      const result=await runWithInput('sh',[HOOK],{cwd,input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
-      assert.equal(result.status,0,result.stdout+result.stderr);
-      assert.equal(existsSync(join(cwd,'PWNED')),false,'a file name ran as a command substitution');
-      assert.equal(existsSync(join(cwd,'PWNED2')),false,'a file name ran as a backtick substitution');
-      assert.deepEqual(readFileSync(eslintArgs,'utf8').trim().split('\n'),['--max-warnings=0','--no-warn-ignored','--',...hostile]);
-    } finally {rmSync(cwd,{recursive:true,force:true});}
   });
 
   test('lanes never inherit the pushing repository through GIT_DIR', async () => {
