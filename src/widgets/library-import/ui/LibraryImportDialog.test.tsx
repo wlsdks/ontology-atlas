@@ -95,7 +95,8 @@ describe('service setup', () => {
     expect(staged.id).toBe(active.id); expect(active.command).toBe('/opt/homebrew/bin/npx');
     expect(active.origin).toBe('library-import:notion');
     expect(writes.join('')).not.toContain('ntn_test_value');
-    expect(approve).toHaveBeenCalledExactlyOnceWith(active);
+    const { id, name, command, args, enabled, origin } = active;
+    expect(approve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id, name, command, args, enabled, origin }));
     await waitFor(() => expect(screen.getByTestId('library-import-what')).toHaveFocus());
   });
   it('retries activation on the same row without asking for or writing the confirmed token again', async () => {

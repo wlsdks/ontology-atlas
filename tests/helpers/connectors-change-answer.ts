@@ -3,16 +3,25 @@ import { changedOnDiskErrorOf } from '@/shared/lib/vault-folder/native-vault/cha
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 
-/** The app's own Rust code makes one change of the connectors file `read` holds and hands `write` its text. Rejects as the command does. */
+/**
+ * The app's own Rust code makes one change of the connectors file `read` holds and hands `write` its text.
+ * Rejects as the command does, also when somebody else wrote the file since it was read.
+ */
 export async function connectorsChangeAnswer(
   asked: ConnectorsChangeAsked,
   read: () => string | null,
   write: (text: string) => Promise<void> | void,
 ): Promise<ConnectorsFile> {
-  const answered = await askServeProgram({ command: 'vault_connectors_change', content: read() ?? undefined, asked });
+  const held = read();
+  const answered = await askServeProgram({ command: 'vault_connectors_change', content: held ?? undefined, asked });
   if ('error' in answered) throw answered.error;
   const { text, told } = answered.ok as { text: string | null; told: ConnectorsFile };
-  if (text !== null) await write(text);
+  if (text !== null) {
+    if (read() !== held) {
+      throw 'Vault conflict: .ontology-atlas/connectors.json (changed on disk) expectedMtime=null currentMtime=null.';
+    }
+    await write(text);
+  }
   return told;
 }
 
