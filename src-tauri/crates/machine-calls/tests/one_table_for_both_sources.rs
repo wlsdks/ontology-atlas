@@ -284,16 +284,14 @@ mod on_this_system {
     /// A process ended before it was given the processor has used no time, and no case is about that.
     #[cfg(target_os = "macos")]
     fn wait_until_it_ran(pid: u32) {
-        for _ in 0..5_000 {
-            if KernelProcesses
-                .usage(pid)
-                .is_some_and(|usage| usage.cpu_ns > 0)
-            {
-                return;
+        let has_run = (0..5_000).any(|_| {
+            let used = KernelProcesses.usage(pid).map_or(0, |usage| usage.cpu_ns);
+            if used == 0 {
+                std::thread::sleep(Duration::from_millis(1));
             }
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        panic!("the stand-in never ran");
+            used > 0
+        });
+        assert!(has_run, "the stand-in never ran");
     }
 
     fn kernel(folder: &tempfile::TempDir) -> Scene<KernelProcesses> {
