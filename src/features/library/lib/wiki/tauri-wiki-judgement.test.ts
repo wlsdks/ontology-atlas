@@ -6,24 +6,13 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({
   getTauriInvoke: () => runtime.invoke,
 }));
 
-import { judgePageWrite, wikiPagePathOf } from "./tauri-wiki-judgement";
+import { judgePageWrite } from "./tauri-wiki-judgement";
 
 const ROOT = "/Users/probe/Ontology Atlas/launch";
 const request = { filePath: `${ROOT}/wiki/plan.md`, rawInput: { content: "x" }, toolKind: "edit" };
 
 afterEach(() => {
   runtime.invoke = null;
-});
-
-describe("which writes are judged", () => {
-  it("names a Markdown file under wiki/ and nothing else", () => {
-    expect(wikiPagePathOf(`${ROOT}/wiki/plan.md`, ROOT)).toBe("wiki/plan.md");
-    expect(wikiPagePathOf(`${ROOT}/wiki/deep/plan.md`, `${ROOT}/`)).toBe("wiki/deep/plan.md");
-    expect(wikiPagePathOf(`${ROOT}/sources/plan.pdf`, ROOT)).toBeNull();
-    expect(wikiPagePathOf(`${ROOT}/capabilities/x.md`, ROOT)).toBeNull();
-    expect(wikiPagePathOf(`/elsewhere/wiki/plan.md`, ROOT)).toBeNull();
-    expect(wikiPagePathOf(null, ROOT)).toBeNull();
-  });
 });
 
 describe("the app's verdict on a page write", () => {
@@ -42,5 +31,10 @@ describe("the app's verdict on a page write", () => {
     expect(await judgePageWrite(ROOT, request)).toBeNull();
     runtime.invoke = vi.fn(async () => Promise.reject("page-unreadable"));
     expect(await judgePageWrite(ROOT, request)).toBeNull();
+  });
+
+  it("says elsewhere when the disk keeps the named folder apart from the wiki", async () => {
+    runtime.invoke = vi.fn(async () => Promise.reject("not-the-wiki-folder"));
+    expect(await judgePageWrite(ROOT, { ...request, filePath: `${ROOT}/Wiki/plan.md` })).toBe("elsewhere");
   });
 });

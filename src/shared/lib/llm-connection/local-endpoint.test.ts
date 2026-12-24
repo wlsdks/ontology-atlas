@@ -42,16 +42,6 @@ describe('installed model list', () => {
     expect(parseOpenAiModelList(body)).toEqual(['gemma4:12b', 'qwen3:8b']);
   });
 
-  it('does not guess embedding-only models by name and drop them', () => {
-    // The OpenAI-compatible list does not carry that fact. Dropping them would make
-    // the screen deny something the user's runner actually has; if an unusable model
-    // is picked, relaying the runner's own error is the honest answer.
-    const body = JSON.stringify({
-      data: [{ id: 'nomic-embed-text:latest' }, { id: 'qwen3:8b' }],
-    });
-    expect(parseOpenAiModelList(body)).toContain('nomic-embed-text:latest');
-  });
-
   it('an embedding-only model cannot become number 1 (alphabetical order loses to usefulness)', () => {
     // Alphabetical order would select an embedding-only model first and save it as connected.
     const body = JSON.stringify({

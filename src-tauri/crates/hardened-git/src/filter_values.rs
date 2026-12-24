@@ -122,7 +122,16 @@ pub(crate) fn takes_the_index<S: AsRef<str>>(args: &[S]) -> bool {
     let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
     let mut words = words.map(AsRef::as_ref);
     let (alone, with_a_value): (&[&str], &[&str]) = match words.next() {
-        Some("commit") => (&["-q", "--quiet", "--no-verify"], &["-m", "--message"]),
+        Some("commit") => (
+            &[
+                "-q",
+                "--quiet",
+                "--no-verify",
+                "--no-edit",
+                "--cleanup=strip",
+            ],
+            &["-m", "--message"],
+        ),
         Some("update-index") => (&["-z", "--add", "--index-info"], &["--cacheinfo"]),
         _ => return false,
     };
@@ -307,6 +316,10 @@ mod tests {
             (vec!["status", "--", "a"], ContentUse::Compares),
             (vec!["pull", ".", "x"], overwrites),
             (vec!["commit", "-m", "-a", "--quiet"], none.clone()),
+            (
+                vec!["commit", "--quiet", "--no-edit", "--cleanup=strip"],
+                none.clone(),
+            ),
             (vec!["update-index", "-z", "--index-info"], none.clone()),
             (vec!["update-index", "--cacheinfo", "1,2,--add"], none),
             (
@@ -314,6 +327,10 @@ mod tests {
                 below(&["a", "b"]),
             ),
             (as_own_run(&["commit", "-m", "x", "--", "a"]), below(&["a"])),
+            (
+                vec!["-c", "user.useConfigOnly=true", "commit", "--", "a"],
+                below(&["a"]),
+            ),
             (vec!["add", "--", "a"], below(&["a"])),
             (vec!["commit", "-am", "x"], any.clone()),
             (vec!["commit", "-m", "x", "--include"], any.clone()),

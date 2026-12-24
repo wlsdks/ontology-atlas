@@ -594,11 +594,11 @@ describe('honest degradation', () => {
   });
 
   it.each(['harness-binding-invalid', 'harness-binding-changed', 'harness-binding-ambiguous'])(
-    'offers connecting the folder again, with no retry and no Improve, when the app refuses the connection record (%s)',
+    'offers checking the connection on the map, with no retry and no Improve, when the app refuses the connection record (%s)',
     async (code) => {
       state.app = true;
       state.improve = improveStateFixture();
-      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code, message: `.: ${code}` };
+      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code, message: `.: ${code}` };
       await mount();
       const stage = screen.getByTestId('harness-unread-stage');
       expect(stage).toHaveAttribute('data-harness-unread', 'binding-refused');
@@ -608,11 +608,27 @@ describe('honest degradation', () => {
       expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
       expect(screen.queryByTestId('harness-retry')).toBeNull();
       expect(screen.queryByRole('tablist')).toBeNull();
-      expect(screen.getByRole('link', { name: koMessages.codeFolder.connect })).toHaveAttribute('href', '/projects/');
+      expect(screen.getByRole('link', { name: koMessages.harness.connectionOnMap })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
       expect(state.improveRoot).toBeNull();
       expect(state.conflictsRoot).toBeNull();
     },
   );
+
+  it('says the connection record was not read, never that no folder is connected or that part of one failed', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.docs = [{ slug: 'shop', title: 'Shop', excerpt: '', frontmatter: { kind: 'project' } }];
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-binding-unreadable', message: 'malformed' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(new RegExp(`^${koMessages.harness.failedRecord}$`));
+    expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(state.improveRoot).toBeNull();
+    expect(screen.getByRole('link', { name: koMessages.harness.failedRecordReason })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+  });
 
   it('names the files it could not read in one line and still draws the tabs', async () => {
     const skipped = [

@@ -4,7 +4,6 @@ import {
   EGO_CONTAINS_COMET_LIMIT,
   edgePairKey,
   selectAmbientDependsComets,
-  selectEgoContainsComets,
 } from "@/widgets/ontology-map/render/edge-fireflies";
 
 /**
@@ -17,11 +16,8 @@ const edges = (n: number, kind: "contains" | "depends" = "depends") =>
 const allCandidates = () => true;
 
 describe("depends comet cap contract", () => {
-  it("caps both comet branches at the same limit", () => {
+  it("caps the depends comets at the limit of the contains comets", () => {
     expect(selectAmbientDependsComets(edges(200), allCandidates, new Set()).size).toBe(EGO_CONTAINS_COMET_LIMIT);
-    const hub = Array.from({ length: 200 }, (_, i) => ({ sourceId: "hub", targetId: `t${i}`, kind: "contains" as const }));
-    const incident = hub.map((_, i) => i);
-    expect(selectEgoContainsComets(hub, incident).keys.size).toBe(EGO_CONTAINS_COMET_LIMIT);
   });
 
   it("lets every edge through below the cap", () => {

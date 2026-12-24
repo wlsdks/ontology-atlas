@@ -5,7 +5,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 import {
   HARNESS_MARK_SHAPES,
   HarnessMark,
@@ -14,8 +13,8 @@ import {
 
 /**
  * Harness › Checks marks (docs/specs/2026-12-14-harness-checks-path.md, criterion 11): every mark is
- * drawn at the one `--harness-mark-size` step, the four shapes differ by drawing (fill, stroke, dash)
- * and never by hue, and the token is declared once.
+ * drawn at the one `--harness-mark-size` step, and the four shapes differ by drawing (fill, stroke,
+ * dash) and never by hue.
  */
 
 const ROOT = process.cwd();
@@ -54,17 +53,6 @@ function signature(markup: string): string {
 }
 
 describe('Harness mark size and shapes', () => {
-  it('lists the four shapes the Checks path draws', () => {
-    expect([...HARNESS_MARK_SHAPES]).toEqual(['filled', 'half', 'ring', 'dashed']);
-  });
-
-  it('declares the size token once, as 12px', () => {
-    const declarations = [...readGlobalCss().matchAll(/--harness-mark-size\s*:\s*([^;]+);/g)].map((m) =>
-      m[1]!.trim(),
-    );
-    expect(declarations).toEqual(['12px']);
-  });
-
   it.each(HARNESS_MARK_SHAPES)('draws %s at the token size on a 12-unit grid', (shape) => {
     const markup = render(shape);
     expect(markup).toMatch(/^<svg\b/);

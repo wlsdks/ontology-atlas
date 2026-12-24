@@ -1,0 +1,977 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "7b99c16149eba1f8db079bcefb02b5d96a93f549",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 0,
+          "bytes": 135,
+          "canDiscard": true,
+          "change": "renamed",
+          "document": {
+            "kind": "capability",
+            "title": "Ship an order"
+          },
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": "map/old-name.md",
+          "path": "map/new-name.md",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of map/new-name.md",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 6,
+          "bytes": 65,
+          "canDiscard": true,
+          "change": "added",
+          "document": {
+            "kind": "capability",
+            "title": "Track a parcel"
+          },
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "map/new.md",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of map/new.md",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 4,
+          "bytes": 328,
+          "canDiscard": true,
+          "change": "modified",
+          "document": {
+            "kind": "domain",
+            "title": "Orders and baskets"
+          },
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "map/orders.md",
+          "removed": 4,
+          "staged": "none",
+          "stamp": "stamp of map/orders.md",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 0,
+          "bytes": 61,
+          "canDiscard": true,
+          "change": "deleted",
+          "document": {
+            "kind": "capability",
+            "title": "Refund an order"
+          },
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "map/refunds.md",
+          "removed": 6,
+          "staged": "none",
+          "stamp": "stamp of map/refunds.md",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": null,
+          "canDiscard": false,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "submodule",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "lib/shared",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of lib/shared",
+          "startsTicked": true,
+          "submodule": {
+            "changedInside": true,
+            "from": "fae1254",
+            "to": "15efa85"
+          },
+          "target": null
+        },
+        {
+          "added": 1,
+          "bytes": 227,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/app.ts",
+          "removed": 2,
+          "staged": "none",
+          "stamp": "stamp of src/app.ts",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 5,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "binary",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/data.bin",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of src/data.bin",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 0,
+          "bytes": 21,
+          "canDiscard": true,
+          "change": "deleted",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/gone.ts",
+          "removed": 3,
+          "staged": "none",
+          "stamp": "stamp of src/gone.ts",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": null,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "link",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/link",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of src/link",
+          "startsTicked": true,
+          "submodule": null,
+          "target": "../README"
+        },
+        {
+          "added": 1001,
+          "bytes": 7902,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": true,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/long.ts",
+          "removed": 1001,
+          "staged": "none",
+          "stamp": "stamp of src/long.ts",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 4,
+          "bytes": 28,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/new.ts",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of src/new.ts",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 6,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "image",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/photo.png",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of src/photo.png",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 0,
+          "bytes": 19,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "permissions",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "src/run.sh",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of src/run.sh",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": null,
+          "canDiscard": false,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "submodule",
+          "leftOut": null,
+          "noTick": "ownRepository",
+          "oldPath": null,
+          "path": "tools/worktree",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of tools/worktree",
+          "startsTicked": false,
+          "submodule": {
+            "changedInside": false,
+            "from": null,
+            "to": "8e8b1be"
+          },
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": null,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": "secret",
+          "noTick": null,
+          "oldPath": null,
+          "path": ".env",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of .env",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "README",
+          "removed": 1,
+          "staged": "none",
+          "stamp": "stamp of README",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 70,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "lfs",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "cover.psd",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of cover.psd",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 52428801,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "binary",
+          "leftOut": "tooLarge",
+          "noTick": null,
+          "oldPath": null,
+          "path": "video.mov",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of video.mov",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 18
+    },
+    "args": {},
+    "state": "every kind"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "a208a10f1a69bac915d7534c207d4bf93c4e665f",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [],
+      "tookMs": 80,
+      "total": 0
+    },
+    "args": {},
+    "state": "nothing changed"
+  },
+  {
+    "answer": {
+      "branch": null,
+      "detached": true,
+      "head": "a208a10f1a69bac915d7534c207d4bf93c4e665f",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [],
+      "tookMs": 80,
+      "total": 0
+    },
+    "args": {},
+    "state": "no branch"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": null,
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "first.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of first.txt",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "no commit yet"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "875b63e69cb55309bdf5feae271fb2fa2b4e0a97",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "not.ts",
+          "removed": 1,
+          "staged": "none",
+          "stamp": "stamp of not.ts",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 1,
+          "bytes": 6,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": "partlyStaged",
+          "noTick": null,
+          "oldPath": null,
+          "path": "partly.ts",
+          "removed": 1,
+          "staged": "partly",
+          "stamp": "stamp of partly.ts",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": "staged",
+          "noTick": null,
+          "oldPath": null,
+          "path": "whole.ts",
+          "removed": 1,
+          "staged": "whole",
+          "stamp": "stamp of whole.ts",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 3
+    },
+    "args": {},
+    "state": "staged"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "85e3a7b64c81bf3dbf425c77c18730486957b8ee",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "sparse",
+          "oldPath": null,
+          "path": "away/new.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of away/new.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 10,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "lineEnds",
+          "oldPath": null,
+          "path": "kept/ends.txt",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of kept/ends.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": null,
+          "bytes": 4,
+          "canDiscard": false,
+          "change": "added",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "filter",
+          "oldPath": null,
+          "path": "kept/new.locked",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of kept/new.locked",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 0,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "deleted",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "removedKept",
+          "oldPath": null,
+          "path": "kept/removed.txt",
+          "removed": 1,
+          "staged": "whole",
+          "stamp": "stamp of kept/removed.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 4
+    },
+    "args": {},
+    "state": "no tick"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "9b5ed13b4eeee67374ab70c795bf13d60ede218d",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 0,
+          "bytes": 4,
+          "canDiscard": false,
+          "change": "renamed",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "letterCase",
+          "oldPath": "Note.txt",
+          "path": "note.txt",
+          "removed": 0,
+          "staged": "whole",
+          "stamp": "stamp of note.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "letter case"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "86f13efad855a8cd8f6101e179555be3ec65332b",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "merge",
+      "rows": [
+        {
+          "added": 4,
+          "bytes": 56,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "shared.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of shared.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "merge"
+  },
+  {
+    "answer": {
+      "branch": null,
+      "detached": true,
+      "head": "5632ce45933bc1738c94ddf8ec2f5e512b9ad8a8",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "rebase",
+      "rows": [
+        {
+          "added": 4,
+          "bytes": 66,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "shared.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of shared.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "rebase"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "86f13efad855a8cd8f6101e179555be3ec65332b",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "patches",
+      "rows": [
+        {
+          "added": 4,
+          "bytes": 58,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "shared.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of shared.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "patches"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "86f13efad855a8cd8f6101e179555be3ec65332b",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "cherry-pick",
+      "rows": [
+        {
+          "added": 4,
+          "bytes": 68,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "shared.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of shared.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "cherry-pick"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "86f13efad855a8cd8f6101e179555be3ec65332b",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "revert",
+      "rows": [
+        {
+          "added": null,
+          "bytes": 15,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "shared.txt",
+          "removed": null,
+          "staged": "none",
+          "stamp": "stamp of shared.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "revert"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "86f13efad855a8cd8f6101e179555be3ec65332b",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": "bisect",
+      "rows": [],
+      "tookMs": 80,
+      "total": 0
+    },
+    "args": {},
+    "state": "bisect"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "f50b1825af988273ca90e2352704c7ca4901a63d",
+      "hooks": {
+        "commit": false,
+        "prePush": false
+      },
+      "lock": null,
+      "operation": null,
+      "rows": [
+        {
+          "added": 4,
+          "bytes": 46,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": "conflict",
+          "oldPath": null,
+          "path": "open.txt",
+          "removed": 0,
+          "staged": "none",
+          "stamp": "stamp of open.txt",
+          "startsTicked": false,
+          "submodule": null,
+          "target": null
+        },
+        {
+          "added": 1,
+          "bytes": 15,
+          "canDiscard": false,
+          "change": "conflict",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "settled.txt",
+          "removed": 1,
+          "staged": "none",
+          "stamp": "stamp of settled.txt",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 2
+    },
+    "args": {},
+    "state": "conflicts of no act"
+  },
+  {
+    "answer": {
+      "branch": "main",
+      "detached": false,
+      "head": "a208a10f1a69bac915d7534c207d4bf93c4e665f",
+      "hooks": {
+        "commit": true,
+        "prePush": true
+      },
+      "lock": {
+        "file": "/work/shop/.git/index.lock",
+        "forSeconds": 3
+      },
+      "operation": null,
+      "rows": [
+        {
+          "added": 1,
+          "bytes": 4,
+          "canDiscard": true,
+          "change": "modified",
+          "document": null,
+          "folded": false,
+          "kind": "text",
+          "leftOut": null,
+          "noTick": null,
+          "oldPath": null,
+          "path": "a.txt",
+          "removed": 1,
+          "staged": "none",
+          "stamp": "stamp of a.txt",
+          "startsTicked": true,
+          "submodule": null,
+          "target": null
+        }
+      ],
+      "tookMs": 80,
+      "total": 1
+    },
+    "args": {},
+    "state": "another Git holds the lock"
+  }
+]

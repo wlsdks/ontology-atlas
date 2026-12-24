@@ -9,6 +9,7 @@ import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { AcpPermissionCard } from './AcpPermissionCard';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
+import type { WriteCheck } from './chat-panel/chat-panel-props';
 
 noteOpenedProject('/Users/dana/my-product/atlas', '/Users/dana/my-product');
 
@@ -661,17 +662,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
 });
 
 describe('permission card: shows the document verdict before writing', () => {
-  function cardWithVerdict(
-    verdict: {
-      ok: boolean;
-      problems: Array<{
-        code: string;
-        message: string;
-        line?: number;
-        detail?: { key: string; values?: Record<string, string> };
-      }>;
-    } | null,
-  ) {
+  function cardWithCheck(check: WriteCheck | null, resolve: (optionId: string | null) => void = vi.fn()) {
     return (
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
@@ -687,20 +678,50 @@ describe('permission card: shows the document verdict before writing', () => {
               options: [
                 { optionId: 'reject', kind: 'reject_once', name: '거절' },
                 { optionId: 'allow', kind: 'allow_once', name: '허용' },
+                { optionId: 'always', kind: 'allow_always', name: '항상 허용' },
               ],
             },
-            resolve: vi.fn(),
+            resolve,
           }}
           vaultPath="/vault"
-          writeVerdict={verdict}
+          writeCheck={check}
         />
       </IntlProvider>
     );
   }
+  const cardWithVerdict = (verdict: Omit<Extract<WriteCheck, { state: 'checked' }>, 'state'>) => cardWithCheck({ state: 'checked', ...verdict });
 
-  it('says nothing when there is no verdict, rather than guessing', () => {
-    render(cardWithVerdict(null));
+  it('says nothing and lets the person allow at once where no check will come', () => {
+    render(cardWithCheck(null));
     expect(screen.queryByTestId('acp-permission-page-verdict')).toBeNull();
+    expect(screen.getByTestId('acp-permission-allow')).toBeEnabled();
+    expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
+  });
+
+  it.each([
+    ['the page fits', { state: 'checked', ok: true, problems: [] }, koMessages.acpChat.permission.pageFits],
+    ['the page has a problem', { state: 'checked', ok: false, problems: [{ code: 'uncited-fact', message: 'machine' }] }, '문제 1건'],
+    ['no check could be had', { state: 'unchecked' }, koMessages.acpChat.permission.pageUnchecked],
+  ] as const)('holds both allows while the page is checked, takes Deny at once, and lets go when %s', (_end, check, says) => {
+    const resolve = vi.fn();
+    const { rerender } = render(cardWithCheck({ state: 'checking' }, resolve));
+    const line = screen.getByTestId('acp-permission-page-verdict');
+    expect(line).toHaveTextContent(koMessages.acpChat.permission.pageChecking);
+    for (const allow of ['acp-permission-allow', 'acp-permission-allow-always']) {
+      expect(screen.getByTestId(allow)).toBeDisabled();
+      fireEvent.click(screen.getByTestId(allow));
+    }
+    expect(resolve).not.toHaveBeenCalled();
+    expect(screen.getByTestId('acp-permission-reject')).toBeEnabled();
+    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+
+    rerender(cardWithCheck(check, resolve));
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent(says);
+    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('acp-permission-allow'));
+    expect(resolve).toHaveBeenCalledExactlyOnceWith('allow');
   });
 
   it('a fitting page gets one quiet line and both buttons stay', () => {

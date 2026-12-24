@@ -195,8 +195,6 @@ pub enum Filtered<'a> {
     /// Which of these are stored through a filter that does not run here, so that their content
     /// can be neither compared nor stored.
     Stored(&'a [String]),
-    /// Which files a commit of these paths would store through one, new ones too.
-    Committed(&'a [&'a str]),
     /// Which of these are written through one.
     Written(&'a [String]),
     /// Which files of this commit are, once `git worktree add` checks it out. Refused where the new
@@ -229,13 +227,6 @@ pub fn filtered_files(
     let as_bytes = |names: &[String]| names.iter().map(|name| name.clone().into_bytes()).collect();
     let carrying = match question {
         Filtered::Stored(names) => git.carrying(&as_bytes(names), &replaced()?.clean, None)?,
-        Filtered::Committed(paths) => {
-            let clean = replaced()?.clean;
-            if clean.is_empty() {
-                return Ok(Vec::new());
-            }
-            git.carrying(&git.stored(paths, true)?, &clean, None)?
-        }
         Filtered::Written(names) => git.carrying(&as_bytes(names), &replaced()?.smudge, None)?,
         Filtered::CheckedOut(commit) => {
             refuse_unread_settings(cwd, &environment)?;

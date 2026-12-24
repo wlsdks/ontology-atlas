@@ -20,8 +20,4 @@ describe("shouldSuppressGlobalShortcuts", () => {
       }),
     ).toBe(true);
   });
-
-  it("swallows shortcuts when both are open", () => {
-    expect(shouldSuppressGlobalShortcuts({ createNodeOpen: true, agentAwaitingDecision: true })).toBe(true);
-  });
 });

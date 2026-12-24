@@ -14,6 +14,7 @@ import {
   type VectorStatus,
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
+import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
@@ -95,6 +96,10 @@ export interface LibraryBridgeOptions {
   permissionText?: string;
   permissionKind?: 'wiki' | 'ontology-patch';
   filePermission?: boolean;
+  /** What Rust says of the file a request names; `ask` when absent, which keeps every write on its card. */
+  pathVerdict?: AcpPermissionVerdict;
+  /** Whether the folder's disk opens `Wiki/` as `wiki/`; absent, the page check cannot tell. */
+  foldsCase?: boolean;
   /** Detected agents; none for a machine without one. */
   runtimes?: readonly LibraryRuntimeId[] | 'none';
   modes?: ReadonlyArray<{ id: string; name: string }>;
@@ -335,6 +340,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       request: args.request,
       files: Object.fromEntries(paths.filter((path) => path.endsWith('.md') && !isSource(path)).map((path) => [path, text(path)])),
       sources: paths.filter(isSource),
+      foldsCase: options.foldsCase,
     });
     if ('ok' in answered) return answered.ok;
     throw answered.error;
@@ -384,7 +390,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         } catch { /* a line the agent cannot parse is dropped, as the adapter does */ }
         return null;
       }
-      case 'acp_permission_verdict': return 'ask';
+      case 'acp_permission_verdict': return options.pathVerdict ?? 'ask';
       case 'acp_stop': case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;

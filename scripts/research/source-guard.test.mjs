@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { refusedFetch, setsOverrule } from '../lib/research/command-verdict.mjs';
 import { GH_READS, GIT_VERBS, PROGRAMS } from '../lib/research/reading-commands.mjs';
 import { programsInSettings, researcherProblem as problemIn } from '../lib/research/researcher-shell.mjs';
-import { simpleCommands } from '../lib/research/shell-words.mjs';
+import { simpleCommands } from '../lib/guards/shell-words.mjs';
 import { judgeUrl, overruledPages, sourceList } from '../lib/research/source-verdict.mjs';
 
 const env = {};
@@ -96,6 +96,7 @@ describe('a shell command, for every agent', () => {
       'curl "https://open.example/?u=https%3A%2F%2Fx.com"',
       'X=$(curl -s https://x.com/a)',
       'echo `curl -s https://x.com/a`',
+      'cat <<EOF\n$(curl -s https://x.com/a)\nEOF',
       'diff <(curl -s https://x.com/a) b',
       'while read u; do curl "$u"; done <<< https://x.com/a',
       "python3 -c \"import urllib.request; urllib.request.urlopen('https://x.com/a')\"",

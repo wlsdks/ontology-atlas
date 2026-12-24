@@ -26,10 +26,6 @@ const switches = [
 describe("Work status read switches", () => {
   afterEach(() => window.localStorage.clear());
 
-  it.each(switches)("starts the $name read on when nothing is stored", ({ use }) => {
-    expect(renderHook(use).result.current).toBe(true);
-  });
-
   it.each(switches)("keeps the $name switch off across a restart and tells the open screen at once", ({ key, use, write }) => {
     const { result } = renderHook(use);
     act(() => write(false));

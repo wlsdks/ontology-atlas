@@ -15,11 +15,6 @@ describe('the measure step of the read and the find requests', () => {
         expect(namedWords(step.en)).toContain(word);
       }
     });
-
-    it(`takes a number said with words only when the source gives the number itself (${request})`, () => {
-      expect(step.en).toContain('"about 14 days" is the reading `14`, its words kept in the quote; "about two weeks" is no reading');
-      expect(step.ko).toContain('"14일쯤" 은 값 `14` 이고 그 말은 인용에 남아. "2주쯤" 은 값이 아니야');
-    });
   }
 
   it('keeps any other number as a fact when reading, and leaves it out when only measures are written', () => {

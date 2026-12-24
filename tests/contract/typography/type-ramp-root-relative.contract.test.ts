@@ -31,7 +31,8 @@ function sourceFiles(): string[] {
 }
 
 /** Comments are blanked so a px value quoted in prose cannot read as a declaration. */
-const CODE = CSS.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '));
+const blankComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '));
+const CODE = blankComments(CSS);
 
 interface Declaration {
   readonly name: string;
@@ -39,22 +40,23 @@ interface Declaration {
   readonly line: number;
 }
 
-function declarations(prefix: 'text' | 'leading'): Declaration[] {
+function declarations(prefix: 'text' | 'leading', css: string = CSS): Declaration[] {
+  const code = blankComments(css);
   const found: Declaration[] = [];
   // ⚠️ `(?:^|[{;])` rather than `^`: a one-line scoped override — `[data-dense] { --text-body:
   // 12px; }` — puts the declaration after a brace on the same line, and an anchor that only
   // knows the line start walks straight past it. Nothing formats `app/globals.css` (no
   // prettier or stylelint in `package.json`), so that spelling is a live possibility rather
-  // than a hypothetical. The fourth self-probe below plants exactly that line.
+  // than a hypothetical. A self-probe below plants exactly that line.
   const pattern = new RegExp(`(?:^|[{;])[ \\t]*(--${prefix}-[a-z0-9-]+)\\s*:\\s*([^;{}]+);`, 'gm');
-  for (const match of CODE.matchAll(pattern)) {
+  for (const match of code.matchAll(pattern)) {
     // The `--text-<step>--line-height` companions are pointers at a `--leading-*` step, not
     // sizes of their own; the step they point at is checked on its own row.
     if (match[1].endsWith('--line-height')) continue;
     found.push({
       name: match[1],
       value: match[2].trim(),
-      line: CODE.slice(0, match.index).split('\n').length,
+      line: code.slice(0, match.index).split('\n').length,
     });
   }
   return found;
@@ -122,13 +124,9 @@ describe('the type ramp follows the root font size', () => {
   });
 
   it('a one-line scope override is caught too, since a declaration after a brace is a declaration', () => {
-    // The anchor's own probe: the same declaration, written after a brace on one line. An
-    // earlier version of this detector reported it as absent, which is the quietest way for a
-    // ramp step to come back to `px`.
-    const oneLine = '[data-dense] { --text-body: 12px; }';
-    const pattern = /(?:^|[{;])[ \t]*(--text-[a-z0-9-]+)\s*:\s*([^;{}]+);/gm;
-    const found = [...oneLine.matchAll(pattern)].map((m) => `${m[1]}: ${m[2].trim()}`);
-    expect(found).toEqual(['--text-body: 12px']);
+    // Reported as absent, a ramp step comes back to `px` in the quietest way there is.
+    const found = declarations('text', '[data-dense] { --text-body: 12px; }');
+    expect(found).toEqual([{ name: '--text-body', value: '12px', line: 1 }]);
   });
 
   it('type size tokens outside the prefix follow the root too, since the prefix must not become the spec', () => {
@@ -168,11 +166,7 @@ describe('the type ramp follows the root font size', () => {
   });
 
   it('the value read is a declaration rather than a comment, so px written in prose does not fool it', () => {
-    // Self-probe for the comment blanking: the file is full of prose citing `9.5px` and `14px`,
-    // and a detector that read those would report offenders that do not exist (or, worse, find
-    // a "declaration" in a history note and pass on it).
-    expect(CSS).toContain('9.5px');
-    const quotedInCode = declarations('text').filter((entry) => entry.value === '9.5px');
-    expect(quotedInCode).toEqual([]);
+    const css = '/* once\n  --text-label: 9.5px; */\n:root {\n  --text-label: 0.6875rem;\n}';
+    expect(declarations('text', css)).toEqual([{ name: '--text-label', value: '0.6875rem', line: 4 }]);
   });
 });

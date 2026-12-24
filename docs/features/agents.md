@@ -350,6 +350,11 @@ vault server.
   actually run (the command and its arguments, or the address), where the traffic goes,
   and that `.ontology-atlas/llm-audit.jsonl` records Atlas's own model calls only and
   does not cover it.
+- **On waits for the token, off waits for nothing** (2026-12-24). A server that needs a token
+  can be switched on, or allowed on this Mac, only once the keychain has said that the token is
+  there. Each server waits for its own references. The row says why while the keychain is asked,
+  and after five seconds says that it has not answered, since it may be asking for access; a
+  later answer still counts. A server that is on can always be switched off.
 - **The list lives in the folder**, at `.ontology-atlas/connectors.json`, which carries
   its own ignore rule. **No token is ever written there**: a credential-shaped variable
   holds a keychain reference, and the writer refuses a literal.

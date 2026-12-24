@@ -142,11 +142,9 @@ describe("computeSuggestedDependencies", () => {
     const current = makeProject({
       description: "IAM Core 는 중요합니다. IAM Core 를 통해 인증.",
     });
-    const candidates: Project[] = [makeProject({ slug: "iam-core", name: "IAM Core" })];
+    const twice = makeProject({ slug: "iam-core", name: "IAM Core" });
 
-    const result = computeSuggestedDependencies(current, candidates);
-    expect(result).toHaveLength(1);
-    expect(result[0].slug).toBe("iam-core");
+    expect(computeSuggestedDependencies(current, [twice, twice]).map((r) => r.slug)).toEqual(["iam-core"]);
   });
 
   it("returns the matching excerpt", () => {

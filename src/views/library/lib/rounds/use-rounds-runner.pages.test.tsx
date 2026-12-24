@@ -10,6 +10,7 @@ import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 
+import { PAGE_CHECK_LIMIT_MS } from '../turns/check-in-time';
 import { useRoundsRunner } from './use-rounds-runner';
 
 const h = vi.hoisted(() => ({
@@ -20,6 +21,8 @@ const h = vi.hoisted(() => ({
   files: {} as Record<string, string>,
   links: {} as Record<string, string[]>,
   delays: {} as Record<string, number>,
+  /** False for a page check that never comes back. */
+  checkAnswers: true,
   /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
   turnsDecided: 0,
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
@@ -40,6 +43,8 @@ vi.mock('./ask-round-library', () => ({
   askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
 vi.mock('@/features/acp-session', async () => ({
+  ...(await import('@/features/acp-session/model/permissions/path-below')),
+  pathsNamedBy: (await import('@/features/acp-session/model/permissions/permission-request')).pathsNamedBy,
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
   atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
   connectorAcpServers: () => [],
@@ -55,8 +60,9 @@ vi.mock('@/features/acp-session', async () => ({
 vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
   buildCompileBrief: () => 'compile brief',
-  judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
-  wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
+  judgePageWrite: ((judge) => (...asked: Parameters<typeof judge>) => (h.checkAnswers ? judge(...asked) : new Promise(() => {})))(
+    (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
+  ),
   keepCopy: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),
@@ -186,6 +192,7 @@ async function pass(requests: Request[], { apply = tool, person, files = { 'wiki
   await flush();
   act(() => result.current.runNow('svc'));
   await flush();
+  if (!h.checkAnswers) await act(() => vi.advanceTimersByTimeAsync(PAGE_CHECK_LIMIT_MS));
   await act(untilTurnDecided);
   await act(() => vi.advanceTimersByTimeAsync(6_000));
   await act(untilPassRecorded);
@@ -208,6 +215,7 @@ afterEach(() => {
   h.files = {};
   h.links = {};
   h.delays = {};
+  h.checkAnswers = true;
 });
 
 describe('a document pass judges each write against the page as its earlier writes left it', () => {
@@ -237,6 +245,20 @@ describe('a document pass judges each write against the page as its earlier writ
   it('tells a page the pass created from one it revised, in the wiki log', async () => {
     await pass([write(PAGE, onDisk.replace('<the page name>', 'Plan')), write('/vault/wiki/refunds.md', onDisk)]);
     expect(vi.mocked(appendWikiLog).mock.lastCall?.[1].summary).toBe('confluence → plan (revised), refunds (new)');
+  });
+});
+
+describe('a write a document pass cannot have checked', () => {
+  it('refuses a page whose check is not back in time, and goes on to the next request', async () => {
+    h.checkAnswers = false;
+    const decisions = await pass([write(PAGE, onDisk), write('/vault/sources/refunds.md', '# Refunds')]);
+    expect(decisions).toEqual([{ reject: 'wiki/plan.md' }, 'write sources/refunds.md']);
+    expect(lines()[0]).toMatchObject({ written: ['sources/refunds.md'], refused: ['wiki/plan.md'] });
+  });
+
+  it('refuses an edit that leads with a document and lists a wiki page too', async () => {
+    const both = { ...write('/vault/sources/refunds.md', '# Refunds'), statedPaths: ['/vault/sources/refunds.md', PAGE] };
+    expect(await pass([both])).toEqual([{ reject: 'wiki/plan.md' }]);
   });
 });
 

@@ -37,7 +37,8 @@ describe('composerGrowth', () => {
   });
 
   it('at any line count the height is whole lines plus chrome, leaving no room for half a line', () => {
-    for (let rows = 1; rows <= 12; rows += 1) {
+    // Between two whole lines too: a fraction is what a zoomed page or an unloaded font measures.
+    for (const rows of [1, 2, 3, 3.4, 3.6, 5.5, 6, 7, 12]) {
       const growth = composerGrowth({ ...BASE, contentHeight: rowsToContent(rows) });
       expect(growth).not.toBeNull();
       const text = growth!.height - BASE.paddingBlock - BASE.borderBlock;

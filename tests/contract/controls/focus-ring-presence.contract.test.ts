@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { controlClass } from '../../../src/shared/ui/control-class';
+import { controlClass, type ControlClassOptions, type ControlSize } from '../../../src/shared/ui/control-class';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /** A comment is not a value — a trap stepped on four times in this round. */
@@ -57,8 +57,12 @@ const OUTLINE_OFF = 'focus-visible:outline-hidden';
 /** Either spelling turns the browser ring off, so the scan below reads both. */
 const TURNS_OUTLINE_OFF = /focus-visible:outline-(?:none|hidden)\b/;
 
-const SHAPES = ['chip', 'icon', 'row', 'link', 'pill', 'card'] as const;
-const SIZES = ['sm', 'md', 'lg'] as const;
+type ControlShape = NonNullable<ControlClassOptions['shape']>;
+/** Records rather than arrays: a shape or size the value layer gains is a type error here until it is listed. */
+const SHAPE_ROWS: Record<ControlShape, true> = { chip: true, icon: true, row: true, pill: true, card: true, link: true, tile: true, segment: true };
+const SIZE_ROWS: Record<ControlSize, true> = { xs: true, sm: true, md: true, lg: true };
+const SHAPES = Object.keys(SHAPE_ROWS) as ControlShape[];
+const SIZES = Object.keys(SIZE_ROWS) as ControlSize[];
 
 describe('keyboard focus — the base layer lays the floor and the value layer builds on it', () => {
   /**
@@ -89,12 +93,7 @@ describe('keyboard focus — the base layer lays the floor and the value layer b
     const missing: string[] = [];
     for (const shape of SHAPES) {
       for (const size of SIZES) {
-        let out = '';
-        try {
-          out = controlClass({ shape, size } as Parameters<typeof controlClass>[0]);
-        } catch {
-          continue; // No such combination means it is outside this contract
-        }
+        const out = controlClass({ shape, size });
         if (!out.includes(RING) || !out.includes(OUTLINE_OFF)) missing.push(`${shape}/${size}`);
       }
     }

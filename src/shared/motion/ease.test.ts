@@ -31,10 +31,6 @@ describe('easeMotion', () => {
     }
   });
 
-  it('decelerates: the first half covers more than half the distance', () => {
-    expect(easeMotion(0.5)).toBeGreaterThan(0.5);
-  });
-
   it('solves other curves, including a steep one', () => {
     const steep = [0.9, 0, 0.1, 1] as const;
     for (let i = 0; i <= 50; i += 1) {

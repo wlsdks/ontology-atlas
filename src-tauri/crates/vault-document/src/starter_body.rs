@@ -66,3 +66,27 @@ pub fn starter_body(kind: &str, title: &str) -> Option<String> {
     };
     Some(template + &closing_line())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::KNOWN_KINDS;
+
+    #[test]
+    fn every_kind_an_agent_may_write_starts_with_a_body_that_points_at_the_contract() {
+        for kind in KNOWN_KINDS {
+            let body = starter_body(kind, "Sample");
+            // The vault README is Atlas's own to write.
+            if kind == "vault-readme" {
+                assert_eq!(body, None);
+                continue;
+            }
+            assert!(
+                body.is_some_and(
+                    |text| text.starts_with("# Sample\n") && text.contains(META_MODEL_REFERENCE)
+                ),
+                "{kind}"
+            );
+        }
+    }
+}

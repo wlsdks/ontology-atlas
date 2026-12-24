@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { parseAcpWorkReceipts, type AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
@@ -95,6 +95,19 @@ describe('meaning transition decision coordinator', () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(terminal.record.git.source).toMatchObject({ status: 'unavailable' });
     expect(terminal.record.receipts).toEqual({ codeChecks: 'unknown', merge: 'unknown', deployment: 'unknown' });
+  });
+
+  it('rejects a receipt of another folder, and one read back from a folder, which names none', async () => {
+    const { coordinator } = harness();
+    const decision = await coordinator.recordDecision(await fixture());
+    if (decision.status !== 'archived') throw new Error('decision expected');
+    const refuse = (sent: AcpWorkReceipt) => expect(coordinator.recordTerminal({
+      decisionId: decision.record.decisionId, receipt: sent, isCurrent: () => true })).rejects.toThrow(/origin/);
+    await refuse(receipt({ origin: { ...receipt().origin!, vaultId: '/other-vault' } }));
+    const [stored] = parseAcpWorkReceipts(JSON.stringify(receipt({ id: 'receipt-2' })));
+    expect(stored?.origin).toMatchObject({ sessionId: 'session-1', toolCallId: 'tool-1' });
+    // @ts-expect-error -- the type already refuses a stored row; a caller that casts is refused here.
+    await refuse(stored);
   });
 
   it('rejects wrong identity and receipts synthesized without explicit origin or writer correlation', async () => {

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draftStorageKey } from '@/entities/docs-vault';
 import {
   clearEditorDraft,
   moveEditorDraft,
@@ -22,10 +21,6 @@ const draft: EditorDraft = {
 afterEach(() => window.localStorage.clear());
 
 describe('draft storage', () => {
-  it('keys a draft by vault and slug so two folders never share one', () => {
-    expect(draftStorageKey('vault-a', 'page')).not.toBe(draftStorageKey('vault-b', 'page'));
-  });
-
   it('reads back what it wrote, and nothing after clear', () => {
     writeEditorDraft('vault-a', draft);
     expect(readEditorDraft('vault-a', draft.slug)).toEqual(draft);

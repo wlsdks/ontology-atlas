@@ -12,11 +12,14 @@ export function isRetainedAnswerPath(path: string): boolean {
     && path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
 }
 
-/** Noncanonical requests cannot use aliases to inherit automatic write permission. */
+/**
+ * Noncanonical requests cannot use aliases to inherit automatic write permission, and a saved answer
+ * is one in any letter case, since a disk may open `Answers/` as `answers/`.
+ */
 export function automaticWikiWriteAllowed(path: string): boolean {
   return path.startsWith('wiki/') && path.endsWith('.md') && !/[\\\0]/.test(path)
     && path.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
-    && !isRetainedAnswerPath(path);
+    && !isRetainedAnswerPath(path.normalize('NFC').toUpperCase().toLowerCase());
 }
 
 function isAnswerReference(value: string): boolean {

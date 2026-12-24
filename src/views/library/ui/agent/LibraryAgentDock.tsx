@@ -2,7 +2,6 @@ import { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
-import type { PageWriteRequest, PageWriteVerdict } from "@/features/library";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
@@ -76,8 +75,8 @@ export function LibraryAgentDock({
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
   requestHost?: LibraryRequestHost;
-  /** Judges a wiki page write before the permission card asks; see `judgePageWrite`. */
-  judgeWrite?: (request: PageWriteRequest) => PageWriteVerdict | null;
+  /** Checks a wiki page write while the permission card asks; see `usePageWriteCheck`. */
+  judgeWrite?: AcpChatPanelProps["judgeWrite"];
   /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
   autoDecide?: AcpChatPanelProps["autoDecide"];
   /** Sees each turn start and hands back what to do when it ends; the wiki log hangs here. */

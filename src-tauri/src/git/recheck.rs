@@ -6,6 +6,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,7 +20,9 @@ use super::code_sources::CodeSources;
 use super::document::withheld::{GuardedChange, SecretLines};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
-use super::repo::{find_repo_root, find_repo_root_or_refusal, get_head_hash, vault_pathspec};
+use super::repo::{
+    find_repo_root, find_repo_root_or_refusal, read_head, unfinished, vault_pathspec,
+};
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
     run_git_with_deadline, validate_vault_dir, would_go_unsigned,
@@ -148,7 +151,7 @@ struct CommitPlace {
 
 /// Read again right before every commit and undo, not only before the turn.
 fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
-    let head = get_head_hash(repo_root)?;
+    let head = read_head(repo_root)?;
     let branch = match hardened_repository(repo_root).checked_out_branch() {
         Err(hardened_git::GitReadError::Run(hardened_git::GitRunError::TimedOut)) => {
             return Err(crate::git::LocalRun::Read.timeout_code().to_string());
@@ -184,8 +187,12 @@ fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Result<Option<S
     if detached {
         return Ok(Some("detached HEAD".into()));
     }
-    let operation = operation_in_progress(repo_root)?;
-    Ok(operation.map(|operation| format!("{operation} in progress")))
+    let operation = unfinished(repo_root)?.map(|operation| match operation {
+        // The page words an unfinished `git am` as the rebase it is ended like.
+        OperationInProgress::Patches => OperationInProgress::Rebase,
+        named => named,
+    });
+    Ok(operation.map(|operation| format!("{} in progress", operation.name())))
 }
 
 /// Why the settings here allow no commit by Atlas itself. An unsigned one is never made on a branch
@@ -195,27 +202,6 @@ fn settings_hold(repo_root: &Path) -> Result<Option<&'static str>, String> {
         return Ok(Some(SIGNER_HOLD));
     }
     Ok((!has_identity(repo_root, &[])?).then_some(IDENTITY_HOLD))
-}
-
-/// Every operation Git can be stopped in, where `repo::operation_in_progress` names the two the
-/// Git screen words.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Result<Option<&'static str>, String> {
-    let out = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
-    if !out.success {
-        return Ok(None);
-    }
-    let git_dir = PathBuf::from(out.stdout.trim());
-    let left = [
-        ("MERGE_HEAD", "merge"),
-        ("CHERRY_PICK_HEAD", "cherry-pick"),
-        ("REVERT_HEAD", "revert"),
-        ("rebase-merge", "rebase"),
-        ("rebase-apply", "rebase"),
-        ("BISECT_LOG", "bisect"),
-    ]
-    .into_iter()
-    .find(|(marker, _)| git_dir.join(marker).exists());
-    Ok(left.map(|(_, operation)| operation))
 }
 
 /// The branch `refs/remotes/origin/HEAD` names, as `base_line::remote_default` reads it.
@@ -317,7 +303,7 @@ struct CodeSince {
 impl CodeSince {
     fn of(root: PathBuf) -> Self {
         Self {
-            head: get_head_hash(&root)
+            head: read_head(&root)
                 .ok()
                 .flatten()
                 .unwrap_or_else(|| "HEAD".into()),
@@ -759,7 +745,7 @@ impl Vault {
     }
 
     fn head(&self) -> Option<String> {
-        get_head_hash(&self.repo_root).ok().flatten()
+        read_head(&self.repo_root).ok().flatten()
     }
 
     /// Why no commit can hold one of these documents, asked before any is rewritten: only the

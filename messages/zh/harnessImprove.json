@@ -254,12 +254,6 @@
     "proposalTag": "提议 {rank}",
     "weeklyTitle": "我的会话数值，按周 · 越低越好"
   },
-  "reason": {
-    "notFound": "未找到",
-    "denied": "无权限",
-    "notRegular": "不是普通文件",
-    "unreadable": "无法读取"
-  },
   "verdict": {
     "helped": "有效",
     "same": "无变化",

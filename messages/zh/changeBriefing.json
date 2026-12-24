@@ -214,7 +214,6 @@
   "overviewStep": "01 · 摘要",
   "previousFile": "上一个文件",
   "nextFile": "下一个文件",
-  "chooseFile": "选择其他文件",
   "filePosition": "第 {index} 个文件，共 {total} 个",
   "groupFiles": "此分组中的文件",
   "findFile": "查找更改的文件",

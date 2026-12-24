@@ -1,13 +1,24 @@
 use std::path::{Path, PathBuf};
 
+use hardened_git::OperationInProgress;
 use source_scan::{FolderPlacementError, place_folder};
 
+use super::briefing::valid_hash;
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, run_git};
 use crate::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
+
+/// What a file inside `.git` holds. Anything else under its name is an error: a pipe there would hold
+/// the read for ever.
+pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
+    if !std::fs::symlink_metadata(file)?.is_file() {
+        return Err(std::io::Error::other("not a plain file"));
+    }
+    std::fs::read(file)
+}
 
 /// `Ok(None)` outside a git repo, and also in one Git refuses: [`find_repo_root_or_refusal`] tells
 /// the two apart.
@@ -60,6 +71,25 @@ pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf
 
 pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {
     toplevel.join(".git").exists() && crate::vault_root_rejection(toplevel).is_none()
+}
+
+/// Whether `folder` holds what Git keeps, not files a person works on: a bare repository, a `.git`
+/// folder, any folder inside either, or a folder whose `.git` names a bare repository. None has a
+/// work tree, so [`find_repo_root`] answers as it does outside a repository. A `git init` there would
+/// put a second, empty repository where everybody who has the folder as a remote then arrives.
+///
+/// Every run here refuses to find a bare repository by itself (`hardened_git`), which would read as
+/// "no" to this question. It is allowed for this one alone: `rev-parse` starts no program.
+pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
+    let asked = [
+        "-c",
+        "safe.bareRepository=all",
+        "rev-parse",
+        "--is-inside-git-dir",
+        "--is-bare-repository",
+    ];
+    let out = run_git(folder, &asked)?;
+    Ok(out.success && out.stdout.lines().any(|answer| answer == "true"))
 }
 
 /// `Err` outside a repo; this never auto-inits. The `git_init` button is a separate,
@@ -133,8 +163,27 @@ pub(super) fn divergence_counts(
     Ok((ahead, behind))
 }
 
-pub(super) fn get_head_hash(repo_root: &Path) -> Result<Option<String>, String> {
-    answer(repo_root, &["rev-parse", "HEAD"])
+/// The commit `HEAD` names, `None` before the first one. Git ends alike when it only failed, and what
+/// no commit holds is read with other rules, so that is an error here.
+pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
+    let named = run_git(repo_root, &["rev-parse", "HEAD"])?;
+    let hash = named.stdout.trim();
+    if named.success && valid_hash(hash) {
+        return Ok(Some(hash.to_string()));
+    }
+    // Before its first commit a branch is checked out that no list of branches holds.
+    if let Some(branch) = answer(repo_root, &["symbolic-ref", "-q", "HEAD"])? {
+        let same = ["for-each-ref", "--format=%(refname)", &branch];
+        let same = run_git(repo_root, &same)?;
+        if same.success && !same.stdout.lines().any(|name| name == branch) {
+            return Ok(None);
+        }
+    }
+    let said = first_nonempty_line(&named.stderr);
+    Err(coded(
+        "git-command-failed",
+        said.unwrap_or_else(|| "HEAD".into()),
+    ))
 }
 
 pub(super) fn get_remote_url(
@@ -144,20 +193,15 @@ pub(super) fn get_remote_url(
     answer(repo_root, &["remote", "get-url", remote_name])
 }
 
-/// A merge or rebase git stopped in the middle of, read from the marker files git leaves in its
-/// directory. While one stands, a commit, Pull or Push would act on a half-finished state.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Result<Option<&'static str>, String> {
-    let marker = |name: &str| -> Result<bool, String> {
-        let place = answer(repo_root, &["rev-parse", "--git-path", name])?;
-        Ok(place.is_some_and(|place| repo_root.join(place).exists()))
-    };
-    Ok(if marker("rebase-merge")? || marker("rebase-apply")? {
-        Some("rebase")
-    } else if marker("MERGE_HEAD")? {
-        Some("merge")
-    } else {
-        None
-    })
+/// What Git was stopped in the middle of. One that did not answer is an error, never "nothing".
+pub(super) fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
+    let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
+    if !place.success {
+        let said = first_nonempty_line(&place.stderr);
+        return Err(coded("git-command-failed", said.unwrap_or_default()));
+    }
+    let git_dir = place.stdout.trim_end_matches(['\r', '\n']);
+    Ok(OperationInProgress::in_git_dir(Path::new(git_dir)))
 }
 
 /// `git symbolic-ref -q HEAD` fails exactly then.

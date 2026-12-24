@@ -227,6 +227,9 @@ describe('Recheck', () => {
     const mixed = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: true }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
     rerender(view({ recheck: mixed, availability: 'measured', reading: false, mapCheck: null }));
     expect(lede()).toHaveTextContent('2 parts to look at again1 of them points to a file that is not there.');
+    const moved = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: false }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
+    rerender(view({ recheck: moved, availability: 'measured', reading: false, mapCheck: null }));
+    expect(lede()).toHaveTextContent('Their code changed after their documents were written.');
   });
 
   it('takes a check from the card, then says why the row stays and is still left, and offers Undo', () => {
