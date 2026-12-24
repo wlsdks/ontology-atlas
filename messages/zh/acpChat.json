@@ -153,11 +153,11 @@
       "canonicalPreviewNote": "写入器会重建格式和注释。接受语义之前，请审阅这份完整内容。",
       "previewUnavailable": "无法获得写入器的确切输出。接受语义需要已有的 UID 和有效的单文档补丁。",
       "decisionSave": {
-        "unsaved": "此决定尚未保存到历史。",
+        "unsaved": "此决定尚未保存。",
         "saved": "语义决定已保存。执行、代码检查、合并和部署仍各自独立。",
         "failed": "无法保存语义决定。请检查文件夹后重试。"
       },
-      "terminalSaveFailed": "语义决定已保留，但其最新的执行结果未能保存。历史中可能仍显示为未验证。",
+      "terminalSaveFailed": "语义决定已保留，但其最新的执行结果未能保存。已保存的记录中仍为未验证。",
       "noSemanticDelta": "此请求不会改变已解析的语义，无需记录语义决定。",
       "rationale": "为什么接受这种解读？（可选）",
       "bodyInDetails": "正文其余的更改在“详情”中完整显示。",
