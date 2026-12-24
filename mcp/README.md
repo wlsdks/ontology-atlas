@@ -262,12 +262,12 @@ at start. The first row that applies wins, and `connection_info` names it as
 | `repoResolution` | The repository root |
 |---|---|
 | `OATLAS_REPO_ROOT` | the folder that variable names |
-| `git.rev-parse` | the Git repository around the vault, else the one around the folder the server was started in; never the home folder or a folder that holds it, also when it is kept in Git |
-| `process.cwd` | the folder the server was started in, only when that is the vault or a folder inside it |
+| `git.rev-parse` | the Git repository around the vault, else the one around the folder the server was started in. Its top must hold the `.git` entry and contain that folder, whatever its own settings say; never the home folder or a folder that holds it, also when it is kept in Git |
+| `process.cwd` | the folder the server was started in, only when that is the vault or a folder inside it, and the vault is not the home folder or a folder that holds it |
 | `none` | no repository is known: `repoRoot` is the vault, and nothing outside it is read as code |
 
-With `none`, a tool that needs the code answers with an error that says what to
-add and where. Name the code folder in the registration's `env` and restart the
+With `none`, a tool that needs the code answers with an error that says why no
+repository is known. Every refusal of a folder says what to set and where. Name the code folder in the registration's `env` and restart the
 host when the code is not in a Git repository of its own, or when the vault is
 kept apart from it and the host does not start servers in the code's folder:
 

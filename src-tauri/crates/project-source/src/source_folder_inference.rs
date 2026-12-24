@@ -5,9 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{ProbeFolder, is_same_folder};
+use confined_files::{ProbeFolder, is_same_folder, recorded_home_folder};
 
-use crate::git_state::find_git_root;
+use crate::git_state::{NoRepository, repository_around};
 
 /// Folder levels walked up from the vault before giving up.
 const MAX_ANCESTOR_DEPTH: usize = 12;
@@ -58,14 +58,13 @@ fn real_folder(path: &Path) -> Option<PathBuf> {
 }
 
 /// Every folder this process may call the person's home, links resolved: what the environment names
-/// and, where it names none, the account's record (`std::env::home_dir`), since a host may start a
-/// server with an environment of its own.
+/// and what the account records, since a host may start a server with an environment of its own.
 fn home_folders() -> Vec<PathBuf> {
     ["HOME", "USERPROFILE"]
         .into_iter()
         .filter_map(std::env::var_os)
         .map(PathBuf::from)
-        .chain(std::env::home_dir())
+        .chain(recorded_home_folder())
         .filter(|home| !home.as_os_str().is_empty())
         .filter_map(|home| real_folder(&home))
         .collect()
@@ -86,6 +85,16 @@ pub fn is_too_wide_to_infer(folder: &Path) -> bool {
     real_folder(folder).is_none_or(|real| too_wide(&real, &home_folders()))
 }
 
+/// The repository around `folder` that may stand for the code though nobody named it. Git answers
+/// with a home folder kept in Git from any folder below it, and that one never does.
+pub fn repository_to_infer(folder: &Path) -> Result<PathBuf, NoRepository> {
+    let top = repository_around(folder)?;
+    if is_too_wide_to_infer(&top) {
+        return Err(NoRepository::HoldsHome);
+    }
+    Ok(top)
+}
+
 fn holds_manifest(folder: &Path) -> bool {
     ProbeFolder::open(folder)
         .is_ok_and(|open| MANIFEST_FILES.iter().any(|name| open.has_file(name)))
@@ -94,19 +103,16 @@ fn holds_manifest(folder: &Path) -> bool {
 /// The proposal for `vault`; `None` when no enclosing code folder exists.
 pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
     let vault = real_folder(vault)?;
-    let homes = home_folders();
-    let allowed = |path: &Path| !too_wide(path, &homes) && vault.starts_with(path);
-    if let Some(root) = find_git_root(&vault).and_then(|found| real_folder(&found))
-        && allowed(&root)
-    {
+    if let Ok(root) = repository_to_infer(&vault) {
         return Some(InferredFolder {
             root,
             marker: InferenceMarker::EnclosingGitRepository,
         });
     }
-    let mut cursor = vault.clone();
+    let homes = home_folders();
+    let mut cursor = vault;
     for _ in 0..=MAX_ANCESTOR_DEPTH {
-        if holds_manifest(&cursor) && allowed(&cursor) {
+        if holds_manifest(&cursor) && !too_wide(&cursor, &homes) {
             return Some(InferredFolder {
                 root: cursor,
                 marker: InferenceMarker::AncestorProjectManifest,
@@ -120,7 +126,8 @@ pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
 #[cfg(test)]
 #[expect(
     clippy::disallowed_methods,
-    reason = "a test builds its folders with the standard library"
+    clippy::disallowed_types,
+    reason = "a test builds its folders and starts its programs with the standard library"
 )]
 mod tests {
     use super::*;
@@ -143,6 +150,53 @@ mod tests {
         for project in ["/people/dana/shop", "/people/dan", "/srv/shop"] {
             assert!(!too_wide(Path::new(project), &homes), "{project}");
         }
+    }
+
+    /// A host may start the server with a `HOME` of its own. The environment belongs to the whole
+    /// process, so the question is asked in a second run of this test.
+    #[test]
+    fn the_accounts_own_home_folder_is_too_wide_though_the_environment_names_another() {
+        const ASKED: &str = "ATLAS_TEST_RECORDED_HOME";
+        if let Some(home) = std::env::var_os(ASKED) {
+            assert!(is_too_wide_to_infer(Path::new(&home)));
+            return;
+        }
+        let home = recorded_home_folder().expect("this account has a home folder");
+        let elsewhere = tempfile::tempdir().expect("folder");
+        let answer = std::process::Command::new(std::env::current_exe().expect("this program"))
+            .args(["--exact", "source_folder_inference::tests::the_accounts_own_home_folder_is_too_wide_though_the_environment_names_another"])
+            .env("HOME", elsewhere.path())
+            .env("USERPROFILE", elsewhere.path())
+            .env(ASKED, &home)
+            .output()
+            .expect("the second run");
+        let said = String::from_utf8_lossy(&answer.stdout);
+        assert!(answer.status.success(), "{said}");
+        assert!(said.contains("1 passed"), "{said}");
+    }
+
+    /// The settings of a repository name no folder outside it, though Git repeats what they name.
+    #[test]
+    fn a_folder_that_the_repositorys_own_settings_name_is_not_proposed() {
+        let top = tempfile::tempdir().expect("folder");
+        let vault = top.path().join("vault");
+        let beside = top.path().join("beside");
+        std::fs::create_dir_all(&vault).expect("vault");
+        std::fs::create_dir_all(&beside).expect("beside");
+        let git = |arguments: &[&str]| {
+            let status = std::process::Command::new("git")
+                .args(arguments)
+                .current_dir(&vault)
+                .status();
+            assert!(status.expect("git runs").success(), "{arguments:?}");
+        };
+        git(&["init", "-q"]);
+        let real = real_folder(&vault).expect("real");
+        assert_eq!(repository_to_infer(&vault), Ok(real));
+        git(&["config", "core.worktree", &beside.to_string_lossy()]);
+        let refused = Err(NoRepository::NamesAnotherFolder);
+        assert_eq!(repository_to_infer(&vault), refused);
+        assert_eq!(infer_source_folder(&vault), None);
     }
 
     #[test]

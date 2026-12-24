@@ -252,7 +252,8 @@ impl Repository {
     pub fn top_level(&self) -> Result<Option<PathBuf>, GitReadError> {
         let output = self.read(&["rev-parse", "--show-toplevel"])?;
         let text = output.stdout_text();
-        Ok((output.success() && !text.trim().is_empty()).then(|| PathBuf::from(text.trim())))
+        Ok((output.success() && !text.trim().is_empty())
+            .then(|| PathBuf::from(text.strip_suffix('\n').unwrap_or(&text))))
     }
 
     /// [`Self::top_level`] for a caller that has to say why there is none: `git`'s refusal is the

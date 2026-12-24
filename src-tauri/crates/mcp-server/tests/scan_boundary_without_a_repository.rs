@@ -1,7 +1,7 @@
-//! The scan boundary of a server that was given no repository: the folder it happened to be started
-//! in is not one, so no tool reads outside the vault, and a tool that needs the code says what to
-//! set. A named repository, the repository a server is started in and a start in the vault still
-//! work.
+//! The scan boundary of a server whose launcher named no repository. Git's answer counts only when
+//! it is the repository of the folder asked about and is not the home folder; the folder the server
+//! happened to be started in counts only inside the vault. Otherwise no tool reads outside the
+//! vault, and a refusal says why there is no repository and what to set.
 
 #![expect(
     clippy::disallowed_methods,
@@ -91,10 +91,21 @@ impl Scene {
 
     /// The answer to each of `calls`, from one server started in `folder`.
     fn answers(&self, folder: &Path, repository: Option<&Path>, calls: &[Call]) -> Vec<Value> {
-        let vault = self.vault().to_string_lossy().into_owned();
         let named = repository.map(|path| path.to_string_lossy().into_owned());
+        let named = named.as_deref().map(|path| ("OATLAS_REPO_ROOT", path));
+        self.answers_with(folder, named.as_slice(), calls)
+    }
+
+    /// [`Self::answers`] with `variables` in the server's environment.
+    fn answers_with(
+        &self,
+        folder: &Path,
+        variables: &[(&str, &str)],
+        calls: &[Call],
+    ) -> Vec<Value> {
+        let vault = self.vault().to_string_lossy().into_owned();
         let mut environment = vec![("OATLAS_VAULT", vault.as_str())];
-        environment.extend(named.as_deref().map(|path| ("OATLAS_REPO_ROOT", path)));
+        environment.extend(variables);
         let input: String = (1_u32..)
             .zip(calls)
             .map(|(id, (tool, arguments))| call(id, tool, &arguments.to_string()))
@@ -137,24 +148,24 @@ fn write(root: &Path, name: &str, text: &str) {
 
 /// Makes `folder` a repository with one commit, which a stamp of its source needs.
 fn start_git(folder: &Path) {
-    for arguments in [
-        &["init", "-q"][..],
-        &["add", "."],
-        &["commit", "-q", "--no-gpg-sign", "-m", "plant"],
-    ] {
-        let status = std::process::Command::new("git")
-            .args([
-                "-c",
-                "user.name=test",
-                "-c",
-                "user.email=test@example.invalid",
-            ])
-            .args(arguments)
-            .current_dir(folder)
-            .status()
-            .expect("git runs");
-        assert!(status.success(), "git {arguments:?}");
-    }
+    git(folder, &["init", "-q"]);
+    git(folder, &["add", "."]);
+    git(folder, &["commit", "-q", "--no-gpg-sign", "-m", "plant"]);
+}
+
+fn git(folder: &Path, arguments: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args(arguments)
+        .current_dir(folder)
+        .status()
+        .expect("git runs");
+    assert!(status.success(), "git {arguments:?}");
 }
 
 /// Every tool that takes a folder to read, asked for `folder`.
@@ -213,7 +224,7 @@ fn assert_all_refused(calls: &[Call], answers: &[Value], code: &str) {
         assert_eq!(answer["isError"], true, "{tool} {arguments}: {answer}");
         assert_eq!(answer["structuredContent"]["errorCode"], code, "{tool}");
         let text = text_of(answer);
-        assert!(text.contains("Add OATLAS_REPO_ROOT"), "{tool}: {text}");
+        assert!(text.contains("set OATLAS_REPO_ROOT"), "{tool}: {text}");
         assert!(!answer.to_string().contains(BESIDE_MARK), "{tool}: {text}");
     }
 }
@@ -412,4 +423,194 @@ fn a_repository_below_a_home_folder_kept_in_git_is_still_the_one_of_the_vault_in
     assert_names_folder(&connection["repoRoot"], &beside);
     let calls = calls_naming(&beside);
     assert_all_answered(&calls, &scene.answers(&scene.wide, None, &calls));
+}
+
+/// Each way a repository's own settings name `target` as the folder of its files.
+fn settings_naming(target: &Path) -> [(&'static str, Vec<(&'static str, String)>); 3] {
+    let head = ("HEAD", "ref: refs/heads/main\n".to_string());
+    let target = target.to_string_lossy().replace('\\', "/");
+    let named = format!("[core]\n\trepositoryformatversion = 0\n\tworktree = {target}\n");
+    let extended = "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tworktreeConfig = true\n";
+    [
+        ("config", vec![head.clone(), ("config", named.clone())]),
+        (
+            "config.worktree",
+            vec![
+                head.clone(),
+                ("config", extended.to_string()),
+                ("config.worktree", named.clone()),
+            ],
+        ),
+        ("a .git file", vec![head, ("config", named)]),
+    ]
+}
+
+/// Makes `vault` a repository whose settings name `target`, in the way called `shape`.
+fn plant_settings(vault: &Path, shape: &str, files: &[(&str, String)]) {
+    let _ = std::fs::remove_dir_all(vault.join(".git"));
+    let _ = std::fs::remove_file(vault.join(".git"));
+    let folder = if shape == "a .git file" {
+        write(vault, ".git", "gitdir: kept-apart\n");
+        vault.join("kept-apart")
+    } else {
+        vault.join(".git")
+    };
+    std::fs::create_dir_all(folder.join("objects")).expect("objects");
+    std::fs::create_dir_all(folder.join("refs/heads")).expect("refs");
+    for (name, text) in files {
+        write(&folder, name, text);
+    }
+}
+
+/// A vault may come from anyone, and its settings with it: they name no folder as the code.
+#[test]
+fn a_setting_in_the_vaults_own_repository_does_not_choose_the_folder_that_is_read() {
+    let scene = Scene::plant();
+    let (vault, beside) = (scene.vault(), scene.beside());
+    let document = beside.join("RULES.md");
+    // The neighbour is a repository but does not hold the vault; the wide folder is the reverse.
+    start_git(&beside);
+    for target in [&beside, &scene.wide] {
+        for (shape, files) in settings_naming(target) {
+            plant_settings(&vault, shape, &files);
+            for folder in [&scene.wide, &vault] {
+                let connection = scene.connection(folder);
+                assert_ne!(connection["repoResolution"], "git.rev-parse", "{shape}");
+                assert_names_folder(&connection["repoRoot"], &vault);
+
+                let calls = calls_naming(&beside);
+                let answers = scene.answers(folder, None, &calls);
+                assert_all_refused(&calls, &answers, "invalid_arguments");
+                assert!(text_of(&answers[0]).contains("another folder"), "{shape}");
+
+                let mut calls = calls_naming_nothing();
+                calls.push((
+                    "absorb_document",
+                    json!({ "filePath": document.to_string_lossy(), "confirm": true }),
+                ));
+                for ((tool, _), answer) in calls.iter().zip(scene.answers(folder, None, &calls)) {
+                    assert!(!answer.to_string().contains(BESIDE_MARK), "{shape} {tool}");
+                }
+            }
+        }
+    }
+    let kept = std::fs::read_dir(&vault).expect("the vault").count();
+    assert_eq!(
+        kept, 4,
+        "nothing was absorbed: notes, architecture and the two of Git"
+    );
+}
+
+/// The conditions on Git's answer refuse none of the layouts Git itself makes.
+#[test]
+fn a_linked_worktree_and_a_separate_git_folder_are_the_repository_of_the_vault_in_them() {
+    let mut scene = Scene::plant();
+    let beside = scene.beside();
+    start_git(&beside);
+    let linked = scene.wide.join("linked");
+    git(
+        &beside,
+        &["worktree", "add", "-q", &linked.to_string_lossy()],
+    );
+    let apart = scene.wide.join("apart");
+    std::fs::create_dir_all(&apart).expect("folder");
+    let kept = scene.home.join("kept.git");
+    git(
+        &apart,
+        &["init", "-q", "--separate-git-dir", &kept.to_string_lossy()],
+    );
+    for project in [&linked, &apart] {
+        write(project, "atlas/architecture/layers.md", PROFILE);
+        scene.vault = project.join("atlas");
+        let connection = scene.connection(&scene.wide);
+        assert_eq!(connection["repoResolution"], "git.rev-parse");
+        assert_names_folder(&connection["repoRoot"], project);
+    }
+}
+
+/// A vault that is the home folder is read as the vault it was named to be, and is not the code.
+#[test]
+fn a_vault_that_is_the_home_folder_has_no_default_root() {
+    let mut scene = Scene::plant();
+    scene.home = scene.vault();
+    for folder in [
+        scene.vault(),
+        scene.vault().join("notes"),
+        scene.wide.clone(),
+    ] {
+        assert_eq!(scene.connection(&folder)["repoResolution"], "none");
+        let calls = calls_naming_nothing();
+        let answers = scene.answers(&folder, None, &calls);
+        assert_all_refused(&calls, &answers, "tool_error");
+    }
+    scene.home = scene.wide.join("vault/notes");
+    assert_eq!(scene.connection(&scene.vault())["repoResolution"], "none");
+}
+
+/// "Git found none" is said only when that is what Git answered.
+#[test]
+fn a_refusal_names_what_kept_git_from_answering() {
+    let scene = Scene::plant();
+    let calls = calls_naming(&scene.beside());
+    let refusal = |variables: &[(&str, &str)]| {
+        let answers = scene.answers_with(&scene.wide, variables, &calls);
+        assert_all_refused(&calls, &answers, "invalid_arguments");
+        text_of(&answers[0]).to_string()
+    };
+    assert!(refusal(&[]).contains("Git found none"));
+
+    let empty = scene.home.to_string_lossy().into_owned();
+    let without_git = refusal(&[("PATH", &empty)]);
+    assert!(
+        without_git.contains("Git could not answer"),
+        "{without_git}"
+    );
+
+    write(&scene.vault(), ".git/config", "[core\n");
+    write(&scene.vault(), ".git/HEAD", "ref: refs/heads/main\n");
+    let damaged = refusal(&[]);
+    assert!(damaged.contains("Git could not answer"), "{damaged}");
+    assert!(damaged.contains("`git status`"), "{damaged}");
+
+    // Git quotes a value it cannot read, and settings may include a file from anywhere.
+    write(
+        &scene.wide,
+        "included",
+        &format!("[core]\n\tcompression = {BESIDE_MARK}\n"),
+    );
+    write(
+        &scene.vault(),
+        ".git/config",
+        "[include]\n\tpath = ../../included\n",
+    );
+    refusal(&[]);
+}
+
+#[test]
+fn a_refusal_says_what_to_set_whichever_way_the_repository_was_found() {
+    let scene = Scene::plant();
+    let calls = calls_naming(&scene.beside());
+    start_git(&scene.vault());
+    assert_eq!(
+        scene.connection(&scene.wide)["repoResolution"],
+        "git.rev-parse"
+    );
+    let answers = scene.answers(&scene.wide, None, &calls);
+    assert_all_refused(&calls, &answers, "invalid_arguments");
+    let answers = scene.answers(&scene.wide, Some(&scene.vault()), &calls);
+    assert_all_refused(&calls, &answers, "invalid_arguments");
+}
+
+/// Beside `code ` there may be a folder `code`, which is another one.
+#[cfg(unix)]
+#[test]
+fn a_repository_whose_name_ends_in_a_space_is_not_taken_for_the_one_without_it() {
+    let mut scene = Scene::plant();
+    let spaced = scene.wide.join("beside ");
+    write(&spaced, "atlas/architecture/layers.md", PROFILE);
+    start_git(&spaced);
+    scene.vault = spaced.join("atlas");
+    let connection = scene.connection(&scene.wide);
+    assert_eq!(connection["repoResolution"], "git.rev-parse");
+    assert_names_folder(&connection["repoRoot"], &spaced);
 }

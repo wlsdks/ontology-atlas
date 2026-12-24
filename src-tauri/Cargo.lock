@@ -1031,9 +1031,11 @@ name = "confined-files"
 version = "0.1.0"
 dependencies = [
  "confined-files",
+ "dirs",
  "dunce",
  "icu_normalizer",
  "insta",
+ "nix",
  "proptest",
  "regex",
  "rustix",

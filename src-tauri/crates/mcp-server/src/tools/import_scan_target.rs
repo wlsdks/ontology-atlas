@@ -29,13 +29,25 @@ pub struct ScanTarget {
     reads: Reads,
 }
 
-/// What a tool says when no repository is known, after what this call did wrong or needs.
-const NAME_THE_REPOSITORY: &str = "No repository is known for this vault: OATLAS_REPO_ROOT is not set, and Git found none around the vault (a home folder kept in Git is not taken as one). Add OATLAS_REPO_ROOT, the absolute path of the folder that holds the code, to this server's env in the agent's MCP configuration and restart the agent.";
+/// How a folder that was refused, or is not known, is opened to this server.
+const NAME_THE_REPOSITORY: &str = "To read code elsewhere, set OATLAS_REPO_ROOT, the absolute path of the folder that holds it, in this server's env in the agent's MCP configuration and restart the agent.";
+
+/// What a tool says after what this call did wrong or needs: why no repository is known, if none
+/// is, and what to set.
+fn repository_help(config: &Config) -> String {
+    match config.no_repository {
+        Some(reason) => format!(
+            "No repository is known for this vault: OATLAS_REPO_ROOT is not set, and {reason}. {NAME_THE_REPOSITORY}"
+        ),
+        None => NAME_THE_REPOSITORY.to_string(),
+    }
+}
 
 /// Why a tool that scans the repository unless told otherwise cannot start.
 fn no_repository_to_scan(config: &Config) -> ToolError {
     ToolError::failed(format!(
-        "{NAME_THE_REPOSITORY} Until then rootPath can only name a folder inside the vault ({}).",
+        "{} Until then rootPath can only name a folder inside the vault ({}).",
+        repository_help(config),
         config.vault_root.display()
     ))
 }
@@ -92,11 +104,12 @@ impl ScanTarget {
             .map_err(|error| ToolError::failed(error.to_string()))?;
         let wanted = root_path.map_or(config.repo_root.as_path(), Path::new);
         let allowed = roots.allow(wanted, argument).map_err(|refused| {
-            ToolError::invalid(if config.knows_repository() {
-                refused.to_string()
+            let help = repository_help(config);
+            ToolError::invalid(if config.no_repository.is_none() {
+                format!("{refused} {help}")
             } else {
                 format!(
-                    "{} must be inside the vault ({}). {NAME_THE_REPOSITORY}",
+                    "{} must be inside the vault ({}). {help}",
                     refused.argument,
                     refused.vault.display()
                 )

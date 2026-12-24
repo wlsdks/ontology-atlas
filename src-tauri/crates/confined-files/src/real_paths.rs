@@ -42,6 +42,37 @@ fn folder_identity(_folder: &Path) -> Option<(u64, u64)> {
     None
 }
 
+/// The home folder the operating system records for this account, whatever the environment says.
+#[cfg(unix)]
+pub fn recorded_home_folder() -> Option<PathBuf> {
+    let account = nix::unistd::User::from_uid(nix::unistd::Uid::current());
+    account.ok().flatten().map(|account| account.dir)
+}
+
+#[cfg(windows)]
+pub fn recorded_home_folder() -> Option<PathBuf> {
+    dirs::home_dir()
+}
+
+/// Whether `top`, which Git named as the top of `folder`'s repository, is that. Git also names a
+/// folder that the repository's own settings point at (`core.worktree`), wherever it lies, and a
+/// repository may come from anyone: so the top holds the `.git` entry and `folder` lies in it.
+pub fn is_repository_top_of(top: &Path, folder: &Path) -> bool {
+    literal_path(&top.join(".git")).exists()
+        && real_path(folder)
+            .is_ok_and(|real| real.ancestors().any(|above| is_same_folder(above, top)))
+}
+
+/// No `.git` in `folder` or in any folder above it. One that cannot be looked for counts as there.
+pub fn has_no_git_entry(folder: &Path) -> bool {
+    folder.ancestors().all(|above| {
+        matches!(
+            std::fs::symlink_metadata(literal_path(&above.join(".git"))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound
+        )
+    })
+}
+
 /// [`is_within`] with Windows comparing letters without regard to case, as `path.win32.relative`
 /// does for the scan-root and evidence-read checks. Elsewhere it is [`is_within`].
 pub fn is_within_folding_case(root: &Path, path: &Path) -> bool {
