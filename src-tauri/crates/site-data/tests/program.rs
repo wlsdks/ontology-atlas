@@ -275,7 +275,7 @@ fn serve_answers_the_activity_log_as_the_app_tells_it() {
 
 #[test]
 fn serve_answers_the_sent_log_as_the_app_tells_it() {
-    let log = b"{\"v\":1,\"at\":\"2026-12-24T07:00:00Z\",\"provider\":\"local\"}\n{\"v\":2}\n";
+    let log = b"{\"v\":1,\"at\":\"2026-12-24T07:00:00Z\",\"provider\":\"local\",\"scope\":{\"vaultChars\":7}}\n{\"v\":2}\n";
     let asked = json!({ "command": "vault_sent_log", "bytes": STANDARD.encode(log) });
     let output = run(&["serve"], format!("{asked}\n").as_bytes());
     let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
