@@ -1,8 +1,9 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { docsVaultAddress, documentsWithUnsavedText } from '@/entities/docs-vault';
+import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { folderPathOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useToast } from '@/shared/ui';
@@ -14,6 +15,7 @@ import { useToast } from '@/shared/ui';
  */
 export function WaitingDraftNotice() {
   const t = useTranslations('leaveQuestion');
+  const locale = useLocale();
   const { handle, manifest, status } = useLocalVaultState('handle', 'manifest', 'status');
   const navigate = useNavigate({ from: '/$locale' });
   const router = useRouter();
@@ -27,8 +29,9 @@ export function WaitingDraftNotice() {
     const [first, ...others] = documents;
     // The document itself shows its draft.
     if (!first || router.latestLocation.search.slug === first.slug) return;
+    const name = resolveLocaleDisplayName(first.frontmatter, locale, first.title);
     toast.show(
-      others.length > 0 ? t('waitingSeveral', { name: first.title, count: others.length }) : t('waiting', { name: first.title }),
+      others.length > 0 ? t('waitingSeveral', { name, count: others.length }) : t('waiting', { name }),
       'info',
       { label: t('waitingOpen'), onClick: () => void navigate(docsVaultAddress({ slug: first.slug })) },
     );

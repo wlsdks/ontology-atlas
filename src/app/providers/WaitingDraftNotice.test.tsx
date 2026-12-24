@@ -23,7 +23,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 const folder = (name: string): FixedVault => ({
   status: 'loaded',
   handle: { name } as FileSystemDirectoryHandle,
-  manifest: { docs: [{ slug: 'domains/refund', title: 'Refund' }, { slug: 'domains/order', title: 'Order' }] } as never,
+  manifest: { docs: [{ slug: 'domains/refund', title: 'Refund work', frontmatter: { display_en: 'Refund' } }, { slug: 'domains/order', title: 'Order', frontmatter: {} }] } as never,
 });
 const keep = (name: string, slug: string) => localStorage.setItem(draftStorageKey(documentDraftScope(`/work/${name}`), slug), '{}');
 const page = (vault: FixedVault) => (
