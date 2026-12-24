@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
 import { importClosure, readTestReach } from '../import-graph/test-reach.mjs';
@@ -171,6 +171,18 @@ function directSourceLanguageSuggestions(paths) {
   ];
 }
 
+let configFiles;
+/**
+ * What `vitest.config.ts` is loaded from: its imports, not the setup files it names. `vitest related`
+ * answers any of them with every test, so one that only reads a changed file
+ * (`scripts/vite/atlas-index-html.ts` reads the message parts) is replaced by the suites that import it.
+ */
+export function testConfigFiles() {
+  const config = 'vitest.config.ts';
+  configFiles ??= !existsSync(config) ? new Set() : importClosure([...readFileSync(config, 'utf8').matchAll(/ from '\.\/([^']+)'/g)].map(([, file]) => file));
+  return configFiles;
+}
+
 /**
  * A changed unit test runs itself, and a changed file runs every unit suite whose imports or disk
  * reads reach it (`import-graph/test-reach.mjs`) through `vitest related`, which sees imports only,
@@ -189,7 +201,11 @@ function directVitestTestSuggestions(paths, deletedPaths) {
     }
   }
   if (sources.length > 0) {
-    const related = [...new Set([...sources, ...reach.unseenSources(sources)])];
+    const config = testConfigFiles();
+    const related = [...new Set([
+      ...sources,
+      ...reach.unseenSources(sources).flatMap((path) => (config.has(path) ? reach.testsReaching([path]).unit : [path])),
+    ])];
     rows.push({
       command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(related)}`,
       reason: 'every Vitest suite that imports a changed file or reads it from the disk, not only its sibling',
