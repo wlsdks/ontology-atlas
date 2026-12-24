@@ -76,7 +76,7 @@ export function WorkRowItem({ row, name, hue, chosen, first, isInFront, reposito
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', chosen || waits ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
           {row.kind === 'task' ? <TaskState task={row.task} session={session} isStopping={isStopping} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
-          {repository ? <span className="mt-0.5 block truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{repository}</span> : null}
+          {repository ? <span className="mt-0.5 block truncate text-label leading-label text-[color:var(--color-text-secondary)]">{repository}</span> : null}
           {waits && !isAskedInFull && !isInFront && isQuestionKnown(session.agent.ask!) ? <span className="mt-0.5 block truncate text-body leading-body text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span> : null}
         </span>
       </button>

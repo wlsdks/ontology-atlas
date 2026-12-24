@@ -30,6 +30,7 @@ const ratioOn = (ink: Rgba, bg: Rgba) =>
 const canvas = cssToken(css, "--color-canvas");
 const panel = cssToken(css, "--color-panel");
 const elevated = cssToken(css, "--color-elevated");
+const frame = cssToken(css, "--color-frame");
 const o1 = cssToken(css, "--color-overlay-1");
 const o2 = cssToken(css, "--color-overlay-2");
 const a14 = cssToken(css, "--color-indigo-a14");
@@ -58,11 +59,23 @@ describe("quaternary ink licence — down to the resting neutral backgrounds", (
       "indigo-a14∘panel": stack(panel, a14),
       "overlay-1∘indigo-a14∘panel": stack(panel, a14, o1),
       "elevated+overlay-1": stack(elevated, o1),
+      frame,
+      "frame+overlay-2": stack(frame, o2),
     };
     for (const [name, bg] of Object.entries(raised)) {
       const r = ratioOn(tertiary, bg);
       expect(r, `tertiary on ${name} is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("a waiting card on the frame carries secondary ink, since tertiary fails there", () => {
+    const card = stack(frame, cssToken(css, "--color-amber-source-a12"));
+    expect(ratioOn(tertiary, card)).toBeLessThan(4.5);
+    expect(ratioOn(cssToken(css, "--color-text-secondary"), card)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the frame is told apart from the rail and from the terminal it stands around", () => {
+    for (const [name, bg] of Object.entries({ canvas, elevated })) expect(contrastRatio(frame as never, bg as never), name).toBeGreaterThanOrEqual(1.2);
   });
 
   it("the hierarchy gap remains — secondary/tertiary step ratio on canvas and panel ≥ 1.6", () => {

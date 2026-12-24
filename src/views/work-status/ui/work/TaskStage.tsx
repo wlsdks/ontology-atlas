@@ -70,7 +70,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, nowMs, onLea
 
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
-      <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
+      <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 bg-[color:var(--color-frame)] pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
         <TaskMark hue={hue} />
         <h2 title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
         {task.terminals.length > 0 ? (

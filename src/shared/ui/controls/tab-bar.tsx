@@ -32,7 +32,7 @@ export interface TabBarItem {
    * fix`); without it the name is `{label}, {count}`.
    */
   ariaLabel?: string;
-  /** Stays at the strip's start while the others scroll under it. Give such tabs first; for an elevated ground. */
+  /** Stays at the strip's start while the others scroll under it. Give such tabs first; for the frame's ground. */
   pinned?: boolean;
   /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
   close?: { label: string; onClose: () => void };
@@ -337,7 +337,7 @@ export function TabBar({
              */
             className={
               toolbar
-                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-elevated)]` : 'relative bg-transparent'} ` +
+                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-frame)]` : 'relative bg-transparent'} ` +
                   "inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (active
                     ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"

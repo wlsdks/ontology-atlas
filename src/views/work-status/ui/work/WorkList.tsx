@@ -61,7 +61,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, state, sp
   // A request that arrives here never takes the typing focus: the person may be typing in a terminal.
   const actions = useMemo<MonitorActions>(() => ({ ...monitor.actions, claimFocus: () => false }), [monitor.actions]);
   return (
-    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="flex w-62 flex-none flex-col bg-[color:var(--color-panel)]">
+    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="flex w-62 flex-none flex-col bg-[color:var(--color-frame)]">
       <div className="flex h-11 flex-none items-center px-2">
         <button
           type="button"

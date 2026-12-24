@@ -28,6 +28,8 @@
   --color-map-ground: #0a0a0d;
   --color-panel: #121211;
   --color-elevated: #1b1b19;
+  /* What stands around a terminal on `elevated`: its list, its head and its strips. */
+  --color-frame: #2b2b29;
 
   /* Text */
   --color-text-primary: #f3f2ee;

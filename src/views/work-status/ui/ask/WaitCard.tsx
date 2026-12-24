@@ -108,7 +108,7 @@ function OutsideAnswer({ ask, question, narrow }: { ask: OutsideAsk; question: s
       <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
         {question === where ? null : <p className="truncate">{where}</p>}
         {/* No room for its last two folders in one line, so all of it stands on several. */}
-        {narrow ? <p className="break-all font-mono text-[color:var(--color-text-tertiary)]">{homeShort(ask.folder)}</p> : <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />}
+        {narrow ? <p className="break-all font-mono">{homeShort(ask.folder)}</p> : <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />}
       </div>
     </>
   );
