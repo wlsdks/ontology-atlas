@@ -109,6 +109,9 @@ pub struct CodeSource {
     pub reached: bool,
     /// Whether any concept cites code in it.
     pub cited: bool,
+    /// How many concepts nothing is told of because this repository's history is cut short, as in a
+    /// shallow clone: the note or a file it cites last changed before the history begins.
+    pub undated: u32,
 }
 
 /// A concept whose cited code moved after its note, or is gone.
@@ -251,6 +254,8 @@ pub struct CodeFacts {
     /// By the commit that dates a note, the commit of this repository its files are compared from;
     /// `None` where both are one repository and the commit is the same.
     pub baselines: Option<CodeBaselines>,
+    /// Whether the history begins after the repository's first commit, as in a shallow clone.
+    pub is_cut_short: bool,
 }
 
 impl CodeFacts {

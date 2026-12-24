@@ -79,7 +79,12 @@ reached: boolean,
 /**
  * Whether any concept cites code in it.
  */
-cited: boolean, };
+cited: boolean,
+/**
+ * How many concepts nothing is told of because this repository's history is cut short, as in a
+ * shallow clone: the note or a file it cites last changed before the history begins.
+ */
+undated: number, };
 
 /**
  * A concept whose cited code moved after its note, or is gone.

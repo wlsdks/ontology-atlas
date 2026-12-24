@@ -15,6 +15,7 @@ const evidence = (stale: { gone?: boolean; changedAt?: string | null; docSlug?: 
     path: `src/${name}.ts`, gone: false, changedAt: NOON, documentChangedAt: null, commit: null, source, docSlug: `capabilities/${name}`, ...(name === 'pay' ? stale : {}),
   }])),
   unreached: [],
+  cutShort: [],
 });
 const PAY = 'capabilities/pay';
 const reviewed = (reviewed_at: unknown, current: readonly string[] = [PAY]) =>

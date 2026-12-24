@@ -11,6 +11,8 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
+import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
@@ -57,16 +59,16 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
   return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', changesOf: () => null, presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), uncommitted: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
-const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
+const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true, undated: 0 };
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
   const queue = useReviewQueue(props.board);
   return <><ReviewHeaps queue={queue} /><RecheckSection {...props} queue={queue} onOpenFolder={onOpenFolder} /></>;
 }
-const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'cutShort' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
     <LocalVaultProvider>
-      <Reviewed reading={{ unread: false, intact: 0, searched: [AROUND], unreached: [], ...reading }} board={board} onSeeMerged={onSeeMerged} />
+      <Reviewed reading={{ unread: false, intact: 0, searched: [AROUND], unreached: [], cutShort: [], ...reading }} board={board} onSeeMerged={onSeeMerged} />
     </LocalVaultProvider>
   </IntlProvider>
 );
@@ -142,7 +144,7 @@ describe('Review', () => {
   });
 
   it('says a connected code folder could not be read, not that nothing is due or that Git is missing', () => {
-    const payments = { root: '/work/payments', connected: true, reached: false, cited: true };
+    const payments = { root: '/work/payments', connected: true, reached: false, cited: true, undated: 0 };
     const nothing = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), reading: false, mapCheck: null, unreached: [payments] };
     const onSeeMerged = vi.fn();
     const { rerender } = render(view({ ...nothing, availability: 'unreadable' }, 'en', undefined, onSeeMerged));
@@ -153,6 +155,22 @@ describe('Review', () => {
     expect(onSeeMerged).toHaveBeenCalled();
     rerender(view({ ...nothing, availability: 'measured' }));
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+  });
+
+  it('says in a shallow clone what cannot be told and how to bring the rest, and claims nothing of it', () => {
+    const cutShort = [{ ...AROUND, undated: 65 }];
+    const none = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), availability: 'measured', reading: false, mapCheck: null, cutShort } as const;
+    const { rerender } = render(view(none));
+    const note = screen.getByTestId('history-cut');
+    expect(note).toHaveTextContent('This computer holds only part of the Git history of atlas-code. For 65 concepts, Atlas cannot tell whether the code changed after the document was written.');
+    expect(note).toHaveTextContent('git fetch --unshallow');
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+    rerender(view(none, 'en', boardFor(none.recheck, { settled: 2 })));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^2 settled$/);
+    // What the history does hold is still asked.
+    rerender(view({ ...none, recheck: sample }));
+    expect(screen.getByTestId('history-cut')).toBeInTheDocument();
+    expect(screen.getByTestId('review-question')).toBeInTheDocument();
   });
 
   it('takes a check for a file that is gone, then says why the question stays, and offers Undo', () => {
@@ -210,10 +228,21 @@ describe('Review', () => {
     expect(screen.getByTestId('recheck-map-check')).toHaveTextContent(copy.changeBriefing.recheck.checkNone);
 
     const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale={locale} messages={copy}>{children}</IntlProvider>;
-    const label = renderHook(({ unread }) => useRecheckTabLabel({ unread }, unread ? 0 : 66), { wrapper, initialProps: { unread: true } });
-    expect(label.result.current).toBe(copy.changeBriefing.tabs.recheckUncounted);
-    label.rerender({ unread: false });
-    expect(label.result.current).toBe(`${copy.changeBriefing.tabs.recheckUncounted} · 66`);
+    const uncounted = copy.changeBriefing.tabs.recheckUncounted;
+    const known = { unread: false, availability: 'measured' as MapEvidenceAvailability, unreached: [] as CodeSource[], cutShort: [] as CodeSource[] };
+    const label = renderHook(({ reading, total }) => useRecheckTabLabel(reading, total), { wrapper, initialProps: { reading: { ...known, unread: true }, total: 0 } });
+    expect(label.result.current).toBe(uncounted);
+    label.rerender({ reading: known, total: 66 });
+    expect(label.result.current).toBe(`${uncounted} · 66`);
+    label.rerender({ reading: known, total: 0 });
+    expect(label.result.current).toBe(`${uncounted} · 0`);
+    // A 0 is a claim about every concept, and these were not all judged.
+    for (const partly of [{ cutShort: [{ ...AROUND, undated: 1 }] }, { unreached: [AROUND] }, { availability: 'unreadable' as const }]) {
+      label.rerender({ reading: { ...known, ...partly }, total: 0 });
+      expect(label.result.current).toBe(uncounted);
+      label.rerender({ reading: { ...known, ...partly }, total: 3 });
+      expect(label.result.current).toBe(`${uncounted} · 3`);
+    }
   });
 
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>

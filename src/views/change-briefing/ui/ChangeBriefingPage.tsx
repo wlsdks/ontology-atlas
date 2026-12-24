@@ -189,7 +189,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const hasTabs = vault.handle !== null || vault.example;
   const lastWork = useLastWork();
   const opening = useOpeningTab(identity, hasTabs ? {
-    hasRows: recheck.recheck.total > 0 || board.settled > 0,
+    asksSomething: recheck.recheck.total > 0 || board.settled > 0 || recheck.cutShort.length > 0,
     isListRead: listRead,
   } : null);
   const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');
