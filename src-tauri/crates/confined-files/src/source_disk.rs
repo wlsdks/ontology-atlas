@@ -9,14 +9,18 @@
 //! - a file larger than the caller's limit is refused, never cut, so a half-read file cannot
 //!   look like a complete one.
 
+use std::borrow::Cow;
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::change_times::moves_change_time;
 use crate::literal_path::literal_path;
 use crate::os_error::OsErrorCode;
-use crate::plain_file::{facts_at, open_read, path_of};
+use crate::plain_file::{FileFacts, facts_at, facts_of};
+#[cfg(all(unix, not(target_vendor = "apple")))]
+use crate::plain_file::{open_read, path_of};
 use crate::private_names::{is_credential_name, is_hidden_name};
 use crate::real_paths::{is_within, real_path, segments_below};
 use crate::resolved_places::{
@@ -70,6 +74,8 @@ pub struct DiskSource {
     real_root: RealRoot,
     max_file_bytes: usize,
     places: ResolvedPlaces,
+    /// The volume whose stamps prove an unwritten file, when the root is on one.
+    stamped_device: Option<u64>,
 }
 
 /// Whether the root folder is there, is not, or could not be told: a root that is not there
@@ -104,6 +110,10 @@ impl DiskSource {
     /// `max_file_bytes` is the most one read returns; a larger file is refused. The caller
     /// states it because only the caller knows what a file it must understand may weigh.
     pub fn new(root: &SourceRoot, max_file_bytes: usize) -> Self {
+        let stamped_device = facts_at(root.as_path())
+            .ok()
+            .filter(|_| moves_change_time(root.as_path()))
+            .map(|facts| facts.identity.0);
         Self {
             root: root.as_path().to_path_buf(),
             real_root: match real_path(root.as_path()) {
@@ -113,6 +123,7 @@ impl DiskSource {
             },
             max_file_bytes,
             places: ResolvedPlaces::default(),
+            stamped_device,
         }
     }
 
@@ -275,18 +286,12 @@ impl DiskSource {
         Some(names)
     }
 
-    /// Opens the file really at `real`, which `checked` led to. No link is followed at its name,
-    /// and a folder above it that became a link since is refused: the open handle says where it
-    /// is. A file with a second name may give that one, so a name that differs is resolved anew.
-    /// On Windows, where no place comes from a listing, the place was resolved just before.
-    fn open_confined(checked: &Path, real: &Path) -> Option<File> {
-        if cfg!(windows) {
-            return File::open(real).ok();
-        }
-        let file = open_read(real).ok()?;
-        let is_there = path_of(&file).is_ok_and(|place| place == real)
-            || real_path(checked).is_ok_and(|place| place == real);
-        is_there.then_some(file)
+    /// The stamp of the file `facts` are of, when an equal one proves the same bytes and this
+    /// source reads a file of that size.
+    fn stamp_of(&self, facts: FileFacts) -> Option<FileStamp> {
+        let fits = usize::try_from(facts.size).is_ok_and(|size| size <= self.max_file_bytes);
+        let is_vouched_for = self.stamped_device == Some(facts.identity.0);
+        (facts.regular && fits && is_vouched_for).then(|| FileStamp::of(facts))
     }
 
     /// A regular file, not a link, in a folder that really is inside the root.
@@ -307,7 +312,7 @@ impl DiskSource {
         if real == *real_root {
             return None;
         }
-        let file = std::fs::File::open(&real).ok()?;
+        let file = open_in_place(&real).ok()?;
         let metadata = file.metadata().ok()?;
         let size = usize::try_from(metadata.len()).ok()?;
         if !metadata.is_file() || size > MAX_EVIDENCE_TEXT_BYTES || size > budget.left {
@@ -329,6 +334,43 @@ impl DiskSource {
     }
 }
 
+/// Opens the file at `real`, a path with every link resolved, for reading. A link anywhere on the
+/// way was planted since, and is refused: macOS refuses it during the open, and elsewhere on Unix
+/// the open handle says where it is.
+#[cfg(target_vendor = "apple")]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    Ok(File::from(rustix::fs::open(real, flags, Mode::empty())?))
+}
+
+#[cfg(all(unix, not(target_vendor = "apple")))]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    let file = open_read(real)?;
+    if path_of(&file)? == real {
+        Ok(file)
+    } else {
+        Err(io::ErrorKind::NotFound.into())
+    }
+}
+
+/// On Windows no place comes from a listing: it was resolved just before.
+#[cfg(windows)]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    File::open(real)
+}
+
+/// What is at `real`, a path with every link resolved: a link there was planted since, and is
+/// nothing this source shows.
+fn entry_in_place(real: &Path) -> Option<std::fs::Metadata> {
+    if cfg!(windows) {
+        return std::fs::metadata(real).ok();
+    }
+    std::fs::symlink_metadata(real)
+        .ok()
+        .filter(|found| !found.is_symlink())
+}
+
 impl SourceFiles for DiskSource {
     fn root(&self) -> &Path {
         &self.root
@@ -342,9 +384,7 @@ impl SourceFiles for DiskSource {
         else {
             return Ok(None);
         };
-        Ok(std::fs::metadata(real)
-            .ok()
-            .map(|found| kind_of(found.file_type())))
+        Ok(entry_in_place(&real).map(|found| kind_of(found.file_type())))
     }
 
     fn link_kind(&self, path: &Path) -> Result<Option<EntryKind>, SourceReadError> {
@@ -368,21 +408,28 @@ impl SourceFiles for DiskSource {
         };
         Ok(
             place.is_listed_file
-                || std::fs::metadata(place.real).is_ok_and(|found| found.is_file()),
+                || entry_in_place(&place.real).is_some_and(|found| found.is_file()),
         )
     }
 
-    fn read_text(&self, path: &Path) -> Result<std::borrow::Cow<'_, str>, SourceReadError> {
+    fn read_text(&self, path: &Path) -> Result<Cow<'_, str>, SourceReadError> {
+        self.read_stamped_text(path).map(|(text, _)| text)
+    }
+
+    fn read_stamped_text(
+        &self,
+        path: &Path,
+    ) -> Result<(Cow<'_, str>, Option<FileStamp>), SourceReadError> {
         let checked = self.address(path).map_err(SourceReadError::Refused)?;
         let real = self
             .confine(&checked, true)
             .map_err(SourceReadError::Refused)?
             .ok_or(SourceReadError::Absent)?;
-        let file = Self::open_confined(&checked, &real).ok_or(SourceReadError::Absent)?;
-        let is_file = file.metadata().is_ok_and(|found| found.is_file());
-        if !is_file {
-            return Err(SourceReadError::Refused(Refusal::FileBytesUnavailable));
-        }
+        let file = open_in_place(&real).map_err(|_| SourceReadError::Absent)?;
+        let facts = facts_of(&file)
+            .ok()
+            .filter(|facts| facts.regular)
+            .ok_or(SourceReadError::Refused(Refusal::FileBytesUnavailable))?;
         let mut bytes = Vec::new();
         let limit = u64::try_from(self.max_file_bytes).unwrap_or(u64::MAX);
         file.take(limit.saturating_add(1))
@@ -391,16 +438,16 @@ impl SourceFiles for DiskSource {
         if bytes.len() > self.max_file_bytes {
             return Err(SourceReadError::Refused(Refusal::FileOverSizeLimit));
         }
-        Ok(std::borrow::Cow::Owned(
-            String::from_utf8_lossy(&bytes).into_owned(),
-        ))
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        Ok((Cow::Owned(text), self.stamp_of(facts)))
     }
 
     fn stamp(&self, path: &Path) -> Option<FileStamp> {
+        self.stamped_device?;
         let checked = self.address(path).ok()?;
         let real = self.confine(&checked, true).ok()??;
-        let facts = facts_at(&real).ok().filter(|facts| facts.regular)?;
-        Some(FileStamp::of(facts))
+        entry_in_place(&real)?;
+        self.stamp_of(facts_at(&real).ok()?)
     }
 
     fn list_directory(&self, path: &Path) -> Result<DirectoryListing, SourceReadError> {
@@ -911,8 +958,9 @@ mod tests {
             ".env",
             "folder/none.ts",
         ];
+        let too_long = "a".repeat(300);
         tree.source.list_directory(&src).expect("listing");
-        for name in names {
+        for name in names.into_iter().chain([too_long.as_str()]) {
             let path = src.join(name);
             let fresh = source_of(&tree.root, LIMIT);
             assert_eq!(tree.source.kind(&path), fresh.kind(&path), "{name}");
@@ -948,7 +996,23 @@ mod tests {
         symlink(&tree.outside, &deeper).expect("link");
         for path in [src.join("b.ts"), deeper.join("sentinel.ts")] {
             assert_eq!(tree.source.read_text(&path), Err(SourceReadError::Absent));
+            let mut budget = ReadBudget::evidence();
+            assert_eq!(tree.source.read_evidence_text(&path, &mut budget), None);
         }
+        let swapped = src.join("b.ts");
+        assert_eq!(tree.source.kind(&swapped), Ok(None));
+        assert_eq!(tree.source.stamp(&swapped), None);
+    }
+
+    #[test]
+    fn a_stamp_is_given_only_for_a_file_this_source_reads() {
+        let tree = tree();
+        let file = tree.root.join("src/a.ts");
+        let (_, read) = tree.source.read_stamped_text(&file).expect("text");
+        assert!(read.is_some());
+        assert_eq!(tree.source.stamp(&file), read);
+        let smaller = source_of(&tree.root, 3);
+        assert_eq!(smaller.stamp(&file), None, "over the size limit");
     }
 
     #[test]

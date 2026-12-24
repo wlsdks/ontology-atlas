@@ -141,10 +141,18 @@ pub trait SourceFiles {
     fn read_text(&self, path: &Path) -> Result<Cow<'_, str>, SourceReadError>;
 
     /// The stamp of a regular file this source would open, from one look and no open; `None` when
-    /// there is none or the source keeps no stamps. A reading kept under a stamp needs the one
-    /// taken before the file was read, settled then ([`FileStamp::is_settled_at`]).
+    /// there is none, it is over the source's size limit, or its volume's stamps prove nothing.
     fn stamp(&self, _path: &Path) -> Option<FileStamp> {
         None
+    }
+
+    /// [`Self::read_text`] with the stamp the open file had before it was read, which is the one to
+    /// keep a reading under: a name may lead to another file between a look and the read.
+    fn read_stamped_text(
+        &self,
+        path: &Path,
+    ) -> Result<(Cow<'_, str>, Option<FileStamp>), SourceReadError> {
+        self.read_text(path).map(|text| (text, None))
     }
 
     /// The names in a directory, in byte order of the name; hidden and credential names are

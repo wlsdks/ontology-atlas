@@ -284,14 +284,15 @@ fn survey_file(
     earlier: Option<&SurveyedFile>,
 ) -> SurveyedFile {
     let looked_at = now_nanoseconds();
-    let stamp = source
-        .stamp(absolute)
-        .filter(|stamp| stamp.is_settled_at(looked_at));
-    if let Some(same) = earlier.filter(|file| stamp.is_some() && file.stamp == stamp) {
+    let same = earlier.filter(|file| file.stamp.is_some() && file.stamp == source.stamp(absolute));
+    if let Some(same) = same {
         return same.clone();
     }
-    let text = match source.read_text(absolute) {
-        Ok(text) => text.into_owned(),
+    let (text, stamp) = match source.read_stamped_text(absolute) {
+        Ok((text, stamp)) => (
+            text.into_owned(),
+            stamp.filter(|stamp| stamp.is_settled_at(looked_at)),
+        ),
         Err(error) => {
             let reason = match error {
                 SourceReadError::Refused(Refusal::FileOverSizeLimit) => UnreadReason::OverSizeLimit,

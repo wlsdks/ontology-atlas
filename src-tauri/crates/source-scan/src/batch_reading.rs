@@ -87,11 +87,13 @@ pub fn pending_file(
         _ => SOURCE_FILE_MAX_BYTES,
     };
     let looked_at = now_nanoseconds();
-    let stamp = files.stamp(file);
-    let pending = match stamp.and_then(|stamp| kept_readings::of_file(file, stamp)) {
+    let kept = files
+        .stamp(file)
+        .and_then(|stamp| kept_readings::of_file(file, stamp));
+    let pending = match kept {
         Some(reading) => Pending::Kept(reading),
-        None => match files.read_text(file) {
-            Ok(text) if text.len() <= max_bytes => Pending::Text {
+        None => match files.read_stamped_text(file) {
+            Ok((text, stamp)) if text.len() <= max_bytes => Pending::Text {
                 text: text.into_owned(),
                 stamp: stamp.filter(|stamp| stamp.is_settled_at(looked_at)),
             },

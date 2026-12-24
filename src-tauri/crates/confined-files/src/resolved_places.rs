@@ -40,6 +40,10 @@ pub(crate) type Resolution = Result<NearestPlace, Refusal>;
 /// Questions about one folder before it is listed: a call that reads one file lists nothing.
 const ASKS_BEFORE_LISTING: u32 = 2;
 
+/// Bytes of the longest name a folder holds. The disk refuses a longer one, where a listing would
+/// say that nothing is there.
+const LONGEST_NAME: usize = 255;
+
 /// What a listing says of one name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Listed {
@@ -79,6 +83,7 @@ impl ListedNames {
         }
         let is_sure = name.to_str().is_some_and(|name| {
             name.is_ascii()
+                && name.len() <= LONGEST_NAME
                 && !self.has_other_letters
                 && !self.small.contains(&name.to_ascii_lowercase())
         });
