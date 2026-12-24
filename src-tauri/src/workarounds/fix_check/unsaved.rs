@@ -1,6 +1,6 @@
 //! What a fix's worktree and its check's hold that no branch, tag or remote branch does.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -20,6 +20,26 @@ pub(crate) struct Uncommitted {
     pub(crate) ignored: Vec<String>,
     /// Files that are gone from the worktree and stand in Git.
     pub(crate) deleted: usize,
+}
+
+impl Uncommitted {
+    /// Says which folder each path is in, where a fix has more than one.
+    pub(crate) fn name_its_folder(&mut self, folder: &Path) {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        for path in [&mut self.kept, &mut self.left_out, &mut self.ignored]
+            .into_iter()
+            .flatten()
+        {
+            path.insert_str(0, &format!("{name}/"));
+        }
+    }
+
+    pub(crate) fn extend(&mut self, more: Self) {
+        self.kept.extend(more.kept);
+        self.left_out.extend(more.left_out);
+        self.ignored.extend(more.ignored);
+        self.deleted += more.deleted;
+    }
 }
 
 /// `record` is the repository's own of `worktree`.
@@ -42,9 +62,15 @@ pub(crate) fn uncommitted(
                     .push(String::from_utf8_lossy(path).into_owned());
             }
             [b'?', b'?', ..] => new.extend_from_slice(entry),
-            [b'D', _, ..] | [_, b'D', ..] => found.deleted += 1,
+            // `AD` and `MD` are more than that: what was staged stands in no commit.
+            [b' ', b'D', ..] | [b'D', b' ', ..] => found.deleted += 1,
             _ => changed.extend_from_slice(entry),
         }
+    }
+    if !record.join("index").exists() {
+        // Git then tells every file as new, and as deleted what is not there.
+        new = written_since(&pinned, worktree, &new)?;
+        found.deleted = 0;
     }
     found.ignored.sort_by_key(|path| path.ends_with('/'));
     for path in edited_unseen(&pinned, worktree)? {
@@ -84,25 +110,61 @@ fn edited_unseen(pinned: &Pinned<'_>, worktree: &Path) -> Result<Vec<String>, St
             _ => edited.push(path.to_string()),
         }
     }
-    if to_compare.is_empty() {
-        return Ok(edited);
+    edited.extend(differing(pinned, &to_compare)?);
+    Ok(edited)
+}
+
+/// The entries of `new` that are not as the checked-out commit holds them, for a worktree without an
+/// index, as a start that stopped leaves it.
+fn written_since(pinned: &Pinned<'_>, worktree: &Path, new: &[u8]) -> Result<Vec<u8>, String> {
+    let held = pinned.git(LocalRun::Read, &["ls-tree", "-r", "-z", "HEAD"])?;
+    let held = String::from_utf8_lossy(&held);
+    // `<mode> <type> <id>\t<path>`
+    let held: HashMap<&str, &str> = held
+        .split('\0')
+        .filter_map(|entry| entry.split_once('\t'))
+        .filter_map(|(facts, path)| Some((path, facts.split(' ').nth(2)?)))
+        .collect();
+    let mut to_compare = Vec::new();
+    for entry in new.split(|byte| *byte == 0) {
+        let Ok(path) = str::from_utf8(entry.get(3..).unwrap_or_default()) else {
+            continue;
+        };
+        let on_disk = worktree.join(path);
+        let is_file = fs::symlink_metadata(&on_disk).is_ok_and(|facts| facts.is_file());
+        if let Some(id) = held.get(path).filter(|_| is_file && !path.contains('\n')) {
+            to_compare.push((path, *id, on_disk.to_string_lossy().into_owned()));
+        }
     }
-    let asked: String = to_compare
+    let differs: HashSet<String> = differing(pinned, &to_compare)?.into_iter().collect();
+    let as_held: HashSet<&[u8]> = to_compare
+        .iter()
+        .filter(|(path, ..)| !differs.contains(*path))
+        .map(|(path, ..)| path.as_bytes())
+        .collect();
+    let written = new
+        .split_inclusive(|byte| *byte == 0)
+        .filter(|entry| !as_held.contains(entry.get(3..entry.len() - 1).unwrap_or_default()));
+    Ok(written.flatten().copied().collect())
+}
+
+/// Which files do not hold what their id says, each a path with its id and its place on the disk.
+fn differing(pinned: &Pinned<'_>, files: &[(&str, &str, String)]) -> Result<Vec<String>, String> {
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let asked: String = files
         .iter()
         .map(|(_, _, on_disk)| format!("{on_disk}\n"))
         .collect();
     let hash = ["hash-object", "--no-filters", "--stdin-paths"];
     let ids = pinned.read_from(&hash, asked.as_bytes())?;
     let ids = String::from_utf8_lossy(&ids);
-    let compared = to_compare
-        .iter()
-        .zip(ids.lines().chain(std::iter::repeat("")));
-    edited.extend(
-        compared
-            .filter(|((_, id, _), now)| id != now)
-            .map(|((path, _, _), _)| (*path).to_string()),
-    );
-    Ok(edited)
+    let compared = files.iter().zip(ids.lines().chain(std::iter::repeat("")));
+    Ok(compared
+        .filter(|((_, id, _), now)| id != now)
+        .map(|((path, ..), _)| (*path).to_string())
+        .collect())
 }
 
 /// The files of a check's worktree that are neither as its base holds them nor as Atlas copied them
@@ -124,7 +186,10 @@ pub(crate) fn changed_by_the_check(
     let new = ["ls-files", "-z", "--others", "--exclude-standard"];
     differs.extend(pinned.git(LocalRun::Read, &new)?);
     let differs: HashSet<&[u8]> = differs.split(|byte| *byte == 0).collect();
-    changed.retain(|path| differs.contains(path.as_bytes()));
+    // One that is staged and gone from the disk is in no commit, and compares as gone.
+    changed.retain(|path| {
+        differs.contains(path.as_bytes()) || fs::symlink_metadata(worktree.join(path)).is_err()
+    });
     Ok(changed)
 }
 

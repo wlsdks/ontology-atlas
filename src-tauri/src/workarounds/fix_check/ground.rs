@@ -93,6 +93,10 @@ fn not_committed(why: &str, path: &str) -> String {
 /// name.
 pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
+    // Without an index Git takes every file that is not there for one the fix deleted.
+    if !pinned.has_index()? {
+        return Err(not_committed("no-index", ""));
+    }
     let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
     if !paths.is_empty() && !pinned.has_identity()? {
         return Err(not_committed("no-identity", ""));
@@ -207,6 +211,12 @@ impl<'a> Pinned<'a> {
         let output =
             crate::git::run_local_with_input(self.repo_root, LocalRun::Write, &args, input);
         printed(output.map_err(|reason| failed(&reason))?)
+    }
+
+    fn has_index(&self) -> Result<bool, String> {
+        let asked = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
+        let index = self.git(LocalRun::Read, &asked)?;
+        Ok(Path::new(String::from_utf8_lossy(&index).trim()).is_file())
     }
 
     fn has_identity(&self) -> Result<bool, String> {

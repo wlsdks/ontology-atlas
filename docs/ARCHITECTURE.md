@@ -712,7 +712,10 @@ data folder only: the fix's own folder
 Atlas writes in, holds a worktree `fix-<id>` made from the checked-out commit
 on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and on when taken),
 which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
-`atlas-fix-base` in the repository's `.git/config`; and each check makes a
+`atlas-fix-base` in the repository's `.git/config`. `atlas-fix-starting` stands
+beside them until every file is written, so a start that Atlas stopped in is
+listed as `startStopped`: nothing checks or commits it, and the page offers to
+delete it. Each check makes a
 new worktree `check-<id>` beside it, detached at the base commit. Every place
 is a name never used before, made empty by Atlas, so a job a conversation
 left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
@@ -726,7 +729,8 @@ its verdict, which lives only in memory, reads as not run. A press on Discard,
 or on Delete once merged, names what is lost and then ends the fix's
 conversations, reads everything once more, and renames these folders to
 `deleting-<name>` beside them, so whoever still knew them by name saves nothing
-more there. It deletes what it had read, without following a link and while
+more there. A folder that comes back under the old name stays, with the branch,
+and the next question names what is in it. It deletes what it had read, without following a link and while
 others may change the repository, then Git's records of the folders, and last
 the branch. A file saved meanwhile stays, with the branch. After a stop on the
 way the fix is `worktree-gone`: the next question finds the `deleting-` folder,

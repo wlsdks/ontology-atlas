@@ -1236,6 +1236,10 @@ pass the door (S10).
   - The folder is renamed to `deleting-<name>` before it is deleted, and the slow part runs without the
     turn (`Cleared::out_of_turn`). Only what was read is deleted, so a file saved meanwhile stays. The next
     question finds that folder after a stop, or the branch alone, and offers to delete the rest.
+  - A fix is marked as starting (`atlas-fix-starting`) until its last file is written. The start lets the
+    turn go while it writes, and one cut off there was listed as a fix, whose check committed each file
+    not yet written as deleted: 17,367 in the reviewer's trial. The mark goes last, and the commit refuses
+    a worktree without an index.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S10's slice D is built: a small feature may write.

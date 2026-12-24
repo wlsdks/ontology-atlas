@@ -17,6 +17,10 @@ pub(crate) enum FixStands {
     Whole,
     /// Atlas began to delete it and stopped on the way.
     HalfDeleted,
+    /// Atlas began to write its files and stopped on the way: nobody worked in it.
+    HalfStarted,
+    /// It is no worktree any more, and something stands in its folder.
+    LeftOver,
     /// The worktree is not where Atlas made it, and only the branch goes.
     BranchOnly,
 }
