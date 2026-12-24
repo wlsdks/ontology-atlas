@@ -1,0 +1,32 @@
+---
+uid: ebaab2fd-0892-4c85-9bb5-10e63abfcf36
+slug: capabilities/change-review
+kind: capability
+title: Review
+display_en: Review
+display_ko: 리뷰
+domain: domains/human-workbench
+elements: []
+path: src/views/change-briefing/ui/ChangeBriefingPage.tsx
+created_by: "agent:claude-code"
+dependencies: [capabilities/evidence-drift-detection, capabilities/project-source-binding]
+relation_notes: { capabilities/evidence-drift-detection: "The To review list is the concepts whose cited file changed after them; when that reading changes, the rows and their count change.", capabilities/project-source-binding: The last work and Merged are read in the code folder the map is bound to; without a binding only the repository around the folder is left. }
+---
+
+Shows a person, after an agent's work, what to look at again: the last work and the code it changed, the concepts whose cited code moved, and what was merged.
+
+The last work is every commit the checked-out branch adds to the integration branch when they change code, else the newest first-parent commit that changed a code file; work that changed none is counted and passed over (`src-tauri/src/git/briefing/last_work.rs:L160-L230`). The page opens on To review when there is such a work or a row to check, and on Merged only once it is known that there is neither (`src/views/change-briefing/model/use-opening-tab.ts:L15-L21`).
+
+## Includes
+- Each changed file with its lines in place, those a concept cites apart from those none does.
+- Still true, which records that a person checked a document, with its undo.
+- Merged: pull requests and commits of the connected repository.
+
+## Excludes
+- Deciding that a cited file moved: `capabilities/evidence-drift-detection`.
+- The Unverified tab: `capabilities/recorded-unknowns`.
+- Committing: `capabilities/vault-git-history`.
+
+## Uncertainty
+- A concept is marked only when the exact file it cites changes. On 32 judged merges of this repository that found 8 of the 27 concepts one judge wanted looked at, and 11 of another judge's 25.
+- How the merged list groups pull requests was not read for this node.
