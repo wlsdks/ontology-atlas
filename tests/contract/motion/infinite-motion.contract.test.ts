@@ -8,14 +8,13 @@ import { repositoryFiles } from "../../helpers/repository-files";
 const COMPOSITOR = new Set(["transform", "translate", "scale", "rotate", "opacity", "filter", "clip-path"]);
 
 const PAINT_LICENSED: Record<string, string> = {
-  acpWorkingShimmer: "the shimmer band is a text-clipped gradient, and only background-position moves it across the glyphs",
   atlasWaitingStep: "the waiting mark is a pixel sprite sheet stepped by background-position-x",
   atlasWorkStep: "Moru's 24-cell work rows beside observed work, stepped by background-position-x",
   atlasWorkStep32: "Moru's 32-cell play row beside a running update download, stepped by background-position-x",
 };
 
 const RUNS_ONLY_DURING_WORK: Record<string, string> = {
-  "acp-working-shimmer": "working ink on the brief and chat counters, applied only while work is still arriving",
+  "working-ink-light": "light over words of work still arriving, mounted only while it does",
   "motion-work-spin": "work glyph arc, mounted only while indeterminate work runs",
   "motion-work-sweep": "work progress sweep, shown only while indeterminate work runs",
   "motion-work-hop": "run light along an automation's chain, mounted only while the automation runs",
@@ -153,6 +152,15 @@ const REPO = path.join(import.meta.dirname, "..", "..", "..");
 
 const sourceFiles = (pattern: RegExp) => repositoryFiles(["src", "app"]).filter((file) => pattern.test(file));
 
+/**
+ * WebKit moves a whole element as a layer, an `<svg>` included, but repaints a shape that moves
+ * inside one: 5 to 7% of a processor core for one 16px spinner, for as long as the work runs.
+ */
+function loopsInsidePictures(source: string): string[] {
+  const shapes = source.matchAll(/<(?:g|circle|ellipse|line|path|polygon|polyline|rect|text|use)\b[^<]*/g);
+  return [...shapes].flatMap(([shape]) => Object.keys(RUNS_ONLY_DURING_WORK).filter((name) => new RegExp(`\\b${name}\\b`).test(shape)));
+}
+
 const SOURCE_LOOP = /\brepeat\s*:\s*Infinity\b|\biterations\s*:\s*Infinity\b|animate-\[[^\]]*infinite/;
 
 const SCRIPTED_LOOPS: Record<string, string> = {
@@ -213,6 +221,16 @@ describe("infinite motion: loops are compositor-only, defined, and paused or tie
       ".l{animation-name:lPulse;animation-iteration-count:infinite;animation-duration:var(--motion-slow)}" +
       "@keyframes lPulse{50%{box-shadow:0 0 8px red}}";
     expect(offendersOf(css)).toHaveLength(2);
+  });
+
+  it("a loop that runs beside work moves a whole element, not a shape inside a picture", () => {
+    const files = sourceFiles(/\.tsx$/).filter((file) => !/\.(?:test|spec)\.tsx$/.test(file));
+    const inside = files.flatMap((file) =>
+      loopsInsidePictures(readFileSync(path.join(REPO, file), "utf8")).map((name) => `${file}: put .${name} on the <svg>`),
+    );
+    expect(inside).toEqual([]);
+    expect(loopsInsidePictures('<svg><circle r={4} className={on ? "motion-work-spin" : ""} /></svg>')).toEqual(["motion-work-spin"]);
+    expect(loopsInsidePictures('<svg className="motion-work-spin"><circle r={4} /></svg>')).toEqual([]);
   });
 
   it("scripted and utility infinite loops in source are listed or absent", () => {
