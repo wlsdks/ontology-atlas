@@ -10,6 +10,7 @@
 //! are summed apart, the agent programs left out (`236a2b21`): a hung agent's spinner and a dev
 //! server from before the step never look like work.
 
+pub(super) mod agents_elsewhere;
 pub(super) mod attribute;
 #[cfg(test)]
 pub(super) mod fake_mac;
@@ -33,6 +34,7 @@ use machine_calls::resources;
 use machine_facts::{Load, ProcessFacts, ProcessLoad, self_and_ancestors};
 use serde::{Serialize, Serializer};
 
+use agents_elsewhere::agents_elsewhere;
 use attribute::{Measured, SessionLoad, ToolGroup, by_session};
 use folders::FolderNames;
 use holder::{Holder, holder_of};
@@ -211,6 +213,21 @@ struct Observed<'a> {
     load: &'a ProcessLoad,
 }
 
+impl Observed<'_> {
+    /// `None` when its memory was not read.
+    fn measured_for(&self, session: u32) -> Option<Measured> {
+        Some(Measured {
+            pid: self.fact.pid,
+            started_at: self.fact.started_at,
+            tool: self.fact.tool,
+            name: self.fact.name.clone(),
+            session,
+            memory_bytes: self.load.memory_bytes?,
+            cpu_cores: self.load.cores,
+        })
+    }
+}
+
 /// O(processes × ancestor chain).
 fn observed<'a>(
     load: &'a Load,
@@ -253,20 +270,11 @@ fn measure(
         })
         .filter_map(|process| {
             let fact = process.fact;
-            let memory_bytes = process.load.memory_bytes?;
             let session = match acp_session_of(fact, by_pid, asked.acp_pids) {
                 Some(acp) => sent.contains(&acp).then_some(acp),
                 None => sent_session_of(fact, by_pid, &sent),
             }?;
-            Some(Measured {
-                pid: fact.pid,
-                started_at: fact.started_at,
-                tool: fact.tool,
-                name: fact.name.clone(),
-                session,
-                memory_bytes,
-                cpu_cores: process.load.cores,
-            })
+            process.measured_for(session)
         })
         .collect()
 }
@@ -313,6 +321,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: In
             Some(offers.offer(asked.root, target, now))
         })
     });
+    let elsewhere = agents_elsewhere(&observed, &by_pid, asked.acp_pids, &names);
     let computer = load.computer;
     LoadRead {
         status: LoadStatus::Read,
@@ -330,7 +339,14 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: In
             load_average_1: computer.load_average.map(rounded),
         }),
         ports,
-        outside_programs: outside_programs(&observed),
+        outside_programs: outside_programs(&observed, elsewhere),
+    }
+}
+
+fn round_cores(session: &mut SessionLoad) {
+    session.cpu_cores = session.cpu_cores.map(rounded);
+    for group in &mut session.groups {
+        group.cpu_cores = group.cpu_cores.map(rounded);
     }
 }
 
@@ -342,10 +358,7 @@ fn session_loads(
 ) -> BTreeMap<u32, SessionLoad> {
     let mut sessions = by_session(measured);
     for (pid, session) in &mut sessions {
-        session.cpu_cores = session.cpu_cores.map(rounded);
-        for group in &mut session.groups {
-            group.cpu_cores = group.cpu_cores.map(rounded);
-        }
+        round_cores(session);
         session.step_cpu_cores = asked.step_starts_ms.map(|starts| {
             let start_ms = starts.get(pid)?;
             has_rates

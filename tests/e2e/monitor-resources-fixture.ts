@@ -97,7 +97,7 @@ export const CALM: LoadRead = {
   },
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 2.6, coreCount: 18, gpuPercent: 9, loadAverage1: 3.2},
   ports: PORTS,
-  outsidePrograms: { programs: [...OUTSIDE, ...SMALLER].map(([name, count, gb, cpuCores]) => ({ name, count, memoryBytes: gb * GB, cpuCores })), rest: null },
+  outsidePrograms: { programs: [...OUTSIDE, ...SMALLER].map(([name, count, gb, cpuCores]) => ({ name, count, memoryBytes: gb * GB, cpuCores })), rest: null, agents: [] },
 };
 
 /** Two sessions at 6.8 and 7.2 cores: loaded, not overloaded. */

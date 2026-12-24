@@ -15,12 +15,14 @@ use super::field::{
     FieldFolder, FieldLeaf, FieldLight, FieldLightHand, FieldLightsRead, FieldRead, FieldStatus,
     FieldUncommitted, FolderKind,
 };
+use super::load::agents_elsewhere::AgentElsewhere;
 use super::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
 use super::load::ports::{PortHolder, PortRow, ServerStopOffer};
 use super::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
 use super::load::{LoadRead, LoadStatus, MacLoad, Pressure};
 use super::step_trail::{HandKey, StepFile, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
 use super::tracked_files::Act;
+use super::worktrees::AgentTool;
 
 const NOW_MS: i64 = 1_766_400_000_000;
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -409,6 +411,21 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 cpu_cores: Some(0.25),
                 memory_bytes: GIB,
             }),
+            agents: vec![AgentElsewhere {
+                tool: AgentTool::Codex,
+                folder: vec![text("sample-warehouse")],
+                load: SessionLoad {
+                    memory_bytes: 2 * GIB,
+                    cpu_cores: Some(1.5),
+                    groups: vec![LoadGroup {
+                        tool: ToolGroup::Rust,
+                        count: 3,
+                        memory_bytes: 2 * GIB,
+                        cpu_cores: Some(1.5),
+                    }],
+                    step_cpu_cores: None,
+                },
+            }],
         }),
     };
     assert_answers_and_hides_names(include_str!("load-ports.json"), &answer);

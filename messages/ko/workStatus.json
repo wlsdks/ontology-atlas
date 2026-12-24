@@ -386,6 +386,8 @@
     "noPorts": "보여 줄 포트가 없어요",
     "rest": "그 밖 {count}개",
     "small": "작은 프로그램 {count}개",
+    "elsewhere": "다른 폴더에서 일하는 에이전트",
+    "unnamedFolder": "홈 또는 임시 폴더",
     "outsidePrograms": "세션 밖 프로그램",
     "under": "{value} 미만",
     "outsideAgent": "이 저장소 밖 에이전트",

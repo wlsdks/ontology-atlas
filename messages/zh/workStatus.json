@@ -386,6 +386,8 @@
     "noPorts": "没有可显示的端口",
     "rest": "其余 {count} 个",
     "small": "{count} 个占用很小的程序",
+    "elsewhere": "在其他文件夹中工作的智能体",
+    "unnamedFolder": "主目录或临时文件夹",
     "outsidePrograms": "会话之外的程序",
     "under": "不到 {value}",
     "outsideAgent": "此仓库之外的智能体",

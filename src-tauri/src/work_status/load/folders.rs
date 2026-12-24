@@ -26,6 +26,12 @@ pub(super) struct FolderNames<'a> {
 }
 
 impl FolderNames<'_> {
+    /// Whether `folder` lies in no worktree of this repository. Without a worktree to hold it
+    /// against, no folder is known to lie outside. O(worktrees).
+    pub(super) fn is_outside(&self, folder: &Path) -> bool {
+        !self.worktrees.is_empty() && deepest_worktree(folder, self.worktrees).is_none()
+    }
+
     /// `folder`'s own name, after its worktree's when it lies in one; empty when it has none to
     /// show. O(worktrees).
     pub(super) fn names(&self, folder: &Path) -> Vec<PlainText> {
