@@ -70,12 +70,12 @@ fn a_session_two_homes_list_says_what_the_home_read_last_says() {
 
 /// Random scripts through the read itself, with one home's answer or every home's removed.
 #[cfg(target_os = "macos")]
-#[test]
-fn no_session_loses_its_word_to_a_read_that_did_not_come_and_none_keeps_it_too_long() {
+mod through_the_read {
     use std::time::{Duration, Instant};
 
-    use super::super::call::CallFailure;
-    use super::super::{ReadBounds, listed_across};
+    use super::super::super::call::CallFailure;
+    use super::super::super::{ReadBounds, listed_across};
+    use super::*;
     use crate::work_status::seeded_random::SeededRandom;
 
     const SAYS: [(&str, SessionState); 5] = [
@@ -93,6 +93,7 @@ fn no_session_loses_its_word_to_a_read_that_did_not_come_and_none_keeps_it_too_l
     ];
     const HOMES: usize = 3;
     const PER_HOME: usize = 2;
+
     struct Truth {
         says: usize,
         last_tool_use_ms: Option<i64>,
@@ -100,88 +101,122 @@ fn no_session_loses_its_word_to_a_read_that_did_not_come_and_none_keeps_it_too_l
         told: Option<(SessionState, i64)>,
     }
 
-    let scratch = crate::test_folder::TestFolder::canonical("held-list-homes");
-    let homes: Vec<PathBuf> = (0..HOMES).map(|at| scratch.join(at.to_string())).collect();
-    for home in &homes {
-        std::fs::create_dir_all(home.join("sessions")).expect("the sessions folder");
-        std::fs::write(home.join("sessions/1.json"), "{}").expect("a session file");
-    }
-    let bounds = ReadBounds {
-        deadline: Instant::now() + Duration::from_mins(10),
-        switched_off: &|| false,
-    };
-    let (mut held_over, mut expired, mut used_since) = (0, 0, 0);
-    for seed in 0..200 {
-        let mut random = SeededRandom::of(seed);
-        let mut held = HeldList::default();
-        let mut now_ms = 1_800_000_000_000;
-        let mut truth: Vec<Truth> = (0..HOMES * PER_HOME)
-            .map(|_| Truth {
-                says: 0,
-                last_tool_use_ms: None,
-                told: None,
+    fn answer_of(home: usize, truth: &[Truth]) -> Vec<u8> {
+        let sessions = truth
+            .iter()
+            .enumerate()
+            .skip(home * PER_HOME)
+            .take(PER_HOME);
+        let entries: Vec<String> = sessions
+            .map(|(pid, session)| {
+                let says = SAYS[session.says].0;
+                format!(
+                    r#"{{"pid":{pid},"cwd":"/repo","kind":"interactive","startedAt":1,{says}}}"#
+                )
             })
             .collect();
-        for _ in 0..40 {
-            now_ms += [2_000, 10_000, 60_000, 200_000][random.below(4)];
-            for session in &mut truth {
-                if random.below(4) == 0 {
-                    session.says = random.below(SAYS.len());
+        format!("[{}]", entries.join(",")).into_bytes()
+    }
+
+    fn homes_in(scratch: &std::path::Path) -> Vec<PathBuf> {
+        let homes: Vec<PathBuf> = (0..HOMES).map(|at| scratch.join(at.to_string())).collect();
+        for home in &homes {
+            std::fs::create_dir_all(home.join("sessions")).expect("the sessions folder");
+            std::fs::write(home.join("sessions/1.json"), "{}").expect("a session file");
+        }
+        homes
+    }
+
+    #[test]
+    fn no_session_loses_its_word_to_a_read_that_did_not_come_and_none_keeps_it_too_long() {
+        let scratch = crate::test_folder::TestFolder::canonical("held-list-homes");
+        let homes = homes_in(&scratch);
+        let bounds = ReadBounds {
+            deadline: Instant::now() + Duration::from_mins(10),
+            switched_off: &|| false,
+        };
+        let (mut held_over, mut expired, mut used_since) = (0, 0, 0);
+        for seed in 0..200 {
+            let mut random = SeededRandom::of(seed);
+            let mut held = HeldList::default();
+            let mut now_ms = 1_800_000_000_000;
+            let mut truth: Vec<Truth> = (0..HOMES * PER_HOME)
+                .map(|_| Truth {
+                    says: 0,
+                    last_tool_use_ms: None,
+                    told: None,
+                })
+                .collect();
+            for _ in 0..40 {
+                now_ms += [2_000, 10_000, 60_000, 200_000][random.below(4)];
+                for session in &mut truth {
+                    if random.below(4) == 0 {
+                        session.says = random.below(SAYS.len());
+                    }
+                    if random.below(12) == 0 {
+                        session.last_tool_use_ms = Some(now_ms - 1);
+                    }
                 }
-                if random.below(12) == 0 {
-                    session.last_tool_use_ms = Some(now_ms - 1);
-                }
-            }
-            let fails = match random.below(3) {
-                0 => [false; HOMES],
-                1 => [true; HOMES],
-                _ => std::array::from_fn(|_| random.below(2) == 0),
-            };
-            let list = listed_across(&homes, false, &bounds, |home, _| {
-                let at = homes
-                    .iter()
-                    .position(|asked| asked == home)
-                    .expect("a home");
-                if fails[at] {
-                    return Err(CallFailure::TimedOut);
-                }
-                let entries: Vec<String> = (at * PER_HOME..(at + 1) * PER_HOME)
-                    .map(|pid| {
-                        let says = SAYS[truth[pid].says].0;
-                        format!(r#"{{"pid":{pid},"cwd":"/repo","kind":"interactive","startedAt":1,{says}}}"#)
-                    })
-                    .collect();
-                Ok(format!("[{}]", entries.join(",")).into_bytes())
-            });
-            assert_eq!(
-                list.status == ReadStatus::TimedOut,
-                fails == [true; HOMES],
-                "one home read is a list read"
-            );
-            held.take(list.homes, now_ms);
-            for (pid, session) in truth.iter_mut().enumerate() {
-                let is_read = !fails[pid / PER_HOME];
-                if is_read {
-                    session.told = Some((SAYS[session.says].1, now_ms));
-                }
-                let shown = held
-                    .sessions()
-                    .into_iter()
-                    .find(|listed| listed.pid as usize == pid)
-                    .cloned();
-                assert_eq!(shown.is_some(), session.told.is_some(), "{seed}: {pid}");
-                let (Some(shown), Some((word, told_at_ms))) = (shown, session.told) else {
-                    continue;
+                let fails = match random.below(3) {
+                    0 => [false; HOMES],
+                    1 => [true; HOMES],
+                    _ => std::array::from_fn(|_| random.below(2) == 0),
                 };
-                let used = session.last_tool_use_ms.is_some_and(|at| at > told_at_ms);
-                let old = now_ms - told_at_ms >= 10 * MINUTE_MS;
-                let stands = held.word_of(&shown, session.last_tool_use_ms, now_ms);
-                assert_eq!(stands, (!used && !old).then_some(word), "{seed}: {pid}");
-                held_over += u32::from(!is_read && stands.is_some());
-                expired += u32::from(old);
-                used_since += u32::from(used);
+                let list = listed_across(&homes, false, &bounds, |home, _| {
+                    let at = homes
+                        .iter()
+                        .position(|asked| asked == home)
+                        .expect("a home");
+                    if fails[at] {
+                        return Err(CallFailure::TimedOut);
+                    }
+                    Ok(answer_of(at, &truth))
+                });
+                assert_eq!(
+                    list.status == ReadStatus::TimedOut,
+                    fails == [true; HOMES],
+                    "one home read is a list read"
+                );
+                held.take(list.homes, now_ms);
+                for (pid, session) in truth.iter_mut().enumerate() {
+                    let is_read = !fails[pid / PER_HOME];
+                    if is_read {
+                        session.told = Some((SAYS[session.says].1, now_ms));
+                    }
+                    let shown = held
+                        .sessions()
+                        .into_iter()
+                        .find(|listed| listed.pid as usize == pid)
+                        .cloned();
+                    assert_eq!(shown.is_some(), session.told.is_some(), "{seed}: {pid}");
+                    let (Some(shown), Some((word, told_at_ms))) = (shown, session.told) else {
+                        continue;
+                    };
+                    let used = session.last_tool_use_ms.is_some_and(|at| at > told_at_ms);
+                    let old = now_ms - told_at_ms >= 10 * MINUTE_MS;
+                    let stands = held.word_of(&shown, session.last_tool_use_ms, now_ms);
+                    assert_eq!(stands, (!used && !old).then_some(word), "{seed}: {pid}");
+                    held_over += u32::from(!is_read && stands.is_some());
+                    expired += u32::from(old);
+                    used_since += u32::from(used);
+                }
             }
         }
+        assert!(held_over > 0 && expired > 0 && used_since > 0);
     }
-    assert!(held_over > 0 && expired > 0 && used_since > 0);
+
+    #[test]
+    fn a_sessions_folder_that_cannot_be_opened_is_a_home_not_read_and_an_absent_one_runs_nothing() {
+        let scratch = crate::test_folder::TestFolder::canonical("held-list-folder");
+        let bounds = ReadBounds {
+            deadline: Instant::now() + Duration::from_mins(1),
+            switched_off: &|| false,
+        };
+        let homes = [scratch.join("home")];
+        let list = || listed_across(&homes, false, &bounds, |_, _| Ok(b"[]".to_vec()));
+        std::fs::create_dir_all(&homes[0]).expect("the home");
+        assert!(list().homes.is_empty());
+        std::fs::write(homes[0].join("sessions"), "").expect("no folder");
+        assert_eq!(list().homes[0].sessions, Err(ReadStatus::Failed));
+    }
 }
