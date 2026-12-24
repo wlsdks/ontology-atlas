@@ -1,0 +1,107 @@
+{
+  "title": "AI 가르치기",
+  "reading": "가르친 업무를 읽고 있어요",
+  "readFailed": "가르친 업무를 읽지 못했어요",
+  "jobs": {
+    "label": "업무",
+    "add": "업무 추가",
+    "find": "업무 찾기",
+    "notRead": "읽지 못한 업무 파일 {count}개"
+  },
+  "first": {
+    "question": "어떤 업무를 가르칠까요?",
+    "placeholder": "예: 손님이 물어보면 견적서 써 주기. 명함 200장은 15,000원이에요.",
+    "quotes": "견적서 쓰기",
+    "report": "주간 보고 쓰기",
+    "expenses": "지출 서류 확인",
+    "customers": "고객 문의 답장",
+    "begin": "AI가 모르는 것 찾기",
+    "noAgent": "일을 배울 에이전트가 아직 없어요. 적은 말은 그대로 있어요.",
+    "connect": "에이전트 연결하기",
+    "working": "{seconds}초째 사례를 지어내서 해 보고 있어요.",
+    "refused": "이 일은 AI에게 맡기지 않아요. {reason} {instead}",
+    "needs": "이 일에는 {thing}{josa} 있어야 해요. 내용을 글로 붙여넣거나 다른 업무를 가르치세요.",
+    "failed": "{agent}에서 답을 받지 못했어요. 적은 말은 그대로 있어요.",
+    "sent": "{agent}에 보내요. 주민등록번호와 카드 번호는 가려요.",
+    "sentAndKept": "{agent}에 보내요. 대화 글이 이 컴퓨터에 남아요. 주민등록번호와 카드 번호는 가려요."
+  },
+  "sent": "{agent}에 보내요. 전화번호, 이메일, 주민등록번호, 카드와 계좌 번호는 가려요. 이름은 직접 지워 주세요.",
+  "sentAndKept": "{agent}에 보내요. 대화 글이 이 컴퓨터에 남아요. 번호와 이메일은 가려요. 이름은 직접 지워 주세요.",
+  "downloading": "에이전트를 내려받고 있어요. 지금까지 {mb} MB 받았어요.",
+  "stop": "중지",
+  "tryAgain": "다시 하기",
+  "cancel": "취소",
+  "made": {
+    "trying": "AI가 지어낸 사례로 해 보고 있어요",
+    "tried": "AI가 지어낸 사례 {count}건으로 해 봤어요",
+    "nothingLeft": "더 물어볼 것이 없어요. 실제 일을 넣어 보세요.",
+    "useReal": "실제 사례 넣기",
+    "keep": "업무로 남기기"
+  },
+  "rules": {
+    "count": "정한 규칙 {count}",
+    "first": "처음 적은 말",
+    "correct": "고치기",
+    "correctOne": "고치기: {words}",
+    "signed": "{name}, {day}",
+    "signedByTwo": "정한 사람 {decided}, 적은 사람 {typed}",
+    "notRead": "읽지 못한 부분 {count}",
+    "notReadPart": "이 부분은 읽지 못해서 쓰지 않아요."
+  },
+  "ask": {
+    "left": "답할 질문 {count}",
+    "placeholder": "새로 온 직원에게 말하듯 적으세요",
+    "who": "누가 정했나요?",
+    "whoExample": "누가 정했나요? 예: 대표",
+    "keep": "규칙으로 남기기",
+    "differs": "그때그때 달라요",
+    "copy": "질문 복사",
+    "decidedBy": "정한 사람 {name}",
+    "change": "바꾸기"
+  },
+  "wrong": {
+    "press": "이건 아니에요",
+    "question": "어떻게 달라야 하나요?",
+    "placeholder": "예: 인사말은 빼 주세요",
+    "onlyThis": "이것만 다시 하기",
+    "about": "결과를 보고 고친 점"
+  },
+  "case": {
+    "label": "사례",
+    "placeholder": "받은 글이나 메모를 그대로 붙여넣으세요. 여러 건이면 사이를 한 줄 비워 주세요.",
+    "run": "맡기기",
+    "runMany": "{count}건 맡기기"
+  },
+  "results": {
+    "heading": "결과 {count}",
+    "label": "결과",
+    "rewriting": "다시 쓰는 중",
+    "copy": "복사",
+    "copyWithBlanks": "빈칸째 복사",
+    "copied": "복사됨",
+    "doubt": "AI가 걱정하는 점: {doubt}"
+  },
+  "held": {
+    "rule": "정한 규칙에 없는 답을 근거로 써서 결과를 보여 주지 않아요.",
+    "blank": "빈칸 표시가 맞지 않아 결과를 보여 주지 않아요.",
+    "shape": "답의 모양이 맞지 않아 결과를 보여 주지 않아요."
+  },
+  "run": {
+    "working": "{seconds}초째 하고 있어요. 중지해도 나온 결과는 남아요.",
+    "started": "하고 있어요",
+    "ended": "끝났어요",
+    "failed": "{agent}에서 답을 받지 못했어요. 나온 결과는 그대로 있어요.",
+    "goOn": "남은 {count}건 이어서 하기"
+  },
+  "undo": {
+    "kept": "규칙으로 남겼어요",
+    "keptJob": "업무로 남겼어요",
+    "press": "되돌리기",
+    "last": "마지막으로 남긴 말",
+    "close": "닫기",
+    "done": "되돌렸어요",
+    "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
+    "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
+  },
+  "keepFailed": "남기지 못했어요. 적은 말은 그대로 있어요."
+}

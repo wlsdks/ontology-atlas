@@ -96,7 +96,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/project/fallback': ['copyFilePath', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
-  '/$locale/_app/teach': ['download', 'gatewayNav', 'metadata', 'notFound'],
+  '/$locale/_app/teach': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'teachAi'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'workStatus'],

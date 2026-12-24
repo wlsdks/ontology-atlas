@@ -1,0 +1,107 @@
+{
+  "title": "Teach the AI",
+  "reading": "Reading the jobs you taught",
+  "readFailed": "The jobs you taught could not be read",
+  "jobs": {
+    "label": "Jobs",
+    "add": "Add a job",
+    "find": "Find a job",
+    "notRead": "{count, plural, one {# job file could not be read} other {# job files could not be read}}"
+  },
+  "first": {
+    "question": "Which job should it learn?",
+    "placeholder": "For example: write a quote when a customer asks. 200 cards cost $15.",
+    "quotes": "Write quotes",
+    "report": "Write the weekly report",
+    "expenses": "Check expense claims",
+    "customers": "Answer customers",
+    "begin": "Find what the AI doesn't know",
+    "noAgent": "No agent is connected yet. Your text is kept.",
+    "connect": "Connect an agent",
+    "working": "Making up cases and trying them, {seconds} s.",
+    "refused": "This job is not given to an AI. {reason} {instead}",
+    "needs": "This job needs {thing}. Paste its text, or teach another job.",
+    "failed": "No answer came from {agent}. Your text is kept.",
+    "sent": "Sent to {agent}. ID and card numbers are masked.",
+    "sentAndKept": "Sent to {agent}, which keeps the conversation on this computer. ID and card numbers are masked."
+  },
+  "sent": "Sent to {agent}. Phone, e-mail, ID, card and account numbers are masked. Remove names yourself.",
+  "sentAndKept": "Sent to {agent}, which keeps the conversation on this computer. Numbers and e-mail are masked. Remove names yourself.",
+  "downloading": "Downloading the agent, {mb} MB so far.",
+  "stop": "Stop",
+  "tryAgain": "Try again",
+  "cancel": "Cancel",
+  "made": {
+    "trying": "Trying cases the AI made up",
+    "tried": "{count, plural, one {Tried on # case the AI made up} other {Tried on # cases the AI made up}}",
+    "nothingLeft": "Nothing left to ask. Put in a real case.",
+    "useReal": "Use real cases",
+    "keep": "Keep this job"
+  },
+  "rules": {
+    "count": "Rules {count}",
+    "first": "First description",
+    "correct": "Correct",
+    "correctOne": "Correct: {words}",
+    "signed": "{name}, {day}",
+    "signedByTwo": "Decided by {decided}, typed by {typed}",
+    "notRead": "{count, plural, one {# part could not be read} other {# parts could not be read}}",
+    "notReadPart": "This part could not be read, so it is not used."
+  },
+  "ask": {
+    "left": "Questions to answer {count}",
+    "placeholder": "Write it as you would tell a new colleague",
+    "who": "Who decided?",
+    "whoExample": "Who decided? E.g. Owner",
+    "keep": "Keep as a rule",
+    "differs": "It differs each time",
+    "copy": "Copy the question",
+    "decidedBy": "Decided by {name}",
+    "change": "Change"
+  },
+  "wrong": {
+    "press": "Not like this",
+    "question": "What should differ?",
+    "placeholder": "For example: leave out the greeting",
+    "onlyThis": "Try this one again",
+    "about": "Corrected after a result"
+  },
+  "case": {
+    "label": "Cases",
+    "placeholder": "Paste what you received, or your notes. Leave a blank line between cases.",
+    "run": "Run",
+    "runMany": "Run {count}"
+  },
+  "results": {
+    "heading": "Results {count}",
+    "label": "Results",
+    "rewriting": "Rewriting",
+    "copy": "Copy",
+    "copyWithBlanks": "Copy with blanks",
+    "copied": "Copied",
+    "doubt": "The AI has a doubt: {doubt}"
+  },
+  "held": {
+    "rule": "Not shown: it relied on an answer nobody gave.",
+    "blank": "Not shown: its blanks do not match.",
+    "shape": "Not shown: the answer came in the wrong shape."
+  },
+  "run": {
+    "working": "Working, {seconds} s. Results so far stay if you stop.",
+    "started": "Working",
+    "ended": "Finished",
+    "failed": "No answer came from {agent}. Results so far are kept.",
+    "goOn": "Continue the other {count}"
+  },
+  "undo": {
+    "kept": "Kept as a rule",
+    "keptJob": "Job kept",
+    "press": "Undo",
+    "last": "Last kept",
+    "close": "Close",
+    "done": "Undone",
+    "changedSince": "The file changed since, so nothing was undone.",
+    "failed": "It could not be undone, and nothing was changed."
+  },
+  "keepFailed": "It was not kept. Your text is still here."
+}

@@ -1,9 +1,10 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { waitFor } from '@/tests/helpers/wait-for';
+import { AGENT_EXITED } from '../trouble/acp-trouble';
+import { quietTurnSaving } from './quiet-session';
+import { runQuietTurn, type QuietTurnEnd } from './run-quiet-turn';
 
-import { useQuietTurn } from './use-quiet-turn';
+const waitFor = (check: () => void) => vi.waitFor(check, { interval: 1 });
 
 /** What leaves for the agent program, what it may do and that it always ends: Rust's side is a stand-in. */
 
@@ -66,25 +67,26 @@ const answerPrompt = (program: Program, body: Record<string, unknown>) => {
   program.onMessage?.(JSON.stringify({ jsonrpc: '2.0', id: prompt?.id, ...body }));
 };
 
-function page(runtimeId = 'claude-acp') {
+/** One turn, and what it told. */
+function turn(runtimeId = 'claude-acp') {
   const lines: string[] = [];
-  const hook = renderHook((props: { runtimeId: string; folder: string }) => useQuietTurn(props), {
-    initialProps: { runtimeId, folder: '/shop' },
-  });
-  const ask = () => {
-    let took = false;
-    act(() => {
-      took = hook.result.current.ask('Answer these', (line) => lines.push(line));
-    });
-    return took;
-  };
-  /** Asks and waits until the program holds the prompt. */
+  const diagnostics: string[] = [];
+  const ends: QuietTurnEnd[] = [];
+  const controller = new AbortController();
+  let isAnswering = false;
+  const over = runQuietTurn({ runtimeId, folder: '/shop', prompt: 'Answer these' }, {
+    onDownload: () => undefined,
+    onAnswering: () => { isAnswering = true; },
+    onLine: (line) => lines.push(line),
+    onDiagnostic: (line) => diagnostics.push(line),
+    onEnd: (end) => ends.push(end),
+  }, controller.signal);
+  /** The program, once it holds the prompt. */
   const answering = async () => {
-    ask();
-    await waitFor(() => expect(hook.result.current.status).toBe('answering'));
+    await waitFor(() => expect(isAnswering).toBe(true));
     return programs[programs.length - 1];
   };
-  return { ...hook, lines, ask, answering };
+  return { lines, diagnostics, ends, over, answering, stop: () => controller.abort() };
 }
 
 beforeEach(() => {
@@ -93,12 +95,10 @@ beforeEach(() => {
   native.holdStart = null;
   native.refuse = {};
 });
-afterEach(cleanup);
 
-describe('useQuietTurn', () => {
+describe('runQuietTurn', () => {
   it('opens one new session with no tools, servers or settings files and nothing saved', async () => {
-    const { result, answering } = page();
-    const program = await answering();
+    const program = await turn().answering();
 
     expect(methods(program)).toEqual(['initialize', 'session/new', 'session/prompt']);
     expect(program.sent[1].params).toEqual({
@@ -109,27 +109,27 @@ describe('useQuietTurn', () => {
       } } },
     });
     expect(program.sent[2].params?.prompt).toEqual([{ type: 'text', text: 'Answer these' }]);
-    expect(result.current.saving).toBe('nothing-saved');
+    expect(quietTurnSaving('claude-acp')).toBe('nothing-saved');
   });
 
   it('hands over whole lines, the last one when the answer ends, then ends the program', async () => {
-    const { result, lines, answering } = page();
+    const { lines, ends, over, answering } = turn();
     const program = await answering();
 
-    act(() => say(program, '{"id":1}\n{"i'));
-    act(() => say(program, 'other conversation\n', 'another'));
+    say(program, '{"id":1}\n{"i');
+    say(program, 'other conversation\n', 'another');
     expect(lines).toEqual(['{"id":1}']);
-    act(() => say(program, 'd":2}'));
-    act(() => answerPrompt(program, { result: { stopReason: 'end_turn' } }));
+    say(program, 'd":2}');
+    answerPrompt(program, { result: { stopReason: 'end_turn' } });
 
-    await waitFor(() => expect(result.current.status).toBe('finished'));
+    await over;
+    expect(ends).toEqual([{ outcome: 'finished' }]);
     expect(lines).toEqual(['{"id":1}', '{"id":2}']);
-    await waitFor(() => expect(program.ended).toBe(true));
+    expect(program.ended).toBe(true);
   });
 
   it('refuses a permission request, a read inside the folder too', async () => {
-    const { answering } = page();
-    const program = await answering();
+    const program = await turn().answering();
     program.onMessage?.(JSON.stringify({
       jsonrpc: '2.0',
       id: 90,
@@ -144,97 +144,80 @@ describe('useQuietTurn', () => {
       .toEqual({ outcome: { outcome: 'selected', optionId: 'no' } }));
   });
 
-  it('stops at once, says no more, and lets the next turn start in a program of its own', async () => {
-    const { result, lines, answering, ask } = page();
-    const first = await answering();
-    expect(ask()).toBe(false);
+  it('says no more once stopped, ends its program, and leaves another turn its own', async () => {
+    const first = turn();
+    const stopped = await first.answering();
+    first.stop();
+    say(stopped, 'late\n');
+    await first.over;
+    expect(first.ends).toEqual([{ outcome: 'stopped' }]);
+    expect(first.lines).toEqual([]);
+    expect(stopped.ended).toBe(true);
 
-    act(() => result.current.stop());
-    expect(result.current.status).toBe('stopped');
-    act(() => say(first, 'late\n'));
-    await waitFor(() => expect(first.ended).toBe(true));
-
-    const next = await answering();
-    expect(next).not.toBe(first);
-    expect(next.ended).toBe(false);
-    act(() => say(next, 'new\n'));
-    expect(lines).toEqual(['new']);
+    const second = turn();
+    const program = await second.answering();
+    expect(program).not.toBe(stopped);
+    expect(program.ended).toBe(false);
+    say(program, 'new\n');
+    expect(second.lines).toEqual(['new']);
   });
 
-  it('ends the program when the page goes', async () => {
-    const { answering, unmount } = page();
-    const program = await answering();
-    unmount();
-    await waitFor(() => expect(program.ended).toBe(true));
-  });
-
-  it('ends a program that was still starting when the page went, and asks it nothing', async () => {
+  it('ends a program that was still starting when it was stopped, and asks it nothing', async () => {
     let letStart = () => {};
     native.holdStart = new Promise((resolve) => {
       letStart = resolve;
     });
-    const { result, ask, unmount } = page();
-    ask();
-    expect(result.current.status).toBe('starting');
+    const { over, stop } = turn();
     await waitFor(() => expect(native.starts).toBe(1));
-    unmount();
+    stop();
     letStart();
-    await waitFor(() => expect(programs[0]?.ended).toBe(true));
+    await over;
+    expect(programs[0].ended).toBe(true);
     expect(programs[0].sent).toEqual([]);
   });
 
-  it('stops for another folder and starts that one clean', async () => {
-    const { result, rerender, answering } = page();
-    const program = await answering();
-    rerender({ runtimeId: 'claude-acp', folder: '/other' });
-    expect(result.current.status).toBe('idle');
-    await waitFor(() => expect(program.ended).toBe(true));
-  });
-
   it('keeps the program\'s own words when it refuses, and hands over no half line', async () => {
-    const { result, lines, answering } = page();
+    const { lines, diagnostics, ends, over, answering } = turn();
     const program = await answering();
-    act(() => {
-      for (let line = 1; line <= 12; line += 1) program.onStderr?.(`[session/create] step ${line}`);
-      program.onStderr?.('billing note');
-      say(program, 'usage limit rea');
-      answerPrompt(program, { error: { code: -32603, message: 'usage limit reached' } });
-    });
-    await waitFor(() => expect(result.current.status).toBe('failed'));
-    expect(result.current.trouble).toMatchObject({ kind: 'limit' });
-    expect(result.current.trouble?.diagnostics.at(-1)).toBe('billing note');
-    expect(result.current.trouble?.detail).toContain('usage limit reached');
+    program.onStderr?.('billing note');
+    say(program, 'usage limit rea');
+    answerPrompt(program, { error: { code: -32603, message: 'usage limit reached' } });
+    await over;
+    expect(ends).toEqual([{ outcome: 'failed', error: expect.stringContaining('usage limit reached') }]);
+    expect(diagnostics.at(-1)).toBe('billing note');
     expect(lines).toEqual([]);
-    await waitFor(() => expect(program.ended).toBe(true));
+    expect(program.ended).toBe(true);
   });
 
   it('fails when the answer was cut short or the program exits', async () => {
-    const { result, answering } = page();
-    const first = await answering();
-    act(() => answerPrompt(first, { result: { stopReason: 'max_tokens' } }));
-    await waitFor(() => expect(result.current.trouble?.detail).toBe('answer-cut-short:max_tokens'));
+    const short = turn();
+    answerPrompt(await short.answering(), { result: { stopReason: 'max_tokens' } });
+    await short.over;
+    expect(short.ends).toEqual([{ outcome: 'failed', error: 'answer-cut-short:max_tokens' }]);
 
-    const second = await answering();
-    act(() => second.onExit?.(1));
-    await waitFor(() => expect(result.current.trouble?.kind).toBe('exited'));
+    const gone = turn();
+    (await gone.answering()).onExit?.(1);
+    await gone.over;
+    expect(gone.ends).toEqual([{ outcome: 'failed', error: AGENT_EXITED }]);
   });
 
   it('promises nothing for another program, gates it, and asks it to drop the conversation', async () => {
-    const { result, answering } = page('codex-acp');
+    const { over, answering } = turn('codex-acp');
     const program = await answering();
-    expect(result.current.saving).toBe('not-known');
-    act(() => answerPrompt(program, { result: { stopReason: 'end_turn' } }));
-    await waitFor(() => expect(program.ended).toBe(true));
+    expect(quietTurnSaving('codex-acp')).toBe('not-known');
+    answerPrompt(program, { result: { stopReason: 'end_turn' } });
+    await over;
+    expect(program.ended).toBe(true);
     expect(methods(program)).toEqual(['initialize', 'session/new', 'session/set_mode', 'session/prompt', 'session/delete']);
     expect(program.sent[1].params).toEqual({ cwd: '/shop', mcpServers: [] });
   });
 
   it('asks nothing of a program that would not take its gate', async () => {
     native.refuse = { 'session/set_mode': 'no such mode' };
-    const { result, ask } = page('codex-acp');
-    ask();
-    await waitFor(() => expect(result.current.status).toBe('failed'));
-    await waitFor(() => expect(programs[0].ended).toBe(true));
+    const { ends, over } = turn('codex-acp');
+    await over;
+    expect(ends[0].outcome).toBe('failed');
+    expect(programs[0].ended).toBe(true);
     expect(methods(programs[0])).not.toContain('session/prompt');
   });
 });

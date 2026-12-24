@@ -65,6 +65,7 @@ import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
+import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
 import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
@@ -84,6 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         */}
         <LibraryRoundsProvider>
           <LibraryFolderMirror />
+          <TeachFolderFollower />
           <ShellColumn>{children}</ShellColumn>
         </LibraryRoundsProvider>
       </AppUpdateProvider>
