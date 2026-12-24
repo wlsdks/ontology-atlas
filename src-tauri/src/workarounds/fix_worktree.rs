@@ -9,21 +9,20 @@
 //! worktree Git records for it in the fix's folder, and the check worktrees there (`deletion`). A
 //! worktree moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
 
-pub(super) mod deletion;
+pub(crate) mod deletion;
 mod holdings;
 mod names;
 mod repository;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use act_door::{Claim, Turn, Turns};
-use atlas_contract::FailureCode;
+use act_door::Turn;
 use tauri::{AppHandle, Manager, Runtime};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
@@ -70,8 +69,14 @@ impl FixStarts {
         }
     }
 
-    pub(super) fn repository_of(&self, fix_id: &str) -> Option<PathBuf> {
+    pub(in crate::workarounds) fn repository_of(&self, fix_id: &str) -> Option<PathBuf> {
         self.repositories.lock().ok()?.get(fix_id).cloned()
+    }
+
+    /// [`Self::repository_of`], or the refusal of a fix this run never heard of.
+    pub(crate) fn known_repository_of(&self, fix_id: &str) -> Result<PathBuf, String> {
+        let known = self.repository_of(fix_id);
+        known.ok_or_else(|| failed("unknown-fix"))
     }
 
     fn holds_elsewhere(&self, fix_id: &str, repo_root: &Path) -> bool {
@@ -94,17 +99,17 @@ pub(crate) struct FixConversations<R: Runtime> {
 
 pub(crate) fn start(
     app: &AppHandle,
-    vault_root: &str,
+    turn: &Turn,
+    repo_root: &Path,
     place_id: &str,
     shape: &str,
 ) -> Result<FixStarted, String> {
-    let repo_root = repository_of_vault(vault_root)?;
     let fixes_root = fixes_root(app)?;
-    let _turn = turn_in(&repo_root)?;
     start_in(
+        turn,
         &app.state::<FixStarts>(),
         &fixes_root,
-        &repo_root,
+        repo_root,
         place_id,
         shape,
     )
@@ -114,13 +119,6 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     let repo_root = repository_of_vault(vault_root)?;
     let fixes_root = fixes_root(app)?;
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
-}
-
-/// The turn a change of this repository takes; `act-busy` once it has waited too long.
-pub(super) fn turn_in(repo_root: &Path) -> Result<Turn, String> {
-    Turns::of_the_app()
-        .wait([Claim::repository(repo_root)])
-        .map_err(|refused| refused.code().to_string())
 }
 
 /// Ends every conversation started for the fix, each agent's process group included, before
@@ -142,7 +140,7 @@ pub(crate) fn fixes_root<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, Stri
 }
 
 /// The top of the repository that holds a granted vault.
-fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
+pub(super) fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
     let (_, repository) = crate::git::vault_and_repository(vault_root)?;
     repository.ok_or_else(|| NO_REPOSITORY.to_string())
 }
@@ -153,6 +151,7 @@ fn group_of(fixes_root: &Path, repo_root: &Path) -> PathBuf {
 }
 
 pub(crate) fn start_in(
+    _: &Turn,
     starts: &FixStarts,
     fixes_root: &Path,
     repo_root: &Path,
@@ -300,9 +299,7 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
     if !names::is_fix_branch(fix_id) {
         return Err(failed("not-a-fix"));
     }
-    let repo_root = starts
-        .repository_of(fix_id)
-        .ok_or_else(|| failed("unknown-fix"))?;
+    let repo_root = starts.known_repository_of(fix_id)?;
     let fix = read_fix(&repo_root, &group_of(fixes_root, &repo_root), fix_id)?
         .ok_or_else(|| failed("not-a-fix"))?;
     if fix.state == FixState::WorktreeGone {
@@ -316,4 +313,3 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
     }
     Ok(fix)
 }
-

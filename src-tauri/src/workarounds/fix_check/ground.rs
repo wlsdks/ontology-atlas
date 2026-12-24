@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use hardened_git::GitOutput;
 
 use super::super::fix_worktree::{
@@ -84,7 +85,7 @@ fn not_committed(why: &str, path: &str) -> String {
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
-pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
+pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
     let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
     if !paths.is_empty() && !pinned.has_identity()? {
@@ -262,8 +263,8 @@ pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
 /// place in the fix's folder (`new_check_place`), and its path. The last check's worktrees go
 /// first, and their places are never used again: a job a check conversation left running can
 /// still write where that conversation could.
-pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
-    remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
+pub(super) fn ready_base(turn: &Turn, fix: &FixGround) -> Result<PathBuf, String> {
+    remove_check_worktrees(turn, &fix.repo_root, &fix.worktree)?;
     let base = new_check_place(&fix.worktree)?;
     let path = base.to_string_lossy();
     git(
@@ -285,6 +286,6 @@ pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
 }
 
 /// Removes the check worktrees once judged; a new check makes another.
-pub(super) fn drop_base(fix: &FixGround) {
-    let _ = remove_check_worktrees(&fix.repo_root, &fix.worktree);
+pub(super) fn drop_base(turn: &Turn, fix: &FixGround) {
+    let _ = remove_check_worktrees(turn, &fix.repo_root, &fix.worktree);
 }

@@ -529,6 +529,11 @@ pub(crate) fn facts_at(path: &Path) -> io::Result<FileFacts> {
     platform::facts_at(path)
 }
 
+/// [`facts_at`], of a link itself where one stands.
+pub(crate) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+    platform::facts_of_name(path)
+}
+
 /// [`facts_at`] for each path, in order; on Unix, consecutive paths in one folder share one open
 /// handle to it.
 pub(crate) fn facts_of_paths(paths: &[&Path]) -> Vec<io::Result<FileFacts>> {

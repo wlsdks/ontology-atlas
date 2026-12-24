@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -152,20 +152,21 @@ impl Performs<FixWorktreeDelete> for Fixes {
             return Became::NotDone(FixDeleteFailure::Unreadable);
         };
         let record = recorded_admin(&common, &seen.worktree);
-        if remove_check_worktrees(&place.repo_root, &seen.worktree).is_err()
+        if remove_check_worktrees(cleared.turn(), &place.repo_root, &seen.worktree).is_err()
             || delete_worktree(&seen.worktree).is_err()
         {
             return Became::NotDone(FixDeleteFailure::PartlyDeleted);
         }
         let is_forgotten = record.is_none_or(|record| fs::remove_dir_all(record).is_ok());
-        let did = if !is_forgotten {
-            FixWorktreeDeleted::BranchKept
+        let went = if is_forgotten {
+            delete_branch(cleared.turn(), place, &seen.tip)
         } else {
-            match delete_branch(place, &seen.tip) {
-                Became::Done(()) => FixWorktreeDeleted::Whole,
-                Became::NotDone(()) => FixWorktreeDeleted::BranchKept,
-                Became::Unknown => return Became::Unknown,
-            }
+            Became::NotDone(())
+        };
+        let did = match went {
+            Became::Done(()) => FixWorktreeDeleted::Whole,
+            Became::NotDone(()) => FixWorktreeDeleted::BranchKept,
+            Became::Unknown => return Became::Unknown,
         };
         self.0.starts().forget(&place.branch);
         // Each goes once it is empty.
@@ -202,7 +203,7 @@ fn delete_worktree(worktree: &Path) -> io::Result<()> {
 }
 
 /// Only while it still points at the commit that was looked at.
-fn delete_branch(place: &FixPlace, tip: &str) -> Became<(), ()> {
+fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
     let reference = format!("refs/heads/{}", place.branch);
     let is_there = || atlas_branches(&place.repo_root).map(|all| all.contains_key(&place.branch));
     let deleted = ["update-ref", "-d", &reference, tip];

@@ -18,7 +18,7 @@ use crate::workarounds::fix_check::{Uncommitted, uncommitted};
 use crate::workarounds::operations::{FixCommit, FixDeleteFailure};
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Holdings {
+pub(crate) struct Holdings {
     pub(super) worktree: PathBuf,
     /// The branch's commit.
     pub(super) tip: String,
@@ -64,7 +64,7 @@ impl Holdings {
     }
 }
 
-fn unread(why: String) -> FixDeleteFailure {
+fn unread(why: impl std::fmt::Display) -> FixDeleteFailure {
     log::warn!("a fix could not be read: {why}");
     FixDeleteFailure::Unreadable
 }
@@ -113,11 +113,7 @@ fn is_held_elsewhere(
         git_dirs.push(record.map_err(unread)?.path());
     }
     for git_dir in git_dirs.iter().filter(|git_dir| *git_dir != own_record) {
-        if branches_held(git_dir)
-            .map_err(unread)?
-            .iter()
-            .any(|held| held == branch)
-        {
+        if branches_held(git_dir).map_err(unread)?.contains(branch) {
             return Ok(true);
         }
     }
@@ -135,7 +131,8 @@ fn commits_only_on(fix: &Fix) -> Result<Vec<FixCommit>, FixDeleteFailure> {
             &fix.tip,
             "--not",
             &but_its_own,
-            "--all",
+            // `--all` would count the HEAD of the fix's own worktree.
+            "--glob=refs/*",
         ],
         "log",
     )

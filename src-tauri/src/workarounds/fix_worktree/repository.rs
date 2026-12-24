@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use workaround_count::FixState;
 
 use super::failed;
@@ -183,7 +184,11 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
 }
 
 /// The one on `branch`; nothing is read of the others.
-pub(super) fn read_fix(repo_root: &Path, group: &Path, branch: &str) -> Result<Option<Fix>, String> {
+pub(super) fn read_fix(
+    repo_root: &Path,
+    group: &Path,
+    branch: &str,
+) -> Result<Option<Fix>, String> {
     read_fixes_where(repo_root, group, |name| name == branch).map(|mut found| found.pop())
 }
 
@@ -423,7 +428,11 @@ pub(crate) fn pinned_args(repo_root: &Path, worktree: &Path) -> Result<[String; 
 /// repository's records of them, without running `git` in one or reading its `.git` file, which a
 /// check conversation may have rewritten. Only Atlas makes entries in the fix's folder, and the
 /// removal follows no link.
-pub(crate) fn remove_check_worktrees(repo_root: &Path, worktree: &Path) -> Result<(), String> {
+pub(crate) fn remove_check_worktrees(
+    _: &Turn,
+    repo_root: &Path,
+    worktree: &Path,
+) -> Result<(), String> {
     let Some(folder) = worktree.parent() else {
         return Ok(());
     };
