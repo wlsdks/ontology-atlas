@@ -434,7 +434,9 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     folder's first request read as "nothing sent yet". It now takes off the closing brace alone and appends
     from the comma: whoever reads in between meets a line without its end, reads again, and otherwise counts
     it as damaged. A finished line has the same bytes as before. An outcome that does not only add to the
-    reserved line cuts nothing and fails. A request reserved after a line left cut starts a line of its own.
+    reserved line cuts nothing and fails. A write that
+    fails puts the brace back, since an older Atlas appends without looking at how the file ends. A request
+    reserved after a line left cut (a crash) starts a line of its own.
     The closing line of its own stays in S28e.
   - A run's end whose start is in no line above is counted as a request, so the count is never below the rows.
   - An amount that is missing or is no whole number makes its line damaged; the page used to say 0. Every

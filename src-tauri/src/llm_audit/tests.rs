@@ -449,15 +449,19 @@ fn a_line_the_outcome_does_not_only_add_to_is_never_cut() {
     assert_eq!(fs::read(audit_log_path(&vault)).unwrap(), before);
 }
 
+/// A crash there leaves the line cut for good.
 #[cfg(any(unix, windows))]
 #[test]
 fn a_request_after_a_line_left_cut_starts_its_own_line() {
     let vault = temp_vault("after-a-cut");
-    let full = |_: &fs::File, _: &[u8]| Err(std::io::ErrorKind::StorageFull.into());
-    let cut = reserve(&vault, verify_draft()).unwrap();
-    finalize_with(cut, &ok_outcome(), full).unwrap_err();
+    drop(reserve(&vault, verify_draft()).unwrap());
+    let path = audit_log_path(&vault);
+    let log = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    let whole = log.metadata().unwrap().len();
+    log.set_len(whole - b"}\n".len() as u64).unwrap();
+    drop(log);
     finalize(reserve(&vault, verify_draft()).unwrap(), &ok_outcome()).unwrap();
-    let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
+    let log = fs::read_to_string(&path).unwrap();
     let lines: Vec<_> = log.lines().collect();
     assert_eq!(lines.len(), 2, "{log}");
     assert!(serde_json::from_str::<Value>(lines[0]).is_err());
@@ -465,4 +469,29 @@ fn a_request_after_a_line_left_cut_starts_its_own_line() {
         serde_json::from_str::<Value>(lines[1]).unwrap()["outcome"],
         "ok"
     );
+}
+
+/// An older Atlas on the same folder appends its line without looking at how the file ends.
+#[cfg(any(unix, windows))]
+#[test]
+fn an_outcome_the_disk_has_no_room_for_leaves_the_reserved_line_whole() {
+    let vault = temp_vault("no-room");
+    let path = audit_log_path(&vault);
+    let reservation = reserve(&vault, verify_draft()).unwrap();
+    let reserved = fs::read(&path).unwrap();
+    let error = finalize_with(reservation, &ok_outcome(), |mut file, rest| {
+        file.write_all(&rest[..rest.len() / 2])?;
+        Err(std::io::Error::other("no room"))
+    })
+    .unwrap_err();
+    assert!(error.contains("no room"), "the first error: {error}");
+    assert_eq!(fs::read(&path).unwrap(), reserved);
+
+    let mut older = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    older.write_all(&reserved).unwrap();
+    let log = fs::read_to_string(&path).unwrap();
+    assert_eq!(log.lines().count(), 2);
+    for line in log.lines() {
+        serde_json::from_str::<Value>(line).unwrap();
+    }
 }

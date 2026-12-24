@@ -277,12 +277,10 @@ pub fn reserve(vault_dir: &Path, draft: AuditDraft) -> Result<AuditReservation, 
 /// Adds the outcome to the reserved tail line; the lock and a tail-byte recheck keep
 /// another writer's line from being cut. Only the closing brace is taken off, so a read
 /// or a crash before the rest is written meets a line without its end, never a log
-/// without the request.
+/// without the request. A write that fails puts the brace back: the request stays listed
+/// without its outcome, and an older Atlas, which does not end a cut line, may append.
 pub fn finalize(reservation: AuditReservation, outcome: &AuditOutcome) -> Result<(), String> {
-    finalize_with(reservation, outcome, |mut log, rest| {
-        log.write_all(rest)?;
-        log.sync_all()
-    })
+    finalize_with(reservation, outcome, |mut log, rest| log.write_all(rest))
 }
 
 /// `append` stands where a full disk or a crash can leave the line cut.
@@ -338,13 +336,26 @@ pub(crate) fn finalize_with(
             "the reserved line changed; the existing records were kept",
         ));
     }
-    reservation
-        .file
-        .set_len(reservation.offset + kept.len() as u64)
+    let kept_len = reservation.offset + kept.len() as u64;
+    let mut log: &std::fs::File = &reservation.file;
+    log.set_len(kept_len)
         .map_err(|err| coded("audit-log-write-failed", err))?;
-    reservation
-        .file
+    let written = log
         .seek(SeekFrom::End(0))
-        .map_err(|err| coded("audit-log-write-failed", err))?;
-    append(&reservation.file, rest).map_err(|err| coded("audit-log-write-failed", err))
+        .and_then(|_| append(log, rest))
+        .map_err(|err| coded("audit-log-write-failed", err));
+    if written.is_err() {
+        // One that fails too leaves a cut line, which the next reservation ends.
+        let _ = end_the_reserved_line(log, kept_len);
+    }
+    written?;
+    log.sync_all()
+        .map_err(|err| coded("audit-log-write-failed", err))
+}
+
+fn end_the_reserved_line(mut log: &std::fs::File, kept_len: u64) -> std::io::Result<()> {
+    log.set_len(kept_len)?;
+    log.seek(SeekFrom::End(0))?;
+    log.write_all(b"}\n")?;
+    log.sync_all()
 }

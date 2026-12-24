@@ -126,9 +126,9 @@ fn a_request_on_its_way_is_in_the_list_and_its_end_takes_no_second_row() {
     assert_eq!(ended(&told), (json!(1), json!("ok")));
 }
 
-/// The outcome is written into a line already on disk. Between the cut and the rest of the line, and
-/// for good after a full disk or a crash there, a request that left is told as a line that does not
-/// read, never as nothing.
+/// The outcome is written into a line already on disk. Between the cut and the rest of the line a
+/// request that left is told as a line that does not read, and as a request again once a full disk has
+/// refused the rest: never as nothing.
 #[test]
 fn a_request_whose_line_is_cut_is_never_missing_without_a_word() {
     for before in [0, 1] {
@@ -149,10 +149,10 @@ fn a_request_whose_line_is_cut_is_never_missing_without_a_word() {
         })
         .unwrap_err();
         let cut = (json!(before), json!(1));
-        assert_eq!(in_the_gap, Some(cut.clone()), "after {before} requests");
-        assert_eq!(counts(), cut, "after {before} requests");
+        assert_eq!(in_the_gap, Some(cut), "after {before} requests");
+        assert_eq!(counts(), (json!(before + 1), json!(0)));
 
         finalize(reserve(&vault, question()).unwrap(), &answered()).unwrap();
-        assert_eq!(counts(), (json!(before + 1), json!(1)));
+        assert_eq!(counts(), (json!(before + 2), json!(0)));
     }
 }
