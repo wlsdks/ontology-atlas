@@ -14,6 +14,7 @@ import {
   manifestSections,
   parsePatch,
   planChanges,
+  planFor,
   planOutputs,
   repositoryPathOf,
   withDependents,
@@ -302,8 +303,8 @@ test('a change starts the portable tests when it reaches a portable crate, and n
 
 test('a scheduled or manual run is a whole run', () => {
   for (const event of ['schedule', 'workflow_dispatch']) {
-    const answer = execFileSync(process.execPath, ['scripts/ci/rust-impact.mjs', `--event=${event}`], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_STEP_SUMMARY: '' } });
-    assert.match(answer, /^mode=whole\n[^]*\nportable=true\nwhole=true\n/, event);
+    const outputs = planOutputs(planFor({ event }, GRAPH), PORTABLE);
+    assert.deepEqual([outputs.mode, outputs.portable, outputs.whole], ['whole', true, true], event);
   }
 });
 
