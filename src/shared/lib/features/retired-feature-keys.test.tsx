@@ -8,7 +8,8 @@ const CHOICE = 'atlas.feature.probe.sound';
 const RECORD = 'atlas.features.unlistedSince';
 
 const choice = () => window.localStorage.getItem(CHOICE);
-const start = (day: number, ...listed: string[]) => clearRetiredFeatureKeys(listed, DAY_0 + day * DAY);
+const startOf = (version: string, day: number, ...listed: string[]) => clearRetiredFeatureKeys(listed, version, DAY_0 + day * DAY);
+const start = (day: number, ...listed: string[]) => startOf('2.18.0', day, ...listed);
 
 afterEach(() => window.localStorage.clear());
 
@@ -30,7 +31,7 @@ describe('the stored keys of a feature that left the list', () => {
     window.localStorage.setItem('atlas.agentActivity.status', 'off');
     start(0, 'probeTwo');
     start(31, 'probeTwo');
-    expect(Object.keys(window.localStorage).sort()).toEqual(['atlas.agentActivity.status', 'atlas.feature.probeTwo.sound']);
+    expect(Object.keys(window.localStorage).sort()).toEqual(['atlas.agentActivity.status', 'atlas.feature.probeTwo.sound', 'atlas.features.newestVersion']);
   });
 
   it('counts from the first start without the feature, so a month away takes nothing', () => {
@@ -42,14 +43,39 @@ describe('the stored keys of a feature that left the list', () => {
     expect(choice()).toBeNull();
   });
 
-  it('loses nothing to an older build opened now and then beside the newer one', () => {
+  it('loses nothing while an older build that has the feature is opened now and then', () => {
     window.localStorage.setItem(CHOICE, 'off');
     for (let day = 0; day < 120; day += 20) {
       start(day);
-      start(day + 1, 'probe');
+      startOf('2.17.9', day + 1, 'probe');
     }
     start(120);
     expect(choice()).toBe('off');
+  });
+
+  it('loses nothing to an older build that never had the feature, however long it is used', () => {
+    window.localStorage.setItem(CHOICE, 'off');
+    startOf('2.18.0', 0, 'probe');
+    for (let day = 1; day < 120; day += 1) startOf('2.9.30', day);
+    expect(choice()).toBe('off');
+    startOf('2.18.0', 120);
+    expect(choice()).toBe('off');
+    startOf('2.18.1', 151);
+    expect(choice()).toBeNull();
+  });
+
+  it('clears nothing in a build that cannot say its version', () => {
+    window.localStorage.setItem(CHOICE, 'off');
+    startOf('unknown', 0);
+    startOf('unknown', 45);
+    expect(choice()).toBe('off');
+    expect(window.localStorage.getItem('atlas.features.newestVersion')).toBeNull();
+  });
+
+  it('takes the version of the next start where the kept one does not read', () => {
+    window.localStorage.setItem('atlas.features.newestVersion', 'newest');
+    start(0);
+    expect(window.localStorage.getItem('atlas.features.newestVersion')).toBe('2.18.0');
   });
 
   it.each([
