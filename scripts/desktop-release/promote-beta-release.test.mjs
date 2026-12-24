@@ -102,11 +102,21 @@ if (args[0] === "api" && tagRef) {
 `,
   );
   fs.chmodSync(bin, 0o755);
-  const run = (args) =>
-    spawnSync(process.execPath, ["scripts/desktop-release/promote-beta-release.mjs", ...args], {
+  // A promotion moves bytes that were built, signed and tagged before: starting one of these is a defect.
+  const traps = path.join(root, "traps");
+  const trapped = path.join(root, "trapped");
+  fs.mkdirSync(traps);
+  for (const name of ["git", "pnpm", "npx", "cargo", "codesign", "xcrun", "gh"]) {
+    fs.writeFileSync(path.join(traps, name), `#!/bin/sh\necho "${name} $*" >> "${trapped}"\nexit 1\n`, { mode: 0o755 });
+  }
+  const run = (args) => {
+    const result = spawnSync(process.execPath, ["scripts/desktop-release/promote-beta-release.mjs", ...args], {
       encoding: "utf8",
-      env: { ...process.env, OATLAS_GH_BIN: bin, GITHUB_OUTPUT: path.join(root, "github-output") },
+      env: { ...process.env, PATH: `${traps}${path.delimiter}${process.env.PATH}`, OATLAS_GH_BIN: bin, GITHUB_OUTPUT: path.join(root, "github-output") },
     });
+    assert.equal(fs.existsSync(trapped) ? fs.readFileSync(trapped, "utf8") : "", "", "a promotion builds, signs and tags nothing");
+    return result;
+  };
   const created = () => JSON.parse(fs.readFileSync(statePath, "utf8")).created;
   return { root, run, created, dir: path.join(root, "assets"), outputPath: path.join(root, "github-output") };
 }
@@ -233,11 +243,6 @@ test("stage refuses a download that adds or drops a file", () => {
     assert.match(result.stderr, /differ from the beta's assets/);
     assert.equal(created(), null);
   });
-});
-
-test("the promotion script names no build, signing or tag-creating step", () => {
-  const source = fs.readFileSync("scripts/desktop-release/promote-beta-release.mjs", "utf8");
-  assert.doesNotMatch(source, /TAURI_SIGNING|APPLE_|codesign|notar|tauri build|desktop:release-artifact|git", \["tag|--target/);
 });
 
 test("admit refuses a beta a newer beta of the same version superseded", () => {
