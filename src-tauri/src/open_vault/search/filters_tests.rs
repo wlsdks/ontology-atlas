@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use confined_files::VaultRoot;
 use map_model::{MapGraph, MapRows, StatedKind};
 use name_match::narrowing::{GitMarks, GitUnknown};
 use name_match::wire::PreparedSnapshot;
@@ -35,7 +34,12 @@ fn repository(path: &str) -> PathBuf {
 
 /// The folder at `path` held as the app holds it, and its prepared names.
 fn held(path: &str) -> (OpenFolder, Arc<PreparedSnapshot>) {
-    let mut folder = OpenFolder::new(VaultRoot::open(&repository(path)).unwrap(), 1);
+    let mut folder = OpenFolder::new(
+        crate::vault::GrantedVault::at(&repository(path))
+            .open()
+            .unwrap(),
+        1,
+    );
     let mut names = Names::default();
     folder.open(&Cancellation::default(), &mut names);
     (folder, names.0.expect("an open prepares names"))

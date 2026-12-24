@@ -14,7 +14,7 @@ use organization_documents::{Ways, organization_graph, read_folder, ways_between
 
 use super::{day_of, open};
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
+use crate::open_vault::{Pool, run_on};
 
 /// An end of a way names no document of the folder (it was removed or renamed since the map read).
 const WAY_UNKNOWN_END: &str = "organization-way-unknown-end";

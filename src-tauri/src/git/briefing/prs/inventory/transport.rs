@@ -161,7 +161,9 @@ pub(super) fn identity_until(
     deadline: Instant,
     cancelled: &AtomicBool,
 ) -> Result<Identity, String> {
-    let root = crate::canonical_source_root(source_path).map_err(|_| "unavailable")?;
+    let root = crate::vault::GrantedSource::named(source_path)
+        .map_err(|_| "unavailable")?
+        .into_path();
     let top = local_git(
         &root,
         &["rev-parse", "--show-toplevel"],

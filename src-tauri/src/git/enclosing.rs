@@ -15,9 +15,7 @@ use super::repo::{find_repo_root, holds_git_data};
 use super::runner::run_git;
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
-use crate::vault::grants::is_source_granted;
-use crate::vault::location::just_start_container;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::{GrantedVault, is_source_granted, just_start_container};
 
 #[cfg(test)]
 mod tests;
@@ -48,7 +46,7 @@ pub fn git_enclosing_repository(
     project_slug: String,
 ) -> Result<EnclosingRepository, String> {
     crate::blocking::in_place(|| {
-        let vault = validate_vault_dir(&vault_path)?;
+        let vault = GrantedVault::named_or_code(&vault_path)?;
         let text = |path: PathBuf| Some(path.to_string_lossy().into_owned());
         Ok(match enclosing(&vault, &project_slug) {
             Enclosing::WorkTree(root) => EnclosingRepository {
@@ -73,7 +71,7 @@ pub fn git_enclosing_repository(
 #[tauri::command(async)]
 pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitInitResult, String> {
     crate::blocking::in_place(|| {
-        let vault = validate_vault_dir(&vault_path)?;
+        let vault = GrantedVault::named_or_code(&vault_path)?;
         if binding_stands(&vault, &project_slug) {
             return Err(coded("git-init-project-unavailable", ""));
         }
@@ -87,11 +85,11 @@ pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitI
 /// What stands in for a project's binding when it does not stand: the granted work tree the folder
 /// lies in, or, with none, the untracked project above an Atlas-made `<project>/atlas`
 /// (`project_root`, which also requires its grant).
-pub(super) fn enclosing(vault: &Path, project: &str) -> Enclosing {
+pub(super) fn enclosing(vault: &GrantedVault, project: &str) -> Enclosing {
     enclosing_beside(vault, project, just_start_container().as_deref())
 }
 
-fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> Enclosing {
+fn enclosing_beside(vault: &GrantedVault, project: &str, container: Option<&Path>) -> Enclosing {
     if !project.is_empty() && binding_stands(vault, project) {
         return Enclosing::Nothing;
     }
@@ -99,7 +97,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
         Ok(Some(root)) if container != Some(root.as_path()) && is_source_granted(&root) => {
             Enclosing::WorkTree(root)
         }
-        Ok(None) => match crate::vault::opened_project::project_root(vault) {
+        Ok(None) => match crate::vault::project_root(vault) {
             Some(project_folder)
                 if container != Some(project_folder.as_path())
                     && plainly_untracked(&project_folder) =>
@@ -126,7 +124,7 @@ fn plainly_untracked(folder: &Path) -> bool {
 /// cannot be read or parsed, or one of its entries names no project. Atlas never reads another
 /// folder in place of one the person connected, nor guesses past a file it cannot read; only a
 /// missing file, or one whose entries all name other projects, leaves the project unbound.
-fn binding_stands(vault: &Path, project: &str) -> bool {
+fn binding_stands(vault: &GrantedVault, project: &str) -> bool {
     let text = match read_binding_file(vault) {
         Ok(Some(text)) => text,
         Ok(None) => return false,
@@ -151,18 +149,18 @@ fn binding_stands(vault: &Path, project: &str) -> bool {
 
 /// The binding file's text; `None` when it does not exist.
 #[cfg(unix)]
-fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {
-    match crate::vault::read::read_text_without_links(vault, Path::new(BINDING_FILE)) {
+fn read_binding_file(vault: &GrantedVault) -> Result<Option<String>, ()> {
+    match vault.read_text(Path::new(BINDING_FILE)) {
         Ok(text) => Ok(Some(text)),
         Err(code) if code == "source_unavailable" => Ok(None),
         Err(_) => Err(()),
     }
 }
 
-/// Windows has no confined reader (`read_text_without_links`); the file is read only when it
+/// Windows has no confined reader (`GrantedVault::read_text`); the file is read only when it
 /// is a plain file, and only to decide whether it records the project.
 #[cfg(not(unix))]
-fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {
+fn read_binding_file(vault: &GrantedVault) -> Result<Option<String>, ()> {
     let path = vault.join(BINDING_FILE);
     match std::fs::symlink_metadata(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),

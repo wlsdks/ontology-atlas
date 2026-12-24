@@ -17,6 +17,7 @@ use crate::file_reading::{FileReading, read_file};
 use crate::go_imports::GO_FILE_MAX_BYTES;
 use crate::import_edges::UnresolvedReason;
 use crate::import_scan::SOURCE_FILE_MAX_BYTES;
+use crate::kept_readings::{self, TextKey};
 use crate::path_facts::PathFacts;
 use crate::source_language::{SourceLanguage, extension_of_file};
 
@@ -138,7 +139,8 @@ fn read_pending(file: &PendingFile) -> FileReading {
     match &file.text {
         Ok(text) => {
             let name = file.from.rsplit('/').next().unwrap_or(&file.from);
-            read_file(file.language, name, text, file.max_bytes)
+            let key = TextKey::of(file.language, name, text);
+            kept_readings::reading(key, || read_file(file.language, name, text, file.max_bytes))
         }
         Err(reason) => FileReading::Unreadable(*reason),
     }

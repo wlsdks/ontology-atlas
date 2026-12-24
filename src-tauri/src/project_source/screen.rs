@@ -17,11 +17,14 @@ use project_source::{
     ProjectSourceScope, ProposedProjectSource, SourceFolderStanding, SourceProbe,
 };
 
-use crate::vault::scope::{canonical_source_root, may_look_at, vault_root_rejection};
+use crate::vault::{GrantedSource, may_look_at, vault_root_rejection};
 
 /// The vault as the person granted it; `None` answers as a folder that cannot be read.
 fn open_vault(vault_path: &str) -> Option<VaultRoot> {
-    VaultRoot::open(&crate::canonical_root(vault_path).ok()?).ok()
+    crate::vault::GrantedVault::named(vault_path)
+        .ok()?
+        .open()
+        .ok()
 }
 
 /// The probe of a granted folder; `None` when it is not granted or cannot be measured now.
@@ -29,7 +32,7 @@ fn probe_granted(vault: &VaultRoot, folder: &Path) -> Option<SourceProbe> {
     if !may_look_at(folder) {
         return None;
     }
-    let folder = canonical_source_root(&folder.to_string_lossy()).ok()?;
+    let folder = GrantedSource::named(&folder.to_string_lossy()).ok()?;
     project_source::inspect_project_source(&folder, Some(vault.path())).ok()
 }
 
@@ -55,7 +58,7 @@ fn standing(folder: &Path) -> SourceFolderStanding {
     if is_gone(folder) {
         return SourceFolderStanding::Gone;
     }
-    let listed = canonical_source_root(&folder.to_string_lossy())
+    let listed = GrantedSource::named(&folder.to_string_lossy())
         .is_ok_and(|root| std::fs::read_dir(root).is_ok());
     if listed {
         SourceFolderStanding::Readable

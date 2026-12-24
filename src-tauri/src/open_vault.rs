@@ -1,6 +1,8 @@
 //! The folder each window has open, held in Rust: its identity, revision and prepared names,
 //! and the latest request of each kind asked about it. `src/shared/lib/open-vault/` is the only
-//! TypeScript that calls these commands; their messages are typed in `protocol.rs`.
+//! TypeScript that calls these commands; their messages are typed in `protocol.rs`. What other modules
+//! may ask stands here, and everything below is private but `commands`, which the structure rules
+//! leave to `lib.rs` (T24).
 //!
 //! `open_vault_start` opens a folder (`session.rs`) and only Rust numbers its revisions: the
 //! watcher's batches move it, never the page. A window's open lasts until it opens another folder,
@@ -13,27 +15,28 @@
 //! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
 mod changes;
-pub(crate) mod document_answers;
-pub(crate) mod edit;
-pub(crate) mod evidence;
-pub(crate) mod for_you;
-pub(crate) mod graph_answers;
-pub(crate) mod history_stamp;
-pub(crate) mod layout;
-pub(crate) mod library;
-pub(crate) mod listed_folder;
-pub(crate) mod map_analysis_record;
-pub(crate) mod parts_in_flight;
-pub(crate) mod picked_folder;
-pub(crate) mod pool;
-pub(crate) mod protocol;
-pub(crate) mod recorded_unknowns;
+pub(crate) mod commands;
+mod document_answers;
+mod edit;
+mod evidence;
+mod for_you;
+mod graph_answers;
+mod history_stamp;
+mod layout;
+mod library;
+mod listed_folder;
+mod map_analysis_record;
+mod parts_in_flight;
+mod picked_folder;
+mod pool;
+mod protocol;
+mod recorded_unknowns;
 mod requests;
-pub(crate) mod search;
-pub(crate) mod session;
-pub(crate) mod snapshot;
-pub(crate) mod tree_facts;
-pub(crate) mod validation;
+mod search;
+mod session;
+mod snapshot;
+mod tree_facts;
+mod validation;
 
 #[cfg(test)]
 mod bindings_tests;
@@ -43,11 +46,47 @@ mod session_tests;
 mod tests;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+
+use tauri::{Manager, Runtime};
 
 use protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use requests::{Cancellation, RequestRegistry};
 use snapshot::PreparedSnapshot;
+
+/// Whether a panic's message holds words of a vault, which the log never does.
+pub(crate) use layout::withholds_message;
+#[cfg(test)]
+pub(crate) use pool::while_every_thread_is_busy;
+/// Work the size of a vault, on threads of its own.
+pub(crate) use pool::{Pool, run_on};
+
+/// Gives the app what each window's open folder is held in.
+pub(crate) fn manage<R: Runtime>(app: tauri::Builder<R>) -> tauri::Builder<R> {
+    app.manage(OpenVaults::default())
+        .manage(session::HeldFolders::default())
+        .manage(parts_in_flight::PagesTaking::default())
+        .manage(search::desk::QuestionDesks::default())
+}
+
+/// A folder changed on the disk: the windows that hold it move to its next revision.
+pub(crate) fn folder_changed<R: Runtime>(
+    app: &impl Manager<R>,
+    root: &Path,
+    batch: &crate::vault::VaultChangeBatch,
+) {
+    app.state::<session::HeldFolders>()
+        .folder_changed(root, batch);
+}
+
+/// The window reloaded or closed, so nobody is left to answer.
+pub(crate) fn forget_window<R: Runtime>(app: &impl Manager<R>, window: &str) {
+    app.state::<session::HeldFolders>().forget_window(window);
+    app.state::<OpenVaults>().forget_window(window);
+    app.state::<search::desk::QuestionDesks>()
+        .forget_window(window);
+}
 
 /// One window's open folder at its newest revision.
 struct OpenFolder {

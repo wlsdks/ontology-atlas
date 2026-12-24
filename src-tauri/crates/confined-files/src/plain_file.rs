@@ -502,6 +502,17 @@ pub(crate) fn path_of(file: &File) -> io::Result<PathBuf> {
     platform::path_of(file)
 }
 
+/// Opens the file at `real`, a real path taken before, and refuses it when the handle leads elsewhere:
+/// a link or a junction came between.
+#[cfg(windows)]
+pub fn open_at_real_path(real: &Path) -> io::Result<File> {
+    let file = open_read(real)?;
+    if crate::literal_path::plain_path(&path_of(&file)?) != crate::literal_path::plain_path(real) {
+        return Err(io::Error::other("the path now leads to another file"));
+    }
+    Ok(file)
+}
+
 /// The facts of the file at `path`, following a link. On Unix one `stat` and no open.
 pub(crate) fn facts_at(path: &Path) -> io::Result<FileFacts> {
     platform::facts_at(path)

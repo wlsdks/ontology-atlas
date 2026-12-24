@@ -1515,8 +1515,7 @@ mod for_git {
     #[test]
     fn the_open_folder_leads_to_the_top_of_its_own_worktree() {
         let planted = Planted::new("top");
-        let granted =
-            crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*planted.base));
+        let granted = crate::vault::EnforcedScope::granting(std::slice::from_ref(&*planted.base));
         let git = |folder: &Path| crate::git::find_repo_root(folder).expect("git answers");
         for folder in [
             planted.repo.clone(),
@@ -1531,7 +1530,7 @@ mod for_git {
         fs::create_dir_all(&outside).expect("a folder outside");
         assert_eq!(open_worktree(&outside.to_string_lossy()), None);
         drop(granted);
-        let _none = crate::vault::grants::EnforcedScope::granting(&[]);
+        let _none = crate::vault::EnforcedScope::granting(&[]);
         assert_eq!(open_worktree(&planted.repo.to_string_lossy()), None);
     }
 

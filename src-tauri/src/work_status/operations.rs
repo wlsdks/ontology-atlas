@@ -21,6 +21,7 @@ act_door::operations! {
     fetch work_status_file_pulse::WorkStatusFilePulse;
     fetch work_status_fingerprint::WorkStatusFingerprint;
     fetch work_status_load::WorkStatusLoad;
+    fetch work_status_open_worktree::WorkStatusOpenWorktree;
     fetch work_status_read::WorkStatusRead;
     fetch work_status_step_trail::WorkStatusStepTrail;
 }
