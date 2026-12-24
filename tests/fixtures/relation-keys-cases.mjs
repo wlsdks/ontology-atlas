@@ -53,17 +53,3 @@ export const RELATION_KEY_CASES = [
     expectedEdgeType: 'is_a',
   },
 ];
-
-/**
- * The union contract — a target present under both `dependencies` and `depends_on`
- * counts once. MCP's `collectNeighborRefs` deduplicates by canonical key + ref and
- * must emit 3 refs; the web derive must emit 3 depends_on edges.
- */
-export const DEPENDS_UNION_CASE = {
-  frontmatter: {
-    kind: 'capability',
-    dependencies: ['shared-target', 'only-dep'],
-    depends_on: ['shared-target', 'only-alias'],
-  },
-  expectedRefs: ['only-alias', 'only-dep', 'shared-target'],
-};

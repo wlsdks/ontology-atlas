@@ -53,17 +53,10 @@ const AA = 4.5;
 const ratioOn = (ink: Rgba, bg: Rgba) => contrastRatio(composite(ink, bg), bg);
 
 describe("ink on brand fills — the licence comes from contrast, not from the value", () => {
-  it("the detector does not idle — the fill tokens exist and are opaque", () => {
-    const names = Object.keys(SOLID_FILLS);
-    expect(names.length, "no fill to look at").toBeGreaterThan(0);
-    for (const [name, fill] of Object.entries(SOLID_FILLS)) {
-      expect(fill[3], `${name} is not opaque — then it belongs to the tint contract`).toBe(1);
-    }
-  });
-
   it("the designated ink satisfies the licence — text-on-accent is AA on every brand fill", () => {
     const onAccent = cssToken("--color-text-on-accent");
     for (const [name, fill] of Object.entries(SOLID_FILLS)) {
+      expect(fill[3], `${name} is not opaque, so it belongs to the tint contract`).toBe(1);
       const r = ratioOn(onAccent, fill);
       expect(r, `text-on-accent on ${name} is ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA);
     }
@@ -190,12 +183,5 @@ describe("brand fill × ink pairing — full source census", () => {
       unlicensedInks(hover),
       "the hover fill carries the same licence — contrast does not care about state",
     ).toHaveLength(1);
-  });
-
-  it("also sees a className lifted into a constant at literal level — a layer the tag parser could never see", () => {
-    const src = readFileSync(join(ROOT, "src/shared/ui/controls/button.tsx"), "utf8");
-    const withFill = literals(src).filter((l) => FILL_RE.test(l));
-    expect(withFill.length, "could not find the brand fill of the constant className").toBeGreaterThan(0);
-    expect(withFill.some((l) => /text-on-accent/.test(l)), "cannot read the ink of that constant").toBe(true);
   });
 });

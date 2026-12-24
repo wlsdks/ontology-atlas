@@ -1,6 +1,6 @@
 /**
  * Coding agents load these as instructions. `agent-instruction-files.contract.test.ts` holds this
- * list to the stems the script server refused and to the Rust list in `confined-files`.
+ * list to what the running MCP server refuses, whose list is in `confined-files`.
  */
 const AGENT_INSTRUCTION_FILE_STEMS: ReadonlySet<string> = new Set(['agents', 'agents.override', 'claude', 'claude.local', 'gemini']);
 

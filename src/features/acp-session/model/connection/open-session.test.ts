@@ -32,49 +32,77 @@ describe('the model kept for a folder, applied to a new conversation', () => {
   });
 });
 
+const ref = <T,>(current: T) => ({ current });
+
+/** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
+function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string } = {}) {
+  const client = {
+    listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
+    newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
+    loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
+    setMode: vi.fn(async (_session: string, mode: string) => (mode === 'read-only' ? options.gateTaken : options.modeTaken) !== false),
+    setModel: vi.fn(async () => true),
+  };
+  const diagnostics: string[] = [];
+  const opened = openSession({
+    client: client as unknown as AcpClient,
+    runtimeId,
+    vaultRoot: '/fixes/acme/leaf',
+    mcpServers: [],
+    hasVaultMcp: false,
+    locale: 'en',
+    rememberChoices: false,
+    isStale: () => false,
+    resumeIdRef: ref(options.resumed ? 'old' : null),
+    resumeLatestRef: ref(options.first !== undefined),
+    resumeFirstRef: ref<string | null>(options.first ?? null),
+    freshRequestedRef: ref(false),
+    disposedRef: ref(false),
+    systemPromptAppendixRef: ref(null),
+    sessionIdRef: ref(null),
+    shownSessionIdRef: ref(null),
+    replayRef: ref(null),
+    sessionConsentRef: ref(false),
+    latestUserRequestRef: ref(null),
+    setSessions: () => undefined,
+    updateEvents: () => undefined,
+    keepDiagnostic: (line) => diagnostics.push(line),
+    fixStart,
+  });
+  return { client, opened, diagnostics };
+}
+
+describe('the permission gate raised on a new conversation', () => {
+  it('puts Codex in read-only mode and shows that mode, not the one the session answered with', async () => {
+    const { client, opened } = open('codex-acp', null);
+    expect(await opened).toMatchObject({ gateRemovedMode: null, choices: { currentModeId: 'read-only' } });
+    expect(client.setMode.mock.calls).toEqual([['new', 'read-only']]);
+  });
+
+  it('puts a resumed Codex conversation in read-only mode too, whatever mode it was left in', async () => {
+    const { client, opened } = open('codex-acp', null, { resumed: true });
+    expect(await opened).toMatchObject({ choices: { currentModeId: 'read-only' } });
+    expect(client.setMode.mock.calls).toEqual([['old', 'read-only']]);
+  });
+
+  it('does not open when Codex refuses read-only mode, and says why', async () => {
+    const refused = open('codex-acp', null, { gateTaken: false });
+    await expect(refused.opened).rejects.toThrow('gate-mode-failed:read-only');
+    expect(refused.diagnostics).toContain('gate-mode-failed:read-only');
+  });
+
+  it('moves no mode for Claude, whose settings already ask', async () => {
+    const { client, opened } = open('claude-acp', null);
+    await opened;
+    expect(client.setMode).not.toHaveBeenCalled();
+  });
+});
+
 describe('a fix session, opened so its commands run in the agent\'s own sandbox', () => {
-  const ref = <T,>(current: T) => ({ current });
   const CLAUDE = {
     sessionMeta: { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } },
     mode: 'default',
   };
-
-  function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; resumed?: boolean; first?: string } = {}) {
-    const client = {
-      listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
-      newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
-      loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
-      setMode: vi.fn(async (_session: string, mode: string) => mode === 'read-only' || options.modeTaken !== false),
-      setModel: vi.fn(async () => true),
-    };
-    const diagnostics: string[] = [];
-    const opened = openSession({
-      client: client as unknown as AcpClient,
-      runtimeId,
-      vaultRoot: '/fixes/acme/leaf',
-      mcpServers: [],
-      hasVaultMcp: false,
-      locale: 'en',
-      rememberChoices: false,
-      isStale: () => false,
-      resumeIdRef: ref(options.resumed ? 'old' : null),
-      resumeLatestRef: ref(options.first !== undefined),
-      resumeFirstRef: ref<string | null>(options.first ?? null),
-      freshRequestedRef: ref(false),
-      disposedRef: ref(false),
-      systemPromptAppendixRef: ref(null),
-      sessionIdRef: ref(null),
-      shownSessionIdRef: ref(null),
-      replayRef: ref(null),
-      sessionConsentRef: ref(false),
-      latestUserRequestRef: ref(null),
-      setSessions: () => undefined,
-      updateEvents: () => undefined,
-      keepDiagnostic: (line) => diagnostics.push(line),
-      fixStart,
-    });
-    return { client, opened, diagnostics };
-  }
 
   it('sends Claude its sandbox settings with the new conversation, then the default mode', async () => {
     const { client, opened } = open('claude-acp', CLAUDE);
