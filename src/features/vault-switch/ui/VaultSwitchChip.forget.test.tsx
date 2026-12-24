@@ -70,9 +70,10 @@ describe('a folder the switcher could not take off the list', () => {
   });
 
   it('says beforehand that a map inside the folder stays and may lose its code', () => {
-    const inside = { ...atlas, id: 'inside', name: 'notes', desktopRootPath: `${atlas.desktopRootPath}/notes` };
-    const beside = { ...atlas, id: 'beside', name: 'other', desktopRootPath: `${atlas.desktopRootPath}-2` };
-    vault.recentVaults = [atlas, inside, beside];
+    const folder = { ...atlas, desktopRootPath: '/work/shop' };
+    const inside = { ...atlas, id: 'inside', name: 'notes', desktopRootPath: '/work/shop/notes' };
+    const beside = { ...atlas, id: 'beside', name: 'other', desktopRootPath: '/work/shop-2' };
+    vault.recentVaults = [folder, inside, beside];
     render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
     fireEvent.click(screen.getByTestId('vault-switch-chip'));
     const [first, second] = screen.getAllByTestId('recent-vault-forget');
@@ -82,6 +83,25 @@ describe('a folder the switcher could not take off the list', () => {
     );
     fireEvent.click(second);
     expect(screen.getAllByTestId('recent-vault-forget-question')[1]).not.toHaveTextContent('code folder');
+  });
+
+  it('names the map of a project around the folder, unless that project stays listed too', () => {
+    const around = '/work';
+    const removed = { ...atlas, desktopRootPath: `${around}/shop/atlas` };
+    const map = { ...atlas, id: 'map', name: 'work map', desktopRootPath: `${around}/atlas` };
+    const notes = { ...atlas, id: 'notes', name: 'notes', desktopRootPath: `${around}/notes` };
+    const project = { ...atlas, id: 'project', name: 'work', desktopRootPath: around };
+    const question = (recent: typeof vault.recentVaults) => {
+      vault.recentVaults = recent;
+      const { unmount } = render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+      fireEvent.click(screen.getByTestId('vault-switch-chip'));
+      fireEvent.click(screen.getAllByTestId('recent-vault-forget')[0]);
+      const text = screen.getByTestId('recent-vault-forget-question').textContent;
+      unmount();
+      return text;
+    };
+    expect(question([removed, map, notes])).toContain('work map stays on the list, but you may have to choose its code folder again');
+    expect(question([removed, map, project])).not.toContain('code folder');
   });
 
   it('says it is still listed for any other reason', async () => {

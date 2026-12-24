@@ -775,7 +775,7 @@ fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(),
         .collect();
     let is_granted = is_granted_now(&named);
     // Another row lists the same folder by another name: only this row goes.
-    if staying.contains(&root) && (is_granted || super::grants::is_recorded_missing(&root)) {
+    if staying.contains(&root) {
         return Ok(());
     }
     let not_deleted = |why: String| {
@@ -1425,12 +1425,19 @@ mod tests {
             assert_eq!(taking_off(&link.join("atlas"), &[&real]), Ok(()));
             assert!(undo.exists());
         }
-        let _next = launch_from(&records);
-        assert!(super::super::grants::is_vault_granted(&shop));
-        assert_eq!(taking_off(&real, &[]), Ok(()));
-        assert!(!undo.exists());
-        let lost = taking_off(&base, &[&base]).unwrap_err();
-        assert!(lost.starts_with("folder-permission-not-found"), "{lost}");
+        {
+            let _next = launch_from(&records);
+            assert!(super::super::grants::is_vault_granted(&shop));
+            assert_eq!(taking_off(&real, &[]), Ok(()));
+            assert!(!undo.exists());
+        }
+
+        // The list lost the folder: the other row still needs its undo.
+        let undo = undo_with_a_turn(&records, &real);
+        std::fs::write(records.join("granted-vault-roots.json"), "[]").unwrap();
+        let _last = launch_from(&records);
+        assert_eq!(taking_off(&link.join("atlas"), &[&real]), Ok(()));
+        assert!(undo.exists());
     }
 
     #[test]

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use confined_files::fault_points::{Operation, perform, perform_read};
 use confined_files::is_within;
 
-use super::kept_files::RecordedRoot;
+use super::kept_files::{ROOT_FILE, RecordedRoot};
 use super::state::{Guard, OpenTurn, StateCell, VaultState, known_under, lock, states};
 use super::{CONVERSATIONS_FOLDER, UndoStore};
 use crate::durable_write::write_durably;
@@ -73,6 +73,30 @@ fn marked_under(stores_root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, UndoError
     Ok(marked)
 }
 
+/// Deletes the folder `dir` of a store. The mark and the file that says whose it is go last, so a
+/// deletion cut short leaves a store the next launch can end.
+fn remove_folder(dir: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if [ROOT_FILE, TAKEN_OFF_FILE]
+            .iter()
+            .any(|kept| entry.file_name() == *kept)
+        {
+            continue;
+        }
+        let path = entry.path();
+        let is_folder = entry.file_type()?.is_dir();
+        perform(Operation::Remove, &path, || {
+            if is_folder {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            }
+        })?;
+    }
+    perform(Operation::Remove, dir, || fs::remove_dir_all(dir))
+}
+
 /// Deletes the store in `dir` with what `cell` holds of it. One that could not be deleted is still
 /// to be forgotten. The global lock is never held while waiting for a vault's lock, so it may be
 /// taken under one.
@@ -82,7 +106,7 @@ pub(super) fn delete_store(
     state: Guard<'_>,
 ) -> Result<(), UndoError> {
     let mut state = cell.wait_until(state, |state| !state.scanning);
-    match perform(Operation::Remove, dir, || fs::remove_dir_all(dir)) {
+    match remove_folder(dir) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             state.scan = None;
             state.content = None;
