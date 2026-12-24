@@ -14,8 +14,8 @@ The shared applier writes the exact document diffs a person approved in the vaul
 
 ## Includes
 - Preflight checks for competency-qualification changes and available modification timestamps before document writes.
-- Optional pre-write save points, one final write per selected file chain, and folder reload after writes.
-- A failed outcome with the paths whose writer calls completed, the available save-point receipt, and a separate reload error when recovery also fails.
+- One write per file, since a proposal holds each file once, and folder reload after writes. It takes no save point.
+- A failed outcome with the paths whose writer calls completed, and a separate reload error when recovery also fails.
 
 ## Excludes
 - Producing or automatically approving a proposal.

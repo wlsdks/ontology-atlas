@@ -23,7 +23,7 @@ Keeps a named selection of ontology concepts, with its purpose, so a person or a
 ## Excludes
 - Changing node meaning or adding a graph relation because two nodes share a set.
 - Sharing the set with another person or turning references into ontology membership.
-- Creating a second Library storage model. With available concepts, creation opens Map; without them, Start an ontology opens the existing document starter because a documents-only folder redirects Map to Library.
+- Creating a second Library storage model. With available concepts, creation opens a form on the same page (`src/views/library/ui/LibraryConstellations.tsx:L55-L62`); without them, Start an ontology opens the existing document starter because a documents-only folder redirects Map to Library.
 
 ## Evidence
 - `src/features/saved-constellations/model/use-saved-constellations.ts` owns captured-vault loading and guarded saves; `src/entities/library-collection/model/library-collection.ts` defines the compatible identities and targets.

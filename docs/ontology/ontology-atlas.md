@@ -27,10 +27,10 @@ Ontology Atlas is a desktop app for work handed to AI agents. For this codebase 
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 47 of 55 areas, 103 of 114 abilities.
-- Not mapped yet: src/views (36 of 37 abilities not on the map)
-- Not mapped yet: src-tauri/src (20 of 20 abilities not on the map)
-- Not mapped yet: src/widgets (13 of 15 abilities not on the map)
+Not mapped yet: 48 of 56 areas, 107 of 119 abilities.
+- Not mapped yet: src/views (37 of 38 abilities not on the map)
+- Not mapped yet: src-tauri/src (23 of 23 abilities not on the map)
+- Not mapped yet: src/widgets (13 of 16 abilities not on the map)
 - Not mapped yet: src/features (6 of 8 abilities not on the map)
 - Not mapped yet: src/shared (5 of 6 abilities not on the map)
 - Not mapped yet: src-tauri/crates/repository-survey (3 of 3 abilities not on the map)
