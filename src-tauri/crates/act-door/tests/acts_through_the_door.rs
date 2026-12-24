@@ -28,6 +28,7 @@ mod door {
     }
     mod changes;
     mod claims;
+    mod full_disk;
     mod log;
     mod quit;
     mod registration;

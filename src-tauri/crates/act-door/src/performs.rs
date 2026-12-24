@@ -1,6 +1,6 @@
 use atlas_contract::{Act, Budget, Halt};
 
-use crate::{Claim, Cleared, Record};
+use crate::{Claim, Cleared, LineFollows, Record};
 
 /// What an act would change, and what a person is shown of it.
 pub struct Offered<Shown, Target, Seen> {
@@ -14,6 +14,12 @@ pub type OfferOf<A, P> = Result<
     Offered<<A as Act>::Shown, <P as Performs<A>>::Target, <P as Performs<A>>::Seen>,
     Halt<<A as Act>::Failure>,
 >;
+
+/// What makes the change of one target of the act `A`, given how its line stands.
+pub type EffectOf<A, P, Line> = fn(
+    &P,
+    Cleared<'_, <P as Performs<A>>::Target, <P as Performs<A>>::Seen, Line>,
+) -> Became<<A as Act>::Did, <A as Act>::Failure>;
 
 /// How the change of one target ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +42,10 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// Every fact read from the world that the choice of this target rested on. It is a type of its
     /// own, so a `look` that hands back what it was given does not compile.
     type Seen: PartialEq + Send + 'static;
+
+    /// `Some` declares that this act only removes output which is made again, and names what removes it
+    /// where a full disk has no room for the line: refused then, it could never make that room.
+    const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;
 
     /// Reads what would change, and changes nothing.
     fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>

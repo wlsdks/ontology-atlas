@@ -13,7 +13,7 @@ use super::{
     AnswerJson, CatalogueBuilder, CatalogueFault, Dispatched, FETCHES_AT_ONCE, PendingFetch, decode,
 };
 use crate::door::caught::let_go;
-use crate::door::changes::OnStep;
+use crate::door::changes::{Ended, OnStep};
 use crate::{Defect, Door, Failure, OfferId, Performs};
 
 /// The pause a caller whose offer came late is told to make.
@@ -101,7 +101,12 @@ impl CatalogueBuilder {
                     Asked::Press { id, .. } => {
                         let id = OfferId::parse(id.as_str()).ok_or(DoorCode::OfferExpired)?;
                         Dispatched::Acting(PendingPress(Box::new(move |on_step| {
-                            PendingFetch(Box::pin(pressed(door, A::NAME, id, on_step)))
+                            PendingFetch(Box::pin(pressed(
+                                door,
+                                Door::press_of::<A, P>,
+                                id,
+                                on_step,
+                            )))
                         })))
                     }
                 })
@@ -140,12 +145,12 @@ fn offered<A: Act, P: Performs<A>>(
 /// On a thread that goes on when this is dropped.
 async fn pressed(
     door: Door,
-    act: &'static str,
+    press_of: fn(&Door, OfferId, &OnStep) -> Result<Arc<[Ended]>, Failure>,
     id: OfferId,
     on_step: OnStep,
 ) -> Result<AnswerJson, Failure> {
     let press = spawn_blocking(move || {
-        let answer = door.press(act, id, &on_step);
+        let answer = press_of(&door, id, &on_step);
         let_go(on_step);
         answer
     });

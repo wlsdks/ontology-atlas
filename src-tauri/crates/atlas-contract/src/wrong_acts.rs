@@ -88,6 +88,18 @@ misuse!(
 );
 
 misuse!(
+    PerformedWithoutItsLine is "E0308" after an_act text performer_but_look look:
+    "fn effect(notes: &Notes, cleared: Cleared<'_, Place, Text, act_door::LineFollows>) { notes.perform(cleared); }",
+    not "fn effect(notes: &Notes, cleared: Cleared<'_, Place, Text, act_door::LineStands>) { notes.perform(cleared); }"
+);
+
+misuse!(
+    UndeclaredEffectOnAFullDisk is "E0308" after an_act text performer_but_look look:
+    "const REMOVES: Option<act_door::EffectOf<NoteSave, Notes, act_door::LineFollows>> = Some(Notes::perform);",
+    not "const REMOVES: Option<act_door::EffectOf<NoteSave, Notes, act_door::LineStands>> = Some(Notes::perform);"
+);
+
+misuse!(
     ProofKeptForLater is "E0521" after an_act text performer_but_look look:
     "fn effect(kept: &Mutex<Vec<Cleared<'static, Place, Text>>>, cleared: Cleared<'_, Place, Text>) { kept.lock().unwrap().push(cleared); }",
     not "fn effect(kept: &Mutex<Vec<String>>, cleared: Cleared<'_, Place, Text>) { kept.lock().unwrap().push(cleared.target().0.clone()); }"

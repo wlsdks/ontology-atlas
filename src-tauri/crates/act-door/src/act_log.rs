@@ -1,6 +1,8 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
-//! without an ending means one thing: Atlas has no record of how it ended. A line says of its target
-//! only what the act put in its `Record`: numbers, short names and the last part of a path.
+//! without an ending means one thing: Atlas has no record of how it ended. Where the disk was full, an
+//! act that `REMOVES_REMADE` output has one line instead, written after its change, and none if that
+//! failed too. A line says of its target only what the act put in its `Record`: numbers, short names
+//! and the last part of a path.
 
 use std::io;
 use std::path::Path;
@@ -73,8 +75,20 @@ pub(crate) struct Change {
     pub n: usize,
 }
 
+/// The proof that the line of a change is on the disk. Only [`ActLog::will`] makes one.
+pub struct LineStands(());
+
+/// The proof that the line of a change found no room on the disk, so it follows the change.
+pub struct LineFollows(());
+
+impl LineFollows {
+    pub(crate) fn for_want_of_space(refused: &io::Error) -> Option<Self> {
+        (refused.kind() == io::ErrorKind::StorageFull).then_some(Self(()))
+    }
+}
+
 /// `id`, `n`, `will` and `became` mean the same in every later format, and `will` stands on the first
-/// line of a change alone, `became` on its last.
+/// line of a change alone, `became` on its last. A line written afterwards is both.
 #[derive(Serialize)]
 struct Line<'a> {
     v: u64,
@@ -88,8 +102,19 @@ struct Line<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Says<'a> {
-    Will { act: &'static str, will: &'a Record },
-    Became { became: &'a str },
+    Will {
+        act: &'static str,
+        will: &'a Record,
+    },
+    Became {
+        became: &'a str,
+    },
+    Afterwards {
+        act: &'static str,
+        will: &'a Record,
+        became: &'a str,
+        written: &'static str,
+    },
 }
 
 /// A line without an ending.
@@ -131,8 +156,26 @@ impl ActLog {
         change: Change,
         act: &'static str,
         will: &Record,
+    ) -> io::Result<LineStands> {
+        self.add(change, Says::Will { act, will }, Durable::Yes)?;
+        Ok(LineStands(()))
+    }
+
+    /// The one line of a change that was made, or refused, before it. Flushed: nothing else tells of it.
+    pub(crate) fn afterwards(
+        &mut self,
+        change: Change,
+        act: &'static str,
+        will: &Record,
+        became: &str,
     ) -> io::Result<()> {
-        self.add(change, Says::Will { act, will }, Durable::Yes)
+        let says = Says::Afterwards {
+            act,
+            will,
+            became,
+            written: "afterwards",
+        };
+        self.add(change, says, Durable::Yes)
     }
 
     /// Not flushed: a power cut that takes it leaves the line without an ending, which is true.
