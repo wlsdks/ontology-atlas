@@ -21,7 +21,7 @@ export interface Feature<Id extends string = string> {
   };
 }
 
-/** Keeps the id's literal type, by which the list refuses a feature under another name. */
+/** Keeps the id's literal type, so a row may name only the feature's own words. */
 export function defineFeature<const Id extends string>(feature: Feature<NoInfer<Id>> & { readonly id: Id }): Feature<Id> {
   return feature;
 }
