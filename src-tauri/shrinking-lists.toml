@@ -292,6 +292,7 @@ commands = [
   "update_required_system_version",
   "vault_agent_apply_held",
   "vault_agent_tools_close",
+  "vault_connectors_change",
   "vault_edit_body",
   "vault_edit_check_text",
   "vault_edit_description",

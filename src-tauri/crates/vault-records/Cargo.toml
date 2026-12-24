@@ -27,8 +27,9 @@ saved-constellations = { path = "../saved-constellations" }
 # The page and the older builds write these files, and a text one cut may end in half an emoji.
 whole-characters = { path = "../whole-characters" }
 serde = { version = "1", features = ["derive"] }
-# Each line of a log is a JSON object.
-serde_json = "1.0.157"
+# Each line of a log is a JSON object. `raw_value` gives an item of a file as its writer spelled it, so
+# a change keeps every other byte.
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 
 [lints]
 workspace = true

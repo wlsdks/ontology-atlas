@@ -8,6 +8,7 @@ import { Chip, LiveAnnouncer, useToast } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { CONNECTORS_RELATIVE_PATH, type ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 import type { DiscoveredConnector } from '@/shared/lib/connectors/tauri-connectors';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -58,6 +59,8 @@ export function ConnectorsPanel({
   const t = useTranslations('connectors');
   const vaultPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
+  const failureOf = useFailureLookup();
+
   // Three named states: with only `null` for "not answered", a rejected scan left the screen reading forever and the name-collision warning never fired.
   const discovery = useConnectorDiscovery(vaultPath);
   const discovered = discovery.status === 'done' ? discovery.connectors : null;
@@ -102,7 +105,9 @@ export function ConnectorsPanel({
   /** No folder, so there is no file to write into; not an empty list. */
   const noFolder = store.status === 'unavailable';
   // `loading` is not emptiness: the empty card waits for a real answer.
-  const isEmpty = store.status !== 'loading' && !noFolder && store.connectors.length === 0;
+  /** Not known what is attached, and nothing can be saved, so neither the empty card nor its button is true. */
+  const isUntold = store.status === 'newer' || store.status === 'unreadable';
+  const isEmpty = store.status !== 'loading' && !noFolder && !isUntold && store.connectors.length === 0;
   const { incoming, linkNotice } = useInstallLinkArrival();
   // Bumped when a removal completes so an effect places focus after `useDialogFocusTrap`'s cleanup; focusing in the click handler would be undone by its restore.
   const [removedTick, setRemovedTick] = useState(0);
@@ -132,7 +137,7 @@ export function ConnectorsPanel({
       className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
     >
       <div className="min-w-0">
-      {noFolder || isEmpty || externalAddOpener ? null : (
+      {noFolder || isEmpty || isUntold || externalAddOpener ? null : (
         <div className="flex flex-wrap items-start justify-end gap-x-4 gap-y-2">
           <Chip
             ref={addOpenRef}
@@ -164,6 +169,18 @@ export function ConnectorsPanel({
           className="break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
         >
           {t('malformed', { path: CONNECTORS_RELATIVE_PATH })}
+        </p>
+      ) : null}
+
+      {isUntold ? (
+        <p
+          role="status"
+          data-testid={`${testIdPrefix}-${store.status}`}
+          className="break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+        >
+          {store.status === 'newer'
+            ? t('newer', { path: CONNECTORS_RELATIVE_PATH })
+            : failureOf(store.unreadableCode ?? '') ?? t('unreadable', { path: CONNECTORS_RELATIVE_PATH })}
         </p>
       ) : null}
 
@@ -223,7 +240,7 @@ export function ConnectorsPanel({
         </p>
       ) : null}
 
-      {!isEmpty && discovery.status !== 'done' ? (
+      {!isEmpty && !isUntold && discovery.status !== 'done' ? (
         <p
           role="status"
           data-testid={
@@ -257,7 +274,7 @@ export function ConnectorsPanel({
       />
 
       {/* The standing disclosure, once, below the rows it is about: where traffic goes and who is not recording it, what a token can do, and which sessions carry connectors; below, so it is not a toll gate before the first row. */}
-      {isEmpty ? null : (
+      {isEmpty || isUntold ? null : (
         <div
           data-testid={`${testIdPrefix}-transfer`}
           className="mt-4 max-w-[var(--measure-prose)] break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"

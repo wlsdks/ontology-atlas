@@ -77,9 +77,15 @@ impl VaultRecord for HeartbeatRead {
     const ABSENT: Self = Self::Absent;
 
     fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
-        let read = OneObject::read(from, FILE_MAX_BYTES, OwnFormat::Number(FORMAT), |text| {
-            Fields::read(text).and_then(parse)
-        })?;
+        let read = OneObject::read(
+            from,
+            FILE_MAX_BYTES,
+            OwnFormat::Number {
+                field: "v",
+                own: FORMAT,
+            },
+            |text| Fields::read(text).and_then(parse),
+        )?;
         Ok(Pass::ToTheEnd(match read {
             OneObject::Read(heartbeat) => Self::Written { heartbeat },
             OneObject::Newer => Self::Newer,

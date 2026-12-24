@@ -53,7 +53,9 @@
   "waitingFromKeychain": "{name} from the keychain",
   "allowHere": "Allow on this computer",
   "malformed": "{path} could not be read, so nothing here can be saved. Open that file and fix or delete it.",
-  "plaintext": "{path} holds a token in plain text ({keys}). Enter it below to move it into this machine's keychain; the next save removes the plain text.",
+  "newer": "A newer Atlas wrote {path}. This Atlas cannot read it, so it keeps the file as it is. Update Atlas to see and change your MCP servers.",
+  "unreadable": "Atlas could not read {path}, so the MCP servers of this folder are not shown.",
+  "plaintext": "{path} holds a token in plain text ({keys}). Enter it below to move it into this machine's keychain. Saving that same MCP server removes the plain text; saving another one leaves it.",
   "foundNone": "No MCP server is registered anywhere this app can read.",
   "sourceLabel": "In",
   "source": {
@@ -81,6 +83,7 @@
   "addFailReason": {
     "noFolder": "no folder is open",
     "malformed": "the MCP server file in that folder could not be read",
+    "newer": "a newer Atlas wrote the MCP server file in that folder, so this Atlas keeps it as it is",
     "writeFailed": "the folder refused the write",
     "secret": "a token would have been written in plain text"
   },
