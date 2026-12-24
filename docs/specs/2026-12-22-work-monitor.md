@@ -224,9 +224,9 @@ safety review of 2026-12-22 is worked into R1, R4 and R7 to R9. All run only whi
 | **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session and for the main checkout, session or not; again when its stamp moves, at most once per worktree in 10 s; 64 worktrees; Git's output is read no further than 100,000 names; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
 | **R5 Lights** | `work_status_field_lights(generation, since)` → per dot: path, hands with read or change and time, worktrees where it is not committed | 2,000, newest first; pairs come from the full uncommitted lists, 5,000 a worktree, else that worktree is left out and said | the uncommitted list beyond the cap | a join in memory, under 5 ms |
 | **R6 Uncommitted files** | `work_status_activity`, `files` up to 500 (today 60) | six activity reads a minute across all worktrees, changed ones first; `trees.read` says an old one | — | *measured* 150 ms of Git CPU at 8,000 files; about 0.4 s here, so under 4 % of one core; 12 worktrees are each read every 2 min |
-| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and where Stop may stand an offer, `{ id }` | listening TCP of this account's processes; one row per port and holder; under an Atlas conversation's session, no Stop; left out with no row, count or hint: an agent program's own ports, and every port under an agent program the page did not send | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
+| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and, where Stop may stand, the pid it names | listening TCP of this account's processes; one row per port and holder; under an Atlas conversation's session, no Stop; left out with no row, count or hint: an agent program's own ports, and every port under an agent program the page did not send | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
 | **R8 Programs outside** | in `work_status_load`: name, count, cores, GB, 40 at most, then a rest | one usage read of every process of this account a sample; a program under an agent the page did not send is not named or in the rest, so the page's own remainder holds it; the name is the outermost app's, else the program file's, cleaned like a session name, 40 characters; same names sum | the path, arguments, folder, pid | *measured* 1.2 ms of usage and 1.6 ms of paths: with R7 about 0.1 % of one core |
-| **R9 Stop one server** | `work_status_stop_server(offerId)` → stopped, still running, again, changed | the rules below | the pid | one listing, one signal |
+| **R9 Stop one server** | the act `server_stop` (pid, second of its start, ports, session pid) → stopped, still running, again, ended unchecked, unknown, or why nothing was sent | the rules below | the path and the folder | one listing, one signal |
 
 In TypeScript these are typed in `src/shared/lib/work-status/tauri-work-status.ts` (R1, R3, R6 to R9) and a new
 `tauri-work-status-field.ts` (R4, R5). R1 to R3 follow the steps switch, R7 and R8 the computer switch, R4 none: it is a
@@ -235,7 +235,7 @@ load figures and the session registry across tabs and tiles. No read is stored; 
 
 **What leaves memory, in Rust and on the page.** Steps go when their switch goes off, on a repository change and 10 s after
 the page hides; `useStepTrail` clears its hands at the same three moments. A new conversation in the same process
-replaces the old one's steps. File names, the last load sample and the offers
+replaces the old one's steps. File names and the last load sample
 go 10 s after the last ask. A load sample belongs to its ask: it is dropped when the repository or the set of sent pids
 changes. A Rust type that holds a name, a path or a line prints none of it in `Debug`.
 
@@ -243,22 +243,21 @@ changes. A Rust type that holds a name, a path or a line prints none of it in `D
 agent's direct child on the way down to it must be a shell; without one it is taken for the agent's own tool server and
 has no Stop. In one session the topmost listening process on the port is the one offered; when that is unclear, none is.
 
-**R9, the offer.** An offer is a number Rust gives and never uses twice in an app run, bound to the repository, session,
-process and port. The same process and port keep it from sample to sample, and the page sends the one its question was
-drawn from. Rust holds 256 at most; one goes 10 minutes after it was last offered, and all go when the computer switch
-goes off, on a repository change and 10 s after the last load ask.
+**R9, the offer.** The page names the server as its question drew it: pid, second of its start, ports and session. Rust
+makes the offer only when a fresh listing shows a server that may be stopped and agrees with all of it, and holds what that
+listing showed. An offer answers one press.
 
-**R9, right before the signal.** One fresh listing must show all of this, or the answer is `changed` and nothing is sent:
+**R9, right before the signal.** One fresh listing must show all of this, or nothing is sent and the answer says why:
 the same start time in microseconds, user, direct parent, kernel name and working folder; the same nearest session the page
 sent, by pid and start, in a worktree of this repository; still listening on the port the question named; not an agent
 program, an ACP adapter, Atlas or an ancestor of Atlas. Between that look and the signal macOS could still give the number
 to a new process; the window is a few instructions, and `ed30a160` accepts it.
 
-**R9, the log.** A line goes to `<app data>/server-stop.log` before the signal, with time, port and kind, and takes the
-result when it is known; no path, name or pid; the last 1,000 stay.
+**R9, the log.** The act writes its line to `<app data>/acts.log` before that look, with time, program and up to eight
+ports, and a second one with the result; no path or pid. `server-stop.log` of an older Atlas stays, unread.
 
 **What this changes in older rules.** TW-12 and TW-14 of [the tower spec](2026-12-09-workshop-tower.md) are changed, not
-unchanged. An offer number replaces the generation, because a list drawn anew every 5 s would refuse every yes given to
+unchanged. The server the question named replaces the generation, because a list drawn anew every 5 s would refuse every yes given to
 an older question, or pass it to another row. TW-14 also gains the shell rule, since stopping an agent's own tool server
 breaks the session, the wider checks and the row per holder; and its limit of one socket listing per process under a listed
 agent goes, since R7 lists every process of this account. The process key of pull request #4888 is made for an act only from
@@ -471,3 +470,6 @@ place of the picture's "can be removed", and one number from which colour stops 
   3.1:1 or more and one radius, by the field's closest neighbours. The dimmer dot of a quiet folder is gone, since no legend
   said what it meant. With no session, what is left behind stands in place of the list and the field. Timeline begins at the
   first reading in place of a hatched area before it, and Resources names what no program covers first when that is most.
+- 2026-12-24: R9 is the act `server_stop`. The offer numbers of each sample, their limits and the stop's own log are gone: the
+  page names the server its question was drawn from, pid and start included, and Rust reads it anew before it makes the offer
+  and again before it signals.

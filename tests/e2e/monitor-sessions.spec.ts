@@ -101,7 +101,7 @@ test.describe("Monitor's sessions", () => {
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
     expect(since.filter((command) => !/^work_status_|^plugin:/.test(command)), "commands besides Monitor's own reads").toEqual([]);
-    expect(since.filter((command) => command === "work_status_stop_server")).toEqual([]);
+    expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
   });
 
   test("calls a session failed only after a failed step stood last for 60 s", async ({ page }) => {

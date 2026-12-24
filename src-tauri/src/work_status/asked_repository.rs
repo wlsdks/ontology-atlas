@@ -1,3 +1,5 @@
+pub(crate) mod ports;
+
 use std::path::PathBuf;
 
 use atlas_contract::{Definite, PageType, Subject, WireInput};

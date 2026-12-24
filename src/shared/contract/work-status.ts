@@ -33,6 +33,8 @@ export interface WorkStatusOperations {
 }
 
 export interface WorkStatusActs {
+  /** Asks one development server that an agent session started to end, and says whether it did. */
+  server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
   work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   /** Makes the branches and worktrees again that one press of the cleanup removed. */
@@ -147,6 +149,11 @@ export type AgentTool = "claudeCode" | "codex";
  * as an option or a path.
  */
 export type AskedBranch = string;
+
+/**
+ * The ports of one server, ascending, as the row of that server shows them.
+ */
+export type AskedPorts = Array<number>;
 
 /**
  * The repository a caller names. Its folder is reached only through its grant, which is asked
@@ -494,9 +501,9 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * None: no Stop for this one.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it.
  */
-stop: ServerStopOffer | null, };
+stopPid: number | null, };
 
 export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };
 
@@ -512,10 +519,26 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
- * Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
- * keep their id from sample to sample; anything else about the process stays in Rust.
+ * The server as its row shows it. The offer refuses one that is no longer so.
  */
-export type ServerStopOffer = { id: number, };
+export type ServerStopInput = { repositoryPath: AskedRepository, pid: number,
+/**
+ * The second since the epoch in which it started.
+ */
+startSecond: number, ports: AskedPorts,
+/**
+ * The agent session it runs for.
+ */
+sessionPid: number, };
+
+/**
+ * What became of a server that got the signal.
+ */
+export type ServerStopped = { "kind": "stopped",
+/**
+ * What it held just before the signal.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "still-running" } | { "kind": "again" } | { "kind": "ended-unchecked" };
 
 /**
  * One session's own command tree, whichever folders it works in.

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { LoadRead, ServerStop, StepTrailRead } from './tauri-work-status';
+import type { LoadRead, StepTrailRead } from './tauri-work-status';
 import type { FieldLightsRead, FieldRead } from './tauri-work-status-field';
 
 /** The answers `src-tauri/src/work_status/contract_samples/mod.rs` compares with its Rust structs. */
@@ -146,9 +146,9 @@ const LOAD: LoadRead = {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
-    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', processes: 1, folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stop: { id: 4 } },
-    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null },
-    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', processes: 2, folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stop: null },
+    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', processes: 1, folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
+    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
+    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', processes: 2, folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
   ],
   outsidePrograms: {
     programs: [
@@ -159,8 +159,6 @@ const LOAD: LoadRead = {
   },
 };
 
-const STOPPED: ServerStop = { status: 'stopped', memoryBytes: 512 * MIB };
-
 describe('Monitor reads', () => {
   it.each([
     ['step-trail', TRAIL],
@@ -168,7 +166,6 @@ describe('Monitor reads', () => {
     ['field-names', ['src/export/csv.ts']],
     ['field-lights', LIGHTS],
     ['load-ports', LOAD],
-    ['stop-server', STOPPED],
   ])('types every field Rust answers in %s', (name, typed) => {
     expect(sample(name)).toStrictEqual(typed);
   });

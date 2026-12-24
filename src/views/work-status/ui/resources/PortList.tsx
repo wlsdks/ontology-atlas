@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 
@@ -20,12 +21,15 @@ import { askToStop, hasEnded, leaveQuestion, standingOutcome, useStopRun, type S
 import { StopQuestion } from './StopQuestion';
 import { useOpenFor } from './use-open-for';
 
+const OUTCOME_WORDS = { 'still-running': 'stillRunning', again: 'again', 'ended-unchecked': 'endedUnchecked', unknown: 'sentUnchecked' } as const;
+
 function useOutcomeWords() {
   const t = useTranslations('workStatus.act');
+  const failure = useFailureLookup();
   return ({ question }: StopAnswer, outcome: ServerStop): string => {
     const values = { port: portsText(question.line), number: question.sessionNumber };
-    if (outcome.status === 'changed') return t('changed');
-    if (outcome.status !== 'stopped') return t(`devServer.${outcome.status}`, values);
+    if (outcome.kind === 'not-stopped') return failure(outcome.code === 'target-changed' ? 'server-changed' : outcome.code) ?? t('devServer.notStopped', values);
+    if (outcome.kind !== 'stopped') return t(`devServer.${OUTCOME_WORDS[outcome.kind]}`, values);
     return outcome.memoryBytes === null ? t('devServer.stopped', values) : t('devServer.result', { ...values, memory: `${gigabytes(outcome.memoryBytes).toFixed(1)} GB` });
   };
 }
@@ -92,8 +96,8 @@ function LineWords({ line, outcome, stopping, size, low, nowMs }: { line: PortLi
   const ports = <PortNumbers ports={line.ports} low={low} />;
   if (stopping) return <>{ports}<span className="min-w-0 flex-1 truncate">{t('act.devServer.stopping')}</span></>;
   if (outcome) {
-    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.status} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
-    if (outcome.outcome.status !== 'changed') return words;
+    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.kind} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
+    if (outcome.outcome.kind !== 'not-stopped') return words;
     // Its sentence names no port; a narrow row has no room for the ports' column beside it.
     return size === 's' ? <p className="min-w-0 flex-1 text-label leading-label"><span className="mr-1.5 font-mono">:{portsText(line)}</span>{words}</p> : <>{ports}{words}</>;
   }
@@ -211,7 +215,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     if (document.activeElement !== row && document.activeElement !== document.body) return;
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
     const place = row ? rows.indexOf(row) : -1;
-    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector('[data-status="stopped"], [data-status="endedUnchecked"]'));
+    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector('[data-status="stopped"], [data-status="ended-unchecked"]'));
     (next ?? list.current?.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
   });
   const takesFocus = useCallback(() => {
@@ -233,7 +237,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
           const stopping = run.stopping?.line.key === line.key;
           const ended = outcome !== null && hasEnded(outcome.outcome);
           const now = present.get(line.key);
-          const offer = ended ? null : (now?.offer ?? null);
+          const server = ended ? null : (now?.server ?? null);
           const asked = run.asked?.line.key === line.key ? run.asked : null;
           const tall = asked || outcome ? 0 : extraHeight(line.ports.length);
           const air = (rowHeight - 2 * PORT_LINE) / 2;
@@ -247,10 +251,10 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
               ) : (
                 <>
                   <LineWords line={line} outcome={outcome} stopping={stopping} size={size} low={low} nowMs={nowMs} />
-                  {session && (offer || stopping) ? (
+                  {session && (server || stopping) ? (
                     <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${t('act.devServer.button')} :${portsText(line)}`} disabled={run.stopping !== null || !offersStand} className={cn('ml-auto flex-none', SMALL_BUTTON_CLASS)}
                       onClick={() => {
-                        if (offer && now) askToStop(root, { line: now, offer, sessionNumber: session.number, step: runningCommandOf(session), notStopped: false });
+                        if (server && now) askToStop(root, { line: now, server, sessionNumber: session.number, step: runningCommandOf(session), notStopped: false });
                       }}>
                       {t('act.devServer.button')}
                     </Button>
