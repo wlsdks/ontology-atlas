@@ -117,23 +117,62 @@ fn a_worktree_stopped_in_an_operation_stays_with_its_branch() {
 fn a_worktree_with_a_submodule_is_not_offered() {
     let repo = Repo::new("submodule");
     let path = repo.worktree("feat/one");
-    let head = repo.git(&["rev-parse", "HEAD"]);
-    let link = format!("160000,{head},part");
+    let part = path.join("part");
+    fs::create_dir(&part).unwrap();
+    git_in(&part, &["init", "-q"]);
+    let author = ["-c", "user.name=a", "-c", "user.email=a@example.invalid"];
+    let start = ["commit", "-q", "--allow-empty", "-m", "start"];
+    git_in(&part, &[&author[..], &start].concat());
+    let link = format!("160000,{},part", git_in(&part, &["rev-parse", "HEAD"]));
     git_in(&path, &["update-index", "--add", "--cacheinfo", &link]);
     git_in(&path, &["commit", "-qm", "part"]);
-    fs::create_dir(path.join("part")).unwrap();
     repo.merge("feat/one");
-    assert_eq!(
-        reason_of(&repo, "branch:feat/one"),
-        Some(KeptReason::Submodule)
-    );
+    let reason = || reason_of(&repo, "branch:feat/one");
+    assert_eq!(reason(), Some(KeptReason::Submodule));
+
+    fs::write(path.join("draft.md"), "unsaved").unwrap();
+    assert_eq!(reason(), Some(KeptReason::Uncommitted));
+}
+
+#[test]
+fn a_secret_deep_in_an_ignored_folder_keeps_its_worktree() {
+    let repo = Repo::new("deep-secret");
+    fs::create_dir_all(repo.main.join("notes")).unwrap();
+    let path = repo.worktree("feat/one");
+    fs::create_dir_all(path.join("docs")).unwrap();
+    // Merged with the rest, so nothing is lost with it.
+    repo.commit_in(&path, "docs/passwords.yml");
+    repo.merge("feat/one");
+    fs::create_dir_all(path.join("notes/app")).unwrap();
+    // As pnpm and Cargo leave them in every worktree that was built.
+    for made in ["notes/node_modules/knip", "notes/target/whole"] {
+        fs::create_dir_all(path.join(made)).unwrap();
+        fs::write(path.join(made).join("keys.json"), "{}").unwrap();
+    }
+    fs::write(path.join("notes/target/CACHEDIR.TAG"), "").unwrap();
+    assert_eq!(reason_of(&repo, "branch:feat/one"), None);
+
+    fs::write(path.join("notes/app/.env.local"), "KEY=1").unwrap();
+    let holds = KeptReason::Secret {
+        paths: vec!["notes/app/.env.local".into()],
+        more: 0,
+    };
+    assert_eq!(reason_of(&repo, "branch:feat/one"), Some(holds));
+}
+
+#[test]
+fn a_file_beside_gits_records_of_worktrees_stops_nothing() {
+    let repo = Repo::new("stray-record");
+    repo.merged_worktree("feat/one");
+    fs::write(repo.main.join(".git/worktrees/.DS_Store"), "").unwrap();
+    assert_eq!(reason_of(&repo, "branch:feat/one"), None);
 }
 
 /// Between the second look and Git's own deletion, in every way that Git would not refuse.
 #[test]
 fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
     type Change = fn(&Repo, &Path);
-    let changes: [(&str, Change); 4] = [
+    let changes: [(&str, Change); 5] = [
         ("a commit", |repo, path| {
             repo.commit_in(path, "after.md");
         }),
@@ -143,6 +182,10 @@ fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
         ("an untracked file", |_, path| {
             fs::write(path.join("after.md"), "new").unwrap();
         }),
+        ("a worktree in an ignored folder", |_, path| {
+            let inner = arg(&path.join("target/inner"));
+            git_in(path, &["worktree", "add", "-q", "-b", "feat/inner", &inner]);
+        }),
         ("a bisect", |_, path| {
             git_in(path, &["bisect", "start"]);
         }),
@@ -150,6 +193,10 @@ fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
     for (n, (what, change)) in changes.into_iter().enumerate() {
         let repo = Repo::new(&format!("last-look-{n}"));
         let path = repo.merged_worktree("feat/one");
+        for folder in [&repo.main, &path] {
+            fs::create_dir_all(folder.join("target")).unwrap();
+            fs::write(folder.join("target/built"), "").unwrap();
+        }
         let atlas = Atlas::over(&data_of(&repo));
         let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
         change(&repo, &path);

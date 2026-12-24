@@ -262,7 +262,7 @@
       "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
       "unmatched": "无法与 Git 自己的记录对应",
       "holdsWorktree": "其中还有另一个工作树：{paths}。请先移动或删除它。",
-      "unchecked": "其中被忽略的文件太多，Atlas 无法全部检查。请自行查看后，在终端运行 git worktree remove 删除。",
+      "unchecked": "其中被忽略的文件太多，或有 Atlas 无法读取的文件夹，因此无法全部检查。请自行查看后，在终端运行 git worktree remove 删除。",
       "inProgress": "变基、合并等 Git 操作尚未完成。请完成或取消后再清理一次。",
       "submodule": "其中有子模块，Git 拒绝删除这样的工作树。请自行删除文件夹，然后在终端运行 git worktree prune。"
     },

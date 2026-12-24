@@ -13,12 +13,13 @@ pub const ENTRIES_LOOKED_AT: usize = 1_000_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unfinished;
 
-/// Every `.git`, file or folder, at any depth of `worktree` but its own, as paths from there.
-/// Ignored folders are looked through too, and no link is followed, as Git follows none when it
+/// Every `.git`, file or folder, at any depth of `worktree` but its own, and every other entry that
+/// `is_sought` by its path from there, as such paths; what was found is not looked into. Ignored folders are looked through too, and no link is followed, as Git follows none when it
 /// deletes. More than `most_entries` entries, or a folder that cannot be read, is [`Unfinished`].
-pub fn repositories_inside(
+pub fn found_inside(
     worktree: &Path,
     most_entries: usize,
+    is_sought: impl Fn(&Path) -> bool,
 ) -> Result<Vec<PathBuf>, Unfinished> {
     let mut left = most_entries;
     let mut folders = vec![worktree.to_path_buf()];
@@ -28,10 +29,13 @@ pub fn repositories_inside(
             let entry = entry.map_err(|_| Unfinished)?;
             left = left.checked_sub(1).ok_or(Unfinished)?;
             let path = entry.path();
-            if entry.file_name().eq_ignore_ascii_case(".git") {
-                if folder != worktree {
-                    found.push(path.strip_prefix(worktree).unwrap_or(&path).to_path_buf());
-                }
+            let inside = path.strip_prefix(worktree).unwrap_or(&path);
+            let is_git = entry.file_name().eq_ignore_ascii_case(".git");
+            if is_git && folder == worktree {
+                continue;
+            }
+            if is_git || is_sought(inside) {
+                found.push(inside.to_path_buf());
             } else if entry.file_type().map_err(|_| Unfinished)?.is_dir() {
                 folders.push(path);
             }
@@ -79,15 +83,15 @@ mod tests {
         let worktree = folder.path();
         fs::write(worktree.join(".git"), "gitdir: /elsewhere").unwrap();
         fs::create_dir_all(worktree.join("target/a")).unwrap();
-        assert_eq!(repositories_inside(worktree, 3), Ok(vec![]));
+        assert_eq!(found_inside(worktree, 3, |_| false), Ok(vec![]));
 
         fs::write(worktree.join("target/a/.git"), "gitdir: /elsewhere").unwrap();
         fs::create_dir_all(worktree.join("target/b/.git")).unwrap();
-        let mut found = repositories_inside(worktree, 6).unwrap();
+        let mut found = found_inside(worktree, 6, |_| false).unwrap();
         found.sort();
         let paths = ["target/a/.git", "target/b/.git"].map(PathBuf::from);
         assert_eq!(found, paths);
-        assert_eq!(repositories_inside(worktree, 5), Err(Unfinished));
+        assert_eq!(found_inside(worktree, 5, |_| false), Err(Unfinished));
     }
 
     #[cfg(unix)]
@@ -99,7 +103,7 @@ mod tests {
         let shut = folder.path().join("shut");
         fs::create_dir(&shut).unwrap();
         fs::set_permissions(&shut, fs::Permissions::from_mode(0o000)).unwrap();
-        let found = repositories_inside(folder.path(), 9);
+        let found = found_inside(folder.path(), 9, |_| false);
         fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
         assert_eq!(found, Err(Unfinished));
     }
@@ -139,6 +143,6 @@ mod tests {
         let (folder, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         fs::create_dir(elsewhere.path().join(".git")).unwrap();
         std::os::unix::fs::symlink(elsewhere.path(), folder.path().join("link")).unwrap();
-        assert_eq!(repositories_inside(folder.path(), 9), Ok(vec![]));
+        assert_eq!(found_inside(folder.path(), 9, |_| false), Ok(vec![]));
     }
 }

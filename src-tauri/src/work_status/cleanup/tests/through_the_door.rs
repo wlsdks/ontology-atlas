@@ -35,6 +35,10 @@ pub(super) struct Atlas {
 
 impl Atlas {
     pub(super) fn over(data: &Path) -> Self {
+        Self::working_on(Builder::new_multi_thread(), data)
+    }
+
+    fn working_on(mut pool: Builder, data: &Path) -> Self {
         let app = tauri::test::mock_app();
         app.manage(AcpSessions::default());
         let domain = Domain::of(app.handle());
@@ -48,7 +52,7 @@ impl Atlas {
             door,
             turns,
             domain,
-            pool: Builder::new_multi_thread().enable_time().build().unwrap(),
+            pool: pool.enable_time().build().unwrap(),
             _app: app,
         }
     }
@@ -366,10 +370,11 @@ fn what_was_put_back_is_left_alone_until_its_branch_moves() {
     atlas.pressed(&removal).unwrap();
     let put_back = atlas.put_back_of(&removal).unwrap();
     assert_eq!(atlas.ends(&put_back), ["whole"]);
-    assert_eq!(
-        kept(&atlas.removal_of(&repo)),
-        [json!({ "kind": "put-back" })]
-    );
+    let is_put_back = [json!({ "kind": "put-back" })];
+    assert_eq!(kept(&atlas.removal_of(&repo)), is_put_back);
+    git_in(&path, &["checkout", "-q", "--detach"]);
+    assert_eq!(kept(&atlas.removal_of(&repo)), is_put_back, "alone");
+    git_in(&path, &["checkout", "-q", "feat/one"]);
 
     fs::write(path.join("draft.md"), "unsaved").unwrap();
     assert_eq!(
@@ -465,6 +470,40 @@ fn the_line_of_a_worktree_without_a_branch_names_its_folder() {
     assert!(log.contains(r#""folder":"loose""#), "{log}");
     assert_eq!(atlas.ends(&atlas.put_back_of(&removal).unwrap()), ["whole"]);
     assert_eq!(git_in(&path, &["rev-parse", "HEAD"]), head);
+}
+
+/// Git says no and keeps its record, and a file somebody deleted meanwhile is not told as its work.
+#[test]
+fn a_refusal_beside_a_missing_file_is_unknown_and_lets_no_put_back_go() {
+    let repo = Repo::new("door-refused");
+    repo.branch_only("feat/first");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir(&stand_ins).unwrap();
+    let missing = repo.main.join(".claude/worktrees/feat-one/feat-one.md");
+    let search_path = std::env::var("PATH").unwrap();
+    crate::test_program::write_stand_in(
+        &stand_ins.join("git"),
+        &format!(
+            "for argument in \"$@\"; do if [ \"$argument\" = remove ]; then\n\
+             rm '{}'; exit 1\n\
+             fi; done\n\
+             PATH='{search_path}' exec git \"$@\"",
+            arg(&missing),
+        ),
+    );
+    let mut pool = Builder::new_multi_thread();
+    pool.on_thread_start(move || {
+        let limit = Duration::from_secs(20);
+        std::mem::forget(crate::test_git::stand_in::install(&stand_ins, limit));
+    });
+    let atlas = Atlas::working_on(pool, &data_of(&repo));
+    let first = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&first), ["nothing"]);
+
+    let path = repo.merged_worktree("feat/one");
+    assert_eq!(atlas.ends(&atlas.removal_of(&repo)), ["unknown"]);
+    assert!(path.exists() && !missing.exists());
+    assert_eq!(atlas.ends(&atlas.put_back_of(&first).unwrap()), ["whole"]);
 }
 
 /// Git deletes what it can, drops its record of the worktree, and only then answers no.
