@@ -15,7 +15,7 @@ use this; it is one branch, one draft and one `pnpm pr:land` (`/merge`).
   `git merge --squash`, `git rebase` a slice onto the integration branch, or
   cherry-pick a slice's commits in place of merging it.
 - **Slow checks run once.** A worker runs `pnpm checks:changed -- --run --slice`
-  once, when the work is finished: static checks, related Vitest files, every
+  once, when the work is finished: static checks, the unit tests nearest to the change, every
   contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
   failed. The slow steps (browser specs, builds, the
   Windows Rust lint, the MCP comparison, program size, desktop readiness),
@@ -80,7 +80,8 @@ It merges `origin/main` (stopping on a conflict the same way; resolve, commit,
 run it again), runs every check the whole change selects, once:
 `pnpm checks:changed -- --run` on every path changed since `origin/main`, deleted
 ones included, with `pnpm knip` and `pnpm typecheck` added. This
-is the only local run of the slow steps. Then it pushes, and opens one draft into `main`
+is the only local run of the slow steps. Unit tests further along the imports and
+the Rust tests of untouched modules run in the one CI run of step 4. Then it pushes, and opens one draft into `main`
 (or updates the open one). The body lists each component as branch @ head sha,
 a `### Conflicts` section naming each file that conflicted and the merge commit
 that resolved it, and the lanes that passed. `--notes` adds your summary and

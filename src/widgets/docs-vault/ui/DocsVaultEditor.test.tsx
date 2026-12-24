@@ -102,6 +102,21 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(holds()).toBe(false));
   });
 
+  it('saves the words that came back when the save is pressed the moment they show', async () => {
+    const first = render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={saves()} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByDisplayValue('original'), { target: { value: 'typed' } });
+    first.unmount();
+    const onSave = saves();
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />);
+    let pressed = false;
+    await waitFor(() => {
+      const field = screen.getByDisplayValue('typed');
+      if (!pressed) field.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true }));
+      pressed = true;
+    });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(doc.slug, 'typed', 'original'));
+  });
+
   it('shows the uid line a save gave a hand-written concept, keeps the caret by its word, and saves again over it', async () => {
     let disk = '---\nkind: element\n---\nWords';
     const onSave = vi.fn(async (_slug: string, content: string, seen: string) => {

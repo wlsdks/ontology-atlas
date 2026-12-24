@@ -124,6 +124,24 @@ test('sharding the unit lane splits the file sweeps and keeps whole-graph checks
   ]);
 });
 
+test('every shard repeats its share of the changed tests on a pull request, and nowhere without one', () => {
+  const plans = [
+    buildImpactPlan({ files: ['src/shared/lib/keyboard/menu-keys.test.ts'] }),
+    buildImpactPlan({ files: ['scripts/ci/rerun-lost-jobs.test.mjs'] }),
+    buildImpactPlan({ files: ['src/a.test.ts'], forceFull: true }),
+  ];
+  const repeats = (options) => commandsForLane({ lane: 'unit', ...options }).filter((command) => command.includes('tests:repeat-changed'));
+  for (const plan of plans) {
+    assert.notEqual(plan.lanes.unit.mode, 'skip');
+    for (const shard of ['1/3', '2/3', '3/3']) {
+      assert.deepEqual(repeats({ plan, base: 'origin/main', shard }), [`pnpm tests:repeat-changed --base='origin/main' --shard=${shard}`]);
+    }
+    assert.deepEqual(repeats({ plan, base: 'origin/main', shard: '1/3', eventName: 'push' }), []);
+    // A full run started by hand has no base, and the workflow then passes a bare `origin/`.
+    assert.deepEqual(repeats({ plan, base: 'origin/', shard: '1/3', eventName: 'workflow_dispatch' }), []);
+  }
+});
+
 /* A ratio's result depends on which files share its runner, so this pins the shape, not the strings. */
 test('the measurement files never ride a unit runner, and run once in their own lane', () => {
   const plans = [

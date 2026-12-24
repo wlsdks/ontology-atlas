@@ -10,9 +10,10 @@ export const rules = [
   {
     order: 202,
     command: 'pnpm test:fail-first && pnpm test:review:facts',
-    reason: 'the check that a fix has a test that fails without it, or the review that shows it, changed',
+    reason: 'the check that a fix has a test that fails without it, the repeat of changed tests, or the review that shows them changed',
     matches: [
-      /^scripts\/quality\/fail-first\//,
+      /^scripts\/quality\/(?:fail-first|repeat-changed)\//,
+      /^scripts\/ci\/vitest-shard-sequencer\.mjs$/,
       /^scripts\/quality\/source-language\/test-titles\.mjs$/,
       /^scripts\/harness\/(?:review-facts|weakened-checks)(?:\.test)?\.mjs$/,
     ],
