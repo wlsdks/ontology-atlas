@@ -34,11 +34,12 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | todo |
+| A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | doing |
 | A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | todo |
-| A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | todo |
+| A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | doing |
 | A4 | A stopped or failed answer later looks like a finished one | The mark stays after the next message, a return and a restart | todo |
-| A5 | A half-written chat message is lost on quitting | It is there after a restart | todo |
+| A5 | A half-written chat message is lost on quitting | It is there after a restart; first settle whether the quit question already guards it | todo |
+| A6 | Restoring an edited document to the newest commit that changed it says the result is an uncommitted change, though nothing is uncommitted then | The sentence matches the folder's state after the restore | todo |
 
 ## B. Facts the app states wrongly
 
@@ -72,7 +73,7 @@ on this repository the model picked 44 to 49% rightly.
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | todo |
 | D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | todo |
 | D6 | A question in Needs you lacks context | It says which document and why it is asked | todo |
-| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do | Each settled | todo |
+| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | todo |
 
 ## E. Not checked yet
 
@@ -81,6 +82,7 @@ on this repository the model picked 44 to 49% rightly.
 | E1 | Refresh after a save, a second save, and the agent's state after its turn, walked from a shell that receives file events | todo |
 | E2 | A conversation with a really signed-in agent | owner |
 | E3 | Experiment posts for the three measurements above | todo |
+| E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | todo |
 | E4 | Whether the map helps with impact and design questions, not only with finding files | todo |
 
 ## F. Held
