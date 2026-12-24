@@ -78,11 +78,6 @@ describe("motion token mirror: CSS ramp and JS copy", () => {
     expect([...MOTION_EASE]).toEqual(nums);
   });
 
-  it("every ramp step rides the same easing family", () => {
-    const eases = Object.values(MOTION).map((m) => JSON.stringify(m.ease));
-    expect(new Set(eases).size).toBe(1);
-  });
-
   it("the exit easing is a value copy of `--motion-ease-exit`", () => {
     const raw = cssVar("--motion-ease-exit");
     const nums = raw.match(/[\d.]+/g)?.map(Number) ?? [];

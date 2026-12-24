@@ -329,6 +329,7 @@
     "entryToPaste": "The entry to copy and paste · it carries this folder's full path",
     "othersNote": "An agent not listed here that speaks MCP reaches this folder too: put the entry Cursor's Copy config gives into that agent's MCP settings.",
     "commandLede": "Run this command in a terminal, then start {agent} again in the {project} folder. Atlas does not run it for you.",
+    "commandLedeAnyFolder": "Run this command in a terminal, then start {agent} again in the folder you use it in. Atlas does not run it for you.",
     "commandScopeClaude": "Claude Code keeps this connection in its own settings for this repository, in place of the map connected there before.",
     "commandScopeCodex": "Codex uses this connection in every project. Running the command for another folder replaces it.",
     "fileWritten": "This folder's MCP server is in this file, read back from disk.",

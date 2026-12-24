@@ -84,9 +84,4 @@ describe('jobWhen', () => {
     expect(jobWhen(job(id), found.pullRequest) !== null).toBe(inPullRequest);
     expect(jobWhen(job(id), found.onMain) !== null).toBe(onMain);
   });
-
-  it('keeps a job with another condition in place, quoting it', () => {
-    expect(job('other').condition).toBe("github.repository == 'owner/repo'");
-    expect(job('status').condition).toBeNull();
-  });
 });

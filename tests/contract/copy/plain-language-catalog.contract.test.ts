@@ -78,15 +78,6 @@ describe('whole catalog — internally coined words never reach the screen', () 
     },
   );
 
-  it('the allow list points at existing keys — a spot that was fixed is removed from the list too', () => {
-    const keys = new Set(flatten(CATALOG).map(({ key }) => key));
-    const stale: string[] = [];
-    for (const [term, list] of Object.entries(TOLERATED)) {
-      for (const key of list) if (!keys.has(key)) stale.push(`${term}: ${key}`);
-    }
-    expect(stale, `the allow list points at missing keys — delete them\n${stale.join('\n')}`).toEqual([]);
-  });
-
   it('probe: really catches a planted violation', () => {
     expect(internalTermHits({ card: { title: '수리 큐' } }, '수리 큐')).toEqual(['card.title']);
     expect(internalTermHits({ a: { b: '깨끗한 문장' } }, '수리 큐')).toEqual([]);
@@ -156,11 +147,10 @@ describe('Korean catalog — untranslated English sentences', () => {
     ).toEqual([]);
   });
 
-  it('both lists point at existing keys', () => {
+  it('every exemption list points at existing keys, so a string that was fixed leaves its list', () => {
     const keys = new Set(flatten(CATALOG).map(({ key }) => key));
-    for (const key of [...INTENTIONALLY_ENGLISH, ...UNTRANSLATED_BASELINE]) {
-      expect(keys.has(key), `"${key}" in the list is not in the catalog — delete it`).toBe(true);
-    }
+    const listed = [...Object.values(TOLERATED).flat(), ...INTENTIONALLY_ENGLISH, ...UNTRANSLATED_BASELINE];
+    expect(listed.filter((key) => !keys.has(key)), 'delete these from locale-vocabulary').toEqual([]);
   });
 
   // One Latin word slips past the rule above ("Kind", "Project · {count}"), and the search palette

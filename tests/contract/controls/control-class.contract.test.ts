@@ -57,49 +57,6 @@ const allScoped = (fn: (cls: string, label: string) => void) => {
 };
 
 describe('controlClass — no value can fall outside the ramp', () => {
-  it('emits no arbitrary sizes or radii', () => {
-    const offenders: string[] = [];
-    all((shape, size, tone, active) => {
-      for (const c of controlClass({ shape, size, tone, active }).split(' ')) {
-        // `text-[color:var(--color-…)]` is a colour and legitimate. What is banned is arbitrary **dimensions**.
-        if (/^(text|rounded|leading)-\[(?!color:)/.test(c) || /^(min-h|min-w|h|w|p[xy]?|gap)-\[/.test(c)) {
-          offenders.push(`${shape}/${size}/${tone}/${active}: ${c}`);
-        }
-      }
-    });
-    expect(offenders, `values that bypass the ramp:\n${offenders.join('\n')}`).toEqual([]);
-  });
-
-  it('font sizes use only registered type-ramp steps', () => {
-    // An undefined step leaves no literal behind: Tailwind emits no class and the text renders at the
-    // root 16px, outside the hardcoded-value check's view.
-    const offenders: string[] = [];
-    all((shape, size, tone, active) => {
-      for (const c of controlClass({ shape, size, tone, active }).split(' ')) {
-        const m = /^text-([a-z-]+)$/.exec(c);
-        // `text-` is shared by three axes: size, alignment, and colour. Only the size
-        // axis is checked — without that split, `text-left` is caught as "a step not on
-        // the ramp" and the gate lies.
-        const ALIGNMENT = ['left', 'center', 'right', 'justify', 'start', 'end'];
-        if (m && !ALIGNMENT.includes(m[1]) && !TYPE_RAMP_STEPS.includes(m[1] as never)) {
-          offenders.push(`${shape}/${size}: ${c}`);
-        }
-      }
-    });
-    expect(offenders, `steps missing from the type ramp:\n${offenders.join('\n')}`).toEqual([]);
-  });
-
-  it('radii stay inside the four-step ramp', () => {
-    const offenders: string[] = [];
-    all((shape, size, tone, active) => {
-      for (const c of controlClass({ shape, size, tone, active }).split(' ')) {
-        const m = /^rounded-([a-z0-9-]+)$/.exec(c);
-        if (m && !RADIUS_STEPS.includes(m[1]) && m[1] !== 'full') offenders.push(`${shape}: ${c}`);
-      }
-    });
-    expect(offenders, `radii outside the ramp:\n${offenders.join('\n')}`).toEqual([]);
-  });
-
   it('every colour is a token reference — no hex and no rgb', () => {
     const offenders: string[] = [];
     all((shape, size, tone, active) => {
@@ -552,26 +509,23 @@ describe('controlClass — the eighth shape and the three axes', () => {
     }
   });
 
-  it('the defaults of the three new axes are byte-identical to today\'s output — so adding the axes is no regression', () => {
-    /*
-     * 244 places already use these values. If the defaults move by one character all
-     * of them change silently — this test locks that door.
-     */
-    for (const shape of SHAPES) {
-      for (const size of SIZES) {
-        for (const tone of TONES) {
-          const explicit = controlClass({
-            shape,
-            size,
-            tone,
-            scope: 'app',
-            truncate: false,
-          });
-          expect(controlClass({ shape, size, tone }), `the default of ${shape}/${size}/${tone} moved`).toBe(
-            explicit,
-          );
-        }
-      }
+  it('`waiting` keeps every shape and tone readable: quaternary ink, no ground, no pointer answer', () => {
+    all((shape, size, tone, active) => {
+      const classes = controlClass({ shape, size, tone, active, waiting: true, hoverInk: 'strong', hoverSurface: 'lift', hoverBorder: 'strong' }).split(' ');
+      const label = `${shape}/${size}/${tone}/${active}`;
+      expect(classes.filter((c) => c.startsWith('text-[')), label).toEqual(['text-[color:var(--color-text-quaternary)]']);
+      expect(classes.filter((c) => c.startsWith('bg-')), label).toEqual(['bg-transparent']);
+      expect(classes.filter((c) => /(^|:)(hover|active):/.test(c)), label).toEqual([]);
+      expect(classes.some((c) => c.startsWith('focus-visible:')), label).toBe(true);
+    });
+  });
+
+  it("`underline: 'rest'` draws a straight 1px line under a link and nothing on another shape", () => {
+    const link = controlClass({ shape: 'link', underline: 'rest' }).split(' ');
+    expect(link).toEqual(expect.arrayContaining(['min-h-6', 'rounded-none', 'border-b', 'border-[color:var(--color-border-strong)]']));
+    expect(link).not.toContain('rounded-chip');
+    for (const shape of SHAPES.filter((s) => s !== 'link')) {
+      expect(controlClass({ shape, underline: 'rest' }), shape).toBe(controlClass({ shape }));
     }
   });
 
@@ -584,6 +538,8 @@ describe('controlClass — the eighth shape and the three axes', () => {
         if (/^(text|rounded|leading)-\[(?!color:)/.test(c) || /^(min-h|min-w|h|w|p[xy]?|gap)-\[/.test(c)) {
           offenders.push(`${label}: ${c}`);
         }
+        // `text-` carries size, alignment and colour. An undefined size step leaves no literal behind:
+        // Tailwind emits no class for it and the text renders at the root 16px.
         const m = /^text-([a-z-]+)$/.exec(c);
         const ALIGNMENT = ['left', 'center', 'right', 'justify', 'start', 'end'];
         if (m && !ALIGNMENT.includes(m[1]) && !TYPE_RAMP_STEPS.includes(m[1] as never)) {

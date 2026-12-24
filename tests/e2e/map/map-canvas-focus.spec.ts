@@ -44,6 +44,11 @@ test.describe("map canvas focus on the dogfood vault", () => {
                 const fullDetail = page.getByTestId("topology-full-detail-positioner");
                 await expect(fullDetail).toBeVisible();
                 await waitForAnimationsDone(fullDetail);
+                if (action === "scrim") {
+                    const sheet = (await fullDetail.boundingBox())!;
+                    expect(sheet.width, "the sheet is as wide as its cap, not the window").toBeCloseTo(960, 0);
+                    expect(sheet.height, "the sheet keeps the window's inset above and below").toBeLessThanOrEqual(949 - 48 + 1);
+                }
                 // The scrim is the dialog's parent; a click on its corner lands outside the sheet.
                 if (action === "scrim") await page.mouse.click(8, 8);
                 else await page.getByTestId("full-detail-close").click();

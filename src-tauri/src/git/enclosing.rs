@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::repo::{find_repo_root, has_no_git_entry};
+use super::repo::{find_repo_root, holds_git_data};
 use super::runner::{run_git, validate_vault_dir};
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
@@ -114,10 +114,13 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
 /// No `.git` entry in it or in any folder above it, and Git finds no work tree around it either.
 /// A `.git` Git refuses (dubious ownership, a missing `gitdir:` target, the home folder's own) is
 /// history the person has, never a project without Git; starting one inside it would nest them.
+/// A bare repository has no `.git` entry, so Git is asked for that too.
 fn plainly_untracked(folder: &Path) -> bool {
-    has_no_git_entry(folder)
+    confined_files::has_no_git_entry(folder)
         && run_git(folder, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|out| !out.success)
+        && holds_git_data(folder) == Ok(false)
 }
+
 /// Whether the binding file keeps its own answer for the project: it records the project, or it
 /// cannot be read or parsed, or one of its entries names no project. Atlas never reads another
 /// folder in place of one the person connected, nor guesses past a file it cannot read; only a

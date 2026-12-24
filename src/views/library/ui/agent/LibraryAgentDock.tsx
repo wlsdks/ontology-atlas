@@ -2,7 +2,6 @@ import { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
-import type { PageWriteRequest, PageWriteVerdict } from "@/features/library";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
@@ -77,8 +76,8 @@ export function LibraryAgentDock({
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
   requestHost?: LibraryRequestHost;
-  /** Judges a wiki page write before the permission card asks; see `judgePageWrite`. */
-  judgeWrite?: (request: PageWriteRequest) => PageWriteVerdict | null;
+  /** Checks a wiki page write while the permission card asks; see `usePageWriteCheck`. */
+  judgeWrite?: AcpChatPanelProps["judgeWrite"];
   /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
   autoDecide?: AcpChatPanelProps["autoDecide"];
   /** Sees each turn start and hands back what to do when it ends; the wiki log hangs here. */
@@ -206,15 +205,16 @@ export function LibraryAgentDock({
         if (!wasOpenRef.current) return true;
         const surface = surfaceRef.current;
         if (!surface) return false;
-        /* The composer when it takes text; the dock itself otherwise — a composer that
-           cannot take focus yet (disabled, or not laid out) leaves focus where it was. */
-        const composer = surface.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
-        composer?.focus({ preventScroll: true });
+        /* A question that waits for the person, which may be why the dock opened; else the composer
+           when it takes text; the dock itself otherwise — a composer that cannot take focus yet
+           (disabled, or not laid out) leaves focus where it was. */
+        const target = surface.querySelector<HTMLElement>("[data-waits-for-person]") ?? surface.querySelector<HTMLElement>("textarea:not([disabled])");
+        target?.focus({ preventScroll: true });
         if (!surface.contains(document.activeElement)) surface.focus({ preventScroll: true });
-        /* The dock holds focus until its composer exists; a focus the person has since moved
+        /* The dock holds focus until one of them exists; a focus the person has since moved
            inside the dock is left alone. */
-        const waitsForComposer = composer === null && document.activeElement === surface;
-        return surface.contains(document.activeElement) && !waitsForComposer;
+        const waitsForTarget = target === null && document.activeElement === surface;
+        return surface.contains(document.activeElement) && !waitsForTarget;
       };
       const frame = frameRef.current;
       if (land() || !frame) return;

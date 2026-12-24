@@ -21,13 +21,6 @@ describe("work-mode copy", () => {
   });
 
   describe.each(bundles)("%s", (_locale, bundle) => {
-    it("every id has a name and a one-line description", () => {
-      for (const id of MEASURED_MODE_IDS) {
-        expect(bundle.acpChat?.modeName?.[id], `${id} name`).toBeTruthy();
-        expect(bundle.acpChat?.modeHint?.[id], `${id} description`).toBeTruthy();
-      }
-    });
-
     it("the description is one line — it is text read inside a list", () => {
       for (const id of MEASURED_MODE_IDS) {
         const hint = bundle.acpChat?.modeHint?.[id] ?? "";
@@ -36,9 +29,11 @@ describe("work-mode copy", () => {
       }
     });
 
-    it("both languages cover the same set of ids", () => {
+    it("names and describes every measured mode, and no other", () => {
       expect(Object.keys(bundle.acpChat?.modeName ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
       expect(Object.keys(bundle.acpChat?.modeHint ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
+      const copy = [bundle.acpChat?.modeName, bundle.acpChat?.modeHint].flatMap((lines) => Object.entries(lines ?? {}));
+      expect(copy.filter(([, line]) => line.trim() === "").map(([id]) => id)).toEqual([]);
     });
   });
 

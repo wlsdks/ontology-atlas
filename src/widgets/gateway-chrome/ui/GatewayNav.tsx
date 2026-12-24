@@ -178,10 +178,7 @@ export function GatewayNav() {
           </a>
           </span>
 
-          {/*
-           * No route to the map here: the page's try-in-browser link is the single route
-           * (`map-destination-route.contract.test.ts`).
-           */}
+          {/* No route to the map here: the page's try-in-browser link is the single route. */}
           <LocaleSwitch />
         </span>
       </div>

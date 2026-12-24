@@ -50,11 +50,11 @@ async function expectOneRequestLine(page: Page, part: number) {
   await expect(page.getByTestId('acp-chat-panel')).not.toContainText('Map the next part now');
 }
 
-async function openMapConversation(page: Page) {
+async function openMapConversation(page: Page, { permissionCommand }: { permissionCommand?: string } = {}) {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
   // Each request opens a conversation of its own, as a real agent's does, so History has them to group.
-  await installLibraryWorkHarness(page, { files: { 'project.md': projectNote(96), 'sources/architecture.docx': 'Architecture evidence\n' }, listsConversations: true });
+  await installLibraryWorkHarness(page, { files: { 'project.md': projectNote(96), 'sources/architecture.docx': 'Architecture evidence\n' }, listsConversations: true, permissionCommand });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
   await page.getByTestId('topology-vault-agent-toggle').click();
@@ -155,4 +155,35 @@ test.describe('one press maps the rest of the code', () => {
     await expect(page.getByTestId('work-run-title')).toHaveText('Every feature found in the code is on the map');
     expect(await prompts(page)).toBe(4);
   });
+});
+
+test('a command waiting for an answer is read whole in a small window, and the offer comes back after it', async ({ page }) => {
+  await openMapConversation(page, { permissionCommand: 'pnpm install --frozen-lockfile && pnpm build --filter=web' });
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await page.getByTestId('acp-chat-composer').getByRole('textbox').fill('Build the web app');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => prompts(page)).toBe(1);
+  await page.evaluate(() => {
+    const agent = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
+    agent?.emitRead();
+    agent?.emitWait();
+  });
+
+  const card = page.getByTestId('acp-permission-card');
+  await expect(card).toBeVisible();
+  await card.evaluate((el) => Promise.all(el.closest('[data-surface-state]')!.getAnimations({ subtree: true }).map((motion) => motion.finished)));
+  const cutOff = await card.getByText('pnpm install --frozen-lockfile && pnpm build --filter=web').last().evaluate((command) => {
+    const text = command.getBoundingClientRect();
+    let hidden = 0;
+    for (let frame = command.parentElement; frame; frame = frame.parentElement) {
+      if (!/auto|scroll|hidden|clip/.test(getComputedStyle(frame).overflowY)) continue;
+      const box = frame.getBoundingClientRect();
+      hidden = Math.max(hidden, box.top - text.top, text.bottom - box.bottom);
+    }
+    return Math.round(hidden);
+  });
+  expect(cutOff, 'pixels of the command out of sight').toBeLessThanOrEqual(1);
+
+  await card.getByTestId('acp-permission-reject').click();
+  await expect(row(page)).toContainText(RUN_NAME);
 });

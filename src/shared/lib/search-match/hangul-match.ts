@@ -191,6 +191,75 @@ export function findHangulMatch(haystack: string, query: string): HangulMatchRan
   return null;
 }
 
+const WORD_WEIGHT = 2;
+
+/** Two letters weigh a word; so does one character of a script that writes a syllable or a word in it. */
+function weightOf(char: string): number {
+  return char.charCodeAt(0) < 0x80 || /\p{Ll}/u.test(char) ? 1 : WORD_WEIGHT;
+}
+
+/**
+ * Where `text`, in NFC, says `query` with the spaces elsewhere: `find_across_spaces` in
+ * `src-tauri/crates/name-match/src/hangul.rs`, so what is marked is what the ranking found.
+ * O(|text| · |query|).
+ */
+export function findAcrossSpaces(text: string, query: string): HangulMatchRange | null {
+  const wanted = query.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  if (wanted === "") return null;
+  const spaced = wanted.includes(" ");
+  const firstWeight = [...wanted.split(" ")[0]!].reduce((sum, char) => sum + weightOf(char), 0);
+  if (spaced && firstWeight < WORD_WEIGHT) return null;
+  let inside: HangulMatchRange | null = null;
+  for (let start = 0; start < text.length; start += 1) {
+    if (isSpace(text[start])) continue;
+    const startsWord = start === 0 || isSpace(text[start - 1]);
+    if (!startsWord && !(spaced && firstWeight > WORD_WEIGHT && inside === null)) continue;
+    const found = crossedFrom(text, start, wanted);
+    if (!found) continue;
+    if (startsWord && (spaced || found.spaces > 0)) return { start, end: found.end };
+    if (spaced && found.spaces === 0) inside ??= { start, end: found.end };
+  }
+  return inside;
+}
+
+function isSpace(char: string | undefined): boolean {
+  return char !== undefined && /\s/.test(char);
+}
+
+function crossedFrom(text: string, start: number, wanted: string): { spaces: number; end: number } | null {
+  let at = start;
+  let spaces = 0;
+  let weight = 0;
+  for (let index = 0; index < wanted.length; index += 1) {
+    const next = wanted[index]!;
+    if (next === " ") {
+      weight = 0;
+      continue;
+    }
+    while (isSpace(text[at])) {
+      at += 1;
+      spaces += 1;
+      weight = 0;
+    }
+    const target = text[at];
+    if (target === undefined) return null;
+    at += 1;
+    weight += weightOf(next);
+    if (sameCharacter(target, next)) continue;
+    if (index < wanted.length - 1) return null;
+    let ahead = at;
+    while (isSpace(text[ahead])) ahead += 1;
+    const reach = prefixReach(target, text[ahead] ?? "", next);
+    if (reach === 0) return null;
+    if (reach === 2) {
+      spaces += ahead - at;
+      at = ahead + 1;
+    }
+  }
+  const endsWord = at === text.length || isSpace(text[at]);
+  return weight >= WORD_WEIGHT || endsWord ? { spaces, end: at } : null;
+}
+
 export function hangulIncludes(haystack: string, query: string): boolean {
   return findHangulMatch(haystack, query) !== null;
 }

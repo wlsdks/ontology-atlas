@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -9,8 +10,7 @@ use vault_document::Document;
 
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
-use super::recheck::operation_in_progress;
-use super::repo::{require_repo_root, vault_pathspec};
+use super::repo::{require_repo_root, unfinished, vault_pathspec};
 use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write, validate_vault_dir};
 use crate::coded_error::coded;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
@@ -230,7 +230,10 @@ pub fn git_document_diff(
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitRestoreResult {
+    /// `false` when the document already had the text of `source`.
     restored: bool,
+    /// Whether the document differs from the last commit after the restore.
+    uncommitted: bool,
     path: String,
     /// `HEAD` or the source commit hash.
     source: String,
@@ -446,10 +449,15 @@ pub fn git_restore_file(
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
         // A bisect holds no side to lose: it only checks out commits.
-        if let Some(operation) = operation_in_progress(&repo_root)?
-            && operation != "bisect"
+        if let Some(operation) = unfinished(&repo_root)?
+            && operation != OperationInProgress::Bisect
         {
-            return Err(coded("restore-during-operation", operation));
+            // The page itself finishes and aborts a merge, and no other of these.
+            return Err(if operation == OperationInProgress::Merge {
+                coded("restore-during-merge", "")
+            } else {
+                coded("restore-during-operation", operation.name())
+            });
         }
         // First, because the checks below would read the stored form as another document.
         let name = std::slice::from_ref(&repo_rel);
@@ -493,19 +501,20 @@ pub fn git_restore_file(
         if !is_file || !show.success {
             return Err(coded("restore-source-missing", ""));
         }
-        match fs::read_to_string(&file) {
+        let before = match fs::read_to_string(&file) {
             Ok(current) => {
                 if let Some(difference) =
                     identity_difference(&read_identity(&current), &read_identity(&show.stdout))
                 {
                     return Err(coded("restore-identity-mismatch", difference));
                 }
+                Some(current)
             }
             // A deleted document has no identity to disagree with.
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
             // Any other read failure means the identity guard did not run, so the write stops.
             Err(err) => return Err(coded("restore-identity-check-failed", err)),
-        }
+        };
 
         let as_shown = match over {
             RestoreOver::ReadAt(shown) => read_at == Some(shown),
@@ -534,8 +543,13 @@ pub fn git_restore_file(
             ));
         }
 
+        // The document is written by now, so a status that cannot be read is no failure of the restore.
+        let uncommitted = get_folder_changes(&repo_root, &repo_rel)
+            .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
+
         Ok(GitRestoreResult {
-            restored: true,
+            uncommitted,
+            restored: before.is_none() || fs::read_to_string(&file).ok() != before,
             path: repo_rel,
             source: src,
             previous_status,

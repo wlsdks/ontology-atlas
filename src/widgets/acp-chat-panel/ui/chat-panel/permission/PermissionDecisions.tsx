@@ -31,6 +31,7 @@ export function PermissionDecisions({
   allowOnce,
   rejectOnce,
   allowAlways,
+  allowAlwaysDisabled,
   allowRestOfTurn,
   ontologyWrite,
   scope,
@@ -48,6 +49,8 @@ export function PermissionDecisions({
   allowOnce: PermissionOption | undefined;
   rejectOnce: PermissionOption | undefined;
   allowAlways: PermissionOption | undefined;
+  /** The lasting grant lets this write through too, so it waits for the page's check as Allow once does. */
+  allowAlwaysDisabled: boolean;
   /** Offered on the card the turn's removal budget raised: it also lets the turn's later removals pass. */
   allowRestOfTurn?: () => void;
   ontologyWrite: boolean;
@@ -123,6 +126,7 @@ export function PermissionDecisions({
             variant="outline"
             className="w-full"
             data-testid="acp-permission-reject"
+            data-waits-for-person=""
             onClick={() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null))}
           >
             {t('reject')}
@@ -163,6 +167,7 @@ export function PermissionDecisions({
           <button
             type="button"
             data-testid="acp-permission-allow-always"
+            disabled={allowAlwaysDisabled}
             onClick={() => answerWith('always', () => resolve(allowAlways.optionId))}
             className={controlClass({
               shape: 'card',

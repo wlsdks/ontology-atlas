@@ -1,8 +1,9 @@
 use super::raw_diff::{DiffedFile, moved_names};
-use super::{LOGIN_FILES, READERS, is_secret_name, read_together};
+use super::{LOGIN_FILES, READERS, is_reached_without_links, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
+use crate::git::repository_changes::{git_file_lines, git_repository_changes};
 use crate::git::test_support::Scratch;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -53,6 +54,24 @@ fn the_uncommitted_patch_names_a_secret_file_and_leaves_its_text_out() {
     assert!(answer["diff"].as_str().unwrap().contains("+changed"));
     let document = git_document_diff(scratch.vault(), ".env".into(), None, None).unwrap();
     assert_eq!(sent(document)["withheld"], "secretName");
+}
+
+/// What no commit holds is read with other rules before the first commit, and nothing may be read
+/// with them later.
+#[test]
+fn nothing_is_shown_where_the_last_commit_cannot_be_read() {
+    let (scratch, _) = with_secret("withheld-no-head");
+    fs::rename(scratch.work.join(".env"), scratch.work.join("notes.md")).unwrap();
+    let lines = || {
+        let asked = serde_json::from_value(json!([{ "path": "notes.md" }])).unwrap();
+        git_file_lines(scratch.vault(), None, asked, vec!["notes.md".into()])
+    };
+    assert_eq!(sent(lines().unwrap())[0]["content"]["why"], "secret");
+    fs::write(scratch.work.join(".git/refs/heads/main"), "no commit\n").unwrap();
+    assert!(lines().is_err());
+    assert!(git_diff(scratch.vault(), None).is_err());
+    assert!(git_repository_changes(scratch.vault()).is_err());
+    assert!(git_passages(scratch.vault(), None).is_err());
 }
 
 /// Its new name says nothing, and its patch would show the old file's lines.
@@ -276,4 +295,23 @@ fn a_reader_that_stops_answers_for_all_it_was_given() {
     assert_eq!(read.len(), items.len());
     assert!(read[3..6].iter().all(Result::is_err));
     assert_eq!(read.last(), Some(&Ok(items.len() - 1)));
+}
+
+#[test]
+fn a_name_that_steps_out_of_its_folder_leads_nowhere() {
+    let scratch = Scratch::new("withheld-steps");
+    let top = &scratch.work;
+    fs::create_dir_all(top.join("folder")).unwrap();
+    fs::write(top.join("folder/a.md"), "a\n").unwrap();
+    let is_reached = |name: &str| is_reached_without_links(top, &top.join(name));
+    assert!(is_reached("folder/a.md"));
+    for out in [
+        "../work/folder/a.md",
+        "folder/../folder/a.md",
+        "folder/..",
+        "..",
+        "/etc/hosts",
+    ] {
+        assert!(!is_reached(out), "{out}");
+    }
 }

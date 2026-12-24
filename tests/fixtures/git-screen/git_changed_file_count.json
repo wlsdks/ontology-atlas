@@ -1,0 +1,82 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": 18,
+    "args": {},
+    "state": "every kind"
+  },
+  {
+    "answer": 0,
+    "args": {},
+    "state": "nothing changed"
+  },
+  {
+    "answer": 0,
+    "args": {},
+    "state": "no branch"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "no commit yet"
+  },
+  {
+    "answer": 3,
+    "args": {},
+    "state": "staged"
+  },
+  {
+    "answer": 4,
+    "args": {},
+    "state": "no tick"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "letter case"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "merge"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "rebase"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "patches"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "cherry-pick"
+  },
+  {
+    "answer": 1,
+    "args": {},
+    "state": "revert"
+  },
+  {
+    "answer": 0,
+    "args": {},
+    "state": "bisect"
+  },
+  {
+    "answer": 2,
+    "args": {},
+    "state": "conflicts of no act"
+  },
+  {
+    "answer": null,
+    "args": {},
+    "state": "another Git holds the lock"
+  }
+]

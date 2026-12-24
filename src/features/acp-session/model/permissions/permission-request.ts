@@ -71,6 +71,12 @@ function readPathArg(rawInput: Record<string, unknown>): string | null {
   return null;
 }
 
+/** Every path a request names, in its path arguments and in its stated list, without repeats. */
+export function pathsNamedBy({ filePath, rawInput, statedPaths }: Pick<AcpPermissionRequest, 'filePath' | 'rawInput' | 'statedPaths'>): string[] {
+  const named = [filePath, ...PATH_ARGUMENT_KEYS.map((key) => rawInput[key]), ...(statedPaths ?? [])];
+  return [...new Set(named.filter((path): path is string => typeof path === 'string' && path.trim() !== ''))];
+}
+
 /**
  * Only an edit's `locations` are the files it changes. A command's are what it reads and a sandbox
  * request's what it asks to reach, so wording the card by them would call a shell command or a

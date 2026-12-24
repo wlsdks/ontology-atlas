@@ -32,13 +32,20 @@ pub(crate) fn setting_of(key: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// The file `setting` names at `place`, spelled out by `git` itself (`~`, `%(prefix)`). `None` when
+/// What a setting names, and whether that holds for as long as the config does: `git` may have
+/// given no answer.
+pub(crate) struct NamedText {
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) is_sure: bool,
+}
+
+/// The file `setting` names at `place`, spelled out by `git` itself (`~`, `%(prefix)`). No path when
 /// it names none or `git` cannot spell it out, and then the run itself stops with `git`'s words.
 pub(crate) fn named_by(
     setting: &str,
     place: &Place,
     environment: &Environment,
-) -> Result<Option<PathBuf>, HardeningError> {
+) -> Result<NamedText, HardeningError> {
     let args = [
         "config",
         "--includes",
@@ -50,25 +57,24 @@ pub(crate) fn named_by(
     let read = pre_read(place, environment, &args, |stdout| {
         read_up_to(stdout, PATH_LIMIT)
     })?;
-    let Some(path) = read
+    let printed = read
         .filter(|read| read.code == 0)
-        .and_then(|read| printed_path(read.output.strip_suffix(b"\0")?))
-        .filter(|path| !path.as_os_str().is_empty())
-    else {
-        return Ok(None);
+        .and_then(|read| printed_path(read.output.strip_suffix(b"\0")?));
+    let is_sure = printed.is_some();
+    let path = match printed.filter(|path| !path.as_os_str().is_empty()) {
+        Some(path) if path.is_relative() => path,
+        path => return Ok(NamedText { path, is_sure }),
     };
-    if path.is_absolute() {
-        return Ok(Some(path));
-    }
     // `git` goes to the top of the working tree first. A repository kept for a submodule has none
     // to say where the file would be.
     let top = match place {
         Place::GitDir(_) => return Err(HardeningError::NestedRepositoriesUnread),
         _ => rev_parse_path(place, environment, &[OsStr::new("--show-toplevel")])?,
     };
-    Ok(Some(
-        top.unwrap_or_else(|| place.path().to_path_buf()).join(path),
-    ))
+    Ok(NamedText {
+        is_sure: top.is_some(),
+        path: Some(top.unwrap_or_else(|| place.path().to_path_buf()).join(path)),
+    })
 }
 
 /// The files at a fixed place: `git_dir` is the repository's own folder and `common_dir` the one it

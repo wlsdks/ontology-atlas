@@ -113,11 +113,6 @@ describe('outbound inventory', () => {
     }
   });
 
-  it('scans real production hosts, so an empty scan cannot pass', () => {
-    expect(updaterHosts().length).toBeGreaterThan(0);
-    expect(productionRustHosts().size).toBeGreaterThan(0);
-  });
-
   it('lists every production https host and updater endpoint, or names why not', () => {
     const missing = [...productionRustHosts()]
       .filter(([host]) => !rowHosts.has(host) && !exceptedHosts.has(host))

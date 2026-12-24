@@ -22,7 +22,6 @@ const RUNS_ONLY_DURING_WORK: Record<string, string> = {
   "motion-run-pulse": "Workshop cleanup dialog mark, mounted only while it fetches and on the row being removed or put back, unmounted when the run ends or the dialog hides",
   "motion-run-orbit": "rail run ring light, mounted only while the destination's run works",
   "motion-writing-dot": "dot on an agent's chip and on a fix, mounted only while that agent writes",
-  "motion-git-packet": "Git track transfer mark, mounted only while a Pull or Push runs",
 };
 
 const KEYWORDS = new Set([

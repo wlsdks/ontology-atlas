@@ -3,7 +3,6 @@
   "subtitle": "코드, 고객 조직, 빈 폴더 중 하나로 새로 만들거나 이미 있는 폴더를 열어요. Atlas는 그 안의 문서를 지도로 그려요.",
   "newTitle": "새로 만들기",
   "openShortTitle": "열기",
-  "openTitle": "폴더 열기",
   "mergedBody": "다시 볼 개념과 머지된 변경",
   "busy": "폴더 여는 중…",
   "errorFallback": "폴더를 열지 못했어요. 다시 시도해 주세요.",

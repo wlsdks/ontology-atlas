@@ -1,6 +1,6 @@
 /**
  * Chat names → map node ids. Agents write `domains/x` while map ids are `domain:x`, so the two
- * namespaces never coincide; the test asserts they differ.
+ * namespaces never coincide.
  */
 
 import type { KnowledgeGraphNode } from '../model/knowledge-graph';

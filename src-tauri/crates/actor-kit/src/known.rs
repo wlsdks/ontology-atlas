@@ -47,6 +47,11 @@ impl<T: Clone> Held<T> {
         }
     }
 
+    /// The last value and when its reading began, however long ago.
+    pub(crate) fn last(&self) -> Option<(T, Instant)> {
+        self.value.clone()
+    }
+
     pub(crate) const fn miss(&mut self, why: Why) {
         self.missed = Some(why);
     }

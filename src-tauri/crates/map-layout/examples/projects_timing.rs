@@ -3,13 +3,13 @@
 //!
 //! The figures say as much about the computer as about the layout, so nothing checks them.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::indexing_slicing,
     reason = "a measuring tool: a bad argument should stop it"
 )]
 
-#[path = "../tests/projects_input/mod.rs"]
+#[path = "../tests/projects_input/made_folder.rs"]
 mod projects_input;
 
 use std::time::Instant;

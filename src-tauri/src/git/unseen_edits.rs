@@ -20,8 +20,21 @@ use crate::coded_error::coded;
 /// or a mode counts as it does for a commit, and the person's marks stay. The question is a `diff`:
 /// it stores nothing, so no file that only the repository filters stops it.
 pub(super) fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
-    let list = ["ls-files", "-v", "-z", "--", pathspec];
-    let mut assumed = marked(&file_names(repo_root, &list)?);
+    unseen_among(repo_root, pathspec, &marked_names(repo_root, pathspec)?)
+}
+
+/// Each name of the index below `pathspec`, behind the letter Git marks it with and a space.
+pub(super) fn marked_names(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
+    file_names(repo_root, &["ls-files", "-v", "-z", "--", pathspec])
+}
+
+/// As [`unseen_edits`], where the [`marked_names`] are read already.
+pub(super) fn unseen_among(
+    repo_root: &Path,
+    pathspec: &str,
+    marked_names: &[Vec<u8>],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut assumed = assumed(marked_names);
     if assumed.is_empty() {
         return Ok(assumed);
     }
@@ -46,10 +59,11 @@ pub(super) fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u
     Ok(assumed)
 }
 
-/// The names in `rows` of `ls-files -v` that are assumed unchanged and in the checkout.
-fn marked(rows: &[impl AsRef<[u8]>]) -> Vec<Vec<u8>> {
-    rows.iter()
-        .filter_map(|row| row.as_ref().strip_prefix(b"h "))
+/// The names that are assumed unchanged and in the checkout.
+fn assumed(marked_names: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    marked_names
+        .iter()
+        .filter_map(|name| name.strip_prefix(b"h "))
         .map(<[u8]>::to_vec)
         .collect()
 }

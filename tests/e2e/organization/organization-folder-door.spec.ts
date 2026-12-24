@@ -161,7 +161,8 @@ test.describe("organization folder door", () => {
       files: [{ name: "2026-12-01-review.md", body: "# Review\n\nRefunds over 500 go to finance.\n" }],
       folder: { name: "notes", files: { "signing.pem": "not a document" } },
     });
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
+    // The first file's notice may still be up behind this one.
+    await expect(page.locator('[data-sonner-toast][data-front="true"]')).toContainText("1 source added");
     await expect(page.getByTestId("library-copy-skipped")).toHaveAttribute("data-skipped-count", "1");
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");

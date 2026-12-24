@@ -19,7 +19,7 @@ use crate::canonical_source_root;
 use super::discovery_rules::{
     DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES,
     DISCOVERY_VAULT_OWNED_DIRS, discovery_accepts_directory, discovery_accepts_file,
-    holds_a_code_roots_tests, lower_extension, offered_only_from_open_folder,
+    holds_a_code_roots_tests, is_a_programs_data, lower_extension, offered_only_from_open_folder,
 };
 use super::source_offer::{SourceOffer, remember_source_offer};
 
@@ -28,8 +28,8 @@ struct DiscoveryRoot {
     label: String,
     /// The open folder passes `sources` so imported files are not proposed again.
     skip_relative: Vec<String>,
-    /// The open folder, the only root whose Markdown and HTML are offered; a bound code
-    /// root's are developer documentation and served pages.
+    /// The open folder, the only root whose Markdown, HTML and program data are offered; a bound
+    /// code root's are developer documentation, served pages and what its code reads.
     open_folder: bool,
 }
 
@@ -115,7 +115,8 @@ fn walk_candidates(
             walk_candidates(&entry.path(), root, &relative, depth + 1, report);
         } else if file_type.is_file()
             && discovery_accepts_file(&name)
-            && (root.open_folder || !offered_only_from_open_folder(&name))
+            && (root.open_folder
+                || !(offered_only_from_open_folder(&name) || is_a_programs_data(&relative)))
         {
             let Ok(metadata) = entry.metadata() else {
                 continue;

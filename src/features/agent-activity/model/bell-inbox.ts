@@ -3,7 +3,7 @@
  * `history`. Silence is never a claim: no end notification is no result; a problem stops being a
  * to-do after 24 hours.
  */
-import type { AcpWorkDecision, AcpWorkReceipt, AcpWorkResult } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AcpWorkDecision, StoredAcpWorkReceipt, AcpWorkResult } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { AgentNotification, AgentNotificationKind, VaultProblemCounts } from '@/shared/lib/agent-activity/agent-notifications';
 import {
   AGENT_TASK_IDLE_MS,
@@ -111,7 +111,7 @@ export interface BellInboxInput {
   sessions: readonly AgentWorkSession[];
   /** Already filtered by the muted kinds and already name-resolved by the feed. */
   notifications: readonly AgentNotification[];
-  receipts: readonly AcpWorkReceipt[];
+  receipts: readonly StoredAcpWorkReceipt[];
   work: AgentWorkProjection;
   readAt: number;
   nowMs: number;
@@ -149,7 +149,7 @@ function agentFamily(raw: string | null | undefined): string | null {
  * must match; when either is silent, time decides alone.
  */
 function sessionForReceipt(
-  receipt: AcpWorkReceipt,
+  receipt: StoredAcpWorkReceipt,
   at: number,
   sessions: readonly AgentWorkSession[],
 ): AgentWorkSession | null {
@@ -262,8 +262,8 @@ export function deriveBellInbox({
     if (item.kind === 'task-start') started.set(taskIdOf(item.id), item);
   }
 
-  const receiptsByTask = new Map<string, AcpWorkReceipt[]>();
-  const orphanReceipts: AcpWorkReceipt[] = [];
+  const receiptsByTask = new Map<string, StoredAcpWorkReceipt[]>();
+  const orphanReceipts: StoredAcpWorkReceipt[] = [];
   for (const receipt of receipts) {
     const at = Date.parse(receipt.updatedAt);
     if (!Number.isFinite(at)) continue;

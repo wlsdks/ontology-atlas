@@ -366,7 +366,6 @@ const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
   "tests/contract/architecture/closure-scope-lint.contract.test.ts": 2,
   "tests/contract/map/neural-impact.contract.test.ts": 2,
   "tests/contract/release/release-preflight.contract.test.ts": 2,
-  "tests/contract/security/mcp-vault-safety.contract.test.ts": 4,
   "tests/contract/typography/type-ramp-coverage.contract.test.ts": 5,
 };
 
@@ -420,7 +419,13 @@ function ratchet(findings: Finding[], known: Readonly<Record<string, { count: nu
   return { grown };
 }
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+/* Five rules read the same files, so each is read once. */
+const texts = new Map<string, string>();
+function read(path: string): string {
+  const text = texts.get(path) ?? readFileSync(join(process.cwd(), path), "utf8");
+  texts.set(path, text);
+  return text;
+}
 const listed = (findings: Finding[]) => findings.map((f) => `${f.path}:${f.line}  ${f.text}`);
 
 describe("unit tests whose verdict does not depend on how busy the machine is", () => {

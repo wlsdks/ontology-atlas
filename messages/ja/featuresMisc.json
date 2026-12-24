@@ -4,7 +4,6 @@
     "copyPathCopied": "パスをコピーしました",
     "copyPathFailed": "パスをコピーできませんでした",
     "revealPathAriaLabel": "ローカルフォルダをFinderで開く：{path}",
-    "openLabel": "フォルダを開く",
     "pickerTitle": "オントロジーフォルダを開く"
   },
   "vaultDiffToaster": {

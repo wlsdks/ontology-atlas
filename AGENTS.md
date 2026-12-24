@@ -49,8 +49,7 @@ passing checks. This overrides conflicting test instructions.
 
 Before you call a change done, use it as the person would, in the app, with a
 real agent if one acts: do the main action twice, leave and come back, and
-compare what it says with what it wrote. A surprise the task did not name is a
-finding to fix or report, not to pass over.
+compare what it says with what it wrote. Fix or report every surprise.
 
 Write a report for a reader who saw none of the tool calls or files: lead with
 what is now true, use full sentences and the same word for the same thing,

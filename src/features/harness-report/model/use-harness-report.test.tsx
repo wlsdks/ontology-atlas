@@ -146,6 +146,27 @@ describe('useHarnessReport request identity', () => {
     expect(mocks.scan).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['damaged', async () => ({ status: 'malformed', bindings: [] })],
+    ['not readable', async () => ({ status: 'unavailable', bindings: [] })],
+    ["a newer Atlas's", async () => ({ status: 'newer', bindings: [] })],
+    ['refused by the app', () => Promise.reject(new Error('vault-root-not-granted'))],
+  ])('says the connection record was not read when it is %s, instead of no source', async (_what, answer) => {
+    mocks.list.mockImplementation(answer);
+    const vault = handle('/repo/docs');
+    const { result } = renderHook(() => useHarnessReport(vault, ['one']));
+    await waitFor(() => expect(result.current.status).not.toBe('loading'));
+    expect(result.current).toMatchObject({ status: 'failed', sourceRoot: '', code: 'harness-binding-unreadable' });
+    expect(mocks.scan).not.toHaveBeenCalled();
+  });
+
+  it('counts a folder that never had a record as no source', async () => {
+    mocks.list.mockResolvedValue({ status: 'missing', bindings: [] });
+    const vault = handle('/repo/docs');
+    const { result } = renderHook(() => useHarnessReport(vault, ['one']));
+    await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: null }));
+  });
+
   it('names the project whose recorded folder is gone, and scans nothing in its place', async () => {
     mocks.list.mockResolvedValue({ status: 'ok', bindings: [] });
     mocks.gone.mockResolvedValueOnce([{ projectSlug: 'two' }]);

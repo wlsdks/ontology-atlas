@@ -124,9 +124,7 @@ fn planted() -> Planted {
 fn plant_history(planted: &Planted) {
     let work = &planted.work;
     let git = |args: &[&str]| planted.git(args);
-    git(&["init", "-q", "--object-format=sha1", "-b", "main"]);
-    git(&["config", "core.abbrev", "7"]);
-    git(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(work, &[("core.abbrev", "7")]);
     planted.commit(
         work,
         "Mina",

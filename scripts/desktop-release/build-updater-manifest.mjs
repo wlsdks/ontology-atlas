@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseReleaseTag, updaterManifestVersion } from "../lib/release-tag.mjs";
 
 /** The platform keys Tauri uses on macOS. These are Rust target names, not our arch notation. */
-export const PLATFORM_BY_ARCH = {
+const PLATFORM_BY_ARCH = {
   aarch64: "darwin-aarch64",
 };
 

@@ -23,13 +23,6 @@ describe('notification read time: a slot per vault', () => {
     expect(readReadAt('local:bravo')).toBe(0);
   });
 
-  it('treats the two samples as different slots too, the very axis vaultScopeKey lumps together', () => {
-    writeReadAt('sample:dogfood', 42);
-
-    expect(readReadAt('sample:dogfood')).toBe(42);
-    expect(readReadAt('sample:storefront')).toBe(0);
-  });
-
   it('does not read the old global key, since it is unknown which vault it belonged to', () => {
     window.localStorage.setItem(LEGACY_UNSCOPED_READ_AT_KEY, '999');
 

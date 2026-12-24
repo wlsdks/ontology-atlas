@@ -22,7 +22,6 @@ import {
   clusterControlForm,
   orbitButtonRect,
   type ClusterBarLabels,
-  type ClusterChipRect,
 } from "@/widgets/ontology-map/render/cluster-chips/control-placement";
 import { estimateCanvasTextWidth } from "@/widgets/ontology-map/render/cluster-chips/text-width";
 import {
@@ -278,12 +277,6 @@ describe("count opened at once: the number of drawn children changes", () => {
     const second = selectiveEgoNeighbors(ranked, 2, 4);
     expect(second.visibleNeighbors.size).toBe(8);
   });
-
-  it("the two ends of the range produce different screens", () => {
-    const min = selectiveEgoNeighbors(ranked, 1, EXPAND_RANGES.batchSize.min);
-    const max = selectiveEgoNeighbors(ranked, 1, EXPAND_RANGES.batchSize.max);
-    expect(min.visibleNeighbors.size).toBeLessThan(max.visibleNeighbors.size);
-  });
 });
 
 describe("count of names to try: the attached names change", () => {
@@ -310,10 +303,6 @@ describe("parents kept expanded at once: the cap really moves", () => {
     expect(open).toEqual(["b", "c", "d", "e", "f", "g"]);
   });
 
-  it("collapsing always works regardless of the cap", () => {
-    expect(toggleExpandedParent(["a", "b"], "a", 1)).toEqual(["b"]);
-  });
-
   /**
    * **Deep links take the same cap** — otherwise one link bypasses it and the
    * recipient sees a worse screen than the sender.
@@ -321,6 +310,8 @@ describe("parents kept expanded at once: the cap really moves", () => {
   it("the `?open=` deep link is also cut by the user cap", () => {
     expect(parseExpandedParentsParam("a,b,c,d,e", 2)).toEqual(["d", "e"]);
     expect(parseExpandedParentsParam("a,b,c,d,e", 5)).toEqual(["a", "b", "c", "d", "e"]);
+    // A cap of zero keeps the last one, so clicking still opens something.
+    expect(limitExpandedParents(["a", "b"], 0)).toEqual(["b"]);
   });
 
 });
@@ -348,12 +339,10 @@ describe("expand structure: child coordinates really change", () => {
   it("the four produce different arrangements", () => {
     const signatures = EXPAND_STRUCTURES.map((structure) => {
       const points = place(structure);
-      return EXPAND_STRUCTURES.length > 0
-        ? Array.from({ length: 30 }, (_, i) => {
-            const p = points.get(`c${i}`);
-            return `${Math.round(p?.x ?? 0)},${Math.round(p?.y ?? 0)}`;
-          }).join("|")
-        : "";
+      return Array.from({ length: 30 }, (_, i) => {
+        const p = points.get(`c${i}`);
+        return `${Math.round(p?.x ?? 0)},${Math.round(p?.y ?? 0)}`;
+      }).join("|");
     });
     expect(new Set(signatures).size, "the coordinates are the same even after changing the structure, so the setting is decoration").toBe(
       EXPAND_STRUCTURES.length,
@@ -529,17 +518,17 @@ describe("node control bearings: the bar, badge and orbit button do not fight fo
     // The radius ladder (element 7 → project 30) multiplied by magnitudeScale (max 1.4) and zoom.
     for (const radius of [7, 11, 17, 24, 30, 42]) {
       for (const scale of [0.85, 1, 1.25, 1.5]) {
-        for (const count of [2, 17, 240]) {
+        for (const label of ["+2", "+17", "+240", "모두 펼치기", "Expand all"]) {
           const orbit = orbitButtonRect(PARENT.x, PARENT.y, radius);
-          const bar = clusterBarRect(PARENT.x, PARENT.y, radius, `+${count}`, scale);
-          const badge = clusterBadgeRect(PARENT.x, PARENT.y, radius, `+${count}`, scale);
+          const bar = clusterBarRect(PARENT.x, PARENT.y, radius, label, scale);
+          const badge = clusterBadgeRect(PARENT.x, PARENT.y, radius, label, scale);
           expect(
             overlapArea(bar, orbit),
-            `bar x orbit overlap (r=${radius} scale=${scale} count=${count})`,
+            `bar x orbit overlap (r=${radius} scale=${scale} label=${label})`,
           ).toBe(0);
           expect(
             overlapArea(badge, orbit),
-            `badge x orbit overlap (r=${radius} scale=${scale} count=${count})`,
+            `badge x orbit overlap (r=${radius} scale=${scale} label=${label})`,
           ).toBe(0);
           checked += 1;
         }
@@ -547,21 +536,6 @@ describe("node control bearings: the bar, badge and orbit button do not fight fo
     }
     // Idling guard — running zero combinations means this test looked at nothing.
     expect(checked).toBeGreaterThan(60);
-  });
-
-});
-
-/**
- * Deep links take the user's cap too: `?open=` parsing is a pure function unaware of settings, so it
- * must receive the cap or one link expands more parents than allowed.
- */
-describe("parents kept expanded at once: a deep link also gets the cap", () => {
-  it("a list over the cap keeps only the tail", () => {
-    expect(limitExpandedParents(["a", "b", "c", "d"], 1)).toEqual(["d"]);
-    expect(limitExpandedParents(["a", "b", "c", "d"], 3)).toEqual(["b", "c", "d"]);
-    expect(limitExpandedParents(["a"], 6)).toEqual(["a"]);
-    // Zero, negative, and fractional values clamp to a minimum of 1 rather than "nothing can expand" (so clicking still works).
-    expect(limitExpandedParents(["a", "b"], 0)).toEqual(["b"]);
   });
 
 });
@@ -633,30 +607,6 @@ describe("bar above the head: a text button carrying a verb", () => {
     }
   });
 
-  /** Draw and reservation use **the same string** — diverge and the rectangles diverge. */
-  it("the reserved rectangle equals the width of the wording to be drawn", () => {
-    for (const [expanded, label] of [[false, "펼치기"], [true, "접기"]] as const) {
-      const rect = clusterChipOccupancyRect(
-        chipInput({ affordance: "bar", focused: true, expanded, count: 17 }),
-      );
-      expect(rect?.w, label).toBeCloseTo(estimateCanvasTextWidth(label, 12) + 20, 6);
-    }
-  });
-
-  /**
-   * Two controls, two scopes, two names: the toolbar button opens every folded node; the bar over a
-   * selected parent opens that parent's children and says the bare verb. The count appears only when
-   * the batch is smaller than the fold.
-   */
-  it("the chip bar says the count to expand, and \"expand all\" is only one toolbar item", () => {
-    // One press opens everything left: the bare verb, no number (the node engraves it).
-    expect(clusterBarLabel({ expanded: false, count: 15, batchSize: 24, labels: KO_BAR_LABELS })).toBe("펼치기");
-    // A batch smaller than the fold: unchanged.
-    expect(clusterBarLabel({ expanded: false, count: 108, batchSize: 12, labels: KO_BAR_LABELS })).toBe("12개 펼치기");
-    // Expanded still collapses.
-    expect(clusterBarLabel({ expanded: true, count: 15, batchSize: 24, labels: KO_BAR_LABELS })).toBe("접기");
-  });
-
   it("the names of the two expand controls differ per locale", () => {
     for (const locale of ["ko", "en"] as const) {
       const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as {
@@ -673,33 +623,5 @@ describe("bar above the head: a text button carrying a verb", () => {
         expect(value, `${locale}.${key} repeats the toolbar's name`).not.toBe(toolbar);
       }
     }
-  });
-
-  /**
-   * The plate may be wider than the node but **never wider than its text** — the
-   * no-empty-width rule stands. And the compass contract (bar = north) must hold
-   * regardless of width: the plate's bottom edge is above the node and above the
-   * orbit button's (east) top edge.
-   */
-  it("does not overlap the orbit button even when the wording gets longer", () => {
-    const overlap = (a: ClusterChipRect, b: ClusterChipRect): number => {
-      const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-      const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-      return w > 0 && h > 0 ? w * h : 0;
-    };
-    let checked = 0;
-    for (const radius of [7, 11, 17, 30, 42]) {
-      for (const scale of [0.85, 1, 1.5]) {
-        for (const label of ["모두 펼치기", "접기", "24개 펼치기", "Expand all"]) {
-          const bar = clusterBarRect(PARENT.x, PARENT.y, radius, label, scale);
-          expect(
-            overlap(bar, orbitButtonRect(PARENT.x, PARENT.y, radius)),
-            `${label} r=${radius} scale=${scale}`,
-          ).toBe(0);
-          checked += 1;
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(50);
   });
 });

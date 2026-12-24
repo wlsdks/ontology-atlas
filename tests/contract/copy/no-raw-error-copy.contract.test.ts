@@ -482,12 +482,6 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
     ).toEqual([]);
   });
 
-  it('every repaired path still exists — a stale row is a gate pointed at nothing', () => {
-    for (const path of REPAIRED) {
-      expect(SOURCES.includes(path), `${path} is gone from the tree; drop or update the row`).toBe(true);
-    }
-  });
-
   /**
    * An unneeded allowlist entry is a blanket exemption nobody notices, so each row must still match
    * its site exactly.

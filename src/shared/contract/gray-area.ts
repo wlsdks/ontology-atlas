@@ -7,6 +7,13 @@ export interface GrayAreaOperations {
 }
 
 /**
+ * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
+ * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
+ * does not answer would freeze the window.
+ */
+export type AskedVault = string;
+
+/**
  * What a person may see of one change.
  */
 export type ChangeRead = { "kind": "lines", parts: Array<GrayAreaChangedPart>,
@@ -15,7 +22,7 @@ export type ChangeRead = { "kind": "lines", parts: Array<GrayAreaChangedPart>,
  */
 isCut: boolean, } | { "kind": "no-lines" } | { "kind": "withheld" };
 
-export type GrayAreaChangeInput = { vaultPath: Text, projectSlug: Text,
+export type GrayAreaChangeInput = { vaultPath: AskedVault, projectSlug: Text,
 /**
  * Where the concept's code lies in the project's own code folder, which no caller names.
  */

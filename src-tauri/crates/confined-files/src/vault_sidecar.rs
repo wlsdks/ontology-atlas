@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::literal_path::plain_path;
 use crate::modified_time::ModifiedTime;
 use crate::plain_file::{self, FileFacts};
 use crate::real_paths::real_path;
@@ -60,6 +61,8 @@ pub enum Unsafe {
     NotOneName,
     #[error("the vault folder cannot be resolved safely")]
     VaultUnresolvable,
+    #[error("the vault folder was replaced by a link to another folder")]
+    VaultReplaced,
     #[error("the .ontology-atlas folder must be a real folder, not a link or junction")]
     FolderIsLink,
     #[error("the .ontology-atlas folder cannot be resolved safely")]
@@ -130,10 +133,20 @@ pub struct StoredTail {
     pub revision: Revision,
 }
 
+/// What the path a sidecar was given says of its vault.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Named {
+    /// The vault is wherever the path leads each time.
+    ByAnyPath,
+    /// The path was resolved, and the folder judged by it.
+    ByItsRealPath,
+}
+
 /// The sidecar folder of one vault, or one folder directly below it.
 #[derive(Debug, Clone)]
 pub struct VaultSidecar {
     vault: PathBuf,
+    named: Named,
     below: Option<&'static str>,
 }
 
@@ -155,6 +168,26 @@ impl Iterator for FileNames {
                 }
             }
         }
+    }
+}
+
+/// A file up to the size it was opened at. Its end met before that is an error and is remembered: a
+/// size read afterwards would miss a file that was cut and grew back.
+struct AsOpened {
+    file: File,
+    left: u64,
+    is_cut: bool,
+}
+
+impl Read for AsOpened {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        let read = (&self.file).take(self.left).read(into)?;
+        if read == 0 && self.left > 0 && !into.is_empty() {
+            self.is_cut = true;
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        self.left -= read as u64;
+        Ok(read)
     }
 }
 
@@ -188,7 +221,20 @@ fn plain_facts(file: &File) -> Result<FileFacts, SidecarError> {
 
 impl VaultSidecar {
     pub fn new(vault: PathBuf) -> Self {
-        Self { vault, below: None }
+        Self {
+            vault,
+            named: Named::ByAnyPath,
+            below: None,
+        }
+    }
+
+    /// The sidecar of the vault whose real path is `vault`, in either spelling Windows has: once
+    /// that path leads elsewhere, every use is refused.
+    pub fn of_real_path(vault: PathBuf) -> Self {
+        Self {
+            named: Named::ByItsRealPath,
+            ..Self::new(vault)
+        }
     }
 
     /// The folder `name` directly below `.ontology-atlas`, held to the same rules as the folder
@@ -196,8 +242,8 @@ impl VaultSidecar {
     #[must_use]
     pub fn below(&self, name: &'static str) -> Self {
         Self {
-            vault: self.vault.clone(),
             below: Some(name),
+            ..self.clone()
         }
     }
 
@@ -234,6 +280,9 @@ impl VaultSidecar {
     /// does not exist and `create` is false.
     fn folder(&self, create: bool) -> Result<Option<PathBuf>, SidecarError> {
         let root = real_path(&self.vault).map_err(|_| Unsafe::VaultUnresolvable)?;
+        if self.named == Named::ByItsRealPath && plain_path(&root) != plain_path(&self.vault) {
+            return Err(Unsafe::VaultReplaced.into());
+        }
         let Some(sidecar) = Self::checked_child(&root, SIDECAR_FOLDER, create)? else {
             return Ok(None);
         };
@@ -363,6 +412,30 @@ impl VaultSidecar {
             text,
             revision: Revision(after),
         }))
+    }
+
+    /// What `read` makes of the file as it was when it was opened: a line appended since is not given
+    /// to it. `None` when there is no file. Refused as changed when `read` met the file's end before
+    /// that size, so what it made is of a part; a file renamed over it leaves this read the one it
+    /// opened.
+    pub fn read_with<T>(
+        &self,
+        filename: &str,
+        read: impl FnOnce(&mut dyn Read) -> io::Result<T>,
+    ) -> Result<Option<T>, SidecarError> {
+        let Some((file, opened)) = self.open_for_reading(filename)? else {
+            return Ok(None);
+        };
+        let mut from = AsOpened {
+            file,
+            left: opened.size,
+            is_cut: false,
+        };
+        let made = read(&mut from);
+        if from.is_cut {
+            return Err(SidecarError::Changed(filename.to_string()));
+        }
+        Ok(Some(made?))
     }
 
     /// How many non-empty lines the file holds, counted without holding it in memory.
@@ -595,6 +668,76 @@ mod tests {
             let parsed: serde_json::Value = serde_json::from_str(line).expect("a whole line");
             assert_eq!(parsed["pad"].as_str().map(str::len), Some(3000));
         }
+    }
+
+    #[test]
+    fn a_read_is_given_the_file_as_it_was_opened_and_refused_only_when_that_was_cut() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        let path = vault.path().join(SIDECAR_FOLDER).join("log.jsonl");
+        let read_after = |meanwhile: &dyn Fn()| {
+            sidecar.read_with("log.jsonl", |from| {
+                meanwhile();
+                let mut text = String::new();
+                from.read_to_string(&mut text).map(|_| text)
+            })
+        };
+        assert!(matches!(read_after(&|| {}), Ok(None)), "no file");
+
+        sidecar.append_line("log.jsonl", "one").expect("appends");
+        let read = read_after(&|| sidecar.append_line("log.jsonl", "two").expect("appends"));
+        assert_eq!(read.expect("reads").as_deref(), Some("one\n"));
+
+        let cut = read_after(&|| std::fs::write(&path, "o").expect("cuts"));
+        assert!(matches!(cut, Err(SidecarError::Changed(_))), "{cut:?}");
+        let failed = sidecar.read_with::<()>("log.jsonl", |_| Err(io::ErrorKind::Other.into()));
+        assert!(matches!(failed, Err(SidecarError::Io(_))), "{failed:?}");
+    }
+
+    /// The app's own audit log is cut and written on in one step, so its size alone cannot tell.
+    #[test]
+    fn a_file_cut_under_a_read_is_changed_though_it_grew_back_and_a_read_that_stopped_is_its_own() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        let path = vault.path().join(SIDECAR_FOLDER).join("log.jsonl");
+        sidecar.append_line("log.jsonl", "one").expect("appends");
+
+        let regrown = sidecar.read_with("log.jsonl", |from| {
+            std::fs::write(&path, "o").expect("cuts");
+            let mut text = Vec::new();
+            let read = from.read_to_end(&mut text);
+            std::fs::write(&path, "one\ntwo\n").expect("grows");
+            // What a reader makes of the early end does not hide it.
+            Ok((read.is_ok(), text))
+        });
+        assert!(
+            matches!(regrown, Err(SidecarError::Changed(_))),
+            "{regrown:?}"
+        );
+
+        let stopped = sidecar.read_with("log.jsonl", |_| {
+            std::fs::write(&path, "o").expect("cuts");
+            Ok("stopped")
+        });
+        assert!(matches!(stopped, Ok(Some("stopped"))), "{stopped:?}");
+    }
+
+    /// The server drops a log's older half by a rename over it, which Windows refuses while the log is
+    /// open here.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_renamed_over_the_one_being_read_leaves_that_read_whole() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        sidecar.append_line("log.jsonl", "one").expect("appends");
+        let read = sidecar.read_with("log.jsonl", |from| {
+            sidecar
+                .replace_text("log.jsonl", "", Replaces::Unreadable)
+                .expect("replaces");
+            let mut text = String::new();
+            from.read_to_string(&mut text).map(|_| text)
+        });
+        assert_eq!(read.expect("reads").as_deref(), Some("one\n"));
     }
 
     #[test]

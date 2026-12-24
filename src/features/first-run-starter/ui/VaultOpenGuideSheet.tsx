@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "use-intl";
 import { FolderOpen, HardDrive, Sparkles } from "lucide-react";
@@ -26,7 +25,6 @@ export interface VaultOpenGuideSheetProps {
   onClose: () => void;
   onPickExisting?: () => void;
   onCreateNew?: () => void;
-  lastSection?: ReactNode;
 }
 
 const BULLETS = [
@@ -40,7 +38,6 @@ export function VaultOpenGuideSheet({
   onClose,
   onPickExisting,
   onCreateNew,
-  lastSection,
 }: VaultOpenGuideSheetProps) {
   const t = useTranslations("vaultOpenGuide");
   useBodyScrollLock(open);
@@ -162,11 +159,6 @@ export function VaultOpenGuideSheet({
                 {t("actionCancel")}
               </button>
             </div>
-            {lastSection ? (
-              <div data-testid="vault-guide-last-section" className="border-t border-[color:var(--color-border-soft)] px-5 py-4">
-                {lastSection}
-              </div>
-            ) : null}
           </motion.section>
         </motion.div>
       )}

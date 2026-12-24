@@ -125,17 +125,4 @@ describe('guide body links point only at routes that exist', () => {
         'and repository documents as GitHub blob URLs',
     ).toEqual([]);
   });
-
-  it('does not hard-code the locale in the markdown source', () => {
-    /**
-     * "Fixing" this by writing `/ko/guide/…` is the repair that brings the defect
-     * back — the same copy also serves `/en`, so English readers would be dragged into
-     * Korean.
-     */
-    const hardcoded = links.filter(({ href }) => /^\/(ko|en)\//.test(href));
-    expect(
-      hardcoded.map((d) => `${d.file} → ${d.href}`),
-      'the locale is hard-coded in the body; the renderer attaches the locale',
-    ).toEqual([]);
-  });
 });

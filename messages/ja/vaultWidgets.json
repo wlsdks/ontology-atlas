@@ -267,7 +267,6 @@
       "review": {
         "raisedHeader": "決めること · {count}",
         "changedHeader": "確認後に変更 · {count}",
-        "changedBy": "{name}が確認した後に変更されました",
         "changedPlain": "一度確認された後に変更されました",
         "docChipRaised": "決めること",
         "unverifiableHeader": "確認できない · {count}",
@@ -285,8 +284,6 @@
       "openTopology": "マップ"
     },
     "outline": {
-      "unpinTooltip": "固定を解除",
-      "closeTooltip": "文書情報を閉じる",
       "edit": "編集",
       "copied": "コピーしました",
       "print": "印刷",

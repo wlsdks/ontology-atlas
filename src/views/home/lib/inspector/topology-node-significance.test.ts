@@ -119,6 +119,7 @@ describe("buildNodeSignificance", () => {
       model({
         outgoingCount: 5,
         previewRelations: [
+          { ...outgoingRelation("elements/user", "Uses it"), direction: "incoming" },
           outgoingRelation("elements/a", "Alpha"),
           outgoingRelation("elements/b", "Bravo"),
           outgoingRelation("elements/c", "Charlie"),

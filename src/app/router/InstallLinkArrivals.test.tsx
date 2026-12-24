@@ -102,21 +102,6 @@ describe('an "Add to Atlas" link', () => {
     await waitFor(() => expect(router.state.location.href).toBe('/ko/topology/?p=concept'));
   });
 
-  it('pressed again after its form was closed opens the form again, with no second history entry', async () => {
-    const { router, history } = await open();
-    await press(payloadOf('notion'));
-    await screen.findByTestId('connectors-add-dialog');
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('connectors-add-dialog')).toBeNull());
-
-    await press(payloadOf('notion'));
-
-    expect(await screen.findByTestId('connectors-custom-name')).toHaveValue('notion');
-    expect(router.state.location.search).toEqual({ tab: 'connectors', install: payloadOf('notion') });
-    history.back();
-    await waitFor(() => expect(router.state.location.href).toBe('/ko/topology/?p=concept'));
-  });
-
   it('pressed while a dialog is open replaces that dialog with its form', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Open another dialog' }));

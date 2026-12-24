@@ -551,11 +551,13 @@ export function AcpChatPanelBody({
   // exists only for an ontology write, which Running never answers. A turn the keeper would end at
   // the answer, its screen being gone, is answered only there.
   const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
+  const writeCheck = pendingHeld && judgeWrite ? judgeWrite(pendingHeld.request) : null;
   const runningAnswer = !pending ? null : !answerableAway ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
     hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
     acceptingMeaning: false,
     reviewStatus: taskMeaningReview.status,
     executionBlocked: taskMeaningReview.executionBlocked,
+    pageChecking: writeCheck?.state === 'checking',
   }));
   usePublishChatWait(pending && askSummary ? {
     key: chatWaitKeyOf(pending.request, sessionId),
@@ -752,6 +754,7 @@ export function AcpChatPanelBody({
       writesWithoutCard={writesWithoutCard}
       canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
       seated={!putAway}
+      cardWaits={pending !== null}
       onShownChange={setCodeLeftToMap}
     />
   ) : null;
@@ -926,7 +929,7 @@ export function AcpChatPanelBody({
         }}
         setDeferredPermission={setDeferredPermission}
         taskReview={taskMeaningReview}
-        judgeWrite={judgeWrite}
+        writeCheck={writeCheck}
         previewRequestKey={previewRequestKey}
         activePreviewIndex={activePreviewIndex}
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}
@@ -1121,7 +1124,7 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, onShownChange }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, cardWaits, onShownChange }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
@@ -1129,6 +1132,8 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
+  /** A permission card waits: the offer, which nobody can press meanwhile, leaves it the height. */
+  cardWaits: boolean;
   onShownChange: (shown: boolean) => void;
 }) {
   const figures = useFolderMappingFigures();
@@ -1144,7 +1149,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
     onShownChange(shown);
     return () => onShownChange(false);
   }, [onShownChange, shown]);
-  if (!shown) return null;
+  if (!shown || (cardWaits && run === null)) return null;
   return (
     <MappingRunRow
       run={run}

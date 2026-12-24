@@ -94,7 +94,10 @@ pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use raw_source_read::{
     RAW_SOURCE_PATH_MAX_BYTES, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal,
 };
-pub use real_paths::{is_within, is_within_folding_case, real_path};
+pub use real_paths::{
+    has_no_git_entry, is_repository_top_of, is_same_folder, is_within, is_within_folding_case,
+    real_path, recorded_home_folder,
+};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
 pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};
@@ -119,7 +122,9 @@ pub use source_snapshot::{
 pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
-pub use stored_format::{FormatStanding, format_standing, reads_as_newer, written_by_newer_atlas};
+pub use stored_format::{
+    FormatStanding, format_standing, number_standing, reads_as_newer, written_by_newer_atlas,
+};
 pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,

@@ -14,8 +14,6 @@
   "linksShown": "共 {total, number} 条链接，显示 {shown, number} 条",
   "reading": "正在读取文件：{read, number} / {total, number}",
   "settling": "正在读取文件并排列概念",
-  "legendNeeds": "依赖",
-  "legendUsers": "被依赖",
   "moreMembers": "查看另外 {count, number} 项",
   "lessMembers": "收起已展开的 {count, number} 项能力",
   "connectionCount": "{count, number} 条关系",

@@ -1,9 +1,3 @@
-#![allow(
-    clippy::indexing_slicing,
-    clippy::unwrap_used,
-    reason = "tests: a bad index or a missing value should fail loudly"
-)]
-
 use std::cell::Cell;
 
 use super::arrange::apart;
@@ -11,7 +5,7 @@ use super::*;
 use crate::layout_flat_graph;
 
 mod growth;
-#[path = "../../tests/projects_input/mod.rs"]
+#[path = "../../tests/projects_input/made_folder.rs"]
 mod projects_input;
 mod saves;
 use projects_input::{Folder, TOKENS, as_one_ground, folder_of, many_projects};

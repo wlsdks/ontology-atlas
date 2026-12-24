@@ -5,16 +5,35 @@
 // `writer_matches_the_shared_reader_fixture` proves "the line I write == this
 // fixture", and this test proves "this fixture == the facts the screen reads".
 // Changing one side breaks the other immediately.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseLlmAuditLog } from '@/shared/lib/llm-connection/llm-audit-log';
+import { readLlmAuditSummary, type LlmAuditEntry } from '@/shared/lib/llm-connection/llm-audit-log';
+
+const audit = vi.hoisted(() => ({ text: '' }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-audit-source', () => ({
+  openTauriAuditSource: async () => ({
+    missing: false, stream: new Response(audit.text).body, finish: async () => {}, cancel: async () => {},
+  }),
+}));
+
+/** What the Models screen reads from a log of this text, through the reader it uses. */
+async function readLog(text: string) {
+  audit.text = text;
+  return readLlmAuditSummary({} as FileSystemDirectoryHandle, { limit: 50 });
+}
 
 const FIXTURE = join(__dirname, '../../fixtures/llm-audit-log.sample.jsonl');
 
 describe('llm-audit.jsonl contract (Rust writer to web reader)', () => {
   const raw = readFileSync(FIXTURE, 'utf-8');
-  const entries = parseLlmAuditLog(raw);
+  let entries: LlmAuditEntry[];
+  beforeAll(async () => {
+    const read = await readLog(raw);
+    // Ten lines; the closing line of each of the two long runs belongs to a transfer already counted.
+    expect(read.total).toBe(8);
+    entries = read.entries;
+  });
 
   it('the screen reads the completion line the writer wrote as the same fact', () => {
     // Ten lines; each long run's start line folds into its closing line.
@@ -111,10 +130,10 @@ describe('llm-audit.jsonl contract (Rust writer to web reader)', () => {
     expect(download?.scope.vaultChars).toBe(0);
   });
 
-  it('a start line with no closing line in view reads as not finished, not as a result', () => {
+  it('a start line with no closing line in view reads as not finished, not as a result', async () => {
     const start = raw.split('\n').find((line) => line.includes('"phase":"start"'));
-    const [entry] = parseLlmAuditLog(start ?? '');
-    expect(entry.outcome).toBe('open');
+    const { entries: [entry] } = await readLog(start ?? '');
+    expect(entry?.outcome).toBe('open');
   });
 
   it('no line of the fixture carries a response body', () => {

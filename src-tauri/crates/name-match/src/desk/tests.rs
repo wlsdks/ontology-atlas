@@ -99,7 +99,18 @@ fn a_search_stops_when_asked() {
         sources: &[],
         meaning: None,
     };
-    assert_eq!(search_desk(&asked, || true), Err(Stopped));
+    let asks = std::cell::Cell::new(0);
+    let stopping_at = |ask| {
+        asks.set(0);
+        search_desk(&asked, || {
+            asks.set(asks.get() + 1);
+            asks.get() == ask
+        })
+    };
+    assert!(stopping_at(0).is_ok());
+    assert_eq!(asks.get(), 3, "twice among the claims and once after them");
+    assert_eq!(stopping_at(1), Err(Stopped));
+    assert_eq!(asks.get(), 1, "the first yes ends it");
 }
 
 #[test]

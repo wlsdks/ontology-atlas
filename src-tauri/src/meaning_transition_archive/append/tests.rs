@@ -135,40 +135,54 @@ fn v2_envelope_retains_three_exact_artifacts_without_changing_v1() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Another account of the same event is refused though its artifact is sound: what a person
+/// approved is never written over.
 #[cfg(unix)]
 #[test]
-fn conflicting_record_and_bad_artifact_preserve_published_bytes() {
+fn a_changed_record_never_replaces_the_published_one() {
     let (root, name, body, artifact) = fixture();
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
-    append_meaning_transition_bundle(
-        path.clone(),
-        id.clone(),
-        name.clone(),
-        body.clone(),
-        vec![artifact],
-    )
-    .unwrap();
-    let content = "other".to_string();
-    let bad = MeaningTransitionArtifactInput {
-        digest: format!("sha256:{}", digest_hex(b"proposal bytes")),
-        content,
+    let same_artifact = MeaningTransitionArtifactInput {
+        digest: artifact.digest.clone(),
+        content: artifact.content.clone(),
     };
-    assert!(
+    let append = |body: String, artifact| {
         append_meaning_transition_bundle(
             path.clone(),
             id.clone(),
             name.clone(),
-            body.replace("None", "Changed"),
-            vec![bad]
+            body,
+            vec![artifact],
         )
-        .is_err()
+        .map(|appended| appended.record_created)
+    };
+    assert_eq!(append(body.clone(), artifact), Ok(true));
+    assert_eq!(
+        append(body.replace("None", "Changed"), same_artifact),
+        Err("meaning transition identity conflict; existing bytes were preserved".into())
     );
     assert_eq!(
         read_meaning_transition_record_text(path, id, name).unwrap(),
         body
     );
-    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_artifact_that_is_not_what_its_digest_names_publishes_nothing() {
+    let (root, name, body, artifact) = fixture();
+    let bad = MeaningTransitionArtifactInput {
+        digest: artifact.digest,
+        content: "other".into(),
+    };
+    let path = root.to_string_lossy().into_owned();
+    let refused = append_meaning_transition_bundle(path, identity(&root), name, body, vec![bad]);
+    assert_eq!(
+        refused.unwrap_err(),
+        "meaning transition artifact digest does not match its bytes"
+    );
+    assert!(!root.join(".ontology-atlas").exists());
 }
 
 #[cfg(unix)]
