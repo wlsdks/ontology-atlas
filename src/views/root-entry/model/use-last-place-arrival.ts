@@ -16,8 +16,9 @@ const MAP_PATHS = new Set(["", "/topology"]);
  * Puts the folder's place on the map's address before the map draws its first frame, each time the
  * folder arrives (the stored place at launch, where this run left it after a switch), and only while
  * the address is still a bare map address: a link, a query or a press made while it opened wins.
- * Returns false while the arrival is still deciding, so the page holds its neutral frame and no
- * frame draws the overview first.
+ * Returns false while the folder has nothing read yet or its arrival is still deciding, so the page
+ * holds its neutral frame and no frame draws the overview first. A map drawn before that would be
+ * dropped for the next one, with the request to an agent it had just taken.
  *
  * A switch remounts the map (the shell shows the opening folder in its place), so the address still
  * carries the last folder's concepts: they leave first, and the next folder's place applies when
@@ -25,7 +26,7 @@ const MAP_PATHS = new Set(["", "/topology"]);
  */
 export function useLastPlaceArrival(): boolean {
   const router = useRouter();
-  const vault = useLocalVaultState("example", "manifest", "partialTotal", "shownHandle");
+  const vault = useLocalVaultState("example", "manifest", "partialTotal", "shownHandle", "status");
   // The person's own folder whose contents are on screen; never the example, and never a folder
   // still being read while another one's contents are drawn.
   const root = isDesktopShell() && (vault.manifest || vault.partialTotal) && !vault.example && vault.shownHandle
@@ -35,6 +36,7 @@ export function useLastPlaceArrival(): boolean {
   // before the address does, and a render in between would draw the map without it.
   const [decided, setDecided] = useState<string | null>(() => (root !== null && lastPlaceStands(root) ? root : null));
   const deciding = root !== null && decided !== root;
+  const nothingRead = isDesktopShell() && vault.status === "loading" && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {
     if (!deciding || root === null) return;
@@ -76,5 +78,5 @@ export function useLastPlaceArrival(): boolean {
     };
   }, [deciding, root, router]);
 
-  return !deciding;
+  return !deciding && !nothingRead;
 }
