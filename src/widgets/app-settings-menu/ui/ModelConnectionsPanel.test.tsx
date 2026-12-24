@@ -621,6 +621,12 @@ describe('sent log', () => {
     expect(screen.queryByTestId('ai-audit-damaged')).toBeNull();
   });
 
+  it('never says "nothing sent" above a row whose start the file no longer holds', () => {
+    renderPanel(makeConnection({ auditLog: sent([row], { total: 0 }) }));
+    expect(screen.getByTestId('ai-audit-count')).not.toHaveTextContent(`${NS}.auditEmpty`);
+    expect(screen.getByTestId('ai-audit-open')).toBeInTheDocument();
+  });
+
   it.each([{ newer: 1 }, { damaged: 1 }])('never says "nothing sent" of a log it could not read in full: %j', (unread) => {
     renderPanel(makeConnection({ auditLog: sent([], unread) }));
     expect(screen.getByTestId('ai-audit-count')).not.toHaveTextContent(`${NS}.auditEmpty`);
