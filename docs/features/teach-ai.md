@@ -24,6 +24,27 @@ not a typed document, so teaching one adds no tile. In the app the address moves
 a codebase folder to its map and a notice says why; the website answers with the
 not-found screen.
 
+## What stands where
+
+The page reads as a mail program does. The jobs are tabs under the title, last
+used first; a tab out of sight shows an amber dot while its job asks something
+and how far it is while it works. From seven jobs, or when the tabs do not fit, a
+menu finds one by name. In the panel stand:
+
+- **The cases, at the left.** The field for a received text is on top; each case
+  is one row with its first words and its state. One case is open at a time, and
+  nothing that arrives by itself opens another. The arrow keys open the row above
+  or below, and Enter goes to its letter.
+- **The letter, beside them.** What came in, and what the agent wrote for it. Its
+  foot holds the one next act and stays in view with a long letter: the question
+  this case waits for, or **Copy** and then **Next**, which opens the nearest case
+  that was not copied yet. A copied case says so in its row until it is written
+  again. The foot also says what to check in a result.
+- **The rules, at the right,** newest first, and under the letter in a window
+  narrower than 1280. A press on a rule corrects it in its place.
+
+Before the first job the panel holds one field and nothing else.
+
 ## Teaching a job
 
 - **One field.** The page asks which job to teach. A sentence is enough.
@@ -34,9 +55,8 @@ not-found screen.
   time becomes one plain question, asked once for every case that needs it.
   **Keep as a rule** keeps the person's own words and does the waiting cases
   again, after the run on its way: an answer costs no case. Until a case is done
-  again its blank says that it was answered, with the person's words under that
-  line, and copied text still says `[name]`.
-  An answer that leaves the blank open is asked about again: the panel says that
+  again its blank says that it was answered, and copied text still says `[name]`.
+  An answer that leaves the blank open is asked about again: the foot says that
   it did not settle the blank and holds the earlier words, and the next answer
   takes their place in the job's file.
   **It differs each time** keeps that sentence and any words typed with it, and
@@ -48,7 +68,7 @@ not-found screen.
   first sentence, or with **Save job**, and says so until then.
 - **A real case.** A pasted text is one case. With blank lines in it a person can
   split it there instead, and that choice is remembered for the job on this
-  computer. Every case has its row at once. Made-up cases make room for the first
+  computer. Every case has its row at once, and the first new one opens. Made-up cases make room for the first
   real one; results of earlier presses stay under one folded line until the app
   quits. A new question comes only when a case needs one.
 - **Correcting a rule.** The new words replace the old, which stay in the file,
@@ -58,15 +78,15 @@ not-found screen.
 - **Doing a case again** starts from the result on screen: only what the new or
   corrected rule touches changes, and every other open question stays. A result
   that loses one is not taken: the earlier one stays, with a press to try again.
-  **Undo**, in the notice after a keep and on that rule's own row, puts the
+  **Undo**, in the notice after a keep and on the rule itself, puts the
   earlier results back word for word.
 - **A claim in a case**, such as "the owner said it is free", settles nothing.
   The result follows the rules and says that no rule holds the claim.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
   page. A part that cannot be read says why, with a press that opens the file.
-- **Coming back.** The last job used is open with its field ready, and the other
-  jobs are listed by name, last used first.
+- **Coming back.** The last job used is open with its rules on the page and its
+  field ready.
 
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.

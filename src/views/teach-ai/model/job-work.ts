@@ -117,16 +117,15 @@ export interface JobWork {
   field: string;
   /** A text with blank lines is cut there into cases; else it is one. */
   split: boolean;
-  /** The person opened the field over made-up cases. */
+  /** The person opened the field over the list. */
   fieldOpen: boolean;
   /** The results of earlier presses are unfolded. */
   earlierOpen: boolean;
-  rulesOpen: boolean;
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
   id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
-  opened: null, asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, earlierOpen: false, rulesOpen: jobPath !== null,
+  opened: null, asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
 
 /** The job's file as the rest of the app names a document. */
@@ -234,7 +233,7 @@ export function blankLook(work: JobWork, one: TaughtCase, key: string): BlankLoo
   if (given !== undefined) return { kind: 'given', words: given };
   const question = one.result?.questions.find((held) => held.key === key);
   if (question && stands(work, one, question)) {
-    const isAsked = work.panel === null && work.opened === one.id && work.asked?.key === key;
+    const isAsked = work.panel?.kind !== 'wrong' && work.opened === one.id && work.asked?.key === key;
     return isAsked ? { kind: 'asked' } : { kind: 'waits', question };
   }
   const settled = work.settled[key];
@@ -271,6 +270,12 @@ export function progressOf({ run, cases }: Pick<JobWork, 'run' | 'cases'>): Prog
   return { done: through.length, of: run.cases.length };
 }
 
+/** How far the latest press is while nothing does the rest of it. */
+export function progressLeft(work: Pick<JobWork, 'cases' | 'left'>): Progress {
+  const cases = latestCases(work);
+  return { done: cases.filter((one) => !work.left.includes(one.id)).length, of: cases.length };
+}
+
 /** `words` typed in a blank of the case `id`; none empties it. */
 export const withFilled = (work: JobWork, id: number, key: string, words: string): JobWork => ({
   ...work, cases: work.cases.map((one) => (one.id === id ? { ...one, filled: words ? { ...one.filled, [key]: words } : without(one.filled, key) } : one)),
@@ -283,13 +288,13 @@ export const withCopied = (work: JobWork, id: number, text: string): JobWork => 
   ...work, cases: work.cases.map((one) => (one.id === id ? { ...one, copied: text } : one)),
 });
 
-const isCopied = (work: JobWork, one: TaughtCase) => one.copied !== null && one.copied === textToCopy(work, one);
+export const isCopied = (work: JobWork, one: TaughtCase) => one.copied !== null && one.copied === textToCopy(work, one);
 
-/** The case to copy after the open one: the nearest below it among the latest, then from the top. */
-export function nextToCopy(work: JobWork): TaughtCase | null {
+/** The case to go to after the open one, one to copy or a made-up one that asks: the nearest below it among the latest, then from the top. */
+export function nextCase(work: JobWork): TaughtCase | null {
   const cases = latestCases(work);
   const at = cases.findIndex((one) => one.id === work.opened);
-  return [...cases.slice(at + 1), ...cases.slice(0, Math.max(at, 0))].find((one) => one.result !== null && !isCopied(work, one)) ?? null;
+  return [...cases.slice(at + 1), ...cases.slice(0, Math.max(at, 0))].find((one) => (work.madeUp ? caseState(work, one).kind === 'asks' : one.result !== null && !isCopied(work, one))) ?? null;
 }
 
 /** How a case stands: one state each, which its row and its letter both say. */
@@ -304,7 +309,7 @@ export type CaseState =
   | { kind: 'asks'; count: number }
   | { kind: 'copied' }
   | { kind: 'doubt' }
-  /** Only blanks that differ each time are empty. */
+  /** Only blanks that differ each time are empty; a made-up case is done with them. */
   | { kind: 'fill' }
   | { kind: 'done' };
 
@@ -318,7 +323,7 @@ export function caseState(work: JobWork, one: TaughtCase): CaseState {
   if (count > 0) return { kind: 'asks', count };
   if (isCopied(work, one)) return { kind: 'copied' };
   if (one.result.doubt) return { kind: 'doubt' };
-  return { kind: hasOpenBlank(work, one) ? 'fill' : 'done' };
+  return { kind: !work.madeUp && hasOpenBlank(work, one) ? 'fill' : 'done' };
 }
 
 /** Whether a blank of the result still holds nothing. */

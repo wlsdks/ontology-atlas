@@ -8,7 +8,9 @@
     "find": "仕事を探す",
     "notRead": "読めなかった仕事のファイル{count}件",
     "atWork": "{job}、{of}件中{done}件完了",
-    "progress": "{of}件中{done}件"
+    "progress": "{of}件中{done}件",
+    "new": "新しい仕事",
+    "all": "仕事{count}件"
   },
   "first": {
     "question": "どの仕事を教えますか？",
@@ -34,11 +36,9 @@
   "tryAgain": "もう一度",
   "cancel": "キャンセル",
   "made": {
-    "trying": "AIが作った例で試しています",
-    "tried": "AIが作った例{count}件で試しました",
     "nothingLeft": "もう聞くことはありません。実際の仕事を入れてみてください。",
-    "useReal": "実際の例を入れる",
-    "keep": "仕事を保存"
+    "keep": "仕事を保存",
+    "count": "AIが作った例{count}件"
   },
   "rules": {
     "count": "決めたルール{count}件",
@@ -63,11 +63,11 @@
       "replaces": "置き換えるルールの番号が上にないので使いません。"
     },
     "notSaved": "まだ保存していない仕事",
-    "saveAgain": "もう一度保存"
+    "saveAgain": "もう一度保存",
+    "heading": "決めたルール"
   },
   "ask": {
     "unsettled": "この答えでは{name}が分かりませんでした",
-    "left": "答える質問{count}件",
     "placeholder": "新しい同僚に話すように書いてください",
     "who": "誰が決めましたか？",
     "whoExample": "誰が決めましたか？ 例：代表",
@@ -91,7 +91,11 @@
     "run": "任せる",
     "split": "空行のある文",
     "one": "1件",
-    "many": "{count}件に分ける"
+    "many": "{count}件に分ける",
+    "paste": "受け取った文を貼り付け",
+    "pasteReal": "実際の文を貼り付け",
+    "received": "受け取った文",
+    "madeUp": "作った例"
   },
   "results": {
     "heading": "結果{count}件",
@@ -99,7 +103,7 @@
     "rewriting": "書き直し中",
     "copy": "コピー",
     "copyWithBlanks": "空欄ごとコピー",
-    "copied": "コピーしました",
+    "copied": "コピー済み",
     "doubt": "確認する点",
     "redo": "答えを入れて書き直す",
     "fillInReal": "実際の事例で埋めます",
@@ -109,7 +113,13 @@
     "fillIn": "自分で入力",
     "writing": "書いています",
     "waiting": "順番待ち",
-    "earlier": "以前に任せた結果{count}件"
+    "earlier": "以前に任せた結果{count}件",
+    "answer": "AIの答え",
+    "next": "次へ",
+    "notDone": "まだです",
+    "none": "結果なし",
+    "notDecidedMany": "未定 {count}",
+    "rewritingFor": "書き直し中、{seconds}秒経過"
   },
   "held": {
     "rule": "決めたルールにない答えを根拠にしたため、結果を表示しません。",
@@ -117,19 +127,17 @@
     "shape": "答えの形が正しくないため、結果を表示しません。"
   },
   "run": {
-    "working": "{of}件中{done}件が終わりました。{seconds}秒経過",
     "started": "作業しています",
     "ended": "終わりました",
     "failed": "{agent}から答えが届きませんでした。出た結果はそのままです。",
     "goOn": "残り{count}件を続ける",
-    "workingOne": "書いています。{seconds}秒経過"
+    "workingOne": "書いています。{seconds}秒経過",
+    "progress": "{of}件中{done}件完了"
   },
   "undo": {
     "kept": "ルールとして残しました",
     "keptJob": "仕事を保存しました",
     "press": "元に戻す",
-    "last": "最後に残した言葉",
-    "close": "閉じる",
     "done": "元に戻しました",
     "changedSince": "その後ファイルが変わったため、何も戻していません。",
     "failed": "元に戻せませんでした。何も変えていません。"

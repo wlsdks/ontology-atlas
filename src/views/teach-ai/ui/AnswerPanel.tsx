@@ -1,17 +1,24 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
-import { isTyping, KeepFailure, STRONG_TITLE, TERTIARY } from './teach-parts';
+import { holdsFocus, KeepFailure, TERTIARY } from './teach-parts';
 
 export interface AnswerPanelProps {
-  /** What the panel is about: the field takes the focus when it changes. */
+  /** What the panel is about. */
   subject: string;
+  /** A person opened the panel, so its field takes the focus from whatever has it; else only from nothing. */
+  takesFocus?: boolean;
+  /** Its keep is the page's one filled press. */
+  leads: boolean;
   title: string;
+  /** The place names the panel already: the title is the field's name alone. */
+  isTitled?: boolean;
   placeholder: string;
   words: string;
   onWords: (words: string) => void;
@@ -31,15 +38,11 @@ export interface AnswerPanelProps {
   children?: ReactNode;
   /** The panel's other presses, after those that keep. */
   more?: ReactNode;
-  /** A press that keeps nothing, at the end of the last line. */
-  aside?: ReactNode;
-  /** False until the page has settled: a returning page keeps its scroll. */
-  mayScroll: RefObject<boolean>;
 }
 
 /** Where a person writes a rule, in its place on the page: a question's answer, a correction. */
 export function AnswerPanel({
-  subject, title, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more, aside, mayScroll,
+  subject, takesFocus = false, leads, title, isTitled = true, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more,
 }: AnswerPanelProps) {
   const t = useTranslations('teachAi');
   const box = useRef<HTMLDivElement>(null);
@@ -55,21 +58,18 @@ export function AnswerPanel({
   const decidedBy = (named ?? signs ?? who).trim();
   const isNew = !standing || words !== standing.words || (named !== null && decidedBy !== standing.decidedBy);
   const canKeep = words.trim() !== '' && isNew && decidedBy !== '';
+  const focus = useFocusIntent();
   const keepName = () => {
     setOther(null);
-    change.current?.focus({ preventScroll: true });
+    focus.focus(change, { preventScroll: true });
   };
 
   useEffect(() => {
-    const panel = box.current;
     const element = field.current;
-    if (!panel || !element) return;
-    if (panel.contains(document.activeElement) || !isTyping()) {
-      element.focus({ preventScroll: true });
-      element.setSelectionRange(element.value.length, element.value.length);
-    }
-    if (mayScroll.current) panel.scrollIntoView?.({ block: 'nearest' });
-  }, [mayScroll, subject]);
+    if (!element || !(takesFocus || box.current?.contains(document.activeElement) || !holdsFocus())) return;
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [subject, takesFocus]);
 
   const act = async (keep: () => Promise<string | null>) => {
     if (isKeeping) return;
@@ -111,65 +111,52 @@ export function AnswerPanel({
     }
   };
 
+  const cancel = onCancel ? <Button size="sm" variant="ghost" onClick={onCancel}>{t('cancel')}</Button> : null;
+  const nameField = (
+    <Input
+      ref={name}
+      autoFocus={named !== null}
+      aria-label={t('ask.who')}
+      placeholder={named === null ? t('ask.whoExample') : undefined}
+      value={named ?? who}
+      onFocus={(event) => named !== null && event.target.select()}
+      onChange={(event) => (named === null ? onWho(event.target.value) : setOther({ subject, name: event.target.value }))}
+      onKeyDown={(event) => {
+        if (named === null || event.key !== 'Escape' || isImeComposing(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        keepName();
+      }}
+      className="w-48 flex-none"
+    />
+  );
+  const link = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
   return (
-    <div
-      ref={box}
-      data-testid="teach-panel"
-      onKeyDown={onKeyDown}
-      className="flex min-w-0 max-w-2xl flex-col gap-3 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-4 py-3"
-    >
-      <h3 key={subject} className={cn(STRONG_TITLE, 'motion-swap-in break-words')}>{title}</h3>
+    <div ref={box} data-testid="teach-panel" onKeyDown={onKeyDown} className="flex min-w-0 flex-col">
+      {isTitled ? <h4 key={subject} className="motion-swap-in break-words pb-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h4> : null}
       {children}
-      <div className="flex min-w-0 items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Textarea ref={field} aria-label={title} rows={1} autoGrow value={words} onChange={(event) => onWords(event.target.value)} placeholder={placeholder} />
+      <Textarea ref={field} size={isTitled ? 'lg' : 'md'} aria-label={title} rows={1} autoGrow value={words} onChange={(event) => onWords(event.target.value)} placeholder={placeholder} />
+      {asksName ? (
+        <div className="motion-swap-in flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-2">
+          {named === null ? null : <span aria-hidden className={TERTIARY}>{t('ask.who')}</span>}
+          {nameField}
+          {named === null ? null : <button type="button" onClick={keepName} className={cn(link, 'min-w-0 truncate')}>{t('ask.keepName', { name: signs! })}</button>}
         </div>
-        {named !== null ? (
-          <Input
-            ref={name}
-            autoFocus
-            aria-label={t('ask.who')}
-            value={named}
-            onFocus={(event) => event.target.select()}
-            onChange={(event) => setOther({ subject, name: event.target.value })}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || isImeComposing(event)) return;
-              event.preventDefault();
-              event.stopPropagation();
-              keepName();
-            }}
-            className="motion-swap-in w-48 flex-none"
-          />
-        ) : asksName ? (
-          <Input ref={name} aria-label={t('ask.who')} placeholder={t('ask.whoExample')} value={who} onChange={(event) => onWho(event.target.value)} className="motion-swap-in w-48 flex-none" />
-        ) : null}
-      </div>
-      {failure?.subject === subject ? <KeepFailure why={failure.why} /> : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Button size="sm" disabled={!canKeep} onClick={keep} data-testid="teach-keep">{t('ask.keep')}</Button>
+      ) : null}
+      {failure?.subject === subject ? <div className="pt-3"><KeepFailure why={failure.why} /></div> : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-2 pt-3">
+        <Button size="sm" variant={leads ? 'primary' : 'outline'} disabled={!canKeep} onClick={keep} data-testid="teach-keep">{t('ask.keep')}</Button>
+        {isTitled ? null : cancel}
         {onDiffers ? <Button size="sm" variant="outline" onClick={differs}>{t('ask.differs')}</Button> : null}
         {more}
-        {onCancel ? <Button size="sm" variant="ghost" onClick={onCancel}>{t('cancel')}</Button> : null}
+        {isTitled ? cancel : null}
+        {signs !== null && named === null ? (
+          <p className={cn(TERTIARY, 'flex min-w-0 items-center gap-2', isTitled && 'ml-auto')}>
+            <span className="min-w-0 truncate">{t('ask.decidedBy', { name: signs })}</span>
+            <button ref={change} type="button" onClick={() => setOther({ subject, name: signs })} className={cn(link, 'flex-none')} data-testid="teach-change-name">{t('ask.change')}</button>
+          </p>
+        ) : null}
       </div>
-      {signs === null && !aside ? null : (
-        <div className="flex min-w-0 items-center justify-between gap-4">
-          {signs === null ? null : (
-            <p className={cn(TERTIARY, 'flex min-w-0 items-center gap-2')}>
-              {named === null ? <span className="min-w-0 truncate">{t('ask.decidedBy', { name: signs })}</span> : null}
-              <button
-                ref={change}
-                type="button"
-                onClick={() => (named === null ? setOther({ subject, name: signs }) : keepName())}
-                className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), '-my-2', named === null ? 'flex-none' : 'min-w-0 truncate')}
-                data-testid="teach-change-name"
-              >
-                {named === null ? t('ask.change') : t('ask.keepName', { name: signs })}
-              </button>
-            </p>
-          )}
-          {aside}
-        </div>
-      )}
     </div>
   );
 }

@@ -10,44 +10,48 @@ import type { JobWork } from '../model/job-work';
 import { countCases } from '../model/result-text';
 import type { TeachAgent } from '../model/use-teach-folder';
 import type { ChangeWork } from './change-work';
-import { ConnectAgent, isTyping, TERTIARY, useSentLine } from './teach-parts';
+import { ConnectAgent, FIELD_GROUND, holdsFocus, TERTIARY, useSentLine } from './teach-parts';
 
-/** Where real work goes in. It leads while nothing else does: no results, or only made-up ones. */
-export function CaseField({ work, agent, leads, takesFocus, change, onSplit, onRun }: {
+/** Where real work goes in, over the list it joins. */
+export function CaseField({ work, agent, isOpened, intro, change, onSplit, onRun, onClose }: {
   work: JobWork;
   agent: TeachAgent;
-  leads: boolean;
-  takesFocus: boolean;
+  /** A person opened it; else it stands by itself and takes the focus from nothing. */
+  isOpened: boolean;
+  /** Why it stands there by itself. */
+  intro: string | null;
   change: ChangeWork;
   onSplit: (split: boolean) => void;
   onRun: () => void;
+  /** Absent while it stands by itself. */
+  onClose?: () => void;
 }) {
   const t = useTranslations('teachAi');
   const sent = useSentLine(agent, 'case');
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    // It may open by itself once nothing is left to ask, and takes no words from another field then.
-    if (takesFocus && !isTyping()) field.current?.focus({ preventScroll: true });
-  }, [takesFocus, work.id]);
+    if (isOpened || !holdsFocus()) field.current?.focus({ preventScroll: true });
+  }, [isOpened, work.id]);
   const count = countCases(work.field);
   const canRun = count > 0 && agent.state === 'ready';
-  const run = () => {
-    // The text is gone from the field, so the next question may take the focus.
-    field.current?.blur();
-    onRun();
-  };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !event.metaKey || isImeComposing(event)) return;
-    event.preventDefault();
-    if (canRun) run();
+    if (isImeComposing(event)) return;
+    if (event.key === 'Enter' && event.metaKey) {
+      event.preventDefault();
+      if (canRun) onRun();
+    } else if (event.key === 'Escape' && onClose) {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    }
   };
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="teach-field">
+    <div className={cn('flex min-w-0 flex-col', FIELD_GROUND)} data-testid="teach-field" onKeyDown={onKeyDown}>
+      {intro ? <p className="px-1 pb-3 text-body leading-body text-[color:var(--color-text-secondary)]">{intro}</p> : null}
       <Textarea
         ref={field}
-        leads={leads || count > 0}
         aria-label={t('case.label')}
-        rows={count > 0 ? 3 : 1}
+        rows={3}
         autoGrow
         maxRows={12}
         value={work.field}
@@ -55,29 +59,26 @@ export function CaseField({ work, agent, leads, takesFocus, change, onSplit, onR
           const { value } = event.target;
           change((now) => ({ ...now, field: value }));
         }}
-        onKeyDown={onKeyDown}
         placeholder={t('case.placeholder')}
       />
-      {leads || count > 0 ? (
-        <div className="flex min-w-0 items-center justify-between gap-6">
-          <p className={cn(TERTIARY, 'min-w-0')}>{count > 0 ? sent : null}</p>
-          {agent.state === 'missing' && count > 0 ? <ConnectAgent /> : (
-            <div className="flex flex-none items-center gap-2">
-              {count > 1 ? (
-                <SegmentedControl
-                  ariaLabel={t('case.split')}
-                  value={work.split}
-                  onChange={onSplit}
-                  options={[{ value: false, label: t('case.one') }, { value: true, label: t('case.many', { count }) }]}
-                  testId="teach-split"
-                  className="flex-none tabular-nums"
-                />
-              ) : null}
-              <Button size="sm" disabled={!canRun} onClick={run} className="flex-none" data-testid="teach-run">{t('case.run')}</Button>
-            </div>
-          )}
+      {sent ? <p className={cn(TERTIARY, 'px-0.5 pt-2')}>{sent}</p> : null}
+      <div className="flex flex-wrap items-center gap-2 pt-3">
+        {count > 1 ? (
+          <SegmentedControl
+            ariaLabel={t('case.split')}
+            value={work.split}
+            onChange={onSplit}
+            options={[{ value: false, label: t('case.one') }, { value: true, label: t('case.many', { count }) }]}
+            size="md"
+            testId="teach-split"
+            className="flex-none tabular-nums"
+          />
+        ) : null}
+        <div className="ml-auto flex flex-none items-center gap-1">
+          {onClose ? <Button size="sm" variant="ghost" onClick={onClose}>{t('cancel')}</Button> : null}
+          {agent.state === 'missing' && count > 0 ? <ConnectAgent /> : <Button size="sm" disabled={!canRun} onClick={onRun} data-testid="teach-run">{t('case.run')}</Button>}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

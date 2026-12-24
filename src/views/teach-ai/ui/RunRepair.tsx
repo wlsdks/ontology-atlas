@@ -12,6 +12,7 @@ import type { RunFailure } from './use-run-failure';
 
 interface Props {
   repair: RunFailure['repair'];
+  size?: 'xs' | 'sm';
   variant?: 'outline';
   /** Goes on once the person is signed in. */
   onSignedIn: () => void;
@@ -20,9 +21,9 @@ interface Props {
 }
 
 /** The presses under a failed run: what ends the trouble, with a plain new try beside it where that may help. */
-export function RunRepair({ repair, variant, onSignedIn, children }: Props) {
+export function RunRepair({ repair, size = 'sm', variant, onSignedIn, children }: Props) {
   const t = useTranslations('acpChat.trouble');
-  if (repair?.kind === 'signIn') return <SignIn runtimeId={repair.runtimeId} variant={variant} onSignedIn={onSignedIn} />;
+  if (repair?.kind === 'signIn') return <SignIn runtimeId={repair.runtimeId} size={size} variant={variant} onSignedIn={onSignedIn} />;
   return (
     <>
       {children}
@@ -31,7 +32,7 @@ export function RunRepair({ repair, variant, onSignedIn, children }: Props) {
           {...AGENTS_CHAT_ADDRESS}
           onClick={() => selectOnAgentsPage(repair.runtimeId)}
           data-testid="teach-agent-setup"
-          className={`${buttonVariants({ size: 'sm', variant })} flex-none`}
+          className={`${buttonVariants({ size, variant })} flex-none`}
         >
           {t('launch.door')}
         </Link>
@@ -41,7 +42,7 @@ export function RunRepair({ repair, variant, onSignedIn, children }: Props) {
 }
 
 /** Signs in to Claude in the browser, as the chat's error card does. Until it ends, nothing else can use the sign-in. */
-function SignIn({ runtimeId, variant, onSignedIn }: Pick<Props, 'variant' | 'onSignedIn'> & { runtimeId: string }) {
+function SignIn({ runtimeId, size, variant, onSignedIn }: Pick<Props, 'size' | 'variant' | 'onSignedIn'> & { runtimeId: string }) {
   const t = useTranslations('acpChat');
   const tSignIn = useTranslations('agentSetup.signIn');
   const toast = useToast();
@@ -63,11 +64,11 @@ function SignIn({ runtimeId, variant, onSignedIn }: Pick<Props, 'variant' | 'onS
   return (
     <>
       {signingIn ? (
-        <Button size="sm" variant="outline" className="flex-none" disabled={endingSignIn} onClick={() => void cancelSignIn()} data-testid="teach-sign-in-stop">
+        <Button size={size} variant="outline" className="flex-none" disabled={endingSignIn} onClick={() => void cancelSignIn()} data-testid="teach-sign-in-stop">
           {tSignIn(endingSignIn ? 'stopping' : 'stop')}
         </Button>
       ) : null}
-      <Button size="sm" variant={variant} className="flex-none" disabled={signingIn} onClick={() => void press()} data-testid="teach-sign-in">
+      <Button size={size} variant={variant} className="flex-none" disabled={signingIn} onClick={() => void press()} data-testid="teach-sign-in">
         {t(signingIn ? 'doctor.signingIn' : 'trouble.auth.signIn')}
       </Button>
     </>

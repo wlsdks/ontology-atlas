@@ -4,7 +4,7 @@ import type { CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, 
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
 import {
-  blankLook, caseState, earlierCases, isQueued, latestCases, nextToCopy, nothingLeftToAsk, openQuestions, progressOf, textToCopy, unsettledBy, waitsForRedo,
+  blankLook, caseState, earlierCases, isQueued, latestCases, nextCase, nothingLeftToAsk, openQuestions, progressOf, textToCopy, unsettledBy, waitsForRedo,
   withCopied, withFilled, withOpened, wordsInBlank, type JobWork, type Settled,
 } from './job-work';
 import { copiedText } from './result-text';
@@ -557,7 +557,7 @@ describe('how a case stands', () => {
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     const copy = (id: number) => folder.update(work().id, (now) => withCopied(now, id, textToCopy(now, now.cases[id - 1]!)!));
-    const next = () => nextToCopy(work())?.id ?? null;
+    const next = () => nextCase(work())?.id ?? null;
     folder.update(work().id, (now) => withOpened(now, 2));
     copy(2);
     expect(kinds(work())).toEqual(['done', 'copied', 'done']);

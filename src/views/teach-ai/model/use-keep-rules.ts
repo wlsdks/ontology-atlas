@@ -10,12 +10,12 @@ import { useToast } from '@/shared/ui';
 
 import type { KeptWrite, TeachFolder, ToKeep } from './teach-folder';
 
-/** The press that opens the rules of the job on screen. */
-export const RULES_PRESS_ID = 'teach-rules-press';
+/** The heading of the rules of the job on screen. */
+export const RULES_HEADING_ID = 'teach-rules-heading';
 
 /**
  * Keeping what a person said and taking the last of it back, each saying what became of it: a kept
- * rule offers its Undo in a toast and on the rules' own line, one of which taken takes the other away.
+ * rule offers its Undo in a toast and on the rule itself, one of which taken takes the other away.
  */
 export function useKeepRules(folder: TeachFolder) {
   const t = useTranslations('teachAi');
@@ -25,10 +25,10 @@ export function useKeepRules(folder: TeachFolder) {
   const last = useLastWrite<KeptWrite>(lastKey);
 
   const intent = useFocusIntent();
-  /** The line or the toast that held the focus is gone: it goes to the rules' own press, unless a question took it. */
+  /** The line or the toast that held the focus is gone: it goes to the rules' heading, unless a question took it. */
   const settleFocus = useCallback(() => intent.step(() => {
     const active = document.activeElement;
-    if (!active || active === document.body || active.closest('[inert]')) document.getElementById(RULES_PRESS_ID)?.focus({ preventScroll: true });
+    if (!active || active === document.body || active.closest('[inert]')) document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
     return true;
   }), [intent]);
 
@@ -92,13 +92,7 @@ export function useKeepRules(folder: TeachFolder) {
     }
   }, [folder, lastKey, settleFocus, toast, whyNot]);
 
-  const letGo = useCallback(() => {
-    keepLastWrite(lastKey, null);
-    toast.dismiss(lastKey);
-    settleFocus();
-  }, [lastKey, settleFocus, toast]);
-
-  return { keep, writeAgain, undo, letGo, last };
+  return { keep, writeAgain, undo, last };
 }
 
 export type KeepRules = ReturnType<typeof useKeepRules>;

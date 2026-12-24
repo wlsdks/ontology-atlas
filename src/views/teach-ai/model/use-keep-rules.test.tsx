@@ -8,24 +8,24 @@ import { pressNewestUndo, ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
 import type { KeptWrite, TeachFolder } from './teach-folder';
-import { RULES_PRESS_ID, useKeepRules } from './use-keep-rules';
+import { RULES_HEADING_ID, useKeepRules } from './use-keep-rules';
 
 const folder = { rootPath: '/shop', undo: async () => undefined } as unknown as TeachFolder;
 
 /** The page around the line of the last kept rule, which goes with its Undo. */
 function Page() {
-  const { last, undo, letGo } = useKeepRules(folder);
+  const { last, undo } = useKeepRules(folder);
   return (
     <>
-      <button type="button" id={RULES_PRESS_ID}>rules</button>
+      <button type="button" id={RULES_HEADING_ID}>rules</button>
       <textarea aria-label="case" />
-      {last ? <><button type="button" onClick={() => void undo(last)}>undo</button><button type="button" onClick={letGo}>close</button></> : null}
+      {last ? <button type="button" onClick={() => void undo(last)}>undo</button> : null}
     </>
   );
 }
 
 function show() {
-  const write: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: false, sentence: '', typed: null, before: null, rule: 1 };
+  const write: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, madeFile: false, sentence: '', typed: null, before: null, rule: 1 };
   keepLastWrite('/shop:teach-last-write', write);
   render(<IntlProvider locale="ko" messages={messages}><Page /></IntlProvider>);
 }
@@ -38,9 +38,9 @@ const press = async (name: string, focus = name) => {
 
 afterEach(cleanup);
 
-it.each(['undo', 'close'])('puts the focus on the rules when the line goes by its %s', async (name) => {
+it('puts the focus on the rules when the line goes by its undo', async () => {
   show();
-  await press(name);
+  await press('undo');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'rules' }));
 });
 
@@ -51,7 +51,7 @@ it('leaves the focus with a person who is typing', async () => {
 });
 
 it('says of nothing that it was kept beside a keep that failed, and leaves its Undo on the page', async () => {
-  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
+  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
   let isFull = false;
   const keeping = { rootPath: '/other', keep: async () => { if (isFull) throw new Error('full'); return written; } } as unknown as TeachFolder;
   const { result } = renderHook(() => useKeepRules(keeping), {
@@ -66,7 +66,7 @@ it('says of nothing that it was kept beside a keep that failed, and leaves its U
 });
 
 it('gives the undo key what was kept last here, never an older act of another screen', async () => {
-  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
+  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
   const undone: KeptWrite[] = [];
   const keeping = { rootPath: '/key', keep: async () => written, undo: async (write: KeptWrite) => { undone.push(write); } } as unknown as TeachFolder;
   const { result } = renderHook(() => useKeepRules(keeping), {

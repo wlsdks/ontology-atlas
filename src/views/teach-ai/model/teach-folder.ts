@@ -70,8 +70,6 @@ export interface TeachState {
 export interface KeptWrite {
   workId: string;
   receipt: HandReceipt;
-  /** The words the page's line names it by. */
-  words: string;
   /** The keep made the job's file, so its Undo leaves the job with nothing kept. */
   madeFile: boolean;
   /** The results before it; `null` for a keep that changes none. */
@@ -537,7 +535,7 @@ export class TeachFolder {
     this.update(id, (now) => {
       const earlier = now.madeUp ? [] : now.cases;
       const left = now.left.filter((number) => earlier.some((one) => one.id === number));
-      return { ...now, madeUp: false, opened: pasted[0]!.id, asked: null, panel: null, left, field: '', fieldOpen: false, rulesOpen: false, earlierOpen: false, cases: [...earlier, ...pasted] };
+      return { ...now, madeUp: false, opened: pasted[0]!.id, asked: null, panel: null, left, field: '', fieldOpen: false, earlierOpen: false, cases: [...earlier, ...pasted] };
     });
     await this.redo(id, pasted.map((one) => one.id));
   }
@@ -611,7 +609,6 @@ export class TeachFolder {
     return {
       workId: id,
       receipt: kept.receipt,
-      words: said.kind === 'sentence' ? work.sentence : said.words,
       madeFile: work.jobPath === null,
       before: changesResults ? { cases: work.cases, settled: work.settled, left: work.left } : null,
       rule: kept.number,

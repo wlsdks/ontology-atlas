@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -6,10 +6,12 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 
 import { blankLook, type BlankLook, type JobWork, type OpenQuestion, type TaughtCase } from '../model/job-work';
 import { blankKey, blankLabel, isBehindLabel, resultLines, type Piece } from '../model/result-text';
+import { FOCUS_RING } from './teach-parts';
 
-/** Words the result did not have before: a rewrite's, or an answer that waits to be worked in. */
+/** Words the result did not have before a rewrite. */
 const MARKED = 'motion-swap-in rounded-[var(--radius-micro)] bg-[color:var(--color-indigo-a40)] text-[color:var(--color-text-primary)]';
-const SLOT = 'inline-flex max-w-full items-center rounded-[var(--radius-micro)] border px-1 align-baseline leading-label';
+const SLOT = 'inline rounded-micro border px-[9px] pt-px pb-0.5 text-body [box-decoration-break:clone]';
+const AMBER = 'text-[color:var(--color-status-warning)]';
 
 const textOf = (pieces: readonly Piece[]) => pieces.map(({ text }) => text).join('');
 
@@ -19,17 +21,17 @@ const EACH_TIME = 'underline decoration-dotted underline-offset-4';
 function Blank({ name, look, isMadeUp, isLabelled, onAsk, onFill }: { name: string; /** The words before it name it already. */ isLabelled: boolean; look: BlankLook; isMadeUp: boolean; onAsk: (question: OpenQuestion) => void; onFill: (words: string) => void }) {
   const t = useTranslations('teachAi');
   const label = blankLabel(name);
-  // An answer is a sentence and the blank wants a value: its words stand under the line.
+  // An answer is a sentence and the blank wants a value: its words stand among the rules.
   if (look.kind === 'given') return <span title={`${label}. ${look.words}`} className={cn(SLOT, 'border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)]')}>{isLabelled ? t('results.answered') : label}</span>;
-  if (look.kind === 'asked') return <span className={cn(SLOT, 'border-[color:var(--color-indigo-accent)] text-[color:var(--color-indigo-accent)]')} title={label}>{isLabelled ? t('results.notDecided') : label}</span>;
+  if (look.kind === 'asked') return <span className={cn(SLOT, 'border-[color:var(--color-amber-source-a50)] bg-[color:var(--color-amber-source-a14)]', AMBER)} title={label}>{isLabelled ? t('results.notDecided') : label}</span>;
   if (look.kind === 'waits') {
     return (
-      <button type="button" title={isLabelled ? `${label}. ${look.question.question}` : look.question.question} aria-label={label} onClick={() => onAsk(look.question)} className={cn(SLOT, 'border-dashed border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)]')}>
+      <button type="button" title={isLabelled ? `${label}. ${look.question.question}` : look.question.question} aria-label={label} onClick={() => onAsk(look.question)} className={cn(SLOT, 'border-dashed border-[color:var(--color-amber-source-a35)] transition-colors hover:border-[color:var(--color-amber-source-a50)]', AMBER, FOCUS_RING)}>
         {isLabelled ? t('results.notDecided') : label}
       </button>
     );
   }
-  if (isMadeUp) return <span title={`${label}. ${t('results.fillInReal')}`} className={cn(EACH_TIME, 'text-[color:var(--color-text-tertiary)]')}>{isLabelled ? t('results.differs') : label}</span>;
+  if (isMadeUp) return <span title={`${label}. ${t('results.fillInReal')}`} className={cn(SLOT, 'border-dashed border-[color:var(--color-border-strong)] text-[color:var(--color-text-tertiary)]')}>{isLabelled ? t('results.differs') : label}</span>;
   return <FilledBlank label={label} shown={isLabelled ? t('results.fillIn') : label} words={look.words} onFill={onFill} />;
 }
 
@@ -64,7 +66,7 @@ function FilledBlank({ label, shown, words, onFill }: { label: string; shown: st
           goesBack.current = true;
           end(event.key === 'Enter' ? event.currentTarget.value : null);
         }}
-        className="h-5 w-40 rounded-[var(--radius-micro)] border border-[color:var(--color-border-strong)] bg-transparent px-1.5 text-body outline-hidden focus-visible:border-[color:var(--color-indigo-focus-ring)]"
+        className="h-6.5 w-33 rounded-micro border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-recessed)] px-2 text-body-lg outline-hidden focus-visible:border-[color:var(--color-indigo-focus-ring)]"
       />
     );
   }
@@ -78,64 +80,39 @@ function FilledBlank({ label, shown, words, onFill }: { label: string; shown: st
         isOver.current = false;
         setIsTyping(true);
       }}
-      className={cn(EACH_TIME, words ? 'motion-swap-in text-[color:var(--color-text-primary)] decoration-[color:var(--color-border-strong)]' : 'text-[color:var(--color-text-tertiary)]')}
+      className={cn(EACH_TIME, words ? 'motion-swap-in text-[color:var(--color-text-primary)] decoration-[color:var(--color-border-strong)]' : AMBER, 'rounded-micro', FOCUS_RING)}
     >
       {words ?? shown}
     </button>
   );
 }
 
-/**
- * A result's words, its blanks in their places. `panel` stands under the first line that has the blank
- * `at`, or under the whole text; its place among the children never moves, so typing in it goes on
- * while the text around it is replaced.
- */
-export function ResultWords({ work, one, at, panel, onAsk, onFill }: {
+/** A result's words, its blanks in their places, an empty line as the space between two paragraphs. */
+export function ResultWords({ work, one, onAsk, onFill }: {
   work: JobWork;
   one: TaughtCase;
-  at: string | null;
-  panel: ReactNode;
   onAsk: (question: OpenQuestion) => void;
   onFill: (key: string, words: string) => void;
 }) {
-  const lines = resultLines(one.result?.text ?? '', one.was);
-  const found = at === null ? -1 : lines.findIndex((line) => line.some((piece) => piece.blank !== null && blankKey(piece.blank) === at));
-  const cut = found < 0 ? lines.length : found + 1;
-  /** The answers told under each line: each once, where its blank stands first. */
-  const answers = new Map<string, { words: string; line: number }>();
-  lines.forEach((line, index) => line.forEach(({ blank }) => {
-    const key = blank === null ? null : blankKey(blank);
-    if (key === null || answers.has(key)) return;
-    const look = blankLook(work, one, key);
-    if (look.kind === 'given') answers.set(key, { words: look.words, line: index });
-  }));
-  const drawn = (line: Piece[], index: number) => (
-    <Fragment key={index}>
-      <p className="min-h-[var(--leading-body)] break-words">
-        {line.map((piece, place) => piece.blank === null ? (
-          <span key={`${place}:${piece.text}`} className={cn(piece.changed && MARKED)}>{piece.text}</span>
-        ) : (
-          <Blank
-            key={`${place}:${piece.blank}`}
-            name={piece.blank}
-            look={blankLook(work, one, blankKey(piece.blank))}
-            isMadeUp={work.madeUp}
-            isLabelled={isBehindLabel(textOf(line.slice(0, place)), textOf(line.slice(place + 1)))}
-            onAsk={onAsk}
-            onFill={(words) => onFill(blankKey(piece.blank!), words)}
-          />
-        ))}
-      </p>
-      {[...answers].filter(([, answer]) => answer.line === index).map(([key, { words }]) => (
-        <p key={key} className="whitespace-pre-line break-words py-0.5" data-testid="teach-given"><mark className={MARKED}>{words}</mark></p>
-      ))}
-    </Fragment>
-  );
   return (
-    <div className="flex min-w-0 flex-col text-body leading-body text-[color:var(--color-text-secondary)]">
-      <div className="min-w-0">{lines.slice(0, cut).map(drawn)}</div>
-      {panel}
-      <div className="min-w-0">{lines.slice(cut).map((line, index) => drawn(line, cut + index))}</div>
+    <div data-testid="teach-result" className="px-6 pt-0.5 pb-6 text-body-lg leading-prose text-pretty text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
+      {resultLines(one.result?.text ?? '', one.was).map((line, index) => line.length === 0 ? <div key={index} className="h-3.5" /> : (
+        <p key={index}>
+          {line.map((piece, place) => piece.blank === null ? (
+            <span key={`${place}:${piece.text}`} className={cn(piece.changed && MARKED)}>{piece.text}</span>
+          ) : (
+            <Blank
+              key={`${place}:${piece.blank}`}
+              name={piece.blank}
+              look={blankLook(work, one, blankKey(piece.blank))}
+              isMadeUp={work.madeUp}
+              isLabelled={isBehindLabel(textOf(line.slice(0, place)), textOf(line.slice(place + 1)))}
+              onAsk={onAsk}
+              onFill={(words) => onFill(blankKey(piece.blank!), words)}
+            />
+          ))}
+        </p>
+      ))}
     </div>
   );
 }

@@ -17,7 +17,7 @@ function Panel(props: Partial<AnswerPanelProps>) {
       placeholder=""
       signs={null}
       onKeep={async () => null}
-      mayScroll={{ current: false }}
+      leads
       {...props}
       words={words}
       onWords={setWords}
@@ -35,12 +35,15 @@ const commandEnter = { key: 'Enter', metaKey: true };
 afterEach(cleanup);
 
 describe('AnswerPanel', () => {
-  it('takes the focus as it opens, but not from a field someone types in', () => {
+  it('takes the focus as it opens, but from nothing that has it, unless a person opened it', () => {
     show({});
     expect(document.activeElement).toBe(answer());
     cleanup();
     show({}, <input autoFocus aria-label="case" />);
     expect(document.activeElement).toBe(screen.getByLabelText('case'));
+    cleanup();
+    show({ takesFocus: true }, <button type="button" autoFocus>row</button>);
+    expect(document.activeElement).toBe(answer());
     cleanup();
     // The field of a panel that closes is left already.
     show({}, <div inert><input autoFocus aria-label="closing" /></div>);
