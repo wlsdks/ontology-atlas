@@ -606,7 +606,7 @@
     "place": {
       "gone": "The folder of this task is gone. What was committed is still on its branch, and stays there when you take the task off the list.",
       "goneWithBranch": "The folder and the branch of this task are both gone. You can take it off the list.",
-      "moved": "The folder of this task was moved. Claude Code finds the conversation only in the first place. Run this command in a terminal to move it back.",
+      "moved": "The folder of this task was moved. The conversation can go on only in the first place. Run this command in a terminal to move the folder back.",
       "replaced": "Git no longer counts what is at this place as the folder of this task. Atlas changed nothing in it. Take the task off the list and start a new one.",
       "unfinished": "The folder was not finished, so files may be missing. Take the task off the list and start a new one.",
       "unknown": "Atlas cannot tell right now where the folder of this task is. That does not mean it is gone. Atlas keeps looking, and Continue comes back once it is found.",

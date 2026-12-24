@@ -1725,7 +1725,7 @@ mod for_git {
 
         let monitors = planted.reader.answer(
             &planted.sessions,
-            &AllFolders::of(worktrees.clone(), &[]),
+            &AllFolders::of(worktrees, &[]),
             None,
             true,
         );

@@ -224,6 +224,7 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
       <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={onChooseFolder} />
     </IntlProvider>,
   );
+  fireEvent.click(document.querySelector('[data-row-button]')!);
   await screen.findByTestId('work-task');
 };
 
