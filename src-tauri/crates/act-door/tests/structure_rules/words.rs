@@ -12,7 +12,8 @@ pub struct Words {
     pub texts: Vec<String>,
     /// What stands in the brackets of each `name!`.
     pub macros: Vec<(String, TokenStream)>,
-    /// Each path a `use` takes under another name (`use a::b as c`) or whole (`use a::b::*`).
+    /// Each path a `use` takes under another name (`use a::b as c`) or whole (`use a::b::*`), a
+    /// `self` in braces standing for its module.
     pub renamed: Vec<Vec<String>>,
 }
 
@@ -24,18 +25,11 @@ pub fn of(module: &Module) -> Words {
     words
 }
 
-/// The paths of a file, its tests included.
-pub fn paths_of(file: &syn::File) -> Vec<Vec<String>> {
+/// What a file spells, its tests included.
+pub fn of_file(file: &syn::File) -> Words {
     let mut words = Words::default();
     words.read(file.to_token_stream());
-    words.paths
-}
-
-/// The paths a file takes under another name or whole, a `self` in braces standing for its module.
-pub fn renamed_in(file: &syn::File) -> Vec<Vec<String>> {
-    let mut words = Words::default();
-    words.read(file.to_token_stream());
-    words.renamed
+    words
 }
 
 /// Each part of `tokens` between commas, as the path it starts with.

@@ -40,7 +40,7 @@ pub struct File {
     pub place: String,
     pub marks: Marks,
     pub paths: Vec<Vec<String>>,
-    /// See [`words::renamed_in`].
+    /// See [`words::Words::renamed`].
     pub renamed: Vec<Vec<String>>,
 }
 
@@ -67,11 +67,12 @@ pub fn files(workspace: &Path) -> Vec<File> {
 /// A file given as text.
 pub fn planted_file(place: &str, text: &str) -> File {
     let parsed = syn::parse_file(text).unwrap_or_else(|error| panic!("{place}: {error}"));
+    let words = words::of_file(&parsed);
     File {
         place: place.to_string(),
         marks: marks::of(&parsed),
-        paths: words::paths_of(&parsed),
-        renamed: words::renamed_in(&parsed),
+        paths: words.paths,
+        renamed: words.renamed,
     }
 }
 
