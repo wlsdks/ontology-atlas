@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
 import { waitFor } from '@/tests/helpers/wait-for';

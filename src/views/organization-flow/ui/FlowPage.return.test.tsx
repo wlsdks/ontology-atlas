@@ -30,7 +30,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
   ...(await original<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
   getTauriVaultRootPath: () => '/work/customer',
 }));
-vi.mock('@/features/agent-attention', async (original) => ({ ...(await original<typeof import('@/features/agent-attention')>()), useOpenWhereWaiting: () => undefined }));
+vi.mock('@/shared/lib/agent-chat/open-where-waiting', async (original) => ({ ...(await original<typeof import('@/shared/lib/agent-chat/open-where-waiting')>()), useOpenWhereWaiting: () => undefined }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: unknown }) => children }));
 vi.mock('../model/use-flow-read', () => ({ useFlowRead: () => ({ value: flow, failed: false, failedReason: null, staleAfterFailure: false, retry: () => undefined }) }));
 vi.mock('../model/use-find-flow', () => ({

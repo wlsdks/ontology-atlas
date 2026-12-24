@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
-import { useOpenWhereWaiting } from '@/features/agent-attention';
+import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';

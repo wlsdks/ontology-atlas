@@ -1,8 +1,8 @@
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 import { hasWrites, type AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
+import type { ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 
 import type { AgentTaskObservation, AgentTaskState } from './attention-moments';
-import type { ChatWait } from './chat-waits';
 
 /**
  * The parts of the app session's run store this slice reads, written out here because a feature

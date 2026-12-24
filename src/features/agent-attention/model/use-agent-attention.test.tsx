@@ -7,7 +7,7 @@ import type { ActivityEntry } from '@/shared/contract/vault';
 
 import { AgentAttentionWatcher } from '../ui/AgentAttentionWatcher';
 import type { ObservedRuns, ObservedSeatRun } from './attention-sources';
-import { chatWaits } from './chat-waits';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);

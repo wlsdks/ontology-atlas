@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 
 import { useMonitor } from './use-monitor';
