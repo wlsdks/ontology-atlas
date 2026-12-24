@@ -145,7 +145,7 @@ Built (`docs/specs/2026-12-20-workshop-one-press-cleanup.md`):
 |---|---|
 | Run | on a press in Workshop, macOS and Linux: `git fetch --prune origin` through the hardened network runner (`src-tauri/src/git/runner.rs`, outbound row `git-remote`); local Git reads of the repository's worktrees, branches, `origin/*` refs, status with ignored entries, and `check-ignore` in the main checkout |
 | Read | once per plan and once per item before its act: the working folder of each of the person's own processes (uid filter first), its parent and kernel name, only to keep a worktree a process works in |
-| Write | `git worktree unlock` of a stale lock, `git worktree remove` without `--force`, `git update-ref -d` at the checked sha; Put back: `git update-ref` creating the branch, its `branch.<name>.remote` and `.merge`, `git worktree add`; a line before each act and with its result (time, branch, sha, how many worktrees; no path) in `<app data>/acts.log` |
+| Write | `git worktree unlock` of a stale lock, `git worktree remove` without `--force`, `git update-ref -d` at the checked sha; Put back: `git update-ref` creating the branch, its `branch.<name>` settings, `git worktree add`; a line before each act and with its result (time, branch or a detached worktree's folder name, sha, how many worktrees; no path) in `<app data>/acts.log` |
 | Never | a branch on origin; `--force`; an item outside the plan Rust offered (one plan id, ten minutes); a path or pid from the page; the main checkout, the base, a dirty, locked or occupied worktree, one outside the repository folder, one holding a `.git`, a secret name or an ignored path the main checkout lacks; Windows |
 | Record | `1607f967`, widening `ed30a160` |
 

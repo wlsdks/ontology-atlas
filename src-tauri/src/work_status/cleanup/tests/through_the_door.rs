@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, OnStep, Performs, Turns};
+use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, OnStep, Performs, Turns};
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
@@ -15,7 +15,7 @@ use super::*;
 use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
-use crate::work_status::cleanup::removal::{Merged, remove_worktree};
+use crate::work_status::cleanup::removal::{Merged, MergedSeen, remove};
 use crate::work_status::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
 use crate::work_status::running::Running as Domain;
 
@@ -27,6 +27,7 @@ type Told = Result<Value, &'static str>;
 pub(super) struct Atlas {
     catalogue: Catalogue,
     door: Door,
+    turns: Turns,
     domain: Domain,
     pool: Runtime,
     _app: tauri::App<MockRuntime>,
@@ -37,13 +38,15 @@ impl Atlas {
         let app = tauri::test::mock_app();
         app.manage(AcpSessions::default());
         let domain = Domain::of(app.handle());
-        let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
+        let turns = Turns::shared_with_nobody();
+        let door = Door::with_log_in(data.to_path_buf(), turns.clone());
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
         catalogue.act::<WorkStatusCleanup>(domain.clone());
         catalogue.act::<WorkStatusCleanupPutBack>(domain.clone());
         Self {
             catalogue: catalogue.build().unwrap(),
             door,
+            turns,
             domain,
             pool: Builder::new_multi_thread().enable_time().build().unwrap(),
             _app: app,
@@ -71,7 +74,11 @@ impl Atlas {
             .unwrap()
     }
 
-    fn put_back_of(&self, removal: &Value) -> Told {
+    pub(super) fn seen(&self, target: &Merged) -> MergedSeen {
+        Performs::<WorkStatusCleanup>::look(&self.domain, target).unwrap()
+    }
+
+    pub(super) fn put_back_of(&self, removal: &Value) -> Told {
         self.offer(PUT_BACK, &json!({ "removal": removal["id"] }))
     }
 
@@ -108,7 +115,7 @@ fn end_of(ended: &Value) -> String {
         .to_string()
 }
 
-fn data_of(repo: &Repo) -> PathBuf {
+pub(super) fn data_of(repo: &Repo) -> PathBuf {
     repo.dir.join("atlas")
 }
 
@@ -126,6 +133,11 @@ fn what_a_press_removes_one_press_puts_back() {
     let repo = Repo::new("door-round");
     let path = repo.merged_worktree("feat/one");
     git_in(&path, &["branch", "--set-upstream-to=origin/main"]);
+    for (setting, value) in [("description", "two\nlines"), ("pushremote", "origin")] {
+        repo.git(&["config", &format!("branch.feat/one.{setting}"), value]);
+    }
+    let settings = || repo.git(&["config", "--local", "--get-regexp", "^branch\\.feat/one"]);
+    let settings_before = settings();
     repo.lock(
         &path,
         "claude agent agent-x (pid 999999 start Sat Nov 21 09:47:42 2026)",
@@ -157,6 +169,7 @@ fn what_a_press_removes_one_press_puts_back() {
         git_in(&path, &["rev-parse", "--abbrev-ref", "@{upstream}"]),
         "origin/main"
     );
+    assert_eq!(settings(), settings_before);
     assert_eq!(line_words(&repo), ["will", "done"].repeat(4));
     let log = fs::read_to_string(data_of(&repo).join("acts.log")).unwrap();
     assert!(!log.contains(&*repo.dir.to_string_lossy()), "no path");
@@ -256,13 +269,13 @@ fn a_press_that_cannot_write_its_line_removes_nothing() {
 fn a_removal_ended_on_the_way_is_unknown() {
     let repo = Repo::new("door-cut");
     let path = repo.merged_worktree("feat/one");
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    let worktree = plan.remove[0].worktree.as_ref().unwrap();
+    let atlas = Atlas::over(&data_of(&repo));
+    let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir(&stand_ins).unwrap();
     crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "remove");
     let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(3));
-    let became = remove_worktree(&repo.main, worktree);
+    let became = remove(Some("feat/one"), &seen);
     assert_eq!(became, act_door::Became::Unknown);
     assert!(path.exists());
 }
@@ -297,7 +310,7 @@ fn a_folder_no_longer_granted_is_not_read_again() {
 }
 
 #[test]
-fn nothing_else_is_removed_or_put_back_while_a_removal_runs() {
+fn what_is_pressed_while_a_removal_runs_waits_and_then_looks_again() {
     let repo = Repo::new("door-busy");
     repo.branch_only("feat/first");
     let atlas = Atlas::over(&data_of(&repo));
@@ -317,12 +330,25 @@ fn nothing_else_is_removed_or_put_back_while_a_removal_runs() {
         }),
     );
     has_begun.recv().unwrap();
-    assert_eq!(atlas.pressed(&same_again), Err("act-busy"));
-    assert_eq!(atlas.pressed(&put_back), Err("act-busy"));
+    let waiting =
+        [&same_again, &put_back].map(|offer| atlas.press_telling(offer, Box::new(|_| {})));
+    assert!(atlas.turns.now([Claim::repository(&repo.main)]).is_err());
     assert!(path.exists() && repo.head_of("feat/first").is_none());
     drop(go_on);
     assert!(atlas.pool.block_on(press).unwrap().is_ok());
     assert!(!path.exists());
+    let ends = waiting.map(|press| {
+        let told = atlas.pool.block_on(press).unwrap().unwrap();
+        told.as_array()
+            .unwrap()
+            .iter()
+            .map(end_of)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        ends,
+        [["cleanup-already-gone"], ["whole"]].map(|end| Vec::from(end.map(String::from)))
+    );
 }
 
 #[test]
@@ -345,6 +371,8 @@ fn put_back_leaves_a_name_and_a_folder_that_are_taken() {
     assert!(repo.head_of("feat/a-folder").is_some());
     assert!(folder.join("mine.md").exists());
 
+    // The branch is the one Atlas put back, so work on it takes nothing from the folder.
+    repo.git(&["update-ref", "refs/heads/feat/a-folder", "main"]);
     // With the folder out of the way the rest comes back, and no other branch of the name does.
     fs::remove_dir_all(&folder).unwrap();
     let put_back = atlas.put_back_of(&removal).unwrap();
@@ -352,6 +380,61 @@ fn put_back_leaves_a_name_and_a_folder_that_are_taken() {
     ends.sort();
     assert_eq!(ends, ["cleanup-branch-taken", "whole"]);
     assert!(folder.join("feat-a-folder.md").exists());
+}
+
+/// As a removal that Git was ended in before it began leaves it.
+#[test]
+fn put_back_says_that_what_still_stands_was_not_removed() {
+    let repo = Repo::new("door-stands");
+    let path = repo.merged_worktree("feat/one");
+    let head = repo.head_of("feat/one").unwrap();
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing"]);
+    repo.git(&["branch", "feat/one", &head]);
+    repo.git(&["worktree", "add", "-q", &arg(&path), "feat/one"]);
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&put_back), ["still-stands"]);
+}
+
+#[test]
+fn a_put_back_goes_only_once_something_new_is_removed() {
+    let repo = Repo::new("door-let-go");
+    repo.branch_only("feat/first");
+    let atlas = Atlas::over(&data_of(&repo));
+    let first = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&first), ["nothing"]);
+
+    repo.branch_only("feat/second");
+    let second = atlas.removal_of(&repo);
+    let lock = repo.main.join(".git/refs/heads/feat/second.lock");
+    fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    fs::write(&lock, "").unwrap();
+    assert_eq!(atlas.ends(&second), ["cleanup-git-stopped"]);
+    assert!(atlas.put_back_of(&first).is_ok());
+
+    fs::remove_file(&lock).unwrap();
+    assert_eq!(atlas.ends(&atlas.removal_of(&repo)), ["nothing"]);
+    assert_eq!(
+        atlas.put_back_of(&first),
+        Err("cleanup-nothing-to-put-back")
+    );
+}
+
+#[test]
+fn the_line_of_a_worktree_without_a_branch_names_its_folder() {
+    let repo = Repo::new("door-detached");
+    let path = repo.main.join(".claude/worktrees/loose");
+    repo.git(&["worktree", "add", "-q", "--detach", &arg(&path)]);
+    let head = repo.commit_in(&path, "loose.md");
+    repo.merge(&head);
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing"]);
+    let log = fs::read_to_string(data_of(&repo).join("acts.log")).unwrap();
+    assert!(log.contains(r#""folder":"loose""#), "{log}");
+    assert_eq!(atlas.ends(&atlas.put_back_of(&removal).unwrap()), ["whole"]);
+    assert_eq!(git_in(&path, &["rev-parse", "HEAD"]), head);
 }
 
 /// Git deletes what it can, drops its record of the worktree, and only then answers no.
@@ -368,7 +451,7 @@ fn a_folder_git_could_not_delete_whole_is_not_told_as_kept() {
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
     let ends = atlas.ends(&removal);
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
-    assert_eq!(ends, ["unknown"]);
+    assert_eq!(ends, ["folder"]);
     assert!(path.exists() && repo.head_of("feat/one").is_some());
     assert!(!repo.git(&["worktree", "list"]).contains("feat-one"));
 

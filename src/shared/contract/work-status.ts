@@ -198,7 +198,7 @@ place: string | null, lastCommitAt: Moment | null, };
 
 export type CleanupKept = { item: CleanupItem, reason: KeptReason, };
 
-export type CleanupLeft = "nothing" | "branch";
+export type CleanupLeft = "nothing" | "branch" | "folder";
 
 /**
  * The press goes through `remove` from first to last, so a step's `n` is a place in it.
@@ -225,7 +225,7 @@ keys: Array<string>, };
  */
 export type CleanupRemoved = { left: CleanupLeft, freeBeforeBytes: ByteSize | null, freeAfterBytes: ByteSize | null, };
 
-export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped";
+export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped" | "settings-stopped" | "still-stands";
 
 export type CommandLineRead = { line: StepLine, push: PushTarget | null,
 /**
@@ -355,7 +355,7 @@ export type HandKey = { pid: number, subagent: number | null, };
 /**
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
  */
-export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load

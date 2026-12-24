@@ -8,6 +8,8 @@ pub(super) mod grant;
 #[cfg(not(windows))]
 mod now;
 #[cfg(not(windows))]
+mod occupants;
+#[cfg(not(windows))]
 mod plan;
 #[cfg(not(windows))]
 mod put_back;
@@ -26,8 +28,8 @@ use machine_calls::processes::KernelProcesses;
 
 /// The holders now, or none when the processes could not be read, which keeps every worktree.
 #[cfg(not(windows))]
-fn holders(acp_pids: &[u32]) -> Option<Vec<plan::Holder>> {
+fn holders(acp_pids: &[u32]) -> Option<Vec<occupants::Holder>> {
     machine_facts::with_folders(&KernelProcesses)
         .ok()
-        .map(|facts| plan::holders_of(&facts, acp_pids))
+        .map(|facts| occupants::holders_of(&facts, acp_pids))
 }

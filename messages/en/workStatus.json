@@ -232,7 +232,9 @@
       "putBack": "Put back",
       "branchLeft": "The folder is removed. Git kept the branch, so check it before you delete it.",
       "unknown": "Atlas could not tell whether this folder was removed. Look at {place} in your repository, then clean up again.",
-      "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again."
+      "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again.",
+      "folderLeft": "Git dropped this worktree but could not delete all of its folder, so its branch is kept. Look at {place} in your repository and delete what you do not need.",
+      "stillStands": "It still stands: nothing had been removed"
     },
     "freed": "About {size} of disk space freed",
     "kept": {
@@ -260,7 +262,8 @@
       "unmatched": "Atlas could not match it to Git's own record",
       "holdsWorktree": "Another worktree is inside it: {paths}. Move or remove that one first.",
       "unchecked": "It holds more ignored files than Atlas can look through. Look through it yourself, then remove it with git worktree remove in a terminal.",
-      "inProgress": "A rebase, merge or other Git operation is not finished here. Finish it or cancel it, then clean up again."
+      "inProgress": "A rebase, merge or other Git operation is not finished here. Finish it or cancel it, then clean up again.",
+      "submodule": "It has a submodule, and Git refuses to remove such a worktree. Remove its folder yourself, then run git worktree prune in a terminal."
     },
     "putBack": {
       "button": "Put back",
@@ -270,7 +273,8 @@
       "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
       "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",
       "unknown": "Atlas could not tell whether this was put back. Look at {place} in your repository.",
-      "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see."
+      "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see.",
+      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal."
     },
     "header": {
       "running": "Cleaning up · {done} of {total}",

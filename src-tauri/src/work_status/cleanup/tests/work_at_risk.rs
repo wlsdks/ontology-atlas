@@ -1,6 +1,11 @@
 //! Worktrees whose removal would take work nobody committed or merged.
 
+use act_door::Became;
+
+use super::through_the_door::{Atlas, data_of};
 use super::*;
+use crate::work_status::cleanup::removal::{Merged, remove};
+use crate::work_status::operations::{CleanupFailure, CleanupLeft};
 
 fn reason_of(repo: &Repo, key: &str) -> Option<KeptReason> {
     let plan = plan::plan(&repo.main, &census(repo), fetched());
@@ -106,4 +111,74 @@ fn a_worktree_stopped_in_an_operation_stays_with_its_branch() {
     );
     let plan = plan::plan(&repo.main, &census(&repo), fetched());
     assert!(plan.remove.is_empty(), "{:?}", plan.remove);
+}
+
+#[test]
+fn a_worktree_with_a_submodule_is_not_offered() {
+    let repo = Repo::new("submodule");
+    let path = repo.worktree("feat/one");
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let link = format!("160000,{head},part");
+    git_in(&path, &["update-index", "--add", "--cacheinfo", &link]);
+    git_in(&path, &["commit", "-qm", "part"]);
+    fs::create_dir(path.join("part")).unwrap();
+    repo.merge("feat/one");
+    assert_eq!(
+        reason_of(&repo, "branch:feat/one"),
+        Some(KeptReason::Submodule)
+    );
+}
+
+/// Between the second look and Git's own deletion, in every way that Git would not refuse.
+#[test]
+fn what_began_after_the_last_judgement_is_seen_before_git_deletes() {
+    type Change = fn(&Repo, &Path);
+    let changes: [(&str, Change); 4] = [
+        ("a commit", |repo, path| {
+            repo.commit_in(path, "after.md");
+        }),
+        ("an ignored file", |_, path| {
+            fs::write(path.join(".env.local"), "KEY=1").unwrap();
+        }),
+        ("an untracked file", |_, path| {
+            fs::write(path.join("after.md"), "new").unwrap();
+        }),
+        ("a bisect", |_, path| {
+            git_in(path, &["bisect", "start"]);
+        }),
+    ];
+    for (n, (what, change)) in changes.into_iter().enumerate() {
+        let repo = Repo::new(&format!("last-look-{n}"));
+        let path = repo.merged_worktree("feat/one");
+        let atlas = Atlas::over(&data_of(&repo));
+        let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
+        change(&repo, &path);
+        let became = remove(Some("feat/one"), &seen);
+        assert_eq!(became, Became::NotDone(CleanupFailure::Changed), "{what}");
+        assert!(path.join("feat-one.md").exists(), "{what}");
+    }
+}
+
+#[test]
+fn a_branch_that_another_worktree_is_on_by_now_stays() {
+    let repo = Repo::new("branch-elsewhere");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
+    let elsewhere = arg(&repo.dir.join("elsewhere"));
+    repo.git(&["worktree", "add", "-q", "--force", &elsewhere, "feat/one"]);
+    let became = remove(Some("feat/one"), &seen);
+    assert_eq!(became, Became::Done(CleanupLeft::Branch));
+    assert!(!path.exists() && repo.head_of("feat/one").is_some());
+}
+
+#[test]
+fn a_branch_that_went_meanwhile_is_told_as_gone() {
+    let repo = Repo::new("branch-went");
+    repo.branch_only("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
+    repo.git(&["branch", "-q", "-D", "feat/one"]);
+    let became = remove(Some("feat/one"), &seen);
+    assert_eq!(became, Became::NotDone(CleanupFailure::Gone));
 }

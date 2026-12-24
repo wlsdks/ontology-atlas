@@ -4,8 +4,9 @@ use act_door::{Became, Claim, Cleared, OfferId, OfferOf, Offered, Performs, Reco
 use atlas_contract::{Budget, Halt};
 
 use super::grant::{RepositoryRefused, still_granted};
-use super::now::{BranchNow, FolderNow};
-use super::plan::WorktreeTarget;
+use super::now::{BranchNow, WorktreeNow};
+use super::plan::{WorktreeTarget, settings_of};
+use super::removal::named;
 use super::removed::Removed;
 use crate::git::{Changed, changed};
 use crate::work_status::operations::{
@@ -20,7 +21,7 @@ pub(crate) struct Places {
     /// The grant's real path of the root.
     root: PathBuf,
     branch: Option<BranchNow>,
-    folder: Option<FolderNow>,
+    folder: Option<WorktreeNow>,
 }
 
 impl Places {
@@ -32,7 +33,7 @@ impl Places {
             folder: removed
                 .worktree
                 .as_ref()
-                .map(|worktree| FolderNow::read(&worktree.path)),
+                .map(|worktree| WorktreeNow::read(&root, worktree)),
             root,
         })
     }
@@ -70,16 +71,18 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
             Some(BranchNow::Unread) => Err(CleanupPutBackFailure::Repository(
                 RepositoryRefused::Unreadable,
             )),
-            Some(BranchNow::At(sha)) if *sha != removed.sha && !removed.is_branch_kept => {
+            Some(BranchNow::At(sha)) if *sha != removed.sha && !removed.is_branch_there => {
                 Err(CleanupPutBackFailure::BranchTaken)
             }
+            _ if places.folder == Some(WorktreeNow::Unread) => Err(
+                CleanupPutBackFailure::Repository(RepositoryRefused::Unreadable),
+            ),
             _ => Ok(places),
         }
     }
 
     fn recorded(removed: &Removed, _: &Places) -> Record {
-        Record::default()
-            .name("branch", removed.branch.as_deref().unwrap_or_default())
+        named(removed.branch.as_deref(), removed.worktree.as_ref())
             .name("sha", &removed.sha)
             .number("worktrees", u64::from(removed.worktree.is_some()))
     }
@@ -88,6 +91,8 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
         match did {
             CleanupRestored::Whole => "done",
             CleanupRestored::FolderTaken | CleanupRestored::FolderStopped => "branch-only",
+            CleanupRestored::SettingsStopped => "without-settings",
+            CleanupRestored::StillStands => "stood",
         }
     }
 
@@ -98,7 +103,12 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
         let (removed, places) = (cleared.target(), cleared.seen());
         let is_branch_made = match (&removed.branch, &places.branch) {
             (Some(name), Some(BranchNow::Free)) => match make_branch(name, removed, places) {
-                Became::Done(()) => true,
+                Became::Done(()) => {
+                    // What is committed on it from here on is on this same branch.
+                    let press = removed.press;
+                    self.last_removal.branch_is_there(press, &removed.key);
+                    true
+                }
                 Became::NotDone(()) => {
                     return Became::NotDone(CleanupPutBackFailure::GitStopped);
                 }
@@ -106,6 +116,10 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
             },
             _ => false,
         };
+        let is_whole = removed
+            .branch
+            .as_deref()
+            .is_none_or(|name| restore_settings(&places.root, name, &removed.settings));
         // Without the folder it is back in part, or not at all where there was no branch to make.
         let without_folder = |part, failure| {
             if is_branch_made {
@@ -115,11 +129,18 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
             }
         };
         if let Some(worktree) = &removed.worktree {
-            if places.folder != Some(FolderNow::Free) {
-                return without_folder(
-                    CleanupRestored::FolderTaken,
-                    CleanupPutBackFailure::FolderTaken,
-                );
+            match &places.folder {
+                Some(WorktreeNow::Gone | WorktreeNow::RecordOnly) => {}
+                Some(WorktreeNow::Stands(branch)) if *branch == removed.branch => {
+                    self.last_removal.forget(removed.press, &removed.key);
+                    return Became::Done(CleanupRestored::StillStands);
+                }
+                _ => {
+                    return without_folder(
+                        CleanupRestored::FolderTaken,
+                        CleanupPutBackFailure::FolderTaken,
+                    );
+                }
             }
             match add_worktree(&places.root, removed, worktree) {
                 Became::Done(()) => {}
@@ -131,6 +152,11 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
                 }
                 Became::Unknown => return Became::Unknown,
             }
+        }
+        if !is_whole {
+            self.last_removal
+                .branch_is_there(removed.press, &removed.key);
+            return Became::Done(CleanupRestored::SettingsStopped);
         }
         self.last_removal.forget(removed.press, &removed.key);
         Became::Done(CleanupRestored::Whole)
@@ -158,14 +184,25 @@ fn make_branch(name: &str, removed: &Removed, places: &Places) -> Became<(), ()>
         Changed::NotDone => return Became::NotDone(()),
         Changed::CannotTell(_) => return Became::Unknown,
     }
-    if let Some((remote, merge)) = &removed.upstream {
-        for (setting, value) in [("remote", remote), ("merge", merge)] {
-            let setting = format!("branch.{name}.{setting}");
-            // A branch that follows nothing is whole.
-            let _ = changed(root, &["config", &setting, value], || ());
-        }
-    }
     Became::Done(())
+}
+
+/// Whether every setting is there again. One the branch has by now stays as it is.
+fn restore_settings(root: &Path, branch: &str, settings: &[(String, String)]) -> bool {
+    if settings.is_empty() {
+        return true;
+    }
+    let Some(now) = settings_of(root, branch) else {
+        return false;
+    };
+    settings
+        .iter()
+        .filter(|(name, _)| !now.iter().any(|(there, _)| there == name))
+        .all(|(name, value)| {
+            let setting = format!("branch.{branch}.{name}");
+            let added = ["config", "--local", "--add", &setting, value];
+            matches!(changed(root, &added, || ()), Changed::Done)
+        })
 }
 
 fn add_worktree(root: &Path, removed: &Removed, worktree: &WorktreeTarget) -> Became<(), ()> {

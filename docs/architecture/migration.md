@@ -457,10 +457,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S30. Connected sources are read and changed in Rust** |
 |---|---|
-| Does | `connectors.json` is read by a fetch and changed by acts, through one parse in `vault-records` |
+| Does | `connectors.json` is read by a fetch and changed by one command, through one parse in `vault-records` |
 | Owns | `src/shared/lib/connectors/`; its parser in `src-tauri/crates/vault-records/` |
-| Needs | S10, whose acts it is the first small user of, and S28f |
+| Needs | S28f |
 | Keeps | the file's bytes and format; a secret typed into it by hand never reaches the page's messages |
+| Built | `vault_connectors` tells the file with a hash of its bytes; `vault_connectors_change` makes one change (save, remove, switch) on that version and refuses any other; the page's parser and writer are gone |
 | Fails today | the page parses the file with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), one of the last three exceptions of "the page parses no vault file" |
 | Rollback | revert |
 | Deletes | the page's parser and writer of the file |
@@ -1232,3 +1233,17 @@ pass the door (S10).
   - A turn is taken only in a command's own file and lent as `&Turn`.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
+- 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
+  - By the narrower I2 above: a server taken off the list can be added again.
+  - So the change crosses as the vault's other checked saves do, by a command on the handler list,
+    which grew by one line (`vault_connectors_change`) in `shrinking-lists.toml`.
+  - What a guided setup checked on the page (its server as it saw it, no other of that name) is
+    checked in Rust, on the bytes that are then written.
+- 2026-12-24: S30, after its security review.
+  - What a secret looks like has one owner, the crate `secret-text`: the shown command line and the
+    server list both ask it, and the page has no rule of its own.
+  - "A secret typed by hand never reaches the page's messages" holds for the names Atlas always withheld.
+    A server that works with a secret under a name newly known would stop without it, and the page is what
+    starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
+    the arguments or the address crosses too, since the person allows that line by reading it.
+  - A save or a removal names the version of its row, so a change nobody saw is not undone.

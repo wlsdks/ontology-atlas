@@ -12,6 +12,8 @@ export interface VaultOperations {
   vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The concept sets and Library folders a person saved in a vault. */
   vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The MCP servers a person attached to the agents of a vault. */
+  vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What taking folders off the folder list takes with it: which maps lose their code. */
@@ -158,6 +160,118 @@ text: string, folders: Array<CollectionFolder>, items: Array<CollectionItem>, ot
 
 export type ConceptId = string;
 
+export type Connector = { id: ConnectorId,
+/**
+ * What the agent calls it.
+ */
+name: string, transport: ConnectorTransport,
+/**
+ * Of a program.
+ */
+command: string | null, args: Array<string>,
+/**
+ * Of a web server.
+ */
+url: string | null, env: Array<ConnectorVariable>, headers: Array<ConnectorVariable>,
+/**
+ * Off unless the file says it is on.
+ */
+enabled: boolean,
+/**
+ * Where it came from. It decides nothing.
+ */
+origin: string | null, };
+
+/**
+ * A server as the page sends it.
+ */
+export type ConnectorAsked = { id: ConnectorId, name: string, transport: ConnectorTransport, command?: string | null, args: Array<string>, url?: string | null, env: Array<VariableAsked>, headers: Array<VariableAsked>, enabled: boolean, origin?: string | null, };
+
+/**
+ * What a person did to one server.
+ */
+export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
+
+/**
+ * Stays when the server is renamed, so its keychain places do.
+ */
+export type ConnectorId = string;
+
+/**
+ * A server and what its row in the file is.
+ */
+export type ConnectorRow = { server: Connector,
+/**
+ * Which bytes the row was, for a change made on what the screen showed of it.
+ */
+version: string,
+/**
+ * Which line runs, for this computer's approval of it: all that decides what starts and what it is
+ * given. It covers a value the page is not told no more than the mark in its place does.
+ */
+line: string,
+/**
+ * Its arguments or its address show a secret.
+ */
+isLineSecret: boolean, };
+
+/**
+ * The transports an agent session carries.
+ */
+export type ConnectorTransport = "stdio" | "http";
+
+/**
+ * An environment variable or a header.
+ */
+export type ConnectorVariable = { name: string,
+/**
+ * The keychain place that holds its value.
+ */
+secretRef: string | null,
+/**
+ * As the file holds it. None beside a keychain place, which wins over it, and none under a
+ * credential's name.
+ */
+value: string | null,
+/**
+ * The file holds a value in plain text under a credential's name, so its server is not started.
+ */
+hasPlainSecret: boolean,
+/**
+ * The file holds a secret in plain text and its server still starts: the page may hand `value` on,
+ * and neither shows nor keeps it.
+ */
+isExposed: boolean,
+/**
+ * No new value may be written in plain text under this name.
+ */
+isSecretName: boolean, };
+
+export type ConnectorsChangeAsked = { change: ConnectorChange,
+/**
+ * The version of the file it was made on; none where there was no file.
+ */
+seen?: string | null,
+/**
+ * The version of the row a save or a removal is about, as the screen showed it; none for a server
+ * the screen did not have.
+ */
+shown?: string | null,
+/**
+ * Asked by a guided setup, which changes only the server it set up itself.
+ */
+expected?: ExpectedRow | null, };
+
+export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready",
+/**
+ * The rows that read, in their order.
+ */
+rows: Array<ConnectorRow>, unread: UnreadRows,
+/**
+ * Which bytes these were, for a change made on them. It says nothing else of them.
+ */
+version: string, } | { "kind": "newer" } | { "kind": "damaged" };
+
 export type ConstellationFacts = {
 /**
  * Why the person collected it.
@@ -168,6 +282,15 @@ purpose: string | null, createdAt: Moment, updatedAt: Moment, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * What a setup last saw of its server.
+ */
+export type ExpectedRow = {
+/**
+ * None when the file did not have it yet.
+ */
+server?: ConnectorAsked | null, };
 
 export type FindingRule = "code-changed" | "cited-file-gone" | "names-gone-file" | "description-behind";
 
@@ -592,6 +715,21 @@ export type TurnOutcome = "completed" | "cancelled" | "failed";
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
+
+/**
+ * The rows without an id, a name or a transport an agent session carries. They stay in the file.
+ */
+export type UnreadRows = { count: number,
+/**
+ * One of them holds a secret in plain text.
+ */
+hasSecret: boolean, };
+
+/**
+ * An environment variable or a header as the page sends it. It never holds the plain text the file
+ * has under a credential's name, since the page is not told it.
+ */
+export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 

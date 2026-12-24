@@ -78,7 +78,7 @@ From 2026-12-22 the code moves to a new structure, one small step at a time. A s
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
 story. A file says how things stood on the day it was written. This sentence is the current one:
 pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on 2026-12-24;
-parts 21, 32 and 33 stand on a branch that is not merged yet.
+parts 21 and 32 to 35 stand on branches that are not merged yet.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -134,18 +134,20 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 31. [A step is weighed again](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one dropped, one refused in part.
 32. [A worktree is read when something changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): what was built in its place.
 33. [A change is written down first](architecture/a-change-is-written-down-before-it-is-made.md): a door nothing uses yet.
+34. [Only a change with no way back needs it](architecture/only-a-change-with-no-way-back-needs-the-door.md): counted before 130 commands moved.
+35. [The connected tools have one reader](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): the page no longer holds the text.
 
 **Towards the conversation in Rust:**
 
-34. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+36. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
 
 **On the way:**
 
-35. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
-36. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
-37. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
-38. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
-39. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
+37. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+38. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+39. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
+40. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
+41. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

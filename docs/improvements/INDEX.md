@@ -76,6 +76,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
+- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
 
@@ -146,6 +147,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
+- [After an edit the agent server parses only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 1.02 on this repository (2026-12-24)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
 - [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
 - [More text in a builder's brief did not lower its faults](agents-and-mcp/more-text-in-a-brief-did-not-help.md): Four additions tried on 20 builds; none lowered serious faults, two cost more (2026-12-22, no longer in use)
@@ -200,13 +202,13 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
-- [One door is built for every change, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
+- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
 - [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
 - [A read that is late answers what it has and says what is missing](architecture/a-late-read-answers-what-it-has.md): with one commit that cannot be opened: from 30.0 s and no answer to 5.2 s and every other row (2026-12-24)
 - [A log says how many lines it could not show](architecture/a-log-says-what-it-cannot-show.md): 100 MB of log: 114 ms and 260 KiB in one pass; lines of a newer Atlas are counted, not dropped (2026-12-24)
-- [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and seven are left (2026-12-24)
+- [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and three are left (2026-12-24)
 - [A program is stopped only while it is still the same program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): not measured; a program is no longer stopped by its number alone (2026-12-22)
 - [A read of a person's folder starts from its permission](architecture/a-read-of-a-folder-starts-from-its-permission.md): 65 names were taken from inside the module, now none (36 at its top); no time measured (2026-12-24)
 - [Before a folder leaves the list, Atlas says what goes with it, by the code that takes it](architecture/a-removal-says-what-goes-with-it.md): not measured; the page no longer guesses, and an answer that could not be found is said (2026-12-24)
@@ -223,8 +225,10 @@ What these files are and how to write one: [README.md](README.md).
 - [Half an emoji no longer costs a whole record](architecture/half-an-emoji-costs-no-record.md): not measured; a run whose text was cut inside an emoji stays in the history, with its Undo (2026-12-24)
 - [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
 - [One more file of a folder is read with a few lines](architecture/one-more-file-read-is-a-few-lines.md): one more such read names 8 files in 13 lines by hand, and it was 17 files in 26; its own file went from 76 lines to 11 (2026-12-24)
+- [Only a change with no way back goes through the door](architecture/only-a-change-with-no-way-back-needs-the-door.md): 134 of 312 commands change something, and beside Cleanup 3 of them need the door, where the plan named about 40 (2026-12-24)
 - [What an agent sends has types in Rust, held to what the page makes of it](architecture/the-agents-lines-have-types-in-rust.md): not measured; the published library refused 11 of 114 recorded messages, our types read them all. Nothing uses them yet (2026-12-24)
 - [What the rest of the app may ask Git stands in one place](architecture/the-app-asks-git-in-one-place.md): 10 of 26 names were taken from inside the Git module, now none; the list is no shorter (27) (2026-12-24)
+- [The list of connected tools is read and changed in one place](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): not measured in time; the page gets the list and never the text of its file, and a change keeps what it does not know (2026-12-24)
 - [The page names a folder, and only its permission opens it](architecture/the-page-names-a-folder-and-not-a-file.md): not measured; a command can no longer forget to ask for permission (2026-12-24)
 - [The programs of this computer are listed once for every part of a screen](architecture/the-programs-of-a-computer-are-listed-once.md): one look at Monitor lists the programs once, not three times, and a refused list no longer reads as nobody at work (2026-12-24)
 - [The run history, the last map check and the sign of a working agent are read in Rust](architecture/the-run-history-is-read-in-rust.md): not measured in speed; a newer Atlas's runs are told and not skipped, for about twice as many new lines as old ones (2026-12-24)

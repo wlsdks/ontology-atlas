@@ -6,8 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+use super::occupants::{Holder, HolderKind, holders_of};
 use super::plan::fetch_and_plan;
-use super::plan::{self, Census, FetchOutcome, Guard, Holder, HolderKind, Plan, holders_of};
+use super::plan::{self, Census, FetchOutcome, Guard, Plan};
 use crate::work_status::operations::{FetchState, KeptReason};
 use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};

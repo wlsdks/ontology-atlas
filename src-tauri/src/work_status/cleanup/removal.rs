@@ -7,7 +7,8 @@ use super::grant::{RepositoryRefused, repository, still_granted};
 use super::holders;
 use super::now::{BranchNow, WorktreeNow, free_bytes};
 use super::plan::{
-    Census, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, recheck, upstream_of,
+    Census, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, is_as_judged, is_branch_in_use,
+    recheck, settings_of,
 };
 use super::removed::Removed;
 use crate::git::{Changed, changed};
@@ -33,7 +34,8 @@ pub(crate) struct MergedSeen {
     base_sha: String,
     sha: String,
     worktree: Option<WorktreeTarget>,
-    upstream: Option<(String, String)>,
+    settings: Vec<(String, String)>,
+    ignored: Vec<String>,
 }
 
 fn item_shown(root: &Path, item: &Item) -> CleanupItem {
@@ -95,7 +97,8 @@ impl Performs<WorkStatusCleanup> for Running {
                 base_sha: plan.base_sha.clone(),
                 sha: item.sha,
                 worktree: item.worktree,
-                upstream: item.upstream,
+                settings: item.settings,
+                ignored: item.ignored,
             };
             let target = Merged {
                 root: plan.root.clone(),
@@ -113,15 +116,21 @@ impl Performs<WorkStatusCleanup> for Running {
 
     fn look(&self, target: &Merged) -> Result<MergedSeen, CleanupFailure> {
         let root = still_granted(&target.root).map_err(CleanupFailure::Repository)?;
-        let census = Census::read(&root, holders(&self.agent_pids()), target.fetch)
-            .map_err(|_| CleanupFailure::Changed)?;
-        match recheck(&census, &target.key) {
+        // Read last, as `recheck` says.
+        let nobody = Some(Vec::new());
+        let census =
+            Census::read(&root, nobody, target.fetch).map_err(|_| CleanupFailure::Changed)?;
+        match recheck(&census, &target.key, || holders(&self.agent_pids())) {
             None => Err(CleanupFailure::Gone),
-            Some((item, Verdict::Remove)) => Ok(MergedSeen {
+            Some((item, Verdict::Remove(ignored))) => Ok(MergedSeen {
                 base_sha: census.base_sha().to_string(),
                 sha: item.sha,
                 worktree: item.worktree,
-                upstream: item.branch.and_then(|branch| upstream_of(&root, &branch)),
+                settings: match &item.branch {
+                    None => Vec::new(),
+                    Some(name) => settings_of(&root, name).ok_or(CleanupFailure::Changed)?,
+                },
+                ignored,
                 root,
             }),
             Some((_, Verdict::Keep(_) | Verdict::Unlisted)) => Err(CleanupFailure::Changed),
@@ -129,8 +138,7 @@ impl Performs<WorkStatusCleanup> for Running {
     }
 
     fn recorded(target: &Merged, seen: &MergedSeen) -> Record {
-        Record::default()
-            .name("branch", target.branch.as_deref().unwrap_or_default())
+        named(target.branch.as_deref(), seen.worktree.as_ref())
             .name("sha", &seen.sha)
             .number("worktrees", u64::from(seen.worktree.is_some()))
     }
@@ -139,6 +147,7 @@ impl Performs<WorkStatusCleanup> for Running {
         match did.left {
             CleanupLeft::Nothing => "done",
             CleanupLeft::Branch => "folder-only",
+            CleanupLeft::Folder => "part-of-folder",
         }
     }
 
@@ -147,49 +156,38 @@ impl Performs<WorkStatusCleanup> for Running {
         cleared: Cleared<'_, Merged, MergedSeen>,
     ) -> Became<CleanupRemoved, CleanupFailure> {
         let (target, seen, press) = (cleared.target(), cleared.seen(), cleared.press());
-        let free = || free_bytes(&seen.root).map(ByteSize::of);
-        let free_before_bytes = free();
-        let mut removed = Removed {
+        self.last_removal.keep(Removed {
             press,
             root: seen.root.clone(),
             key: target.key.clone(),
             branch: target.branch.clone(),
             sha: seen.sha.clone(),
             worktree: seen.worktree.clone(),
-            upstream: seen.upstream.clone(),
-            is_branch_kept: false,
-        };
-        let not_done = || {
-            self.last_removal.forget(press, &target.key);
-            Became::NotDone(CleanupFailure::GitStopped)
-        };
-        self.last_removal.keep(removed.clone());
-
-        if let Some(worktree) = &seen.worktree {
-            match remove_worktree(&seen.root, worktree) {
-                Became::Done(()) => {}
-                Became::NotDone(()) => return not_done(),
-                Became::Unknown => return Became::Unknown,
+            settings: seen.settings.clone(),
+            is_branch_there: false,
+        });
+        let free = || free_bytes(&seen.root).map(ByteSize::of);
+        let free_before_bytes = free();
+        let became = remove(target.branch.as_deref(), seen);
+        match &became {
+            Became::NotDone(_) => self.last_removal.forget(press, &target.key),
+            Became::Done(left) => {
+                if *left != CleanupLeft::Nothing {
+                    self.last_removal.branch_is_there(press, &target.key);
+                }
+                self.last_removal.let_go_before(press);
             }
+            Became::Unknown => self.last_removal.let_go_before(press),
         }
-        let left = match &target.branch {
-            None => CleanupLeft::Nothing,
-            Some(name) => match delete_branch(name, seen) {
-                Became::Done(()) => CleanupLeft::Nothing,
-                Became::NotDone(()) if seen.worktree.is_none() => return not_done(),
-                Became::NotDone(()) => CleanupLeft::Branch,
-                Became::Unknown => return Became::Unknown,
-            },
-        };
-        if left == CleanupLeft::Branch {
-            removed.is_branch_kept = true;
-            self.last_removal.keep(removed);
+        match became {
+            Became::Done(left) => Became::Done(CleanupRemoved {
+                left,
+                free_before_bytes,
+                free_after_bytes: free(),
+            }),
+            Became::NotDone(why) => Became::NotDone(why),
+            Became::Unknown => Became::Unknown,
         }
-        Became::Done(CleanupRemoved {
-            left,
-            free_before_bytes,
-            free_after_bytes: free(),
-        })
     }
 
     fn claims(targets: &[(Merged, MergedSeen)]) -> Vec<Claim> {
@@ -202,40 +200,104 @@ impl Performs<WorkStatusCleanup> for Running {
     }
 }
 
-pub(super) fn remove_worktree(root: &Path, worktree: &WorktreeTarget) -> Became<(), ()> {
-    let path = worktree.arg();
-    if worktree.stale_lock
-        && !matches!(
-            changed(root, &["worktree", "unlock", &path], || ()),
-            Changed::Done
-        )
-    {
-        return Became::NotDone(());
-    }
-    let now = || WorktreeNow::read(root, worktree);
-    match changed(root, &["worktree", "remove", &path], now) {
-        Changed::Done | Changed::CannotTell(WorktreeNow::Gone) => Became::Done(()),
-        // Git says no before it deletes anything, and also once it could not delete everything.
-        Changed::NotDone if now() != WorktreeNow::Between => Became::NotDone(()),
-        Changed::NotDone | Changed::CannotTell(_) => Became::Unknown,
+/// A detached worktree has no branch to be told by.
+pub(super) fn named(branch: Option<&str>, worktree: Option<&WorktreeTarget>) -> Record {
+    match (branch, worktree) {
+        (Some(name), _) => Record::default().name("branch", name),
+        (None, Some(worktree)) => Record::default().place("folder", &worktree.path),
+        (None, None) => Record::default(),
     }
 }
 
-/// Only while it still points at the sha that was judged.
-fn delete_branch(name: &str, seen: &MergedSeen) -> Became<(), ()> {
+/// The worktree, and once it is gone its branch.
+pub(super) fn remove(
+    branch: Option<&str>,
+    seen: &MergedSeen,
+) -> Became<CleanupLeft, CleanupFailure> {
+    if let Some(worktree) = &seen.worktree {
+        match remove_worktree(seen, worktree) {
+            Became::Done(CleanupLeft::Nothing) => {}
+            otherwise => return otherwise,
+        }
+    }
+    let Some(name) = branch else {
+        return Became::Done(CleanupLeft::Nothing);
+    };
+    match (delete_branch(name, seen), &seen.worktree) {
+        (BranchEnd::Deleted, _) | (BranchEnd::WasGone, Some(_)) => {
+            Became::Done(CleanupLeft::Nothing)
+        }
+        (BranchEnd::WasGone, None) => Became::NotDone(CleanupFailure::Gone),
+        (BranchEnd::InUse, None) => Became::NotDone(CleanupFailure::Changed),
+        (BranchEnd::Refused, None) => Became::NotDone(CleanupFailure::GitStopped),
+        (BranchEnd::InUse | BranchEnd::Refused, Some(_)) => Became::Done(CleanupLeft::Branch),
+        (BranchEnd::CannotTell, _) => Became::Unknown,
+    }
+}
+
+fn remove_worktree(
+    seen: &MergedSeen,
+    worktree: &WorktreeTarget,
+) -> Became<CleanupLeft, CleanupFailure> {
+    if !is_as_judged(worktree, &seen.sha, &seen.ignored) {
+        return Became::NotDone(CleanupFailure::Changed);
+    }
+    let path = worktree.arg();
+    let unlock = ["worktree", "unlock", &path];
+    if worktree.stale_lock && !matches!(changed(&seen.root, &unlock, || ()), Changed::Done) {
+        return Became::NotDone(CleanupFailure::GitStopped);
+    }
+    let now = || WorktreeNow::read(&seen.root, worktree);
+    match changed(&seen.root, &["worktree", "remove", &path], now) {
+        Changed::Done | Changed::CannotTell(WorktreeNow::Gone) => {
+            Became::Done(CleanupLeft::Nothing)
+        }
+        // Git says no before it deletes anything, and also once it could not delete everything.
+        Changed::NotDone => match now() {
+            WorktreeNow::Gone | WorktreeNow::RecordOnly => Became::Done(CleanupLeft::Nothing),
+            WorktreeNow::FolderOnly => Became::Done(CleanupLeft::Folder),
+            WorktreeNow::Stands(_) => Became::NotDone(CleanupFailure::GitStopped),
+            WorktreeNow::Unread => Became::Unknown,
+        },
+        Changed::CannotTell(_) => Became::Unknown,
+    }
+}
+
+enum BranchEnd {
+    Deleted,
+    /// Something else deleted it meanwhile.
+    WasGone,
+    /// Another worktree is on it by now.
+    InUse,
+    Refused,
+    CannotTell,
+}
+
+/// Only while it still points at the sha that was judged, and no worktree is on it.
+fn delete_branch(name: &str, seen: &MergedSeen) -> BranchEnd {
+    if is_branch_in_use(&seen.root, name) {
+        return BranchEnd::InUse;
+    }
+    let now = || BranchNow::read(&seen.root, name);
     let reference = format!("refs/heads/{name}");
     let deleted = ["update-ref", "-d", &reference, &seen.sha];
-    match changed(&seen.root, &deleted, || BranchNow::read(&seen.root, name)) {
+    match changed(&seen.root, &deleted, now) {
         Changed::Done | Changed::CannotTell(BranchNow::Free) => {}
-        Changed::NotDone => return Became::NotDone(()),
-        Changed::CannotTell(BranchNow::At(_) | BranchNow::Unread) => return Became::Unknown,
+        Changed::NotDone => {
+            return match now() {
+                BranchNow::Free => BranchEnd::WasGone,
+                BranchNow::At(_) => BranchEnd::Refused,
+                BranchNow::Unread => BranchEnd::CannotTell,
+            };
+        }
+        Changed::CannotTell(BranchNow::At(_) | BranchNow::Unread) => return BranchEnd::CannotTell,
     }
-    if seen.upstream.is_some() {
+    if !seen.settings.is_empty() {
         let section = format!("branch.{name}");
         // The branch is gone either way.
         let _ = changed(&seen.root, &["config", "--remove-section", &section], || ());
     }
-    Became::Done(())
+    BranchEnd::Deleted
 }
 
 #[cfg(test)]

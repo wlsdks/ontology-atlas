@@ -3,8 +3,9 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
-use super::plan::WorktreeTarget;
+use super::plan::{FilesNow, WorktreeTarget};
 use crate::git::lone_local_git_read;
+use crate::work_status::worktrees::parse_porcelain;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum BranchNow {
@@ -33,45 +34,43 @@ impl BranchNow {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum FolderNow {
-    Free,
-    Taken,
-    Unread,
-}
-
-impl FolderNow {
-    pub(super) fn read(path: &Path) -> Self {
-        match std::fs::symlink_metadata(path) {
-            Ok(_) => Self::Taken,
-            Err(error) if error.kind() == ErrorKind::NotFound => Self::Free,
-            Err(_) => Self::Unread,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What stands of a worktree. Git drops its record even when it could not delete every file.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum WorktreeNow {
     /// Neither the folder nor Git's record of it.
     Gone,
-    Stands,
-    /// One without the other, or one that could not be read. Git drops its record even when it
-    /// could not delete every file.
-    Between,
+    /// With the branch it is on.
+    Stands(Option<String>),
+    /// The folder, or part of it: files of its commit are missing, or Git knows no worktree there.
+    FolderOnly,
+    /// Git's record alone.
+    RecordOnly,
+    Unread,
 }
 
 impl WorktreeNow {
     pub(super) fn read(root: &Path, worktree: &WorktreeTarget) -> Self {
         let asked = ["worktree", "list", "--porcelain", "-z"];
         let Ok(listed) = lone_local_git_read(root, &asked) else {
-            return Self::Between;
+            return Self::Unread;
         };
-        let line = format!("worktree {}", worktree.arg());
-        let is_recorded = listed.split('\0').any(|part| part == line);
-        match (is_recorded, FolderNow::read(&worktree.path)) {
-            (false, FolderNow::Free) => Self::Gone,
-            (true, FolderNow::Taken) => Self::Stands,
-            _ => Self::Between,
+        let recorded = parse_porcelain(&listed)
+            .into_iter()
+            .find(|entry| entry.path == worktree.arg());
+        let is_there = match std::fs::symlink_metadata(&worktree.path) {
+            Ok(_) => true,
+            Err(error) if error.kind() == ErrorKind::NotFound => false,
+            Err(_) => return Self::Unread,
+        };
+        match (recorded, is_there) {
+            (None, false) => Self::Gone,
+            (None, true) => Self::FolderOnly,
+            (Some(_), false) => Self::RecordOnly,
+            (Some(entry), true) => match FilesNow::read(&worktree.path) {
+                Some(files) if files.is_missing_any => Self::FolderOnly,
+                Some(_) => Self::Stands(entry.branch),
+                None => Self::Unread,
+            },
         }
     }
 }

@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 43] = [
+pub const NO_APP_FILE: [(&str, &str); 46] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -133,6 +133,10 @@ pub const NO_APP_FILE: [(&str, &str); 43] = [
         "the person's file, out of the Trash again when Git could not write the other",
     ),
     (
+        "ontology_atlas::git::document::replacing::Replacing::give_back",
+        "the person's document, out of the Trash again when the version could not take its place",
+    ),
+    (
         "ontology_atlas::git::held_text::aside::Aside::move_back",
         "the person's file, back where it stood",
     ),
@@ -147,6 +151,14 @@ pub const NO_APP_FILE: [(&str, &str); 43] = [
     (
         "ontology_atlas::git::held_text::aside::Ready::place",
         "that text, into the file",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::replace",
+        "that text, over the file the person agreed to give up",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::with_text",
+        "a version of the person's file, beside the place it takes",
     ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",

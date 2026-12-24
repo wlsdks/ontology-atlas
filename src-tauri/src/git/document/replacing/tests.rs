@@ -63,6 +63,7 @@ fn step(planted: &Planted, seen: Left) -> Result<Replaced, String> {
         path: FILE,
         source: "HEAD",
         seen,
+        staged: Staged::Nothing,
         over: RestoreOver::Unchanged,
         is_withheld: false,
     };
@@ -199,4 +200,167 @@ fn a_restore_that_git_refuses_leaves_the_text_and_holds_nothing() {
     assert!(refused.starts_with("git-restore-failed"), "{refused}");
     assert_eq!(bytes(&planted), MINE.as_bytes());
     assert_eq!(held_count(&planted), 0);
+}
+
+/// Words that Git fills in, and line ends it would now write otherwise, are what it wrote.
+#[test]
+fn a_text_comes_back_over_a_version_that_git_does_not_write_as_it_stores_it() {
+    for (rule, old) in [
+        ("*.md ident\n", "first $Id$\n"),
+        ("*.md text eol=crlf\n", "first\r\nold\n"),
+    ] {
+        let planted = Planted::new("restore-as-written", &[(FILE, old)]);
+        let first = planted.git(&["rev-parse", "HEAD"]);
+        planted.write(".gitattributes", rule);
+        planted.write(FILE, "second\n");
+        planted.commit_all("second");
+        planted.write(FILE, MINE);
+        let held = number(over_shown(&planted, &first)).expect("the text is held");
+        assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back, "{rule}");
+        assert_eq!(bytes(&planted), MINE.as_bytes());
+    }
+}
+
+#[test]
+fn a_document_staged_as_new_stays_named_to_git_and_the_answer_says_it_was_staged() {
+    let (planted, first) = two_versions("restore-staged-new");
+    planted.git(&["rm", "-q", FILE]);
+    planted.commit_all("gone");
+    planted.write(FILE, MINE);
+    planted.git(&["add", FILE]);
+    let answer = over_shown(&planted, &first).unwrap();
+    let GitRestoreResult::Done {
+        was_staged: true,
+        still_staged: false,
+        put_back: Some(held),
+        ..
+    } = answer
+    else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(planted.git(&["status", "--porcelain"]), format!("A {FILE}"));
+    assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back);
+    assert_eq!(bytes(&planted), MINE.as_bytes());
+    assert_eq!(planted.git(&["ls-files", FILE]), FILE);
+}
+
+fn on_another_disk_from_git(planted: &Planted, over: RestoreOver, seen: Left) -> Replaced {
+    let replacing = Replacing {
+        repo_root: &planted.work,
+        path: FILE,
+        source: "HEAD",
+        seen,
+        staged: Staged::Nothing,
+        over,
+        is_withheld: false,
+    };
+    let trash = StandIn::Folder(beside(planted));
+    replacing.replace(Taken::InPlace, &trash).unwrap()
+}
+
+#[test]
+fn where_no_file_can_go_aside_the_person_is_asked_and_the_text_goes_to_the_trash() {
+    let (planted, _) = two_versions("restore-other-disk");
+    planted.write(FILE, MINE);
+    let seen = || Left::read(&planted.work, FILE);
+    let shown = RestoreOver::ReadAt(read_at(&planted));
+    let asked = on_another_disk_from_git(&planted, shown, seen());
+    assert_eq!(asked, Replaced::NoRoom(Unheld::Trash));
+    assert_eq!(bytes(&planted), MINE.as_bytes());
+    let agreed = RestoreOver::Unheld {
+        read_at: read_at(&planted),
+        goes: Unheld::Trash,
+    };
+    let done = on_another_disk_from_git(&planted, agreed, seen());
+    assert!(matches!(
+        done,
+        Replaced::Done(Done {
+            put_back: None,
+            is_trashed: true,
+            ..
+        })
+    ));
+    assert_eq!(bytes(&planted), b"second\n");
+    let kept = fs::read(beside(&planted).join(FILE)).unwrap();
+    assert_eq!(kept, MINE.as_bytes());
+    planted.remove(FILE);
+    let done = on_another_disk_from_git(&planted, RestoreOver::Deleted, Left::Nothing);
+    assert!(matches!(
+        done,
+        Replaced::Done(Done {
+            put_back: None,
+            is_trashed: false,
+            ..
+        })
+    ));
+    assert_eq!(bytes(&planted), b"second\n");
+}
+
+/// Another program makes a file of the name while the document is aside.
+#[test]
+fn a_version_never_takes_the_place_of_a_file_that_appeared_meanwhile() {
+    let (planted, _) = two_versions("restore-appeared");
+    let version = Version::beside(&planted.work, "HEAD", FILE)
+        .unwrap()
+        .unwrap();
+    planted.write(FILE, MINE);
+    let refused = version.place(&planted.work.join(FILE)).unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
+    assert_eq!(bytes(&planted), MINE.as_bytes());
+    assert_eq!(fs::read_dir(&planted.work).unwrap().count(), 2);
+}
+
+/// Git's index is free for the version and held by another Git from then on.
+#[cfg(unix)]
+#[test]
+fn an_index_that_another_git_holds_at_the_end_is_told() {
+    let scratch = crate::git::test_support::Scratch::new("restore-still-staged");
+    scratch.commit(FILE, "first\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit(FILE, "second\n");
+    let lock = scratch.work.join(".git/index.lock");
+    let _git = scratch.with_git(&format!(
+        "case \"$*\" in *--source=HEAD*) : > '{}';; esac",
+        lock.display()
+    ));
+    let over = RestoreOver::Unchanged;
+    let answer = git_restore_file(scratch.vault(), FILE.into(), first, over).unwrap();
+    assert!(matches!(
+        answer,
+        GitRestoreResult::Done {
+            still_staged: true,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_version_whose_filter_does_not_run_here_is_never_written_as_it_is_stored() {
+    let planted = Planted::new("restore-filter", &[(FILE, "stored\n")]);
+    planted.write(".gitattributes", "*.md filter=shift\n");
+    planted.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    let refused = Version::beside(&planted.work, "HEAD", FILE).err().unwrap();
+    assert!(refused.starts_with("git-repository-filter"), "{refused}");
+}
+
+/// The document's place is taken when the index has the version already.
+#[test]
+fn a_restore_that_cannot_place_the_version_leaves_what_was_staged() {
+    let (planted, first) = two_versions("restore-refused-staged");
+    planted.write(FILE, MINE);
+    planted.git(&["add", FILE]);
+    let staged = planted.git(&["ls-files", "--stage"]);
+    let replacing = Replacing {
+        repo_root: &planted.work,
+        path: FILE,
+        source: &first,
+        seen: Left::Nothing,
+        staged: Staged::Changed,
+        over: RestoreOver::Deleted,
+        is_withheld: false,
+    };
+    let refused = replacing.write(&Taken::Nothing).unwrap_err();
+    assert_eq!(refused, "restore-place-taken");
+    assert_eq!(planted.git(&["ls-files", "--stage"]), staged);
+    assert_eq!(bytes(&planted), MINE.as_bytes());
 }

@@ -4,11 +4,7 @@ import { useTranslations } from 'use-intl';
 import { Checkbox, Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
-import {
-  looksLikeSecretKey,
-  type ConnectorRecord,
-  type ConnectorValueEntry,
-} from '@/shared/lib/connectors/connector-record';
+import type { ConnectorRecord, ConnectorValueEntry } from '@/shared/lib/connectors/connector-record';
 import {
   connectorSecretRef,
   connectorSecretSet,
@@ -18,7 +14,7 @@ import { forgetSecrets } from '../model/connector-secrets';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import { KeychainWait } from './KeychainWait';
 
-/** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A credential-shaped name is still never written to the file. */
+/** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A value the file already holds moves into the keychain with the tick. */
 export function VariableFields({
   connector,
   keychain,
@@ -73,10 +69,15 @@ export function VariableFields({
                 checked={inKeychain}
                 onChange={(event) => {
                   if (event.target.checked) {
-                    rewriteVariable(slot, entry.name, (current) => ({
-                      name: current.name,
-                      secretRef: connectorSecretRef(connector.id, current.name),
-                    }));
+                    const secretRef = connectorSecretRef(connector.id, entry.name);
+                    const isMoved = entry.value ? connectorSecretSet(secretRef, entry.value) : Promise.resolve();
+                    void isMoved.then(
+                      () => {
+                        setRefused((previous) => ({ ...previous, [draftKey]: false }));
+                        rewriteVariable(slot, entry.name, (current) => ({ name: current.name, secretRef }));
+                      },
+                      () => setRefused((previous) => ({ ...previous, [draftKey]: true })),
+                    );
                     return;
                   }
                   // Turning the choice off means the value should not be on this machine; dropping only the
@@ -154,8 +155,17 @@ export function VariableFields({
                   {t('keychainRefused')}
                 </p>
               ) : null}
-              {!inKeychain && looksLikeSecretKey(entry.name) ? (
-                /* No box: the writer refuses a literal under this name. */
+              {entry.exposed ? (
+                <div data-testid={`${testIdPrefix}-item-variable-exposed`} className="flex flex-col items-start gap-1">
+                  <p className="break-keep text-label leading-prose text-[color:var(--color-status-warning)]">
+                    {t(inKeychain ? 'exposedBesideKeychain' : 'exposedValue')}
+                  </p>
+                  {/* A save writes the variable without the value the file still holds. */}
+                  {inKeychain ? <Chip onClick={() => onUpsert(connector)}>{t('exposedDrop')}</Chip> : null}
+                </div>
+              ) : null}
+              {!inKeychain && !entry.exposed && entry.secretName ? (
+                /* No box: the writer refuses a new literal under this name. */
                 <p
                   data-testid={`${testIdPrefix}-item-variable-refused`}
                   className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]"
@@ -163,7 +173,7 @@ export function VariableFields({
                   {t('valueNotInFile')}
                 </p>
               ) : null}
-              {!inKeychain && !looksLikeSecretKey(entry.name) ? (
+              {!inKeychain && !entry.exposed && !entry.secretName ? (
                 <Input
                   label={entry.name}
                   size="md"

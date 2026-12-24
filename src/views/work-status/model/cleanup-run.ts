@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { CleanupItem, CleanupKept, CleanupPlan, KeptReason } from '@/shared/contract/work-status';
+import type { CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRestored, KeptReason } from '@/shared/contract/work-status';
 import { offer, press, type Became, type Offer, type Step } from '@/shared/lib/atlas-client/act';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 import '@/shared/lib/work-status/tauri-cleanup';
@@ -12,7 +12,7 @@ type PutBack = NameOf<typeof offerPutBack>;
 
 export type CleanupPhase = 'idle' | 'fetching' | 'confirm' | 'removing' | 'done' | 'nothing' | 'failed';
 /** `unknown`: Atlas cannot tell whether it was removed. `leftUnknown`: whether it was put back. */
-export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'branchLeft' | 'unknown' | 'puttingBack' | 'putBack' | 'notPutBack' | 'folderTaken' | 'folderStopped' | 'leftUnknown';
+export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'branchLeft' | 'folderLeft' | 'unknown' | 'puttingBack' | 'putBack' | 'notPutBack' | 'folderTaken' | 'folderStopped' | 'settingsStopped' | 'stillStands' | 'leftUnknown';
 
 export interface CleanupRow {
   item: CleanupItem;
@@ -55,6 +55,15 @@ function withRow(state: CleanupState, key: string | undefined, change: Partial<C
   return { ...state, rows: state.rows.map(row => (row.item.key === key ? { ...row, ...change } : row)) };
 }
 
+const LEFT_ROWS = { nothing: 'removed', branch: 'branchLeft', folder: 'folderLeft' } as const satisfies Record<CleanupLeft, CleanupRowStatus>;
+const BACK_ROWS = {
+  whole: 'putBack',
+  'folder-taken': 'folderTaken',
+  'folder-stopped': 'folderStopped',
+  'settings-stopped': 'settingsStopped',
+  'still-stands': 'stillStands',
+} as const satisfies Record<CleanupRestored, CleanupRowStatus>;
+
 /** One step of the removal, applied to what the dialog shows. */
 export function applyRemoval(state: CleanupState, { n, became }: Step<Removal>, nowMs: number): CleanupState {
   const key = state.rows[n]?.item.key;
@@ -65,7 +74,7 @@ export function applyRemoval(state: CleanupState, { n, became }: Step<Removal>, 
       const { left, freeBeforeBytes, freeAfterBytes } = became.did;
       const before = state.free?.before ?? freeBeforeBytes;
       const free = before === null || freeAfterBytes === null ? state.free : { before, after: freeAfterBytes };
-      return { ...ends(left === 'branch' ? 'branchLeft' : 'removed'), free };
+      return { ...ends(LEFT_ROWS[left]), free };
     }
     case 'not-done':
       return became.failure.code === 'cleanup-already-gone' ? ends('gone') : ends('kept', became.failure.code);
@@ -80,14 +89,7 @@ export function applyPutBack(state: CleanupState, keys: readonly string[], { n, 
   if (became === null) return ends('puttingBack');
   if (became.kind === 'unknown') return ends('leftUnknown');
   if (became.kind === 'not-done') return ends('notPutBack', became.failure.code);
-  switch (became.did) {
-    case 'whole':
-      return ends('putBack');
-    case 'folder-taken':
-      return ends('folderTaken');
-    case 'folder-stopped':
-      return ends('folderStopped');
-  }
+  return ends(BACK_ROWS[became.did]);
 }
 
 /** The answer holds every ending; a target it does not name, or all of a lost one, is unknown. */
@@ -126,7 +128,7 @@ export const putBackCount = (state: CleanupState): number => state.rows.filter(r
 /** Bytes the disk gained, as far as the changes told it. */
 export const freedBytes = ({ free }: CleanupState): number => (free === null ? 0 : Math.max(0, free.after - free.before));
 
-const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'leftUnknown']);
+const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'folderLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'leftUnknown']);
 
 /** What is not back whole can be put back again, until a later cleanup removes something. */
 export const canPutBack = (state: CleanupState): boolean =>

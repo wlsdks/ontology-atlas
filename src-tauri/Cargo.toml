@@ -57,6 +57,7 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
@@ -301,6 +302,9 @@ repository-survey = { path = "crates/repository-survey" }
 map-analysis-record = { path = "crates/map-analysis-record" }
 # Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
 whole-characters = { path = "crates/whole-characters" }
+# What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
+# the MCP server list (`src/connectors.rs`).
+secret-text = { path = "crates/secret-text" }
 # The records of a vault as the page is told them (`src/vault/operations/`).
 vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
@@ -461,6 +465,28 @@ opt-level = 3
 # A layout golden or a site-data run of thousands of concepts takes seconds unoptimised and well
 # under one optimised; the tests that send them run in the dev profile.
 [profile.dev.package.map-layout]
+opt-level = 3
+
+# The rules on every file of the workspace parse all of it, and unoptimised these two take most of
+# that time: the three longest such tests fell from 29 to 14 s in all, four tests at once.
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+# The Korean order of titles and the hash of a graph, computed for each of fifty thousand concepts by
+# the tests of a large folder. Like the two above they are outside libraries, which CI keeps built.
+[profile.dev.package.icu_collator]
+opt-level = 3
+
+[profile.dev.package.icu_collections]
+opt-level = 3
+
+[profile.dev.package.icu_normalizer]
+opt-level = 3
+
+[profile.dev.package.sha2]
 opt-level = 3
 
 # Programs that stay on this computer or in a CI job: the tests' `site-data` and the MCP server an

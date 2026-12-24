@@ -25,6 +25,7 @@ const KEPT_WORDS = {
   secret: 'secret',
   filtered: 'filtered',
   'holds-worktree': 'holdsWorktree',
+  submodule: 'submodule',
   unchecked: 'unchecked',
   'in-progress': 'inProgress',
   settings: 'settings',
@@ -98,6 +99,7 @@ function useRowWords(): (row: CleanupRow) => { text: string; needsRead: boolean 
       case 'gone':
       case 'puttingBack':
       case 'putBack':
+      case 'stillStands':
         return says(t(`row.${status}`));
       case 'kept':
         return warns(row.code === 'cleanup-changed' || row.code === 'target-changed' ? t('kept.changed') : (failure(row.code ?? '') ?? t('failed')));
@@ -109,9 +111,13 @@ function useRowWords(): (row: CleanupRow) => { text: string; needsRead: boolean 
         );
       case 'branchLeft':
         return warns(t('row.branchLeft'));
+      case 'folderLeft':
+        return warns(t('row.folderLeft', { place }));
       case 'folderTaken':
       case 'folderStopped':
         return warns(t(`putBack.${status}`, { place }));
+      case 'settingsStopped':
+        return warns(t('putBack.settingsStopped'));
       case 'unknown':
         return warns(item.worktree === null ? t('row.unknownBranch') : t('row.unknown', { place }));
       case 'leftUnknown':
@@ -221,7 +227,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
           </section>
         ) : null}
         {phase === 'done' && state.failure !== null ? <p className={TEXT_SECONDARY} data-testid="cleanup-failed">{failure(state.failure) ?? t('failed')}</p> : null}
-        {phase === 'done' && state.putBack === 'done' ? (
+        {phase === 'done' && state.putBack === 'done' && state.failure === null ? (
           <p className={TEXT_SECONDARY} data-testid="cleanup-put-back-done">{t('putBack.done', { count: putBackCount(state) })}</p>
         ) : null}
         {canPutBack(state) && state.putBack === 'none' ? <p className={TEXT_TERTIARY}>{t('putBack.note')}</p> : null}

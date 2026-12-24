@@ -1,6 +1,7 @@
 //! The step of a restore that changes the file, done as Discard does it: what stood there is held for
 //! Put back, or goes where the person agreed to once they were told that there is no room.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -8,12 +9,12 @@ use serde::{Deserialize, Serialize};
 use super::RestoreOver;
 use crate::app_shell::trash::Trash;
 use crate::coded_error::coded;
-use crate::git::classify::first_nonempty_line;
-use crate::git::discard::{clear, left};
+use crate::git::discard::unstage;
 use crate::git::held_text::{
-    Act, Aside, Left, Standing, Taking, is_free, move_exclusively, on_another_disk,
+    Act, Aside, Left, Standing, Taking, Version, is_free, is_on_the_disk_of_git, move_exclusively,
+    on_another_disk,
 };
-use crate::git::runner::{run_git, run_git_write};
+use crate::git::repository_files::{AS_SPELLED, printed, printed_by_write};
 
 #[cfg(test)]
 mod tests;
@@ -36,81 +37,139 @@ pub(super) struct Replacing<'a> {
     pub(super) source: &'a str,
     /// What stood there when the document was checked.
     pub(super) seen: Left,
+    pub(super) staged: Staged,
     pub(super) over: RestoreOver,
     pub(super) is_withheld: bool,
 }
 
+/// What Git's index had of the document before the restore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Staged {
+    /// The last commit's text, or nothing of a file that Git does not know.
+    Nothing,
+    Changed,
+    New,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Replaced {
-    Done {
-        put_back: Option<u32>,
-        is_trashed: bool,
-        /// Another file stands there than before.
-        is_another: bool,
-    },
+    Done(Done),
     /// Nothing changed: the person has not agreed yet that the text goes there.
     NoRoom(Unheld),
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Done {
+    pub(super) put_back: Option<u32>,
+    pub(super) is_trashed: bool,
+    /// Another file stands there than before.
+    pub(super) is_another: bool,
+    /// The index kept the version, since another Git held it all the while.
+    pub(super) is_still_staged: bool,
+}
+
 /// Where the replaced file is until the version stands.
-enum Before {
+enum Taken {
+    /// The document had been deleted.
     Nothing,
     Aside(Aside),
+    /// In its place, since the Git folder lies on another disk and no rename takes it there whole.
+    /// Put back could not move the version away there either, so nothing is held.
+    InPlace,
     /// `None` when the system does not tell the place.
     Trashed(Option<PathBuf>),
 }
 
 impl Replacing<'_> {
     pub(super) fn run(&self, trash: &dyn Trash) -> Result<Replaced, String> {
-        let mut taking = Taking::begin(Act::Discard, self.repo_root);
-        let before = if self.seen == Left::Nothing {
+        self.replace(self.take()?, trash)
+    }
+
+    fn take(&self) -> Result<Taken, String> {
+        if self.seen == Left::Nothing {
             if !is_free(self.repo_root, self.path) {
                 return Err(coded("restore-place-taken", ""));
             }
-            // It takes no room.
-            let _ = taking.hold(self.path, Standing::Nothing, self.is_withheld);
-            Before::Nothing
-        } else {
-            let aside = Aside::take(self.repo_root, self.path, Act::Discard).map_err(|error| {
-                on_another_disk(&error).unwrap_or_else(|| coded("git-restore-failed", error))
-            })?;
+            return Ok(if is_on_the_disk_of_git(self.repo_root) {
+                Taken::Nothing
+            } else {
+                Taken::InPlace
+            });
+        }
+        match Aside::take(self.repo_root, self.path, self.act()) {
             // Only now can nobody write it any more, so only now is it the text that was checked.
-            if !self.seen.is_still(&aside.standing()) {
+            Ok(aside) if self.seen.is_still(&aside.standing()) => Ok(Taken::Aside(aside)),
+            Ok(aside) => {
                 aside.give_back()?;
-                return Err(coded("restore-changed-since", ""));
+                Err(coded("restore-changed-since", ""))
             }
-            let is_held = Standing::read(aside.top(), self.path)
-                .is_some_and(|was| taking.hold(self.path, was, self.is_withheld));
-            match self.unheld(trash).filter(|_| !is_held) {
-                Some(goes) if self.agreed() != Some(goes) => {
-                    aside.give_back()?;
-                    return Ok(Replaced::NoRoom(goes));
-                }
-                Some(Unheld::Trash) => {
-                    aside.give_back()?;
-                    let place = trash.take(&self.repo_root.join(self.path));
-                    let refused = |reason| coded("restore-trash-refused", reason);
-                    Before::Trashed(place.map_err(refused)?)
-                }
-                None | Some(Unheld::Lost) => Before::Aside(aside),
+            Err(error) if on_another_disk(&error).is_some() => {
+                self.refuse_another()?;
+                Ok(Taken::InPlace)
+            }
+            Err(error) => Err(coded("git-restore-failed", error)),
+        }
+    }
+
+    fn refuse_another(&self) -> Result<(), String> {
+        let now = Left::read(self.repo_root, self.path);
+        if self.seen.is_still(&now) {
+            Ok(())
+        } else {
+            Err(coded("restore-changed-since", ""))
+        }
+    }
+
+    fn replace(&self, taken: Taken, trash: &dyn Trash) -> Result<Replaced, String> {
+        let mut taking = Taking::begin(self.act(), self.repo_root);
+        let mut hold = |was| taking.hold(self.path, was, self.is_withheld);
+        let is_kept = match &taken {
+            Taken::Nothing => hold(Standing::Nothing),
+            Taken::Aside(aside) => Standing::read(aside.top(), self.path).is_some_and(hold),
+            Taken::InPlace | Taken::Trashed(_) => self.seen == Left::Nothing,
+        };
+        let goes = self.unheld(trash).filter(|_| !is_kept);
+        if let Some(goes) = goes
+            && self.agreed() != Some(goes)
+        {
+            self.give_back(taken)?;
+            return Ok(Replaced::NoRoom(goes));
+        }
+        let taken = if goes == Some(Unheld::Trash) {
+            self.give_back(taken)?;
+            let place = trash.take(&self.repo_root.join(self.path));
+            Taken::Trashed(place.map_err(|reason| coded("restore-trash-refused", reason))?)
+        } else {
+            taken
+        };
+        let after = match self.write(&taken) {
+            Ok(after) => after,
+            Err(error) => {
+                self.give_back(taken)?;
+                return Err(error);
             }
         };
-        if let Err(error) = self.write() {
-            self.give_back(before)?;
-            return Err(error);
-        }
-        let after = self.left();
         let is_another = !self.seen.is_still(&after);
         let put_back = is_another.then(|| taking.finish(|_| after.clone()));
-        let is_trashed = matches!(before, Before::Trashed(_));
-        if let Before::Aside(aside) = before {
+        let is_trashed = matches!(taken, Taken::Trashed(_));
+        if let Taken::Aside(aside) = taken {
             aside.throw_away();
         }
-        Ok(Replaced::Done {
+        Ok(Replaced::Done(Done {
             put_back: put_back.flatten(),
             is_trashed,
             is_another,
-        })
+            is_still_staged: (self.act() == Act::Restore || self.staged != Staged::Nothing)
+                && self.unstage().is_err(),
+        }))
+    }
+
+    fn act(&self) -> Act {
+        if self.source == "HEAD" {
+            Act::Discard
+        } else {
+            Act::Restore
+        }
     }
 
     /// Where the text goes when it is not held; `None` for one that the last commit has.
@@ -129,58 +188,79 @@ impl Replacing<'_> {
         }
     }
 
-    fn write(&self) -> Result<(), String> {
-        let source = format!("--source={}", self.source);
-        let args = [
-            "restore",
-            &source,
-            "--worktree",
-            "--staged",
-            "--",
-            self.path,
-        ];
-        let error = match run_git_write(self.repo_root, &args) {
-            Ok(run) if run.success => return Ok(()),
-            Ok(run) => coded(
-                "git-restore-failed",
-                first_nonempty_line(&run.stderr).unwrap_or_default(),
-            ),
-            // Ended at its limit it may have written the file.
-            Err(error) => error,
+    /// The version of another commit is in the index for as long as the file is aside, so that a
+    /// later run of Atlas can tell it from what somebody wrote. On an error nothing has changed.
+    fn write(&self, taken: &Taken) -> Result<Left, String> {
+        let as_restore = |error: String| {
+            let codes = ["git-command-failed", "git-discard-failed"];
+            let detail = codes.iter().find_map(|code| error.strip_prefix(code));
+            let restore = |detail| format!("git-restore-failed{detail}");
+            detail.map(restore).unwrap_or(error)
         };
-        clear(self.repo_root, self.source, self.path);
-        Err(error)
-    }
-
-    /// What Git left at the place, and [`Left::Unknown`] when somebody wrote there since.
-    fn left(&self) -> Left {
-        let as_git_stores_it = left(self.repo_root, self.source, self.path);
-        if as_git_stores_it != Left::Unknown {
-            return as_git_stores_it;
+        let version =
+            Version::beside(self.repo_root, self.source, self.path).map_err(as_restore)?;
+        let version = version.ok_or_else(|| coded("restore-source-missing", ""))?;
+        let entry = match self.act() {
+            Act::Restore => Some(self.entry().map_err(as_restore)?),
+            _ => None,
+        };
+        if entry.is_some() {
+            unstage(self.repo_root, Some(self.source), &[self.path]).map_err(as_restore)?;
         }
-        // A version whose line ends Git would now store otherwise still has its own bytes.
-        let before = Left::read(self.repo_root, self.path);
-        let is_same = self.has_the_bytes().unwrap_or(false);
-        if is_same && before.is_still(&Left::read(self.repo_root, self.path)) {
-            before
-        } else {
-            Left::Unknown
-        }
+        let place = self.repo_root.join(self.path);
+        let placed = match taken {
+            Taken::InPlace if self.seen != Left::Nothing => {
+                self.refuse_another().map(|()| version.replace(&place))
+            }
+            _ => Ok(version.place(&place)),
+        };
+        let placed = placed.and_then(|placed| {
+            placed.map_err(|error| match error.kind() {
+                ErrorKind::AlreadyExists => coded("restore-place-taken", ""),
+                _ => coded("git-restore-failed", error),
+            })
+        });
+        placed.inspect_err(|_| {
+            if let Some(entry) = entry
+                && let Err(error) = self.stage_again(&entry)
+            {
+                log::warn!("git: what was staged of a document is not again: {error}");
+            }
+        })
     }
 
-    fn has_the_bytes(&self) -> Result<bool, String> {
-        let version = format!("{}:{}", self.source, self.path);
-        let version = run_git(self.repo_root, &["rev-parse", "--verify", &version])?;
-        let hash = ["hash-object", "--no-filters", "--", self.path];
-        let file = run_git(self.repo_root, &hash)?;
-        Ok(version.success && file.success && version.stdout == file.stdout)
+    /// What the index has of the document, as Git takes it back.
+    fn entry(&self) -> Result<Vec<u8>, String> {
+        let list = ["ls-files", "--stage", "--full-name", "-z", "--", self.path];
+        printed(self.repo_root, &[&AS_SPELLED[..], &list].concat(), b"")
     }
 
-    fn give_back(&self, before: Before) -> Result<(), String> {
-        match before {
-            Before::Nothing => Ok(()),
-            Before::Aside(aside) => aside.give_back(),
-            Before::Trashed(place) => {
+    fn stage_again(&self, entry: &[u8]) -> Result<(), String> {
+        let remove = ["update-index", "--force-remove", "--", self.path];
+        let give = ["update-index", "-z", "--index-info"];
+        let args = if entry.is_empty() { &remove[..] } else { &give };
+        let args = [&AS_SPELLED[..], args].concat();
+        printed_by_write(self.repo_root, &args, entry).map(|_| ())
+    }
+
+    /// The last commit's entry in the index again, so that the replaced text, put back, meets no
+    /// third one there. A file that was new to Git stays named to it.
+    fn unstage(&self) -> Result<(), String> {
+        let said = unstage(self.repo_root, Some("HEAD"), &[self.path]).and_then(|()| {
+            if self.staged != Staged::New {
+                return Ok(());
+            }
+            let add = ["add", "--intent-to-add", "--force", "--", self.path];
+            printed_by_write(self.repo_root, &[&AS_SPELLED[..], &add].concat(), b"").map(|_| ())
+        });
+        said.inspect_err(|error| log::warn!("git: a restored document stays staged: {error}"))
+    }
+
+    fn give_back(&self, taken: Taken) -> Result<(), String> {
+        match taken {
+            Taken::Nothing | Taken::InPlace => Ok(()),
+            Taken::Aside(aside) => aside.give_back(),
+            Taken::Trashed(place) => {
                 let to = self.repo_root.join(self.path);
                 let is_back = place.is_some_and(|place| move_exclusively(&place, &to).is_ok());
                 is_back

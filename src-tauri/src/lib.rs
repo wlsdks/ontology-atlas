@@ -570,6 +570,7 @@ pub fn run() {
             agent_undo::agent_undo_changes,
             agent_undo::agent_undo_undo,
             vault::commands::write_library_collections,
+            vault::commands::vault_connectors_change,
             vault::commands::create_vault_text_file,
             open_vault::commands::vault_edit_frontmatter,
             open_vault::commands::vault_edit_body,

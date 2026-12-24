@@ -57,7 +57,7 @@ export interface GitHeldFile {
 
 /** One act and the files of it that can still be put back. Rust `GitHeldAct`. */
 export interface GitHeldAct {
-  act: "discard" | "side" | "abort";
+  act: "discard" | "restore" | "side" | "abort";
   /** Milliseconds since 1970. */
   takenAt: number;
   /** Puts all of them back. */

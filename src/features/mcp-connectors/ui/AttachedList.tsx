@@ -12,6 +12,7 @@ import {
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
 
+import { connectorPlace } from '../model/connector-place';
 import { ownRefs } from '../model/connector-secrets';
 import { markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
@@ -43,11 +44,11 @@ export function AttachedList({
   /** What the keychain says of each reference; one that is absent is still being asked. */
   keychain: ReadonlyMap<string, KeychainAnswer>;
   isOnHere: (connector: ConnectorRecord) => boolean;
-  waitingHere: ReadonlySet<string>;
-  changedSinceAllowed: ReadonlySet<string>;
-  onToggle: (id: string, enabled: boolean) => void;
-  onAllow: (id: string) => void;
-  onOpenDetail: (id: string) => void;
+  waitingHere: ReadonlySet<ConnectorRecord>;
+  changedSinceAllowed: ReadonlySet<ConnectorRecord>;
+  onToggle: (connector: ConnectorRecord, enabled: boolean) => void;
+  onAllow: (connector: ConnectorRecord) => void;
+  onOpenDetail: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
   countStatedAbove?: boolean;
 }) {
@@ -93,12 +94,13 @@ export function AttachedList({
         const mayTurnOn = problems.length === 0 && !awaitsKeychain;
         const collides = registeredNames.has(connector.name.trim());
         const runs = whatRuns(connector);
+        const exposed = [...connector.env, ...connector.headers].filter((entry) => entry.exposed).map((entry) => entry.name);
         const on = isOnHere(connector);
-        const waiting = waitingHere.has(connector.id);
+        const waiting = waitingHere.has(connector);
         const address = connector.transport === 'http' ? readConnectorAddress(connector.url ?? '') : null;
         return (
           <li
-            key={connector.id}
+            key={connectorPlace(connectors, connector)}
             data-testid={`${testIdPrefix}-item`}
             data-connector-name={connector.name}
             data-connector-enabled={on ? 'true' : 'false'}
@@ -142,7 +144,7 @@ export function AttachedList({
                   checked={on}
                   /* Turning a server off waits for nothing. */
                   disabled={!on && !mayTurnOn}
-                  onChange={(event) => onToggle(connector.id, event.target.checked)}
+                  onChange={(event) => onToggle(connector, event.target.checked)}
                   className="justify-center text-label text-[color:var(--color-text-secondary)]"
                 />
                 <IconButton
@@ -150,7 +152,7 @@ export function AttachedList({
                   label={t('detailOpen', { name: connector.name })}
                   hoverSurface="lift"
                   hoverBorder="strong"
-                  onClick={() => onOpenDetail(connector.id)}
+                  onClick={() => onOpenDetail(connector)}
                 >
                   <MoreHorizontal size={ICON_SIZE.md} aria-hidden />
                 </IconButton>
@@ -164,6 +166,24 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
+              </p>
+            ) : null}
+
+            {exposed.length > 0 ? (
+              <p
+                data-testid={`${testIdPrefix}-item-exposed`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('exposed', { keys: exposed.join(', ') })}
+              </p>
+            ) : null}
+
+            {connector.lineHoldsSecret ? (
+              <p
+                data-testid={`${testIdPrefix}-item-exposed-line`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('exposedLine')}
               </p>
             ) : null}
 
@@ -193,9 +213,9 @@ export function AttachedList({
             {waiting ? (
               <WaitingHere
                 connector={connector}
-                changed={changedSinceAllowed.has(connector.id)}
+                changed={changedSinceAllowed.has(connector)}
                 mayAllow={mayTurnOn}
-                onAllow={() => onAllow(connector.id)}
+                onAllow={() => onAllow(connector)}
                 testIdPrefix={testIdPrefix}
               />
             ) : null}
