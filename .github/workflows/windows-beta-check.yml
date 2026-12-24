@@ -214,8 +214,8 @@ jobs:
   # - Test and lint jobs place an empty stand-in for the sidecar: Tauri's `externalBin` needs the file
   #   to exist, and no test starts it (the MCP tests start the binary Cargo builds for them).
   #
-  # Only main saves a Rust cache, and every whole run of it saves each job's, so a pull request restores
-  # one at most a whole run old. `RUST_CRATES` is set on the cargo steps alone, never on a job:
+  # Only main saves a Rust cache, and every whole run of it saves each one a job has, so a pull request
+  # restores one at most a whole run old. `RUST_CRATES` is set on the cargo steps alone, never on a job:
   # `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable it sees into its key, so a
   # job-level selection gave pull requests a key main never saved
   # (`tests/contract/ci-gates/rust-cache-refresh.contract.test.ts`).
@@ -425,12 +425,8 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # No Rust cache here or in the app's check on Linux, because both cost more than they saved
+      # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
 
       # The tests write thousands of small files in the temporary folder, which is on C:, the system
       # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
@@ -637,13 +633,8 @@ jobs:
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
             libssl-dev libxdo-dev libdbus-1-dev
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          shared-key: linux-app-check
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # No Rust cache here or in the Windows tests, because both cost more than they saved
+      # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
 
       # Tauri's build script requires the `externalBin` file to exist; check and clippy never run it,
       # so an empty stand-in saves building the MCP program.
