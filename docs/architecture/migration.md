@@ -1266,7 +1266,6 @@ pass the door (S10).
 - 2026-12-24: the trial the plan asks for before S15 ran with the real Claude adapter (0.119.2, 22 prompts):
   the actor, the two runners and the pure judge stand, and a cancel keeps the process alive. Codex was not
   signed in on that computer, so all its cases are open; they are needed before S16 takes Codex.
-||||||| 1bbab3f072
 - 2026-12-24: S15 is cut in slices, and the first, built now, holds no Rust: the built-in agent's
   conversation moves from the map's page to a store beside the pages
   (`src/widgets/vault-agent-panel/model/conversation-store.ts`), one for each folder.
