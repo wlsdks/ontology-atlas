@@ -867,7 +867,10 @@ describe('the tests a head behind main shares with main', () => {
       writeFileSync(join(root, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'] } } }));
       writeFileSync(join(root, 'src/a.ts'), 'export const a = (x: number): number => x;\n');
       writeFileSync(join(root, 'src/c.ts'), 'export const c = 1;\n');
-      writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+      const locked = "lockfileVersion: '9.0'\n";
+      writeFileSync(join(root, 'pnpm-lock.yaml'), locked);
+      mkdirSync(join(root, 'node_modules/.pnpm'));
+      writeFileSync(join(root, 'node_modules/.pnpm/lock.yaml'), locked);
       git('add', '.');
       git('commit', '-qm', 'chore: typed base');
       const main = commit('typed-main', 'main', 'src/a.ts', 'export const a = (x: string): string => x;\n');
@@ -909,7 +912,7 @@ describe('the tests a head behind main shares with main', () => {
       }
     });
 
-    it("installs the trial merge's own packages when the checkout has others or none, and gives no verdict when it cannot", () => {
+    it("installs the trial merge's own packages when the checkout installed others or none, and gives no verdict when it cannot", () => {
       const { root, main, head } = typedRepo();
       try {
         const run = (install) => runSharedTests({
@@ -917,12 +920,11 @@ describe('the tests a head behind main shares with main', () => {
           contractCommands: [['node', ['-e', "require('node:fs').accessSync('node_modules/own')"]]],
         });
         const OWN = ['node', ['-e', "require('node:fs').mkdirSync('node_modules/own', { recursive: true })"]];
-        writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nchanged: true\n");
-        assert.equal(run(OWN).state, 'passed', 'the contracts ran with the installed packages');
+        writeFileSync(join(root, 'node_modules/.pnpm/lock.yaml'), "lockfileVersion: '9.0'\nolder: true\n");
+        assert.equal(run(OWN).state, 'passed', 'a checkout that pulled a lockfile and installed nothing lends no packages');
         const failed = run(['node', ['-e', "console.error('registry is down'); process.exit(1)"]]);
         assert.deepEqual([failed.state, failed.detail], ['error', 'its packages could not be installed (registry is down)']);
         rmSync(join(root, 'node_modules'), { recursive: true });
-        execFileSync('git', ['checkout', '-q', 'pnpm-lock.yaml'], { cwd: root });
         assert.equal(run(OWN).state, 'passed');
         assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'the trial worktree is removed');
       } finally {
