@@ -95,9 +95,10 @@ pub struct Listed {
     /// None for a plain shell.
     pub agent: Option<Agent>,
     /// Claude Code left with 1 instead of going on with the conversation, and Atlas's line went on to
-    /// begin it anew, which Claude Code refuses where it exists. It stays so. It can be forged as
-    /// [`Agent`] can: it may change words or give the next Continue a spare id, and never send
-    /// anything.
+    /// begin it anew, which Claude Code refuses where it exists. It stays so. It does not prove that
+    /// the new conversation, or the spare, exists: a No to "Trust this folder?" ends it before that.
+    /// It can be forged as [`Agent`] can: it may change words or give the next Continue a spare id,
+    /// and never send anything.
     pub began_anew: bool,
     /// The line went over to the spare of [`ClaudeStart::ContinueOrSpare`]. It stays so and can be
     /// forged alike.
