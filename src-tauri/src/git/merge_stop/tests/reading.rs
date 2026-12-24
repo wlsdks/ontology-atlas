@@ -352,7 +352,7 @@ fn a_pull_brings_nothing_over_an_ignored_and_a_new_file() {
     planted.write("made.log", "mine\n");
     planted.write("new.txt", "mine too\n");
     let before = Whole::of(&planted);
-    let answer = json!(crate::git::remote::git_pull(planted.vault()).unwrap());
+    let answer = json!(crate::git::test_support::presses::git_pull(planted.vault()).unwrap());
     assert_eq!(
         answer,
         json!({"ok": false, "inWay": ["made.log", "new.txt"]})

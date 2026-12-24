@@ -2,6 +2,7 @@ import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
 import type { GitOperation } from "../tauri-git";
 import type { GitNoTick } from "./changes";
+import { inTurn } from "./turn-wait";
 
 /** Typed wrappers over `src-tauri/src/git/repository_commit.rs`, which owns the contract. */
 
@@ -40,7 +41,9 @@ export async function gitCommitChosen(
   vaultPath: string,
   asked: { subject: string; description: string | null; branch: string | null; files: readonly GitShownFile[] },
 ): Promise<GitCommitAnswer | null> {
-  return (await nativeInvoke()?.<GitCommitAnswer | null>("git_commit_chosen", { vaultPath, ...asked })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "commit", () => invoke<GitCommitAnswer | null>("git_commit_chosen", { vaultPath, ...asked }))) ?? null;
 }
 
 /** Ends the commit that runs, hooks included. Its own answer says whether it was made. */

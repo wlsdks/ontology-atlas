@@ -2,6 +2,7 @@ import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
 import type { GitOperation } from "../tauri-git";
 import type { GitCommitAnswer, GitShownFile } from "./commit";
+import { inTurn } from "./turn-wait";
 
 /**
  * Typed wrappers over `src-tauri/src/git/merge_stop.rs`, which owns the contract: what Git was stopped
@@ -146,7 +147,9 @@ export async function gitConflictSettle(
   vaultPath: string,
   asked: { path: string; stamp: string; choice: GitSettleChoice; replace?: boolean },
 ): Promise<GitSettleAnswer | null> {
-  return (await nativeInvoke()?.<GitSettleAnswer | null>("git_conflict_settle", { vaultPath, ...asked })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "file", () => invoke<GitSettleAnswer | null>("git_conflict_settle", { vaultPath, ...asked }))) ?? null;
 }
 
 /** Changes nothing. */
@@ -156,10 +159,14 @@ export async function gitMergeAbortAsk(vaultPath: string): Promise<GitAbortQuest
 
 /** `question` as it was asked, so that nothing goes that the person was not told of. */
 export async function gitMergeAbort(vaultPath: string, question: string): Promise<GitAbortAnswer | null> {
-  return (await nativeInvoke()?.<GitAbortAnswer | null>("git_merge_abort", { vaultPath, question })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "merge", () => invoke<GitAbortAnswer | null>("git_merge_abort", { vaultPath, question }))) ?? null;
 }
 
 /** Commits all that is staged, once each conflict is settled as `files` shows it. `gitCommitStop` ends it. */
 export async function gitMergeFinish(vaultPath: string, files: readonly Pick<GitShownFile, "path" | "stamp">[]): Promise<GitFinishAnswer | null> {
-  return (await nativeInvoke()?.<GitFinishAnswer | null>("git_merge_finish", { vaultPath, files })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "commit", () => invoke<GitFinishAnswer | null>("git_merge_finish", { vaultPath, files }))) ?? null;
 }

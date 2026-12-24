@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{git_fetch, git_pull, git_push_only};
 
 mod in_way;
 
@@ -170,7 +171,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
     );
 
     let head = scratch.git(&["rev-parse", "HEAD"]);
-    crate::git::snapshot::git_push_only(
+    git_push_only(
         scratch.vault(),
         "main".into(),
         head.clone(),

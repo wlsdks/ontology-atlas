@@ -1,5 +1,6 @@
 use super::version_text::{git_text_at, git_text_before};
 use super::*;
+use crate::git::test_support::presses::git_restore_file;
 
 /// What the page showed when it read `file` as it is now.
 fn shown(file: &std::path::Path) -> RestoreOver {

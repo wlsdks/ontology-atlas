@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+use act_door::Turn;
 use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError, HardeningError};
 use machine_calls::program_search::{
@@ -397,9 +398,19 @@ pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Read, args).map(GitRun::from)
 }
 
-/// A local change.
-pub(super) fn run_git_write(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+/// A local change, in the caller's turn, as every run below that takes one.
+pub(super) fn run_git_write(_turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_local(cwd, LocalRun::Write, args).map(GitRun::from)
+}
+
+/// [`run_git_write`] that reads `stdin`, answered as `git` printed it.
+pub(super) fn run_git_write_with_input(
+    _turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    run_local_with_input(cwd, LocalRun::Write, args, stdin)
 }
 
 /// Generous so a slow first pull finishes; it bounds a remote that accepts the
@@ -425,7 +436,7 @@ pub(super) fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), Stri
 
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
-pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub(super) fn run_network_git(_turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_network_git_bytes(cwd, args).map(GitRun::from)
 }
 
@@ -433,10 +444,11 @@ pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, Strin
 /// network runner (the `git-remote` outbound row). `Ok(false)` when Git ran and failed.
 #[cfg(not(windows))]
 pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
-    run_network_git(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success)
+    run_network_git_bytes(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success())
 }
 
-/// [`run_network_git`] with what `git` printed as it is: a file's name is any bytes.
+/// A question that may have to fetch what a clone without all its content lacks, answered as `git`
+/// printed it: a file's name is any bytes.
 pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     refuse_named_program(cwd, args)?;
     run_with_network(cwd, args)
@@ -444,7 +456,11 @@ pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutp
 
 /// Runs `git merge` as the second half of a pull: past every refusal a pull itself meets, since it
 /// writes the same files, and with a network, which a clone without all its content fetches from.
-pub(super) fn run_merge_half_of_pull(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+pub(super) fn run_merge_half_of_pull(
+    _turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+) -> Result<GitRun, String> {
     refuse_named_program(cwd, &["pull"])?;
     run_with_network(cwd, args).map(GitRun::from)
 }
@@ -465,6 +481,7 @@ fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
 /// may never return: on Unix it runs in its own process group, and on expiry the group is ended with
 /// every program it started.
 pub(super) fn run_git_with_deadline(
+    _turn: &Turn,
     cwd: &Path,
     args: &[&str],
     deadline: Duration,
@@ -509,6 +526,7 @@ pub(super) enum StoppableRun {
 /// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
 /// start or the end of `git`. One that is stopped before it began starts nothing.
 pub(super) fn run_git_until_stopped(
+    _turn: &Turn,
     cwd: &Path,
     args: &[&str],
     stdin: &[u8],

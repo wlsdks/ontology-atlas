@@ -45,6 +45,7 @@ mod summary_freshness;
 mod test_support;
 #[cfg(test)]
 mod tests;
+mod turn;
 mod unseen_edits;
 
 // Which repository is this?

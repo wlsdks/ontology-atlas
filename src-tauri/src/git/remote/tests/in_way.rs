@@ -7,8 +7,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use crate::git::remote::git_pull;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::git_pull;
 
 #[cfg(unix)]
 mod as_git_merges;

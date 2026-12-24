@@ -9,23 +9,25 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::discard::{take_up_unfinished, take_up_when_idle};
+use super::discard::take_up_unfinished;
 use super::held_files::readable;
-use super::held_text::OnlyAct;
 use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
+use super::repository_commit::running::Doing;
 use super::repository_files::printed;
 use super::runner::git_command;
+use super::turn::{at_once, in_turn, in_turn_until_stopped};
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 
 mod abort;
 mod conflicts;
 mod entries;
-mod finish;
+pub(super) mod finish;
 mod left_marks;
 mod lines;
 mod marks;
@@ -40,7 +42,7 @@ use abort::{Aborted, Plan};
 use conflicts::{GitConflict, conflicts};
 use lines::GitConflictLines;
 use other_side::GitStoppedSides;
-use settle::Choice;
+pub(super) use settle::Choice;
 use stopped::{Made, Stopped};
 
 /// What a terminal does in place of Atlas where Atlas cannot say what would go.
@@ -228,25 +230,35 @@ pub enum GitSettleAnswer {
 }
 
 /// Settles one file of a merge and stages that. `None` outside a repository.
-#[tauri::command(async)]
-pub fn git_conflict_settle(
+#[tauri::command]
+pub async fn git_conflict_settle(
     vault_path: String,
     path: String,
     stamp: String,
     choice: Choice,
     replace: Option<bool>,
 ) -> Result<Option<GitSettleAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let Some(repo_root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        let only_act = OnlyAct::wait(&repo_root);
-        take_up_unfinished(&repo_root, &only_act);
-        let may_replace = replace.unwrap_or(false);
-        let answer = settle::settle(&repo_root, &path, &stamp, choice, may_replace);
-        let locked = |file| GitSettleAnswer::Locked { file };
-        or_locked(&repo_root, answer, locked).map(Some)
+    in_turn(vault_path, Doing::File, move |turn, vault| {
+        let shown = FileShown { path, stamp };
+        settle_conflict(turn, vault, &shown, choice, replace.unwrap_or(false))
     })
+    .await
+}
+
+pub(super) fn settle_conflict(
+    turn: &Turn,
+    vault: &GrantedVault,
+    shown: &FileShown,
+    choice: Choice,
+    may_replace: bool,
+) -> Result<Option<GitSettleAnswer>, String> {
+    let Some(repo_root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    take_up_unfinished(turn, &repo_root);
+    let answer = settle::settle(turn, &repo_root, shown, choice, may_replace);
+    let locked = |file| GitSettleAnswer::Locked { file };
+    or_locked(&repo_root, answer, locked).map(Some)
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -275,15 +287,22 @@ pub enum GitAbortQuestion {
 }
 
 /// What an abort of the merge would take with it. Changes nothing.
-#[tauri::command(async)]
-pub fn git_merge_abort_ask(vault_path: String) -> Result<Option<GitAbortQuestion>, String> {
-    crate::blocking::in_place(|| {
-        let Some(repo_root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        take_up_when_idle(&repo_root);
-        ask(&repo_root).map(Some)
-    })
+#[tauri::command]
+pub async fn git_merge_abort_ask(vault_path: String) -> Result<Option<GitAbortQuestion>, String> {
+    at_once(vault_path, |turn, vault| ask_of_abort(turn.as_ref(), vault)).await
+}
+
+pub(super) fn ask_of_abort(
+    turn: Option<&Turn>,
+    vault: &GrantedVault,
+) -> Result<Option<GitAbortQuestion>, String> {
+    let Some(repo_root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    if let Some(turn) = turn {
+        take_up_unfinished(turn, &repo_root);
+    }
+    ask(&repo_root).map(Some)
 }
 
 fn ask(repo_root: &Path) -> Result<GitAbortQuestion, String> {
@@ -338,27 +357,35 @@ pub enum GitAbortAnswer {
 }
 
 /// Aborts the merge as `question` said. `None` outside a repository.
-#[tauri::command(async)]
-pub fn git_merge_abort(
+#[tauri::command]
+pub async fn git_merge_abort(
     vault_path: String,
     question: String,
 ) -> Result<Option<GitAbortAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let Some(repo_root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        let only_act = OnlyAct::wait(&repo_root);
-        take_up_unfinished(&repo_root, &only_act);
-        let answer = match press_abort(&repo_root, &question) {
-            Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
-            answer => answer,
-        };
-        let locked = |file| GitAbortAnswer::Locked { file };
-        or_locked(&repo_root, answer, locked).map(Some)
+    in_turn(vault_path, Doing::Merge, move |turn, vault| {
+        abort_merge(turn, vault, &question)
     })
+    .await
 }
 
-fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, String> {
+pub(super) fn abort_merge(
+    turn: &Turn,
+    vault: &GrantedVault,
+    question: &str,
+) -> Result<Option<GitAbortAnswer>, String> {
+    let Some(repo_root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    take_up_unfinished(turn, &repo_root);
+    let answer = match press_abort(turn, &repo_root, question) {
+        Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
+        answer => answer,
+    };
+    let locked = |file| GitAbortAnswer::Locked { file };
+    or_locked(&repo_root, answer, locked).map(Some)
+}
+
+fn press_abort(turn: &Turn, repo_root: &Path, question: &str) -> Result<GitAbortAnswer, String> {
     let Some(stopped) = Stopped::read(repo_root)? else {
         return Ok(GitAbortAnswer::Changed);
     };
@@ -367,7 +394,7 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
     };
     let plan = Plan::read(repo_root, &stopped, merged)?;
     Ok(
-        match abort::abort(repo_root, &stopped, merged, &plan, question)? {
+        match abort::abort(turn, repo_root, &stopped, merged, &plan, question)? {
             Aborted::Done { put_back } => GitAbortAnswer::Aborted {
                 put_back,
                 kept: plan.kept(),
@@ -409,8 +436,8 @@ fn is_about_a_lock(said: &str) -> bool {
 /// A file as the page showed it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct FileShown {
-    path: String,
-    stamp: String,
+    pub(super) path: String,
+    pub(super) stamp: String,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -430,18 +457,15 @@ pub struct NotReady {
 /// Commits the merge with the message Git prepared, once each conflict was settled as `files` shows
 /// it. Everything that is staged goes in, as Git has it with a merge. `None` outside a repository.
 /// `git_commit_stop` ends it.
-#[tauri::command(async)]
-pub fn git_merge_finish(
+#[tauri::command]
+pub async fn git_merge_finish(
     vault_path: String,
     files: Vec<FileShown>,
 ) -> Result<Option<GitFinishAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let Some(repo_root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        let _only_act = OnlyAct::wait(&repo_root);
-        finish::finish(&repo_root, &files).map(Some)
+    in_turn_until_stopped(vault_path, move |turn, running| {
+        finish::finish(turn, running, &files)
     })
+    .await
 }
 
 fn repository_of(vault_path: &str) -> Result<Option<PathBuf>, String> {

@@ -4,7 +4,7 @@
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
-use crate::git::held_text::git_held_texts;
+use crate::git::test_support::presses::git_held_texts;
 
 /// Settled in part, so that the merge is not ready.
 const BY_HAND: &str =

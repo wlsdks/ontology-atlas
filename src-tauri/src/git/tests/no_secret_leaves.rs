@@ -11,10 +11,9 @@ use crate::git::briefing::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
-use crate::git::discard::{git_discard, git_discard_ask};
 use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
-use crate::git::held_text::{git_held_text, git_held_texts, git_put_back};
+use crate::git::held_text::git_held_text;
 use crate::git::incoming::git_incoming;
 use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use crate::git::passages::git_passages;
@@ -26,6 +25,9 @@ use crate::git::repository_history::git_repository_history;
 use crate::git::repository_history::opened::git_repository_commit;
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{
+    git_discard, git_discard_ask, git_held_texts, git_put_back,
+};
 
 const PLANTED: &str = "hunter2";
 const DOTENV: &str = "TOKEN=hunter2\nPORT=1\nHOST=a\n";

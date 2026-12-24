@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::a_turn;
 use std::fs;
 
 fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
@@ -13,6 +14,7 @@ fn git_recheck_undo(
     message: String,
 ) -> Result<RecheckUndo, String> {
     undo_run(
+        &a_turn(),
         &open_vault(&vault_path)?,
         &run_commit,
         paths,
@@ -62,9 +64,12 @@ fn journaled(scratch: &Scratch, vault: &str) -> Vault {
 
 fn commit(vault: &Vault, pass: &str, head: &str, documents: Vec<RecheckDocument>) -> RecheckCommit {
     commit_documents(
+        &a_turn(),
         vault,
-        "round-1",
-        pass,
+        RunIds {
+            round: "round-1",
+            pass,
+        },
         head,
         "docs: recheck concepts against the code",
         documents,
@@ -158,7 +163,7 @@ fn a_folder_outside_git_reads_as_no_repository() {
 fn a_folder_outside_git_has_no_run_to_put_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let journals = dir.path().join("journals");
-    let answer = |vault: &Path| recover_in(&vault.to_string_lossy(), &journals);
+    let answer = |vault: &Path| recover_in(&a_turn(), &vault.to_string_lossy(), &journals);
     let vault = dir.path().join("atlas-recheck-no-git");
     fs::create_dir_all(&vault).unwrap();
     assert!(matches!(answer(&vault), Ok(None)), "{:?}", answer(&vault));
@@ -254,9 +259,12 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
     let opened = journaled(&scratch, &vault);
     let refund = scratch.work.join("docs/capabilities/refund.md");
     let result = commit_documents(
+        &a_turn(),
         &opened,
-        "round-1",
-        "pass-3",
+        RunIds {
+            round: "round-1",
+            pass: "pass-3",
+        },
         &head,
         "docs: recheck 2 concepts against the code",
         vec![
@@ -334,7 +342,7 @@ fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
         MARKED.replace("Pay", "pay"),
     )
     .unwrap();
-    let recovered = recover_run(&opened).unwrap().unwrap();
+    let recovered = recover_run(&a_turn(), &opened).unwrap().unwrap();
     assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(
         (recovered.round_id.as_str(), recovered.pass_id.as_str()),
@@ -344,7 +352,7 @@ fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
         read(&scratch, "docs/capabilities/pay.md"),
         STALE.replace("Pay", "pay")
     );
-    assert!(recover_run(&opened).unwrap().is_none());
+    assert!(recover_run(&a_turn(), &opened).unwrap().is_none());
     assert_eq!(scratch.git(&["status", "--porcelain"]), status_before);
 }
 
@@ -370,12 +378,14 @@ fn a_committed_run_is_left_alone_while_git_does_not_answer() {
         fs::create_dir_all(&programs).unwrap();
         crate::test_git::stand_in::git_that_never_finishes(&programs, "status");
         let _installed = crate::test_git::stand_in::install(&programs, Duration::from_secs(2));
-        let error = recover_run(&opened).map(|_| ()).unwrap_err();
+        let error = recover_run(&a_turn(), &opened).map(|_| ()).unwrap_err();
         assert!(error.starts_with("git-read-timeout"), "{error}");
     }
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), committed);
 
-    let recovered = recover_run(&opened).unwrap().expect("the journal stayed");
+    let recovered = recover_run(&a_turn(), &opened)
+        .unwrap()
+        .expect("the journal stayed");
     assert!(recovered.restored.is_empty());
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), committed);
 }
@@ -403,7 +413,11 @@ fn a_journal_planted_in_the_folder_is_never_read() {
     )
     .unwrap();
     fs::write(scratch.work.join("docs/capabilities/pay.md"), &on_disk).unwrap();
-    assert!(recover_run(&journaled(&scratch, &vault)).unwrap().is_none());
+    assert!(
+        recover_run(&a_turn(), &journaled(&scratch, &vault))
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), on_disk);
 }
 
@@ -737,9 +751,12 @@ fn switching_to_the_default_branch_after_the_turn_holds_the_commit() {
     scratch.git(&["checkout", "-q", "work"]);
     let work = scratch.work.clone();
     let result = commit_documents(
+        &a_turn(),
         &opened,
-        "round-1",
-        "pass-7",
+        RunIds {
+            round: "round-1",
+            pass: "pass-7",
+        },
         &head,
         "docs: recheck",
         vec![document("capabilities/pay.md", "pay")],
@@ -798,6 +815,7 @@ fn a_refused_undo_puts_back_what_it_changed_and_leaves_a_persons_edit() {
     let opened = open_vault(&vault).unwrap();
     let refund = scratch.work.join("docs/capabilities/refund.md");
     let undo = undo_run(
+        &a_turn(),
         &opened,
         &run,
         vec![
@@ -973,6 +991,7 @@ fn a_run_and_its_undo_start_no_hook_and_commit_nothing_a_hook_would_add() {
     };
     holds("docs: recheck concepts against the code");
     let undo = undo_run(
+        &a_turn(),
         &opened,
         &result.commit.unwrap(),
         result.written,
@@ -1009,9 +1028,12 @@ fn a_document_saved_while_it_is_committed_is_named_and_its_commit_left_to_undo()
     };
     let pay = scratch.work.join("docs/capabilities/pay.md");
     let result = commit_documents(
+        &a_turn(),
         &opened,
-        "round-1",
-        "pass-11",
+        RunIds {
+            round: "round-1",
+            pass: "pass-11",
+        },
         &head,
         "docs: mark",
         documents(),
@@ -1027,6 +1049,7 @@ fn a_document_saved_while_it_is_committed_is_named_and_its_commit_left_to_undo()
     assert_eq!(scratch.git(&["rev-parse", "HEAD~1"]), head);
     assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
     let undo = undo_run(
+        &a_turn(),
         &opened,
         &result.commit.unwrap(),
         result.written,
@@ -1136,70 +1159,17 @@ fn commit_with(
 ) -> Result<RecheckCommit, String> {
     let documents = vec![document(&format!("capabilities/{name}.md"), name)];
     commit_documents(
+        &a_turn(),
         vault,
-        "round-1",
-        "pass-15",
+        RunIds {
+            round: "round-1",
+            pass: "pass-15",
+        },
         head,
         "docs: mark",
         documents,
         during,
     )
-}
-
-#[test]
-fn coming_back_to_a_folder_while_its_run_commits_recovers_nothing() {
-    let (scratch, vault) = vault_in_repository("recheck-recover-while-running");
-    let opened = journaled(&scratch, &vault);
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-    let result = commit_with(&opened, &head, "pay", || {
-        assert!(recover_run(&journaled(&scratch, &vault)).unwrap().is_none());
-    })
-    .unwrap();
-    assert_eq!(result.outcome, "committed");
-    assert!(result.rewritten.is_empty());
-    assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
-    assert!(read(&scratch, "docs/capabilities/pay.md").contains("evidence_checked"));
-}
-
-#[test]
-fn a_second_run_in_one_folder_waits_for_the_first_and_finds_head_moved() {
-    let (scratch, vault) = vault_in_repository("recheck-second-run-waits");
-    let (opened, second) = (journaled(&scratch, &vault), journaled(&scratch, &vault));
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let expected = head.clone();
-    let first = commit_with(&opened, &head, "pay", || {
-        std::thread::spawn(move || {
-            let _ = sender.send(commit_with(&second, &expected, "refund", || {}));
-        });
-        let early = receiver.recv_timeout(Duration::from_millis(400));
-        assert!(early.is_err(), "it answered beside the first: {early:?}");
-    })
-    .unwrap();
-    assert_eq!(first.outcome, "committed");
-    let second = receiver.recv_timeout(Duration::from_secs(30)).unwrap();
-    assert_eq!(second.unwrap().outcome, "head-moved");
-}
-
-#[test]
-fn a_run_that_ends_early_gives_up_its_turn() {
-    let (scratch, vault) = vault_in_repository("recheck-turn-given-up");
-    let opened = journaled(&scratch, &vault);
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-    let climbing = vec![document("../outside.md", "pay")];
-    assert!(
-        commit_documents(
-            &opened,
-            "round-1",
-            "pass-16",
-            &head,
-            "docs: mark",
-            climbing,
-            || {}
-        )
-        .is_err()
-    );
-    assert!(opened.try_turn().is_some());
 }
 
 /// The program the person signs with, which their own config names, waits for a hand on a key.
@@ -1308,14 +1278,17 @@ fn a_newer_recheck_journal_is_kept_as_it_is() {
     let journal = opened.journal.clone().unwrap();
     fs::create_dir_all(journal.parent().unwrap()).unwrap();
     fs::write(&journal, NEWER_JOURNAL).unwrap();
-    assert!(recover_run(&opened).unwrap().is_none());
+    assert!(recover_run(&a_turn(), &opened).unwrap().is_none());
     assert_eq!(fs::read(&journal).unwrap(), NEWER_JOURNAL);
 
     let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
     let refused = commit_documents(
+        &a_turn(),
         &opened,
-        "round-2",
-        "pass-2",
+        RunIds {
+            round: "round-2",
+            pass: "pass-2",
+        },
         &head,
         "docs: recheck concepts against the code",
         vec![document("capabilities/pay.md", "pay")],
@@ -1343,16 +1316,19 @@ fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for
 
     let in_use = ::confined_files::fault_points::FaultRun::unreadable(&journal);
     let refused = commit_documents(
+        &a_turn(),
         &opened,
-        "round-2",
-        "pass-2",
+        RunIds {
+            round: "round-2",
+            pass: "pass-2",
+        },
         &head,
         "docs: recheck concepts against the code",
         vec![document("capabilities/pay.md", "pay")],
         || {},
     );
     assert!(refused.is_err());
-    assert!(recover_run(&opened).is_err());
+    assert!(recover_run(&a_turn(), &opened).is_err());
     drop(in_use);
 
     assert_eq!(fs::read(&journal).unwrap(), left);
@@ -1360,7 +1336,7 @@ fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for
         read(&scratch, "docs/capabilities/pay.md"),
         STALE.replace("Pay", "pay")
     );
-    let recovered = recover_run(&opened).unwrap().unwrap();
+    let recovered = recover_run(&a_turn(), &opened).unwrap().unwrap();
     assert_eq!(recovered.round_id, "round-1");
 }
 
@@ -1371,7 +1347,7 @@ fn a_damaged_recheck_journal_is_set_aside_and_never_deleted() {
     let journal = opened.journal.clone().unwrap();
     fs::create_dir_all(journal.parent().unwrap()).unwrap();
     fs::write(&journal, b"{ cut short").unwrap();
-    assert!(recover_run(&opened).unwrap().is_none());
+    assert!(recover_run(&a_turn(), &opened).unwrap().is_none());
     assert!(!journal.exists());
     let aside: Vec<Vec<u8>> = fs::read_dir(journal.parent().unwrap())
         .unwrap()
@@ -1391,9 +1367,12 @@ fn a_commit_before_recovery_keeps_a_damaged_journal_and_an_unfinished_run() {
     let commit = |pass: &str| {
         let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
         commit_documents(
+            &a_turn(),
             &opened,
-            "round-2",
-            pass,
+            RunIds {
+                round: "round-2",
+                pass,
+            },
             &head,
             "docs: recheck concepts against the code",
             vec![document("capabilities/pay.md", "pay")],
@@ -1435,6 +1414,7 @@ fn a_document_only_the_repository_filters_holds_the_run_and_its_undo_before_any_
     .unwrap();
 
     let undone = undo_run(
+        &a_turn(),
         &journal,
         &run,
         vec!["capabilities/refund.md".into()],
@@ -1565,7 +1545,7 @@ fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
             documents: vec![pay.clone()],
         })
         .unwrap();
-    let recovered = recover_run(&opened).unwrap().unwrap();
+    let recovered = recover_run(&a_turn(), &opened).unwrap().unwrap();
     assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), pay.before);
 }
@@ -1646,6 +1626,7 @@ fn a_document_whose_name_the_disk_keeps_decomposed_is_committed_and_undone() {
     let result = commit(&opened, "pass-1", &head, vec![document(name, "pay")]);
     assert_eq!(result.outcome, "committed");
     let undo = undo_run(
+        &a_turn(),
         &opened,
         &result.commit.unwrap(),
         result.written,

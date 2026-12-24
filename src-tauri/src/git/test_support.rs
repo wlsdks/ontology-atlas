@@ -1,3 +1,5 @@
+pub(super) mod presses;
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;

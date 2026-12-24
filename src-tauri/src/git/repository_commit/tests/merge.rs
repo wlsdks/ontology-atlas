@@ -5,6 +5,8 @@ use super::locks::{AnotherGit, LetGo};
 use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
+use crate::git::repository_commit::running::Doing;
+use crate::git::test_support::presses::a_turn;
 
 /// The files that were in conflict, each settled in its own way.
 pub(super) const SETTLED: [&str; 3] = ["edited.txt", "gone.txt", "ours.txt"];
@@ -65,7 +67,13 @@ impl Planted {
     /// Finishes the merge with [`SETTLED`], after `changed` said which are not as they were shown.
     fn finish_when(&self, changed: impl FnOnce() -> Result<Vec<String>, String>) -> Value {
         let repo_root = crate::verbatim::canonicalize(&self.work).unwrap();
-        let answer = commit_stopped_merge(&repo_root, None, &SETTLED, changed);
+        let answer = commit_stopped_merge(
+            &a_turn(),
+            &Running::start(Doing::Commit, repo_root),
+            None,
+            &SETTLED,
+            changed,
+        );
         serde_json::to_value(answer.unwrap()).unwrap()
     }
 
@@ -134,7 +142,13 @@ fn a_merge_takes_the_message_it_is_given() {
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
     let finish = |subject: &str| {
         let message = Some((subject, Some("# Why.\n")));
-        let answer = commit_stopped_merge(&repo_root, message, &SETTLED, || Ok(Vec::new()));
+        let answer = commit_stopped_merge(
+            &a_turn(),
+            &Running::start(Doing::Commit, repo_root.clone()),
+            message,
+            &SETTLED,
+            || Ok(Vec::new()),
+        );
         serde_json::to_value(answer.unwrap()).unwrap()
     };
     planted.stays_stopped(&json!({ "state": "noSubject" }), || finish(" \n"));
@@ -258,7 +272,13 @@ fn a_conflict_that_was_not_given_keeps_the_merge_stopped() {
     let planted = settled_merge("merge-open");
     let before = planted.stopped();
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
-    let answer = commit_stopped_merge(&repo_root, None, &["gone.txt"], || Ok(Vec::new()));
+    let answer = commit_stopped_merge(
+        &a_turn(),
+        &Running::start(Doing::Commit, repo_root),
+        None,
+        &["gone.txt"],
+        || Ok(Vec::new()),
+    );
     let answer = serde_json::to_value(answer.unwrap()).unwrap();
     assert_eq!(
         (&answer["state"], &answer["by"]),
@@ -303,7 +323,14 @@ fn a_merge_of_two_branches_at_once_names_them_all() {
         let from = usize::from(!has_a_commit);
         let sides: Vec<&str> = sides.lines().skip(from).collect();
         let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
-        let answer = commit_stopped_merge(&repo_root, None, &[], || Ok(Vec::new())).unwrap();
+        let answer = commit_stopped_merge(
+            &a_turn(),
+            &Running::start(Doing::Commit, repo_root),
+            None,
+            &[],
+            || Ok(Vec::new()),
+        )
+        .unwrap();
         assert_only_what_was_chosen(&planted, &serde_json::to_value(answer).unwrap(), 2);
         assert_eq!(planted.parents(), sides.join(" "));
     }

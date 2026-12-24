@@ -2,8 +2,9 @@ use std::fs;
 
 use super::*;
 use crate::git::changes::file_time;
-use crate::git::document::{RestoreOver, git_restore_file};
+use crate::git::document::RestoreOver;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::git_restore_file;
 use serde_json::{Value, json};
 
 fn before(scratch: &Scratch, path: &str, commit: &str) -> GitVersionText {

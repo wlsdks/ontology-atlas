@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use act_door::Turn;
+
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_text::{Act, Aside, Left, Version};
@@ -27,6 +29,7 @@ pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
 /// Writes the version of the commit `head` at `path`, where nothing stands, and says what it left.
 /// `aside` is the file that stood there.
 pub(super) fn write(
+    turn: &Turn,
     repo_root: &Path,
     head: &str,
     path: &str,
@@ -40,19 +43,20 @@ pub(super) fn write(
     }
     let source = format!("--source={head}");
     let args = ["restore", &source, "--worktree", "--", path];
-    let error = match run_git_write(repo_root, &[&AS_SPELLED[..], &args].concat()) {
+    let error = match run_git_write(turn, repo_root, &[&AS_SPELLED[..], &args].concat()) {
         Ok(run) if run.success => return Ok(left(repo_root, head, path)),
         Ok(run) => failed(&run.stderr),
         // Ended at its limit it may have written the link.
         Err(error) => error,
     };
-    clear(repo_root, head, path);
+    clear(turn, repo_root, head, path);
     Err(error)
 }
 
 /// Gives the index the entry that the commit `head` has of each of `paths`, or none where it has
 /// none. A lock that another Git holds is waited for, and never deleted.
 pub(in super::super) fn unstage(
+    turn: &Turn,
     repo_root: &Path,
     head: Option<&str>,
     paths: &[&str],
@@ -66,7 +70,7 @@ pub(in super::super) fn unstage(
     let args = [&AS_SPELLED, &command[..], &["--"], paths].concat();
     let started = Instant::now();
     loop {
-        let run = run_git_write(repo_root, &args)?;
+        let run = run_git_write(turn, repo_root, &args)?;
         if run.success {
             return Ok(());
         }
@@ -109,16 +113,16 @@ fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
 }
 
 /// Takes the version of `head` away from `path` again; anything else there stands.
-pub(in super::super) fn clear(repo_root: &Path, head: &str, path: &str) {
-    take_away(repo_root, path, &left(repo_root, head, path));
+pub(in super::super) fn clear(turn: &Turn, repo_root: &Path, head: &str, path: &str) {
+    take_away(turn, repo_root, path, &left(repo_root, head, path));
 }
 
 /// Takes away what Atlas `written` at `path`; anything else there stands.
-pub(super) fn take_away(repo_root: &Path, path: &str, written: &Left) {
+pub(super) fn take_away(turn: &Turn, repo_root: &Path, path: &str, written: &Left) {
     if *written == Left::Unknown {
         return;
     }
-    let Ok(aside) = Aside::take(repo_root, path, Act::Discard) else {
+    let Ok(aside) = Aside::take(turn, repo_root, path, Act::Discard) else {
         return;
     };
     if written.is_still(&aside.standing()) {

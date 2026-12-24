@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
+use crate::git::test_support::presses::git_commit_chosen;
+use crate::git::turn::git_commit_stop;
 
 mod before;
 mod filtered;
@@ -126,6 +128,7 @@ impl Planted {
     }
 
     /// `press` makes no commit, answers `expected` and leaves everything as it was.
+    #[expect(clippy::needless_pass_by_value, reason = "each caller makes one")]
     #[track_caller]
     fn refuses(&self, expected: Value, press: impl FnOnce() -> Value) {
         let before = self.records();
