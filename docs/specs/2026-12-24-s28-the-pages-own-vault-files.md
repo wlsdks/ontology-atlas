@@ -451,11 +451,13 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - The end line also names the `host`. An end whose request is in no line above is a request of its own in
     the count and the rows: its host, its time and its outcome are told, and its purpose and amount are
     `unknown`, which the page says as not recorded. An end whose row is no longer kept adds nothing, and of
-    two ends of one request the first holds. To tell these apart the fold keeps a hash and a state for each
+    two ends of one request the first holds. A request's line below its end, as a merge can leave it, fills the
+    row the end made. To tell these apart the fold keeps a hash and a state for each
     request with an id, a few bytes each, where it kept the ids of open runs.
   - An end that cannot be written has a code of its own, `audit-end-failed`, since the sentences of the
     other log codes say that nothing was sent. The key and address checks, Jev and the briefing do not show
-    such a result and say why; a model check of the agent turn ends it as `answer-unrecorded`; a download is
+    such a result and say why, and so does an agent turn or a Compile whose model check ended so; one whose
+    question was answered says `answer-unrecorded`; a download is
     `auditEndFailed`. A search by meaning shows its answer: the request is in the log since before it left,
     and that search has no place to say more. The failure goes to the app log.
   - The lock is asked for until a time is up, with a growing pause: two seconds before a send, fifteen for
