@@ -495,11 +495,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S14. Goldens of the protocol client, and the wire types** |
 |---|---|
-| Does | records traces of the page's protocol client against the stand-in agent and two real agent programs, as goldens. First task: read the protocol's published Rust library (code, licence, releases) and decide adopt or hand-write (assumption A5). Then the wire types in Rust |
-| Owns | `turn-engine/tests/goldens/`; `turn-engine/src/protocol/wire.rs` |
+| Does | built. Eleven goldens hold what the page's protocol client says, hears and makes of it, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below records them, and `src-tauri/crates/turn-engine/tests/goldens/README.md` keeps their place |
+| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs`; `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
 | Keeps | nothing changes for a person |
-| Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Today no such types exist. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
-| First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
+| Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Before, no such types existed. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
+| First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. It writes what those programs send as goldens. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
 | Rollback | revert |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -507,8 +507,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | creates `turn-engine` and `turn-judge`; the conversation actor; the API runner's loop moves in behind its four traits; the conversation stream starts with a snapshot and holds at most Q27 unacknowledged |
-| Owns | two new crates; `src-tauri/src/llm/agent_turn/` moves |
+| Does | creates `turn-judge` and fills `turn-engine`, which holds only the wire types since S14; the conversation actor; the API runner's loop moves in behind its four traits; the conversation stream starts with a snapshot and holds at most Q27 unacknowledged |
+| Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | (1) reload the page during an API-runner turn: the turn goes on and the page attaches to it again. Today the reload ends it (`lib.rs:282-303`); (2) a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
 | Record | D2 |
@@ -966,3 +966,12 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S14, as built. `turn-engine` holds the lines of the agent protocol and nothing uses it.
+  - The two directions are read in opposite ways. A line of Atlas with a member nobody planned is an
+    error. A line of an agent never is: a member of another shape reads as absent, an unknown kind is
+    kept, and the line stays beside what was read.
+  - The goldens also hold what the page made of each line, and the types must read the same. A list in
+    `wire_tests.rs` names the members they leave in the line.
+  - They found one thing the plan did not name: a text cut inside an emoji, which JavaScript writes and
+    `serde_json` refuses. The page shows such a line, so the types mend it.
+  - R-FLAG-3 moves to S16, which brings the first switch.

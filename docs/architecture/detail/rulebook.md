@@ -116,9 +116,8 @@ column; a row that names two slices is listed under both.
 | S34 | R-ERR-12, R-PAGE-6 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
-| S14 | R-FLAG-3 |
 | S15 | R-SIZE-1, R-PAGE-22, R-TURN-1, R-TURN-2, R9 |
-| S16 | R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
+| S16 | R-FLAG-3, R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
 | S17 | R-NAME-15, R-SIZE-4, R-DOC-2, R-VAL-1, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, T11, T13, R12 |
 | S18 | I8 |
 | S19 | R-TEST-2, R-STATE-3, R-TURN-11, R-BOT-1, R-BOT-3, R-BOT-7, R-BOT-8, R-BOT-11, I15 |
@@ -218,7 +217,7 @@ commit.
 | R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | enforced (`act-door/tests/structure_rules/tree_switches.rs`) | all |
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); the list is `structure_rules/variables.rs` | all |
-| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
+| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S16 | new |
 | R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | enforced for an operation (`scripts/catalogue/operation-new.test.mjs`): what its scaffold writes is what Q24 says. That a pull request used it is a person's reading; T1 to T6 refuse what a hand forgets | new |
