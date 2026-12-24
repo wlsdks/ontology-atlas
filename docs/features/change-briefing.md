@@ -138,6 +138,12 @@ nothing, and neither does an approval whose document changed since or that names
 code of a changed document moved too, its row shows that change, because the one press answers both. A concept whose file is gone stays listed and counted, last in its group with the day
 it was checked, because nothing about the file is settled.
 
+The chosen row opens the lines behind it, under the row (`ui/recheck/EvidenceChanges.tsx`, read by
+`evidence_changes` in `src-tauri/src/git/briefing/evidence_changes.rs`): each commit since the document
+was last checked, newest first and three at a time, with only the files the document cites, a cited
+folder's included. The rows are the ones Last work has; the newest commit's first file is open. Only the
+chosen row asks Git, and only once Git has said what is behind it.
+
 A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
 menu.
 

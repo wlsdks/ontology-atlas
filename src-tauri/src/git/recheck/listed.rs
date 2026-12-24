@@ -86,7 +86,7 @@ pub struct Standing {
 
 /// The code every document of the vault cites, by its vault-relative path, as `EvidenceRows` reads
 /// it from a held folder. O(documents).
-fn cited_by_document(vault_path: &str) -> Result<HashMap<String, Vec<String>>, String> {
+pub(super) fn cited_by_document(vault_path: &str) -> Result<HashMap<String, Vec<String>>, String> {
     let root = VaultRoot::open(&canonical_root(vault_path)?).map_err(|error| error.to_string())?;
     let (loaded, _) = LoadedVault::load_readable(&root, &DocumentCache::new())
         .map_err(|error| error.to_string())?;

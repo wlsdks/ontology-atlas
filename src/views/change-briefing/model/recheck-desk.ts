@@ -59,6 +59,8 @@ export interface DeskState {
 
 export interface StandingRow extends ChangesBehind {
   part: ListedPart;
+  /** Every commit that touched its code since the document was last checked, newest first; empty when Git could not say. */
+  commits: readonly string[];
 }
 
 export interface RecheckDesk {

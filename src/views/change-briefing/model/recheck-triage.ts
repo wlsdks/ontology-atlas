@@ -90,7 +90,7 @@ function causeCommit(commit: string, cause: RecheckCauseInfo): BriefingCommit {
   return { hash: commit, subject: cause.subject, committedAt: cause.committedAt, paths: [] };
 }
 
-const changeOf = (cause: RecheckCauseInfo): Omit<TriageChange, 'commit'> => ({ title: titleWithoutHead(cause.subject), type: commitType(cause.subject)?.toLowerCase() ?? null, committedAt: cause.committedAt });
+export const changeOf = (cause: RecheckCauseInfo): Omit<TriageChange, 'commit'> => ({ title: titleWithoutHead(cause.subject), type: commitType(cause.subject)?.toLowerCase() ?? null, committedAt: cause.committedAt });
 
 /** Whether the change named by `cause` says it only tidied code: a tidy-up type, not marked breaking, not a revert. */
 export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string): boolean {

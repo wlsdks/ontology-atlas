@@ -11,6 +11,7 @@ import { canMarkStillTrue, rowKey, rowScope, type TierName, type TriageGroup, ty
 import type { BoardNotice, PressPlace, ScopedPress } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { shortDate, useChangeLine, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
+import { EvidenceChanges } from './EvidenceChanges';
 import { NoticeLine } from './NoticeLine';
 
 /** Rows a group shows before Show more. */
@@ -213,6 +214,9 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
   const t = useTranslations('changeBriefing.recheck');
   const scope = rowScope(row);
   const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null && !board.uncommitted.has(row.docSlug!);
+  // While Git is still asked, the block waits, so it is drawn once with every commit.
+  const moved = selected && board.canWrite && !board.awaiting.has(rowKey(row)) ? [row, row.alsoMoved].find((told) => told && canMarkStillTrue(told)) : undefined;
+  const commits = moved ? board.commitsBehind(moved) : [];
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
     className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
@@ -233,6 +237,7 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
     </div>
     {edited ? <p className={cn('pb-2 text-label text-[color:var(--color-text-secondary)]', isLone ? 'pl-3' : 'pl-9')}>{t('skippedEdited')}</p> : null}
     <NoticeFor notice={board.notices[scope]} isLone={isLone} />
+    {moved && commits.length > 0 ? <div className={cn('pb-3', isLone ? 'pl-3' : 'pl-9')}><EvidenceChanges key={commits[0]} row={moved} commits={commits} /></div> : null}
   </div>;
 }
 

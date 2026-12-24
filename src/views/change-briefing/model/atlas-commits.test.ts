@@ -10,12 +10,12 @@ const commit = (subject: string, paths = PATHS) => ({ hash: subject, subject, co
 const subjectOf = (message: string) => message.split('\n')[0]!;
 
 describe('commits Atlas makes itself', () => {
-  const accurate = (slug: string) => ({ slug, title: slug, outcome: 'accurate' as const });
+  const accurate = (slug: string) => ({ slug, path: `${slug}.md`, outcome: 'accurate' as const, files: [] });
   it.each([
     ['a mark', stillTrueMessage(['a'])],
     ['marks', stillTrueMessage(['a', 'b'])],
     ['the undo of a mark', stillTrueUndoMessage(['a'])],
-    ['an automation’s recheck', recheckCommitMessage([accurate('a'), accurate('b')] as Parameters<typeof recheckCommitMessage>[0])],
+    ['an automation’s recheck', recheckCommitMessage([accurate('a'), accurate('b')])],
     ['its undo', recheckUndoMessage(['a', 'b'])],
   ])('are known by the subject Atlas wrote: %s', (_, message) => {
     expect(isAtlasCommit(commit(subjectOf(message)))).toBe(true);

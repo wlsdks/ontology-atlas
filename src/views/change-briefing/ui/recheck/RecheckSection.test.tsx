@@ -11,7 +11,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
-import { buildRecheck, type Recheck } from '../../model/recheck';
+import { buildRecheck, type Recheck, type RecheckRow } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
@@ -32,6 +32,9 @@ const sample = buildRecheck({
   stalePaths: new Map(),
 });
 
+const evidence = vi.hoisted(() => ({ asked: vi.fn((_row: { docSlug: string | null }, _commits: readonly string[]) => ({ kind: 'reading' })) }));
+vi.mock('../../model/use-evidence-changes', () => ({ useEvidenceChanges: evidence.asked }));
+
 /** jsdom lays nothing out, so it has no such method. */
 const intoView = vi.fn();
 Element.prototype.scrollIntoView = intoView;
@@ -46,7 +49,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, uncommitted: new Set(), settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', commitsBehind: () => [], presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, uncommitted: new Set(), settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -169,6 +172,21 @@ describe('Recheck', () => {
     rerender(view(reading, 'en', boardFor(recheck)));
     expect(screen.queryByTestId('recheck-hold')).toBeNull();
     expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
+  });
+
+  it('reads the code changes of the chosen row alone, once Git has said what is behind it', () => {
+    const recheck = stalePage();
+    const causes = new Map([[SHA, FEAT], [TIDY, STYLE]]);
+    const commitsBehind = (row: RecheckRow) => [row.commit!];
+    const page = (extra: Partial<RecheckBoard>) => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { commitsBehind, ...extra }, causes));
+    evidence.asked.mockClear();
+    const { rerender } = render(page({ awaiting: new Set(['capability:parser']) }));
+    expect(evidence.asked).not.toHaveBeenCalled();
+    rerender(page({}));
+    expect(new Set(evidence.asked.mock.calls.map(([row]) => row.docSlug))).toEqual(new Set(['capabilities/parser']));
+    const [chosen, ...others] = screen.getAllByTestId('recheck-row');
+    expect(within(chosen!).getByTestId('recheck-evidence')).toBeInTheDocument();
+    for (const row of others) expect(within(row).queryByTestId('recheck-evidence')).toBeNull();
   });
 
   it('says before any press that a document holds uncommitted edits, and opens it in Git instead', () => {

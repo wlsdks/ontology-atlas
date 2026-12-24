@@ -42,6 +42,29 @@ function leftDefaultAt(root) {
   }
 }
 
+/** Commits a document's block asks about first (`COMMITS_A_TIME` in `EvidenceChanges.tsx`). */
+const EVIDENCE_COMMITS = 3;
+
+/** What the newest commits behind each document changed in the files the vault cites, for the app's `evidence_changes`. O(commits). */
+function readEvidence(root, { cited }, since) {
+  const files = Object.keys(cited).filter((file) => cited[file].exists && !cited[file].isDir);
+  const behind = Object.values(since).flatMap((touches) => touches.slice(0, EVIDENCE_COMMITS).map(({ change }) => change.commit));
+  const works = {};
+  const patches = {};
+  for (const tip of new Set([...behind, ...files.map((file) => cited[file].lastCommit).filter(Boolean)])) {
+    const base = git(root, ["rev-list", "--parents", "-n", "1", tip]).trim().split(" ")[1];
+    if (!base) continue;
+    const changed = git(root, ["diff", "--numstat", "--no-renames", base, tip, "--", ...files]).split("\n").filter(Boolean).map((line) => {
+      const [added, removed, name] = line.split("\t");
+      return { path: name, lines: { added: Number(added) || 0, removed: Number(removed) || 0 } };
+    });
+    const [committedAt, subject, message] = git(root, ["log", "-1", `--format=%cI${FIELD}%s${FIELD}%B`, tip]).split(FIELD);
+    works[tip] = { sourceRoot: "/repository", head: tip, base, tip, branch: null, commitsAhead: null, subject, message, committedAt: new Date(committedAt).toISOString(), files: changed, filesLeftOut: 0, passedOver: 0 };
+    for (const { path: name } of changed) patches[`${tip}:${name}`] = git(root, ["diff", "--no-ext-diff", "--no-textconv", base, tip, "--", name]);
+  }
+  return { works, patches };
+}
+
 /** The newest commit in the window that touched each path, a folder by any file below it. O(commits × files × folders). */
 function readHistory(root, prefix, files) {
   const documents = Object.keys(files).map((relative) => ({ key: relative, repoPath: `${prefix}${relative}`, document: true }));
@@ -79,11 +102,11 @@ function readHistory(root, prefix, files) {
     const at = commits.findIndex(({ commit }) => commit === changes.documents[relative].lastCommit);
     const cites = citedPaths([text]);
     return [relative, commits.slice(0, Math.max(0, at)).flatMap(({ names, change }) => {
-      const path = cites.find((file) => names.has(file));
-      return path ? [{ change, path }] : [];
+      const paths = cites.filter((file) => names.has(file));
+      return paths.length > 0 ? [{ change, path: paths[0], paths }] : [];
     })];
   }));
-  return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
+  return { changes, since, evidence: readEvidence(root, changes, since), subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
 }
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|rs|py|go|java|kt|swift|rb|cs|cpp|c|h)$/;
@@ -150,7 +173,20 @@ function answerFromHistory(history) {
       }
       case "last_work":
         return history.last.read;
+      case "evidence_changes": {
+        const touches = history.since[args.input?.document ?? args.document] ?? [];
+        const asked = (args.input?.commits ?? args.commits).flatMap((commit) => {
+          const work = history.evidence.works[commit];
+          if (!work) return [];
+          const paths = touches.find(({ change }) => change.commit === commit)?.paths;
+          return [{ ...work, files: paths ? work.files.filter((file) => paths.includes(file.path)) : work.files }];
+        });
+        return { kind: "found", changes: asked };
+      }
+      case "git_uncommitted_paths":
+        return { changed: [], unchecked: [] };
       case "git_source_briefing_patch":
+        if (`${args.tip}:${args.path}` in history.evidence.patches) return { status: "measured", patch: history.evidence.patches[`${args.tip}:${args.path}`], truncated: false };
         return args.path in history.last.patches ? { status: "measured", patch: history.last.patches[args.path], truncated: false } : fallback(command, args);
       case "git_recheck_marks_hold":
         return [];

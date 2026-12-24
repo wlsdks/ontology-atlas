@@ -38,6 +38,8 @@ export interface RecheckBoard {
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
   causesUnread: boolean;
   areaOf: (row: RecheckRow) => string | null;
+  /** The commits that touched the row's code since its document was last checked, newest first; the listed one alone where Git did not say. */
+  commitsBehind: (row: RecheckRow) => readonly string[];
   presses: DeskState['presses'];
   notices: DeskState['notices'];
   busy: DeskState['busy'];
@@ -98,7 +100,7 @@ async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Pr
   const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
   if (!state?.standing) throw new Error(NO_ANSWER);
   const { parts, changes = [] } = state.standing;
-  const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes) }]));
+  const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes), commits: (part.changes ?? []).flatMap(({ change }) => changes[change]?.commit ?? []) }]));
   return new Map(rows.flatMap((row) => {
     const standing = byDocument.get(documentPath(row.docSlug!));
     return standing ? [[rowStand(row), standing] as const] : [];
@@ -200,6 +202,11 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     return domainTitles(slugs, docs, locale);
   }, [docs, locale, recheck]);
   const areaOf = useCallback((row: RecheckRow) => (row.docSlug ? (areaBySlug.get(row.docSlug) ?? null) : null), [areaBySlug]);
+
+  const commitsBehind = useCallback((row: RecheckRow) => {
+    const commits = listedParts.get(rowStand(row))?.commits ?? [];
+    return commits.length > 0 || !row.commit ? commits : [row.commit];
+  }, [listedParts]);
 
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const ledger = useMemo(() => ({ markSelfWrite, unmarkSelfWrite }), [markSelfWrite, unmarkSelfWrite]);
@@ -386,5 +393,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, commitsBehind, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
 }

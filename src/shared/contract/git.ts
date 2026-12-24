@@ -2,9 +2,16 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface GitOperations {
+  /** What each named commit changed in the code files one document of the open folder cites. */
+  evidence_changes: { kind: 'fetch'; input: EvidenceChangesInput; output: EvidenceChanges; code: never };
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
   last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
 }
+
+/**
+ * Commits asked about together, each by its full name, so none reads as an option or a range.
+ */
+export type AskedCommits = Array<string>;
 
 /**
  * The open folder a caller names, reached only through its grant, which is asked when a read runs
@@ -24,6 +31,18 @@ export type ChangedLines = { added: number, removed: number, };
  * How many.
  */
 export type Count = number;
+
+export type EvidenceChanges = { "kind": "found", changes: Array<FinishedWork>, } | { "kind": "unread", why: UnreadWork, };
+
+export type EvidenceChangesInput = { vaultPath: AskedVault,
+/**
+ * The document's path in the vault.
+ */
+document: string,
+/**
+ * The connected code folder its evidence is in; `null` for the repository around the vault.
+ */
+source?: string | null, commits: AskedCommits, };
 
 export type FinishedWork = { sourceRoot: string,
 /**

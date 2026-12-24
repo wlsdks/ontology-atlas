@@ -23,6 +23,7 @@ use crate::vault::grants::SourceRefusal;
 use crate::vault::project_binding::resolve_binding_metadata;
 use crate::vault::scope::validate_vault_dir;
 
+pub(super) mod evidence_changes;
 pub(super) mod last_work;
 pub(super) mod prs;
 pub(super) mod source_chat;
@@ -35,7 +36,8 @@ const HISTORY_BYTES: usize = 8 * 1024 * 1024;
 const PATH_LIMIT: usize = 20_000;
 const PATCH_BYTES: usize = 32 * 1024;
 const READ_DEADLINE: Duration = Duration::from_secs(30);
-const RECEIPT_LIMIT: usize = 32;
+/// Above the changes a person opens in one sitting on Review; `RECEIPT_BYTES` bounds the memory.
+const RECEIPT_LIMIT: usize = 128;
 const RECEIPT_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
