@@ -64,7 +64,7 @@
     "codeTitle": "코드",
     "codeBody": "코드 프로젝트 안에 atlas 폴더를 만들어요.",
     "organizationTitle": "FDE",
-    "organizationBody": "고객 조직 폴더. 코드는 읽지 않아요.",
+    "organizationBody": "견적, 보고서, 고객 답장 같은 회사 일.",
     "emptyTitle": "빈 폴더",
     "emptyBody": "빈 온톨로지 폴더.",
     "whereHeading": "{kind, select, organization {새 FDE 폴더} other {새 빈 폴더}}",

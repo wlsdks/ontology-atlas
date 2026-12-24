@@ -30,6 +30,8 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   await installDesktopRailRuntime(page, { "organization/_template.md": TEMPLATE, "sources/standup.md": "# Standup\n\nThe ledger request is still open.\n" }, undefined, { replaceFixture: true, writable: true });
   await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true, mapGraph: { nodes: [], links: [] }, flow: NO_FLOW, measures: NO_GOALS });
   await mountDesktopVault(page, "en");
+  await page.waitForURL(/\/en\/teach\/$/);
+  await page.getByTestId("app-nav-rail-item-organization").click();
   await page.waitForURL(/\/en\/organization\/$/);
 
   await expect(page.getByTestId("organization-agent-setup")).toHaveText("Connect an agent");
@@ -52,7 +54,10 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   });
 
   await test.step("Today asks for a commitment: Escape leaves the form on the map, and Back returns to Today", async () => {
-    await page.getByTestId("app-nav-rail-item-today").click();
+    // No tile until a typed document exists; the key still opens it.
+    await expect(page.getByTestId("app-nav-rail-item-today")).toHaveCount(0);
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
     await expect(page.getByTestId("today-agent-setup")).toBeVisible();
     await page.getByTestId("today-add-by-hand").click();
     await page.waitForURL(/\/en\/organization-map\/$/);
@@ -72,8 +77,9 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   });
 
   await test.step("Flow asks for work, Measures for a goal, and Deliverables for a unit", async () => {
-    for (const [screen, kind] of [["flow", "work"], ["measures", "goal"], ["deliverables", "unit"]] as const) {
-      await page.getByTestId(`app-nav-rail-item-${screen}`).click();
+    for (const [screen, key, kind] of [["flow", "f", "work"], ["measures", "e", "goal"], ["deliverables", "v", "unit"]] as const) {
+      await page.keyboard.press("g");
+      await page.keyboard.press(key);
       await expect(page.getByTestId(`${screen}-agent-setup`)).toBeVisible();
       await page.getByTestId(`${screen}-add-by-hand`).click();
       await expect(page.locator(`[data-testid="organization-map-add-node-type"][data-type="${kind}"]`)).toHaveAttribute("aria-checked", "true");
@@ -151,9 +157,10 @@ test("a folder of notes used as an organization folder brings them along as sour
   await mountDesktopVault(page, "en");
   const before = (await listDesktopFiles(page))!.toSorted();
   await page.getByRole("button", { name: "Use as an organization folder" }).click();
-  await page.waitForURL(/\/en\/organization\/$/);
+  await page.waitForURL(/\/en\/teach\/$/);
   const said = page.locator(toast).filter({ hasText: "2 documents were copied into sources; the originals are untouched." });
   await expect(said).toBeVisible();
+  await page.getByTestId("app-nav-rail-item-organization").click();
   await expect(page.getByTestId("organization-waiting-source")).toHaveCount(2);
   expect(await listDesktopFiles(page)).toEqual(expect.arrayContaining([...before, "sources/2026-11-09-kickoff.md", "sources/notes/standup.md", "organization/_template.md"]));
   await said.getByRole("button", { name: "Undo" }).click();

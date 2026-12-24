@@ -57,6 +57,7 @@ export const DEFAULT_ROUTES = [
   "/ko/organization/",
   "/ko/flow/",
   "/ko/measures/",
+  "/ko/teach/",
   "/ko/today/",
   "/ko/deliverables/",
   "/ko/automations/",

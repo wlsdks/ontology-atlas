@@ -21,7 +21,7 @@ const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; o
   organization: false,
   ...parts,
 });
-const ORGANIZATION_ONLY = new Set(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
+const ORGANIZATION_ONLY = new Set(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
 const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 describe('destinationsForVaultShape', () => {
@@ -41,15 +41,15 @@ describe('destinationsForVaultShape', () => {
     expect(destinationsForVaultShape(shape({ sources: true, organization: true })).has('today')).toBe(true);
   });
 
-  it('draws the codebase rail, never Today, Organization, its Map, Measures or Deliverables, for both, a map alone, an empty folder, and no folder', () => {
+  it('draws the codebase rail, never Teach the AI, Today, Organization, its Map, Measures or Deliverables, for both, a map alone, an empty folder, and no folder', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), null]) {
       expect([...destinationsForVaultShape(parts)]).toEqual(CODEBASE_RAIL);
     }
   });
 
-  it('draws the organization rail, Today first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
+  it('draws the organization destinations, Teach the AI first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git']);
     }
   });
 
@@ -77,10 +77,25 @@ describe('railDestinationsForVaultShape', () => {
     expect(drawn(busy)).toBe('map architecture library | forYou workStatus changes git | agents automations');
   });
 
-  it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
-    for (const parts of [shape({ wiki: true }), shape({ organization: true }), shape({ organization: true, wiki: true })]) {
+  it('keeps the wiki rail, and an organization rail with a typed document, as the folder earns them, Automations included', () => {
+    for (const parts of [shape({ wiki: true }), shape({ organization: true, organizationDocuments: true }), shape({ organization: true, organizationDocuments: true, wiki: true })]) {
       expect([...railDestinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(parts)]);
     }
+    expect(drawn(railDestinationsForVaultShape(shape({ organization: true, organizationDocuments: true })))).toBe(
+      'teach today organizationMap flow organization measures deliverables | git agents automations',
+    );
+  });
+
+  it('draws Teach the AI, Organization, Git and Agents until an organization folder holds a typed document, and keeps every key', () => {
+    for (const parts of [shape({ organization: true }), shape({ organization: true, organizationDocuments: false, wiki: true })]) {
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('teach organization | git agents');
+      expect([...destinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(shape({ organization: true, organizationDocuments: true }))]);
+    }
+  });
+
+  it('draws the Automations tile of an organization folder with no typed document while a run is going or unread', () => {
+    const busy = railDestinationsForVaultShape(shape({ organization: true }), new Set<DestinationId>(['automations']));
+    expect(drawn(busy)).toBe('teach organization | git agents automations');
   });
 
   it('leaves Automations to its key: the destinations keep it while the rail drops it', () => {
@@ -102,7 +117,11 @@ describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
   });
 });
 
-describe('the Needs you and Agents keys', () => {
+describe('the Teach the AI, Needs you and Agents keys', () => {
+  it('opens Teach the AI on G H', () => {
+    expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.h!]).toEqual({ to: '/$locale/teach/' });
+  });
+
   it('opens Needs you on G Y, and the Agents address on G A', () => {
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/for-you/' });
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.a!]).toEqual({ to: '/$locale/agents/' });
@@ -110,10 +129,10 @@ describe('the Needs you and Agents keys', () => {
 });
 
 describe('landingForVaultShape', () => {
-  it('sends an organization folder with documents to Today, an empty one to Organization, a wiki to the Wiki, and keeps the map otherwise', () => {
+  it('sends an organization folder with documents to Today, one without to Teach the AI, a wiki to the Wiki, and keeps the map otherwise', () => {
     expect(landingForVaultShape(shape({ organization: true, organizationDocuments: true }))).toBe('today');
-    expect(landingForVaultShape(shape({ organization: true }))).toBe('organization');
-    expect(landingForVaultShape(shape({ organization: true, wiki: true }))).toBe('organization');
+    expect(landingForVaultShape(shape({ organization: true }))).toBe('teach');
+    expect(landingForVaultShape(shape({ organization: true, wiki: true }))).toBe('teach');
     expect(landingForVaultShape(shape({ wiki: true }))).toBe('library');
     expect(landingForVaultShape(shape({ map: true, organization: true }))).toBeNull();
     expect(landingForVaultShape(shape({ map: true, wiki: true }))).toBeNull();

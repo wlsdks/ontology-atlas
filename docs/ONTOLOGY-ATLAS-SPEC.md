@@ -1008,7 +1008,8 @@ with its headings set two levels lower.
 ### The shape of an organization document
 
 These are the rules an AI agent, or a person, follows when writing a document in this folder. You
-do not need to read them to use the folder: put meeting notes and files you were given in
+do not need to read them to use the folder. To have an AI do a job, begin on Teach the AI in
+Atlas. To describe how the organization runs, put meeting notes and files you were given in
 `sources/`, and the agent writes the documents from them. Atlas keeps this file up to date, so a
 change made here is replaced.
 

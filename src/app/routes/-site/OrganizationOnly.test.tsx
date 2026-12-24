@@ -38,6 +38,7 @@ describe('organizationScreenAt', () => {
     expect(organizationScreenAt('/en/organization-map/')).toBe('organizationMap');
     expect(organizationScreenAt('/en/organization')).toBe('organization');
     expect(organizationScreenAt('/ja/today/')).toBe('today');
+    expect(organizationScreenAt('/zh/teach/')).toBe('teach');
   });
 
   it('names nothing for a screen every folder has', () => {

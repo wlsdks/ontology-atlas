@@ -11,7 +11,9 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
  */
 
 export const DESTINATION_IDS = [
-  // What might break, what is owed and what arrived this week; only an organization folder shows it, first.
+  // Where a person teaches the AI a job and has it done; only an organization folder shows it, first.
+  'teach',
+  // What might break, what is owed and what arrived this week; only an organization folder shows it, after Teach the AI.
   'today',
   // An organization folder's documents drawn as a graph; only an organization folder shows it, after Today.
   'organizationMap',
@@ -55,6 +57,7 @@ export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 
  * Every id in `DESTINATION_IDS`, once.
  */
 export const RAIL_ORDER = [
+  'teach',
   'today',
   'organizationMap',
   'flow',
@@ -110,7 +113,7 @@ export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
  */
 const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'projects']);
 
-/** Of `OFF_CODEBASE_RAIL`, the tile that comes back while `busy` names it: a run going or a result unread. */
+/** Of the tiles a rail leaves out, the one that comes back while `busy` names it: a run going or a result unread. */
 const BUSY_RETURNS: ReadonlySet<DestinationId> = new Set(['automations']);
 
 /** The rail drawn without a folder, on a destination that opens without one. */
@@ -124,6 +127,7 @@ export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new
  * rail's value wins — these are the defaults for when there is no context.
  */
 export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
+  teach: { to: '/$locale/teach/' },
   today: { to: '/$locale/today/' },
   organizationMap: { to: '/$locale/organization-map/' },
   flow: { to: '/$locale/flow/' },
@@ -163,6 +167,8 @@ export const NAV_LEADER_KEY = 'g';
 
 /** The letter after the leader — the first letter, unless it collides, in which case another letter that still carries the meaning. */
 export const DESTINATION_KEY: Record<DestinationId, string> = {
+  // `t` belongs to Today, `e` to Measures, `a` to Agents and `c` to MCP; `h` is the letter of the word left.
+  teach: 'h',
   today: 't',
   // `m` belongs to the code map, which never shares a rail with it; `n` for the nodes it draws.
   organizationMap: 'n',
@@ -206,14 +212,20 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
 };
 
 /**
- * The rail of an organization folder, in its order; a codebase folder never shows `today`, `flow`,
- * `organization`, `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
+ * The destinations of an organization folder, in its rail's order; a codebase folder never shows `teach`, `today`,
+ * `flow`, `organization`, `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
  * pages this folder has none of.
  */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
 
 /** The destinations only an organization folder has. */
-const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
+const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
+
+/**
+ * The tiles an organization folder's rail leaves out until a typed document exists: without one
+ * each has nothing to show or work on, so it would be an empty door. Their addresses and `G` keys stay.
+ */
+const NEEDS_ORGANIZATION_DOCUMENTS: ReadonlySet<DestinationId> = new Set(['today', 'organizationMap', 'flow', 'measures', 'deliverables', 'automations']);
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
@@ -250,7 +262,8 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
 
 /**
  * The tiles the rail draws: `destinationsForVaultShape`, less `OFF_CODEBASE_RAIL` on the
- * codebase rail (a map, an empty folder or none). The wiki and organization rails keep theirs.
+ * codebase rail (a map, an empty folder or none) and less `NEEDS_ORGANIZATION_DOCUMENTS` on an
+ * organization folder's until its first typed document. The wiki rail keeps its own.
  * A left-out destination in `busy`, one with a run going or a result unread, keeps its tile until
  * that settles, so a scheduled run never fails where no tile can say so.
  */
@@ -259,16 +272,19 @@ export function railDestinationsForVaultShape(
   busy: ReadonlySet<DestinationId> = new Set(),
 ): ReadonlySet<DestinationId> {
   const destinations = destinationsForVaultShape(shape);
-  if (shape && !shape.map && (shape.organization || isWikiShape(shape))) return destinations;
-  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
+  if (shape && isWikiShape(shape)) return destinations;
+  const organization = shape && !shape.map && shape.organization;
+  if (organization && shape.organizationDocuments) return destinations;
+  const off = organization ? NEEDS_ORGANIZATION_DOCUMENTS : OFF_CODEBASE_RAIL;
+  return new Set([...destinations].filter((id) => !off.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
 }
 
 /**
  * Where the installed app's `/` sends a folder with no map: an organization folder with documents to
- * Today, an empty one to Organization where sources are read, a wiki or its sources to the Wiki; `null` keeps the map.
+ * Today, one without to Teach the AI, which needs none, a wiki or its sources to the Wiki; `null` keeps the map.
  */
-export function landingForVaultShape(shape: DestinationShape | null | undefined): 'today' | 'organization' | 'library' | null {
+export function landingForVaultShape(shape: DestinationShape | null | undefined): 'today' | 'teach' | 'library' | null {
   if (!shape || shape.map) return null;
-  if (shape.organization) return shape.organizationDocuments ? 'today' : 'organization';
+  if (shape.organization) return shape.organizationDocuments ? 'today' : 'teach';
   return isWikiShape(shape) ? 'library' : null;
 }

@@ -85,6 +85,7 @@
         "workarounds": "Workarounds"
       },
       "words": {
+        "teach": "job|rules|quotes|replies",
         "today": "this week|due",
         "organizationMap": "graph",
         "flow": "process|steps",
@@ -239,6 +240,7 @@
       "goTo_changes": "Go to Review",
       "goTo_workStatus": "Go to Monitor",
       "goTo_forYou": "Go to Needs you",
+      "goTo_teach": "Go to Teach the AI",
       "goTo_today": "Go to Today",
       "goTo_organizationMap": "Go to map",
       "goTo_flow": "Go to Flow",

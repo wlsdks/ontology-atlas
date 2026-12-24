@@ -64,7 +64,7 @@
     "codeTitle": "Code",
     "codeBody": "An atlas folder inside your code project.",
     "organizationTitle": "FDE",
-    "organizationBody": "A customer organization folder. No code is read.",
+    "organizationBody": "Company work such as quotes, reports and customer replies.",
     "emptyTitle": "Empty",
     "emptyBody": "A blank ontology folder.",
     "whereHeading": "{kind, select, organization {New FDE folder} other {New empty folder}}",

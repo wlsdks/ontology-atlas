@@ -26,6 +26,7 @@
     "automations": "Schedule ontology reviews and document checks that run on your computer and leave proposals for you to review.",
     "git": "Commit, push and pull the whole repository, discard changes or put them back, finish a merge, and read how each document changed.",
     "workStatus": "See the coding agent sessions and worktrees on this computer, what each one is changing, and what waits for you before a push.",
+    "teach": "Tell your AI about a job in a sentence, answer what it does not know, and have it do that job in this folder.",
     "today": "What to check first, what is owed and what arrived in the last 7 days in a customer's organization, each row down to the claims it rests on.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",
     "flow": "One process of an organization folder drawn left to right: who does each step, what it uses, how long it takes, and where paper and practice part.",
