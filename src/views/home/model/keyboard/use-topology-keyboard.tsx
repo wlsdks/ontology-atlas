@@ -51,7 +51,7 @@ interface Options {
     | "canCreateNode"
     | "undoLastManualWrite"
   >;
-  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
+  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect" | "closeRelation">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "canvasSelectedSlug" | "resolvedRealmSlug">;
 }
 export function useTopologyKeyboard({
@@ -62,7 +62,7 @@ export function useTopologyKeyboard({
   homeWorkbenchController
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
-  const { handleClose } = topologyNavigationActions;
+  const { handleClose, closeRelation } = topologyNavigationActions;
   const { setSelectedEdge, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
     fullDetailOpen, selectedRelationActive, setSelectedRelationActive
@@ -102,7 +102,7 @@ export function useTopologyKeyboard({
         handleExitRealm();
         break;
       case "close-edge-popover":
-        setSelectedEdge(null);
+        closeRelation();
         break;
       case "close-relation-lens":
         setSelectedRelationActive(false);

@@ -27,6 +27,29 @@ describe('agent map navigation during relation review', () => {
     expect(options.topologyIndexPresentation.beginExpandedIndexSelection).toHaveBeenCalledOnce();
   });
 
+  it.each([['project:a', 1], [undefined, 0]])('closing a relation opened from a line of %s selects that concept again', (openedFromId, selections) => {
+    const setSelectedEdge = vi.fn();
+    const setRouteState = vi.fn();
+    const options = {
+      setExpandAllActive: vi.fn(), setRouteState,
+      topologyInspectorState: { panelDatasheetModel: null },
+      topologyAgentOrchestration: { closeVaultAgent: vi.fn() },
+      topologySourceReadiness: { unboundProjectSource: null },
+      topologyIndexPresentation: { beginExpandedIndexSelection: vi.fn() },
+      topologyGraphProjection: { projectBySlug: new Map() },
+      topologyAuthoring: { setHoverEdge: vi.fn(), setMeaningEditorState: vi.fn(), setSelectedEdge, selectedEdge: { sourceId: 'project:a', targetId: 'b', relationType: 'depends_on', declaredBySlug: null, openedFromId } },
+      topologyPreferences: { neural: false },
+      topologyCanvasFocus: { interactionSelectedSlugRef: { current: null }, setFullDetailSlug: vi.fn(), setSelectedRelationActive: vi.fn(), setNodePopoverDismissed: vi.fn(), chatNodeIndex: new Map() },
+      acpRuntimeController: { acpPresentationVisibleRef: { current: false } },
+    } as Parameters<typeof useTopologyNavigationActions>[0];
+    const { result } = renderHook(() => useTopologyNavigationActions(options));
+
+    act(() => result.current.closeRelation());
+
+    expect(setSelectedEdge).toHaveBeenCalledWith(null);
+    expect(setRouteState).toHaveBeenCalledTimes(selections);
+  });
+
   it('clears the selection when the panel closes in 3D, as in every view', () => {
     const setRouteState = vi.fn();
     const setNodePopoverDismissed = vi.fn();

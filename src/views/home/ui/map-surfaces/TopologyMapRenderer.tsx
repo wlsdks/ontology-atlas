@@ -315,7 +315,7 @@ export function TopologyMapRenderer({
               setFullDetailSlug(null);
               setHoverEdge(null);
               if (selectedOntologyNode) handleClose();
-              setSelectedEdge(edge);
+              setSelectedEdge(selectedOntologyNode ? { ...edge, openedFromId: selectedOntologyNode.id } : edge);
             }}
             onHoverEdge={handleHoverEdge}
             selectedEdge={selectedEdge ? { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId, relationType: selectedEdge.relationType } : null}
