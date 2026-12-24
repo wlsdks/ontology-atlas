@@ -6,6 +6,7 @@ use super::*;
 #[cfg(unix)]
 use crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL;
 use crate::llm::tests::temp_vault;
+use crate::vault_agent_tools::AgentFolder;
 use std::cell::Cell;
 use std::fs;
 
@@ -31,7 +32,6 @@ fn no_scope() -> AuditScopeInput {
         prompt_chars: 0,
         vault_chars: 0,
         tools: vec![],
-        tool_replies: vec![],
     }
 }
 
@@ -54,6 +54,7 @@ fn a_loopback_chat_refuses_a_cloud_model_name_before_anything_is_recorded_or_sen
             },
             "{}",
             no_scope(),
+            &AgentFolder::installed(),
             |_| {
                 sent.set(true);
                 Ok(ChatEcho {
@@ -142,6 +143,7 @@ fn a_remote_address_keeps_every_model_and_is_not_asked() {
         },
         "{}",
         no_scope(),
+        &AgentFolder::installed(),
         |_| {
             sent.set(true);
             Ok(ChatEcho {
@@ -174,8 +176,8 @@ fn a_chat_round_trip_refuses_to_send_when_the_audit_line_cannot_be_written() {
             prompt_chars: 0,
             vault_chars: 0,
             tools: vec![],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             sent.set(true);
             Ok(ChatEcho {
@@ -212,8 +214,8 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
                 name: "get_concept".into(),
                 target: "capabilities/payment".into(),
             }],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |request| {
             assert_eq!(request.url, ANTHROPIC_CHAT_URL);
             Ok(ChatEcho {
@@ -276,8 +278,8 @@ fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
                 name: "get_concept".into(),
                 target: "capabilities/payment".into(),
             }],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
@@ -317,8 +319,8 @@ fn a_failed_chat_is_still_recorded_before_the_error_surfaces() {
             prompt_chars: 10,
             vault_chars: 0,
             tools: vec![],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |_| Err("응답을 받지 못했어요: offline".into()),
     );
     assert!(result.is_err());
@@ -346,8 +348,8 @@ fn a_rejected_chat_key_is_recorded_as_denied() {
             prompt_chars: 10,
             vault_chars: 0,
             tools: vec![],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 401,
@@ -412,8 +414,8 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
             prompt_chars: 2_100,
             vault_chars: 1_020,
             tools: vec![],
-            tool_replies: vec![],
         },
+        &AgentFolder::installed(),
         |request| {
             assert_eq!(request.url, "http://localhost:11434/v1/chat/completions");
             assert_eq!(request.headers.len(), 1);
@@ -461,8 +463,8 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
             prompt_chars: body.len(),
             vault_chars: 0,
             tools: vec![],
-            tool_replies: crate::vault_agent_tools::replies_sent_in(&body),
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
@@ -512,10 +514,8 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
                 base_url: "http://localhost:11434",
             },
             &body,
-            AuditScopeInput {
-                tool_replies: crate::vault_agent_tools::replies_sent_in(&body),
-                ..no_scope()
-            },
+            no_scope(),
+            &AgentFolder::installed(),
             |_| {
                 sent.set(true);
                 Ok(ChatEcho {

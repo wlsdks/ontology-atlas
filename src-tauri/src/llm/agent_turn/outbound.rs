@@ -345,9 +345,15 @@ impl<'a> LoggedOutbound<'a> {
                     target: tool.target.clone(),
                 })
                 .collect(),
-            tool_replies: self.folder_side.replies_in(send.body),
         };
-        let draft = agent_draft(provider, route, Some(send.question), scope, send.body);
+        let draft = agent_draft(
+            provider,
+            route,
+            Some(send.question),
+            scope,
+            send.body,
+            self.folder_side,
+        );
         let line = llm_audit::reserve(self.vault, draft).map_err(|_| SendFailure::AuditBlocked)?;
         let call = Call::post(&route.url, send.body.as_bytes())
             .headers(&route.headers)

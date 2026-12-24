@@ -19,7 +19,7 @@ use super::requests::Request;
 use super::verify::{AUTH_DENIED_STATUSES, Target};
 use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef, AuditToolReply};
+use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
 pub(in crate::llm) use request::RequestRefusal;
 use request::{ChatRequest, chat_request, model_placement, validate_model_id};
 use serde::Serialize;
@@ -59,8 +59,6 @@ pub(in crate::llm) struct AuditScopeInput {
     pub prompt_chars: usize,
     pub vault_chars: usize,
     pub tools: Vec<AuditToolRef>,
-    /// Found in the body by the app, so a reply the counts left out is still on the line.
-    pub tool_replies: Vec<AuditToolReply>,
 }
 
 /// A briefing sends source records, so it accepts only this computer and a bounded body; the
@@ -207,13 +205,15 @@ pub(in crate::llm) fn agent_route(
     })
 }
 
-/// The `agent` line of one round trip, before it is sent.
+/// The `agent` line of one round trip, before it is sent. It finds the tool replies in the body
+/// itself, so none is left out by a caller.
 pub(in crate::llm) fn agent_draft(
     provider: ProviderName,
     route: &AgentRoute,
     question: Option<&str>,
     scope: AuditScopeInput,
     body: &str,
+    folder_side: &dyn FolderSide,
 ) -> AuditDraft {
     AuditDraft {
         v: 1,
@@ -230,7 +230,7 @@ pub(in crate::llm) fn agent_draft(
         },
         // An empty list means "sent with no tools", unlike `None` on connection checks.
         tools: Some(scope.tools),
-        tool_replies: scope.tool_replies,
+        tool_replies: folder_side.replies_in(body),
         // The only anchor that the bytes sent match the scope the screen showed.
         payload_sha256: llm_audit::sha256_hex(body),
         embed: None,
@@ -271,6 +271,7 @@ fn chat_with<S>(
     target: &Target<'_>,
     body: &str,
     scope: AuditScopeInput,
+    folder_side: &dyn FolderSide,
     send: S,
 ) -> Result<LlmChatEcho, String>
 where
@@ -278,7 +279,7 @@ where
 {
     let request = chat_request(provider, model, target, body)?;
     let route = agent_route(provider, model, target)?;
-    let draft = agent_draft(provider, &route, question, scope, body);
+    let draft = agent_draft(provider, &route, question, scope, body, folder_side);
     let logged_at = draft.at.clone();
     // No recording, no transmission.
     let reservation = llm_audit::reserve(vault_dir, draft)

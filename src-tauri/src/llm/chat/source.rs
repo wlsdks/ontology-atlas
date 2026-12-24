@@ -269,8 +269,8 @@ pub(crate) fn answer(
             prompt_chars: body.chars().count(),
             vault_chars: 0,
             tools: vec![],
-            tool_replies: folder_side.replies_in(&body),
         },
+        folder_side,
         |request| send_chat(request, SOURCE_TIMEOUT, &mut ticket.receiver),
     )?;
     verify_snapshot()?;

@@ -8,7 +8,6 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         prompt_chars: 2,
         vault_chars: 0,
         tools: vec![],
-        tool_replies: vec![],
     };
     let (sender, mut receiver) = tokio::sync::oneshot::channel();
     let result = chat_with(
@@ -21,6 +20,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         },
         "{}",
         scope(),
+        &AgentFolder::installed(),
         |request| {
             let reserved = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
             let row: serde_json::Value = serde_json::from_str(reserved.trim()).unwrap();
@@ -40,6 +40,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         },
         "{}",
         scope(),
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
