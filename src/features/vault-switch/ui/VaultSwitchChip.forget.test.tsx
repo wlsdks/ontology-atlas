@@ -69,6 +69,21 @@ describe('a folder the switcher could not take off the list', () => {
     ));
   });
 
+  it('says beforehand that a map inside the folder stays and may lose its code', () => {
+    const inside = { ...atlas, id: 'inside', name: 'notes', desktopRootPath: `${atlas.desktopRootPath}/notes` };
+    const beside = { ...atlas, id: 'beside', name: 'other', desktopRootPath: `${atlas.desktopRootPath}-2` };
+    vault.recentVaults = [atlas, inside, beside];
+    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+    fireEvent.click(screen.getByTestId('vault-switch-chip'));
+    const [first, second] = screen.getAllByTestId('recent-vault-forget');
+    fireEvent.click(first);
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(
+      'notes stays on the list, but you may have to choose its code folder again for Atlas to read the code.',
+    );
+    fireEvent.click(second);
+    expect(screen.getAllByTestId('recent-vault-forget-question')[1]).not.toHaveTextContent('code folder');
+  });
+
   it('says it is still listed for any other reason', async () => {
     vault.forgetRecent.mockRejectedValue(new Error('store locked'));
     pressForget();

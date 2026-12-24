@@ -24,6 +24,7 @@ import { ForgetFolderButton } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
+import { useStayingMapsNote } from '../model/use-staying-maps-note';
 
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
@@ -93,6 +94,7 @@ export function DoorRecentVaultList({
   const listRef = useRef<HTMLDivElement>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
+  const forgetNote = useStayingMapsNote(records);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
   const fallback = defaultActiveRow(shown);
@@ -209,6 +211,7 @@ export function DoorRecentVaultList({
                 onActive={onActiveChange}
                 onOpen={onOpen}
                 onForget={forgetListed}
+                forgetNote={forgetNote}
                 t={t}
               />
             ))}
@@ -254,6 +257,7 @@ function DoorRecentVaultRow({
   onActive,
   onOpen,
   onForget,
+  forgetNote,
   t,
 }: {
   row: RecentVaultRow;
@@ -266,6 +270,7 @@ function DoorRecentVaultRow({
   onActive: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
+  forgetNote: (record: LocalFsHandleRecord) => string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
@@ -362,7 +367,7 @@ function DoorRecentVaultRow({
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}
       <div className="absolute inset-y-0 right-1.5 flex items-center">
         {forgettable ? (
-          <ForgetFolderButton name={row.name} path={row.path} busy={busy} onForget={() => onForget(row.record)} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
+          <ForgetFolderButton name={row.name} path={row.path} busy={busy} note={forgetNote(row.record)} onForget={() => onForget(row.record)} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
         ) : null}
       </div>
     </div>

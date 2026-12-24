@@ -22,6 +22,7 @@ import { ForgetFolderButton } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
+import { useStayingMapsNote } from '../model/use-staying-maps-note';
 
 /**
  * The known folders, each stating what it holds and whether it opens: the first five, then Show all.
@@ -69,6 +70,7 @@ export function RecentVaultList({
   const listRef = useRef<HTMLDivElement | null>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
+  const forgetNote = useStayingMapsNote(records);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
@@ -99,6 +101,7 @@ export function RecentVaultList({
               divided={index > 0}
               onOpen={onOpen}
               onForget={onForget}
+              forgetNote={forgetNote}
               t={t}
             />
           ))}
@@ -155,6 +158,7 @@ function RecentVaultRowView({
   divided,
   onOpen,
   onForget,
+  forgetNote,
   t,
 }: {
   row: RecentVaultRow;
@@ -165,6 +169,7 @@ function RecentVaultRowView({
   divided: boolean;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
+  forgetNote: (record: LocalFsHandleRecord) => string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
@@ -306,7 +311,7 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <ForgetFolderButton name={row.name} path={row.path} busy={busy} onForget={() => onForget(row.record)} />
+        <ForgetFolderButton name={row.name} path={row.path} busy={busy} note={forgetNote(row.record)} onForget={() => onForget(row.record)} />
       </div>
       )}
     </div>

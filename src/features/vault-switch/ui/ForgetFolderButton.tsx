@@ -11,18 +11,21 @@ export function ForgetFolderButton({
   name,
   path,
   busy,
+  note,
   onForget,
   className,
 }: {
   name: string;
   path: string | null | undefined;
   busy: boolean;
+  /** What else the press does, said with the question. */
+  note: string | null;
   onForget: () => void;
   className?: string;
 }) {
   const t = useTranslations('vaultSwitch');
   const tFolder = useTranslations('settingsFolder');
-  const { armed, press } = useArmedPress(onForget);
+  const { armed, press } = useArmedPress(onForget, note !== null);
   const question = tFolder('recentForgetArmed');
   return (
     <span className="relative flex items-center">
@@ -33,11 +36,12 @@ export function ForgetFolderButton({
           className="absolute right-full top-1/2 z-10 mr-1 w-max max-w-[14rem] -translate-y-1/2 rounded-chip border border-[color:var(--color-danger-a32)] bg-[color:var(--color-elevated)] px-2 py-1 text-label leading-label text-[color:var(--color-danger-text)]"
         >
           {question}
+          {note ? <span className="mt-1 block text-[color:var(--color-text-secondary)]">{note}</span> : null}
         </span>
       ) : null}
       <IconButton
         data-testid="recent-vault-forget"
-        label={[armed ? question : null, t('forgetFolder', { name }), path].filter(Boolean).join(' · ')}
+        label={[armed ? question : null, armed ? note : null, t('forgetFolder', { name }), path].filter(Boolean).join(' · ')}
         size="sm"
         tone={armed ? 'danger' : 'muted'}
         onClick={press}

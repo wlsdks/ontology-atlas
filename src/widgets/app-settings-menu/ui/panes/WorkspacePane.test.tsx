@@ -131,6 +131,22 @@ describe('the Ontology folder pane', () => {
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults[0]);
   });
 
+  it('says beforehand that a map inside the folder stays and may lose its code', () => {
+    vault.status = 'idle';
+    vault.handle = null;
+    vault.recentVaults = [
+      { id: '1', name: 'shop', desktopRootPath: '/work/shop' },
+      { id: '2', name: 'atlas', desktopRootPath: '/work/shop/atlas' },
+    ] as typeof vault.recentVaults;
+    mount();
+    const [shop, atlas] = screen.getAllByTestId('app-settings-recent-vault-forget');
+    const sentence = 'atlas stays on the list, but you may have to choose its code folder again for Atlas to read the code.';
+    fireEvent.click(atlas!);
+    expect(screen.queryByText(sentence)).toBeNull();
+    fireEvent.click(shop!);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+
   it('says so when a folder could not be taken off the list', async () => {
     vault.status = 'idle';
     vault.handle = null;
