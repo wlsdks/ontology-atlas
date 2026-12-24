@@ -1,12 +1,21 @@
 /** What a pull request's check rollup proves: the newest result per context, required or not. */
 
 import { JOB_OF_OUTPUT, MACOS_OUTPUTS } from '../../../ci/rust-impact.mjs';
+import { brokenRuns } from './workflow-runs.mjs';
 
 /** The macOS jobs of `windows-beta-check.yml`, the only ones a landing may leave to `main`. */
 export const MACOS_JOBS = new Set(MACOS_OUTPUTS.map((output) => JOB_OF_OUTPUT[output]));
 
 /** How long a macOS job no runner took holds a landing after every other check finished green. */
-export const MACOS_WAIT_MINUTES = 10;
+const MACOS_WAIT_MINUTES = 10;
+
+/** Consecutive reads with no run reported before a landing asks GitHub again. */
+export const EMPTY_BEFORE_REFIRE = 4;
+
+/** What a landing says when no runner took a macOS job: in the log and on the pull request. */
+export function macosUncheckedNote(jobs) {
+  return `macOS was not checked before this merge: no runner took ${jobs.join(', ')}, and every other check had been green for ${MACOS_WAIT_MINUTES} minutes. The run of this merge on main asks for a Mac again; when that fails or gets none, \`pnpm main:health\` names it until a run of every Rust crate passes.`;
+}
 
 /** 2 means completed with a real result, 1 still running, 0 `SKIPPED`. */
 function verdictRank(run) {
@@ -164,22 +173,26 @@ function leaveUntakenMacos({ rollup, checks, other, nowMs, attemptsOf }) {
   return { ...other, state: failed.length > 0 ? 'failed' : 'running', failed, running };
 }
 
+/** The workflows of the head GitHub could not start, which no check in the rollup reports. */
+export function readBrokenRuns({ pr, deps, runs = deps.gh.listWorkflowRuns(pr.headRefOid) }) {
+  return brokenRuns({ runs: runs ?? [], rollup: pr.statusCheckRollup ?? [], jobCount: deps.gh.countRunJobs });
+}
+
 /**
  * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
  * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`; and CodeQL
  * reports `NEUTRAL`, which passes, until every language is analysed. A run list that cannot be read
- * may hold such a run. `listRuns` is asked only when `other` is clear and `--allow-failing` accepts
- * no lane still going. A run held open only by the macOS jobs `other` leaves to main does not count;
- * one a runner just took, which the rollup shows some seconds late, does.
+ * may hold such a run. A run does not count when each of its unfinished jobs is named by
+ * `--allow-failing` or is a macOS job `other` leaves to main; one of those a runner just took, which
+ * the rollup shows some seconds late, does.
  */
-function withUnfinishedRuns({ other, allowFailing, listRuns, jobsOf }) {
-  if (other.state !== 'clear' || allowFailing.length > 0) return other;
-  const heldByMacos = (run) => {
-    const jobs = other.unchecked ? jobsOf(run.id) ?? [] : [];
-    return jobs.length > 0 && jobs.every((job) => job.status === 'completed' || (other.unchecked.includes(job.name) && !job.runner_name));
+function withUnfinishedRuns({ other, allowFailing, runs, jobsOf }) {
+  const isLeftOpen = (run) => {
+    if (allowFailing.length === 0 && !other.unchecked) return false;
+    const going = (jobsOf(run.id) ?? []).filter((job) => job.status !== 'completed');
+    return going.length > 0 && going.every((job) => allowFailing.includes(job.name) || (other.unchecked?.includes(job.name) && !job.runner_name));
   };
-  const runs = listRuns();
-  const running = runs ? runs.filter((run) => run.status !== 'completed' && !heldByMacos(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
+  const running = runs ? runs.filter((run) => run.status !== 'completed' && !isLeftOpen(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
   return running.length > 0 ? { ...other, state: 'running', running } : other;
 }
 
@@ -190,15 +203,17 @@ export function readChecks({ pr, deps, requiredContexts, allowFailing = [] }) {
   const checks = requiredCheckState({ rollup, requiredContexts });
   const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
   const other = leaveUntakenMacos({ rollup, checks, other: listed, nowMs: deps.now(), attemptsOf: (id) => gh.listRunJobs(id, { everyAttempt: true }) });
-  if (checks.state !== 'green') return { checks, other };
-  return { checks, other: withUnfinishedRuns({ other, allowFailing, listRuns: () => gh.listWorkflowRuns(pr.headRefOid), jobsOf: (id) => gh.listRunJobs(id) }) };
+  if (checks.state !== 'green' || other.state !== 'clear') return { checks, other };
+  const runs = gh.listWorkflowRuns(pr.headRefOid);
+  const broken = readBrokenRuns({ pr, deps, runs }).filter((run) => !allowFailing.includes(run.name));
+  if (broken.length > 0) return { checks, other: { ...other, state: 'failed', failed: broken } };
+  return { checks, other: withUnfinishedRuns({ other, allowFailing, runs, jobsOf: (id) => gh.listRunJobs(id) }) };
 }
 
 /**
  * What its own run says about a pull request's head: `green`, `red` with the `failed` checks,
- * `running`, or `unrun` when nothing judged it and nothing is judging it. A push to a queued pull
- * request is `unrun`, since its jobs report `SKIPPED`, and so is a draft whatever it shows: marking
- * it ready starts the run that judges it.
+ * `running`, or `unrun` when nothing judged it and nothing is judging it. A draft is `unrun`
+ * whatever it shows: marking it ready starts the run that judges it.
  */
 export function ownVerdict({ checks, other, isDraft }) {
   if (isDraft) return { state: 'unrun', failed: [] };
@@ -241,6 +256,18 @@ export function requiredCheckState({ rollup = [], requiredContexts = [] }) {
   const unrun = [...missing, ...skipped];
   const state = failed.length > 0 ? 'failed' : pending.length + unrun.length > 0 ? 'waiting' : 'green';
   return { state, pending, failed, missing, skipped, unrun, neverRan: pending.length === 0 && unrun.length === requiredContexts.length };
+}
+
+/**
+ * One read of a landing's own CI: `red` with the failed checks, `green`, `wait`, or `refire` once,
+ * when nothing reported for `EMPTY_BEFORE_REFIRE` reads and nothing is in flight.
+ */
+export function ciStep({ checks, other, inFlight = false, emptyRollupObservations = 0, refires = 0 }) {
+  if (checks.state === 'failed') return { action: 'red', failed: [...checks.failed, ...other.failed] };
+  if (checks.neverRan && !inFlight && emptyRollupObservations >= EMPTY_BEFORE_REFIRE && refires < 1) return { action: 'refire' };
+  if (checks.state === 'waiting') return { action: 'wait' };
+  if (other.state === 'failed') return { action: 'red', failed: other.failed };
+  return { action: other.state === 'running' ? 'wait' : 'green' };
 }
 
 /** Does workflow run `runId` still have a job queued or running in this rollup? */

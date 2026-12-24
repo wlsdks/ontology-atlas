@@ -71,9 +71,9 @@ function runBlocks(source: string): { text: string; indents: number[] }[] {
   return blocks;
 }
 
-describe('the merge smoke set every train runs holds only specs that exist', () => {
+describe('the merge smoke set holds only specs that exist', () => {
   it('is non-empty, has no duplicates and leaves the post-merge measurements out', () => {
-    expect(MERGE_SMOKE_SPECS.length, 'a train would run nothing but its mapped specs').toBeGreaterThanOrEqual(5);
+    expect(MERGE_SMOKE_SPECS.length, 'a run compared with main would hold nothing but its mapped specs').toBeGreaterThanOrEqual(5);
     expect(new Set(MERGE_SMOKE_SPECS).size).toBe(MERGE_SMOKE_SPECS.length);
     expect(MERGE_SMOKE_SPECS.filter((file) => (POST_MERGE_SPECS as readonly string[]).includes(file))).toEqual([]);
   });

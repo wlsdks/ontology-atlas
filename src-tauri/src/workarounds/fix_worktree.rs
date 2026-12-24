@@ -6,21 +6,24 @@
 //! it naming the place and the shape, and the worktree `git worktree list` shows.
 //!
 //! Atlas deletes only what it made: a branch named `atlas/fix-…` carrying its settings, the
-//! worktree Git records for it in the fix's folder, and the check worktrees there. A worktree
-//! moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
+//! worktree Git records for it in the fix's folder, and the check worktrees there (`deletion`). A
+//! worktree moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
 
+pub(crate) mod deletion;
+mod holdings;
 mod names;
 mod repository;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager};
+use act_door::Turn;
+use tauri::{AppHandle, Manager, Runtime};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
 use crate::git::LocalRun;
@@ -28,7 +31,7 @@ use crate::git::LocalRun;
 pub(crate) use names::fix_branch;
 use repository::{
     BASE_KEY, PLACE_KEY, SHAPE_KEY, fix_folder, git, git_ok, head_commit, new_fix_place,
-    own_folder, read_fixes, recorded_admin, remove_place,
+    own_folder, read_fix, read_fixes,
 };
 pub(crate) use repository::{
     Fix, check_worktree, common_dir, new_check_place, pinned_args, remove_check_worktrees,
@@ -52,8 +55,8 @@ fn failed(reason: &str) -> String {
 /// What starting fixes keeps while the app runs.
 #[derive(Default)]
 pub(crate) struct FixStarts {
-    /// The repository of each fix started or listed in this run, by fix id. A fix id reaches
-    /// discard and remove alone, so this is how they find the repository again.
+    /// The repository of each fix started or listed in this run, by fix id. The page names a fix by
+    /// its id alone, so this is how its repository is found again.
     repositories: Mutex<HashMap<String, PathBuf>>,
     /// Held through a start, so two quick presses cannot both pass the `already-running` check.
     starting: Mutex<()>,
@@ -66,8 +69,14 @@ impl FixStarts {
         }
     }
 
-    fn repository_of(&self, fix_id: &str) -> Option<PathBuf> {
+    pub(in crate::workarounds) fn repository_of(&self, fix_id: &str) -> Option<PathBuf> {
         self.repositories.lock().ok()?.get(fix_id).cloned()
+    }
+
+    /// [`Self::repository_of`], or the refusal of a fix this run never heard of.
+    pub(crate) fn known_repository_of(&self, fix_id: &str) -> Result<PathBuf, String> {
+        let known = self.repository_of(fix_id);
+        known.ok_or_else(|| failed("unknown-fix"))
     }
 
     fn holds_elsewhere(&self, fix_id: &str, repo_root: &Path) -> bool {
@@ -84,22 +93,23 @@ impl FixStarts {
 
 /// Whoever runs the agents a fix was given to. The root names it, since the agents' own module
 /// reads the fixes here.
-pub(crate) struct FixConversations {
-    pub end_all: fn(&AppHandle, &str) -> Result<(), String>,
+pub(crate) struct FixConversations<R: Runtime> {
+    pub end_all: fn(&AppHandle<R>, &str) -> Result<(), String>,
 }
 
 pub(crate) fn start(
     app: &AppHandle,
-    vault_root: &str,
+    turn: &Turn,
+    repo_root: &Path,
     place_id: &str,
     shape: &str,
 ) -> Result<FixStarted, String> {
-    let repo_root = repository_of_vault(vault_root)?;
     let fixes_root = fixes_root(app)?;
     start_in(
+        turn,
         &app.state::<FixStarts>(),
         &fixes_root,
-        &repo_root,
+        repo_root,
         place_id,
         shape,
     )
@@ -111,26 +121,18 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
 }
 
-/// Ends its conversations first (`end_fix_conversations`).
-pub(crate) fn discard(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_conversations(app, fix_id)?;
-    discard_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
-}
-
-pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_conversations(app, fix_id)?;
-    remove_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
-}
-
 /// Ends every conversation started for the fix, each agent's process group included, before
 /// Atlas commits, reads or deletes its files: nothing the agent started can change them after.
-pub(crate) fn end_fix_conversations(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    (app.state::<FixConversations>().end_all)(app, fix_id)
+pub(crate) fn end_fix_conversations<R: Runtime>(
+    app: &AppHandle<R>,
+    fix_id: &str,
+) -> Result<(), String> {
+    (app.state::<FixConversations<R>>().end_all)(app, fix_id)
 }
 
 /// `<app data>/fix-worktrees`, made when missing and spelled as the file system resolves it, so the
 /// paths Git records compare equal to the ones Atlas builds.
-pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn fixes_root<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let data = app.path().app_data_dir().map_err(|_| failed("app-data"))?;
     let root = data.join(FIXES_FOLDER);
     fs::create_dir_all(&root).map_err(|_| failed("app-data"))?;
@@ -138,7 +140,7 @@ pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// The top of the repository that holds a granted vault.
-fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
+pub(super) fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
     let (_, repository) = crate::git::vault_and_repository(vault_root)?;
     repository.ok_or_else(|| NO_REPOSITORY.to_string())
 }
@@ -149,6 +151,7 @@ fn group_of(fixes_root: &Path, repo_root: &Path) -> PathBuf {
 }
 
 pub(crate) fn start_in(
+    _: &Turn,
     starts: &FixStarts,
     fixes_root: &Path,
     repo_root: &Path,
@@ -293,7 +296,15 @@ pub(super) fn list_in(
 /// Atlas's settings; a worktree moved or deleted by hand, or whose `.git` file no longer leads to
 /// the repository's own record of it, is `worktree-gone`.
 pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
-    let fix = found(starts, fixes_root, fix_id)?;
+    if !names::is_fix_branch(fix_id) {
+        return Err(failed("not-a-fix"));
+    }
+    let repo_root = starts.known_repository_of(fix_id)?;
+    let fix = read_fix(&repo_root, &group_of(fixes_root, &repo_root), fix_id)?
+        .ok_or_else(|| failed("not-a-fix"))?;
+    if fix.state == FixState::WorktreeGone {
+        return Err(WORKTREE_GONE.to_string());
+    }
     // Every caller runs `git` in the worktree next; one whose `.git` file no longer leads to its
     // own record would run it in another repository.
     let common = common_dir(&fix.repo_root)?;
@@ -301,82 +312,4 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
         return Err(WORKTREE_GONE.to_string());
     }
     Ok(fix)
-}
-
-/// The fix `fix_id` names as Git records it, its worktree not yet checked. Only what runs `git`
-/// from the checked-out folder alone, as deleting does, may use it unchecked.
-fn found(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
-    if !names::is_fix_branch(fix_id) {
-        return Err(failed("not-a-fix"));
-    }
-    let repo_root = starts
-        .repository_of(fix_id)
-        .ok_or_else(|| failed("unknown-fix"))?;
-    let group = group_of(fixes_root, &repo_root);
-    let fix = read_fixes(&repo_root, &group)?
-        .into_iter()
-        .find(|fix| fix.branch == fix_id)
-        .ok_or_else(|| failed("not-a-fix"))?;
-    if fix.state == FixState::WorktreeGone || !fix.worktree.starts_with(fixes_root) {
-        return Err(WORKTREE_GONE.to_string());
-    }
-    Ok(fix)
-}
-
-/// Deletes the fix's check worktree and its own, with whatever they hold, and then its branch.
-pub(super) fn discard_in(
-    starts: &FixStarts,
-    fixes_root: &Path,
-    fix_id: &str,
-) -> Result<(), String> {
-    let fix = found(starts, fixes_root, fix_id)?;
-    delete(&fix, true)?;
-    starts.forget(fix_id);
-    Ok(())
-}
-
-/// Deletes the worktree and branch of a fix whose branch the checkout has merged. Git keeps a
-/// worktree with changes not committed, and a branch HEAD does not hold.
-pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<(), String> {
-    let fix = found(starts, fixes_root, fix_id)?;
-    if fix.state != FixState::Merged {
-        return Err(failed("not-merged"));
-    }
-    delete(&fix, false)?;
-    starts.forget(fix_id);
-    Ok(())
-}
-
-/// Deletes the fix's check worktrees first, then its own, then its branch. Its conversations have
-/// ended; Atlas deletes the folders itself, following no link, and the repository's records of
-/// them, rather than have `git` walk a tree a job of the agent may still change. Without `force`,
-/// a worktree holding anything not committed stays, as `git worktree remove` would keep it; what a
-/// fix's commit leaves out (`fix_check::holds_work`) does not count, and goes with it.
-fn delete(fix: &Fix, force: bool) -> Result<(), String> {
-    repository::remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
-    if !force && super::fix_check::holds_work(&fix.repo_root, &fix.worktree)? {
-        return Err(failed("remove"));
-    }
-    let common = common_dir(&fix.repo_root)?;
-    let record = recorded_admin(&common, &fix.worktree);
-    remove_place(&fix.worktree)?;
-    if let Some(record) = record {
-        fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
-    }
-    let delete_branch = if force { "-D" } else { "-d" };
-    git_ok(
-        &fix.repo_root,
-        LocalRun::Write,
-        &["branch", delete_branch, &fix.branch],
-        "branch",
-    )?;
-    // The fix's folder, then the repository's, go once empty; one with anything left stays, and
-    // its name is not used again.
-    if let Some(folder) = fix.worktree.parent() {
-        let _ = fs::remove_dir(folder);
-        if let Some(group) = folder.parent() {
-            let _ = fs::remove_dir(group);
-        }
-    }
-    Ok(())
 }

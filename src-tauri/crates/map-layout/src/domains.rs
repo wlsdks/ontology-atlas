@@ -314,6 +314,9 @@ mod tests {
             relax_rounds: 60,
             title_drop_px: 46.0,
             title_half_px: 84.0,
+            project_channel_px: 96.0,
+            project_block_air_px: 56.0,
+            project_held_px: 64.0,
         }
     }
 

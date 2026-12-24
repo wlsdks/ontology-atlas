@@ -17,7 +17,7 @@ use crate::vault::GrantedVault;
     reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
 )]
 /// 64 KiB chunks keep a 200 MB scan out of resident memory.
-pub(super) fn copy_hashing(
+pub(crate) fn copy_hashing(
     input: &mut impl std::io::Read,
     output: &mut impl std::io::Write,
 ) -> std::io::Result<(String, u64)> {
@@ -60,7 +60,7 @@ const TOO_MANY_FILES: &str = "too-many-files";
 #[serde(rename_all = "camelCase")]
 pub struct VaultFileHash {
     pub relative_path: String,
-    /// `None` when unreadable, so an unreadable source never reads as compiled.
+    /// `None` when unreadable or when two files have the name, so an unreadable source never reads as compiled.
     pub sha256: Option<String>,
 }
 
@@ -73,10 +73,16 @@ pub fn hash_vault_files(
         if relative_paths.len() > FILES_PER_HASH_CALL_MAX {
             return Err(TOO_MANY_FILES.into());
         }
+        // A folder that cannot be opened makes each of its files unreadable, as below.
+        let names = GrantedVault::named(&root_path).and_then(|vault| vault.names());
         let mut hashes = Vec::with_capacity(relative_paths.len());
         for relative_path in relative_paths {
-            let sha256 = GrantedVault::named(&root_path)
-                .and_then(|vault| vault.open_file(&relative_path))
+            let sha256 = names
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|names| {
+                    GrantedVault::named(&root_path)?.open_file_among(names, &relative_path)
+                })
                 .and_then(hash_file)
                 .ok();
             hashes.push(VaultFileHash {

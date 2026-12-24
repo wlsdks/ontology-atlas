@@ -95,6 +95,13 @@ impl Act for ProbeAct {
     type Failure = Infallible;
 }
 
+impl World {
+    /// Of `probe_act` and of `probe_alone`.
+    pub fn claims_of_the_acts() -> [Claim; 2] {
+        [Claim::act::<ProbeAct>(), Claim::act::<ProbeAlone>()]
+    }
+}
+
 impl Performs<ProbeAct> for World {
     type Target = One;
     type Seen = Number;
@@ -148,7 +155,7 @@ impl Performs<ProbeAct> for World {
             Does::CannotTell => return Became::Unknown,
             _ => {}
         }
-        self.add();
+        self.add(cleared.turn());
         Became::Done(cleared.target().n)
     }
 

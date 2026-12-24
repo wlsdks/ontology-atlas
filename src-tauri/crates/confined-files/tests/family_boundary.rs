@@ -50,12 +50,13 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 41] = [
+const FAMILY: [(&str, &[&str]); 42] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
     ),
     ("iso-time", &[]),
+    ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
     ("actor-kit", &["atlas-contract", "tokio"]),
@@ -99,9 +100,11 @@ const FAMILY: [(&str, &[&str]); 41] = [
             "folder-views",
             "icu_properties",
             "meaning-findings",
+            "name-match",
             "ontology-graph",
             "open-folder",
             "organization-documents",
+            "raw-source-text",
             "serde",
             "ts-rs",
             "vault-document",
@@ -437,6 +440,7 @@ const FAMILY: [(&str, &[&str]); 41] = [
             "confined-files",
             "memchr",
             "saved-constellations",
+            "secret-text",
             "serde",
             "serde_json",
             "whole-characters",
@@ -1242,7 +1246,7 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 29] = [
+const RULE_EDGES: [(&str, &str); 31] = [
     // The page is told these two records by the judge the agents are answered by.
     ("vault-records", "analysis-archive-format"),
     ("vault-records", "saved-constellations"),
@@ -1257,6 +1261,10 @@ const RULE_EDGES: [(&str, &str); 29] = [
     ("folder-answers", "wiki-pages"),
     // A picked folder is an organization's by the document types that crate names, not by a copy.
     ("folder-answers", "organization-documents"),
+    // A saved answer asks for a review when a source holds a word of its question: the desk's own
+    // words, looked for in the lines the source reader cites, never a second copy of either.
+    ("folder-answers", "name-match"),
+    ("folder-answers", "raw-source-text"),
     // The folder Rust holds keeps its graph, the names its searches read, its projects' source
     // paths and which organization documents are drawn by the rules the app and the MCP server
     // share, so neither has a copy of them.

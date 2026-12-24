@@ -179,7 +179,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`) and `agent-activity.json` (`vault_agent_heartbeat`) are read so. |
+| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -376,6 +376,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
@@ -698,11 +699,11 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
+| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
 | `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
-| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict, send back and discard |
+| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict and send back; and the deletion: the question with what is lost, the press, and how it ended |
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's
@@ -869,6 +870,18 @@ in fault, starts that program on a private copy of the Markdown without them
 (`gray_area/left_out.rs`, removed when the check ends). The answer, or the refusal,
 names each document left out, and the inspector opens it.
 
+A chosen project, domain or capability brings in what it contains, so a capability that
+names no code is checked through its elements. The capabilities a changed element belongs
+to are read beside it for their sentence, not for their code. A choice whose documents name
+no code is refused as `scope_no_code`, one with too many documents or folders as
+`scope_limit`.
+
+The history of the connected code folder is read under its own source grant
+(`code_paths_last_change` in `git/evidence.rs`); the vault grant covers the documents
+alone. `coverage.dates` says whether the two could be compared, and if not why: no Git
+repository on one side, or a history that could not be read. `coverage.undated` counts
+concepts without a date. A list the reader program did not send is an error, not empty.
+
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
 source-type and binary refusal policy. Resolver-only inputs may be bound for
@@ -877,10 +890,26 @@ within the 500-node/edge cap; dependency traversal is O(V + E), a two-hop BFS. T
 the bottom navigation's rem breakpoint for map-sheet clearance, including enlarged
 browser text; global map tokens use pixel breakpoints.
 
-`features/gray-area` owns candidate interpretation and session folding; Home owns
-selection and the existing map path/conversation actions. An investigation action
-prepares an editable draft and does not enforce a new ACP execution mode; it is offered
-only while a coding agent, a key or a local model could answer in the chat.
+The check also asks Git, in `src-tauri/src/gray_area/changed_code.rs`. With the
+evidence it reads the last commit of each document and of the code file it names, and
+the subject of that commit; a document whose code is newer is a finding. The changed
+lines are read by an operation of their own when a finding opens (`gray_area_change`),
+from the document's commit or, when the code is another repository, from what its branch
+held at the document's time. They pass the guard of the scheduled recheck
+(`git_recheck_diffs`): the reader follows the file back through the commits to any
+secret-named file its text came from, and searches the diff for the secret files' own
+lines. Where the way back cannot tell (a name Git does not find as it was given, a text
+missing from this computer), every secret is followed forwards instead. The answer is
+lines, none, or `withheld`; of a withheld file the panel shows and sends nothing.
+
+`features/gray-area` owns candidate interpretation and the panel; Home owns selection,
+the map path and the conversation. **Send** in the panel sends the exact text on screen
+once to the guarded agent, after the evidence was checked again. Home keeps that question
+by folder, outside the map (`views/home/model/gray-area/asked-questions.ts`), and seats its
+conversation under a key of its own, so it runs while the chat is closed or the person is
+on another screen. No new ACP execution mode is enforced: the text asks for an answer
+without edits, and the ordinary permissions hold. A draft for the chat is offered only
+while a coding agent, a key or a local model could answer there.
 
 Every bridge follows one convention: `getInvoke()` returns `null` when
 `isTauri()` is false. Only a test browser without the faked app runtime
@@ -1077,7 +1106,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
+  what the last import wrote and its undo (`import_undo.rs`, in memory alone), and Finder reveal
+  (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
   discovery walk contains no writer.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
@@ -1144,15 +1174,17 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
-  Compile request `useCompileBatch` names.
+  Compile request `useCompileBatch` names. While that request runs, and until the
+  person opens anything after it, `WritingRunList` stands in place of both; the run
+  is held for the session per folder in `views/library/lib/compile/writing-run.ts`.
 - Filed answers retain citations with `unmeasured` source receipts. Passive
   hashing describes current files, not the bytes used by an older answer. App
   writes register with the vault session's existing one-shot self-write ledger,
   so the polling toaster reports external changes without duplicating File's
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
-  and `answer-revision-store.ts`; view hooks own the proposal and comparison
-  lifecycle. ACP returns a draft, and an explicit save exclusively creates its
+  and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
+  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).

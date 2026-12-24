@@ -3,7 +3,7 @@
 use std::process::Command;
 
 use super::*;
-use crate::git::discard::last_commit::write;
+use crate::git::discard::last_commit::{unstage, write};
 use crate::git::held_text::{Act, git_held_text, git_held_texts};
 use crate::git::repository_files::test_support::start;
 use crate::verbatim::canonicalize;
@@ -18,9 +18,15 @@ fn ends_in_the_middle() {
     };
     let mut asked = asked.split('|');
     let (work, path) = (PathBuf::from(asked.next().unwrap()), asked.next().unwrap());
-    let _aside = Aside::take(&work, path, Act::Discard).unwrap();
-    if asked.next() == Some("written") {
-        write(&work, "HEAD", path, true).unwrap();
+    let when = asked.next().unwrap();
+    let (act, source) = match when {
+        "restored" => (Act::Restore, "HEAD~1"),
+        _ => (Act::Discard, "HEAD"),
+    };
+    let _aside = Aside::take(&work, path, act).unwrap();
+    if when != "aside" {
+        unstage(&work, Some(source), &[path]).unwrap();
+        write(&work, source, path).unwrap();
     }
     // Drops nothing, as a process that is killed.
     std::process::exit(0);
@@ -94,6 +100,24 @@ fn a_file_that_git_had_replaced_when_atlas_ended_can_be_put_back() {
         assert_eq!(planted.put_back(number)["state"], "back");
         assert_eq!(planted.text(path), mine);
     }
+}
+
+#[test]
+fn a_file_whose_restore_was_not_over_when_atlas_ended_can_be_put_back() {
+    // Git would store these line ends otherwise now, so it calls what it wrote a change.
+    let planted = repository(&[("a.txt", "one\r\nold\n"), (".gitattributes", "")]);
+    planted.write(".gitattributes", "a.txt text eol=crlf\n");
+    planted.write("a.txt", "two\n");
+    planted.commit_all("second");
+    planted.write("a.txt", "mine\n");
+    atlas_ends(&planted, "a.txt", "restored");
+    assert_eq!(planted.text("a.txt"), "one\r\nold\r\n");
+    let listed = json!(git_held_texts(planted.vault()).unwrap());
+    assert_eq!(listed[0]["act"], "restore");
+    assert_eq!(planted.git(&["diff", "--cached", "--name-only"]), "");
+    let number = number_of(&listed[0]["files"][0]["putBack"]);
+    assert_eq!(planted.put_back(number)["state"], "back");
+    assert_eq!(planted.text("a.txt"), "mine\n");
 }
 
 fn number_of(value: &Value) -> u32 {

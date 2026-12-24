@@ -1,11 +1,13 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTranscriptFollow } from './use-transcript-follow';
 
 const CLIENT_HEIGHT = 600;
+let clientHeight = CLIENT_HEIGHT;
 let laidOut: () => void;
+let reducedMotion = true;
 let frames: FrameRequestCallback[] = [];
 
 function drawFrames() {
@@ -15,7 +17,7 @@ function drawFrames() {
 function Transcript() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion: true });
+  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
   return (
     <div ref={scrollerRef} data-testid="scroller">
       <div ref={contentRef}>{jumpVisible ? 'jump' : 'at the end'}</div>
@@ -30,16 +32,17 @@ function transcriptOf(scrollHeight: number) {
   let height = scrollHeight;
   let top = 0;
   Object.defineProperties(scroller, {
-    clientHeight: { get: () => CLIENT_HEIGHT },
+    clientHeight: { get: () => clientHeight },
     scrollHeight: { get: () => height },
     scrollTop: { get: () => top, set: (next: number) => { top = Math.min(Math.max(0, next), height - CLIENT_HEIGHT); } },
   });
-  const layOut = (next: number) => {
+  const layOut = (next: number, { drawn = true, reported = true } = {}) => {
     height = next;
     scroller.scrollTop = top;
+    if (!reported) return;
     act(() => {
       laidOut();
-      drawFrames();
+      if (drawn) drawFrames();
     });
   };
   layOut(scrollHeight);
@@ -49,6 +52,8 @@ function transcriptOf(scrollHeight: number) {
 describe('useTranscriptFollow', () => {
   beforeEach(() => {
     frames = [];
+    reducedMotion = true;
+    clientHeight = CLIENT_HEIGHT;
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
     vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
     vi.stubGlobal('ResizeObserver', class {
@@ -67,6 +72,49 @@ describe('useTranscriptFollow', () => {
     layOut(5_200);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('keeps following when rows fold during a glide and new text lands before the next frame', () => {
+    reducedMotion = false;
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    // A glide is under way and its next frame is late, as in a window that is not on show.
+    layOut(5_100, { drawn: false });
+    expect(frames).toHaveLength(1);
+    layOut(4_900, { drawn: false });
+    layOut(5_200, { drawn: false });
+    act(() => { fireEvent.scroll(scroller); });
+    act(drawFrames);
+    expect(scroller.scrollTop).toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('keeps following when a row leaves and longer text comes before the next layout is reported', async () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const row = scroller.firstElementChild!.appendChild(document.createElement('p'));
+    await act(async () => {});
+    row.remove();
+    layOut(4_900, { reported: false });
+    await act(async () => {});
+    layOut(5_200);
+    expect(scroller.scrollTop).toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('brings a reader back to their line after the screen was away while more text came', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -400 });
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(4_000);
+
+    // A screen that is away draws no box, and the browser sets its offset to 0.
+    clientHeight = 0;
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    layOut(5_400);
+    scroller.scrollTop = 0;
+    clientHeight = CLIENT_HEIGHT;
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(4_000);
   });
 
   it('leaves a person who dragged the bar up where they are', () => {

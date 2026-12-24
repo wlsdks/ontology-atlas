@@ -176,7 +176,7 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         <div ref={attachSlot} className="flex min-w-0" />
       </div>
       {/* The camera group keeps the row's right end with no legend beside it too. */}
-      <div ref={cameraRef} className={cn("ml-auto flex shrink-0 items-center", besidePanel && BESIDE_PANEL.camera)}>{camera}</div>
+      <div ref={cameraRef} data-map-corner="bottom-right" className={cn("ml-auto flex shrink-0 items-center", besidePanel && BESIDE_PANEL.camera)}>{camera}</div>
     </div>
   );
 }

@@ -138,8 +138,8 @@ export function useVaultDocWrites(
   }, [stateRef, openFolderHandle, heldIdentity]);
   /** Waits until the screen shows the folder after the write: a revision past `before`. */
   const reloadIfOpen = useCallback(
-    async ({ handle, before }: { handle: FileSystemDirectoryHandle | null; before: OpenVaultIdentity | null }) => {
-      if (handle && stateRef.current.handle === handle) await load(handle, { before });
+    async ({ handle, before, isWrittenHere }: { handle: FileSystemDirectoryHandle | null; before: OpenVaultIdentity | null; isWrittenHere?: boolean }) => {
+      if (handle && stateRef.current.handle === handle) await load(handle, { before, isWrittenHere });
     },
     [stateRef, load],
   );
@@ -300,20 +300,23 @@ export function useVaultDocWrites(
         return withoutByteOrderMark(written);
       });
       markSelfWrite(slug);
-      await reloadIfOpen(live);
+      await reloadIfOpen({ ...live, isWrittenHere: true });
       return text;
     },
     [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],
   );
 
-  /** Makes a note and resolves to the text written, as `saveDoc` does. */
+  /**
+   * Makes a note and resolves to the text written, as `saveDoc` does. `isRestore` puts back a file that
+   * was deleted: exactly `content`, with no `uid:` it did not have and the byte order mark it had.
+   */
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean } & OwnChange = {}): Promise<string> => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean; isRestore?: boolean } & OwnChange = {}): Promise<string> => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      const text = await identified(live.handle, slug, content, null, options.asOwnNote);
+      const text = options.isRestore ? content : await identified(live.handle, slug, content, null, options.asOwnNote);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {

@@ -1,16 +1,21 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, type InvokeArgs } from '@tauri-apps/api/core';
 
 import type { DoorCode, OperationFailure } from '@/shared/contract/failure';
 import type { WorkStatusOperations } from '@/shared/contract/work-status';
+import type { GrayAreaOperations } from '@/shared/contract/gray-area';
 import type { GitOperations } from '@/shared/contract/git';
 import type { VaultOperations } from '@/shared/contract/vault';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
-export interface Operations extends WorkStatusOperations, GitOperations, VaultOperations {}
+export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations {}
+
+/** Each domain's generated map of acts joins here, by `act.ts`, as its operations join above. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet
+export interface Acts {}
 
 /** An input as a caller holds it: its lists may be read-only. */
-type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
+export type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
 
 /** What any ask can fail with: a code of Rust's dispatcher, or the one the page makes below. */
 export type SharedCode = DoorCode | 'bridge-broken';
@@ -41,16 +46,21 @@ export async function replyOf<Value, Code extends string = SharedCode>(answer: P
 }
 
 /**
- * Asks the app's catalogue by an operation's name. The app log already holds the code of a failure
- * under that name, once until the operation answers again: report no code twice. Only a call Rust
- * never heard is written from here, as often and by its name alone.
+ * One call of the app's catalogue. The app log already holds the code of a failure under that name,
+ * once until the operation answers again: report no code twice. Only a call Rust never heard is
+ * written from here, as often and by its name alone.
  */
+export async function ask<Value, Code extends string>(name: string, sent: InvokeArgs): Promise<Reply<Value, Code | SharedCode>> {
+  const reply = await replyOf<Value, Code>(invoke(name, sent));
+  if (reply.kind === 'failed' && reply.failure === BRIDGE_BROKEN) reportLastingFailure(name, `${BRIDGE_BROKEN.code}: ${name}`);
+  else endLastingFailure(name);
+  return reply;
+}
+
+/** Asks an operation, which changes nothing, by its name. */
 export async function call<Name extends keyof Operations>(
   name: Name,
   input: Sent<Operations[Name]['input']>,
 ): Promise<Reply<Operations[Name]['output'], Operations[Name]['code'] | SharedCode>> {
-  const reply = await replyOf<Operations[Name]['output'], Operations[Name]['code']>(invoke(name, input));
-  if (reply.kind === 'failed' && reply.failure === BRIDGE_BROKEN) reportLastingFailure(name, `${BRIDGE_BROKEN.code}: ${name}`);
-  else endLastingFailure(name);
-  return reply;
+  return ask<Operations[Name]['output'], Operations[Name]['code']>(name, input);
 }

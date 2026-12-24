@@ -2,10 +2,11 @@ import type { DialMarksResult } from "../dial/frame/marks";
 import { recordDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialFrameResult, DialModel } from "../dial/dial-shapes";
 import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } from "./attention";
-import { restArcs, zoomGrowth } from "./marks";
+import { restArcs, drawnGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
 import { agentPlan } from "./agent/agent-plan";
+import { arrivalLight } from "./arrival/arrival-plan";
 import { paintPlan } from "./frame/paint";
 import { forgetSettledStars } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
@@ -59,7 +60,7 @@ function linkProbes(model: DialModel): DialMarksResult["flows"]["links"] {
   return links;
 }
 
-let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string } | null = null;
+let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string; growth: number } | null = null;
 
 const UNSETTLED_MIX = 0.999;
 /** No walked relations: an impact without them lifts its dependants and draws no hop line. */
@@ -76,9 +77,9 @@ function wavesOf(attention: GraphAttention, layout: FlatGraphLayout): ReadonlyMa
 }
 
 /** Paints the deferred lens-context frame once the classic edges are down. */
-export function paintDeferredFlatGraph(ctx: CanvasRenderingContext2D, zoomRatio: number): void {
+export function paintDeferredFlatGraph(ctx: CanvasRenderingContext2D): void {
   if (!deferred) return;
-  paintPlan(ctx, deferred.plan, deferred.tokens, deferred.ground, deferred.warning, zoomGrowth(zoomRatio, deferred.tokens.paint));
+  paintPlan(ctx, deferred.plan, deferred.tokens, deferred.ground, deferred.warning, deferred.growth);
   deferred = null;
 }
 
@@ -97,12 +98,15 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));
   const mix = motion.settled ? 1 : Math.min(motion.progress, UNSETTLED_MIX);
   input.agent?.step({ now: input.now, reducedMotion: input.reducedMotion, free: input.freeRect, chrome: input.nameObstacles ?? [], screenOf: input.nodeScreen, homeOf: (id) => input.nodeAt?.(id) ?? layout.positions.get(id) });
+  input.arrival?.step({ now: input.now, reducedMotion: input.reducedMotion, agentChanged: (id) => input.agent?.changed(id) === true });
+  if (attention.selected) input.arrival?.dropLight();
   const built = buildPlan(input, tokens, motion);
   forgetSettledStars(input.focusedNodeId);
   const ground = input.mapTokens.canvasBgNear;
   const warning = tokens.inks.warning;
-  if (input.deferPaint) deferred = { plan: built.plan, tokens, ground, warning };
-  else paintPlan(input.ctx, built.plan, tokens, ground, warning, zoomGrowth(input.zoomRatio, tokens.paint));
+  const growth = drawnGrowth(model, layout, tokens.paint, input.zoomRatio, input.scale);
+  if (input.deferPaint) deferred = { plan: built.plan, tokens, ground, warning, growth };
+  else paintPlan(input.ctx, built.plan, tokens, ground, warning, growth);
   fillProbeMarks(built.plan, tokens, ground);
   // The resting lines' budget against every directed pair: the key says how many it leaves out.
   const directed = restArcs(model, Number.POSITIVE_INFINITY).length;
@@ -114,7 +118,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
     contextOnly: contextMode,
     drawnCount: built.plan.discs.length + built.plan.domains.length + built.plan.dots.length + built.plan.project.length,
     tier: built.tier, alphas: built.alphas, picks: built.picks, rows: built.rows, labelBoxes: built.labelBoxes,
-    light: { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
+    light: arrivalLight(input.arrival ?? null) ?? { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
     inkMix: mix, marks: pool, impact: attention.impact,
   };
   recordDialFrame(input, result, {

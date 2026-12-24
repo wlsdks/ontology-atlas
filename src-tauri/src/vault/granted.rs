@@ -9,7 +9,7 @@ use std::io::{self, Read};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
-use confined_files::{SidecarError, VaultRoot, VaultRootError, VaultSidecar};
+use confined_files::{NamesOnDisk, SidecarError, VaultRoot, VaultRootError, VaultSidecar};
 
 use super::read::read_text_without_links;
 use super::scope::{self, FolderRefused};
@@ -69,6 +69,36 @@ impl GrantedVault {
     /// read a file there, [`Self::open_file`]: a link may take the place of a path once it is told.
     pub(crate) fn existing(&self, relative: &str) -> Result<PathBuf, String> {
         scope::resolve_existing_inside(&self.0.to_string_lossy(), relative)
+    }
+
+    /// The spellings the disk holds of its names, listed once for a request that opens many files.
+    pub(crate) fn names(&self) -> Result<NamesOnDisk, String> {
+        self.open()
+            .map(|root| NamesOnDisk::of(&root))
+            .map_err(|error| error.to_string())
+    }
+
+    /// [`Self::existing`], by names listed before.
+    pub(crate) fn existing_among(
+        &self,
+        names: &NamesOnDisk,
+        relative: &str,
+    ) -> Result<PathBuf, String> {
+        scope::resolve_named_inside(&self.0.to_string_lossy(), names, relative)
+    }
+
+    /// [`Self::open_file`], by names listed before.
+    pub(crate) fn open_file_among(
+        &self,
+        names: &NamesOnDisk,
+        relative: &str,
+    ) -> Result<File, String> {
+        scope::open_real_file(&self.existing_among(names, relative)?)
+    }
+
+    /// Removes the folder `relative` when it holds nothing; an error, with nothing removed, otherwise.
+    pub(crate) fn remove_empty_folder(&self, relative: &Path) -> Result<(), String> {
+        super::remove_entry::remove_empty_folder(&self.0, relative)
     }
 
     /// The file [`Self::existing`] names, open.

@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import { COMPILE_BATCH_SIZE } from "@/features/library";
+import { COMPILE_BATCH_SIZE, type TakeBackImport } from "@/features/library";
 import { fileNameJosa } from "@/shared/lib/locale-text/ko-josa";
 import { Button } from "@/shared/ui";
 
@@ -13,11 +13,13 @@ const RENAMED_TOLD = 3;
 const OTHERS_OFFERED = 2;
 
 /** How many sources came in, the press that writes their pages, each one that had to take another name, and a press to see the rest. */
-export function JustAddedBand({ added, waiting, writing, earlierSources, onOpen, t }: {
+export function JustAddedBand({ added, waiting, writing, undo, earlierSources, onOpen, t }: {
   added: readonly AddedSource[];
   /** Of them, those a page can be written from; more than one request holds are said by its count. */
   waiting: number;
   writing: SourceWriting;
+  /** Takes them back, while nothing was written from them. */
+  undo: TakeBackImport | null;
   earlierSources: ReadonlySet<string>;
   onOpen: (path: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
@@ -33,6 +35,9 @@ export function JustAddedBand({ added, waiting, writing, earlierSources, onOpen,
           <WritePress writing={writing} testId="library-just-added-compile">
             {waiting > COMPILE_BATCH_SIZE ? t("progress.continue", { count: COMPILE_BATCH_SIZE }) : t("wiki.compile")}
           </WritePress>
+        ) : null}
+        {undo ? (
+          <Button size="sm" variant="ghost" data-testid="library-just-added-undo" onClick={undo.press} className="h-7 flex-none px-3">{t("sources.takeBack")}</Button>
         ) : null}
       </div>
       {waiting > 0 ? <WriteNote writing={writing} /> : null}

@@ -110,14 +110,10 @@ test('a report handed to another runtime keeps its read-only authority', async (
 test('a switched-runtime report retains strict filing instead of becoming an ordinary answer', async ({ page }) => {
   const harness = await handReportToCodex(page);
   await harness.answer(page, 'This freeform response is not a four-section report. [[src:sources/architecture.docx#p1]]');
-  const file = page.getByTestId('library-file-answer');
-  await expect(file).toBeVisible();
-  await file.click();
-  await expect.poll(async () => {
-    if ((await harness.snapshot(page)).writes.length > 0) return 'wrote';
-    return await page.getByTestId('library-file-answer-note').isVisible() ? 'refused' : 'pending';
-  }).toBe('refused');
-  await expect(page.getByTestId('library-file-answer-note')).toHaveText(enMessages.library.questionDesk.report.fileRefused.shape);
+  // The desk saves what stands on it; the conversation offers no second save.
+  await expect(page.getByTestId('library-file-answer')).toHaveCount(0);
+  await page.getByTestId('question-desk-file-report').click();
+  await expect(page.getByTestId('question-desk-report').getByRole('alert')).toHaveText(enMessages.library.questionDesk.report.fileRefused.shape);
   await expect(page.getByTestId('question-desk-report')).toBeVisible();
   await expect(page.locator('#question-desk-report-title')).toHaveText('What does the architecture build?');
   await expect(page.getByTestId('question-desk-report-raw')).toBeVisible();

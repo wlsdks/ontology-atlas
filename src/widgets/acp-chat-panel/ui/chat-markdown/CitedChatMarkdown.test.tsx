@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
+import ko from '../../../../../messages/ko.json';
 import { chatMarkdownComponents } from './chat-markdown-components';
 import { CHAT_OPENED_WIKI } from './ChatLink';
 import { CitedChatMarkdown } from './CitedChatMarkdown';
@@ -19,8 +20,8 @@ vi.mock('@/entities/vault-session', () => ({ useLocalVaultState: () => mocks.vau
 
 const components = chatMarkdownComponents(undefined, undefined, { copy: 'Copy', copied: 'Copied' });
 
-function say(text: string, isStreaming = false) {
-  return render(<IntlProvider locale="en" messages={en}>
+function say(text: string, isStreaming = false, locale: 'en' | 'ko' = 'en') {
+  return render(<IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
     <CitedChatMarkdown text={text} components={components} isStreaming={isStreaming} />
   </IntlProvider>).container;
 }
@@ -49,6 +50,14 @@ describe("the sources and pages an agent's message names", () => {
     expect(say('It takes three days. [[src:sources/refu', true)).toHaveTextContent(/^It takes three days\.$/u);
     cleanup();
     expect(say('It takes three days. [[src:sources/refu')).toHaveTextContent('It takes three days. [[src:sources/refu');
+  });
+
+  it("reads a page's fixed headings in the reader's language, and no other message's", () => {
+    const titles = (said: HTMLElement) => [...said.querySelectorAll('h2')].map((title) => title.textContent);
+    const page = '## Summary\n\n안 돼요.\n\n## Facts\n\n- 하나\n\n## Decisions\n\n## 덧붙임\n\n## Not in sources\n';
+    expect(titles(say(page, false, 'ko'))).toEqual(['요약', '사실', '결정', '덧붙임', '자료에 없는 내용']);
+    cleanup();
+    expect(titles(say('## Plan\n\n## Decisions\n\nNone.', false, 'ko'))).toEqual(['Plan', 'Decisions']);
   });
 
   it('links a wiki page by its title and says it left for the Wiki', () => {

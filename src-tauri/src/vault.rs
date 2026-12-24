@@ -9,6 +9,7 @@
 mod another_writer;
 mod asked_vault;
 pub(crate) mod commands;
+mod connectors_change;
 mod create;
 #[cfg(test)]
 mod grant_doors_tests;
@@ -40,8 +41,8 @@ mod write;
 
 // May Atlas touch this folder?
 
-/// The vault an operation's caller names. It is opened once its grant is asked.
-pub(crate) use asked_vault::AskedVault;
+/// The vault an operation's caller names, opened once its grant is asked, and why it was not.
+pub(crate) use asked_vault::{AskedVault, VaultRefused};
 /// A folder that passed the check, and what is read in it.
 pub(crate) use granted::{GrantedSource, GrantedVault};
 /// Whether a vault lies in this folder, or is it.
@@ -77,8 +78,8 @@ pub(crate) use create::create_vault_text_file;
 pub(crate) use save_over::{EditOf, SaveOver};
 /// Saves and removals that tell a conflict from a failure.
 pub(crate) use write::{
-    CheckedWriteError, changed_on_disk, ensure_vault_directory, remove_vault_entry_checked,
-    write_vault_text_file_checked,
+    CheckedWriteError, changed_on_disk, ensure_vault_directory, remove_as_person,
+    remove_vault_entry_checked, write_vault_text_file_checked,
 };
 
 // Changes Atlas makes by itself, as an undo does. The caller stands off the main thread.
@@ -103,7 +104,11 @@ pub(crate) use watch::{VaultChangeBatch, VaultWatcherState, watch_folder};
 #[cfg(test)]
 pub(crate) use another_writer::{AnotherWriter, may_change};
 #[cfg(test)]
-pub(crate) use grants::{EnforcedScope, grant_launch_vault_root, grant_source_root};
+pub(crate) use connectors_change::vault_connectors_change;
+#[cfg(test)]
+pub(crate) use grants::{
+    EnforcedScope, find_repositories_with, grant_launch_vault_root, grant_source_root,
+};
 #[cfg(test)]
 pub(crate) use library_collections::write_library_collections;
 /// A command of the app for the handler a test of the page's door builds.

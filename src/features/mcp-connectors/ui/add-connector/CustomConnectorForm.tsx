@@ -11,7 +11,6 @@ import { readConnectorAddress } from '@/shared/lib/connectors/connector-address'
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import {
   connectorProblems,
-  looksLikeSecretKey,
   runsHiddenCharacter,
   type ConnectorProblem,
   type ConnectorRecord,
@@ -252,8 +251,7 @@ export function CustomConnectorForm({
           ) : null}
           <ul className="mt-1 flex flex-col gap-2">
             {variables.map((variable, index) => {
-              const locked = looksLikeSecretKey(variable.name);
-              const secret = variable.secret || locked;
+              const { secret } = variable;
               return (
                 <li
                   key={index}
@@ -304,11 +302,6 @@ export function CustomConnectorForm({
                     data-testid={`${testIdPrefix}-custom-variable-secret`}
                     label={t('variableSecret')}
                     checked={secret}
-                    /*
-                     * A credential name cannot be unchecked: `serializeConnectorState` refuses a
-                     * literal under one, so the whole write would fail.
-                     */
-                    disabled={locked}
                     onChange={(event) => changeVariable(index, { secret: event.target.checked })}
                     className="mt-2 text-label text-[color:var(--color-text-secondary)]"
                   />
@@ -321,7 +314,7 @@ export function CustomConnectorForm({
             data-testid={`${testIdPrefix}-custom-variable-add`}
             className="mt-2"
             onClick={() =>
-              setVariables((current) => [...current, { name: '', value: '', secret: false }])
+              setVariables((current) => [...current, { name: '', value: '', secret: true }])
             }
           >
             <Plus size={ICON_SIZE.sm} aria-hidden />

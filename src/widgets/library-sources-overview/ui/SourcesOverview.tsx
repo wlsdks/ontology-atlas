@@ -7,10 +7,10 @@ import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import type { LibraryQuestion, TableColumn, TableGrouping, TableRow, TableSort } from "@/shared/lib/open-vault/library-protocol";
 import { askOpenVaultLibrary } from "@/shared/lib/open-vault/tauri-open-vault-library";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
+import { cn } from "@/shared/lib/cn";
 import { SegmentedControl } from "@/shared/ui/fields/segmented-control";
 
 import { selectRecentPages } from "../model/recent-pages";
-import { drawnSourceShare, formatSourceShare, sourceShare } from "../model/share";
 import { SOURCE_STATE_ORDER } from "../model/source-states";
 import type { SourcePick } from "../model/source-pick";
 import { DEFAULT_SOURCE_SORT, nextSourceSort } from "../model/table-rows";
@@ -23,13 +23,11 @@ import { usePickClearing } from "./use-pick-clearing";
 import { useTableFit } from "./use-table-fit";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
-/** What the band's write button sends next and what is in flight (`ContinueBatch` on the page). */
+/** What the band's write button sends next (`ContinueBatch` on the page). */
 export interface SourcesNextBatch {
   /** Sources the next press names, in list order. */
   next: readonly LibrarySourceRow[];
-  /** Paths the request in flight named; empty while none runs. */
-  running: ReadonlySet<string>;
-  /** Waiting sources after the next press, or after the request in flight. */
+  /** Waiting sources after the next press. */
   rest: number;
 }
 
@@ -48,6 +46,9 @@ function localToday(): number {
   return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / DAY_MS);
 }
 
+/** More sources than a request takes, or more than one folder, and the table has something to group. */
+const TABLE_FROM = 11;
+
 const NO_ROWS: readonly TableRow[] = [];
 
 /** Folders whose bars already filled from empty this session; a later visit draws them at once. */
@@ -57,8 +58,8 @@ const arrived = new Set<string>();
  * Library, Sources home under the band: where the pile stands by folder or file type, the pages
  * written last, and what the write button sends next. Rust counts, folds and orders the rows
  * (`src-tauri/crates/folder-answers/src/library/sources_table.rs`); this draws them. Rows arrive as the first files are counted and fill
- * in place; they hold their order while a batch runs and re-sort, gliding, when it ends or a header
- * is pressed.
+ * in place and re-sort, gliding, when a header is pressed. A folder of a few sources in one place has
+ * nothing to group, so it shows no table.
  */
 export function SourcesOverview({
   scope,
@@ -103,40 +104,29 @@ export function SourcesOverview({
 
   const [chosen, setChosen] = useArrivalMemory<TableGrouping | null>(`${scope}:sources-grouping`, null);
   const [sort, setSort] = useArrivalMemory<TableSort>(`${scope}:sources-sort`, DEFAULT_SOURCE_SORT);
-  const running = batch.running.size > 0;
-  const runningKey = [...batch.running].sort().join("\n");
   const hasReadAll = readingCount === null;
   const question = useMemo<Extract<LibraryQuestion, { asks: "sources-table" }>>(
     () => ({
       asks: "sources-table",
       grouping: chosen,
       hasReadAll,
-      writing: runningKey === "" ? [] : runningKey.split("\n"),
       sort,
       pick: pick && { grouping: pick.grouping, keys: pick.keys },
       waitingNamed: PANEL_LIST_ROWS,
     }),
     // A page dated today is the newest only on its day, so the day asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chosen, pick, hasReadAll, runningKey, sort, today],
+    [chosen, pick, hasReadAll, sort, today],
   );
   const { held, isCurrent } = useLibraryAnswer(asked, question);
   const table = held?.reply ?? null;
   const grouping = table?.grouping ?? chosen ?? "folder";
   const rows = table?.rows ?? NO_ROWS;
-  const writingKeys = useMemo(() => new Set(table?.writing), [table]);
 
   // Rows are still arriving while the folder is read or its first count is not complete.
   const arriving = readingCount !== null || table === null;
-  const ordered = useHeldRowOrder({ rows, sort: held?.question.sort ?? sort, grouping, isCurrent, arriving, running });
+  const ordered = useHeldRowOrder({ rows, sort: held?.question.sort ?? sort, grouping, isCurrent, arriving });
 
-  const shareText = useCallback(
-    (withPage: number, total: number) => (drawn: number, settled: boolean) => {
-      const final = sourceShare(withPage, total);
-      return formatSourceShare(settled ? final : drawnSourceShare(drawn, final), t);
-    },
-    [t],
-  );
   const dayText = useCallback(
     (day: number) => (day >= today ? t("sourcesHome.day.today") : t("sourcesHome.day.ago", { count: today - day })),
     [t, today],
@@ -174,8 +164,6 @@ export function SourcesOverview({
       row,
       ...label,
       icon: row.kind === "type" ? "file" : "folder",
-      writing: !row.alike && writingKeys.has(row.key),
-      writingTitle: t("sourcesHome.writing"),
       aria: t("sourcesHome.rowAria", { name: label.fullName === label.name ? label.name : `${label.name} ${label.fullName}`, total: row.total, withPage, waiting: row.waiting }),
       total: grouped.format(row.total),
       waiting: grouped.format(row.waiting),
@@ -187,7 +175,7 @@ export function SourcesOverview({
           reduced={reduced}
           fromZero={!reduced && arrivalOpen}
           title={splitTitle(row)}
-          shareText={shareText(withPage, row.total)}
+          pages={grouped.format(withPage)}
         />
       ),
     };
@@ -234,6 +222,8 @@ export function SourcesOverview({
     isGone: isCurrent && readingCount === null && (pickAnswer?.isGone ?? false),
   });
 
+  const isTableShown = sources.length >= TABLE_FROM || (table?.folders ?? 0) > 1;
+
   const { columnRef, toolbarRef, tailRef, availablePx } = useTableFit();
 
   const recent = useMemo(() => selectRecentPages(pages, today), [pages, today]);
@@ -265,7 +255,7 @@ export function SourcesOverview({
             reduced={reduced}
             fromZero={false}
             title={splitTitle(picked)}
-            shareText={shareText(picked.byState[0] ?? 0, picked.total)}
+            pages={grouped.format(picked.byState[0] ?? 0)}
             className="text-body"
           />
         </div>
@@ -273,7 +263,6 @@ export function SourcesOverview({
       lead={picked.waiting === 0 ? t("sourcesHome.panel.nextEmpty") : splitTitle(picked)}
       privacy={null}
       files={pickedFiles}
-      running={batch.running}
       reserveRows={0}
       foot={(picked.byState[4] ?? 0) > 0 ? t("sourcesHome.panel.unreadable", { count: picked.byState[4] ?? 0 }) : null}
       clear={{ label: t("sourcesHome.panel.clear"), onClear: () => onPick(null) }}
@@ -290,15 +279,12 @@ export function SourcesOverview({
       lead={
         totalWaiting === 0 && !arriving
           ? t("sourcesHome.panel.nextEmpty")
-          : running
-              ? t("sourcesHome.panel.leadRunning", { count: batch.next.length + batch.rest })
-              : needsAgent
-                ? t("sourcesHome.panel.leadNeedsAgent")
-                : t("sourcesHome.panel.lead", { action })
+          : needsAgent
+            ? t("sourcesHome.panel.leadNeedsAgent")
+            : t("sourcesHome.panel.lead", { action })
       }
       privacy={totalWaiting > 0 ? t("sourcesHome.panel.privacy") : null}
       files={batch.next}
-      running={batch.running}
       reserveRows={batch.next.length > 0 ? 0 : Math.min(PANEL_LIST_ROWS, totalWaiting)}
       foot={batch.rest > 0 ? t("progress.batchRest", { count: batch.rest }) : null}
       clear={null}
@@ -317,7 +303,8 @@ export function SourcesOverview({
     >
       {/* The column is a size container, so its own flex must not ride the query: a stale `flex-none`
           after a resize collapsed it to 0px. Stacked, it only gains a floor of the pane's height. */}
-      <div ref={columnRef} className="@container flex min-h-0 min-w-0 flex-1 flex-col @max-[60rem]/overview:min-h-full">
+      <div ref={columnRef} className={cn("@container flex min-h-0 min-w-0 flex-1 flex-col", isTableShown && "@max-[60rem]/overview:min-h-full", table === null && !isTableShown && "invisible")}>
+        {isTableShown ? <>
         <div ref={toolbarRef} className="flex flex-none items-center gap-3.5 pb-3">
           <SegmentedControl
             ariaLabel={t("sourcesHome.groupBy.label")}
@@ -351,13 +338,14 @@ export function SourcesOverview({
           label={t("sourcesHome.aria")}
         />
         </div>
-        <div ref={tailRef} className="flex-none">
+        </> : null}
+        <div ref={tailRef} className={cn("flex-none", isTableShown && "pt-6")}>
           <RecentlyWritten
             recent={recent}
             dayText={dayText}
             sourceExists={(path) => sourceByPath.has(path)}
             onOpenPage={onOpenPage}
-            firstStep={running ? null : action}
+            firstStep={action}
             needsAgent={needsAgent}
             reserve={recent.pages.length > 0 || readingCount !== null}
             t={t}

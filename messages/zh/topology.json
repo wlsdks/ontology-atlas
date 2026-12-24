@@ -452,10 +452,9 @@
       "merged": "已合并：本周减少 {count, number} 处",
       "seeChange": "查看改动",
       "discard": "放弃这次修复",
-      "discardConfirm": "删除工作树 {path} 和分支 {branch}?代理在那里做的改动将会丢失。你当前的检出不受影响。",
+      "discardConfirm": "删除工作树 {path} 和分支 {branch}？你当前的检出不受影响。",
       "discardYes": "删除工作树和分支",
       "removeWorktree": "清理工作树",
-      "removeConfirm": "删除工作树 {path}?它的分支已经合并。Atlas 从修复中略去的文件也会一并删除。",
       "nothingRemoved": "不计入：改动没有去掉任何一处计入的临时补丁。",
       "noCheck": "不计入：这次改动没有添加检查，临时补丁可能再次出现。",
       "checkPassesOld": "不计入：{check} 在旧代码上也能通过，所以抓不到这个临时补丁。",
@@ -468,14 +467,32 @@
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。",
         "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。",
         "notCommittedFiltered": "Atlas 没有提交这个修复：改动的文件中有需要先经过一个程序（例如用于加密）的文件，而 Atlas 提交时会跳过这一步。请在自己的终端中用 Git 提交。",
-        "notCommittedNoIdentity": "Atlas 没有提交这个修复：Git 中没有提交使用的姓名和邮箱，Atlas 不会自行编造。请在终端中用 git config user.name 和 git config user.email 设置，然后重新检查。"
+        "notCommittedNoIdentity": "Atlas 没有提交这个修复：Git 中没有提交使用的姓名和邮箱，Atlas 不会自行编造。请在终端中用 git config user.name 和 git config user.email 设置，然后重新检查。",
+        "busy": "Atlas 仍在这个仓库中进行另一项更改。请等它结束后重新检查。"
       },
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",
-      "startFailed": "{agent} 没有启动：{reason}。新的工作树中没有改动，已将其删除。",
+      "startFailed": "Atlas 未能为这次修复创建工作树，因此 {agent} 没有启动。",
       "openAgents": "打开智能体设置",
-      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。如果分支 {branch} 还在，会保留它。"
+      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。如果分支 {branch} 还在，会保留它。",
+      "agentExited": "{agent} 在接到任务之前就结束了。",
+      "looking": "正在查看会丢失什么…",
+      "deleting": "Atlas 正在删除工作树和分支。",
+      "emptyDeleted": "新的工作树中没有改动，已将其删除。",
+      "worktreeStays": "工作树 {path} 已保留：其中有别处没有的工作。",
+      "branchKept": "工作树已删除。Git 没有删除分支 {branch}，所以它还在。",
+      "notDeleted": "工作树没有被删除。",
+      "deletionUnknown": "Atlas 无法确认是否已全部删除。请在终端中运行 git worktree list 和 git branch，查看 {branch} 是否还在。",
+      "nothingLost": "不会丢失任何内容：没有只在这个分支上的提交，也没有未提交的文件。",
+      "lost": "会丢失的内容",
+      "lossMore": "另有 {count, number} 项",
+      "loss": {
+        "commits": "{count, plural, other {有 # 个提交只在这个分支上，将会丢失：}}",
+        "uncommitted": "{count, plural, other {有 # 个文件未提交，将会丢失：}}",
+        "leftOut": "{count, plural, other {Atlas 从修复中略去的 # 个文件将会丢失：}}",
+        "ignored": "{count, plural, other {Git 忽略的 # 个文件或文件夹将会丢失：}}"
+      }
     },
     "empty": {
       "none": "{files, plural, other {# 个文件}}中没有临时补丁。动画循环和有名字的延迟不统计。",

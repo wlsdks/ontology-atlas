@@ -206,11 +206,9 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
         rounds += 1;
         edit_half(round, &mut rng);
         let opened = open(&vault.root, NS, &files);
-        assert_eq!(
-            opened.values,
-            from_files(&vault.root, &files),
-            "round {round}"
-        );
+        // Nothing writes a file again before the next round.
+        let held = from_files(&vault.root, &files);
+        assert_eq!(opened.values, held, "round {round}");
         let mut child = spawn_put(&put_body(&vault.root, NS, &opened.misses));
         let kill_after = rng.part_of(batch);
         std::thread::sleep(kill_after);
@@ -222,8 +220,7 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
 
         let after = open(&vault.root, NS, &files);
         assert_eq!(
-            after.values,
-            from_files(&vault.root, &files),
+            after.values, held,
             "round {round}, killed after {kill_after:?}"
         );
         let check =

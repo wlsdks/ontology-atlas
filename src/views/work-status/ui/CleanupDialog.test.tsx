@@ -2,8 +2,8 @@ import { render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
-import type { CleanupItem, CleanupKept, CleanupPlan } from '@/shared/lib/work-status/tauri-cleanup';
-import { IDLE_CLEANUP, applyCleanupEvent, keptGroups, remainingMinutes, rowsOf, type CleanupState } from '../model/cleanup-run';
+import type { CleanupItem, CleanupKept, CleanupPlan, CleanupRemoved } from '@/shared/contract/work-status';
+import { IDLE_CLEANUP, applyPutBack, applyRemoval, keptGroups, remainingMinutes, rowsOf, type CleanupState } from '../model/cleanup-run';
 import { CleanupDialog } from './CleanupDialog';
 
 const item = (index: number, worktree = true): CleanupItem => ({
@@ -11,23 +11,27 @@ const item = (index: number, worktree = true): CleanupItem => ({
   branch: `feat/slice-${index}`,
   sha: `${index}`.padStart(2, '0') + 'abcdef0123456789',
   worktree: worktree ? `feat-slice-${index}` : null,
-  lastCommitAt: 1_766_000_000 + index,
+  place: worktree ? `.claude/worktrees/feat-slice-${index}` : null,
+  lastCommitAt: '2025-12-17T19:33:20Z',
 });
 
 const kept: CleanupKept[] = [
-  { ...item(20), key: 'branch:feat/lens-a', branch: 'feat/lens-a', reason: { kind: 'inOther', branch: 'integration/lens' } },
-  { ...item(21), key: 'branch:feat/lens-b', branch: 'feat/lens-b', reason: { kind: 'inOther', branch: 'integration/lens' } },
-  { ...item(22), key: 'branch:feat/shell', branch: 'feat/shell', reason: { kind: 'terminal' } },
-  { ...item(23), key: 'branch:feat/notes', branch: 'feat/notes', reason: { kind: 'files', paths: ['notes'], more: 0 } },
+  { item: { ...item(20), key: 'branch:feat/lens-a', branch: 'feat/lens-a' }, reason: { kind: 'in-other', branch: 'integration/lens' } },
+  { item: { ...item(21), key: 'branch:feat/lens-b', branch: 'feat/lens-b' }, reason: { kind: 'in-other', branch: 'integration/lens' } },
+  { item: { ...item(22), key: 'branch:feat/shell', branch: 'feat/shell' }, reason: { kind: 'terminal' } },
+  { item: { ...item(23), key: 'branch:feat/notes', branch: 'feat/notes' }, reason: { kind: 'files', paths: ['notes'], more: 0 } },
 ];
 
-const plan = (count: number, fetch: CleanupPlan['fetch'] = { state: 'fetched', at: Date.UTC(2026, 11, 20, 7, 40) }): CleanupPlan => ({
-  planId: 'plan-1',
+const plan = (count: number, fetch: CleanupPlan['fetch'] = 'fetched', fetchedAt: string | null = '2026-12-20T07:40:00Z'): CleanupPlan => ({
   baseBranch: 'main',
   fetch,
+  fetchedAt,
   remove: Array.from({ length: count }, (_, index) => item(index, index !== count - 1)),
   kept,
 });
+
+const gone = (freed: Partial<CleanupRemoved> = {}) => ({ kind: 'done', did: { left: 'nothing', freeBeforeBytes: null, freeAfterBytes: null, ...freed } }) as const;
+const notDone = <Code extends string>(code: Code) => ({ kind: 'not-done', failure: { code, class: 'changed', retry: { kind: 'never' } } }) as const;
 
 const actions = { onConfirm: vi.fn(), onHide: vi.fn(), onPutBack: vi.fn(), onClose: vi.fn() };
 
@@ -45,10 +49,10 @@ function removingThreeOfEleven(): CleanupState {
   const planned = plan(11);
   let state: CleanupState = { ...IDLE_CLEANUP, phase: 'removing', open: true, plan: planned, rows: rowsOf(planned) };
   for (let index = 0; index < 3; index += 1) {
-    state = applyCleanupEvent(state, { event: 'removing', key: planned.remove[index]!.key }, index * 60_000);
-    state = applyCleanupEvent(state, { event: 'removed', key: planned.remove[index]!.key, sha: planned.remove[index]!.sha }, (index + 1) * 60_000);
+    state = applyRemoval(state, { n: index, became: null }, index * 60_000);
+    state = applyRemoval(state, { n: index, became: gone() }, (index + 1) * 60_000);
   }
-  return applyCleanupEvent(state, { event: 'removing', key: planned.remove[3]!.key }, 180_000);
+  return applyRemoval(state, { n: 3, became: null }, 180_000);
 }
 
 describe('CleanupDialog', () => {
@@ -73,8 +77,8 @@ describe('CleanupDialog', () => {
 
   it('with nothing to remove it names every worktree it kept under why', () => {
     const { lastCommitAt, sha } = item(1);
-    const stays = (branch: string | null, worktree: string, kind: 'main' | 'base' | 'noWork'): CleanupKept => ({ key: worktree, branch, sha, worktree, lastCommitAt, reason: { kind } });
-    const planned = { ...plan(0), kept: [stays('fix/old-merged', 'old-merged', 'noWork'), stays('main', 'second', 'base'), stays('main', 'shop', 'main')] };
+    const stays = (branch: string | null, worktree: string, kind: 'main' | 'base' | 'no-work'): CleanupKept => ({ item: { key: worktree, branch, sha, worktree, place: worktree, lastCommitAt }, reason: { kind } });
+    const planned = { ...plan(0), kept: [stays('fix/old-merged', 'old-merged', 'no-work'), stays('main', 'second', 'base'), stays('main', 'shop', 'main')] };
     show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: planned });
     const list = screen.getByTestId('cleanup-kept');
     expect(list).toHaveTextContent('3 kept');
@@ -108,10 +112,9 @@ describe('CleanupDialog', () => {
   it('done shows the freed space, a changed row, the kept groups, Put back and Close, and no pulse', () => {
     const planned = plan(2);
     let state: CleanupState = { ...IDLE_CLEANUP, phase: 'removing', open: true, plan: planned, rows: rowsOf(planned) };
-    state = applyCleanupEvent(state, { event: 'removed', key: planned.remove[0]!.key, sha: planned.remove[0]!.sha }, 1);
-    state = applyCleanupEvent(state, { event: 'kept', key: planned.remove[1]!.key, reason: { kind: 'changed' } }, 2);
-    state = applyCleanupEvent(state, { event: 'finished', freed: 14_300_000_000 }, 3);
-    show(state);
+    state = applyRemoval(state, { n: 0, became: gone({ freeBeforeBytes: 1_000_000_000, freeAfterBytes: 15_300_000_000 }) }, 1);
+    state = applyRemoval(state, { n: 1, became: notDone('cleanup-changed') }, 2);
+    show({ ...state, phase: 'done' });
     expect(screen.getByText('Cleaned up')).toBeInTheDocument();
     expect(screen.getByTestId('cleanup-freed')).toHaveTextContent('About 14.3 GB of disk space freed');
     expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Changed after Atlas checked it');
@@ -135,12 +138,12 @@ describe('CleanupDialog', () => {
   });
 
   it('a failed fetch names when origin was last fetched', () => {
-    show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: plan(0, { state: 'failed', at: Date.UTC(2026, 11, 20, 7, 28) }) });
+    show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: plan(0, 'failed', '2026-12-20T07:28:00Z') });
     expect(screen.getByTestId('cleanup-fetch')).toHaveTextContent('Atlas could not reach origin, so it used main as last fetched at 7:28');
   });
 
   it('without an origin the plan says it used the local base, and claims no check of origin', () => {
-    const planned = plan(3, { state: 'noRemote', at: null });
+    const planned = plan(3, 'no-remote', null);
     show({ ...IDLE_CLEANUP, phase: 'confirm', open: true, plan: planned, rows: rowsOf(planned) });
     expect(screen.getByTestId('cleanup-fetch').textContent).toBe('This repository has no origin, so Atlas used your local main.');
   });
@@ -148,13 +151,33 @@ describe('CleanupDialog', () => {
   it('putting back reports a taken name and the count put back', () => {
     const planned = plan(2);
     let state: CleanupState = { ...IDLE_CLEANUP, phase: 'done', open: true, plan: planned, rows: rowsOf(planned), putBack: 'running' };
-    state = applyCleanupEvent(state, { event: 'notPutBack', key: planned.remove[0]!.key, name: 'feat-slice-0' }, 1);
-    state = applyCleanupEvent(state, { event: 'putBack', key: planned.remove[1]!.key }, 2);
-    state = applyCleanupEvent(state, { event: 'putBackFinished', count: 1 }, 3);
-    show(state);
-    expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Not put back: a branch or folder named feat-slice-0 exists now.');
+    const keys = planned.remove.map(each => each.key).reverse();
+    state = applyPutBack(state, keys, { n: 0, became: { kind: 'done', did: 'whole' } });
+    state = applyPutBack(state, keys, { n: 1, became: notDone('cleanup-folder-taken') });
+    show({ ...state, putBack: 'done' });
+    expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Not put back: a branch or folder named .claude/worktrees/feat-slice-0 exists now.');
     expect(screen.getByTestId('cleanup-put-back-done')).toHaveTextContent('Put back 1');
-    expect(screen.queryByTestId('cleanup-put-back')).toBeNull();
+    expect(screen.getByTestId('cleanup-put-back'), 'one is not back whole').toBeInTheDocument();
+  });
+
+  it('a row says what became of it, and which folder to look at when Atlas cannot tell', () => {
+    const planned = plan(6);
+    let state: CleanupState = { ...IDLE_CLEANUP, phase: 'removing', open: true, plan: planned, rows: rowsOf(planned) };
+    state = applyRemoval(state, { n: 0, became: { kind: 'unknown' } }, 1);
+    state = applyRemoval(state, { n: 1, became: notDone('cannot-record') }, 1);
+    state = applyRemoval(state, { n: 2, became: notDone('cleanup-already-gone') }, 1);
+    state = applyRemoval(state, { n: 3, became: { kind: 'done', did: { ...gone().did, left: 'branch' } } }, 1);
+    state = applyRemoval(state, { n: 4, became: { kind: 'done', did: { ...gone().did, left: 'folder' } } }, 1);
+    state = applyRemoval(state, { n: 5, became: { kind: 'unknown' } }, 1);
+    show({ ...state, phase: 'done' });
+    const words = [...screen.getByTestId('cleanup-rows').querySelectorAll('li')].map(row => row.textContent);
+    expect(words[0]).toContain('could not tell whether this folder was removed. Look at .claude/worktrees/feat-slice-0');
+    expect(words[1]).toContain(enMessages.failures['cannot-record']);
+    expect(words[2]).toContain('Already gone');
+    expect(words[3]).toContain('Git kept the branch');
+    expect(words[4]).toContain('Look at .claude/worktrees/feat-slice-4 in your repository and delete');
+    expect(words[5]).toContain('could not tell whether this branch was removed');
+    expect(screen.queryByTestId('cleanup-confirm')).toBeNull();
   });
 });
 
@@ -162,18 +185,18 @@ describe('cleanup run model', () => {
   it('time left waits for a finished item and then averages them', () => {
     const planned = plan(3);
     let state: CleanupState = { ...IDLE_CLEANUP, phase: 'removing', plan: planned, rows: rowsOf(planned) };
-    state = applyCleanupEvent(state, { event: 'removing', key: planned.remove[0]!.key }, 0);
+    state = applyRemoval(state, { n: 0, became: null }, 0);
     expect(remainingMinutes(state)).toBeNull();
-    state = applyCleanupEvent(state, { event: 'removed', key: planned.remove[0]!.key, sha: 'a' }, 90_000);
+    state = applyRemoval(state, { n: 0, became: gone() }, 90_000);
     expect(remainingMinutes(state)).toBe(3);
   });
 
   it('kept items group by reason, the holding branch apart, and pool their paths', () => {
     const groups = keptGroups([
       ...kept,
-      { ...item(30), key: 'branch:feat/notes-2', reason: { kind: 'files', paths: ['output', 'notes'], more: 0 } },
+      { item: { ...item(30), key: 'branch:feat/notes-2' }, reason: { kind: 'files', paths: ['output', 'notes'], more: 0 } },
     ]);
-    expect(groups.map(group => [group.key, group.items.length])).toEqual([['inOther:integration/lens', 2], ['terminal', 1], ['files', 2]]);
+    expect(groups.map(group => [group.key, group.items.length])).toEqual([['in-other:integration/lens', 2], ['terminal', 1], ['files', 2]]);
     expect(groups[2]!.reason).toEqual({ kind: 'files', paths: ['notes', 'output'], more: 0 });
   });
 });

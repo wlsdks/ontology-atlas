@@ -1,11 +1,12 @@
 import type { Translator } from "../lib/translator";
+import type { Unheld } from "../model/restore-said";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { DocumentConfirmStep } from "./DocumentConfirmStep";
+import { UnheldText } from "./UnheldText";
 
 /**
- * Discard one document's uncommitted changes. Worded apart from restore: git holds no copy, so
- * nothing brings them back. The count comes from the parsed diff on screen; without one the
- * confirm gives no number.
+ * Discard one document's uncommitted changes, which can be put back until Atlas closes. The count
+ * comes from the parsed diff on screen; without one the confirm gives no number.
  */
 export function DiscardDock({
   t,
@@ -13,6 +14,7 @@ export function DiscardDock({
   onDisk,
   lines,
   others,
+  unheld,
   busy,
   onDiscard,
 }: {
@@ -22,6 +24,8 @@ export function DiscardDock({
   onDisk: boolean;
   lines: UncommittedLines;
   others: number;
+  /** Where the text goes that cannot be kept, once that was asked. */
+  unheld: Unheld | null;
   busy: boolean;
   onDiscard: (path: string, others: number) => Promise<boolean>;
 }) {
@@ -30,20 +34,25 @@ export function DiscardDock({
       <DocumentConfirmStep
         testIdPrefix="atlas-git-discard"
         doorLabel={t("discardAction")}
-        confirmLabel={t("discardButton")}
+        confirmLabel={t(unheld === "lost" ? "discard.forGood" : "discardButton")}
         busyLabel={t("discardRunning")}
         cancelLabel={t("cancelButton")}
-        tone="danger"
+        tone={unheld === "lost" ? "danger" : "primary"}
         busy={busy}
+        asksAgain={unheld !== null}
         onConfirm={() => onDiscard(path, others)}
       >
-        <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
-          {!onDisk
-            ? t("discardConfirmDeleted")
-            : lines === "uncounted"
-              ? t("discardConfirmUncounted")
-              : t("discardConfirmBody", { added: lines.added, removed: lines.removed })}
-        </p>
+        {unheld ? (
+          <UnheldText t={t} goes={unheld} />
+        ) : (
+          <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
+            {!onDisk
+              ? t("discardConfirmDeleted")
+              : lines === "uncounted"
+                ? t("discardConfirmUncounted")
+                : t("discardConfirmBody", { added: lines.added, removed: lines.removed })}
+          </p>
+        )}
         <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
           {t("discardConfirmOthers", { count: others })}
         </p>

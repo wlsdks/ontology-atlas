@@ -84,10 +84,10 @@ and is already split as far as it can ship.
           │
      ┌────┴───────────────┬───────────────────────┐
      ▼                    ▼                       ▼
- S05 S31 S06 to S09    S10 S11 S12 S13        S14 S15 S16 S17 S18
+ S05 S31 S06 to S09    S10 S11 S12            S14 S15 S16 S17 S18
  facts, in this order  the door and acts      the turn engine
-     │                    │ (S11 needs S05,       │ (S16 and S17
-     │                    │  S12 needs S07)       │  need S10)
+     │                    │ (S11 needs S05)       │ (S16 and S17
+     │                    │                       │  need S10)
      └────────────┬───────┴───────────────────────┘
                   ▼
                  S19                  runs in Rust; attempts resume from files
@@ -443,24 +443,25 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S10. The act door and the act log; Cleanup moves onto it** |
 |---|---|
-| Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page**: the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
-| Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to S13; waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
-| Cut | authority classes with their ports, `OneCall`, the input hash, a wait for a claim (Q32), a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
+| Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page** (built): the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
+| Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to the first stop that is an act (S16, S17); waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
+| Cut | authority classes with their ports, `OneCall`, the input hash, a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
 | Owns | `act-door`; `work_status/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
-| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file itself is deleted by S11, so a rollback of this slice still finds it |
+| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file stays on disk, untouched and unread, so a rollback of this slice still finds it |
 | On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
 
 | | **S30. Connected sources are read and changed in Rust** |
 |---|---|
-| Does | `connectors.json` is read by a fetch and changed by acts, through one parse in `vault-records` |
+| Does | `connectors.json` is read by a fetch and changed by one command, through one parse in `vault-records` |
 | Owns | `src/shared/lib/connectors/`; its parser in `src-tauri/crates/vault-records/` |
-| Needs | S10, whose acts it is the first small user of, and S28f |
+| Needs | S28f |
 | Keeps | the file's bytes and format; a secret typed into it by hand never reaches the page's messages |
+| Built | `vault_connectors` tells the file with a hash of its bytes; `vault_connectors_change` makes one change (save, remove, switch) on that version and refuses any other; the page's parser and writer are gone |
 | Fails today | the page parses the file with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), one of the last three exceptions of "the page parses no vault file" |
 | Rollback | revert |
 | Deletes | the page's parser and writer of the file |
@@ -469,37 +470,32 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S11. Process acts** |
 |---|---|
-| Does | stop leftovers and stop a dev server as acts with a process target; the exit notice is registered before the signal; settle waits for an exit proof (Q22) |
-| Owns | `machine-facts/src/operations/`; `machine-calls` (signal takes `Verified<ProcessKey>` and `Logged`) |
-| Needs | S05, S10 |
+| Does | one act, `server_stop`: a dev server is ended by its process key and start time. One `SIGTERM`, then the two looks of today, and `unknown` when the system refuses every look (Q22). Its own table of who is stopping, its offers and its log go. Stopping leftovers is dropped: decided once, never built, and nobody asks for it |
+| Owns | `work_status/dev_server_stop*`; `work_status/load/offers*`; the ports of `src/views/work-status/ui/resources/` |
+| Needs | S05, S10, turns |
 | Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
-| Deletes | the stop paths that signal without an offer; `workshop-cleanup.log`, which S10 read and left in place |
+| Deletes | the stop paths that signal without an offer |
 | On Linux, Windows | Linux: `pidfd`, no window. Windows: the end goes through the job object of S27 and has no graceful step, so End says "Ends it at once" before the press |
 | Size | S |
 
-| | **S12. Worktree acts** |
+| | **S12. One act for a fix's worktree** |
 |---|---|
-| Does | add, remove and move-to-Trash of a worktree as acts with a worktree target; the fix worktree's own remover (no offer, no act log line, force only when the person chose Discard) goes through the door. Cleanup's `git worktree remove` (`work_status/cleanup/act.rs:66-79,213`) and the fix worktree's removal, which deletes its folder itself and then runs `git branch -d` or `-D` (`workarounds/fix_worktree.rs:335-351`), both run Git through `git/runner.rs` with a deadline (Q5) and their own process group; today neither has a deadline (`workarounds/fix_worktree/repository.rs:106-117`) |
-| Owns | `repository-state/src/operations/`; `src-tauri/src/workarounds/fix_worktree/`; `work_status/cleanup/act.rs` |
-| Needs | S07, S10 |
-| Fails today | a worktree with unmerged work: the offer says so, and a caller of kind "run" is refused. Today the fix worktree is removed with `--force` and no log line; Discard of a fix worktree ends its agents first and stops if an end fails, and no later turn recreates the worktree (turn-engine.md 2.3.2) |
+| Does | `fix_worktree_delete` replaces Discard and Remove. The offer names the commits that are only there, each uncommitted path with its stamp, and what the fix left out. The press ends the fix's conversations, looks once more, and deletes the folder, its record and then the branch, so a folder half deleted still has its branch. The fix's three other commands that write take turns |
+| Owns | `src-tauri/src/workarounds/`; `src/features/workarounds-fix/`; `src/widgets/workarounds-lens/`; `src/shared/lib/workarounds/` |
+| Needs | S10, turns. Not S07: `Claim::repository` names the Git folder that all worktrees share, so Cleanup, a commit and this act already wait for each other |
+| Fails today | one more line in a file that is already changed, written after the question opened: the delete is refused. A start that failed and left a file keeps its worktree, where today the page discards it by itself |
 | Rides on it | Running's slice 4 (worktrees managed) and slice 6 (review one unmerged branch, as a fetch) |
 | Rollback | revert |
-| Deletes | the fix worktree's own remover; Cleanup's unbounded `git worktree remove` and the fix worktree's Git calls with no deadline |
-| On Linux, Windows | Windows: a removal can fail on a file another program holds open: `outside` with `git-failed`, and a part-done removal is `Unsettled` showing what is there |
+| Deletes | the two commands and the fix worktree's own remover |
+| On Linux, Windows | Windows: a removal can fail on a file another program holds open; a folder partly deleted has a code of its own |
 | Size | S |
 
-| | **S13. Consent acts** |
+| | **S13. Consent acts: dropped** |
 |---|---|
-| Does | grants, secrets and every switch that takes something away become acts of class Consent. A switch that only sets a preference stays a typed command that checks its caller |
-| Owns | the consent module's `operations/` |
-| Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller; removing a connector offers the live conversations and runs given its values and ends them; with the act log unwritable, a revocation narrows and ends at once, removes no file and no key until the log returns, and its receipt names what was taken away and what is still on disk; a file port handed the unrecorded proof does not compile; turning the update check off cancels a check in flight (turn-engine.md 2.3.2); the settings it moves into Rust follow the settings rules, each by a table test over committed old files: one home per setting, a new setting added with its default, a renamed key read once, a damaged file renamed aside (R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8) |
-| Rollback | revert |
-| Deletes | the `work_status_set_*` commands' own writes |
-| On Linux, Windows | the same; on Windows a grant's file write is the handle-checked write of S27 |
-| Size | S |
+| Why | nothing that narrows has to pass the door. A key's removal reads the keychain back, `vault_index_forget` tells first and takes the grant away, and the switches of Running hold only memory. Wrong if a permission must be withdrawn while the act log cannot be written, and the withdrawal is itself an act |
+| Moved | removing a connector ends the conversations that hold its values: to S17, which has `agent_end`. The unrecorded stop (record D7 stands), to the first stop that is an act (S16, S17). The settings rules (R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8), to the first slice that moves a setting into Rust |
 
 ### The turn engine
 
@@ -707,25 +703,25 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | M |
 
-| | **S36. Git's acts that lose or send work pass the door** |
+| | **S36. Git takes turns** |
 |---|---|
-| Does | `git_restore_file`, `git_pull`, `git_push_only` and the other Git commands that change files, branches or a remote become acts, one small family at a time; the commands that only read keep their place and get generated types. Of 291 old commands 43 are Git's, and no slice moved them |
-| Needs | S10, S33 |
-| Fails today | none of them offers its exact target, verifies it again or leaves a line in the act log. Each is stopped between its line and its effect in a test, and the next start says it is unsettled |
-| Rollback | revert, family by family |
-| Deletes | the commands it replaces |
+| Does | two parts. **Restore keeps the text it replaces**, as Discard does, and offers Put back. **19 commands take a turn**, one line each: pull, push, fetch, commit, discard, put back, merge, conflict, the recheck and its recovery, the remote and the identity, and those of a fix that write (S12 adds its own). They stay commands. Push compares branch, head and upstream already, and Discard, Merge abort and Settle hold more than the door gives |
+| Needs | turns for the second part; the first needs nothing |
+| Fails today | a Pull pressed while a commit runs its hook: it runs after the commit. A quit during a Git write: it is waited for. Restore over an uncommitted line, then Put back: the line is there |
+| Rollback | revert, each part by itself |
+| Deletes | Git's three tables of who may change what: `held_text/only_act.rs`, `recheck/turn.rs` and the refusal in `repository_commit/running.rs` |
 | On Linux, Windows | the same on all three |
-| Size | M |
+| Size | S |
 
-| | **S37. The vault's and the organization's acts that lose work pass the door** |
+| | **S37. A deleted project comes back** |
 |---|---|
-| Does | the same for `remove_vault_entry`, `organization_restore` and the others that delete or replace a person's file. A plain setting stays a typed command that checks its caller |
-| Needs | S10, S33 |
-| Fails today | as S36 |
-| Rollback | revert, family by family |
-| Deletes | the commands it replaces |
-| On Linux, Windows | the same on all three; a delete on Windows is the handle-checked one of S27 |
-| Size | M |
+| Does | the project page offers Undo after Delete, as the map, the documents page and the automations do. No command of the person's folder becomes an act: a save, a removal and a ruling already state what they replace and are refused when it changed |
+| Needs | nothing |
+| Fails today | delete a project, press Undo: the bytes are the same |
+| Rollback | revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | S |
 
 ### What a slice that moves a family must show
 
@@ -775,7 +771,7 @@ pass the door (S10).
 | I4 | S09 |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
 | I5, I6, I14 | S10 |
-| I2 | S10 for the families behind the door; for every act that loses or sends work, S37 |
+| I2 | S10 (Cleanup), S11 (a dev server's stop) and S12 (a fix's worktree) for what has no way back; S36 for the turns of Git; a person's file states what it replaces today |
 | I8 | S16, complete at S18 |
 | I15 | S19 |
 | I12 | S20 |
@@ -1177,16 +1173,16 @@ pass the door (S10).
     minute, 0.37 %. That is over the number, and the lead of the refactor decided the same day
     that it does not reopen S08: most of the calls are cheap looks, which also keep the watcher alive.
   - Counted for four minutes each with `pnpm walk … idle:240`, in optimised builds, one waiting
-    stand-in agent, a repository of 2,000 files. Monitor: 21 `git status` before, 4
-    after; the Git screen: 92 Git programs, 16 after; the map did not change. Load 9 to 18. The
-    app's own CPU stayed (0.75 and 0.73 % of a core): the saving is in the Git programs, 66 ms each on
+    stand-in agent, a repository of 2,000 files. Monitor: 22 `git status` before, 4
+    after; the Git screen: 96 Git programs, 16 after; the map did not change. Load 3 to 10. The
+    app's own CPU shows no clear change: the saving is in the Git programs, 66 ms each on
     that repository and 216 ms on this one.
   - Refused of the verdict: `FETCH_HEAD` in the stamp. An editor's fetch that brings nothing writes it, so
     every worktree would be read; what a fetch brings moves a remote's ref, which is in.
   - A minute, not five, for a watched worktree: macOS drops notices on a busy Mac and does not
     always say so. The Git screen is watched now too (record `10c3e187`).
   - Using it showed what no test had: this Mac told 6 of 30 changes, and a second listener heard the
-    same 6. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
+    same 6. After the Mac's notice service was restarted, both heard 14 of 14. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
   - A review then found that ordinary use brought that doubt on: a commit in Atlas, or a file changed
     while the screen was away. A loss now needs the same watch and the same stamp, before and after,
     and the doubt belongs to the repository, so it outlives the screen.
@@ -1201,3 +1197,53 @@ pass the door (S10).
   - A disk that cannot lock and a second Atlas have codes of their own, and no sentence of
     `offer-expired` says that nothing was changed, because a forgotten answer reads the same.
   - The entry above names what moved to later slices and what was cut.
+- 2026-12-24: S10's slice B is built: an act crosses to the page, the app holds the door, and a quit waits
+  for acts and saves against one deadline. No act is listed.
+  - Acts have a generated map of their own beside the operations, so an act asked as a question does not
+    compile.
+  - The page has no queue: a press runs, or says `act-busy`. A call that offers and presses at once was built
+    and taken out, since it hid what an act shows, told one target only and waited by name.
+  - At a quit the door closes before the agents are ended and the writers of notes after it, because ending
+    the agents still writes their undo.
+- 2026-12-24: invariant I2 is narrower, and the slices after S10 shrink with it. "Every act passes the
+  door" became "a change with no way back passes the door; every other change of a repository holds a
+  turn; every change of a person's file states what it replaces" ([acts.md](acts.md), section 4.1).
+  - Why: 134 of 312 commands change something. Beside Cleanup's four, three destroy or end what no press
+    brings back, and they are two acts (S11, S12). Two more lost a text, and keeping it is worth more
+    to a person than a line in a log (S36, S37). The old wording cost about 125 more commands at about 200
+    lines each (an estimate).
+  - Turns are built (`act-door/src/turns.rs`): one table, first come first served. A press waits up to 30
+    seconds for its claims, before its line and its second look (Q32).
+  - Dropped: S13 whole; acts for push, pull and restore; the stop of leftovers. A smaller trait in front of
+    `Performs` and a macro for failure codes were tried and saved nothing.
+  - *Wrong if* a second caller, a bot or a run, may push, pull or restore: it needs an offer on a card, and
+    that act is written then, with that caller (S19, S22).
+- 2026-12-24: S12 is built: `fix_worktree_delete` replaces Discard and Remove of a fix's worktree, and the
+  fix's three other commands that write take a turn.
+  - "Commits only here" asks every other branch, tag and remote branch, so whether HEAD holds the branch is
+    no question of its own. `git log --all` would have said that nothing is lost: it counts the HEAD of the
+    very worktree that is deleted.
+  - One digest covers every file's stamp, ignored files too, so a note written after the question opened
+    keeps the worktree. It is read before and after the status, and the act looks once more after the
+    fix's conversations have ended.
+  - Kept, each with a reason: another repository or worktree inside, an unfinished Git operation there, a
+    HEAD on no branch or another, the branch in use elsewhere. Cleanup and this act share those checks in
+    `hardened-git`.
+  - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
+  - A turn is taken only in a command's own file and lent as `&Turn`.
+  - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
+    waits: then ignored folders need a cheaper mark.
+- 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
+  - By the narrower I2 above: a server taken off the list can be added again.
+  - So the change crosses as the vault's other checked saves do, by a command on the handler list,
+    which grew by one line (`vault_connectors_change`) in `shrinking-lists.toml`.
+  - What a guided setup checked on the page (its server as it saw it, no other of that name) is
+    checked in Rust, on the bytes that are then written.
+- 2026-12-24: S30, after its security review.
+  - What a secret looks like has one owner, the crate `secret-text`: the shown command line and the
+    server list both ask it, and the page has no rule of its own.
+  - "A secret typed by hand never reaches the page's messages" holds for the names Atlas always withheld.
+    A server that works with a secret under a name newly known would stop without it, and the page is what
+    starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
+    the arguments or the address crosses too, since the person allows that line by reading it.
+  - A save or a removal names the version of its row, so a change nobody saw is not undone.

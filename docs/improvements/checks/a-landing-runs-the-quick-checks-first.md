@@ -18,8 +18,8 @@ others, a median 15.6 minutes of CI and waiting was thrown away for all of them.
 ## What we did
 
 `pnpm pr:land` and `pnpm pr:ci` first merge the pull request with today's `main` in a temporary copy
-and run the checks that take seconds there. A failure refuses that pull request alone, before it
-joins the queue. Only a check that fails twice there and passes on `main` refuses; anything else is
+and run the checks that take seconds there. A failure refuses that pull request alone, before its
+CI starts. Only a check that fails twice there and passes on `main` refuses; anything else is
 left to CI. The code is in `scripts/lib/landing/pr-land/fast-checks.mjs`.
 
 On 24 December we added the checks that only read files: records, documents, languages, colours and
@@ -31,7 +31,7 @@ checks, each under a second long, and every one had cost a full CI run.
 
 Replaying one failed train (#4845) refused it in 46 s. A clean change with 28 checks took 20 s. With the file checks, replays of three
 real failures were each refused in 24 to 43 s, and a clean change with 55 checks passed in 38 s. How
-many trains it saves is not measured yet; `pnpm waste:scan` counts red CI runs each week.
+many CI runs it saves is not measured yet; `pnpm waste:scan` counts red CI runs each week.
 
 ## What we compared it with
 
@@ -40,7 +40,7 @@ came from it.
 
 ## What it can miss, and when to go back
 
-Two pull requests that are each fine and fail together, a push made after joining the queue, and
+Two pull requests that are each fine and fail together, a push made after its run started, and
 faults only another system shows. Go back if, over 20 landings, it refuses a pull request that CI
 would have passed, or if red CI runs do not fall.
 

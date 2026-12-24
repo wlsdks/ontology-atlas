@@ -1,6 +1,4 @@
-import { easeMotion } from "@/shared/motion/ease";
-import { SPRING, type Spring } from "@/shared/motion/spring";
-import { MOTION } from "@/shared/motion/tokens";
+import { SPRING } from "@/shared/motion/spring";
 
 /** Integration step; a 300-stiffness spring is stable far below it. */
 const STEP_S = 0.001;
@@ -13,87 +11,39 @@ const MAX_FRAME_S = 1 / 60;
 const REST_DISTANCE = 1e-4;
 const REST_SPEED = 1e-3;
 
-export type BandMotionMode = "intro" | "follow" | "instant";
-
-interface Intro {
-  elapsed: number;
-  from: number[];
-  to: number[];
-}
-
 /**
- * Numbers that move toward targets: the first ease in over `--motion-expressive`, later ones follow
- * from the drawn value and its speed on `SPRING.surface`, so a landing mid-motion bends it instead of
- * restarting. Pure: the caller supplies the clock and draws `positions`.
+ * Numbers that follow their targets from the drawn value and its speed on `SPRING.surface`, so a change
+ * mid-motion bends it instead of restarting. Pure: the caller supplies the clock and draws `positions`.
  */
 export class BandMotion {
   readonly positions: number[];
   private readonly velocities: number[];
   private targets: number[];
-  private intro: Intro | null = null;
-  private readonly introSeconds: number;
-  private readonly spring: Spring;
 
-  constructor(size: number, options: { introSeconds?: number; spring?: Spring } = {}) {
+  constructor(size: number) {
     this.positions = new Array<number>(size).fill(0);
     this.velocities = new Array<number>(size).fill(0);
     this.targets = new Array<number>(size).fill(0);
-    this.introSeconds = options.introSeconds ?? MOTION.expressive.duration;
-    this.spring = options.spring ?? SPRING.surface;
   }
 
   get size(): number {
     return this.positions.length;
   }
 
-  set(targets: readonly number[], mode: BandMotionMode): void {
+  set(targets: readonly number[], mode: "follow" | "instant"): void {
     if (targets.length !== this.positions.length) throw new Error("BandMotion: the number of values changed");
-    // The same targets again change nothing, so a running intro is not handed to the spring.
-    if (mode === "follow" && targets.every((value, i) => value === this.targets[i])) return;
     this.targets = [...targets];
-    if (mode === "instant") {
-      targets.forEach((value, i) => {
-        this.positions[i] = value;
-        this.velocities[i] = 0;
-      });
-      this.intro = null;
-      return;
-    }
-    if (mode === "intro") {
-      this.intro = { elapsed: 0, from: [...this.positions], to: [...targets] };
-      return;
-    }
-    if (this.intro) {
-      // A target that changes during the intro hands over to the spring at the intro's current speed.
-      const { elapsed, from, to } = this.intro;
-      const t = Math.min(1, elapsed / this.introSeconds);
-      const a = Math.max(0, t - 1e-3);
-      const b = Math.min(1, t + 1e-3);
-      const slope = b > a ? (easeMotion(b) - easeMotion(a)) / (b - a) : 0;
-      for (let i = 0; i < this.positions.length; i += 1) {
-        this.velocities[i] = (slope * (to[i]! - from[i]!)) / this.introSeconds;
-      }
-      this.intro = null;
-    }
+    if (mode === "follow") return;
+    targets.forEach((value, i) => {
+      this.positions[i] = value;
+      this.velocities[i] = 0;
+    });
   }
 
   /** Advances by `seconds` of wall time; false once every value rests on its target. */
   advance(seconds: number): boolean {
     const dt = Math.min(Math.max(seconds, 0), MAX_FRAME_S);
-    if (this.intro) {
-      const intro = this.intro;
-      intro.elapsed += dt;
-      const t = Math.min(1, intro.elapsed / this.introSeconds);
-      const eased = easeMotion(t);
-      for (let i = 0; i < this.positions.length; i += 1) {
-        this.positions[i] = intro.from[i]! + (intro.to[i]! - intro.from[i]!) * eased;
-      }
-      if (t < 1) return true;
-      this.intro = null;
-      this.velocities.fill(0);
-      return this.positions.some((value, i) => value !== this.targets[i]);
-    }
-    const { stiffness, dampingRatio } = this.spring;
+    const { stiffness, dampingRatio } = SPRING.surface;
     const damping = 2 * dampingRatio * Math.sqrt(stiffness);
     let moving = false;
     for (let i = 0; i < this.positions.length; i += 1) {

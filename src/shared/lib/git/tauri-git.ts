@@ -313,22 +313,34 @@ export async function gitDocumentDiff(
 }
 
 /** Rust `GitRestoreResult`. */
-export interface GitRestoreResult {
-  /** `false` when the document already had the text of `source`. */
-  restored: boolean;
-  /** Whether the document differs from the last commit after the restore. */
-  uncommitted: boolean;
-  path: string;
-  source: string;
-  /** What the document was before: `added` | `modified` | `deleted` | `renamed`, or `null` when it was clean. */
-  previousStatus: string | null;
-}
+export type GitRestoreResult =
+  | {
+      state: 'done';
+      /** `false` when the document already had the text of `source`. */
+      restored: boolean;
+      /** Whether the document differs from the last commit after the restore. */
+      uncommitted: boolean;
+      path: string;
+      source: string;
+      /** What the document was before: `added` | `modified` | `deleted` | `renamed`, or `null` when it was clean. */
+      previousStatus: string | null;
+      /** For `gitPutBack`; `null` when nothing was replaced or it could not be held. */
+      putBack: number | null;
+      /** What stood there went to the Trash. */
+      trashed: boolean;
+      /** Its text was staged, and is so no more, nor after Put back. */
+      wasStaged: boolean;
+      /** The restored text stays staged, since another Git held the index all the while. */
+      stillStaged: boolean;
+    }
+  /** No room to hold the text, and nothing changed. Asked again with `unheld`, it goes there. */
+  | { state: 'noRoom'; goes: 'trash' | 'lost' };
 
 /** Rust `RestoreOver`: what the page showed of the document whose content goes. */
-export type GitRestoreOver = { readAt: number } | 'deleted' | 'unchanged';
+export type GitRestoreOver = { readAt: number } | { unheld: { readAt: number; goes: 'trash' | 'lost' } } | 'deleted' | 'unchanged';
 
 /** What a restore replaces, from the uncommitted row on screen; none means the document had no change. */
-export function restoreOverOf(shown: GitChangeEntry | undefined): GitRestoreOver {
+export function restoreOverOf(shown: GitChangeEntry | undefined): Exclude<GitRestoreOver, { unheld: unknown }> {
   if (!shown) return 'unchanged';
   return shown.readAt === null ? 'deleted' : { readAt: shown.readAt };
 }

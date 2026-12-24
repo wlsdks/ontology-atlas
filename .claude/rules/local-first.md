@@ -21,6 +21,7 @@
    - a line per live hosted agent session (repository, worktree, tool, start
      time) until it ends, is dismissed, or its place is ungranted or unlisted;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
+   - the act log: what a press changed, a line before and after;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
 

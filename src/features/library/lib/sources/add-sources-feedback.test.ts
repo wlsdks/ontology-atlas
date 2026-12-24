@@ -24,6 +24,6 @@ describe('source import start observation', () => {
     const results = [{ pickedName: 'input.txt', status: 'added', relativePath: 'sources/input.txt', sha256: 'hash', size: 3, reason: null }];
     bridge.pick.mockResolvedValueOnce(['/fixture/input.txt']);
     bridge.import.mockResolvedValueOnce(results);
-    expect(await addSources({ ...options, onImportStart: () => { throw new Error('Observer unavailable'); } })).toEqual({ cancelled: false, results });
+    expect(await addSources({ ...options, onImportStart: () => { throw new Error('Observer unavailable'); } })).toEqual({ importId: expect.any(String), cancelled: false, results });
   });
 });

@@ -2,7 +2,7 @@
 /**
  * The full-set gate of a release: the newest finished `Checks` run on the release commit, or a manual
  * one on its exact Git tree, that ran every lane must have concluded `success`. A push to `main` plans against the commit before it or
- * reuses a train's verdict, which tested only what that change could affect, so it never counts.
+ * reuses a pull request's verdict, which tested only what that change could affect, so it never counts.
  *
  * A run counts when it ran the full set: a manual run whose title says so, or a scheduled run from
  * before schedules were retired (decision 9e98e3bf); `checks.yml`'s `run-name` titles a dispatch

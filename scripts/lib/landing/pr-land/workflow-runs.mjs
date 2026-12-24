@@ -1,44 +1,31 @@
-/**
- * What a head's workflow runs prove when its rollup cannot: a workflow GitHub could not start
- * reports no check at all, so its contexts would read as "not yet" until the train times out.
- */
-
-/**
- * After every workflow run for the head finished, how long a required context may stay unreported
- * before it counts as never reporting. The REST run list leads the GraphQL rollup by seconds to a
- * minute, and a late-triggered workflow can appear after the others finished; three minutes covers
- * both and is still a thirtieth of the train timeout.
- */
-export const UNREPORTED_GRACE_MS = 3 * 60_000;
+/** What a head's workflow runs prove when its rollup cannot, and which red ones may run again. */
 
 const reportsJobs = (rollup, runId) => rollup.some((check) => String(check?.detailsUrl ?? check?.targetUrl ?? '').includes(`/actions/runs/${runId}/`));
 
 /**
  * Runs that ended without a job: `startup_failure`, or `failure` with zero jobs, which is how
- * GitHub records a workflow file it could not parse. No rerun can change either.
+ * GitHub records a workflow file it could not parse. No rerun can change either, which `broken`
+ * tells `ownRunReruns`. Only a workflow's newest run counts.
  */
 export function brokenRuns({ runs = [], rollup = [], jobCount }) {
   const broken = [];
-  for (const run of runs) {
+  const newest = new Map();
+  for (const run of runs) if (!(newest.get(run.path)?.id > run.id)) newest.set(run.path, run);
+  for (const run of newest.values()) {
     if (run.status !== 'completed') continue;
-    const name = run.path || run.name;
+    const name = run.path;
     if (run.conclusion === 'startup_failure') {
-      broken.push({ name, conclusion: 'never started (startup_failure)', url: run.url ?? null });
+      broken.push({ name, conclusion: 'never started (startup_failure)', url: run.url ?? null, broken: true });
     } else if (run.conclusion === 'failure' && !reportsJobs(rollup, run.id) && jobCount(run.id) === 0) {
-      broken.push({ name, conclusion: 'failed before any job ran (workflow file error)', url: run.url ?? null });
+      broken.push({ name, conclusion: 'failed before any job ran (workflow file error)', url: run.url ?? null, broken: true });
     }
   }
   return broken;
 }
 
-/** Every run for the head has finished, and there is at least one. */
-export function allRunsFinished(runs = []) {
-  return runs.length > 0 && runs.every((run) => run.status === 'completed');
-}
-
 /**
- * How many times one train, or one pull request's own run, reruns jobs no runner took before it
- * settles red. Counted apart from the one rerun of an infrastructure or `--flaky` failure.
+ * How many times a pull request's own run reruns jobs no runner took before the landing stops,
+ * apart from the one rerun of an infrastructure or `--flaky` failure.
  */
 export const RUNNER_RERUNS = 2;
 
@@ -59,10 +46,14 @@ const SETUP_STEP = /^(?:Set up job|Set ?up |Checkout\b|Install |Enable Corepack|
 
 /**
  * Steps that only read other jobs' results: `Required checks` (`Require every lane`, the one context
- * `main`'s protection requires) and the `Unit · Contract` and Windows aggregates. A job that failed
- * there failed because a lane did, so it does not vote; the lanes it read do.
+ * `main`'s protection requires), the `Unit · Contract` and Windows aggregates, and `Require impact
+ * plan`, with which a lane starts. A job that failed there failed because another did, so it does not
+ * vote; the jobs it read do.
  */
-const AGGREGATE_STEP = /^Require every /;
+const AGGREGATE_STEP = /^Require (?:every |impact plan$)/;
+
+/** Whether `job` only read other jobs' results and stopped there. */
+export const readsOtherJobs = (job) => job.stopped_steps?.length > 0 && job.stopped_steps.every((step) => AGGREGATE_STEP.test(step));
 
 /**
  * Whether a red's failed jobs may run again on the same commit, and why not. It reads every job of
@@ -92,7 +83,7 @@ export function rerunVerdict({ failed = [], jobsOf, flaky = [] }) {
     for (const job of jobs) {
       if (!['failure', 'timed_out'].includes(String(job?.conclusion ?? '').toLowerCase())) continue;
       if (!Array.isArray(job.stopped_steps)) return { rerun: false, why: `the steps of ${job.name} could not be read, so its failure is not known to be the runner's` };
-      if (job.stopped_steps.length > 0 && job.stopped_steps.every((step) => AGGREGATE_STEP.test(step))) continue;
+      if (readsOtherJobs(job)) continue;
       lanes.push(job);
     }
   }
@@ -102,6 +93,11 @@ export function rerunVerdict({ failed = [], jobsOf, flaky = [] }) {
     return { rerun: false, why: `it failed at ${[...new Set(code)].join(', ')}, which judges the code; a rerun of the same commit judges it again` };
   }
   return { rerun: true, cause: lanes.every((job) => named.has(job.name)) ? 'flaky' : 'infrastructure' };
+}
+
+/** Workflow run ids named by failing checks' URLs, for `gh run rerun <id> --failed`. */
+export function runIdsFromChecks(failed = []) {
+  return [...new Set(failed.map((check) => runIdFromUrl(check.url)).filter(Boolean))];
 }
 
 const runIdFromUrl = (url) => /\/actions\/runs\/(\d+)/.exec(String(url ?? ''))?.[1] ?? null;

@@ -1,70 +1,67 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 
 use workaround_count::FixState;
 
-use super::{FixStarts, discard_in, list_in, remove_in, start_in};
+use act_door::{Claim, Turn, Turns};
+
+use super::{FixStarts, list_in, start_in};
 use crate::test_folder::TestFolder;
 
-const FOLDER: &str = "folder:src/views";
-const SHAPE: &str = "focusLater";
+pub(super) const FOLDER: &str = "folder:src/views";
+pub(super) const SHAPE: &str = "focusLater";
+
+/// A turn of a table of its own, for what a command or a press lends.
+pub(crate) fn turn_in(repo_root: &Path) -> Turn {
+    let turns = Turns::shared_with_nobody();
+    turns.wait([Claim::repository(repo_root)]).unwrap()
+}
 
 /// A repository whose checkout has a changed, a staged and an untracked file, and the app's fix
 /// folder beside it.
-struct Scene {
+pub(super) struct Scene {
     _repo_folder: TestFolder,
     _data_folder: TestFolder,
     _elsewhere_folder: TestFolder,
-    repo: PathBuf,
-    fixes: PathBuf,
-    elsewhere: PathBuf,
-    starts: FixStarts,
-}
-
-fn git_in(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    pub(super) repo: PathBuf,
+    pub(super) fixes: PathBuf,
+    pub(super) elsewhere: PathBuf,
+    pub(super) starts: Arc<FixStarts>,
 }
 
 impl Scene {
     /// Each folder spelled as the app hands it over: the checkout as a granted vault's repository
     /// (`std::fs::canonicalize`), the fix folder as `fixes_root` gives it, and the folder the test
     /// names on Git's command line as Git takes it (`TestFolder::plain`).
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let repo_folder = TestFolder::canonical("fix-repo");
         let data_folder = TestFolder::plain("fix-data");
         let elsewhere_folder = TestFolder::plain("fix-elsewhere");
         let repo = repo_folder.join("my repo");
         let fixes = data_folder.join("fix-worktrees");
+        fs::create_dir_all(&repo).unwrap();
         fs::create_dir_all(&fixes).unwrap();
-        test_git_settings::ready("", &repo, |repo| {
-            // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
-            test_git_settings::repository(repo, &test_git_settings::TESTER);
-            test_git_settings::set(repo, &[("core.autocrlf", "false")]);
-            fs::write(repo.join("a.ts"), "one\n").unwrap();
-            fs::write(repo.join("b.ts"), "two\n").unwrap();
-            git_in(repo, &["add", "."]);
-            git_in(repo, &["commit", "-qm", "start"]);
-        });
-        Self {
+        let scene = Self {
             repo,
             fixes,
             elsewhere: elsewhere_folder.to_path_buf(),
             _repo_folder: repo_folder,
             _data_folder: data_folder,
             _elsewhere_folder: elsewhere_folder,
-            starts: FixStarts::default(),
-        }
+            starts: Arc::default(),
+        };
+        test_git_settings::ready("", &scene.repo, |repo| {
+            // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
+            test_git_settings::repository(repo, &test_git_settings::TESTER);
+            test_git_settings::set(repo, &[("core.autocrlf", "false")]);
+            fs::write(repo.join("a.ts"), "one\n").unwrap();
+            fs::write(repo.join("b.ts"), "two\n").unwrap();
+            scene.git_in(repo, &["add", "."]);
+            scene.git_in(repo, &["commit", "-qm", "start"]);
+        });
+        scene
     }
 
     fn dirty(self) -> Self {
@@ -75,15 +72,33 @@ impl Scene {
         self
     }
 
-    fn git(&self, args: &[&str]) -> String {
-        git_in(&self.repo, args)
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
+    pub(super) fn git_in(&self, cwd: &Path, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(cwd)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    pub(super) fn git(&self, args: &[&str]) -> String {
+        self.git_in(&self.repo, args)
     }
 
     fn status(&self) -> String {
         self.git(&["status", "--porcelain"])
     }
 
-    fn has_branch(&self, branch: &str) -> bool {
+    pub(super) fn has_branch(&self, branch: &str) -> bool {
         Command::new("git")
             .args([
                 "rev-parse",
@@ -98,11 +113,22 @@ impl Scene {
             .success()
     }
 
-    fn start(&self, place: &str, shape: &str) -> Result<workaround_count::FixStarted, String> {
-        start_in(&self.starts, &self.fixes, &self.repo, place, shape)
+    pub(super) fn start(
+        &self,
+        place: &str,
+        shape: &str,
+    ) -> Result<workaround_count::FixStarted, String> {
+        start_in(
+            &turn_in(&self.repo),
+            &self.starts,
+            &self.fixes,
+            &self.repo,
+            place,
+            shape,
+        )
     }
 
-    fn state_of(&self, fix_id: &str) -> FixState {
+    pub(super) fn state_of(&self, fix_id: &str) -> FixState {
         list_in(&self.starts, &self.fixes, &self.repo)
             .unwrap()
             .into_iter()
@@ -113,7 +139,7 @@ impl Scene {
 }
 
 #[test]
-fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_checkout_alone() {
+fn a_start_makes_a_worktree_and_a_branch_and_leaves_the_checkout_alone() {
     let scene = Scene::new().dirty();
     let before = scene.status();
     let head = scene.git(&["rev-parse", "HEAD"]).trim().to_string();
@@ -152,34 +178,6 @@ fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_che
     assert_eq!(records[0].shape, SHAPE);
     assert_eq!(records[0].state, FixState::Open);
     assert_eq!(records[0].worktree, started.worktree);
-
-    discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
-
-    assert!(!worktree.exists());
-    assert!(
-        !folder.exists() && !group.exists(),
-        "the empty fix and repository folders go too"
-    );
-    assert!(!scene.has_branch(&started.branch));
-    assert!(scene.has_branch("main"));
-    assert_eq!(
-        scene.status(),
-        before,
-        "the checkout's status is still unchanged"
-    );
-    assert!(
-        !scene
-            .git(&["config", "--local", "--list"])
-            .contains("atlas-fix"),
-        "the branch's settings go with it"
-    );
-    assert_eq!(
-        scene
-            .git(&["worktree", "list", "--porcelain"])
-            .matches("worktree ")
-            .count(),
-        1
-    );
 }
 
 /// As a tool that encrypts files in Git leaves it, with letters shifted instead: the worktree would
@@ -297,251 +295,6 @@ fn an_unknown_shape_or_place_starts_nothing() {
         "worktree-failed:unknown-place"
     );
     assert_eq!(scene.git(&["branch", "--list", "atlas/*"]), "");
-}
-
-#[test]
-fn a_worktree_deleted_by_hand_is_gone_and_its_branch_stays() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    fs::remove_dir_all(&started.worktree).unwrap();
-
-    assert_eq!(scene.state_of(&started.fix_id), FixState::WorktreeGone);
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap_err(),
-        "worktree-gone"
-    );
-    assert!(scene.has_branch(&started.branch));
-}
-
-#[test]
-fn a_worktree_moved_by_git_out_of_the_fix_folder_is_gone_and_nothing_is_deleted() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let moved = scene.elsewhere.join("moved");
-    scene.git(&[
-        "worktree",
-        "move",
-        &started.worktree,
-        &moved.to_string_lossy(),
-    ]);
-
-    assert_eq!(scene.state_of(&started.fix_id), FixState::WorktreeGone);
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap_err(),
-        "worktree-gone"
-    );
-    assert!(moved.join(".git").is_file());
-    assert!(scene.has_branch(&started.branch));
-}
-
-#[cfg(unix)]
-#[test]
-fn a_worktree_renamed_by_hand_or_swapped_for_a_link_is_gone_and_nothing_is_deleted() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let renamed = PathBuf::from(format!("{}-renamed", started.worktree));
-    fs::rename(&started.worktree, &renamed).unwrap();
-
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap_err(),
-        "worktree-gone"
-    );
-
-    std::os::unix::fs::symlink(&renamed, &started.worktree).unwrap();
-    assert_eq!(scene.state_of(&started.fix_id), FixState::WorktreeGone);
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap_err(),
-        "worktree-gone"
-    );
-    assert!(renamed.join(".git").is_file());
-    assert!(scene.has_branch(&started.branch));
-}
-
-#[test]
-fn discard_refuses_a_branch_atlas_did_not_make_even_when_asked() {
-    let scene = Scene::new();
-    scene.git(&["branch", "feature"]);
-    scene.git(&["branch", "atlas/fix-mine"]);
-    for name in ["main", "feature", "atlas/fix-mine", "atlas/fix-../main"] {
-        scene.starts.remember(name, &scene.repo);
-    }
-
-    for name in ["main", "feature", "atlas/fix-../main"] {
-        assert_eq!(
-            discard_in(&scene.starts, &scene.fixes, name).unwrap_err(),
-            "worktree-failed:not-a-fix",
-            "{name}"
-        );
-    }
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, "atlas/fix-mine").unwrap_err(),
-        "worktree-failed:not-a-fix",
-        "a branch without Atlas's settings"
-    );
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, "atlas/fix-never-started").unwrap_err(),
-        "worktree-failed:unknown-fix"
-    );
-    for branch in ["main", "feature", "atlas/fix-mine"] {
-        assert!(scene.has_branch(branch), "{branch}");
-    }
-}
-
-#[test]
-fn discard_refuses_a_marked_fix_whose_worktree_lies_outside_the_fix_folder() {
-    let scene = Scene::new();
-    let outside = scene.elsewhere.join("fix-focusLater-src-views");
-    let branch = "atlas/fix-focusLater-src-views";
-    scene.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "-b",
-        branch,
-        &outside.to_string_lossy(),
-    ]);
-    for (key, value) in [("atlas-fix-place", FOLDER), ("atlas-fix-shape", SHAPE)] {
-        scene.git(&["config", &format!("branch.{branch}.{key}"), value]);
-    }
-
-    assert_eq!(scene.state_of(branch), FixState::WorktreeGone);
-    assert_eq!(
-        discard_in(&scene.starts, &scene.fixes, branch).unwrap_err(),
-        "worktree-gone"
-    );
-    assert!(outside.join(".git").is_file());
-    assert!(scene.has_branch(branch));
-}
-
-#[test]
-fn remove_takes_a_merged_fix_and_refuses_an_open_one() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let worktree = PathBuf::from(&started.worktree);
-
-    assert_eq!(
-        remove_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap_err(),
-        "worktree-failed:not-merged"
-    );
-
-    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    git_in(&worktree, &["commit", "-qam", "fix"]);
-    assert_eq!(scene.state_of(&started.fix_id), FixState::Open);
-    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
-    assert_eq!(scene.state_of(&started.fix_id), FixState::Merged);
-    let before = scene.status();
-
-    remove_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
-
-    assert!(!worktree.exists());
-    assert!(!scene.has_branch(&started.branch));
-    assert_eq!(scene.status(), before);
-}
-
-/// Adds a check worktree in the fix's folder, as the check does: at a new place, detached at the
-/// base commit, holding a copied check file Git does not track.
-fn add_check_worktree(scene: &Scene, started: &workaround_count::FixStarted) -> PathBuf {
-    let base = super::new_check_place(Path::new(&started.worktree)).unwrap();
-    scene.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "--detach",
-        &base.to_string_lossy(),
-        &started.base_commit,
-    ]);
-    fs::write(base.join("copied.test.ts"), "check\n").unwrap();
-    base
-}
-
-#[test]
-fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
-    let scene = Scene::new();
-    let discarded = scene.start(FOLDER, SHAPE).unwrap();
-    let discarded_base = add_check_worktree(&scene, &discarded);
-    let merged = scene.start("folder:src/widgets", SHAPE).unwrap();
-    let merged_base = add_check_worktree(&scene, &merged);
-
-    discard_in(&scene.starts, &scene.fixes, &discarded.fix_id).unwrap();
-
-    assert!(!discarded_base.exists());
-    assert!(merged_base.exists(), "another fix's check stays");
-
-    let worktree = PathBuf::from(&merged.worktree);
-    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    git_in(&worktree, &["commit", "-qam", "fix"]);
-    scene.git(&["merge", "-q", "--ff-only", &merged.branch]);
-    remove_in(&scene.starts, &scene.fixes, &merged.fix_id).unwrap();
-
-    assert!(!merged_base.exists());
-    assert!(!worktree.exists());
-    assert_eq!(
-        scene
-            .git(&["worktree", "list", "--porcelain"])
-            .matches("worktree ")
-            .count(),
-        1
-    );
-}
-
-/// Atlas deletes a fix's folders itself, after its conversations end: a link a job left inside
-/// the worktree, or in place of a check worktree, goes as a link, and what it leads to stays.
-#[cfg(unix)]
-#[test]
-fn discard_follows_no_link_left_in_the_fix() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let outside = scene.elsewhere.join("kept");
-    fs::create_dir_all(&outside).unwrap();
-    fs::write(outside.join("note.txt"), "kept\n").unwrap();
-    let worktree = PathBuf::from(&started.worktree);
-    std::os::unix::fs::symlink(&outside, worktree.join("linked")).unwrap();
-    let check = super::new_check_place(&worktree).unwrap();
-    fs::remove_dir(&check).unwrap();
-    std::os::unix::fs::symlink(&outside, &check).unwrap();
-
-    discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
-
-    assert!(!worktree.exists());
-    assert!(fs::symlink_metadata(&check).is_err());
-    assert_eq!(
-        fs::read_to_string(outside.join("note.txt")).unwrap(),
-        "kept\n"
-    );
-}
-
-/// Remove, unlike Discard, keeps a worktree holding a change not committed.
-#[test]
-fn remove_keeps_a_worktree_with_uncommitted_changes() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let worktree = PathBuf::from(&started.worktree);
-    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    git_in(&worktree, &["commit", "-qam", "fix"]);
-    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
-    fs::write(worktree.join("later.ts"), "not committed\n").unwrap();
-
-    assert!(remove_in(&scene.starts, &scene.fixes, &started.fix_id).is_err());
-    assert!(worktree.join("later.ts").exists());
-    assert!(scene.has_branch(&started.branch));
-}
-
-/// The settings a fix's commit left out do not keep a merged fix from being removed.
-#[test]
-fn remove_takes_a_worktree_holding_only_settings_left_out() {
-    let scene = Scene::new();
-    let started = scene.start(FOLDER, SHAPE).unwrap();
-    let worktree = PathBuf::from(&started.worktree);
-    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
-    git_in(&worktree, &["commit", "-qam", "fix"]);
-    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
-    fs::create_dir_all(worktree.join(".codex")).unwrap();
-    fs::write(worktree.join(".codex/config.toml"), "left out\n").unwrap();
-
-    remove_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
-
-    assert!(!worktree.exists());
-    assert!(!scene.has_branch(&started.branch));
 }
 
 #[test]

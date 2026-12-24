@@ -32,6 +32,16 @@ pub(super) fn remove_below(
     platform::remove_below(root, parent_relative, name, conflict)
 }
 
+/// Removes the folder `relative` names below `root` (the canonical vault path) when it holds
+/// nothing. An error, nothing removed, when it holds anything, is gone, or a link stands on the way.
+pub(super) fn remove_empty_folder(root: &Path, relative: &Path) -> Result<(), String> {
+    let name = relative
+        .file_name()
+        .ok_or_else(|| String::from("remove target must include a final name"))?;
+    let parent_relative = relative.parent().unwrap_or_else(|| Path::new(""));
+    platform::remove_empty_folder(root, parent_relative, name)
+}
+
 #[cfg(any(windows, test))]
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0000_0010;
 
@@ -100,6 +110,18 @@ mod platform {
         rustix::fs::unlinkat(&parent, &name, AtFlags::empty())
             .map_err(|error| io::Error::from(error).to_string())
     }
+
+    pub(super) fn remove_empty_folder(
+        root: &Path,
+        parent_relative: &Path,
+        name: &OsStr,
+    ) -> Result<(), String> {
+        let root_handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
+        let parent = crate::confined_files::open_relative_directory(&root_handle, parent_relative)?
+            .ok_or_else(|| io::Error::from_raw_os_error(libc::ENOENT).to_string())?;
+        rustix::fs::unlinkat(&parent, name, AtFlags::REMOVEDIR)
+            .map_err(|error| io::Error::from(error).to_string())
+    }
 }
 
 #[cfg(windows)]
@@ -140,6 +162,43 @@ mod platform {
         Ok(folder)
     }
 
+    /// The folder `parent_relative` names below `root`, with every folder on the way held.
+    fn pin_down_to(
+        root: &Path,
+        parent_relative: &Path,
+    ) -> io::Result<(std::path::PathBuf, Vec<fs::File>)> {
+        let mut path = root.to_path_buf();
+        let mut pinned = vec![pin_folder(&path)?];
+        for component in parent_relative.components() {
+            let Component::Normal(part) = component else {
+                return Err(io::Error::other(
+                    "remove target must be a normal relative path",
+                ));
+            };
+            path.push(part);
+            pinned.push(pin_folder(&path)?);
+        }
+        Ok((path, pinned))
+    }
+
+    pub(super) fn remove_empty_folder(
+        root: &Path,
+        parent_relative: &Path,
+        name: &OsStr,
+    ) -> Result<(), String> {
+        let run = || -> io::Result<()> {
+            let (mut path, pinned) = pin_down_to(root, parent_relative)?;
+            path.push(name);
+            if found(&fs::symlink_metadata(&path)?) != Found::Folder {
+                return Err(io::Error::other("a link is not removed as a folder"));
+            }
+            let removed = fs::remove_dir(&path);
+            drop(pinned);
+            removed
+        };
+        run().map_err(|error| error.to_string())
+    }
+
     pub(super) fn remove_below(
         root: &Path,
         parent_relative: &Path,
@@ -147,17 +206,7 @@ mod platform {
         conflict: Conflict<'_>,
     ) -> Result<(), String> {
         let run = || -> io::Result<Option<String>> {
-            let mut path = root.to_path_buf();
-            let mut pinned = vec![pin_folder(&path)?];
-            for component in parent_relative.components() {
-                let Component::Normal(part) = component else {
-                    return Err(io::Error::other(
-                        "remove target must be a normal relative path",
-                    ));
-                };
-                path.push(part);
-                pinned.push(pin_folder(&path)?);
-            }
+            let (mut path, pinned) = pin_down_to(root, parent_relative)?;
             path.push(name);
             let removed = match found(&fs::symlink_metadata(&path)?) {
                 Found::Folder => return Ok(Some(FOLDER_REFUSED.into())),
@@ -190,6 +239,14 @@ mod platform {
         _parent_relative: &std::path::Path,
         _name: &std::ffi::OsStr,
         _conflict: super::Conflict<'_>,
+    ) -> Result<(), String> {
+        Err(String::from("removing vault entries is not supported here"))
+    }
+
+    pub(super) fn remove_empty_folder(
+        _root: &std::path::Path,
+        _parent_relative: &std::path::Path,
+        _name: &std::ffi::OsStr,
     ) -> Result<(), String> {
         Err(String::from("removing vault entries is not supported here"))
     }

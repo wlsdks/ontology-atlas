@@ -103,8 +103,9 @@ export async function writeAppRecord(sidecar: FileSystemDirectoryHandle, name: s
   await writePlain(await sidecar.getFileHandle(name, { create: true }), text);
 }
 
-/** Removes a record `writeAppRecord` wrote. */
+/** Removes a record `writeAppRecord` wrote, when there is one. */
 export async function removeAppRecord(sidecar: FileSystemDirectoryHandle, name: string): Promise<void> {
+  if (!(await fileOrNull(sidecar, name))) return;
   const place = nativePlaceOf(sidecar, name);
   if (place) return invokeWrite(place, 'remove_vault_entry', { over: 'uncheckedAppRecord' });
   await sidecar.removeEntry(name);

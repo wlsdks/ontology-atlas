@@ -19,10 +19,83 @@ fn oversized_scopes_can_be_recovered_with_a_narrower_selection() {
     let oversized: Vec<_> = (0..13).map(|index| format!("member-{index}")).collect();
     assert_eq!(
         selected_scope(&nodes, &edges, "project", &oversized).unwrap_err(),
-        "scope_invalid"
+        "scope_limit"
     );
     let (scope, _) = selected_scope(&nodes, &edges, "project", &["member-0".into()]).unwrap();
     assert_eq!(scope, vec!["elements/member-0"]);
+}
+
+/// A store as most folders write it: the capability says what is done and its element where.
+fn store() -> (Vec<Value>, Vec<Value>) {
+    let node = |slug: &str, kind: &str, path: Option<&str>| json!({"uid":format!("uid-{slug}"),"slug":slug,"kind":kind,"path":path});
+    let edge = |from: &str, via: &str, to: &str| json!({"from":from,"to":to,"via":via});
+    let nodes = vec![
+        node("store", "project", None),
+        node("marketing", "domain", None),
+        node("redeem", "capability", None),
+        node("issue", "capability", Some("src/issue.ts")),
+        node("review", "capability", None),
+        node("wallet", "element", Some("src/wallet/wallet.ts")),
+        node("page", "element", Some("../page.ts")),
+        node("elsewhere", "element", Some("src/elsewhere.ts")),
+    ];
+    let edges = vec![
+        edge("store", "domains", "marketing"),
+        edge("redeem", "domain", "marketing"),
+        edge("issue", "domain", "marketing"),
+        edge("review", "domain", "marketing"),
+        edge("redeem", "elements", "wallet"),
+        edge("issue", "elements", "wallet"),
+        edge("review", "elements", "page"),
+    ];
+    (nodes, edges)
+}
+fn chosen(slugs: &[&str]) -> Vec<String> {
+    slugs.iter().map(|slug| format!("uid-{slug}")).collect()
+}
+
+#[test]
+fn a_capability_is_checked_with_the_elements_it_contains() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["redeem"])).unwrap();
+    assert_eq!(scope, ["redeem", "wallet"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["marketing"])).unwrap();
+    assert_eq!(
+        scope,
+        ["issue", "marketing", "page", "redeem", "review", "wallet"]
+    );
+    let outside = selected_scope(&nodes, &edges, "store", &chosen(&["elsewhere"]));
+    assert_eq!(outside.unwrap_err(), "scope_invalid");
+}
+
+#[test]
+fn an_elements_capabilities_are_read_beside_it_and_their_code_is_not_checked() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["wallet"])).unwrap();
+    assert_eq!(scope, ["wallet"]);
+    assert_eq!(
+        capabilities_around(&nodes, &edges, &scope),
+        ["issue", "redeem"]
+    );
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let mut full = scope;
+    full.extend((2..MOST_DOCUMENTS).map(|n| format!("other-{n}")));
+    assert_eq!(capabilities_around(&nodes, &edges, &full), ["issue"]);
+}
+
+/// A folder to compare that is missing is not one too many, and a path out of the code folder is none.
+#[test]
+fn a_scope_without_code_is_told_from_one_that_is_too_large() {
+    let (mut nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["review"])).unwrap();
+    assert_eq!(scope, ["page", "review"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_no_code");
+    let many =
+        (0..=MOST_FOLDERS).map(|n| json!({"slug":format!("n{n}"),"path":format!("src/{n}/a.ts")}));
+    nodes.extend(many);
+    let scope: Vec<String> = (0..=MOST_FOLDERS).map(|n| format!("n{n}")).collect();
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_limit");
 }
 
 struct Fixture {
@@ -30,6 +103,8 @@ struct Fixture {
     vault: PathBuf,
     code: PathBuf,
     basis: EvidenceBasis,
+    /// The vault granted as a vault and the code only as a source, as the app holds them.
+    _grants: crate::vault::EnforcedScope,
 }
 impl Fixture {
     fn new() -> Self {
@@ -44,8 +119,8 @@ impl Fixture {
         )
         .unwrap();
         fs::write(code.join("src/a.ts"), "export const value = true;\n").unwrap();
-        let code = crate::vault::GrantedSource::at(&code);
-        let vault = crate::vault::GrantedVault::at(&vault);
+        let code = crate::verbatim::canonicalize(&code).unwrap();
+        let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let source_id =
             ::project_source::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
@@ -54,7 +129,9 @@ impl Fixture {
             json!({"contractVersion":1,"bindings":[binding]}).to_string(),
         )
         .unwrap();
-        let bound = resolve_binding(&vault, "project").unwrap();
+        let grants = crate::vault::EnforcedScope::as_the_app(&vault, &[&code]);
+        let granted = crate::vault::GrantedVault::at(&vault);
+        let bound = resolve_binding(&granted, "project").unwrap();
         let basis = EvidenceBasis {
             project_slug: "project".into(),
             selected_uids: vec!["node".into()],
@@ -62,14 +139,15 @@ impl Fixture {
             source_fingerprint: observe_source(&code).unwrap().fingerprint,
             source_roots: vec![".".into()],
             graph_digest: "unchanged-graph".into(),
-            body_digest: vault_digest(&vault).unwrap(),
+            body_digest: vault_digest(&granted).unwrap(),
             binding_digest: bound.binding_digest,
         };
         Self {
             root,
-            vault: vault.into_path(),
-            code: code.into_path(),
+            vault,
+            code,
             basis,
+            _grants: grants,
         }
     }
     fn current(&self) -> bool {
@@ -478,7 +556,8 @@ fn shop() -> Fixture {
 
 /// What the MCP program does first with the folder it is started on.
 fn compiles(folder: &Path) -> bool {
-    let root = crate::vault::GrantedVault::at(folder).open().unwrap();
+    let folder = crate::verbatim::canonicalize(folder).unwrap();
+    let root = ::confined_files::VaultRoot::open(&folder).unwrap();
     let loaded =
         vault_document::LoadedVault::load(&root, &vault_document::DocumentCache::new()).unwrap();
     ontology_graph::compile(loaded.documents()).is_ok()
@@ -553,6 +632,24 @@ fn a_refusal_beside_a_left_out_document_names_it() {
     );
 }
 
+/// The answer's own shape: a list beside a count of all of them. Read as another shape it was empty
+/// for every folder, and called cut for every folder too.
+#[test]
+fn what_the_documents_call_unknown_is_read_as_the_program_sends_it() {
+    let read = |slug: &str| json!({"slug":slug,"kind":"uncertainty","statement":"not read","paths":[],"ranges":[]});
+    let growth =
+        |total: usize| json!({"summary":{"nextReads":total},"nextReads":[read("a"), read("b")]});
+    let scope = ["a".to_string()];
+    let (rows, total, is_cut) = recorded_reads(&growth(2), &scope).unwrap();
+    assert_eq!((rows, total, is_cut), (vec![read("a")], 2, false));
+    assert!(recorded_reads(&growth(3), &scope).unwrap().2);
+    let other = json!({"summary":{"nextReads":2},"nextReads":{"rows":[read("a")]}});
+    assert_eq!(
+        recorded_reads(&other, &scope).unwrap_err(),
+        "reader_unavailable"
+    );
+}
+
 /// A shop kept in Git whose person picked only `shop/atlas`: the note is a month older than the
 /// code it cites.
 struct PickedNotes {
@@ -560,7 +657,7 @@ struct PickedNotes {
     _scope: crate::vault::EnforcedScope,
     vault: PathBuf,
     shop: BoundSource,
-    documents: Vec<Value>,
+    documents: Vec<ReadDocument>,
 }
 
 impl PickedNotes {
@@ -581,16 +678,17 @@ impl PickedNotes {
         git(&shop, &["commit", "-qam", "second"], "2026-02-01T00:00:00Z");
         let scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault));
         crate::vault::grant_source_root(&shop);
+        let document = json!({"slug":"pay","body":"# Pay\n","frontmatter":{"path":"src/pay.ts"}});
         Self {
             _scope: scope,
             _folder: folder,
             vault,
             shop: BoundSource::at(&shop),
-            documents: vec![json!({"slug":"pay","path":"src/pay.ts"})],
+            documents: vec![ReadDocument::of(&document, None).unwrap()],
         }
     }
 
-    fn drift(&self) -> Result<Vec<Value>, String> {
+    fn drift(&self) -> changed_code::Drift {
         read_drift(&self.vault.to_string_lossy(), &self.shop, &self.documents)
     }
 }
@@ -610,28 +708,34 @@ fn git(folder: &Path, args: &[&str], at: &str) {
 #[test]
 fn code_newer_than_its_note_is_found_for_a_person_who_picked_only_the_notes() {
     let picked = PickedNotes::new();
-    let drift = picked.drift().unwrap();
-    assert_eq!(drift.len(), 1, "{drift:?}");
-    assert_eq!(drift[0]["slug"], "pay");
-    assert_eq!(drift[0]["path"], "src/pay.ts");
+    let drift = picked.drift();
+    assert_eq!(drift.dates, changed_code::DatesRead::Compared);
+    assert_eq!(drift.rows.len(), 1, "{:?}", drift.rows);
+    assert_eq!(drift.rows[0]["slug"], "pay");
+    assert_eq!(drift.rows[0]["path"], "src/pay.ts");
 }
 
 #[test]
-fn dates_that_cannot_be_read_fail_the_check() {
+fn dates_that_cannot_be_read_are_said_to_be_unread() {
     let mut picked = PickedNotes::new();
     let not_granted = tempfile::tempdir().unwrap();
     let shop = std::mem::replace(&mut picked.shop, BoundSource::at(not_granted.path()));
-    assert_eq!(picked.drift(), Err("source-root-not-granted".into()));
+    assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
 
     fs::write(Path::new(&shop.path_text()).join(".git/config"), "[core\n").unwrap();
-    assert_eq!(picked.drift(), Err("vault_unavailable".into()));
+    assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
     let refused = crate::git::code_dates(&shop, &[]);
     assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
 }
 
 #[test]
-fn a_folder_without_git_has_no_dates_and_fails_nothing() {
+fn a_folder_without_git_is_said_to_have_no_history() {
     let picked = PickedNotes::new();
     fs::remove_dir_all(Path::new(&picked.shop.path_text()).join(".git")).unwrap();
-    assert_eq!(picked.drift(), Ok(Vec::new()));
+    let drift = picked.drift();
+    assert_eq!(
+        drift.dates,
+        changed_code::DatesRead::DocumentsWithoutHistory
+    );
+    assert!(drift.rows.is_empty());
 }

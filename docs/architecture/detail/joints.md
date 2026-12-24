@@ -122,7 +122,7 @@ written but not shown, or still to be built, and the slice that closes it.
   when it cannot tell (Silent in the proof). A `Done` receipt carries the owner's revision.
 - **Against an older build.** The same build.
 - **Linux and Windows.** A process target is checked through a `pidfd` on Linux and a handle on
-  Windows. On Windows a file target is checked by path, not by a held folder handle (S13).
+  Windows. On Windows a file target is checked by path, not by a held folder handle.
 - **What the proof corrected.** `Revision` is not sealed against the door itself, because owners
   live in several service crates. What holds "a `Done` carries the owner's revision" is the receipt
   test and its planted fault, not a type.

@@ -195,14 +195,12 @@ export function AtlasGitPanel({
     hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
-  const { restoreBusy, restoreNotice, restoreError, restoreDocument } = useGitRestore({
+  const { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument } = useGitRestore({
     vaultPath,
-    t,
     refresh: async () => {
       await refresh();
       onWritten?.();
     },
-    failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setJumpHash,
@@ -285,8 +283,9 @@ export function AtlasGitPanel({
             }
           }}
           restoreBusy={restoreBusy}
-          restoreNotice={restoreNotice}
-          restoreError={restoreError}
+          restoreSaid={restoreSaid}
+          unheld={unheld}
+          onPutBack={() => void putBackDocument()}
           selectedPath={selectedPath}
           setSelectedPath={setSelectedPath}
           remoteState={remoteState}

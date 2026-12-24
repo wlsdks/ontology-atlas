@@ -4,12 +4,23 @@ import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { FixRecord, PlaceId, WorkaroundShape } from '@/shared/lib/workarounds';
 
+import { createFixDeletions, type FixDeletionsShown } from './fix-deletions';
 import { createFixRunsStore, type FixConversation, type FixRun, type FixStage, type FixTurnEnd } from './fix-runs';
 
 const fixesChanged = new Set<() => void>();
+const worktreesGone = new Set<() => void>();
+const onFixesChanged = () => fixesChanged.forEach((listener) => listener());
+
+const fixDeletions = createFixDeletions({
+  onGone: (fixId) => {
+    fixRuns.forget(fixId);
+    worktreesGone.forEach((listener) => listener());
+  },
+  onLookAgain: onFixesChanged,
+});
 
 /** The one store for the app session, so a fix's run outlives the map screen that started it. */
-const fixRuns = createFixRunsStore({ onFixesChanged: () => fixesChanged.forEach((listener) => listener()) });
+const fixRuns = createFixRunsStore({ onFixesChanged, deletions: fixDeletions });
 
 /** What the lens shows of a run: `FixRunView` of `widgets/workarounds-lens`. */
 export interface FixRunShown {
@@ -33,7 +44,12 @@ export interface WorkaroundsFixLoop {
   stop: (fixId: string) => void;
   checkAgain: (fixId: string) => void;
   show: (fixId: string) => void;
-  forget: (fixId: string) => void;
+  /** What the deletion of each fix came to, by its id. */
+  deletions: FixDeletionsShown;
+  /** Asks before it deletes: the question names what is lost. */
+  onAskToDelete: (fixId: string) => void;
+  onDelete: (fixId: string) => void;
+  onKeep: (fixId: string) => void;
 }
 
 const MINUTE_MS = 60_000;
@@ -48,22 +64,29 @@ export function useWorkaroundsFixLoop({
   agent,
   fixes,
   onFixesChanged,
+  onWorktreeGone,
 }: {
   agent: string | null;
   fixes: readonly FixRecord[];
   onFixesChanged: () => void;
+  onWorktreeGone: () => void;
 }): WorkaroundsFixLoop {
   const state = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  const deletions = useSyncExternalStore(fixDeletions.subscribe, fixDeletions.read, fixDeletions.read);
   const working = state.runs.some((run) => run.phase === 'working');
   const nowMs = useVisibleClock(working ? MINUTE_MS : 60 * MINUTE_MS);
   const changed = useLatestRef(onFixesChanged);
+  const gone = useLatestRef(onWorktreeGone);
   useEffect(() => {
     const listener = () => changed.current();
+    const onGone = () => gone.current();
     fixesChanged.add(listener);
+    worktreesGone.add(onGone);
     return () => {
       fixesChanged.delete(listener);
+      worktreesGone.delete(onGone);
     };
-  }, [changed]);
+  }, [changed, gone]);
 
   const runs = useMemo(
     () =>
@@ -86,7 +109,10 @@ export function useWorkaroundsFixLoop({
       fixRuns.checkAgain(fixId, fix && agent ? { placeId: fix.placeId, shape: fix.shape, agent } : undefined);
     },
     show: fixRuns.show,
-    forget: fixRuns.forget,
+    deletions,
+    onAskToDelete: (fixId) => void fixDeletions.ask(fixId),
+    onDelete: (fixId) => void fixDeletions.confirm(fixId),
+    onKeep: fixDeletions.dismiss,
   };
 }
 

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 import { askLayoutProgramSync } from "../../../scripts/design/look/layout-program.mjs";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import { MODEL_VIEW } from "@/shared/lib/open-vault/view-layout/map-wire";
 import { writeHexRelief, writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { useTopologyPreferences } from "@/views/home/model/use-topology-preferences";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "@/views/home/ui/map-surfaces/TopologyMapRenderer";
@@ -30,7 +31,6 @@ import type { MorphProbe, SwitchFrame } from "./view-switch-judge";
 const MAP = chromeRecord["1512x949 dock closed"].rest as unknown as { canvas: Box; lanes: Lanes; boxes: ChromeBoxes };
 const [FOOTER, TOGGLES, LEGEND] = hexChromeRecord["1512x982"].topDown.footer as [Box, Box, Box];
 
-const MODEL_VIEW = 6;
 const LONGEST_SWITCH_FRAMES = 400;
 /** Past the incoming view's last timer, so a view that moves after it was handed over is seen. */
 const FRAMES_AFTER = 40;

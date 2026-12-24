@@ -19,7 +19,7 @@ import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/s
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
-import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
+import { wikiSectionLabels } from '@/shared/lib/library/wiki-sections';
 import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
@@ -208,7 +208,7 @@ export function DocsVaultViewer({
     ],
   );
   const sectionWords = useMemo<WikiSectionWords>(() => ({
-    labels: new Map(WIKI_SECTION_ORDER.map((section) => [section, libraryT(`wiki.newPageSection.${WIKI_SECTION_MESSAGE_KEYS[section]}`)])),
+    labels: wikiSectionLabels(libraryT),
     empty: libraryT('wiki.sectionEmpty'),
   }), [libraryT]);
   const ownSource = ownSourceOf(doc.slug, doc.frontmatter?.sources);

@@ -12,6 +12,8 @@ use machine_facts::{Known, MachineFacts, ProcessTable};
 use crate::acp::session::{AcpSessions, HostedAgent};
 
 use super::agent_processes::{AgentProcess, agents_at_work};
+#[cfg(not(windows))]
+use super::cleanup::removed::{LastRemoval, last_removal_of};
 use super::load::offers::HeldOffers;
 use super::load::script_name::script_name;
 use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
@@ -42,6 +44,8 @@ pub(crate) struct Running {
     machine: MachineFacts,
     offers: HeldOffers,
     pub(super) data_folder: Option<PathBuf>,
+    #[cfg(not(windows))]
+    pub(super) last_removal: LastRemoval,
 }
 
 impl Running {
@@ -51,6 +55,8 @@ impl Running {
             machine: machine_of(app),
             offers: offers_of(app),
             data_folder: app.path().app_data_dir().ok(),
+            #[cfg(not(windows))]
+            last_removal: last_removal_of(app),
         }
     }
 

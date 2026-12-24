@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use analysis_archive_format::{NewestFiles, record_of_file};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use confined_files::sha256_hex;
+use confined_files::{VaultConflict, sha256_hex};
 use map_analysis_record::MapAnalysisRecordState;
 use raw_source_text::{
     SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError, reply_for,
@@ -14,10 +14,11 @@ use raw_source_text::{
 use serde::{Deserialize, Serialize};
 use vault_records::VaultRecord;
 use vault_records::analyses::{Analyses, FILES_TOLD};
+use vault_records::connectors::{ConnectorsChangeAsked, ConnectorsFile};
 use vault_records::log::Pass;
 use vault_records::sent::{ROWS_SHOWN, SentLog};
 
-use super::{Answer, malformed, written};
+use super::{Answer, MALFORMED, malformed, written};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +89,36 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
 /// A record as the app's fetch of it tells it for a file of these bytes.
 pub(super) fn answer_record<Told: VaultRecord>(bytes: &str) -> serde_json::Result<Vec<u8>> {
     answer_log(bytes, |file| Told::read(file, || false))
+}
+
+/// What the app's `vault_connectors_change` would write over a file of these bytes, and what it answers.
+#[derive(Debug, Serialize)]
+pub(super) struct ConnectorsChanged {
+    /// None when nothing is written.
+    text: Option<String>,
+    told: ConnectorsFile,
+}
+
+pub(super) fn connectors_change(
+    bytes: Option<&str>,
+    asked: &ConnectorsChangeAsked,
+) -> Result<ConnectorsChanged, String> {
+    let held = bytes.map(|bytes| STANDARD.decode(bytes)).transpose();
+    let held = held.map_err(|error| format!("{MALFORMED}: {error}"))?;
+    let text = asked
+        .over(held.as_deref())
+        .map_err(|refused| refused.to_string())?;
+    if !asked.is_made_on(held.as_deref()) {
+        let changed = VaultConflict {
+            slug: ".ontology-atlas/connectors.json".into(),
+            expected_modified: None,
+            current_modified: None,
+        };
+        return Err(changed.to_string());
+    }
+    let after = text.as_deref().map(str::as_bytes).or(held.as_deref());
+    let told = ConnectorsFile::of(after);
+    Ok(ConnectorsChanged { text, told })
 }
 
 /// The archive as the app's `vault_analyses` tells it for a folder of these files.

@@ -25,7 +25,7 @@ pub fn survey_of_census(
             ignore: &asked.ignore,
             vault_exclusion: asked.vault_exclusion.clone(),
             git_ignored: &HashSet::new(),
-            kept_files: &HashMap::new(),
+            earlier_files: &HashMap::new(),
             import_files: Some(imports),
         },
     )

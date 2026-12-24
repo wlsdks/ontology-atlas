@@ -40,8 +40,6 @@ export interface SourcesTableRowView {
   fullName: string;
   sub: string | null;
   icon: "folder" | "file";
-  writing: boolean;
-  writingTitle: string;
   aria: string;
   total: string;
   waiting: string;
@@ -281,7 +279,6 @@ function TableRow({
           {/* The range beside a shared row gives way before the name does, and leaves a narrow table. */}
           <span className="min-w-0 truncate">{view.name}</span>
           {view.sub ? <span className="min-w-0 shrink-[100] truncate text-body @max-[52rem]:hidden font-normal text-[color:var(--color-text-tertiary)]">{view.sub}</span> : null}
-          {view.writing ? <span className="motion-writing-dot" title={view.writingTitle} data-testid="sources-row-writing" /> : null}
         </button>
       </div>
       <div role="cell" className="relative flex items-center justify-end px-4">

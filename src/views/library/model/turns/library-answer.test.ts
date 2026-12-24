@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerFilingKind, clearFiledAnswer, matchLibraryOpeningRequest, restoreFiledAnswer, retryAskApplies, type LibraryAskContext, type RetainedLibraryAnswer, type RetryAsk } from './library-answer';
+import { clearFiledAnswer, matchLibraryOpeningRequest, restoreFiledAnswer, retryAskApplies, type LibraryAskContext, type RetainedLibraryAnswer, type RetryAsk } from './library-answer';
 
 describe('Library turn presentation belongs to the actual opening request', () => {
   const compile = { kind: 'compile', text: 'Compile this folder', shown: 'One sentence', nonce: 1 } as const;
@@ -86,22 +86,5 @@ describe('a retried ask belongs to its request', () => {
     expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 4, listingVersion: 'v2' })).toBe(false);
     const ofAnotherFolder = retry({ context: context({ ...report, vaultScope: 'folder-b' }) });
     expect(retryAskApplies(ofAnotherFolder, ask, 'folder-a', { epoch: 4, listingVersion: 'v1' })).toBe(false);
-  });
-});
-
-describe('which filing the dock offers', () => {
-  const typed: RetainedLibraryAnswer = { question: 'Q', text: 'A', askedOn: null };
-  const summary: RetainedLibraryAnswer = { ...typed, origin: 'question-report' };
-
-  it('offers nothing without an answer, and files a typed answer as itself', () => {
-    expect(answerFilingKind(null, null, 'folder')).toBeNull();
-    expect(answerFilingKind(typed, null, 'folder')).toBe('answer');
-  });
-
-  it('files a summary only while it is the report the desk holds for this folder', () => {
-    expect(answerFilingKind(summary, { answer: summary, vaultScope: 'folder' }, 'folder')).toBe('report');
-    expect(answerFilingKind(summary, { answer: summary, vaultScope: 'other' }, 'folder')).toBeNull();
-    expect(answerFilingKind(summary, { answer: { ...summary }, vaultScope: 'folder' }, 'folder')).toBeNull();
-    expect(answerFilingKind(summary, null, 'folder')).toBeNull();
   });
 });

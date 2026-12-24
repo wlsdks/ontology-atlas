@@ -606,6 +606,18 @@ impl Repository {
         Ok(parse_batch(&output, specs.len()))
     }
 
+    /// Whether this computer has every one of these objects. A partial clone and a damaged repository
+    /// lack some.
+    pub fn has_all(&self, ids: &[CommitId]) -> Result<bool, GitReadError> {
+        if ids.is_empty() {
+            return Ok(true);
+        }
+        let specs: Vec<String> = ids.iter().map(|id| id.as_str().to_string()).collect();
+        // Of an object that is there nothing is said, one empty line each.
+        let output = self.batch(&["cat-file", "--batch-check="], &specs)?;
+        Ok(output.len() == specs.len() && output.iter().all(|byte| *byte == b'\n'))
+    }
+
     /// Whether the commit holds something at the path, asked of its folder lists and not of the
     /// file, which a partial clone may not have.
     pub fn holds(&self, blob: &BlobAt) -> Result<bool, GitReadError> {

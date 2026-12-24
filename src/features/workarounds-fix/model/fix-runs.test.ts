@@ -8,8 +8,9 @@ const bridge = {
   startWorkaroundFix: vi.fn(),
   prepareWorkaroundFixCheck: vi.fn(),
   judgeWorkaroundFix: vi.fn(),
-  discardWorkaroundFix: vi.fn(),
 };
+
+const deletions = { deleteIfEmpty: vi.fn(async () => {}), dismiss: vi.fn() };
 
 const FIX = 'atlas/fix-focusLater-cart';
 const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fail","new":"pass"}';
@@ -19,9 +20,8 @@ function started() {
   bridge.startWorkaroundFix.mockResolvedValue({ fixId: FIX, branch: FIX, worktree: '/w/fix', baseCommit: 'c1', brief: 'Fix it.' });
   bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: [] });
   bridge.judgeWorkaroundFix.mockResolvedValue(FIXED);
-  bridge.discardWorkaroundFix.mockResolvedValue(undefined);
   const onFixesChanged = vi.fn();
-  const store = createFixRunsStore({ onFixesChanged, now: () => 0, bridge });
+  const store = createFixRunsStore({ onFixesChanged, deletions, now: () => 0, bridge });
   return { store, onFixesChanged, run: () => store.read().runs[0]! };
 }
 
@@ -70,6 +70,29 @@ describe('a fix run', () => {
     expect(run().conversations.checking).toBeUndefined();
   });
 
+  it('says that the check waits for another change, whether it was being readied or judged', async () => {
+    const { store, run } = started();
+    bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('act-busy');
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
+
+    bridge.judgeWorkaroundFix.mockRejectedValueOnce('act-busy');
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    await settle();
+    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
+  });
+
+  it('closes an old question about a fix before it changes again', async () => {
+    const { store } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.sendBack(FIX, 'Keep the API.');
+    store.checkAgain(FIX);
+    await settle();
+    expect(deletions.dismiss.mock.calls).toEqual([[FIX], [FIX], [FIX]]);
+  });
+
   it.each([
     ['a file of the fix passes through a program first', 'filtered:a.key', 'notCommittedFiltered'],
     ['Git has no name or email to commit under', 'no-identity:', 'notCommittedNoIdentity'],
@@ -105,12 +128,12 @@ describe('a fix run', () => {
     expect(bridge.judgeWorkaroundFix).not.toHaveBeenCalled();
   });
 
-  it('discards the worktree when the agent exits before taking the brief', async () => {
+  it('asks for the worktree to go, if it is empty, when the agent exits before taking the brief', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
     store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
     expect(run()).toMatchObject({ phase: 'startFailed', reason: 'agent-exited' });
-    expect(bridge.discardWorkaroundFix).toHaveBeenCalledWith(FIX);
+    expect(deletions.deleteIfEmpty).toHaveBeenCalledExactlyOnceWith(FIX);
   });
 
   it('stops a fix that failed mid-turn, keeping its worktree, and sends a sentence back to the same conversation', async () => {
@@ -119,7 +142,7 @@ describe('a fix run', () => {
     store.requestSent(FIX, 'fixing', run().conversations.fixing!.request!.nonce);
     store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
     expect(run().phase).toBe('stopped');
-    expect(bridge.discardWorkaroundFix).not.toHaveBeenCalled();
+    expect(deletions.deleteIfEmpty).not.toHaveBeenCalled();
 
     store.sendBack(FIX, 'Keep the API.');
     expect(run()).toMatchObject({ phase: 'working', conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });

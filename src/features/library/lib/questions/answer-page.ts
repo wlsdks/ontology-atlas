@@ -5,6 +5,8 @@ import {
   WIKI_SECTION_ORDER,
   WIKI_SOURCES_DIR,
 } from "@/shared/lib/library/wiki-page-schema";
+import { composeCitedPaths } from "@/shared/lib/library/source-citation";
+import { firstSentence } from "@/shared/lib/agent-chat/first-sentence";
 import { localIsoDay } from "@/shared/lib/locale-text/format-date";
 import type { WikiTemplateProblem } from "../wiki/describe-wiki-problem";
 import { judgePageWrite } from "../wiki/tauri-wiki-judgement";
@@ -62,7 +64,7 @@ const TEXT_LINE_CITATION = new RegExp(
   'gi',
 );
 
-/** Every loose citation in a line rewritten as `[[src:sources/<file>#<anchor>]]`. */
+/** Every loose citation in a line rewritten as `[[src:sources/<file>#<anchor>]]`, each path as the folder lists it. */
 function normalizeCitations(line: string): string {
   const normalizedLines = line.replace(TEXT_LINE_CITATION, (whole, prefix: string, path: string, first: string, last: string | undefined, offset: number) => {
     const start = Number(first);
@@ -71,7 +73,7 @@ function normalizeCitations(line: string): string {
     if ((prefix === '(' && line.slice(0, offset).endsWith(']')) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) return whole;
     return `${prefix}[[src:${path}#l${start}]]${end === start ? '' : `–[[src:${path}#l${end}]]`}`;
   });
-  return normalizedLines.replace(LOOSE_CITATION, (_whole, path: string, anchor: string) => `[[src:${path}#${anchor}]]`);
+  return composeCitedPaths(normalizedLines.replace(LOOSE_CITATION, (_whole, path: string, anchor: string) => `[[src:${path}#${anchor}]]`));
 }
 
 type AnswerSection = (typeof WIKI_SECTION_ORDER)[number];
@@ -148,24 +150,16 @@ export function answerSlug(question: string, now: Date): string {
 /** Saved answers: a new answer joins them, and none is edited. */
 export const WIKI_ANSWERS_DIR = `${WIKI_DIR}/answers`;
 
-const SENTENCE = /^.*?(?:[.?!](?=\s|$)|[。？！])/u;
-
 /** The sentence an answer opens with, without its citations; null when it opens with none. */
 export function answerSummary(answer: string): string | null {
-  for (const raw of answer.split("\n")) {
-    const line = raw.trim();
-    if (!line || /^(?:#{1,6}\s|```|~~~)/.test(line)) continue;
-    const words = normalizeCitations(line)
-      .replace(/^(?:[-*>]|\d+\.)\s+/, "")
-      .replace(CITATION, "")
-      .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_link, slug: string, label?: string) => label ?? slug.slice(slug.lastIndexOf("/") + 1))
-      .replace(/\*\*|__|`/g, "")
-      .replace(/\s+([.?!,。？！])/g, "$1")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (/[\p{L}\p{N}]/u.test(words)) return SENTENCE.exec(words)?.[0] ?? words;
-  }
-  return null;
+  const words = firstSentence(normalizeCitations(answer))
+    .replace(CITATION, "")
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_link, slug: string, label?: string) => label ?? slug.slice(slug.lastIndexOf("/") + 1))
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+([.?!,。？！])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /[\p{L}\p{N}]/u.test(words) ? words : null;
 }
 
 export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
