@@ -12,6 +12,7 @@ import {
 } from '@/shared/lib/workarounds';
 
 import { checkLineOf } from './check-line';
+import { plainLine } from './plain-line';
 import type { FixDeletions } from './fix-deletions';
 
 /** Which conversation of a fix: the one that fixes, or the fresh one that runs its steps. */
@@ -145,6 +146,8 @@ export function createFixRunsStore({
   const withdrawn = new Map<string, number>();
   /** Conversations whose next turn is one that was already stopped. */
   const endsAtOnce = new Set<string>();
+  /** Conversations whose running turn was stopped for a step the fix has left: its end says nothing of the next. */
+  const endsUnheard = new Set<string>();
   /** The step a fix is at: a late answer of one that was stopped or begun again changes nothing. */
   const steps = new Map<string, number>();
   let nonce = 0;
@@ -197,6 +200,7 @@ export function createFixRunsStore({
       begun.delete(key);
       withdrawn.delete(key);
       endsAtOnce.delete(key);
+      endsUnheard.delete(key);
     }
     steps.delete(fixId);
   };
@@ -208,6 +212,10 @@ export function createFixRunsStore({
     if (!request) return;
     withdrawn.set(key, request.nonce);
     clearRequest(fixId, stage);
+  };
+  const stopUnheard = (key: string, stop: () => void) => {
+    endsUnheard.add(key);
+    stop();
   };
   const clearRequest = (fixId: string, stage: FixStage) =>
     update(fixId, (run) => {
@@ -243,14 +251,15 @@ export function createFixRunsStore({
       return () => listeners.delete(listener);
     },
     async start(vaultRoot, placeId, shape, agent) {
-      const others = state.runs.filter((run) => run.placeId !== placeId || run.phase !== 'startFailed');
+      /** Read at each publish: another start, or a run going on, changes them meanwhile. */
+      const others = () => state.runs.filter((run) => run.placeId !== placeId || run.phase !== 'startFailed');
       try {
         const started = await bridge.startWorkaroundFix(vaultRoot, placeId, shape);
         // A deleted fix's name can be taken again.
         deletions.dismiss(started.fixId);
         forgetTurns(started.fixId);
         const run: FixRun = { placeId, shape, phase: 'working', agent, branch: started.fixId, startedAt: now(), conversations: {} };
-        publish({ ...state, runs: [...others.filter((other) => other.branch !== started.fixId), run] });
+        publish({ ...state, runs: [...others().filter((other) => other.branch !== started.fixId), run] });
         send(started.fixId, 'fixing', started.worktree, started.brief);
       } catch (error) {
         // Another fix of this place already runs: Git lists it, and the lens says so.
@@ -260,14 +269,17 @@ export function createFixRunsStore({
         const reason = isSettingsRefusal(refused.code) ? refused.raw : (code ?? 'worktree-failed');
         const failed: FixRun[] =
           code === 'already-running' ? [] : [{ placeId, shape, phase: 'startFailed', agent, branch: '', startedAt: now(), reason, conversations: {} }];
-        publish({ ...state, runs: [...others, ...failed] });
+        publish({ ...state, runs: [...others(), ...failed] });
       }
       onFixesChanged();
     },
     turnEnded(fixId, stage, end) {
       const run = runOf(fixId);
       if (!run) return;
-      begun.delete(conversationKey(fixId, stage));
+      const key = conversationKey(fixId, stage);
+      begun.delete(key);
+      // The end of a turn that was stopped before it began: a later step has the fix by now.
+      if (endsAtOnce.delete(key) || (endsUnheard.delete(key) && end.ended === 'stopped')) return;
       if (stage === 'checking') {
         if (run.phase !== 'checking') return;
         if (end.ended === 'answered') judge(fixId, checkLineOf(end.agentText));
@@ -294,14 +306,14 @@ export function createFixRunsStore({
       }
       stops.set(key, stop);
       begun.delete(key);
-      if (endsAtOnce.delete(key)) stop();
+      if (endsAtOnce.delete(key)) stopUnheard(key, stop);
     },
     requestSent(fixId, stage, sent) {
       const key = conversationKey(fixId, stage);
       if (withdrawn.get(key) === sent) {
         withdrawn.delete(key);
         const stop = stops.get(key);
-        if (stop) stop();
+        if (stop) stopUnheard(key, stop);
         else endsAtOnce.add(key);
         return;
       }
@@ -315,15 +327,16 @@ export function createFixRunsStore({
       if (!taken || (!held && !fix)) return;
       deletions.dismiss(fixId);
       const isCurrent = nextStep(fixId);
+      const reason = plainLine(sentence);
       update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, isTaskLost: undefined, startedAt: now() }));
       if (held) {
-        send(fixId, 'fixing', held.cwd, sentence);
+        send(fixId, 'fixing', held.cwd, reason);
         return;
       }
       if (!fix) return;
       void bridge.workaroundFixTaskAgain(fix.vaultRoot, fixId).then((reply) => {
         if (!isCurrent()) return;
-        if (reply.kind === 'ok' && reply.value) send(fixId, 'fixing', fix.worktree, `${reply.value}\n${sentence}`);
+        if (reply.kind === 'ok' && reply.value) send(fixId, 'fixing', fix.worktree, `${reply.value}\n${reason}`);
         else update(fixId, (run) => ({ ...run, phase: 'result', verdict: taken.verdict, isTaskLost: true }));
       });
     },

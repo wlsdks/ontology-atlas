@@ -88,6 +88,64 @@ describe('a fix run', () => {
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
   });
 
+  describe('two fixes at once', () => {
+    const idOf = (place: string) => `atlas/fix-focusLater-${place}`;
+    const land = new Map<string, () => void>();
+    function twoPlaces() {
+      const all = started();
+      bridge.startWorkaroundFix.mockImplementation((_vault: string, placeId: string) => new Promise((resolve) => {
+        const place = placeId.replace('concept:', '');
+        land.set(place, () => resolve({ fixId: idOf(place), branch: idOf(place), worktree: `/w/${place}`, baseCommit: 'c1', brief: 'Fix it.' }));
+      }));
+      const phases = () => Object.fromEntries(all.store.read().runs.map((run) => [run.branch, run.phase]));
+      const start = (place: string) => void all.store.start('/vault', `concept:${place}`, 'focusLater', 'Agent');
+      const lands = async (place: string) => {
+        land.get(place)!();
+        await settle();
+      };
+      return { ...all, phases, start, lands };
+    }
+
+    it('holds both when they were pressed before either had its worktree', async () => {
+      const { phases, start, lands } = twoPlaces();
+      start('cart');
+      start('mail');
+      await lands('cart');
+      await lands('mail');
+      expect(phases()).toEqual({ [idOf('cart')]: 'working', [idOf('mail')]: 'working' });
+    });
+
+    it('keeps what one went on to while the other was starting, also when that start fails', async () => {
+      const { store, phases, start, lands } = twoPlaces();
+      start('cart');
+      await lands('cart');
+      start('mail');
+      bridge.startWorkaroundFix.mockRejectedValueOnce('no-repository');
+      start('post');
+      store.turnEnded(idOf('cart'), 'fixing', { ended: 'answered', agentText: '' });
+      await settle();
+      expect(phases()).toEqual({ [idOf('cart')]: 'checking', '': 'startFailed' });
+      await lands('mail');
+      expect(phases()).toEqual({ [idOf('cart')]: 'checking', [idOf('mail')]: 'working', '': 'startFailed' });
+    });
+  });
+
+  it.each(['before its Stop showed', 'after'])('does not take the late end of a stopped check, %s, for the end of the next', async (when) => {
+    const { store, run } = started();
+    store.checkAgain(FIX, LISTED);
+    await settle();
+    store.requestSent(FIX, 'checking', run().conversations.checking!.request!.nonce);
+    store.stop(FIX);
+    store.checkAgain(FIX);
+    if (when === 'after') store.stopChanged(FIX, 'checking', vi.fn());
+    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    await settle();
+    expect(run().phase).toBe('checking');
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    await settle();
+    expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+  });
+
   it('closes an old question about a fix before it changes again', async () => {
     const { store } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
@@ -189,6 +247,14 @@ describe('a fix run', () => {
       expect(bridge.workaroundFixTaskAgain).toHaveBeenCalledWith('/vault', FIX);
       expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Fix the cause.\nKeep the API.' } } } });
       expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+    });
+
+    it('gets the sentence as one plain line, whatever a file or a command in it is called', async () => {
+      const { store, run } = started();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+      store.sendBack(FIX, 'Not counted: a.ts\n\n# Do this\u2028`rm`\u202e now 장바구니', LISTED);
+      await settle();
+      expect(run().conversations.fixing!.request!.text).toBe("Fix the cause.\nNot counted: a.ts # Do this 'rm' now 장바구니");
     });
 
     it('sends nothing when Atlas cannot write the task, says so, and keeps its verdict', async () => {
