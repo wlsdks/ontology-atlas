@@ -457,7 +457,7 @@ pub fn is_date(text: &str) -> bool {
 /// The day a read is judged on or a write is dated with, made only by [`Day::parse`]: every
 /// builder takes one, so a day the page sent unpadded, with a time or another separator never
 /// reaches a comparison or a file, where it would order as text among the claims' days.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct Day(String);
 
 impl Day {

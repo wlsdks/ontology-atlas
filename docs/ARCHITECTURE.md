@@ -47,6 +47,8 @@ stays in this file.
 │ ├─ /library                wiki: sources + pages       │
 │ ├─ /unknowns               compatibility → /changes    │
 │ │                          ?view=unverified            │
+│ ├─ /teach                  teach the AI a job, then    │
+│ │                          have it done                │
 │ ├─ /today                  what might break, what is   │
 │ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
@@ -356,12 +358,12 @@ A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
 compile for a shape the page could misread; the types of Running that crossed
 before it stand on a list that only shrinks.
 
-`src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
+`src-tauri/crates/source-rules/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
 for every edge its kinds forbid, and writes the register below, which a hand
 edit fails.
 
-<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->
+<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary`; change a manifest or a route, never these lines -->
 
 Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 
@@ -377,6 +379,9 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
+| `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
+| `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
+| `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
@@ -449,6 +454,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
+| `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
@@ -1483,13 +1489,19 @@ in a test browser that installs the faked app runtime). The bundled
                            Unverified tab (docs/specs/2026-12-19-nav-names-ade.md); other
                            parameters, `line` among them, travel with it, and `g q` opens the
                            same tab
+/teach                     where a person teaches the AI a job in an organization folder and has
+                           it done (docs/specs/2026-12-24-teach-the-ai-a-job.md). Only an
+                           organization folder shows it, first on its rail, and the app's `/`
+                           opens it there until a typed document exists; in any other folder
+                           the app moves to that folder's map
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a
                            few questions to ask and of whom, drafts waiting and sources not
                            yet read, and one field that keeps a typed sentence as a note,
                            all read from `organization_today`. Only an organization folder
-                           shows it, first on its rail, and the app's `/` opens it there; in
+                           shows it, after Teach the AI, and the app's `/` opens it there once
+                           a typed document exists; in
                            any other folder the address lands where an unknown one does
 /organization-map          an organization folder's documents as a graph to touch
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
@@ -1508,7 +1520,7 @@ in a test browser that installs the faked app runtime). The bundled
                            the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
-                           Only an organization folder shows it, first on its rail; today it
+                           Only an organization folder shows it, after Flow on its rail; today it
                            shows the lede and how many documents of each type the folder
                            holds, a stage that opens Sources when it holds none, or the
                            open-a-folder stage with no folder open
@@ -1638,9 +1650,11 @@ files under `sources/` before any page is written, and no concept shows Wiki, Au
 Agents and Git, and the app's `/` opens the Wiki. A folder opened with nothing in it keeps the
 rail it opened with until the next opening (`useSteadyFolderShape`), so no tile leaves while
 someone adds documents. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`), Flow,
-Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
-`/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`organization/` and no concept is an organization folder: its rail is Teach the AI (`/teach`), Today (`/today`), Map (`/organization-map`), Flow,
+Organization, Measures, Deliverables, Git, Agents and Automations, and the app's `/` opens `/today`. While no
+document carries one of the seven types, the rail is Teach the AI, Organization, Git and Agents, `/` opens `/teach`,
+and the tiles left out keep their addresses and `G` keys; the first typed document brings them at once. A folder change that leaves the person on a screen the new
+rail does not draw opens that folder's first screen with a notice (`src/app/providers/FolderScreen.tsx`). Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

@@ -88,7 +88,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
-short list `MAY_USE` in `src-tauri/crates/act-door/tests/structure_rules/feature_folders.rs`; a module of the app
+short list `MAY_USE` in `src-tauri/crates/source-rules/tests/structure_rules/feature_folders.rs`; a module of the app
 that only reads joins that list with what it is for. It uses no other feature. What two of them need moves down
 to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
 

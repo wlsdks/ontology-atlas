@@ -136,6 +136,17 @@ export const rules = [
     ],
   },
   {
+    order: 882,
+    command: 'pnpm exec playwright test tests/e2e/organization/teach-job.spec.ts',
+    reason: 'Teach the AI, its quiet turn or its files changed — one spec teaches a job, leaves, returns and goes on after a failure',
+    matches: [
+      /^src\/views\/teach-ai\//,
+      /^src\/features\/acp-session\/model\/quiet-turn\//,
+      /^src\/shared\/lib\/organization\/taught-jobs\.ts$/,
+      /^tests\/e2e\/organization\/teach-job\.spec\.ts$/,
+    ],
+  },
+  {
     order: 885,
     command: 'pnpm exec playwright test tests/e2e/app-shell/title-band-moves-window.spec.ts',
     reason: "what a press on the window's title band reaches changed, on the maps or on a page's bar",

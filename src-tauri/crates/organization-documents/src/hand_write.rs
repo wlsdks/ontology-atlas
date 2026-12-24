@@ -20,6 +20,7 @@ use crate::frontmatter_lines::{RegionLines, only_claims_differ};
 use crate::measures::organization_measures;
 use crate::organization_document::{ClaimsField, OrganizationDocument};
 use crate::read_log::{READ_LOG_PATH, append_read_entry};
+use crate::rules_file::is_rules_path;
 use crate::shape::{
     AnswerKind, Basis, Day, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED,
     MeasureWord, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE,
@@ -288,7 +289,7 @@ pub struct NewDocument {
 /// The slug a title makes: its words in whatever script they are written, composed (NFC),
 /// lowercased and joined by hyphens, cut at a word within [`SLUG_MAX_CHARS`]; `None` when the title
 /// has no letter or digit. The file is then named for what it is in the language it was typed in.
-fn slug_of_title(title: &str) -> Option<String> {
+pub(crate) fn slug_of_title(title: &str) -> Option<String> {
     let composed = ComposingNormalizerBorrowed::new_nfc()
         .normalize(&title.to_lowercase())
         .into_owned();
@@ -315,7 +316,7 @@ fn slug_of_title(title: &str) -> Option<String> {
 
 /// `text` as a YAML double-quoted scalar: every character a reader could take for something else,
 /// or that nobody sees, escaped.
-fn double_quoted(text: &str) -> String {
+pub(crate) fn double_quoted(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
     quoted.push('"');
     for character in text.chars() {
@@ -1110,7 +1111,8 @@ pub enum FileNow<'a> {
     Unreadable,
 }
 
-/// Whether `path` is a file a hand write makes: an organization document, the read log, or a note.
+/// Whether `path` is a file a hand write makes: an organization document, a rules file, the read log
+/// or a note.
 fn hand_written_path(path: &str) -> bool {
     let document = path
         .strip_suffix(".md")
@@ -1123,7 +1125,7 @@ fn hand_written_path(path: &str) -> bool {
         .is_some_and(|(date, number)| {
             is_date(date) && !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
         });
-    document || note || path == READ_LOG_PATH
+    document || note || is_rules_path(path) || path == READ_LOG_PATH
 }
 
 /// The first document of `folder` other than `slug` with a claim whose `to` or `by` is `slug`.
@@ -1346,6 +1348,7 @@ mod tests {
             "organization/_log.md",
             "sources/notes/2026-12-05-1.md",
             "sources/notes/2026-12-05-12.md",
+            "organization/rules/refunds.md",
         ] {
             assert!(hand_written_path(path), "{path}");
         }
@@ -1356,6 +1359,8 @@ mod tests {
             "sources/notes/2026-12-05-1.md/x",
             "capabilities/x.md",
             "organization/roles/../../x.md",
+            "organization/rules/../x.md",
+            "organization/rules/_template.md",
             "README.md",
         ] {
             assert!(!hand_written_path(path), "{path}");

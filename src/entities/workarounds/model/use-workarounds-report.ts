@@ -23,6 +23,15 @@ interface Held {
   failed: string | null;
 }
 
+/**
+ * The last finished count. A screen that is opened again shows it at once and counts behind it, and
+ * draws again from the moment the working tree counts differently.
+ */
+let finished: Held | null = null;
+const finishedOf = (root: string | null) => (finished?.root === root ? finished : null);
+
+const isSameReport = (a: WorkaroundReport | null, b: WorkaroundReport) => JSON.stringify(a) === JSON.stringify(b);
+
 /** The week arrives with its own place in the strip; the strip reads oldest first. */
 export function withWeek(report: WorkaroundReport, week: WorkaroundWeek): WorkaroundReport {
   const weeks = [...report.weeks.filter((held) => held.weekStart !== week.weekStart), week].sort((a, b) =>
@@ -60,18 +69,26 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
     if (!usable || vaultRoot === null) return undefined;
     const run = ++latest.current;
     const current = () => run === latest.current;
+    let shown = finishedOf(vaultRoot)?.report ?? null;
     readWorkarounds(vaultRoot, (progress) => {
       if (!current()) return;
+      if (shown && (progress.kind !== 'now' || isSameReport({ ...progress.report, weeks: shown.weeks }, shown))) return;
+      shown = null;
       setHeld((was) => {
-        const base = was?.root === vaultRoot ? was : { root: vaultRoot, report: null, progress: null, failed: null };
+        const base = was?.root === vaultRoot ? was : finishedOf(vaultRoot) ?? { root: vaultRoot, report: null, progress: null, failed: null };
         return { ...base, report: applyProgress(base.report, progress), progress, failed: null };
       });
     }).then(
       (report) => {
-        if (current()) setHeld({ root: vaultRoot, report, progress: null, failed: null });
+        if (!current()) return;
+        const isShown = shown !== null && isSameReport(shown, report);
+        if (!isShown) finished = { root: vaultRoot, report, progress: null, failed: null };
+        setHeld((was) => (isShown && was === null ? was : finished));
       },
       (error: unknown) => {
-        if (current()) setHeld({ root: vaultRoot, report: null, progress: null, failed: codeOf(error) });
+        if (!current()) return;
+        finished = null;
+        setHeld({ root: vaultRoot, report: null, progress: null, failed: codeOf(error) });
       },
     );
     return () => {
@@ -80,6 +97,6 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
   }, [usable, vaultRoot, round]);
 
   const recount = useCallback(() => setRound((value) => value + 1), []);
-  const mine = usable && held?.root === vaultRoot ? held : null;
+  const mine = !usable ? null : held?.root === vaultRoot ? held : finishedOf(vaultRoot);
   return { report: mine?.report ?? null, progress: mine?.progress ?? null, failed: mine?.failed ?? null, recount };
 }

@@ -26,8 +26,10 @@ const workflows = new Map<string, Workflow>(
 const checks = workflows.get("checks.yml")!;
 
 const PROGRAMS = [
-  { program: "mcp-server", id: "mcp-program", key: "mcp-program-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.mcp }}", what: "MCP program", paths: ["src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "src-tauri/binaries/ontology-atlas-mcp-goldens"] },
-  { program: "site-data", id: "layout-program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}", what: "layout program", paths: ["src-tauri/target/local/site-data"] },
+  { program: "mcp-server", id: "mcp-program", key: "mcp-program-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.mcp }}", what: "MCP program", handed: ["src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "src-tauri/binaries/ontology-atlas-mcp-goldens"], records: ".inputs" },
+  { program: "site-data", id: "layout-program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}", what: "layout program", handed: ["src-tauri/target/local/site-data"], records: ".inputs" },
+  // One folder, which holds the records beside the programs.
+  { program: "source-rules", id: "rule-tests", key: "source-rules-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.rules }}", what: "rule tests", handed: ["src-tauri/binaries/source-rules"], records: null },
 ] as const;
 type Program = (typeof PROGRAMS)[number]["id"];
 
@@ -36,6 +38,8 @@ type Case = { event: "pull_request" | "repository_dispatch" | "workflow_dispatch
 
 const plan = checks.jobs.plan;
 const BUILD = "Build the missing programs";
+/** The variable that asks the build step for each program. */
+const ASKED: Record<Program, string> = { "mcp-program": "MCP", "layout-program": "LAYOUT", "rule-tests": "RULES" };
 const HAND = ["Refuse a program of other sources", "Hand the programs to the machines"];
 
 /** The value of a workflow expression, whose operators JavaScript shares; a name nothing set is empty. */
@@ -64,9 +68,11 @@ function planned({ event, used = true, main = [], own = [], rust = true }: Case)
     // The layout program is asked for before the Rust cache and restored after it, by the same keys.
     if (each.id === "layout-lookup") names["steps.layout-lookup.outputs.cache-hit"] = String(main.includes("layout-program"));
     if (each.id === "own-layout-lookup") names["steps.own-layout-lookup.outputs.cache-hit"] = String(own.includes("layout-program"));
+    if (each.id === "rust-cache" || each.id === "build") names[`steps.${each.id}.outcome`] = "success";
+    if (each.id === "compiled-crates") names["steps.compiled-crates.outputs.cache-matched-key"] = "compiled-crates-";
     if (each.id === "rust-cache-lookup") names["steps.rust-cache-lookup.outputs.cache-hit"] = String(rust);
     if (each.name === BUILD) {
-      built = [...(evaluated(String(each.env?.MCP), names) ? ["mcp-program" as const] : []), ...(evaluated(String(each.env?.LAYOUT), names) ? ["layout-program" as const] : [])];
+      built = PROGRAMS.map(({ id }) => id).filter((id) => evaluated(String(each.env?.[ASKED[id]]), names));
     }
   }
   return { ran, built };
@@ -79,7 +85,7 @@ const step = (job: string, name: string) => checks.jobs[job].steps?.find((each) 
 const RUST_CACHE = "Cache Rust build";
 const paths = (each: Step | undefined) => String(each?.with?.path ?? "").trim().split("\n").map((line) => line.trim());
 
-describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, paths: programs }) => {
+describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, handed, records }) => {
   const other = PROGRAMS.map((each) => each.id).filter((each) => each !== id);
   const keep = `Keep the ${what} for this pull request's later runs`;
   const save = `Save the built ${what}`;
@@ -108,7 +114,7 @@ describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, paths: program
   it("is saved for everyone by main's own run alone, which never asks for what a pull request kept", () => {
     for (const used of [true, false]) {
       const { ran, built } = planned({ event: "repository_dispatch", used, main: other });
-      expect(built).toEqual([id]);
+      expect(built, "main keeps our compiled crates, so it builds all that use them").toEqual(PROGRAMS.map((each) => each.id));
       expect(ran).toContain(save);
       expect(ran.filter((name) => /pull request/.test(name))).toEqual([]);
       expect(planned({ event: "repository_dispatch", used, main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(BUILD);
@@ -126,9 +132,9 @@ describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, paths: program
 
   it("is restored and saved with the record of its inputs", () => {
     for (const name of [`Restore the built ${what}`, ownRestore, save, keep]) {
-      expect(paths(step("plan", name)), `${name}: GitHub finds an entry only by the paths it was saved with`).toEqual(programs.flatMap((program) => [program, `${program}.inputs`]));
+      expect(paths(step("plan", name)), `${name}: GitHub finds an entry only by the paths it was saved with`).toEqual(handed.flatMap((program) => (records ? [program, `${program}${records}`] : [program])));
     }
-    expect(paths(step("plan", HAND[1]))).toEqual(expect.arrayContaining([...programs]));
+    expect(paths(step("plan", HAND[1]))).toEqual(expect.arrayContaining([...handed]));
   });
 });
 
@@ -146,12 +152,37 @@ it("builds every program again for main's Rust cache, which holds the libraries 
   expect(planned({ event: "repository_dispatch", used: false, main: all }).ran.filter((name) => HAND.includes(name))).toEqual([]);
 });
 
+describe("our crates as main compiled them", () => {
+  const [RESTORE, DATE, SAVE] = ["Restore our crates as main compiled them", "Date the files that main compiled as old", "Save our compiled crates"];
+
+  it("are kept by main alone, which compiles them from their sources, and started from by a pull request that builds", () => {
+    const pull = planned({ event: "pull_request" }).ran;
+    expect(pull.slice(pull.indexOf(RUST_CACHE), pull.indexOf(RUST_CACHE) + 3), "the Rust cache replaces the folder, and an undated file compiles its crate").toEqual([RUST_CACHE, RESTORE, DATE]);
+    expect(pull.indexOf(BUILD)).toBeGreaterThan(pull.indexOf(DATE));
+    expect(pull).not.toContain(SAVE);
+    const main = planned({ event: "repository_dispatch" }).ran;
+    expect(main).toContain(SAVE);
+    expect(main).not.toContain(RESTORE);
+    const full = planned({ event: "workflow_dispatch" }).ran;
+    expect(full.filter((name) => [RESTORE, DATE, SAVE].includes(name)), "a release's own run compiles everything").toEqual([]);
+    expect(planned({ event: "pull_request", main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(RESTORE);
+  });
+
+  it("carry the commit they were compiled from, and only the plan job restores them", () => {
+    expect(paths(step("plan", RESTORE))).toEqual(["${{ steps.inputs.outputs.crates }}", "src-tauri/target/local/compiled-from"]);
+    expect(step("plan", SAVE)?.with).toEqual({ path: step("plan", RESTORE)?.with?.path, key: step("plan", RESTORE)?.with?.key });
+    expect(step("plan", BUILD)?.run).toContain('if [ "$SAVE" = "true" ]; then git rev-parse HEAD > src-tauri/target/local/compiled-from; fi');
+    const named = [...workflows].flatMap(([workflow, { jobs }]) => Object.values(jobs).flatMap(({ steps = [] }) => steps.filter((each) => String(each.with?.key).startsWith("compiled-crates-")).map((each) => `${workflow}: ${each.name}`)));
+    expect(named).toEqual([`checks.yml: ${RESTORE}`, `checks.yml: ${SAVE}`]);
+  });
+});
+
 describe("every workflow that takes a cached program", () => {
   const cacheSteps = [...workflows].flatMap(([workflow, { jobs }]) =>
     Object.entries(jobs).flatMap(([job, { steps = [] }]) =>
       steps.filter((each) => each.uses?.startsWith("actions/cache")).map((each) => ({ where: `${workflow}:${job}: ${each.name}`, workflow, job, each }))),
   );
-  const named = cacheSteps.filter(({ each }) => /\b(?:site-data|mcp-program)-/.test(String(each.with?.key)));
+  const named = cacheSteps.filter(({ each }) => /\b(?:site-data|mcp-program|source-rules)-/.test(String(each.with?.key)));
 
   it("finds the steps, so an empty scan cannot pass", () => {
     expect(new Set(named.map(({ workflow }) => workflow))).toEqual(new Set(["checks.yml", "e2e.yml"]));
@@ -184,7 +215,7 @@ describe("every workflow that takes a cached program", () => {
       const steps = workflows.get(workflow)!.jobs[key].steps ?? [];
       const calls = inputCalls(workflow, key);
       const programs = new Set(calls.map(({ program }) => program));
-      expect(programs.size, job).toBe(job === "checks.yml plan" ? 2 : 1);
+      expect(programs.size, job).toBe(job === "checks.yml plan" ? 3 : 1);
       const taken = steps.findIndex((each) => each.uses?.startsWith("actions/upload-artifact") );
       for (const program of programs) {
         const own = calls.filter((call) => call.program === program);
@@ -202,6 +233,6 @@ describe("every workflow that takes a cached program", () => {
 
   it("asks for what a pull request kept only where a pull request runs", () => {
     const own = cacheSteps.filter(({ each }) => String(each.with?.key).startsWith("pull-request-"));
-    expect(own.map(({ workflow }) => workflow).sort()).toEqual(["checks.yml", "checks.yml", "checks.yml"]);
+    expect(own.map(({ workflow }) => workflow).sort()).toEqual(["checks.yml", "checks.yml", "checks.yml", "checks.yml"]);
   });
 });

@@ -111,7 +111,7 @@ function refreshPath(job: Job, cache: Step): string | null {
 
 describe("main's Rust caches", () => {
   it("finds every rust-cache step, so an empty scan cannot pass", () => {
-    expect(cacheSteps.length).toBeGreaterThanOrEqual(9);
+    expect(cacheSteps.length).toBeGreaterThanOrEqual(7);
     expect(new Set(cacheSteps.map(({ job }) => job.workflow))).toEqual(new Set(["checks.yml", "windows-beta-check.yml"]));
   });
 

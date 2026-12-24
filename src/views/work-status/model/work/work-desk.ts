@@ -1,0 +1,404 @@
+import { sleep } from '@/shared/lib/scheduling/sleep';
+import type { StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+
+import type { SessionHue } from '../monitor-view';
+
+/** What the desk needs of a terminal's page side; the widget's own is one. */
+export interface DeskTerminal {
+  readonly library: { readonly cols: number; readonly rows: number };
+  focus(): void;
+  close(): void;
+}
+
+export interface DeskParts<Shown extends DeskTerminal> {
+  link: StartedWorkLink;
+  open: (terminal: string) => Shown;
+  /** Ends the terminal's programs. */
+  end: (terminal: string) => Promise<void>;
+  /** Whether a program runs in the terminal beside the shell itself; `null` where the system does not say. */
+  runsProgram: (terminal: string) => Promise<boolean | null>;
+  now: () => number;
+  newId: () => string;
+}
+
+/** The list's order, and the repository it was read for. */
+export interface ListLook {
+  order: readonly string[];
+  root: string;
+}
+
+/** `callFailed`: the app itself gave no answer, so it can only be tried again. */
+export type Refusal = StartedWorkRefusal | { is: 'callFailed' };
+
+/** What a person writes to start a task. It stays through leaving the screen, and until a row holds the sentence. */
+export interface StartBox {
+  /** The task it starts: one id for every press in it, and a failed row's own when that row is started again. */
+  id: string;
+  text: string;
+  /** The branch the person typed; `null` takes the one shown. */
+  branch: string | null;
+  areOptionsOpen: boolean;
+  /** What Start would do with `text` and `branch`; the last answer while a newer one is asked for. */
+  preview: StartPreview | null;
+  /** Pressed, and no row shows it yet. */
+  isStarting: boolean;
+  /** Why the last press started nothing; it goes when the person writes on. */
+  refusal: Refusal | null;
+}
+
+export interface DeskState {
+  /** `null` until the first answer. */
+  tasks: readonly StartedTask[] | null;
+  /** The task whose terminals are shown, the box for a new one, or `null` before anything was opened. */
+  open: string | null;
+  /** Whether something was opened since the person came to the screen. */
+  isPlaced: boolean;
+  /** The terminal last shown of each task, by task. */
+  shown: Readonly<Record<string, string>>;
+  /** Terminals in which the person pressed Enter, so the first question there was answered. */
+  answered: ReadonlySet<string>;
+  /** Agent terminals whose session Claude Code's own list has named. */
+  begun: ReadonlySet<string>;
+  /** When this page first saw a task's agent gone, by task. */
+  endedAtMs: Readonly<Record<string, number>>;
+  /** Since when a task's agent is seen starting, by task. */
+  startingSinceMs: Readonly<Record<string, number>>;
+  /** Since when a task's agent works, by task; none when nobody saw it begin. */
+  workingSinceMs: Readonly<Record<string, number>>;
+  /** The box for a new task by `NEW_TASK`, and by its task each failed row the person changed. */
+  boxes: Readonly<Record<string, StartBox>>;
+  /** Tasks the person ended while they were being started, until the list says they are over. */
+  stopping: ReadonlySet<string>;
+  /** When a task was taken off the list, by task. Rust forgets it only once it can no longer be put back. */
+  takenOffAtMs: Readonly<Record<string, number>>;
+  /** Programs that outlived their task's End, by task. */
+  stillRun: Readonly<Record<string, number>>;
+  /** Why the last press on a task did nothing. */
+  refusal: { task: string; why: StartedWorkRefusal } | null;
+}
+
+/** `open` when the box for a new task is shown. */
+export const NEW_TASK = 'new';
+
+/**
+ * `starts` until Claude Code's own list names its session: it loads, or asks whether to trust the folder.
+ * `runs` where that list does not say, so nothing is known but that its program is there.
+ */
+export type AgentDoing = 'starts' | 'runs' | 'works' | 'rests';
+
+const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>) =>
+  Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([key, value]) => other[key] === value);
+
+/** Monitor reads every five seconds; after longer than this nobody saw when an agent began to work. */
+const UNSEEN_STOP_MS = 15_000;
+/** A row appears as soon as Rust has the start; the whole answer comes after the repository's own set-up. */
+const ROW_POLL_MS = 150;
+const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
+
+export const runsAgent = (terminal: TaskTerminal): boolean =>
+  terminal.isRunning && terminal.agent !== null && terminal.agent.is !== 'ended' && terminal.agent.is !== 'notFound';
+
+/** The terminal a task shows: the one last shown while it is listed, else Claude Code's, else the last. */
+export function shownTerminalOf(task: StartedTask, shown: DeskState['shown']): TaskTerminal | null {
+  const { terminals } = task;
+  return terminals.find(({ id }) => id === shown[task.id]) ?? agentTerminalOf(task) ?? terminals.at(-1) ?? null;
+}
+
+/** Where the task's agent is answered: the terminal it runs in, else the last it ran in. */
+export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
+  terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
+
+/** The box of a new task, or of a failed one with the sentence it was started with. */
+export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
+}
+
+/** Whether something of the task would end with it, so that End has something to do. */
+export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.terminals.some(({ isRunning }) => isRunning);
+
+/** What would go with the app: every terminal, and every sentence that no agent was given. */
+export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number; holdsWords: boolean } {
+  const listed = tasks ?? [];
+  return {
+    terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.phase.is === 'making'),
+  };
+}
+
+/** The agent was started and none runs any more. */
+export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
+
+/** Whether the task's own stage offers Continue: under what its agent last showed, or where no terminal is left. */
+export function stageContinues(task: StartedTask, shown: DeskState['shown']): boolean {
+  return hasEnded(task) && task.canContinue && shownTerminalOf(task, shown)?.kind !== 'shell';
+}
+
+/**
+ * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
+ * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
+ */
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
+  const listeners = new Set<() => void>();
+  const terminals = new Map<string, Shown>();
+  const hues = new Map<string, SessionHue>();
+  let lastLook: ListLook | null = null;
+  const numbers = new Map<string, number>();
+  let seen: ReadonlyMap<string, AgentDoing> = new Map();
+  let lookedAtMs = -Infinity;
+  let asked = 0;
+
+  function set(next: Partial<DeskState>) {
+    state = { ...state, ...next };
+    for (const listener of listeners) listener();
+  }
+
+  function terminal(id: string): Shown {
+    const held = terminals.get(id);
+    if (held) return held;
+    const opened = open(id);
+    terminals.set(id, opened);
+    return opened;
+  }
+
+  function take(tasks: readonly StartedTask[]) {
+    const listed = new Set(tasks.flatMap((task) => task.terminals.map(({ id }) => id)));
+    for (const [id, held] of terminals) {
+      if (listed.has(id)) continue;
+      held.close();
+      terminals.delete(id);
+    }
+    listed.forEach(terminal);
+    // Closing one renames none of the others: a number is given once, past the highest of its kind that is open.
+    for (const id of numbers.keys()) if (!listed.has(id)) numbers.delete(id);
+    for (const task of tasks) {
+      for (const { id, kind } of task.terminals) {
+        if (numbers.has(id)) continue;
+        const highest = Math.max(0, ...task.terminals.filter((other) => other.kind === kind).map((other) => numbers.get(other.id) ?? 0));
+        numbers.set(id, highest + 1);
+      }
+    }
+    const endedAtMs = Object.fromEntries(
+      tasks.filter(hasEnded).flatMap(({ id }) => {
+        // A task that had already ended at the first answer ended at a time nobody saw.
+        const atMs = state.endedAtMs[id] ?? (state.tasks?.some((before) => before.id === id && !hasEnded(before)) ? now() : null);
+        return atMs === null ? [] : [[id, atMs]];
+      }),
+    );
+    const isOpenGone = state.open !== NEW_TASK && !tasks.some(({ id }) => id === state.open);
+    const isMaking = (id: string) => tasks.some((task) => task.id === id && task.phase.is === 'making');
+    const isListed = ([id]: [string, unknown]) => tasks.some((task) => task.id === id);
+    set({
+      tasks,
+      endedAtMs,
+      stopping: new Set([...state.stopping].filter(isMaking)),
+      takenOffAtMs: Object.fromEntries(Object.entries(state.takenOffAtMs).filter(isListed)),
+      stillRun: Object.fromEntries(Object.entries(state.stillRun).filter(isListed)),
+      ...(isOpenGone ? { open: null } : null),
+    });
+  }
+
+  async function refresh() {
+    const turn = (asked += 1);
+    const told = await link.list();
+    // An answer that a later question overtook says what was, not what is.
+    if (turn === asked && told.is === 'done') take(told.value);
+  }
+
+  const sizeOf = (task: string): TerminalSize => {
+    const listed = state.tasks?.find(({ id }) => id === task);
+    const shown = listed && shownTerminalOf(listed, state.shown);
+    if (!shown) return SIZE_BEFORE_SHOWN;
+    const { cols, rows } = terminal(shown.id).library;
+    return { cols, rows };
+  };
+
+  /** Opens one more terminal of a task and gives it the typing focus: the person pressed for it. */
+  async function openAnother(task: string, ask: (task: string, size: TerminalSize) => Promise<Told<string>>) {
+    const told = await ask(task, sizeOf(task));
+    if (told.is === 'refused') {
+      set({ refusal: { task, why: told.why } });
+    } else {
+      set({ refusal: null, shown: { ...state.shown, [task]: told.value } });
+      if (state.open === task) terminal(told.value).focus();
+    }
+    await refresh();
+  }
+
+  const taskOf = (id: string) => state.tasks?.find((task) => task.id === id);
+
+  function editBox(key: string, patch: Partial<StartBox>) {
+    set({ boxes: { ...state.boxes, [key]: { ...boxOf(state.boxes, key, taskOf(key)), ...patch } } });
+  }
+
+  /** The row holds the sentence from here on, so the box is ready for the next one. */
+  function emptyBox(key: string) {
+    if (key === NEW_TASK) return editBox(key, { ...boxOf({}, ''), id: newId() });
+    const { [key]: _started, ...boxes } = state.boxes;
+    set({ boxes });
+  }
+
+  const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
+
+  async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
+    const asked = boxOf(state.boxes, key, taskOf(key));
+    const preview = await link.preview(requestOf(asked, repositoryPath));
+    const box = boxOf(state.boxes, key, taskOf(key));
+    if (box.id === asked.id && box.text === asked.text && box.branch === asked.branch) editBox(key, { preview });
+    return preview;
+  }
+
+  /**
+   * Starts what the box says and answers with the task to go on to, or `null` where nothing was started.
+   * The branch is asked for once more, so the one that is made is the one the text on screen gives.
+   */
+  async function startBox(key: string, repositoryPath: string): Promise<string | null> {
+    const box = boxOf(state.boxes, key, taskOf(key));
+    if (box.isStarting) return null;
+    editBox(key, { isStarting: true, refusal: null });
+    const stay = (refusal: Refusal | null) => {
+      editBox(key, { isStarting: false, refusal });
+      return null;
+    };
+    let isShown = false;
+    const show = () => {
+      if (isShown) return;
+      isShown = true;
+      const isInView = state.open === key || state.open === box.id;
+      emptyBox(key);
+      if (isInView) set({ open: box.id, refusal: null });
+    };
+    try {
+      const preview = await previewBox(key, repositoryPath);
+      if (preview.is === 'refused') return stay(preview.why);
+      if (preview.problem) return stay(null);
+      const answering = link.start(box.id, { ...requestOf(box, repositoryPath), branch: preview.branch }, SIZE_BEFORE_SHOWN);
+      let isAnswered = false;
+      const settle = () => void (isAnswered = true);
+      answering.then(settle, settle);
+      while (!isAnswered && !isShown) {
+        await refresh();
+        const row = taskOf(box.id);
+        if (row && row.phase.is !== 'failed') show();
+        else await sleep(ROW_POLL_MS);
+      }
+      const answer = await answering;
+      await refresh();
+      if (answer.is === 'refused') {
+        // What was on offer may be what was refused, such as a name taken meanwhile.
+        void previewBox(key, repositoryPath);
+        return stay(answer.why);
+      }
+      show();
+      if (answer.is === 'withoutAgent' && answer.why.is !== 'ended') set({ refusal: { task: answer.task.id, why: answer.why } });
+      return answer.task.id;
+    } catch (error) {
+      stay({ is: 'callFailed' });
+      throw error;
+    }
+  }
+
+  /** Whether the terminals can end without a question: nothing but their shells is known to run in them. */
+  async function runsNothing(ids: readonly string[]): Promise<boolean> {
+    try {
+      return (await Promise.all(ids.map(runsProgram))).every((runs) => runs === false);
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    editBox,
+    previewBox,
+    startBox,
+    runsNothing,
+    async endTask(id: string) {
+      const told = await link.end(id);
+      if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
+      else if (told.value.is === 'stopping') set({ stopping: new Set(state.stopping).add(id), refusal: null });
+      else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
+      await refresh();
+    },
+    /** The row makes room for the way back; `forget` follows once that is gone. */
+    takeOff(id: string) {
+      set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
+    },
+    putBack(id: string) {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, open: id });
+    },
+    async forget(id: string) {
+      const told = await link.takeOff(id);
+      if (told.is === 'refused') {
+        const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+        set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+      }
+      await refresh();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    read: () => state,
+    refresh,
+    terminal,
+    openTask(open: string) {
+      if (open !== state.open) set({ open, isPlaced: true, refusal: null });
+      else if (!state.isPlaced) set({ isPlaced: true });
+    },
+    /** The screen is left; coming back settles anew what opens. */
+    leave() {
+      set({ isPlaced: false });
+    },
+    showTerminal(task: string, id: string) {
+      set({ shown: { ...state.shown, [task]: id } });
+    },
+    openTerminal: (task: string) => openAnother(task, link.openTerminal),
+    continueTask: (task: string) => openAnother(task, link.continueTask),
+    async closeTerminal(id: string) {
+      await end(id).finally(refresh);
+    },
+    /**
+     * What each task's agent does at one look of Monitor. Work goes on through a pause in looking: only the
+     * person starts it again after a stop, and they do so here.
+     */
+    sawAgents(doing: ReadonlyMap<string, AgentDoing>) {
+      const atMs = now();
+      const isContinued = atMs - lookedAtMs <= UNSEEN_STOP_MS;
+      const wasDoing = seen;
+      lookedAtMs = atMs;
+      seen = doing;
+      const startingSinceMs: Record<string, number> = {};
+      const workingSinceMs: Record<string, number> = {};
+      const begun = new Set(state.begun);
+      for (const [id, does] of doing) {
+        const task = state.tasks?.find((listed) => listed.id === id);
+        const terminal = task && agentTerminalOf(task);
+        if (terminal && (does === 'works' || does === 'rests')) begun.add(terminal.id);
+        if (does === 'starts') startingSinceMs[id] = state.startingSinceMs[id] ?? atMs;
+        const before = state.workingSinceMs[id];
+        if ((does === 'works' || does === 'runs') && before !== undefined) workingSinceMs[id] = before;
+        else if (does === 'works' && isContinued && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
+      }
+      if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size) return;
+      set({ startingSinceMs, workingSinceMs, begun });
+    },
+    enterPressed(id: string) {
+      if (!state.answered.has(id)) set({ answered: new Set(state.answered).add(id) });
+    },
+    /** Which of its task's terminals of one kind it is. */
+    numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
+    /** A task keeps its colour after its session has left Monitor's list. */
+    /** How the list last stood, for coming back before Monitor has read who waits. */
+    lastLook: () => lastLook,
+    keepLook(look: ListLook) {
+      lastLook = look;
+    },
+    hueOf: (task: string): SessionHue => hues.get(task) ?? null,
+    keepHue(task: string, hue: SessionHue) {
+      hues.set(task, hue);
+    },
+  };
+}
+
+export type WorkDesk<Shown extends DeskTerminal> = ReturnType<typeof createWorkDesk<Shown>>;

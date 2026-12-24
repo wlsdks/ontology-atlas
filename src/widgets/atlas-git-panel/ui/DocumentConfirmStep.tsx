@@ -106,9 +106,10 @@ export function DocumentConfirmStep({
     busy,
     returnTo: "trigger",
   });
+  // The question can come before the buttons are free again, and a disabled button takes no focus.
   useEffect(() => {
-    if (asksAgain) initialRef.current?.focus();
-  }, [asksAgain, initialRef]);
+    if (asksAgain && !busy) initialRef.current?.focus();
+  }, [asksAgain, busy, initialRef]);
   if (confirming) {
     return (
       <div

@@ -1,0 +1,237 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
+
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownTerminalOf, stageContinues, type AgentDoing } from './work-desk';
+
+const claude = startedTask.terminals[0]!;
+const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
+const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 } };
+
+function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
+  const listed = { tasks };
+  const link = scriptedStartedWork({ list: vi.fn(async () => ({ is: 'done' as const, value: listed.tasks })), ...calls });
+  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number } }>();
+  const open = vi.fn((id: string) => {
+    const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 } };
+    opened.set(id, terminal);
+    return terminal;
+  });
+  const clock = { nowMs: 1000 };
+  const end = vi.fn(async (id: string) => {
+    listed.tasks = listed.tasks.map((task) => ({ ...task, terminals: task.terminals.filter((terminal) => terminal.id !== id) }));
+  });
+  let id = 0;
+  const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
+  return { runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}` }), link, listed, open, opened, clock };
+}
+
+describe('the desk', () => {
+  it('opens every listed terminal once, shown or not, and closes one that is gone', async () => {
+    const { desk, open, opened, listed } = deskOver([{ ...startedTask, terminals: [claude, shell] }]);
+    await desk.refresh();
+    await desk.refresh();
+    expect(open.mock.calls).toEqual([['t1'], ['s1']]);
+    listed.tasks = [{ ...startedTask, terminals: [claude] }];
+    await desk.refresh();
+    expect(opened.get('s1')!.close).toHaveBeenCalledOnce();
+    expect(opened.get('t1')!.close).not.toHaveBeenCalled();
+  });
+
+  it('renames no terminal when another is closed', async () => {
+    const shells = ['s1', 's2', 's3'].map((id) => ({ ...shell, id }));
+    const { desk } = deskOver([{ ...startedTask, terminals: [claude, ...shells] }]);
+    await desk.refresh();
+    await desk.closeTerminal('s2');
+    expect([desk.numberOf('t1'), desk.numberOf('s1'), desk.numberOf('s3')]).toEqual([1, 1, 3]);
+  });
+
+  it('shows and focuses a terminal the person opened, at the size of the one on show', async () => {
+    const { desk, link, listed, opened } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    listed.tasks = [{ ...startedTask, terminals: [claude, { ...shell, id: 't2' }] }];
+    await desk.openTerminal(startedTask.id);
+    expect(link.openTerminal).toHaveBeenCalledWith(startedTask.id, { cols: 90, rows: 29 });
+    expect(shownTerminalOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('t2');
+    expect(opened.get('t2')!.focus).toHaveBeenCalledOnce();
+  });
+
+  it('does not take the focus for a terminal whose task was left meanwhile', async () => {
+    const { desk, opened } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    const opening = desk.openTerminal(startedTask.id);
+    desk.openTask(NEW_TASK);
+    await opening;
+    expect([...opened.values()].some(({ focus }) => focus.mock.calls.length > 0)).toBe(false);
+  });
+
+  it('keeps why a press opened nothing until another task is opened', async () => {
+    const { desk } = deskOver([startedTask], { openTerminal: vi.fn(async () => ({ is: 'refused' as const, why: { is: 'tooManyTerminals' as const, most: 12 } })) });
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    await desk.openTerminal(startedTask.id);
+    expect(desk.read().refusal).toEqual({ task: startedTask.id, why: { is: 'tooManyTerminals', most: 12 } });
+    desk.openTask(NEW_TASK);
+    expect(desk.read().refusal).toBeNull();
+  });
+
+  it('drops an answer that a later question overtook', async () => {
+    const answers: ((tasks: StartedTask[]) => void)[] = [];
+    const { desk } = deskOver([], { list: () => new Promise<Told<StartedTask[]>>((resolve) => void answers.push((value) => resolve({ is: 'done', value }))) });
+    const [early, late] = [desk.refresh(), desk.refresh()];
+    answers[1]!([startedTask]);
+    answers[0]!([]);
+    await Promise.all([early, late]);
+    expect(desk.read().tasks).toEqual([startedTask]);
+  });
+
+  it('says when an agent ended only where this page saw it run', async () => {
+    const { desk, listed, clock } = deskOver([startedTask, { ...startedTask, id: 'before', terminals: [{ ...endedClaude, id: 't9' }] }]);
+    await desk.refresh();
+    clock.nowMs = 7000;
+    listed.tasks = listed.tasks.map((task) => ({ ...task, terminals: task.terminals.map((terminal) => ({ ...terminal, agent: endedClaude.agent })) }));
+    await desk.refresh();
+    clock.nowMs = 9000;
+    await desk.refresh();
+    expect(desk.read().endedAtMs).toEqual({ [startedTask.id]: 7000 });
+  });
+
+  it('counts work from the look that first saw it, through a pause in looking, and never guesses a start', async () => {
+    const { desk, clock } = deskOver([startedTask]);
+    const look = (atMs: number, does: AgentDoing) => {
+      clock.nowMs = atMs;
+      desk.sawAgents(new Map([[startedTask.id, does]]));
+      return desk.read().workingSinceMs[startedTask.id];
+    };
+    await desk.refresh();
+    expect(look(-5000, 'works'), 'the first look saw no beginning').toBeUndefined();
+    expect(look(0, 'starts')).toBeUndefined();
+    expect(desk.read().startingSinceMs[startedTask.id]).toBe(0);
+    expect(look(5000, 'works')).toBe(5000);
+    expect(look(600_000, 'works')).toBe(5000);
+    expect(look(605_000, 'rests')).toBeUndefined();
+    expect(look(900_000, 'works')).toBeUndefined();
+  });
+});
+
+describe('starting from the box', () => {
+  const failedTask: StartedTask = { ...startedTask, id: 'box-1', phase: { is: 'failed', ended: 'failed', said: ['fatal: no'], left: { folder: null, branch: null } }, terminals: [], unsent: 'fix login' };
+
+  it('makes the branch that is shown, goes on to its row, and leaves an empty box with an id of its own', async () => {
+    const { desk, link, listed } = deskOver([]);
+    vi.mocked(link.start).mockImplementation(async (id) => {
+      const task = { ...startedTask, id };
+      listed.tasks = [task];
+      return { is: 'started', task };
+    });
+    await desk.refresh();
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    expect(await desk.startBox(NEW_TASK, '/code/shop')).toBe('box-1');
+    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch }, expect.anything());
+    expect(desk.read().open).toBe('box-1');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-2', text: '', isStarting: false });
+  });
+
+  it('keeps the text and the id through a refusal, so the next press is the same one', async () => {
+    const { desk, link } = deskOver([], { start: vi.fn(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as const) });
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    expect(await desk.startBox(NEW_TASK, '/code/shop')).toBeNull();
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-1', text: 'fix login', refusal: { is: 'noCommit' }, isStarting: false });
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(vi.mocked(link.start).mock.calls.map(([id]) => id)).toEqual(['box-1', 'box-1']);
+  });
+
+  it('starts nothing twice, nor what a preview refuses', async () => {
+    const { desk, link } = deskOver([], { preview: vi.fn(async () => ({ ...plannedStart, problem: { is: 'tooLong', most: 1, count: 2 } }) as const) });
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    await Promise.all([desk.startBox(NEW_TASK, '/code/shop'), desk.startBox(NEW_TASK, '/code/shop')]);
+    expect(link.preview).toHaveBeenCalledOnce();
+    expect(link.start).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed start in its row with the sentence, which a retry sends under the same id', async () => {
+    const { desk, link, listed } = deskOver([], { start: vi.fn(async () => ({ is: 'failed', task: failedTask }) as const) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    listed.tasks = [failedTask];
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().open).toBe('box-1');
+    expect(boxOf(desk.read().boxes, 'box-1', failedTask).text).toBe('fix login');
+    await desk.startBox('box-1', '/code/shop');
+    expect(vi.mocked(link.start).mock.calls.map(([id, { message }]) => [id, message])).toEqual([['box-1', 'fix login'], ['box-1', 'fix login']]);
+  });
+
+  it('moves no view when the person went to another task before the start answered', async () => {
+    const { desk, link, listed } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'more' });
+    vi.mocked(link.start).mockImplementation(async (id) => {
+      desk.openTask(startedTask.id);
+      const task = { ...startedTask, id };
+      listed.tasks = [startedTask, task];
+      return { is: 'started', task };
+    });
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().open).toBe(startedTask.id);
+  });
+});
+
+describe('ending and taking off', () => {
+  const making: StartedTask = { ...startedTask, phase: { is: 'making' }, terminals: [] };
+
+  it('says that a start is stopping until the list says it is over', async () => {
+    const { desk, listed } = deskOver([making], { end: vi.fn(async () => ({ is: 'done', value: { is: 'stopping' } }) as const) });
+    await desk.refresh();
+    await desk.endTask(making.id);
+    expect(desk.read().stopping.has(making.id)).toBe(true);
+    listed.tasks = [{ ...making, phase: { is: 'ready' } }];
+    await desk.refresh();
+    expect(desk.read().stopping.size).toBe(0);
+  });
+
+  it('forgets a task only when asked to, and keeps the row when Rust is busy with it', async () => {
+    const { desk, link } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why: { is: 'busy' } }) as const) });
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    desk.takeOff(startedTask.id);
+    expect(link.takeOff).not.toHaveBeenCalled();
+    expect(desk.read().open).toBe(NEW_TASK);
+    desk.putBack(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, open: startedTask.id });
+    desk.takeOff(startedTask.id);
+    await desk.forget(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
+  });
+
+  it('ends without a question only what is known to run nothing', async () => {
+    const { desk, runsProgram } = deskOver([]);
+    expect(await desk.runsNothing(['s1'])).toBe(false);
+    runsProgram.mockResolvedValue(false);
+    expect(await desk.runsNothing(['s1', 's2'])).toBe(true);
+    runsProgram.mockResolvedValueOnce(true);
+    expect(await desk.runsNothing(['s1', 's2'])).toBe(false);
+  });
+
+  it('counts what quitting would end: open terminals, and sentences no agent was given', async () => {
+    const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, shell, { ...endedClaude, id: 't0', isRunning: false }] }]);
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false });
+    listed.tasks = [making];
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true });
+  });
+});
+
+it('leaves Continue to the stage only where that shows it: not beside a plain terminal in front', () => {
+  const [agent, shell] = [{ id: 'a', kind: 'claude', isRunning: false, agent: null }, { id: 's', kind: 'shell', isRunning: true, agent: null }] as const;
+  const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [agent, shell] };
+  expect(stageContinues(ended, { [ended.id]: 'a' })).toBe(true);
+  expect(stageContinues(ended, { [ended.id]: 's' })).toBe(false);
+  expect(stageContinues({ ...ended, terminals: [] }, {})).toBe(true);
+  expect(stageContinues({ ...ended, canContinue: false }, {})).toBe(false);
+});

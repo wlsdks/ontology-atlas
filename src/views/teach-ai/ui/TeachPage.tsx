@@ -1,0 +1,116 @@
+import { useRef, type KeyboardEvent } from 'react';
+import { Plus } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { useLocalVaultState } from '@/entities/vault-session';
+import { OpenVaultCta } from '@/features/docs-vault-local';
+import { cn } from '@/shared/lib/cn';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+
+import { useKeepRules } from '../model/use-keep-rules';
+import { useTeachFolder } from '../model/use-teach-folder';
+import { FirstScreen } from './FirstScreen';
+import { JobsMenu, JobTabs, listsNewJob, needsMenu, NEW_JOB, useOverflow } from './JobTabs';
+import { JobView } from './JobView';
+import { NotRead } from './teach-parts';
+
+/** The panel reaches the window's edges at every width, and the bars keep its line. */
+const PAGE = 'relative flex min-h-0 flex-1 overflow-hidden bg-[color:var(--color-canvas)] [--page-max:100%]';
+const MAIN = 'flex min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]';
+
+/**
+ * Teach the AI: a person says a job in a sentence, their agent tries it on made-up cases and asks what
+ * was never said, one thing at a time; each answer is kept in the job's file. The same page then does
+ * the job on real cases. The work on screen is the folder's, not the page's (`TeachFolder`).
+ */
+export function TeachPage() {
+  const t = useTranslations('teachAi');
+  const { handle, manifest } = useLocalVaultState('handle', 'manifest');
+  const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
+  if (rootPath !== null) return <TeachFolderPage key={rootPath} rootPath={rootPath} folderStamp={manifest} />;
+  return (
+    <div className={PAGE}>
+      <main id="main" tabIndex={-1} data-testid="teach" data-teach-state="no-folder" className={MAIN}>
+        <PageHeaderBar frame="page" title={t('title')} />
+        <div className={cn(PAGE_FRAME, PAGE_STAGE_FILL)}>
+          <WaitStage title={t('first.question')} className={PAGE_WAIT_LIFT} action={<OpenVaultCta testId="teach-open-vault" />} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderStamp: unknown }) {
+  const t = useTranslations('teachAi');
+  const { folder, state, agent } = useTeachFolder(rootPath, folderStamp);
+  const rules = useKeepRules(folder);
+  const { works, open, adding, first } = state;
+  const work = works?.find(({ id }) => id === open) ?? null;
+  // The open job says it of its own file, beside its rules.
+  const notRead = state.notRead.filter((path) => adding || path !== work?.jobPath);
+  const isFirst = works !== null && (adding || work === null);
+  const shown = works === null ? state.unread ? 'failed' : 'reading' : isFirst ? 'first' : 'job';
+  const strip = useRef<HTMLDivElement>(null);
+  const isOver = useOverflow(strip, works?.length ?? 0);
+  const hasJobs = works !== null && works.length > 0;
+  const tab = isFirst || !work ? NEW_JOB : work.id;
+  const isNewListed = listsNewJob(isFirst, first);
+  const hasMenu = hasJobs && (needsMenu(works.length, isOver) || notRead.length > 1);
+  const leave = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !isFirst || !work || event.defaultPrevented || isImeComposing(event)) return;
+    event.preventDefault();
+    folder.leaveAdding();
+  };
+
+  return (
+    <div className={PAGE}>
+      <main id="main" tabIndex={-1} data-testid="teach" data-teach-state={shown} onKeyDown={leave} className={cn(MAIN, 'min-h-0')}>
+        <PageHeaderBar
+          frame="page"
+          title={t('title')}
+          tabs={hasJobs ? (
+            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
+          ) : undefined}
+          actions={hasJobs ? (
+            <>
+              {hasMenu ? <JobsMenu works={works} open={tab} notRead={notRead} onOpen={(id) => void folder.open(id)} /> : <NotRead paths={notRead} className="pr-2" />}
+              {isNewListed ? null : (
+                <Button size="sm" variant="outline" className="flex-none" onClick={() => folder.addJob()} data-testid="teach-add">
+                  <Plus size={ICON_SIZE.md} aria-hidden />
+                  {t('jobs.add')}
+                </Button>
+              )}
+            </>
+          ) : undefined}
+        />
+        {works === null ? (
+          <div className={cn(PAGE_FRAME, PAGE_STAGE_FILL)}>
+            {state.unread ? (
+              <WaitStage
+                className={PAGE_WAIT_LIFT}
+                title={t('readFailed')}
+                data-testid="teach-failed"
+                action={<Button variant="outline" className="mt-5" onClick={() => void folder.arrive()}>{t('tryAgain')}</Button>}
+              />
+            ) : <WaitStage mark="reading" delayed className={PAGE_WAIT_LIFT} title={t('reading')} />}
+          </div>
+        ) : (
+          <div className={cn('flex min-h-0 flex-1 flex-col px-5 pb-6 md:px-10', hasJobs ? 'pt-5' : 'pt-6')}>
+            <div
+              {...(hasJobs ? { id: `teach-tabpanel-${tab}`, role: 'tabpanel', 'aria-labelledby': `teach-tab-${tab}` } : {})}
+              data-testid="teach-panel-frame"
+              className="min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]"
+            >
+              {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} />
+                : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

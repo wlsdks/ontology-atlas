@@ -17,6 +17,8 @@ import { removeFile as removeVaultFile } from '@/shared/lib/vault-folder/checked
 import { contentsOfFolder, isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { ROW } from '@/shared/ui/controls/row-list';
+import { SectionHeading } from '@/shared/ui/layout/section-heading';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
@@ -27,7 +29,6 @@ import { useTodayRead } from '../model/use-today-read';
 import { PromisesSection, SeatLine } from './PromisesSection';
 import { RiskDetail } from './RiskDetail';
 import { askText, RiskCompactList, RiskLead, RiskRows } from './RiskParts';
-import { ROW, SectionHeading } from './today-parts';
 import { AskSection, CalmDay, DraftsSection, NewSection, UnreadHeadline } from './TodaySections';
 import { StepKey } from './StepKey';
 import { TodayArtwork } from './TodayArtwork';

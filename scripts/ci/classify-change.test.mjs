@@ -660,7 +660,7 @@ test('every non-test source file reaches the browser; its own tests do not', () 
     'src/entities/vault-session/model/local-vault/vault-starter.ts',
     'src/widgets/acp-chat-panel/model/use-vault-agent-runtime.ts',
     // No spec is mapped to it and the browser build does not import it: only this rule reaches it.
-    'src/app/routes/-site/MenuScreen.tsx',
+    'src/app/routes/-site/OrganizationOnly.tsx',
   ]) {
     assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode), file);
   }
