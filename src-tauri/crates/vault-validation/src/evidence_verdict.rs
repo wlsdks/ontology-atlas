@@ -13,6 +13,9 @@ pub struct PathChange {
     pub is_dir: bool,
     pub last_changed_at: Option<String>,
     pub last_commit: Option<String>,
+    /// Where the file stands now, when commits moved it from this path; the other facts are then
+    /// the ones of the file there.
+    pub moved_to: Option<String>,
 }
 
 /// A cited path and what is known of it; `None` when the walk was not asked about it.
@@ -158,6 +161,7 @@ mod tests {
             is_dir,
             last_changed_at: at.map(ToString::to_string),
             last_commit: None,
+            moved_to: None,
         }
     }
 

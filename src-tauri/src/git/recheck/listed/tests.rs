@@ -28,7 +28,7 @@ impl Shop {
         let concepts = [
             (
                 "docs/capabilities/pay.md",
-                "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\nelements: [elements/card]\n---\nPays.\n",
+                "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\nelements: [src/card.ts]\n---\nPays.\n",
             ),
             (
                 "docs/elements/card.md",
@@ -232,10 +232,12 @@ fn a_press_leaves_a_document_that_says_something_else_than_it_did_and_a_part_nob
     );
 }
 
-/// `card` written the way an agent may write a path from the repository's root.
+/// The card's file written in `pay` the way an agent may write a path from the repository's root.
 fn cites_card_as(shop: &Shop, path: &str) {
-    let card = format!("---\nkind: element\ntitle: Card\npath: {path}\n---\nA card.\n");
-    shop.commit(2, "docs: card", &[("docs/elements/card.md", &card)]);
+    let pay = format!(
+        "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\nelements: [{path}]\n---\nPays.\n"
+    );
+    shop.commit(2, "docs: card", &[("docs/capabilities/pay.md", &pay)]);
 }
 
 #[test]
@@ -288,8 +290,10 @@ fn a_part_listed_on_another_branch_is_not_marked_with_a_commit_this_one_does_not
 #[test]
 fn a_part_that_cites_other_code_than_it_did_is_not_marked() {
     let shop = Shop::new("listed-cites");
-    let moved = shop.commit(3, "fix: pay", &[("src/pay.ts", "pay(2);\n")]);
-    let seen = shop.seen(PAY, "src/pay.ts", &moved);
+    let by_its_card = "---\nkind: capability\ntitle: Pay\nelements: [elements/card]\n---\nPays.\n";
+    shop.commit(2, "docs: pay", &[("docs/capabilities/pay.md", by_its_card)]);
+    let moved = shop.commit(3, "fix: card", &[("src/card.ts", "card(2);\n")]);
+    let seen = shop.seen(PAY, "src/card.ts", &moved);
     let card = "---\nkind: element\ntitle: Card\npath: src/other.ts\n---\nA card.\n";
     shop.commit(
         4,
@@ -427,4 +431,33 @@ fn the_code_of_a_connected_folder_is_compared_in_its_own_repository() {
     assert_eq!(shop.press(PAY, &seen).code_moved, [PAY]);
     code.git(&["reset", "-q", "--hard", "HEAD^"]);
     assert_eq!(shop.press(PAY, &seen).outcome, "committed");
+}
+
+#[test]
+fn a_part_whose_file_moved_is_listed_by_its_name_now_and_a_later_change_there_stops_the_press() {
+    let shop = Shop::new("listed-moved");
+    fs::create_dir_all(shop.scratch.work.join("lib")).unwrap();
+    shop.scratch.git(&["mv", "src/pay.ts", "lib/pay.ts"]);
+    dated(&shop.scratch, 3, &["commit", "-q", "-m", "refactor: move"]);
+    let changed = shop.commit(
+        4,
+        "feat: pay twice",
+        &[("lib/pay.ts", "pay(1);\npay(2);\n")],
+    );
+
+    let seen = shop.seen(PAY, "lib/pay.ts", &changed);
+    assert_eq!(seen.files, ["src/pay.ts", "src/card.ts"]);
+    assert_eq!(seen.moved_to, ["lib/pay.ts"]);
+    let standing = shop.standing(PAY, None, "lib/pay.ts", &changed);
+    assert_eq!(
+        behind(&standing),
+        [
+            ("feat: pay twice", "lib/pay.ts"),
+            ("refactor: move", "src/pay.ts")
+        ]
+    );
+
+    shop.commit(5, "feat: pay thrice", &[("lib/pay.ts", "pay(3);\n")]);
+    let pressed = shop.press(PAY, &[seen]);
+    assert_eq!(pressed.code_moved, [PAY]);
 }

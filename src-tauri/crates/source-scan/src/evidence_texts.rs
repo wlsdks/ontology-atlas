@@ -39,6 +39,8 @@ impl EvidenceFiles for DiskSource {
 pub struct EvidenceRequest<'a> {
     pub path: &'a str,
     pub commit: &'a str,
+    /// Its name in the working tree, when commits moved it from `path`.
+    pub moved_to: Option<&'a str>,
 }
 
 /// One pair: the file at the commit, and in the working tree now.
@@ -52,6 +54,8 @@ pub struct EvidenceReading {
 struct Readable {
     working_path: RepoPath,
     committed: BlobAt,
+    /// The commit may be later than the move.
+    committed_after_move: Option<BlobAt>,
 }
 
 fn readable(
@@ -59,20 +63,25 @@ fn readable(
     base: &RepoPath,
     files: &dyn EvidenceFiles,
 ) -> Option<Readable> {
+    let working_path = RepoPath::new(request.moved_to.unwrap_or(request.path))?;
+    let cited_path = RepoPath::new(request.path)?;
     // The working file is asked for below the folder the files are rooted at, the committed one
     // below the top of the repository: they are the same file named from two places, so a folder
     // `base` that lies below the top is in the committed name only.
-    let working_path = RepoPath::new(request.path)?;
-    let committed_path = base.join(&working_path);
-    if names_hidden_or_credential_file(committed_path.as_str()) || files.refuses(&working_path) {
+    let refused = |path: &RepoPath| {
+        names_hidden_or_credential_file(base.join(path).as_str()) || files.refuses(path)
+    };
+    if refused(&cited_path) || refused(&working_path) {
         return None;
     }
     let commit = CommitId::new(request.commit)?;
+    let committed = |path: &RepoPath| BlobAt {
+        commit: commit.clone(),
+        path: base.join(path),
+    };
     Some(Readable {
-        committed: BlobAt {
-            commit,
-            path: committed_path,
-        },
+        committed: committed(&cited_path),
+        committed_after_move: request.moved_to.map(|_| committed(&working_path)),
         working_path,
     })
 }
@@ -96,8 +105,9 @@ pub fn read_evidence_pairs(
     let unique_blobs: Vec<BlobAt> = asked
         .iter()
         .flatten()
-        .filter(|item| seen.insert(item.committed.clone()))
-        .map(|item| item.committed.clone())
+        .flat_map(|item| std::iter::once(&item.committed).chain(&item.committed_after_move))
+        .filter(|blob| seen.insert((*blob).clone()))
+        .cloned()
         .collect();
     let committed = committed_texts(repository, &unique_blobs, &mut budget);
     let mut working: HashMap<&RepoPath, Option<String>> = HashMap::new();
@@ -112,7 +122,9 @@ pub fn read_evidence_pairs(
         .map(|item| match item {
             None => EvidenceReading::default(),
             Some(item) => EvidenceReading {
-                before: committed.get(&item.committed).cloned().flatten(),
+                before: std::iter::once(&item.committed)
+                    .chain(&item.committed_after_move)
+                    .find_map(|blob| committed.get(blob).cloned().flatten()),
                 after: working.get(&item.working_path).cloned().flatten(),
             },
         })

@@ -35,6 +35,8 @@ export interface SeenPart {
   head: string;
   codeHead: string;
   files: string[];
+  /** The names now of those that commits moved. */
+  movedTo: string[];
 }
 
 export interface ListedPart extends SeenPart {

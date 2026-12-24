@@ -449,6 +449,16 @@ impl Repository {
             input.push_str(path.as_str());
             input.push('\n');
         }
+        Ok(parse_touch_history(&self.history_read(&args, &input)?))
+    }
+
+    /// The text of a `git log` that reads what it is asked about from `input`.
+    pub(crate) fn history_read<S: AsRef<str>>(
+        &self,
+        args: &[S],
+        input: &str,
+    ) -> Result<String, GitReadError> {
+        let args: Vec<String> = args.iter().map(|arg| arg.as_ref().to_string()).collect();
         let mut invocation = GitInvocation::new(&self.folder, &args);
         invocation.max_output = MAX_TOUCH_HISTORY_OUTPUT;
         invocation.timeout = READ_TIMEOUT;
@@ -463,7 +473,7 @@ impl Repository {
                 message: output.stderr_text().trim().to_string(),
             });
         }
-        Ok(parse_touch_history(&output.stdout_text()))
+        Ok(output.stdout_text())
     }
 
     /// The newest `limit` commits that touched `path`, as commit and author time, newest first.

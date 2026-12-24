@@ -69,7 +69,7 @@ impl CitingNotes {
                     slug: note.slug.to_string(),
                     kind: kind_of(note).unwrap_or_default().to_string(),
                     doc_path: note.path.to_string(),
-                    evidence_paths: paths.cited_by(&note.slug, &note.frontmatter),
+                    evidence_paths: paths.judged_by(&note.slug, &note.frontmatter),
                 };
                 (position(at), note)
             })
@@ -188,7 +188,7 @@ impl CitingNotes {
                 let commit = dated.last_commit.clone()?;
                 let moved = judged.moved.into_iter().map(|moved| MovedCode {
                     commit: commit_of(code, &moved.path),
-                    path: moved.path,
+                    path: code.name_now(&moved.path).to_string(),
                 });
                 Some(StaleNote {
                     slug: note.slug.clone(),
@@ -241,9 +241,13 @@ fn changed_concept(
         return Some(ChangedConcept {
             concept,
             path: path.clone(),
+            cited_as: None,
             gone: true,
             source,
-            first_path: judged.moved.first().map(|moved| moved.path.clone()),
+            first_path: judged
+                .moved
+                .first()
+                .map(|moved| code.name_now(&moved.path).to_string()),
             changed_at: changes
                 .max_by_key(|changed_at| parse_iso(changed_at))
                 .map(ToString::to_string),
@@ -254,14 +258,15 @@ fn changed_concept(
     let newest = last_moved?;
     Some(ChangedConcept {
         concept,
-        path: newest.path.clone(),
+        path: code.name_now(&newest.path).to_string(),
+        cited_as: code.moved_to(&newest.path).map(|_| newest.path.clone()),
         gone: false,
         source,
         first_path: judged
             .moved
             .first()
             .filter(|first| first.path != newest.path)
-            .map(|first| first.path.clone()),
+            .map(|first| code.name_now(&first.path).to_string()),
         changed_at: Some(newest.changed_at.clone()),
         commit: commit_of(code, &newest.path),
         document_changed_at,

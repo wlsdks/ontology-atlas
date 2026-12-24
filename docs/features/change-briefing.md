@@ -58,7 +58,8 @@ counted in the sentence under the title. With several connected code folders the
 
 - The files a concept on the map cites come first, by the concept's name, then the files none cites,
   five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
-  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). The sentence counts both;
+  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). A file a commit moved is
+  still cited by the concept that has its earlier name. The sentence counts both;
   when a work changed more files than are listed, it counts only those listed and says so. CSS, shell and SQL files
   are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
@@ -91,7 +92,12 @@ no box round it. The rows fall into groups:
 - **To decide**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
-  after its document's last commit. A part that cites a missing file stands with the missing files,
+  after its document's last commit. The code is the concept's own `path:` and the files it lists itself;
+  an element it uses has its own row, so a change of a shared part does not list every concept that uses
+  it. A concept without a `path:` is judged by its elements. A file a commit moved is followed to where it
+  stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
+  that changed too is named by its path now, and the pane says the path the document still has. A folder
+  is not followed. A part that cites a missing file stands with the missing files,
   whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
   where a whole group is settled at once, only when every commit since its document was last checked,
   on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git

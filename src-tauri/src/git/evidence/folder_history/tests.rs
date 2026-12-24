@@ -192,3 +192,39 @@ fn only_a_moved_file_that_differs_in_comments_imports_or_layout_is_unchanged() {
     let history = read(&kept, &vault, &["pay.md"], &[]);
     assert!(history.unchanged(&kept, vec![vec![gone]])[0].is_empty());
 }
+
+#[test]
+fn a_cited_file_is_told_of_where_it_stands_now_and_one_that_only_moved_is_unchanged() {
+    let (scratch, vault) = project("folder-history-moved");
+    let written = scratch.git(&["rev-parse", "HEAD"]);
+    std::fs::create_dir_all(scratch.work.join("lib")).unwrap();
+    scratch.git(&["mv", "src/pay.ts", "lib/pay.ts"]);
+    scratch.git(&["commit", "-q", "-m", "moved"]);
+    let kept = KeptDates::default();
+    let ask = || read(&kept, &vault, &["pay.md"], &["src/pay.ts", "src/never.ts"]);
+    let told = |history: &FolderHistory| history.facts.code[0].cited["src/pay.ts"].clone();
+    let unchanged = |history: &FolderHistory| {
+        let pair = (written.clone(), "src/pay.ts".to_string());
+        !history.unchanged(&kept, vec![vec![pair]])[0].is_empty()
+    };
+
+    let moved = ask();
+    let change = told(&moved);
+    assert_eq!(change.moved_to.as_deref(), Some("lib/pay.ts"));
+    assert_eq!(
+        change.last_commit,
+        Some(scratch.git(&["rev-parse", "HEAD"]))
+    );
+    assert!(change.exists && unchanged(&moved));
+    assert!(!moved.facts.code[0].cited["src/never.ts"].exists);
+
+    scratch.commit("lib/pay.ts", "export const pay = 2;\n");
+    let changed = ask();
+    assert_eq!(told(&changed).moved_to.as_deref(), Some("lib/pay.ts"));
+    assert!(!unchanged(&changed));
+
+    scratch.git(&["rm", "-q", "lib/pay.ts"]);
+    scratch.git(&["commit", "-q", "-m", "gone"]);
+    let gone = told(&ask());
+    assert_eq!((gone.exists, gone.moved_to), (false, None));
+}

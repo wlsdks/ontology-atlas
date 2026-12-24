@@ -51,8 +51,10 @@ pub struct SeenPart {
     pub(super) head: String,
     /// `HEAD` of the repository the cited code is in.
     pub(super) code_head: String,
-    /// Every path the part cites, as its document and the elements it lists write them.
+    /// Every path the part is judged by, as its document and the elements it lists write them.
     pub(super) files: Vec<String>,
+    /// The names now of those that commits moved.
+    pub(super) moved_to: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -102,7 +104,7 @@ fn cited_by_document(vault_path: &str) -> Result<HashMap<String, Vec<String>>, S
     Ok(documents
         .iter()
         .map(|document| {
-            let cited = paths.cited_by(document.slug(), document.frontmatter());
+            let cited = paths.judged_by(document.slug(), document.frontmatter());
             (format!("{}.md", document.slug()), cited)
         })
         .collect())
@@ -210,8 +212,9 @@ impl Standing {
             );
             let last_moved = judged.last_moved().map(|moved| &moved.path);
             let commit = last_moved.and_then(|path| code.cited.get(path)?.last_commit.as_ref());
+            let name_now = last_moved.map(|path| code.name_now(path));
             let is_listed = judged.gone.is_empty()
-                && last_moved == Some(&part.row.path)
+                && name_now == Some(part.row.path.as_str())
                 && commit == part.row.commit.as_ref();
             let changes = behind.by_document.remove(&part.row.document);
             Some(ListedPart {
@@ -221,6 +224,7 @@ impl Standing {
                     source: part.row.source,
                     head: head_at(0)?,
                     code_head: head_at(part.source)?,
+                    moved_to: moved_names(code, &part.concept.evidence_paths),
                     files: part.concept.evidence_paths,
                 },
                 is_listed,
@@ -231,6 +235,11 @@ impl Standing {
             changes: behind.changes,
         }
     }
+}
+
+fn moved_names(code: &CodeFacts, cited: &[String]) -> Vec<String> {
+    let moved = cited.iter().filter_map(|path| code.moved_to(path));
+    moved.map(ToString::to_string).collect()
 }
 
 /// The commits behind the listed parts.
@@ -255,8 +264,11 @@ impl Behind {
         let (documents, checked): (Vec<&String>, Vec<Checked<'_>>) = parts
             .filter_map(|part| {
                 let dated = facts.documents.get(&part.row.document)?;
-                let cited = part.concept.evidence_paths.iter();
+                let cited = &part.concept.evidence_paths;
+                let moved_to = moved_names(code, cited);
                 let files = cited
+                    .iter()
+                    .chain(&moved_to)
                     .filter(|file| !is_folder(file))
                     .map(|file| RepoPath::new(file))
                     .collect::<Option<Vec<_>>>()?;
@@ -362,8 +374,9 @@ pub(super) fn compare_with_seen(
                 None => Some(head.to_string()),
                 Some(_) => read_head(&root).ok().flatten(),
             };
+            let files = part.files.iter().chain(&part.moved_to);
             cites_the_same
-                && now.is_some_and(|now| !since.reaches(&root, &part.code_head, &now, &part.files))
+                && now.is_some_and(|now| !since.reaches(&root, &part.code_head, &now, files))
         });
         if is_as_seen {
             pressed.as_seen.push(document);
@@ -381,7 +394,13 @@ struct ChangedSince(HashMap<(PathBuf, String, String), Option<HashSet<String>>>)
 impl ChangedSince {
     /// Whether one of `files` differs; `true` when Git cannot say. A folder is not looked into, as
     /// the list never calls a part changed for one, and a note that only gained a mark is as it was.
-    fn reaches(&mut self, root: &Path, from: &str, to: &str, files: &[String]) -> bool {
+    fn reaches<'a>(
+        &mut self,
+        root: &Path,
+        from: &str,
+        to: &str,
+        files: impl Iterator<Item = &'a String>,
+    ) -> bool {
         if from == to {
             return false;
         }
@@ -394,7 +413,6 @@ impl ChangedSince {
             return true;
         };
         files
-            .iter()
             .filter_map(|file| RepoPath::new(file))
             .filter(|file| changed.contains(file.as_str()))
             .any(|file| {

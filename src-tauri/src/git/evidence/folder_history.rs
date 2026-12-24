@@ -97,6 +97,7 @@ fn connected_history(
         let change = places.last_change(path, dated.as_deref());
         code.cited.insert(path.key.clone(), change.into());
     }
+    follow_moved(kept, under.history, &repository, &places, &mut code.cited);
     if let Ok(Some(head)) = repository.head() {
         // Without a baseline a moved file stays moved.
         code.baselines = CodeBaselines::read(&repository, &head, facts.documents.values())
@@ -136,10 +137,57 @@ fn folder_history_by(
             .dates_under(&repository, &wanted, walk)
             .map_err(|error| coded("git-not-runnable", error))?;
         if let Some(under) = under {
-            return Ok(Some(places.history(&wanted, &under, uncommitted, around)));
+            let mut read = places.history(&wanted, &under, uncommitted, around);
+            for code in &mut read.facts.code {
+                follow_moved(kept, under.history, &repository, &places, &mut code.cited);
+            }
+            return Ok(Some(read));
         }
     }
     Ok(None)
+}
+
+/// Tells of each cited file that commits moved what is true of it where it stands now. One that is
+/// not there either, and every one when Git cannot say, stays gone.
+fn follow_moved(
+    kept: &KeptDates,
+    history: Option<u64>,
+    repository: &Repository,
+    places: &EvidencePlaces,
+    cited: &mut HashMap<String, PathChange>,
+) {
+    let gone: Vec<(String, (RepoPath, CommitId))> = cited
+        .iter()
+        .filter(|(_, change)| !change.exists)
+        .filter_map(|(path, change)| {
+            let ended_by = CommitId::new(change.last_commit.as_deref()?)?;
+            Some((path.clone(), (RepoPath::new(path)?, ended_by)))
+        })
+        .collect();
+    let Some(history) = history.filter(|_| !gone.is_empty()) else {
+        return;
+    };
+    let asked: Vec<_> = gone.iter().map(|(_, asked)| asked.clone()).collect();
+    let moves = match kept.moves(history, repository, &asked) {
+        Ok(moves) => moves,
+        Err(error) => {
+            log::info!("moved files are not followed: {error}");
+            return;
+        }
+    };
+    for (path, (left, _)) in gone {
+        let Some(found) = moves.get(&left) else {
+            continue;
+        };
+        let Some(now) = EvidencePlaces::code(found.now.as_str()) else {
+            continue;
+        };
+        let change: PathChange = places.last_change(&now, Some(&found.dated)).into();
+        if change.exists {
+            let moved_to = Some(now.key);
+            cited.insert(path, PathChange { moved_to, ..change });
+        }
+    }
 }
 
 /// The paths under the folder that differ from the last commit, or may: one Git could not compare
@@ -163,7 +211,7 @@ fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<
 
 impl EvidencePlaces {
     fn history(
-        self,
+        &self,
         wanted: &[WantedPath],
         under: &DatesUnder,
         uncommitted: Option<HashSet<String>>,
@@ -184,6 +232,7 @@ impl EvidencePlaces {
                     last_commit: dated
                         .as_ref()
                         .map(|commit| commit.commit.as_str().to_string()),
+                    moved_to: None,
                 };
                 facts.documents.insert(path.key.clone(), change);
             } else {
@@ -199,7 +248,7 @@ impl EvidencePlaces {
         FolderHistory {
             facts,
             code: vec![Some(CodeHistory {
-                repo_root: self.repo_root,
+                repo_root: self.repo_root.clone(),
                 history: under.history,
             })],
         }
@@ -213,6 +262,7 @@ impl From<PathLastChange> for PathChange {
             is_dir: change.is_dir,
             last_changed_at: change.last_changed_at,
             last_commit: change.last_commit,
+            moved_to: None,
         }
     }
 }
@@ -296,8 +346,8 @@ impl CodeHistory {
             };
             let read_at = (commit.to_string(), pair.1.clone());
             // Stamped before the file is read: a write in between gives another stamp.
-            let stamp =
-                RepoPath::new(&pair.1).and_then(|path| disk.stamp_at(&path, now_nanoseconds()));
+            let now = facts.name_now(&pair.1);
+            let stamp = RepoPath::new(now).and_then(|path| disk.stamp_at(&path, now_nanoseconds()));
             let known = self
                 .history
                 .zip(stamp)
@@ -314,7 +364,11 @@ impl CodeHistory {
         for chunk in unread.chunks(MAX_EVIDENCE_PAIRS) {
             let requests: Vec<EvidenceRequest<'_>> = chunk
                 .iter()
-                .map(|(_, (commit, path), _)| EvidenceRequest { path, commit })
+                .map(|(_, (commit, path), _)| EvidenceRequest {
+                    path,
+                    commit,
+                    moved_to: facts.moved_to(path),
+                })
                 .collect();
             for ((pair, read_at, stamp), reading) in chunk
                 .iter()

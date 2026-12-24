@@ -78,6 +78,7 @@ impl From<SentChange> for PathChange {
             is_dir: sent.is_dir,
             last_changed_at: sent.last_changed_at,
             last_commit: sent.last_commit,
+            moved_to: None,
         }
     }
 }
@@ -144,7 +145,7 @@ pub(super) fn evidence_states(
         }
         EvidenceQuestion::ConceptsCiting { paths } => {
             let concepts = FileConcepts::of(rows, &SourceChoice::default());
-            return concepts.citing(&code_folders(), paths);
+            return concepts.citing(&code_folders(), &[], paths);
         }
         EvidenceQuestion::ConceptsOf { paths, from } => {
             let folders = code_folders();
