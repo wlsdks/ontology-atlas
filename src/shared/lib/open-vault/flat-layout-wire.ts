@@ -97,6 +97,8 @@ export interface FlatLayoutReply {
   positions: Map<string, FlatLayoutWirePoint>;
   clusters: FlatLayoutReplyCluster[];
   orphanIds: string[];
+  /** The domains without room for what is new in them. */
+  crowded: string[];
 }
 
 /** UTF-16 code-unit order, the order Rust writes map entries in (`by_id`). */
@@ -199,6 +201,7 @@ export function decodeFlatLayoutReply(bytes: Uint8Array, ids: readonly string[])
     }),
   }));
   const orphanIds = list(4, id);
+  const crowded = list(4, id);
   read.end();
-  return { requestNumber, outcome, durationUs, compactTitles, fittedAt, extent, positions, clusters, orphanIds };
+  return { requestNumber, outcome, durationUs, compactTitles, fittedAt, extent, positions, clusters, orphanIds, crowded };
 }

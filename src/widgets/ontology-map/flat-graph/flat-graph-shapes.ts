@@ -230,6 +230,8 @@ export interface FittedScales {
 
 export interface FittedLayout extends FlatGraphLayout {
   fittedAt?: FittedScales;
+  /** The domains without room for what is new in them, to settle once (`flatGraphPins`). */
+  crowded?: readonly string[];
 }
 
 /** Pins whose `fittedAt` is set cover every domain, so the rebuild places once at those scales. */

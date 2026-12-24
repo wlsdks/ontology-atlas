@@ -95,6 +95,7 @@ export function fromFlatLayoutReply(reply: FlatLayoutReply, model: DialModel): F
     extent: { ...reply.extent },
     compactTitles: reply.compactTitles,
   };
+  if (reply.crowded.length > 0) layout.crowded = [...reply.crowded];
   if (reply.fittedAt) layout.fittedAt = { ...reply.fittedAt };
   return layout;
 }

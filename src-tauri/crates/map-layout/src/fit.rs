@@ -876,6 +876,7 @@ pub(crate) fn assemble<'d>(
         item_at: item_at.entries,
         clusters,
         orphan_ids,
+        crowded: Vec::new(),
         extent,
         compact_titles: false,
         fitted_at: None,

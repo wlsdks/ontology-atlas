@@ -31,7 +31,7 @@ const SEEDED = 1;
 
 /** A reply placing nothing, answering request `number` with `outcome`. */
 function replyBytes(number: number, outcome = SETTLED): ArrayBuffer {
-  const bytes = new Uint8Array(1 + 4 + 1 + 4 + 1 + 1 + 4 * 8 + 4 + 4 + 4);
+  const bytes = new Uint8Array(1 + 4 + 1 + 4 + 1 + 1 + 4 * 8 + 4 + 4 + 4 + 4);
   const view = new DataView(bytes.buffer);
   view.setUint8(0, FLAT_VIEW);
   view.setUint32(1, number, true);

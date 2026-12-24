@@ -219,6 +219,9 @@ pub struct FlatLayout {
     pub item_at: Vec<(String, Point)>,
     pub clusters: Vec<Cluster>,
     pub orphan_ids: Vec<String>,
+    /// The shown domains whose star has no clear place left for what is new in it: laid out again
+    /// from their centres they have. Only a layout that kept a shown folder in place names any.
+    pub crowded: Vec<String>,
     pub extent: Bounds,
     /// The captions rest: the full title blocks outgrew the area, or the name rows alone showed a
     /// clearly larger picture.

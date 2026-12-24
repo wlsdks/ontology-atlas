@@ -592,3 +592,62 @@ fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
     let read = READ.with(Cell::get);
     assert!(read <= 60 * passes * 16_000, "{read} read");
 }
+
+/// `sent`, with the domain `id` to settle: pinned, a seed too, and none of its members in the pins.
+fn settling(layout: &FlatLayout, folder: &Folder, id: &str) -> Pins {
+    let mut pins = sent(layout);
+    let domain = (folder.model.domains.iter()).find(|d| d.id == id).unwrap();
+    let own = |of: &String| *of == domain.id || !of.starts_with(&format!("{id}/"));
+    pins.positions.retain(|of, _| own(of));
+    pins.seeds.insert(id.to_string(), pins.positions[id]);
+    pins
+}
+
+/// A star with no room left for what a save put in it says so, moves nothing by itself, and once
+/// laid out again has the room, no concept of another domain moved for it. One project or two.
+#[test]
+fn a_crowded_domain_is_named_and_settles_alone() {
+    let folders: [&[(&str, Vec<usize>)]; 2] = [
+        &[("main", vec![6, 6])],
+        &[("main", vec![6, 6]), ("other", vec![5, 4, 4])],
+    ];
+    for sizes in folders {
+        let mut open = Open::new(sizes, 0, false);
+        let mut layout = drawn(&open.folder, None);
+        let id = open.folder.model.domains[0].id.clone();
+        let mut saves = 0;
+        while layout.crowded.is_empty() {
+            assert!(saves < 60, "{sizes:?}: 60 elements more still have room");
+            saves += 1;
+            let element = open.id(&format!("{id}/c0"));
+            (open.folder.model.capabilities[0].element_ids).push(element);
+            let before = places(&layout)
+                .into_iter()
+                .map(|(id, at)| (id.to_string(), at));
+            let before: HashMap<String, Point> = before.collect();
+            layout = drawn(&open.folder, Some(&sent(&layout)));
+            let now = places(&layout);
+            assert!(before.iter().all(|(id, at)| now[id.as_str()] == *at));
+        }
+        assert_eq!(layout.crowded, [id.as_str()], "{sizes:?}");
+        let settled = drawn(&open.folder, Some(&settling(&layout, &open.folder, &id)));
+        assert_eq!(settled.crowded, [""; 0], "{sizes:?}");
+        let was = places(&layout);
+        for (other, at) in places(&settled) {
+            assert!(other.starts_with(&id) || was[other] == at, "{other}");
+        }
+        if open.folder.model.grounds.is_empty() {
+            open.folder.model.grounds.push(Ground {
+                project_id: open.folder.model.project_id.clone(),
+                domain_ids: open.folder.order.clone(),
+            });
+        }
+        let own = discs(&open.folder, &settled);
+        for (n, a) in own.iter().enumerate() {
+            for b in own.iter().skip(n + 1) {
+                let clear = (a.at.x - b.at.x).hypot(a.at.y - b.at.y) >= a.r + b.r - 1.5;
+                assert!(clear, "{sizes:?}: {} lies over {}", a.id, b.id);
+            }
+        }
+    }
+}

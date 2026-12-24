@@ -39,6 +39,8 @@ const STANDS_CELL: f64 = 3.0;
 struct Shown {
     at: Point,
     pins: Pins,
+    /// Its domains laid out again about where they stood, which may move as a whole to have room.
+    settling: HashSet<String>,
     /// A concept of it is new.
     touched: bool,
 }
@@ -46,6 +48,11 @@ struct Shown {
 impl Shown {
     fn holds(&self, id: &str) -> bool {
         self.pins.positions.contains_key(id)
+    }
+
+    /// Whether the domain `id` stands where it was shown, whatever comes.
+    fn stays(&self, id: &str) -> bool {
+        self.holds(id) && !self.settling.contains(id)
     }
 
     /// The pins its layout starts from: none when no domain of it was shown, so its first ones stand
@@ -56,7 +63,8 @@ impl Shown {
     }
 }
 
-fn shown_before(part: &Part<'_>, pins: &Pins) -> Option<Shown> {
+/// `asked` are the pins as they came: a domain both pinned and a seed in them is settling.
+fn shown_before(part: &Part<'_>, pins: &Pins, asked: Option<&Pins>) -> Option<Shown> {
     let stood = |id: &str| pins.positions.get(id).copied();
     let at = if let Some(project) = &part.ground.project_id {
         stood(project)?
@@ -77,6 +85,12 @@ fn shown_before(part: &Part<'_>, pins: &Pins) -> Option<Shown> {
         .collect();
     Some(Shown {
         at,
+        settling: (part.ground.domain_ids.iter())
+            .filter(|&id| {
+                asked.is_some_and(|p| p.seeds.contains_key(id) && p.positions.contains_key(id))
+            })
+            .cloned()
+            .collect(),
         touched: positions.len() < part.held.len(),
         pins: Pins {
             positions,
@@ -261,6 +275,60 @@ impl Beside<'_> {
         self.settle_domains(grounds, layouts);
     }
 
+    /// The shown domains `make_room` left crowded: a member that is new, or gained elements, stands
+    /// over another member or a title, or nearer another domain than its own.
+    /// O(such members · (items + domains)).
+    fn crowded(&self, grounds: &Grounds<'_>, layouts: &[FlatLayout]) -> Vec<String> {
+        let tokens = grounds.input.tokens;
+        let mut members: Vec<(&str, &crate::Item, Point, f64)> = Vec::new();
+        let mut centres: Vec<(&str, Point)> = Vec::new();
+        let mut grown: Vec<usize> = Vec::new();
+        for (one, layout) in self.kept.iter().zip(layouts) {
+            let at = places_of(layout);
+            for cluster in &layout.clusters {
+                centres.push((&cluster.domain_id, shifted(cluster.centre, one.shown.at)));
+                for item in &cluster.items {
+                    let Some(&stands) = at.get(item.id.as_str()) else {
+                        continue;
+                    };
+                    let kept = one.shown.holds(&item.id)
+                        && item.element_ids.iter().all(|id| one.shown.holds(id));
+                    if !kept && one.shown.holds(&cluster.domain_id) {
+                        grown.push(members.len());
+                    }
+                    let stands = shifted(stands, one.shown.at);
+                    members.push((&cluster.domain_id, item, stands, item_reach(item, tokens)));
+                }
+            }
+        }
+        let away = |a: Point, b: Point| hypot(a.x - b.x, a.y - b.y);
+        let titles: Vec<Bounds> = (centres.iter())
+            .map(|&(id, at)| moved(grounds.title_box(self.frame, id, self.scale.names), at))
+            .collect();
+        let mut out: Vec<String> = Vec::new();
+        for &(domain, item, at, r) in grown.iter().filter_map(|&k| members.get(k)) {
+            if out.iter().any(|id| id == domain) {
+                continue;
+            }
+            let own = centres.iter().find(|(id, _)| *id == domain);
+            let near = own.map_or(f64::INFINITY, |&(_, centre)| away(at, centre));
+            let over_member = (members.iter()).any(|&(_, other, to, reach)| {
+                other.id != item.id && away(at, to) < r + reach - MEMBER_SLACK
+            });
+            if over_member
+                || titles
+                    .iter()
+                    .any(|title| over_box(at, r - MEMBER_SLACK, title))
+                || centres
+                    .iter()
+                    .any(|&(_, other)| away(at, other) < near - MEMBER_SLACK)
+            {
+                out.push(domain.to_string());
+            }
+        }
+        out
+    }
+
     fn mark(&self, one: &Kept<'_>) -> Option<Bounds> {
         let mark = Grounds::mark(one.part, self.frame)?;
         Some(Bounds {
@@ -286,7 +354,7 @@ impl Beside<'_> {
             let held = layout
                 .clusters
                 .iter()
-                .filter(|c| one.shown.holds(&c.domain_id));
+                .filter(|c| one.shown.stays(&c.domain_id));
             for cluster in held.clone() {
                 let title = grounds.title_box(self.frame, &cluster.domain_id, self.scale.members);
                 let stands = shifted(cluster.centre, at);
@@ -319,7 +387,7 @@ impl Beside<'_> {
             }
             let at: HashMap<String, Point> = layout.item_at.iter().cloned().collect();
             let new: Vec<(usize, crate::Item)> = (layout.clusters.iter().enumerate())
-                .filter(|(_, c)| one.shown.holds(&c.domain_id))
+                .filter(|(_, c)| one.shown.stays(&c.domain_id))
                 .flat_map(|(n, c)| c.items.iter().map(move |item| (n, item.clone())))
                 .filter(|(_, item)| !one.shown.holds(&item.id))
                 .collect();
@@ -374,14 +442,14 @@ impl Beside<'_> {
             })
             .collect();
         let title = grounds.title_box(self.frame, &cluster.domain_id, self.scale.names);
-        let settled = one.shown.holds(&cluster.domain_id);
+        let settled = one.shown.stays(&cluster.domain_id);
         Star::new(centre, settled, members, title_discs(&title), tokens)
     }
 
     /// Sends each new domain of a project that was shown to a clear place among its own project's:
-    /// where its forces put it, else the nearest there is.
+    /// where its forces put it, else the nearest there is. A settling one goes the least way.
     fn settle_domains(&self, grounds: &Grounds<'_>, layouts: &mut [FlatLayout]) {
-        let new = |one: &Kept<'_>, c: &Cluster| !one.shown.holds(&c.domain_id);
+        let new = |one: &Kept<'_>, c: &Cluster| !one.shown.stays(&c.domain_id);
         let grew =
             |(one, layout): (&Kept<'_>, &FlatLayout)| layout.clusters.iter().any(|c| new(one, c));
         if !self.kept.iter().zip(&*layouts).any(grew) {
@@ -474,14 +542,21 @@ impl Beside<'_> {
             let to = if there {
                 from
             } else {
-                home.nearest(star, &stars, channel, tokens, grounds.stop)
-                    // Shut in on every side: past the others, by the least way.
-                    .or_else(|| {
-                        let walls = |along, gone| home.leaves_walls(star, channel, along, gone);
-                        let by = star.least_clear(&stars, hub, walls, tokens, grounds.stop)?;
-                        Some(shifted(from, by))
-                    })
-                    .unwrap_or(from)
+                let nearest = || home.nearest(star, &stars, channel, tokens, grounds.stop);
+                let past_all = || {
+                    let walls = |along, gone| home.leaves_walls(star, channel, along, gone);
+                    let by = star.least_clear(&stars, hub, walls, tokens, grounds.stop)?;
+                    Some(shifted(from, by))
+                };
+                let settling = (layout.clusters.get(k))
+                    .is_some_and(|c| one.shown.settling.contains(&c.domain_id));
+                // A new domain shut in on every side goes past the others too.
+                let to = if settling {
+                    past_all().or_else(nearest)
+                } else {
+                    nearest().or_else(past_all)
+                };
+                to.unwrap_or(from)
             };
             if let Some(star) = stars.get_mut(k) {
                 star.centre = to;
@@ -497,6 +572,13 @@ impl Beside<'_> {
             }
         }
     }
+}
+
+fn over_box(at: Point, r: f64, b: &Bounds) -> bool {
+    // Not `clamp`, which panics on the box of a place that is no number.
+    let x = at.x - at.x.max(b.min_x).min(b.max_x);
+    let y = at.y - at.y.max(b.min_y).min(b.max_y);
+    hypot(x, y) < r
 }
 
 /// Half the side of the box a mark is filed as.
@@ -816,7 +898,7 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
     let mut new: Vec<usize> = Vec::new();
     let mut kept: Vec<Kept<'_>> = Vec::with_capacity(count);
     for (k, part) in grounds.parts.iter().enumerate() {
-        match shown_before(part, pins) {
+        match shown_before(part, pins, grounds.input.pins) {
             Some(shown) => kept.push(Kept { k, part, shown }),
             None => new.push(k),
         }
@@ -864,6 +946,7 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
             scale: s,
         };
         beside.make_room(grounds, &mut layouts);
+        let crowded = beside.crowded(grounds, &layouts);
         let mut pieces: Vec<(usize, Piece, Point)> = (kept.iter().zip(layouts))
             .map(|(one, layout)| {
                 let piece = grounds.piece(one.part, layout, frame, s.names);
@@ -878,7 +961,9 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
         let made = others.pieces(s)?;
         let arranged = others.arranged(&made, &standing, &marks, grounds.room(s.names))?;
         pieces.extend(others.taken(made, arranged)?);
-        Some(grounds.joined_up(in_order(count, pieces)?, &loose, frame, s))
+        let mut pass = grounds.joined_up(in_order(count, pieces)?, &loose, frame, s);
+        pass.crowded = crowded;
+        Some(pass)
     })
 }
 

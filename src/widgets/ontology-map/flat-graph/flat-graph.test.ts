@@ -1276,7 +1276,7 @@ describe("resting capability names on the storefront's overview", () => {
    * positions, so these cases test which names are admitted and not where the layout puts discs.
    */
   const frames = (JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/storefront-flat-layout.en.json"), "utf8")) as {
-    frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions"> & { positions: [string, number, number][] }>;
+    frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions" | "crowded"> & { positions: [string, number, number][] }>;
   }).frames;
   const model = vaultModel(STOREFRONT);
 
@@ -1286,7 +1286,7 @@ describe("resting capability names on the storefront's overview", () => {
    */
   function overviewOf(window: string) {
     const answer = frames[window]!;
-    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, model);
+    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", crowded: [], durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, model);
     const t = TOKENS.paint;
     const e = layout.extent;
     const { areaWidthPx, areaHeightPx } = answer.fittedAt!;

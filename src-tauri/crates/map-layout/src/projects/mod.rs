@@ -499,6 +499,7 @@ struct Pass {
     /// Each ground's picture and its mark's place.
     pieces: Vec<(Piece, Point)>,
     loose: Vec<(String, Point)>,
+    crowded: Vec<String>,
     extent: Bounds,
 }
 
@@ -521,6 +522,7 @@ impl Pass {
             item_at: Vec::new(),
             clusters: Vec::new(),
             orphan_ids: Vec::with_capacity(self.loose.len()),
+            crowded: self.crowded,
             extent: self.extent,
             compact_titles,
             fitted_at: Some(FittedScales {
@@ -714,6 +716,7 @@ impl Grounds<'_> {
             shown: area.map_or(1.0, |area| shown_in(area, extent).max(1.0)),
             pieces,
             loose: placed,
+            crowded: Vec::new(),
             extent,
         }
     }
@@ -975,15 +978,14 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
     })
 }
 
-/// Whether the folder's projects are laid out here: it holds several, or a session showed its one
-/// project beside another that has gone since, away from the middle of the map.
+/// Whether the folder is laid out here: it holds several projects, or a session showed its one
+/// project, or a domain of a folder without any.
 pub(crate) fn stands_beside(input: &LayoutInput<'_>) -> bool {
-    let project = input.model.project_id.as_ref();
-    !input.model.grounds.is_empty()
-        || project
-            .zip(input.pins)
-            .and_then(|(id, pins)| pins.positions.get(id))
-            .is_some_and(|at| *at != ORIGIN)
+    let shown = |pins: &Pins| match &input.model.project_id {
+        Some(project) => pins.positions.contains_key(project),
+        None => (input.model.domains.iter()).any(|d| pins.positions.contains_key(&d.id)),
+    };
+    !input.model.grounds.is_empty() || input.pins.is_some_and(shown)
 }
 
 /// Lays out a folder [`stands_beside`] names; `None` once `stop` answered yes.

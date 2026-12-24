@@ -64,7 +64,7 @@ describe('a map reply', () => {
     const reply = Uint8Array.from([
       FLAT_VIEW, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
       ...new Uint8Array(new Float64Array([0, 0, 0, 0]).buffer),
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]);
     const padded = new Uint8Array(reply.length + 8);
     padded.set(reply, 5);

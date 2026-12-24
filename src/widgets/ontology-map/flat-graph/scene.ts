@@ -95,54 +95,46 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
 }
 
 /**
- * Positions this session already showed: a domain and every member it still has keep their places,
- * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
- * the concepts outside every domain. Names measured in another face (the product font arriving after
- * the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
- *
- * In a folder of several projects, and in one whose only project stands off the middle since another
- * beside it left, every project and element keeps its place too, whatever is added and whichever
- * project a domain now belongs to; a concept that comes back is a seed at the place it last had, which
- * the layout takes while it is clear. In any other folder a member that gained elements is a seed: it
- * stays while its larger fan still has the room, and a domain that grew over another moves off it, both
- * in the layout; and a domain more than half new starts its single re-run from where it stood.
+ * Positions this session already showed. Every project, domain, member and element it still has keeps
+ * its place, as do the concepts outside every domain, so a save moves nothing on the map and only
+ * what is new looks for room; a concept that comes back is a seed at the place it last had, which the
+ * layout takes while it is clear. A domain in `settling` is a pin and a seed at once with its members
+ * left out, so the layout sets that star out again and moves it as little as it must. Names measured in another face (the product font arriving
+ * after the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
  */
-export function flatGraphPins(folder: string | null, model: DialModel, face: string): RememberedPins | null {
+export function flatGraphPins(folder: string | null, model: DialModel, face: string, settling: ReadonlySet<string> = NONE_SETTLING): RememberedPins | null {
   const memory = remembered;
   if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
-  const positions = new Map<string, Point>();
+  const positions = projectPlaces(model, memory);
   const seeds = new Map<string, Point>();
-  const places = projectPlaces(model, memory);
-  const allStay = model.projects.length > 1 || [...places.values()].some((at) => at.x !== 0 || at.y !== 0);
   for (const d of model.domains) {
     const was = memory.positions.get(d.id);
     const members = memory.itemsByDomain.get(d.id);
     if (!was || members === undefined) continue;
-    const items = [...itemsOf(model, d.id)];
-    const kept = items.filter((id) => members.has(id));
-    if (!allStay && items.length - kept.length > Math.max(1, kept.length)) {
+    positions.set(d.id, was);
+    if (settling.has(d.id)) {
       seeds.set(d.id, was);
       continue;
     }
-    positions.set(d.id, was);
-    for (const id of kept) {
-      const fan = fanOf(model, id, d.id);
-      const had = members.get(id)!;
-      (!allStay && fan.length > had.size ? seeds : positions).set(id, memory.positions.get(id)!);
-      if (allStay) for (const element of fan) if (had.has(element)) positions.set(element, memory.positions.get(element)!);
+    for (const id of itemsOf(model, d.id)) {
+      const had = members.get(id);
+      if (had === undefined) continue;
+      positions.set(id, memory.positions.get(id)!);
+      for (const element of fanOf(model, id, d.id)) if (had.has(element)) positions.set(element, memory.positions.get(element)!);
     }
   }
-  if (allStay) for (const [id, at] of places) positions.set(id, at);
-  // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
+  // A picture with nothing else left in place is fitted whole, its orphans with it.
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
-  if (allStay && memory.gone.size > 0) for (const id of conceptsOf(model)) {
+  if (memory.gone.size > 0) for (const id of conceptsOf(model)) {
     const at = positions.has(id) ? undefined : memory.gone.get(id);
     if (at) seeds.set(id, at);
   }
   const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
   return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
 }
+
+const NONE_SETTLING: ReadonlySet<string> = new Set();
 
 /**
  * Remembers a graph only once its folder has settled: a provisional build mid-read never pins the

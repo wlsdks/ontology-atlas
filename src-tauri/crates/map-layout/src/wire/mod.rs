@@ -24,7 +24,8 @@
 //! max x, max y; `u32` position count, each an id and `f32` x, y (12 bytes) in placement order;
 //! `u32` cluster count, each a domain id, `f64` footprint, `u32` item count, each an id or
 //! `0xFFFFFFFF` for the domain's direct item, `f32` x, y, a `u32` count and element ids in
-//! laid-out order; `u32` count and orphan ids in laid-out order.
+//! laid-out order; `u32` count and orphan ids in laid-out order; `u32` count and the ids of the
+//! domains without room for what is new in them.
 
 pub mod bytes;
 mod hex;
@@ -45,8 +46,8 @@ use crate::{DialModel, layout_flat_graph_unless_stopped, seeded_flat_layout};
 
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had: 1
 /// and 2 named the Flat map and the board whose requests carried their own model, 3 the retired 3D
-/// tree, 4, 6 and 8 the Flat map, the model and the branch that knew one project; none of them is
-/// given again.
+/// tree, 4, 6 and 8 the Flat map, the model and the branch that knew one project, 9 the Flat map
+/// whose reply named no crowded domain; none of them is given again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Flat,
@@ -70,7 +71,7 @@ impl View {
 
     pub const fn tag(self) -> u8 {
         match self {
-            Self::Flat => 9,
+            Self::Flat => 12,
             Self::Hex => 5,
             Self::Model => 10,
             Self::Neural => 7,

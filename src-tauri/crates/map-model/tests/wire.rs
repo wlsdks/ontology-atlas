@@ -392,6 +392,7 @@ fn flat_reply_json(reply: &Reply) -> Value {
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "orphanIds": reply.orphan_ids,
+        "crowded": reply.crowded,
     })
 }
 
