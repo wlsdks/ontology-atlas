@@ -2,13 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { docsVaultAddress } from '@/entities/docs-vault';
+
 import messages from '../../../../messages/ko.json';
 import { newCase, newWork, withOneOpen, type JobWork, type TaughtCase } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
 import type { KeepRules } from '../model/use-keep-rules';
 import { JobView } from './JobView';
+import { NotRead } from './teach-parts';
 
-vi.mock('@tanstack/react-router', async (load) => ({ ...await load<object>(), useNavigate: () => vi.fn() }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (load) => ({ ...await load<object>(), useNavigate: () => navigate }));
 vi.mock('@/shared/lib/clipboard/copy-text', () => ({ copyText: () => Promise.resolve(true) }));
 
 const words = messages.teachAi;
@@ -102,4 +106,12 @@ it('holds no words of a rule that was only looked at', () => {
   expect(field).toHaveValue('It is in.');
   fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
   expect([work.panel, work.drafts]).toEqual([null, {}]);
+});
+
+it('opens the file that cannot be read, from its job and from the list of such files', () => {
+  show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable' });
+  fireEvent.click(screen.getByTestId('teach-open-file'));
+  render(<IntlProvider locale="ko" messages={messages}><NotRead paths={['organization/rules/Mail.md']} /></IntlProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Mail.md 열기' }));
+  expect(navigate.mock.calls).toEqual(['Quotes', 'Mail'].map((name) => [docsVaultAddress({ slug: `organization/rules/${name}` })]));
 });

@@ -92,7 +92,9 @@ Before the first job the panel holds one field and nothing else.
   The result follows the rules and says that no rule holds the claim.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
-  page. A part that cannot be read says why, with a press that opens the file.
+  page. A file or a part of one that cannot be read says so with a press that opens
+  the file, and nothing asks to delete it: it may hold two people's rules after a
+  merge.
 - **Coming back.** The last job used is open with its rules on the page and its
   field ready. Opening another folder stops what was going on here; until Atlas
   quits, every typed word, case and result waits for the return, with a press that

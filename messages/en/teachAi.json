@@ -7,6 +7,7 @@
     "add": "Add a job",
     "find": "Find a job",
     "notRead": "{count, plural, one {# job file could not be read} other {# job files could not be read}}",
+    "openOne": "Open {file}",
     "atWork": "{job}, {done} of {of} done",
     "progress": "{done} of {of}",
     "new": "New job",
@@ -47,7 +48,7 @@
     "signedByTwo": "Decided by {decided}, typed by {typed}, {day}",
     "notRead": "{count, plural, one {# part could not be read} other {# parts could not be read}}",
     "gone": "The saved file is gone",
-    "unreadable": "This file could not be read: {file}. Fix it, or delete it and save again.",
+    "unreadable": "This file could not be read: {file}",
     "openFile": "Open the file",
     "aboveFirst": "Text above the first heading",
     "notReadWhy": {

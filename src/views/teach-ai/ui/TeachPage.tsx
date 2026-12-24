@@ -59,7 +59,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const hasJobs = works !== null && works.length > 0;
   const tab = isFirst || !work ? NEW_JOB : work.id;
   const isNewListed = isFirst || first.run !== null;
-  const hasMenu = hasJobs && needsMenu(works.length, isOver);
+  const hasMenu = hasJobs && (needsMenu(works.length, isOver) || notRead.length > 1);
   const leave = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !isFirst || !work || event.defaultPrevented || isImeComposing(event)) return;
     event.preventDefault();

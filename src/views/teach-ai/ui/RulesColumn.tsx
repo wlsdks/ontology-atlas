@@ -1,9 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { docsVaultAddress } from '@/entities/docs-vault';
 import type { JobEntry, NotRead as UnreadEntry } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -13,12 +11,12 @@ import { Button, controlClass, RowDisclosure } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { draftKey, slugOfJob, type JobWork } from '../model/job-work';
+import { draftKey, type JobWork } from '../model/job-work';
 import { blankLabel } from '../model/result-text';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel, type Signing } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
-import { FIELD_GROUND, FOCUS_RING, KeepFailure, SECTION_WORD, TERTIARY, Warning } from './teach-parts';
+import { FIELD_GROUND, FOCUS_RING, KeepFailure, SECTION_WORD, TERTIARY, useOpenFile, Warning } from './teach-parts';
 import { useSignedLine } from './use-rule-words';
 
 const LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
@@ -48,6 +46,7 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
 }) {
   const t = useTranslations('teachAi');
   const heading = useRulesHeading(work);
+  const openFile = useOpenFile();
   const [failure, setFailure] = useState<string | null>(null);
   const isKept = work.jobPath !== null;
   const last = rules.last?.workId === work.id ? rules.last : null;
@@ -71,7 +70,12 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
           <WriteAgain press={() => rules.writeAgain(work.id)} onFailure={setFailure} />
           {told}
         </div>
-      ) : work.jobPath !== null && work.file === 'unreadable' ? <Warning role="status" className="pt-2">{t('rules.unreadable', { file: work.jobPath })}</Warning> : null}
+      ) : work.jobPath !== null && work.file === 'unreadable' ? (
+        <div className="border-b border-[color:var(--color-divider)] pt-2 pb-3.25">
+          <Warning role="status">{t('rules.unreadable', { file: work.jobPath })}</Warning>
+          <Button size="xs" variant="outline" onClick={() => openFile(work.jobPath!)} className="mt-2" data-testid="teach-open-file">{t('rules.openFile')}</Button>
+        </div>
+      ) : null}
       <ol>
         {sorted.map((rule) => (
           <Rule
@@ -173,7 +177,7 @@ const headingOf = (part: UnreadEntry) => (part.text.split('\n', 1)[0] ?? '').rep
 /** The parts of the file that count as no rule: what each is about, why, and the way to the file. */
 function UnreadParts({ parts, jobPath }: { parts: readonly UnreadEntry[]; jobPath: string }) {
   const t = useTranslations('teachAi');
-  const navigate = useNavigate({ from: '/$locale' });
+  const openFile = useOpenFile();
   const [isOpen, setIsOpen] = useState(false);
   const Fold = isOpen ? ChevronDown : ChevronRight;
   return (
@@ -190,7 +194,7 @@ function UnreadParts({ parts, jobPath }: { parts: readonly UnreadEntry[]; jobPat
             <p className={cn(TERTIARY, 'pt-1')}>{t(`rules.notReadWhy.${part.reason}`)}</p>
           </div>
         ))}
-        <Button size="xs" variant="outline" onClick={() => void navigate(docsVaultAddress({ slug: slugOfJob(jobPath) }))}>{t('rules.openFile')}</Button>
+        <Button size="xs" variant="outline" onClick={() => openFile(jobPath)}>{t('rules.openFile')}</Button>
       </RowDisclosure>
     </div>
   );

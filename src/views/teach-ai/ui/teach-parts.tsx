@@ -1,14 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { Plug, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { docsVaultAddress } from '@/entities/docs-vault';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
-import { Button, buttonVariants } from '@/shared/ui';
+import { Button, buttonVariants, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { slugOfJob } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 
 export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
@@ -40,11 +43,27 @@ export function Warning({ children, label, role, testId, className }: { children
   );
 }
 
-/** Files among the jobs that do not read as one: their jobs are missing from the list. */
+/** Opens a job's file as text, where a person can put it right. */
+export function useOpenFile(): (jobPath: string) => void {
+  const navigate = useNavigate({ from: '/$locale' });
+  return (jobPath) => void navigate(docsVaultAddress({ slug: slugOfJob(jobPath) }));
+}
+
+/** Files among the jobs that do not read as one, each with the press that opens it: their jobs are missing from the list. */
 export function NotRead({ paths, className }: { paths: readonly string[]; className?: string }) {
   const t = useTranslations('teachAi');
+  const openFile = useOpenFile();
   if (paths.length === 0) return null;
-  return <p title={paths.join('\n')} data-testid="teach-not-read" className={cn(TERTIARY, className)}>{t('jobs.notRead', { count: paths.length })}</p>;
+  return (
+    <div data-testid="teach-not-read" className={cn(TERTIARY, 'flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1', className)}>
+      <span>{t('jobs.notRead', { count: paths.length })}</span>
+      {paths.map((path) => (
+        <button key={path} type="button" onClick={() => openFile(path)} className={cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), 'max-w-60 truncate')}>
+          {t('jobs.openOne', { file: path.slice(path.lastIndexOf('/') + 1) })}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Why nothing was kept, whole, where the person pressed keep. */

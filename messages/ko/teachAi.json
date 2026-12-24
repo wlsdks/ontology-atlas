@@ -7,6 +7,7 @@
     "add": "업무 추가",
     "find": "업무 찾기",
     "notRead": "읽지 못한 업무 파일 {count}개",
+    "openOne": "{file} 열기",
     "atWork": "{job}, {of}건 중 {done}건 했어요",
     "progress": "{of}건 중 {done}건",
     "new": "새 업무",
@@ -47,7 +48,7 @@
     "signedByTwo": "정한 사람: {decided}, 적은 사람: {typed}, {day}",
     "notRead": "읽지 못한 부분 {count}",
     "gone": "저장된 파일이 없어졌어요",
-    "unreadable": "이 파일을 읽지 못했어요: {file}. 파일을 고치거나, 지우고 다시 저장하세요.",
+    "unreadable": "이 파일을 읽지 못했어요: {file}",
     "openFile": "파일 열기",
     "aboveFirst": "첫 제목 위의 글",
     "notReadWhy": {
