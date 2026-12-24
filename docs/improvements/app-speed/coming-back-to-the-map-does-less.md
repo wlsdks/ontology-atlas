@@ -21,7 +21,7 @@ other half: the map counted the repository's workarounds from the disk again, 1.
 - Once a motion has been over for 0.4 s, the map draws thirty frames a second until it rests, not the
   display's 120 (`use-topology-frame-loop.ts`).
 - The app reads a file again for the count only if its size, times or number changed since the last
-  read (`FileState`, `src-tauri/src/workarounds/count/classified.rs`).
+  read (`CountCache::findings_on_disk`, `src-tauri/src/workarounds/count/classified.rs`).
 - The map shows the last count at once and draws again only for a different one
   (`use-workarounds-report.ts`). Before, each of twelve weeks drew the whole screen again.
 - A map that starts with the workarounds open counts once, not twice.
@@ -44,7 +44,8 @@ start late, and one could stop half way.
 ## What it can miss, and when to go back
 
 A fade longer than 0.4 s ends at thirty frames a second. If one looks rough, record its activity as it
-runs. On Windows every file is still read: its change time needs the file opened.
+runs. A file is trusted unread only where `DiskSource::stamp` vouches for the volume, so on a network
+or exFAT disk every file is still read.
 
 ## Where the idea came from
 
