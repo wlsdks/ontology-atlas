@@ -3,7 +3,7 @@
  * `history`. Silence is never a claim: no end notification is no result; a problem stops being a
  * to-do after 24 hours.
  */
-import type { AcpWorkDecision, AcpWorkReceipt, AcpWorkResult } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { Verdict, WorkDecision, WorkResult } from '@/shared/contract/vault';
 import type { AgentNotification, AgentNotificationKind, VaultProblemCounts } from '@/shared/lib/agent-activity/agent-notifications';
 import {
   AGENT_TASK_IDLE_MS,
@@ -61,10 +61,10 @@ export type BellResult =
       repeat: number;
       request: string;
       tool: string;
-      decision: AcpWorkDecision;
+      decision: Verdict;
       /** True when it applied without a card, not on a person's press. */
       appliedWithoutReview: boolean;
-      result: AcpWorkResult;
+      result: WorkResult;
       items: number;
     };
 
@@ -86,9 +86,9 @@ export interface BellHistoryRow {
   durationMs: number | null;
   running: boolean;
   /** `human-decision` only: what the person answered, and what came of it. */
-  decision: AcpWorkDecision | null;
+  decision: Verdict | null;
   appliedWithoutReview: boolean;
-  result: AcpWorkResult | null;
+  result: WorkResult | null;
 }
 
 /** A day's worth of timeline rows. Not exported: the panel reads it through `BellInbox`. */
@@ -111,7 +111,7 @@ export interface BellInboxInput {
   sessions: readonly AgentWorkSession[];
   /** Already filtered by the muted kinds and already name-resolved by the feed. */
   notifications: readonly AgentNotification[];
-  receipts: readonly AcpWorkReceipt[];
+  receipts: readonly WorkDecision[];
   work: AgentWorkProjection;
   readAt: number;
   nowMs: number;
@@ -149,7 +149,7 @@ function agentFamily(raw: string | null | undefined): string | null {
  * must match; when either is silent, time decides alone.
  */
 function sessionForReceipt(
-  receipt: AcpWorkReceipt,
+  receipt: WorkDecision,
   at: number,
   sessions: readonly AgentWorkSession[],
 ): AgentWorkSession | null {
@@ -262,8 +262,8 @@ export function deriveBellInbox({
     if (item.kind === 'task-start') started.set(taskIdOf(item.id), item);
   }
 
-  const receiptsByTask = new Map<string, AcpWorkReceipt[]>();
-  const orphanReceipts: AcpWorkReceipt[] = [];
+  const receiptsByTask = new Map<string, WorkDecision[]>();
+  const orphanReceipts: WorkDecision[] = [];
   for (const receipt of receipts) {
     const at = Date.parse(receipt.updatedAt);
     if (!Number.isFinite(at)) continue;
@@ -295,7 +295,7 @@ export function deriveBellInbox({
       node: end.node,
       allowed: decided.filter((receipt) => receipt.decision === 'allowed' && !receipt.appliedWithoutReview).length,
       rejected: decided.filter((receipt) => receipt.decision === 'rejected').length,
-      appliedWithoutReview: decided.filter((receipt) => receipt.appliedWithoutReview === true).length,
+      appliedWithoutReview: decided.filter((receipt) => receipt.appliedWithoutReview).length,
     });
   }
 
@@ -311,9 +311,9 @@ export function deriveBellInbox({
       request: receipt.request,
       tool: receipt.tool,
       decision: receipt.decision,
-      appliedWithoutReview: receipt.appliedWithoutReview === true,
+      appliedWithoutReview: receipt.appliedWithoutReview,
       result: receipt.result,
-      items: receipt.items.length,
+      items: receipt.items,
     };
   });
 
@@ -389,7 +389,7 @@ export function deriveBellInbox({
       durationMs: null,
       running: false,
       decision: receipt.decision,
-      appliedWithoutReview: receipt.appliedWithoutReview === true,
+      appliedWithoutReview: receipt.appliedWithoutReview,
       result: receipt.result,
     });
   }

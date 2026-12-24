@@ -8,11 +8,13 @@ use crate::test_folder::TestFolder;
 const LEDGER: &str = "vault_rounds_ledger";
 const CHECK: &str = "vault_finished_check";
 const HEARTBEAT: &str = "vault_agent_heartbeat";
+const WORK: &str = "vault_agent_work";
 
 const PASS: &str = r#"{"v":1,"id":"p1","startedAt":"2026-12-24T07:00:00Z","endedAt":"2026-12-24T07:00:01Z","outcome":"held"}"#;
 
 /// Each fetch with its file.
-const FETCHES: [(&str, &str); 3] = [
+const FETCHES: [(&str, &str); 4] = [
+    (WORK, "acp-work.jsonl"),
     (LEDGER, "rounds-ledger.jsonl"),
     (CHECK, "map-check-result.json"),
     (HEARTBEAT, "agent-activity.json"),
@@ -59,6 +61,17 @@ fn a_newer_rounds_ledger_is_kept_as_it_is() {
     let told = told_of("rounds-ledger.jsonl", &ledger, LEDGER);
     assert_eq!(told["passes"].as_array().map(Vec::len), Some(1));
     assert_eq!((&told["newer"], &told["damaged"]), (&json!(1), &json!(1)));
+}
+
+/// T22
+#[test]
+fn a_newer_line_of_the_agent_work_log_is_counted() {
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/acp-work.jsonl");
+    let told = told_of("acp-work.jsonl", newer, WORK);
+    assert_eq!(
+        told,
+        json!({ "kind": "read", "decisions": [], "newer": 1, "damaged": 0 })
+    );
 }
 
 #[test]

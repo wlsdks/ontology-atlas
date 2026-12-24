@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createVaultAcpWorkReceiptStore,
-  parseAcpWorkReceipts,
-  readAcpWork,
   type AcpWorkReceipt,
 } from './acp-work-receipt';
 
@@ -31,53 +29,6 @@ function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
 }
 
 describe('ACP work receipts', () => {
-  it('reads legacy receipts but never treats a malformed new identity as legacy correlation', () => {
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt()))[0]).not.toHaveProperty('origin');
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ origin: {
-      vaultId: '/vault', sessionGeneration: -1, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1',
-    } })))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), writerCorrelation: { status: 'verified', server: '', tool: 'patch_concept' } }))).toEqual([]);
-  });
-
-  it('rejects impossible permission, result, and structured terminal combinations', () => {
-    const explicitOrigin = { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' };
-    const correlated = { status: 'verified' as const, server: 'atlas-vault', tool: 'patch_concept',
-      toolCall: 'structured-mcp' as const, approval: 'structured-mcp' as const, terminal: 'pending' as const };
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ decision: 'rejected', result: 'completed' })))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ decision: 'allowed', result: 'not-run' })))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ writerCorrelation: correlated })))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ origin: explicitOrigin,
-      result: 'completed', writerCorrelation: correlated })))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ origin: explicitOrigin,
-      result: 'completed', writerCorrelation: { ...correlated, terminal: 'completed' } })))).toHaveLength(1);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ origin: explicitOrigin, decision: 'rejected', result: 'not-run',
-      writerCorrelation: { ...correlated, terminal: 'not-observed' } })))).toHaveLength(1);
-  });
-
-  it('marks a write applied without review, names no approver, and refuses the mark when malformed or on a rejection', () => {
-    const [applied] = parseAcpWorkReceipts(JSON.stringify(receipt({ appliedWithoutReview: true })));
-    expect(applied?.appliedWithoutReview).toBe(true);
-    expect(applied).not.toHaveProperty('approvedBy');
-    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), appliedWithoutReview: false }))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ decision: 'rejected', result: 'not-run', appliedWithoutReview: true })))).toEqual([]);
-  });
-
-  it('reads a row written before 2026-11-29 as applied without review, and drops its approver', () => {
-    const [legacy] = parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: 'auto-approve' }));
-    expect(legacy?.appliedWithoutReview).toBe(true);
-    expect(legacy).not.toHaveProperty('approvedBy');
-    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: 'person' }))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: null }))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt({ decision: 'rejected', result: 'not-run' }), approvedBy: 'auto-approve' }))).toEqual([]);
-  });
-
-  it.each([0, 42, '', 'request-1'])('preserves typed numeric and string request ids, including zero and empty string (%j)', (requestId) => {
-    const origin = { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId, toolCallId: 't-1' };
-    const parsed = parseAcpWorkReceipts(JSON.stringify(receipt({ origin })))[0]!;
-    expect(parsed.origin?.requestId).toBe(requestId);
-    expect(typeof parsed.origin?.requestId).toBe(typeof requestId);
-  });
-
   it('keeps identity bounded and does not serialize task baselines or raw bodies', () => {
     const value = receipt({
       origin: { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' },
@@ -87,29 +38,6 @@ describe('ACP work receipts', () => {
     expect(encoded).not.toContain('taskBaseline');
     expect(encoded).not.toContain('rawInput');
     expect(encoded).not.toContain('codeVerification');
-    const parsed = parseAcpWorkReceipts(encoded)[0]!;
-    (value.origin as { vaultId: string }).vaultId = '/mutated';
-    expect(parsed.origin?.vaultId).toBe('/vault');
-  });
-
-  it('does not merge the same derived id across explicit session identities', () => {
-    const first = receipt({ origin: { vaultId: '/vault', sessionGeneration: 1, sessionId: 's-1', userEventId: 'u-1', requestId: 1, toolCallId: 'same' } });
-    const second = receipt({ origin: { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-2', userEventId: 'u-2', requestId: 1, toolCallId: 'same' }, updatedAt: '2026-08-22T04:00:01.000Z' });
-    expect(parseAcpWorkReceipts(`${JSON.stringify(first)}\n${JSON.stringify(second)}\n`)).toHaveLength(2);
-  });
-  it('keeps the latest snapshot for each decision and skips malformed lines', () => {
-    const raw = [
-      JSON.stringify(receipt()),
-      '{broken',
-      JSON.stringify(receipt({
-        updatedAt: '2026-08-22T04:00:02.000Z',
-        result: 'completed',
-      })),
-    ].join('\n');
-
-    expect(parseAcpWorkReceipts(raw)).toEqual([
-      receipt({ updatedAt: '2026-08-22T04:00:02.000Z', result: 'completed' }),
-    ]);
   });
 
   it('refuses to append when the receipts cannot be read, instead of writing over them', async () => {
@@ -122,7 +50,7 @@ describe('ACP work receipts', () => {
     expect(createWritable).not.toHaveBeenCalled();
   });
 
-  it('keeps every line of a newer Atlas past its own cap, and counts them', async () => {
+  it('keeps every line of a newer Atlas past its own cap', async () => {
     const newer = '{"v":2,"id":"later"}';
     const own = Array.from({ length: 260 }, (_, index) => JSON.stringify(receipt({ id: `r${index}` })));
     let text = [newer, ...own, newer].join('\n');
@@ -132,13 +60,14 @@ describe('ACP work receipts', () => {
       createWritable: async () => ({ write: async (chunk: string) => { text = chunk; }, close: async () => undefined }),
     };
     const root = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
-    await createVaultAcpWorkReceiptStore(root).append(receipt());
+    // The format stands first in a line whatever the order of the receipt's own fields.
+    const { v, ...rest } = receipt({ id: 'last' });
+    await createVaultAcpWorkReceiptStore(root).append({ ...rest, v });
 
     const lines = text.trimEnd().split('\n');
     expect(lines.filter((line) => line === newer)).toHaveLength(2);
     expect(lines).toHaveLength(202);
-    expect(readAcpWork(text).newerLines).toBe(2);
-    expect(readAcpWork('{broken\n').newerLines).toBe(0);
+    expect(lines.at(-1)).toMatch(/^\{"v":1,"id":"last"/);
   });
 
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {
@@ -175,6 +104,6 @@ describe('ACP work receipts', () => {
     releaseFirst();
     await Promise.all([pending, completed]);
 
-    expect(parseAcpWorkReceipts(text)[0].result).toBe('completed');
+    expect(text.trimEnd().split('\n').map((line) => (JSON.parse(line) as AcpWorkReceipt).result)).toEqual(['pending', 'completed']);
   });
 });

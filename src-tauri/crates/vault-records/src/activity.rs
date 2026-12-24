@@ -4,12 +4,11 @@
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
-use confined_files::{FormatStanding, number_standing};
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::VaultRecord;
-use crate::log::{LastLines, LogLine, Pass, each_line, fields_of};
+use crate::fields::Fields;
+use crate::last_lines::{LastLines, LogFormat, Written};
+use crate::log::Pass;
 
 /// As many entries as the bell's inbox and *Needs you* look back over.
 const ENTRIES_SHOWN: usize = 50;
@@ -58,98 +57,42 @@ impl VaultRecord for ActivityLog {
 }
 
 impl ActivityLog {
-    /// Reads a whole log and keeps the last `most` entries, or fails when they weigh over
-    /// [`ENTRIES_MAX_BYTES`]: a shorter list would not say what it lacks. O(bytes) time,
-    /// O([`ENTRIES_MAX_BYTES`] + longest line) memory.
     fn last(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<Self>> {
-        let mut last = LastLines::of(most, ENTRIES_MAX_BYTES);
-        let (mut newer, mut damaged) = (0_u64, 0_u64);
-        let pass = each_line(from, is_out_of_time, |line| {
-            let (read, weight) = match line {
-                LogLine::Whole(line) => (parse(line), line.len()),
-                LogLine::TooLong => (Parsed::Damaged, 0),
-                LogLine::Unended(line) => match parse(line) {
-                    // It is still being written, so it is no damage.
-                    Parsed::Damaged => return,
-                    whole => (whole, line.len()),
-                },
-            };
-            match read {
-                Parsed::Entry(entry) => last.push(entry, weight),
-                Parsed::Newer => newer += 1,
-                Parsed::Damaged => damaged += 1,
-            }
-        })?;
-        match pass {
-            Pass::OutOfTime => Ok(Pass::OutOfTime),
-            Pass::ToTheEnd(()) => Ok(Pass::ToTheEnd(Self::Read {
-                entries: last.whole()?.collect(),
-                newer: Count::of(newer),
-                damaged: Count::of(damaged),
-            })),
-        }
+        let format = LogFormat {
+            own: FORMAT,
+            written: Written::LineByLine,
+            most,
+            max_bytes: ENTRIES_MAX_BYTES,
+        };
+        Ok(
+            LastLines::read(from, format, is_out_of_time, entry)?.map(|last| Self::Read {
+                entries: last.entries,
+                newer: last.newer,
+                damaged: last.damaged,
+            }),
+        )
     }
 }
 
-enum Parsed {
-    Entry(ActivityEntry),
-    Newer,
-    Damaged,
-}
-
-/// The fields of a line, whatever each holds: a newer format may keep a name and change its value.
-#[derive(Deserialize)]
-#[serde(default)]
-#[derive(Default)]
-struct Line {
-    v: Option<Value>,
-    at: Value,
-    tool: Value,
-    target: Value,
-    summary: Value,
-    agent: Value,
-    why: Value,
-}
-
-fn parse(line: &[u8]) -> Parsed {
-    let Some(line) = fields_of::<Line>(line) else {
-        return Parsed::Damaged;
-    };
-    match number_standing(line.v.as_ref(), FORMAT) {
-        FormatStanding::Own => entry(line).map_or(Parsed::Damaged, Parsed::Entry),
-        FormatStanding::Newer => Parsed::Newer,
-        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
-            Parsed::Damaged
-        }
-    }
-}
-
-fn entry(line: Line) -> Option<ActivityEntry> {
+fn entry(mut line: Fields) -> Option<ActivityEntry> {
     Some(ActivityEntry {
-        at: line.at.as_str().and_then(Moment::parse)?,
-        tool: text(line.tool).unwrap_or_default(),
-        target: text(line.target).unwrap_or_default(),
-        summary: text(line.summary)?,
-        agent: text(line.agent),
-        why: text(line.why),
+        at: line.moment("at")?,
+        tool: line.text("tool").unwrap_or_default(),
+        target: line.text("target").unwrap_or_default(),
+        summary: line.text("summary")?,
+        agent: line.text("agent"),
+        why: line.text("why"),
     })
-}
-
-fn text(value: Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     fn read(log: &str, most: usize) -> Value {
         match ActivityLog::last(log.as_bytes(), most, || false).expect("reads") {

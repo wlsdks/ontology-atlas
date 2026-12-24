@@ -43,7 +43,8 @@ import {
   type AgentLiveWorkInput,
   type AgentWorkProjection,
 } from './agent-work-projection';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { WorkDecision } from '@/shared/contract/vault';
+import { workDecisionsOf } from '@/shared/lib/agent-activity/agent-work';
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /**
@@ -93,7 +94,7 @@ export interface AgentActivityFeed {
   sessions: AgentWorkSession[];
   /** The activity log is there but could not be read: `sessions` is empty for a failure, not for a quiet folder. */
   activityLogUnreadable: boolean;
-  workReceipts: AcpWorkReceipt[];
+  workReceipts: WorkDecision[];
   /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
   newerWorkLines: number;
   /** A newer Atlas wrote the heartbeat, so an agent at work now may be missing here. */
@@ -107,7 +108,7 @@ export interface AgentActivityFeed {
 }
 
 export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null): AgentActivityFeed {
-  const { agentActivityLog, agentActivityStatus, acpWork, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'acpWork', 'manifest', 'status');
+  const { agentActivityLog, agentActivityStatus, agentWork, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'agentWork', 'manifest', 'status');
   const locale = useLocale();
   const statusEnabled = useAgentActivityStatusEnabled();
   const notificationsEnabled = useAgentNotificationsEnabled();
@@ -271,9 +272,9 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     lastTargetUnnamed: lastAt !== null && lastNode === null,
     notifications: notificationsEnabled ? notifications : [],
     sessions,
-    activityLogUnreadable: agentActivityLog?.kind === 'unreadable',
-    workReceipts: acpWork.receipts,
-    newerWorkLines: acpWork.newerLines,
+    activityLogUnreadable: agentActivityLog?.kind === 'unreadable' || agentWork.kind === 'unreadable',
+    workReceipts: workDecisionsOf(agentWork),
+    newerWorkLines: agentWork.kind === 'read' ? agentWork.newer : 0,
     newerHeartbeat: agentActivityStatus?.kind === 'newer',
     unreadCount: notificationsEnabled ? countUnread(notifications, readAt) : 0,
     readAt,

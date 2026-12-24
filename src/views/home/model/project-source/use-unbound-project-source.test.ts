@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { ProjectSourceStore } from "@/shared/lib/project-source/project-source-store";
-import type { AcpWorkReceipt } from "@/shared/lib/meaning-transition/acp-work-receipt";
+import type { WorkDecision } from "@/shared/contract/vault";
 import { chatSuggestions } from "@/features/acp-session/model/chat-suggestions/chat-suggestions";
 
 import {
@@ -46,21 +46,20 @@ const NODES = [
 ];
 
 function sourceReceipt(
-  result: AcpWorkReceipt["result"],
+  result: WorkDecision["result"],
   updatedAt: string,
   tool = "connect_project_source",
-): AcpWorkReceipt {
+): WorkDecision {
   return {
-    v: 1,
     id: "source-binding-1",
-    at: "2026-08-30T00:00:00.000Z",
     updatedAt,
     agent: "Codex",
     request: "Connect this project source",
     tool,
     decision: "allowed",
     result,
-    items: [],
+    items: 0,
+    appliedWithoutReview: false,
   };
 }
 
@@ -105,7 +104,7 @@ describe("useProjectSourceReadiness", () => {
       bindingCardinality: 0,
       measuredAt: null,
       proposalSettled: false,
-      acpWorkReceipts: [sourceReceipt("pending", "2026-08-30T00:00:01.000Z")],
+      workDecisions: [sourceReceipt("pending", "2026-08-30T00:00:01.000Z")],
     });
     const { result, rerender } = renderHook(
       ({ refreshToken }) => useProjectSourceReadiness({
@@ -132,7 +131,7 @@ describe("useProjectSourceReadiness", () => {
       bindingCardinality: 0,
       measuredAt: null,
       proposalSettled: false,
-      acpWorkReceipts: [sourceReceipt("completed", "2026-08-30T00:00:02.000Z")],
+      workDecisions: [sourceReceipt("completed", "2026-08-30T00:00:02.000Z")],
     });
     expect(afterToken).not.toBe(beforeToken);
     rerender({ refreshToken: afterToken });
@@ -162,19 +161,19 @@ describe("useProjectSourceReadiness", () => {
     };
     const withoutReceipt = buildProjectSourceReadinessRefreshToken({
       ...base,
-      acpWorkReceipts: [],
+      workDecisions: [],
     });
     expect(buildProjectSourceReadinessRefreshToken({
       ...base,
-      acpWorkReceipts: [sourceReceipt("pending", "2026-08-30T00:00:01.000Z")],
+      workDecisions: [sourceReceipt("pending", "2026-08-30T00:00:01.000Z")],
     })).toBe(withoutReceipt);
     expect(buildProjectSourceReadinessRefreshToken({
       ...base,
-      acpWorkReceipts: [sourceReceipt("completed", "2026-08-30T00:00:02.000Z", "add_concept")],
+      workDecisions: [sourceReceipt("completed", "2026-08-30T00:00:02.000Z", "add_concept")],
     })).toBe(withoutReceipt);
     expect(buildProjectSourceReadinessRefreshToken({
       ...base,
-      acpWorkReceipts: [sourceReceipt("completed", "2026-08-30T00:00:03.000Z")],
+      workDecisions: [sourceReceipt("completed", "2026-08-30T00:00:03.000Z")],
     })).not.toBe(withoutReceipt);
   });
 

@@ -111,6 +111,7 @@ export const TEXT_COMMANDS = [
 export const RECORD_FILES = {
   vault_activity_log: ".ontology-atlas/activity.jsonl",
   vault_agent_heartbeat: ".ontology-atlas/agent-activity.json",
+  vault_agent_work: ".ontology-atlas/acp-work.jsonl",
   vault_finished_check: ".ontology-atlas/map-check-result.json",
   vault_rounds_ledger: ".ontology-atlas/rounds-ledger.jsonl",
 };

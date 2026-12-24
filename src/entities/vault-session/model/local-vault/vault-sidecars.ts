@@ -14,16 +14,11 @@ import {
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
-import {
-  NO_ACP_WORK,
-  readAcpWork,
-  type AcpWork,
-} from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { NO_AGENT_WORK, type AgentWorkRead } from '@/shared/lib/agent-activity/agent-work';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
 import { NO_AGENT_ACTIVITY, agentActivityStatusOf, type AgentActivityStatus } from '../agent-activity-status';
 import {
-  ACP_WORK_RECEIPT_PATH,
   CODEX_CONFIG_PATH,
   MCP_CONFIG_EXAMPLE_PATH,
   MCP_CONFIG_PATH,
@@ -208,7 +203,7 @@ export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWork: AcpWork;
+  agentWork: AgentWorkRead;
   mapAnalysisRecord: MapAnalysisRecordState;
 }
 
@@ -218,7 +213,7 @@ const SIDECAR_READERS: {
   agentConfigStatus: readAgentConfigStatus,
   agentActivityStatus: readAgentActivityStatus,
   agentActivityLog: readAgentActivityLog,
-  acpWork: readAcpWorkOf,
+  agentWork: readAgentWork,
   mapAnalysisRecord: readMapAnalysisRecord,
 };
 
@@ -266,9 +261,9 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-async function readAcpWorkOf(handle: FileSystemDirectoryHandle): Promise<AcpWork> {
-  const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
-  return raw ? readAcpWork(raw) : NO_ACP_WORK;
+async function readAgentWork(handle: FileSystemDirectoryHandle): Promise<AgentWorkRead> {
+  const told = await toldRecord('vault_agent_work', handle);
+  return told.kind === 'gone' ? NO_AGENT_WORK : told;
 }
 
 async function writeRootFileIfMissing(

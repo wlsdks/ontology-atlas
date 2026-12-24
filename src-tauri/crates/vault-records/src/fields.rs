@@ -14,6 +14,10 @@ pub(crate) trait Word: Copy + 'static {
     }
 }
 
+/// The field is there and does not read, which is not a field that is missing.
+#[derive(Debug)]
+pub(crate) struct Misread;
+
 pub(crate) struct Fields(Map<String, Value>);
 
 impl Fields {
@@ -39,6 +43,18 @@ impl Fields {
         self.0.remove(name).and_then(Self::of)
     }
 
+    /// The record of a field that may be missing.
+    pub(crate) fn optional<Told>(
+        &mut self,
+        name: &str,
+        read: impl FnOnce(Self) -> Option<Told>,
+    ) -> Result<Option<Told>, Misread> {
+        match self.0.remove(name) {
+            None => Ok(None),
+            Some(value) => Self::of(value).and_then(read).map(Some).ok_or(Misread),
+        }
+    }
+
     pub(crate) fn text(&mut self, name: &str) -> Option<String> {
         match self.0.remove(name)? {
             Value::String(text) => Some(text),
@@ -59,6 +75,17 @@ impl Fields {
             Value::String(text) => Some(text),
             _ => None,
         })
+    }
+
+    pub(crate) fn whole_list(&mut self, name: &str) -> Option<Vec<Value>> {
+        match self.0.remove(name)? {
+            Value::Array(items) => Some(items),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn is_text(&self, name: &str, text: &str) -> bool {
+        self.0.get(name).and_then(Value::as_str) == Some(text)
     }
 
     /// The items of a list that `read` can read.

@@ -6,6 +6,8 @@ export interface VaultOperations {
   vault_activity_log: { kind: 'fetch'; input: VaultRecordAsked; output: ActivityLog; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** Whether an agent says it is at work in a vault. */
   vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The writes agents in the app asked for in a vault. */
+  vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What ran in a vault, from its rounds ledger. */
@@ -41,6 +43,23 @@ newer: Count,
 damaged: Count, };
 
 export type AgentState = "planning" | "editing" | "verifying" | "blocked" | "complete";
+
+/**
+ * The writes the agents in the app asked for in one vault. The counts are of the whole file.
+ */
+export type AgentWork = { "kind": "absent" } | { "kind": "read",
+/**
+ * The last ones, each as its last line has it, the newest at the end.
+ */
+decisions: Array<WorkDecision>,
+/**
+ * Lines a newer Atlas wrote.
+ */
+newer: Count,
+/**
+ * Lines that do not read.
+ */
+damaged: Count, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -413,3 +432,30 @@ export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-f
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 
 export type VaultSentLogInput = { vaultPath: AskedVault, };
+
+export type Verdict = "allowed" | "rejected";
+
+/**
+ * One write an agent asked for, and what was decided.
+ */
+export type WorkDecision = { id: WorkDecisionId, updatedAt: Moment,
+/**
+ * The program that runs the agent, `claude-acp`.
+ */
+agent: string,
+/**
+ * What the person had asked, cut short.
+ */
+request: string, tool: string, decision: Verdict, result: WorkResult,
+/**
+ * Concepts and relations it would write.
+ */
+items: Count,
+/**
+ * Written without a card, so no person pressed.
+ */
+appliedWithoutReview: boolean, };
+
+export type WorkDecisionId = string;
+
+export type WorkResult = "pending" | "completed" | "failed" | "cancelled" | "not-run";

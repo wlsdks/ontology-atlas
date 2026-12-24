@@ -20,7 +20,7 @@ export const SIDECAR_PATHS = {
   agentConfigStatus: [MCP_CONFIG_PATH, MCP_CONFIG_EXAMPLE_PATH, CODEX_CONFIG_PATH],
   agentActivityStatus: [AGENT_ACTIVITY_RELATIVE_PATH],
   agentActivityLog: [ACTIVITY_LOG_PATH],
-  acpWork: [ACP_WORK_RECEIPT_PATH],
+  agentWork: [ACP_WORK_RECEIPT_PATH],
   mapAnalysisRecord: [MAP_ANALYSIS_RECORD_PATH],
 } as const satisfies Record<string, readonly string[]>;
 

@@ -1,3 +1,4 @@
+import { RECORD_FILES } from '@/scripts/design/look/source-text-program.mjs';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -36,8 +37,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
 }));
 vi.mock('@/shared/lib/atlas-client/call', () => ({
-  call: async (name: string) => {
-    opened.paths.push(name === 'vault_agent_heartbeat' ? '.ontology-atlas/agent-activity.json' : '.ontology-atlas/activity.jsonl');
+  call: async (name: keyof typeof RECORD_FILES) => {
+    opened.paths.push(RECORD_FILES[name]);
     return { kind: 'ok', value: { kind: 'absent' } };
   },
 }));
