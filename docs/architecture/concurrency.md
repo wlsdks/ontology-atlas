@@ -12,13 +12,21 @@ date: 2026-12-21
 inbox. Work that waits on the disk or on a program runs on one bounded blocking pool, with a
 deadline. Nobody waits without a deadline, no queue is unbounded, no lock is held across a wait,
 and time is read from one clock port. The rules are held by a lint file for new crates and by
-ratchets for old code. Words: [glossary.md](glossary.md). Numbers:
+a list of names for old code (R8). Words: [glossary.md](glossary.md). Numbers:
 [quality-and-budgets.md](quality-and-budgets.md). Which actors exist and who restarts them:
 [processes.md](processes.md).
 
-## 1. What is wrong today
+**What runs today.** `actor-kit` holds the lane, the bound on what may run at once (`Slots`) and the word for
+what is known. No actor, inbox or restart guard exists; they come with the first slice that has an inbox
+(S16). A fetch and an act run on the blocking pool through the door, and an older command through
+`blocking.rs` of the app crate.
 
-The app crate has several patterns side by side, and nothing chooses between them (N10):
+## 1. What was wrong on 2026-12-21
+
+(Counted then. What is left of the static locks, thread starts and queues without a bound is `waits` in
+`src-tauri/shrinking-lists.toml`, R8, and a new one fails.)
+
+The app crate had several patterns side by side, and nothing chose between them (N10):
 
 | Pattern | Count | The trouble |
 |---|---|---|
@@ -28,7 +36,7 @@ The app crate has several patterns side by side, and nothing chooses between the
 | static locks | 78 | process-wide state keyed by nothing; see [facts.md](facts.md), section 1 |
 | `try_lock` | 18 | "busy" is answered as "nothing", which a caller can read as a fact |
 | unbounded channels, against 11 bounded | 31 | a slow consumer grows memory without limit |
-| a flag used as a lock | `work_status/activity.rs:47` | no guard: a panic leaves it set for the life of the app |
+| a flag used as a lock | `work_status/activity.rs` | no guard: a panic left it set for the life of the app. Since S01 it is cleared however the read ends |
 
 The installed app held 72 threads in one reading (M3).
 
@@ -56,7 +64,7 @@ The installed app held 72 threads in one reading (M3).
 | **C1** | **State that lives long has one owner.** An owner whose steps cannot wait is a value behind one short lock ([processes.md](processes.md), section 3); an owner that waits is an actor: one async task, and others send messages. No new static lock | one owner is invariant I1 in code; a lock shared by callers is how facts got keyed by nothing |
 | **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `act-busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
 | **C3** | **An actor never waits for another actor's answer.** It sends and goes on; the answer comes back as a message | two actors waiting on each other is the only way this pattern can deadlock |
-| **C4** | **Anything that can block runs through one function**, `run_blocking(class, deadline, work)`, on the one blocking pool, with a bound per class | one place to bound, time and count; a runtime worker is never held. S06 builds it in `actor-kit` ([migration.md](migration.md)) |
+| **C4** | **Anything that can block runs through one function**, `run_blocking(class, deadline, work)`, on the one blocking pool, with a bound per class | one place to bound, time and count; a runtime worker is never held. Not built as one function: a fetch is bounded by `Slots` in `actor-kit` and by its own deadline |
 | **C5** | **Every wait on something outside has a deadline, made by the clock port, and expiry is a named outcome**, never silence. For a program, expiry ends its process group | invariant I10. One ask has one deadline: every read under it is given what is left of the same budget, so five reads in a row cannot take five deadlines |
 | **C6** | **Cancellation runs down a tree, for reads, turns and attempts.** The app holds a root token; an actor, a turn and an attempt each hold a child. Ending the parent ends the children. **An act hangs from the root alone**, never from its caller | a closed window, a cancelled turn and a quit are then one mechanism; a half-done act is never cut because someone stopped looking |
 
@@ -77,8 +85,9 @@ The kind of thing decides, never its author:
 | parsing one line or one tail larger than Q41 | the blocking pool, through `run_blocking`. An agent's line may be as large as N21, and parsing it on an async task would hold a runtime worker that long. Parsing a session-file tail belongs to the lane's read, not to the owner's fold |
 | a wait the kernel offers only as a blocking call (the exit notices of M4, a terminal's read in a keeper) | a dedicated thread, on a named list with its reason |
 
-A fresh OS thread is therefore an exception with a name, not a habit. The list starts with one
-entry in the app process: the kernel's exit-notice queue.
+A fresh OS thread is therefore an exception with a name, not a habit. The list is to start with
+one entry in the app process, the kernel's exit-notice queue; today the thread starts of the app crate stand in
+`waits`.
 
 ### 2.3 Classes of blocking work
 
@@ -182,10 +191,10 @@ row, not of the pattern.
 | Mechanism | What it refuses | Where |
 |---|---|---|
 | a lint file shared by every service crate | an unbounded channel; `std::thread::spawn`; blocking in place; waiting on a program with no deadline; a static lock; reading the time outside the clock port | `cargo clippy`; the technique of `src-tauri/clippy.toml` |
-| the inbox constructor | an inbox with no overflow rule | the type |
-| ratchet R8 | a rise in the app crate's counts of the old patterns | a contract test that counts |
-| a test of the restart guard | an actor that fails more often than Q11 and is still restarted | unit test with a failing actor |
+| the inbox constructor (S16) | an inbox with no overflow rule | the type |
+| R8 | a new static lock, thread start or queue without a bound in the app crate that is not on its list | `source-rules/tests/structure_rules/waits.rs` |
+| a test of the restart guard (S16) | an actor that fails more often than Q11 and is still restarted | unit test with a failing actor |
 | the fleet gate | a thread count that grows with agents (Q17) | [quality-and-budgets.md](quality-and-budgets.md), section 5 |
 
 Old code is not rewritten for this file's sake. A family moves to the pattern when it moves into
-its service crate, for its own reasons; until then the ratchet only stops the counts from rising.
+its service crate, for its own reasons; until then the list only stops new ones.

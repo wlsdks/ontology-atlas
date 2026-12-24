@@ -163,7 +163,7 @@ Used by the files under [detail/](detail/).
 | Word | Meaning |
 |---|---|
 | **Budget** | a count or a size that must hold on a fixture, with the slice that must first meet it |
-| **Ratchet** | a count that may only fall |
+| **Ratchet** | a committed list of names or a count that may only fall, held by a test. A count no test holds is a target, not a ratchet |
 | **Fleet fixture** | the scripted test world of many agents and worktrees |
 | **Architecture test** | a test that reads the code's structure and fails with the fix in its message |
 
