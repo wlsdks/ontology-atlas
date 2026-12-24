@@ -66,7 +66,7 @@ export function useKeepRules(folder: TeachFolder) {
       const write = await folder.keep(workId, said, decidedBy);
       if (write) {
         keepLastWrite(lastKey, write);
-        toast.show(t(said.kind === 'sentence' ? 'undo.keptJob' : 'undo.kept'), 'success', { label: t('undo.press'), onClick: () => void undo(write) }, { offer: lastKey });
+        toast.show(t(said.kind === 'sentence' ? 'undo.keptJob' : 'undo.kept'), 'success', { label: t('undo.press'), onClick: () => void undo(write), undoes: true }, { offer: lastKey });
       }
       // The press that kept a whole job goes with it.
       if (said.kind === 'sentence') settleFocus();
