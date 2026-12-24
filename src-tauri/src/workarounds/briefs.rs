@@ -8,6 +8,7 @@
 mod one_line;
 
 use std::fmt::Write as _;
+use std::path::Path;
 
 use tauri::AppHandle;
 use workaround_count::WorkaroundFinding;
@@ -18,9 +19,36 @@ use one_line::{code, title};
 /// The counted lines a fix brief lists; the rest are counted in one line.
 const LISTED_FINDINGS: usize = 30;
 
-/// A fix or base worktree holds no installed dependencies; this installs them from the local store,
-/// which works without a network.
-const INSTALL: &str = "pnpm install --frozen-lockfile --offline";
+/// What installs a new worktree's dependencies from this computer alone, by the lock file it holds.
+const INSTALLS: [(&str, &str); 5] = [
+    ("pnpm-lock.yaml", "pnpm install --frozen-lockfile --offline"),
+    ("package-lock.json", "npm ci --offline"),
+    ("yarn.lock", "yarn install --offline"),
+    ("bun.lock", "bun install --frozen-lockfile"),
+    ("bun.lockb", "bun install --frozen-lockfile"),
+];
+
+/// How a conversation is told to install in a worktree of the repository; `None` when its root holds
+/// no lock file of a program named here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Install(Option<&'static str>);
+
+impl Install {
+    pub(crate) fn of(worktree: &Path) -> Self {
+        let held = |(lock, _): &&(&str, &str)| worktree.join(lock).is_file();
+        Self(INSTALLS.iter().find(held).map(|&(_, command)| command))
+    }
+
+    fn told(self) -> String {
+        self.0.map_or_else(
+            || {
+                "install what its checks need, the way the repository's own instructions say,"
+                    .into()
+            },
+            |command| format!("run `{command}`"),
+        )
+    }
+}
 
 /// What the fixing conversation is told.
 pub(crate) struct FixBrief<'a> {
@@ -34,6 +62,7 @@ pub(crate) struct FixBrief<'a> {
     /// Absolute path of the fix's worktree.
     pub(crate) worktree: &'a str,
     pub(crate) branch: &'a str,
+    pub(crate) install: Install,
 }
 
 /// What the checking conversation is told.
@@ -45,6 +74,7 @@ pub(crate) struct CheckBrief<'a> {
     pub(crate) branch: &'a str,
     /// Repository-relative check files the fix added or changed.
     pub(crate) check_files: &'a [String],
+    pub(crate) install: Install,
 }
 
 /// What a shape is, in a clause.
@@ -83,7 +113,9 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
         findings,
         worktree,
         branch,
+        install,
     } = brief;
+    let install = install.told();
     let place = title(place);
     let (folder, worktree, branch) = (code(folder), code(worktree), code(branch));
     let mut text = format!(
@@ -106,7 +138,7 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     let _ = write!(
         text,
         "\nWork in {worktree}, on branch {branch}, made from the commit the person has checked out. \
-         It has no installed dependencies: run `{INSTALL}` in it before any test or lint, and leave \
+         It has no installed dependencies: {install} in it before any test or lint, and leave \
          them installed, since the check runs there without installing again.\n\n\
          1. Find what makes each wait or each silenced error necessary, and change that. Moving the \
          call into a helper, renaming it, or adding a timer, a catch or a lint disable elsewhere is \
@@ -142,7 +174,9 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
         worktree,
         branch,
         check_files,
+        install,
     } = brief;
+    let install = install.told();
     let [base_worktree, worktree, branch] =
         [base_worktree, worktree, branch].map(|text| code(text));
     let mut text = format!(
@@ -157,7 +191,7 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
     }
     let _ = write!(
         text,
-        "\n1. The old code has no installed dependencies: run `{INSTALL}` in it first; the new \
+        "\n1. The old code has no installed dependencies: {install} in it first; the new \
          code's were installed by the conversation that made the fix, and you cannot write there. \
          If the install fails, run nothing more and report `error` for both sides.\n\
          2. Pick the one command that runs these checks, such as the test runner on these files, \
@@ -231,6 +265,7 @@ mod tests {
     }
 
     const WORKTREE: &str = "/data/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas";
+    const PNPM: Install = Install(Some("pnpm install --frozen-lockfile --offline"));
     const BRANCH: &str = "atlas/fix-focusLater-map-canvas";
 
     #[test]
@@ -243,6 +278,7 @@ mod tests {
             findings: &findings,
             worktree: WORKTREE,
             branch: BRANCH,
+            install: PNPM,
         });
         for line in 1..=3 {
             assert!(
@@ -255,9 +291,22 @@ mod tests {
         assert!(text.contains(&format!("`{BRANCH}`")));
         // The verdict counts a test file or a lint rule with its configuration, nothing else.
         assert!(text.contains("a test file, or a lint rule"));
-        assert!(text.contains(&format!("run `{INSTALL}` in it")));
+        assert!(text.contains("run `pnpm install --frozen-lockfile --offline` in it"));
         assert!(text.contains("with your own shell from this worktree"));
         assert!(text.contains("Do not commit: Git's folders are closed to you"));
+    }
+
+    #[test]
+    fn a_brief_names_the_install_of_the_lock_file_the_worktree_holds() {
+        let worktree = tempfile::tempdir().unwrap();
+        let told = || Install::of(worktree.path()).told();
+        assert!(told().contains("the repository's own instructions"));
+        for (lock, command) in INSTALLS {
+            let lock = worktree.path().join(lock);
+            std::fs::write(&lock, "").unwrap();
+            assert_eq!(told(), format!("run `{command}`"));
+            std::fs::remove_file(lock).unwrap();
+        }
     }
 
     #[test]
@@ -270,6 +319,7 @@ mod tests {
             findings: &findings,
             worktree: WORKTREE,
             branch: BRANCH,
+            install: PNPM,
         });
         assert!(text.contains("Canvas.tsx:30`"));
         assert!(!text.contains("Canvas.tsx:31`"));
@@ -287,6 +337,7 @@ mod tests {
             worktree: WORKTREE,
             branch: BRANCH,
             check_files: &files,
+            install: PNPM,
         });
         assert!(text.contains(&format!("Old code: `{WORKTREE}-base`")));
         assert!(text.contains(&format!("New code: `{WORKTREE}`")));
@@ -295,7 +346,7 @@ mod tests {
         }
         assert_eq!(text.trim_end().lines().last(), Some(RESULT_FORMAT));
         // An install that fails is reported as an error on both sides, which judges as not run.
-        assert!(text.contains(&format!("run `{INSTALL}` in it first")));
+        assert!(text.contains("run `pnpm install --frozen-lockfile --offline` in it first"));
         assert!(text.contains("report `error` for both sides"));
         assert!(text.contains("with your own shell from that worktree's root"));
     }
