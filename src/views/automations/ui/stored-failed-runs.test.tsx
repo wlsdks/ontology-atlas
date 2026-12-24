@@ -76,3 +76,10 @@ it('offers no Details for a refused commit that kept no text', async () => {
   render(<IntlProvider locale="en" messages={en}><AutomationRunHistory entries={[run]} named /></IntlProvider>);
   expect(screen.queryByRole('button', { name: en.acpChat.trouble.details })).not.toBeInTheDocument();
 });
+
+it('says a check was not saved because a newer Atlas wrote the result, and shows no code', async () => {
+  const { run } = await readLine({ ...MAP_CHECK, end: 'failedRecord', detail: 'written-by-newer-atlas' });
+  const { container } = render(<IntlProvider locale="en" messages={en}><AutomationRunHistory entries={[run]} named /></IntlProvider>);
+  expect(container).toHaveTextContent('This check does not count: a newer Atlas wrote .ontology-atlas/map-check-result.json');
+  expect(container).not.toHaveTextContent('written-by-newer-atlas');
+});

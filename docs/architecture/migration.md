@@ -268,8 +268,8 @@ read alone would leave two copies of its rule.
 
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
-| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose list of exceptions names only the files of S30 and S19 |
-| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/save_over.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions are the files of S30 and S19 and, listed apart, the three files S29 left with the page: `analyses/`, `library-collections.json` and `acp-work.jsonl`, which wait for a slice |
+| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
 | Fails today | a finished check overwrites a newer `map-check-result.json` (T22) |
@@ -929,6 +929,9 @@ pass the door (S10).
   swallows the next record, so S28e has only the closing line of its own.
 - 2026-12-24: S28e, as built, is in the same Revisions; the format is in
   [its decision](../records/decisions/2026-12-24-sent-request-ends-in-its-own-line-96f0f206-bf8e-4d7c-b00e-16fe5c1d0da2.md).
+- 2026-12-24: S28f, as built, is in the same Revisions, and S28 is done. T22 holds for
+  `rounds-ledger.jsonl`, `map-check-result.json` and the source briefing's `llm-audit.jsonl`, so S28 has
+  no line in `NO_CASE_YET`. Three files the page parses belong to no slice; its test names them.
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a

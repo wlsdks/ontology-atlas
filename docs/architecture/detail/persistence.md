@@ -149,7 +149,8 @@ again.
 
 **The vault's own files follow the same kinds.** The page writes `library-collections.json` and
 `acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,
-a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). The
+a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). It
+refuses the same way to replace or remove a newer `map-check-result.json`, read at the rename. The
 fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The records under `analyses/`
 and `meaning-transitions/` are made once and never replaced; a newer one is refused as such on read.
 An artifact names no format: its name is the digest of its bytes, so other bytes there are refused.
@@ -185,7 +186,8 @@ are written; these break the kind they belong to and change in the slice named:
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
 | `llm-audit.jsonl` | log | its reader counts the lines of another `v` and the screen says how many (S28d); its writer only appends, and a request's end is a line that names it (S28e) | met |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
-| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log; the heartbeat `agent-activity.json` is scratch | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | the ledger, the check result and the heartbeat S28f; `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
+| `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
+| `connectors.json`, `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
 
 A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
 calls; its inventory test fails on day one for each file this table and S04's walk find.
