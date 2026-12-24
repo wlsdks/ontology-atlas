@@ -10,7 +10,7 @@ export interface TitleRoom {
   meets(id: string, lines: readonly PlacedName[]): ReadonlySet<string>;
   /** Holds `lines` as `id`'s title, in place of what it held before. */
   hold(id: string, lines: readonly PlacedName[]): void;
-  /** Whether `lines` of `id` stand nearer to its own disc than to any other domain's or project's. */
+  /** Whether `lines` of `id` stand nearer to its own disc than to any other domain's or project's disc or title. */
   nearestOwn(id: string, lines: readonly PlacedName[]): boolean;
   /** Whether a lit line runs through `lines` of `id`. */
   crossed(id: string, lines: readonly PlacedName[]): boolean;
@@ -122,8 +122,8 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
     if (!lines || room.meets(id, lines).size > 0 || room.crossed(id, lines)) return;
     set(id, place!, lines);
   };
-  /** Stands `id` on the first of its places that is clear. */
-  const stand = (id: string) => {
+  /** Stands `id` on the first of its places that is clear, `spare` ones too unless told not to. */
+  const stand = (id: string, spare = true) => {
     const title = titles.get(id);
     if (!title || standing.has(id)) return;
     const kept = before?.ids.has(id) ? before.sides.get(id) : undefined;
@@ -131,6 +131,7 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
     const offDiscs: { place: number; lines: PlacedName[] }[] = [];
     let chosen: { place: number; lines: PlacedName[] } | undefined;
     for (const place of order) {
+      if (!spare && place >= title.spareFrom) continue;
       const lines = clearAt(id, place);
       if (!lines) continue;
       offDiscs.push({ place, lines });
@@ -141,6 +142,7 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
       break;
     }
     if (chosen) set(id, chosen.place, room.crossed(id, chosen.lines) ? backed(chosen.lines) : chosen.lines);
+    else if (!spare) return;
     else if (id === input.focusId) set(id, title.tries[0]!, backed(title.at(title.tries[0]!)));
     else offDiscs.some(({ place, lines }) => pushesCaptions(id, place, lines));
   };
@@ -151,11 +153,14 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
   const mayShow = [...titles.keys()].filter((id) => !ceiling || ceiling.has(id));
   const ofProjects = mayShow.filter((id) => projects.has(id));
   for (const id of mayShow) if (input.named.has(id)) stand(id);
-  // Every project before any domain; of each, the names shown before stay ahead of any that must change
-  // places, and those ahead of any new one.
+  // Every project before any domain. Of each, the names shown before stay ahead of any that must change
+  // places, and those ahead of any new one; a spare place is taken only once no side is left to give,
+  // so it is measured against every title already on one.
   for (const ids of [ofProjects, mayShow.filter((id) => !projects.has(id))]) {
+    for (const id of ids) if ((before?.sides.get(id) ?? Infinity) < titles.get(id)!.spareFrom) stayPut(id);
     for (const id of ids) stayPut(id);
     for (const id of ids) if (before?.ids.has(id)) stand(id);
+    for (const id of ids) stand(id, false);
     for (const id of ids) stand(id);
   }
   for (const id of ofProjects) caption(id);

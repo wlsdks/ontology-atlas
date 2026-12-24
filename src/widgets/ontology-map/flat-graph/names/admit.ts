@@ -265,9 +265,12 @@ export function admit(
       }),
       nearestOwn: (id, lines) => lines.every((n) => stepScales.every((s, i) => {
         const b = worldBox(at(id), grown(n.box, -tokens.namePadPx), s);
-        const gap = (p: Point, r: number) => Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) * s - r * growthIn[i]!;
-        const own = gap(at(id), input.discRadius(id));
-        return !stepDiscs.some(grown(b, own / s), (d) => d.id !== id && (model.domainById.has(d.id) || projectIds.has(d.id)) && gap(d.at, d.r) <= own);
+        const gap = (o: Box) => Math.hypot(Math.max(b.minX - o.maxX, 0, o.minX - b.maxX), Math.max(b.minY - o.maxY, 0, o.minY - b.maxY)) * s;
+        const toDisc = (p: Point, r: number) => gap({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y }) - r * growthIn[i]!;
+        const own = toDisc(at(id), input.discRadius(id));
+        const near = grown(b, own / s);
+        return !stepDiscs.some(near, (d) => d.id !== id && (model.domainById.has(d.id) || projectIds.has(d.id)) && toDisc(d.at, d.r) <= own)
+          && !filed.some(near, (o) => o.id !== id && held.get(o.id) === o.by && gap(worldBox(o.at, grown(o.name.box, -tokens.namePadPx), s)) <= own);
       })),
       meets: (id, lines) => {
         const met = new Set<string>();

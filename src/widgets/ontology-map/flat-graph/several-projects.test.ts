@@ -346,22 +346,28 @@ describe("the names of a crowded folder of several projects", () => {
     }
   });
 
-  it("names a domain whose four sides are taken at its corner or a little farther out, nearer its own mark than any other", () => {
+  it("names a domain whose four sides are taken at its corner or a little farther out, nearer its own mark than any other mark or name", () => {
     const { ids, names, sides } = namesAt(floor);
     // The four sides alone name 39 of the ninety.
-    expect([...thirty.domainById.keys()].filter((id) => ids.has(id)).length).toBeGreaterThanOrEqual(60);
-    const marks = [...layout.positions].filter(([id]) => kindOf(id) !== "capability");
-    const radius = radiusAt(floor);
-    const nearest = names.filter(({ id }) => kindOf(id) === "domain" && sides.get(id)! >= TITLE_SIDES.length).map((n) => {
+    expect([...thirty.domainById.keys()].filter((id) => ids.has(id)).length).toBeGreaterThanOrEqual(50);
+    const glyphs = (n: (typeof names)[number]) => {
       const at = layout.positions.get(n.id)!;
-      const from = ([id, mark]: (typeof marks)[number]) => {
-        const [x, y] = [(mark.x - at.x) * floor, (mark.y - at.y) * floor];
-        return Math.hypot(Math.max(n.box.minX + P.namePadPx - x, 0, x - n.box.maxX + P.namePadPx), Math.max(n.box.minY + P.namePadPx - y, 0, y - n.box.maxY + P.namePadPx)) - radius(id);
-      };
-      return [n.id, marks.toSorted((a, b) => from(a) - from(b))[0]![0]];
+      return { minX: at.x * floor + n.box.minX + P.namePadPx, maxX: at.x * floor + n.box.maxX - P.namePadPx, minY: at.y * floor + n.box.minY + P.namePadPx, maxY: at.y * floor + n.box.maxY - P.namePadPx };
+    };
+    const radius = radiusAt(floor);
+    const others = [
+      ...[...layout.positions].filter(([id]) => kindOf(id) !== "capability").map(([id, { x, y }]) => ({ id, minX: x * floor, maxX: x * floor, minY: y * floor, maxY: y * floor, r: radius(id) })),
+      ...names.filter(({ id }) => kindOf(id) !== "capability").map((n) => ({ id: n.id, ...glyphs(n), r: 0 })),
+    ];
+    const spare = names.filter(({ id }) => kindOf(id) === "domain" && sides.get(id)! >= TITLE_SIDES.length);
+    expect(spare.length).toBeGreaterThan(0);
+    const misread = spare.flatMap((n) => {
+      const box = glyphs(n);
+      const from = (o: (typeof others)[number]) => Math.hypot(Math.max(box.minX - o.maxX, 0, o.minX - box.maxX), Math.max(box.minY - o.maxY, 0, o.minY - box.maxY)) - o.r;
+      const own = from(others.find(({ id }) => id === n.id)!);
+      return others.filter((o) => o.id !== n.id && from(o) < own - 0.1).map((o) => `${n.id} nearer ${o.id}`);
     });
-    expect(nearest.length).toBeGreaterThan(0);
-    expect(nearest.filter(([id, mark]) => id !== mark)).toEqual([]);
+    expect(misread).toEqual([]);
   });
 
   it("names a domain the overview left out once it is pointed at", () => {

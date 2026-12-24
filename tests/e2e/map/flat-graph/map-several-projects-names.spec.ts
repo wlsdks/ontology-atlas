@@ -33,11 +33,9 @@ function folderOf(projects: readonly Project[]): Record<string, string> {
 const PACKAGES = ["로그 수집", "알림 전송", "인증 토큰", "파일 저장", "결제 연동", "주소 검색", "메일 발송", "이미지 변환", "번역", "캐시", "설정 읽기"];
 const PARTS = [["받기", "보내기"], ["만들기", "검증"], ["읽기", "쓰기"], ["조회", "갱신"]];
 const SHOP: Project = ["매장 앱", [["주문", 6], ["결제", 5], ["회원", 5], ["재고", 4], ["배송", 4], ["상품", 6]]];
-/** The large project's domains: their own capabilities stand on all four sides of some of them. */
-const SHOP_DOMAINS = SHOP[1].map((_, d) => `domain:p00-d${d}`);
 const FOLDERS = {
-  "one large and eleven small": { projects: [SHOP, ...PACKAGES.map((name, k): Project => [name, PARTS[k % 4]!.slice(0, 1 + (k % 2)).map((part) => [`${name} ${part}`, 3] as const)])], named: 12, domains: SHOP_DOMAINS },
-  "thirty alike": { projects: Array.from({ length: 30 }, (_, k): Project => [`패키지 ${k + 1}`, [[`입력 ${k + 1}`, 3], [`처리 ${k + 1}`, 3], [`출력 ${k + 1}`, 3]]]), named: 27, domains: [] },
+  "one large and eleven small": { projects: [SHOP, ...PACKAGES.map((name, k): Project => [name, PARTS[k % 4]!.slice(0, 1 + (k % 2)).map((part) => [`${name} ${part}`, 3] as const)])], named: 12 },
+  "thirty alike": { projects: Array.from({ length: 30 }, (_, k): Project => [`패키지 ${k + 1}`, [[`입력 ${k + 1}`, 3], [`처리 ${k + 1}`, 3], [`출력 ${k + 1}`, 3]]]), named: 27 },
 };
 
 /** Every name that meets a disc not its own or another concept's name, and how many projects are named. */
@@ -66,7 +64,7 @@ async function readNames(page: Page, slackPx = 0.01) {
 for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720 }]) {
   test.describe(`at ${viewport.width}`, () => {
     test.use({ viewport });
-    for (const [name, { projects, named, domains }] of Object.entries(FOLDERS)) {
+    for (const [name, { projects, named }] of Object.entries(FOLDERS)) {
       test(`${name}: no name stands on another mark or name, zoomed in or out`, async ({ page }) => {
         await installDesktopRailRuntime(page, folderOf(projects), undefined, { replaceFixture: true });
         await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off&index=collapsed", { waitUntil: "domcontentloaded" });
@@ -75,7 +73,6 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         const overview = await readNames(page);
         expect(overview.met).toEqual([]);
         expect(overview.projects).toBeGreaterThanOrEqual(named);
-        expect(domains.filter((id) => !overview.shown.includes(id)), "every domain of the large project is named").toEqual([]);
 
         // Closer and closer to one project, until its own marks have left the window.
         const key = `p${String(projects.length >> 1).padStart(2, "0")}`;
@@ -107,5 +104,16 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         expect(closest!.marks.filter((id) => !closest!.shown.includes(id)), "its names are all back").toEqual([]);
       });
     }
+
+    test("a domain whose own capabilities stand on all four sides of it is named", async ({ page }) => {
+      await installDesktopRailRuntime(page, folderOf(FOLDERS["one large and eleven small"].projects), undefined, { replaceFixture: true });
+      await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off&index=collapsed", { waitUntil: "domcontentloaded" });
+      await waitForMapSettled(page);
+      await waitForMapStill(page);
+      const { shown } = await readNames(page);
+      const [orders, ...others] = SHOP[1].map((_, d) => shown.includes(`domain:p00-d${d}`));
+      expect(orders).toBe(true);
+      expect(others.filter(Boolean).length).toBeGreaterThanOrEqual(4);
+    });
   });
 }
