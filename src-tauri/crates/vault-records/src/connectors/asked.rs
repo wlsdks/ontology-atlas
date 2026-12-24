@@ -17,6 +17,9 @@ pub struct ConnectorsChangeAsked {
     pub change: ConnectorChange,
     /// The version of the file it was made on; none where there was no file.
     pub seen: Option<String>,
+    /// The version of the row a save or a removal is about, as the screen showed it; none for a server
+    /// the screen did not have.
+    pub shown: Option<String>,
     /// Asked by a guided setup, which changes only the server it set up itself.
     pub expected: Option<ExpectedRow>,
 }
@@ -39,13 +42,14 @@ impl ConnectorsChangeAsked {
     /// The file with the change made, or `None` when it says so already. `held` is its bytes, `None`
     /// for no file.
     pub fn over(&self, held: Option<&[u8]>) -> Result<Option<String>, ConnectorsRefused> {
-        let written = changed(held, &self.change)?;
-        if let Some(expected) = &self.expected
+        let written = changed(held, &self.change, self.shown.as_deref());
+        if let (Some(expected), Ok(_) | Err(ConnectorsRefused::ServerChanged)) =
+            (&self.expected, &written)
             && !expected.stands_in(&ConnectorsFile::of(held), &self.change)
         {
             return Err(ConnectorsRefused::SetupConflict);
         }
-        Ok(written)
+        written
     }
 }
 
@@ -53,7 +57,7 @@ impl ExpectedRow {
     /// The server is as it was seen, once, and no other has its name.
     fn stands_in(&self, file: &ConnectorsFile, change: &ConnectorChange) -> bool {
         let rows = match file {
-            ConnectorsFile::Ready { connectors, .. } => connectors.as_slice(),
+            ConnectorsFile::Ready { rows, .. } => rows.as_slice(),
             _ => &[],
         };
         let (id, name) = match change {
@@ -62,7 +66,10 @@ impl ExpectedRow {
                 (id, self.server.as_ref().map(|server| &server.name))
             }
         };
-        let (its, others): (Vec<&Connector>, Vec<_>) = rows.iter().partition(|row| row.id == *id);
+        let (its, others): (Vec<&Connector>, Vec<_>) = rows
+            .iter()
+            .map(|row| &row.server)
+            .partition(|row| row.id == *id);
         let has_its_name =
             |row: &&Connector| Some(trimmed(&row.name)) == name.map(|name| trimmed(name));
         let is_as_seen = match (&self.server, its.as_slice()) {
@@ -133,6 +140,8 @@ impl<'de> Deserialize<'de> for Connector {
                 secret_ref: one.secret_ref,
                 value: one.value,
                 has_plain_secret: false,
+                is_exposed: false,
+                is_secret_name: false,
             };
             list.into_iter().map(variable).collect()
         };

@@ -1,7 +1,8 @@
 //! `connectors.json`: the MCP servers a person attached to the agents of this folder. It is plain text
-//! that syncs with the folder, so it holds no secret: a variable with a credential's name keeps only
-//! the name of its place in the keychain. A token typed into the file by hand stops here: the page is
-//! told which variable holds one, never what.
+//! that syncs with the folder, so it should hold no secret: a variable with a credential's name keeps
+//! only the name of its place in the keychain. A token typed into the file by hand stops here: the
+//! page is told which variable holds one, never what. One under a name Atlas did not take for a
+//! credential's until now still reaches the agent, so its server keeps working, and is marked.
 
 mod asked;
 mod change;
@@ -10,6 +11,9 @@ use std::io::{self, Read};
 
 use atlas_contract::wire;
 use confined_files::{FormatStanding, number_standing, sha256_hex};
+use secret_text::{holds_secret, is_secret_variable, names_a_credential};
+use serde::Serialize;
+use serde_json::Value;
 
 use crate::VaultRecord;
 use crate::json_layout::{Layout, WHITE_SPACE, text_of};
@@ -20,7 +24,7 @@ pub use asked::{ConnectorsChangeAsked, ExpectedRow};
 pub use change::{ConnectorChange, ConnectorsRefused};
 
 /// A server is a few hundred bytes; a larger file is not one a person's servers fill.
-const FILE_MAX_BYTES: u64 = 1024 * 1024;
+pub const FILE_MAX_BYTES: u64 = 1024 * 1024;
 const VERSION_KEY: &str = "version";
 const VERSION: u32 = 1;
 const LIST_KEY: &str = "connectors";
@@ -30,10 +34,10 @@ const LIST_KEY: &str = "connectors";
 pub enum ConnectorsFile {
     /// Nothing was attached yet.
     Absent,
-    /// The servers that read, in their order. A row without an id, a name or a transport an agent
-    /// session carries is left out.
     Ready {
-        connectors: Vec<Connector>,
+        /// The rows that read, in their order.
+        rows: Vec<ConnectorRow>,
+        unread: UnreadRows,
         /// Which bytes these were, for a change made on them. It says nothing else of them.
         version: String,
     },
@@ -41,6 +45,29 @@ pub enum ConnectorsFile {
     Newer,
     /// It does not read, or is too large.
     Damaged,
+}
+
+/// A server and what its row in the file is.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectorRow {
+    pub server: Connector,
+    /// Which bytes the row was, for a change made on what the screen showed of it.
+    pub version: String,
+    /// Which line runs, for this computer's approval of it: all that decides what starts and what it is
+    /// given. It covers a value the page is not told no more than the mark in its place does.
+    pub line: String,
+    /// Its arguments or its address show a secret.
+    pub is_line_secret: bool,
+}
+
+/// The rows without an id, a name or a transport an agent session carries. They stay in the file.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnreadRows {
+    pub count: u32,
+    /// One of them holds a secret in plain text.
+    pub has_secret: bool,
 }
 
 #[wire(output)]
@@ -83,10 +110,16 @@ pub struct ConnectorVariable {
     pub name: String,
     /// The keychain place that holds its value.
     pub secret_ref: Option<String>,
-    /// As the file holds it, under a name that is no credential's.
+    /// As the file holds it. None beside a keychain place, which wins over it, and none under a
+    /// credential's name.
     pub value: Option<String>,
-    /// The file holds a value in plain text under a credential's name.
+    /// The file holds a value in plain text under a credential's name, so its server is not started.
     pub has_plain_secret: bool,
+    /// The file holds a secret in plain text and its server still starts: the page may hand `value` on,
+    /// and neither shows nor keeps it.
+    pub is_exposed: bool,
+    /// No new value may be written in plain text under this name.
+    pub is_secret_name: bool,
 }
 
 impl ConnectorsFile {
@@ -116,11 +149,16 @@ impl VaultRecord for ConnectorsFile {
         let read = OneObject::read(from, FILE_MAX_BYTES, own, |held| {
             let text = std::str::from_utf8(held).ok()?;
             let file = of_this_version(text.trim_matches(WHITE_SPACE))?;
+            let (mut rows, mut unread) = (Vec::new(), UnreadRows::default());
+            for row in rows_of(&file)?.values() {
+                match Connector::read(row) {
+                    Some(server) => rows.push(ConnectorRow::of(server, row)),
+                    None => unread.add(row),
+                }
+            }
             Some(Self::Ready {
-                connectors: rows_of(&file)?
-                    .values()
-                    .filter_map(Connector::read)
-                    .collect(),
+                rows,
+                unread,
                 version: version_of(held),
             })
         })?;
@@ -141,6 +179,47 @@ fn of_this_version(text: &str) -> Option<Layout<'_>> {
 
 fn rows_of<'f>(file: &'f Layout<'_>) -> Option<Layout<'f>> {
     Layout::list(file.get(LIST_KEY)?, &file.item_line())
+}
+
+impl ConnectorRow {
+    fn of(server: Connector, row: &str) -> Self {
+        Self {
+            version: version_of(row.as_bytes()),
+            line: server.line(),
+            is_line_secret: server.shows_a_secret(),
+            server,
+        }
+    }
+}
+
+impl UnreadRows {
+    fn add(&mut self, row: &str) {
+        self.count += 1;
+        self.has_secret |= serde_json::from_str(row)
+            .map_or_else(|_| holds_secret(row), |row| shows_a_secret(&row));
+    }
+}
+
+/// Whether any text of a row nobody can read is a secret, by itself or by the name it stands under.
+fn shows_a_secret(value: &Value) -> bool {
+    match value {
+        Value::String(text) => holds_secret(text),
+        Value::Array(items) => {
+            let words: Vec<&str> = items.iter().filter_map(Value::as_str).collect();
+            holds_secret(&words.join(" ")) || items.iter().any(shows_a_secret)
+        }
+        Value::Object(entries) => {
+            let text = |key: &str| entries.get(key).and_then(Value::as_str).unwrap_or_default();
+            let is_named = is_secret_variable(text("name")) && !text("value").is_empty();
+            let is_keyed = |(key, value): (&String, &Value)| {
+                key != "secretRef"
+                    && (shows_a_secret(value)
+                        || is_secret_variable(key) && value.as_str().is_some_and(|v| !v.is_empty()))
+            };
+            is_named || entries.iter().any(is_keyed)
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => false,
+    }
 }
 
 impl ConnectorTransport {
@@ -178,6 +257,50 @@ impl Connector {
             origin: row.text("origin"),
         })
     }
+
+    /// The digest of the line as the page wrote it out before this one took its place
+    /// (`connectorFingerprint`, `src/shared/lib/connectors/connector-record.ts`), so an approval kept
+    /// from then still holds.
+    fn line(&self) -> String {
+        type Entry<'a> = (&'a str, Option<&'a str>, Option<&'a str>);
+        #[derive(Serialize)]
+        struct Line<'a> {
+            v: u8,
+            name: &'a str,
+            transport: &'static str,
+            command: Option<&'a str>,
+            args: &'a [String],
+            url: Option<&'a str>,
+            env: Vec<Entry<'a>>,
+            headers: Vec<Entry<'a>>,
+        }
+        fn entry(one: &ConnectorVariable) -> Entry<'_> {
+            (&one.name, one.secret_ref.as_deref(), one.value.as_deref())
+        }
+        let line = Line {
+            v: 1,
+            name: trimmed(&self.name),
+            transport: self.transport.word(),
+            command: self.command.as_deref().map(trimmed),
+            args: &self.args,
+            url: self.url.as_deref().map(trimmed),
+            env: self.env.iter().map(entry).collect(),
+            headers: self.headers.iter().map(entry).collect(),
+        };
+        sha256_hex(serde_json::to_string(&line).unwrap_or_default().as_bytes())
+    }
+
+    fn shows_a_secret(&self) -> bool {
+        let words: Vec<&str> = self
+            .command
+            .iter()
+            .chain(&self.args)
+            .map(String::as_str)
+            .collect();
+        holds_secret(&words.join(" "))
+            || words.into_iter().any(holds_secret)
+            || self.url.as_deref().is_some_and(holds_secret)
+    }
 }
 
 fn variables(list: Option<&str>) -> Vec<ConnectorVariable> {
@@ -199,42 +322,20 @@ impl ConnectorVariable {
         let secret_ref = entry
             .text("secretRef")
             .filter(|place| !(has_plain_secret && place.is_empty()));
+        let is_secret_name = is_secret_variable(&name);
+        let is_exposed = !has_plain_secret
+            && value.as_deref().is_some_and(|value| {
+                !value.is_empty() && (secret_ref.is_some() || is_secret_name || holds_secret(value))
+            });
         (!name.is_empty()).then_some(Self {
             name,
+            value: value.filter(|_| !has_plain_secret && secret_ref.is_none()),
             secret_ref,
-            value: value.filter(|_| !has_plain_secret),
             has_plain_secret,
+            is_exposed,
+            is_secret_name,
         })
     }
-}
-
-/// Whether a value under this name is taken for a secret. Broad on purpose: one name too many costs a
-/// step in the keychain, one too few leaves a live token in a file that syncs. The page's forms ask
-/// the same of a name being typed (`looksLikeSecretKey`,
-/// `src/shared/lib/connectors/connector-record.ts`).
-fn names_a_credential(name: &str) -> bool {
-    const PARTS: [&str; 11] = [
-        "token",
-        "secret",
-        "password",
-        "passwd",
-        "credential",
-        "apikey",
-        "api-key",
-        "authorization",
-        "bearer",
-        "_key",
-        "key_",
-    ];
-    let name = trimmed(name).to_ascii_lowercase();
-    let is_in_word =
-        |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
-    name.ends_with("key")
-        || PARTS.iter().any(|part| name.contains(part))
-        || name.match_indices("key").any(|(at, key)| {
-            let (before, rest) = name.as_bytes().split_at(at);
-            !is_in_word(before.last()) && !is_in_word(rest.get(key.len()))
-        })
 }
 
 /// Without the white space the page's `trim` takes off, which has U+FEFF and not U+0085.

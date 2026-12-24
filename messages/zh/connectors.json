@@ -56,6 +56,13 @@
   "newer": "{path} 由较新的 Atlas 写入。此 Atlas 无法读取，因此保留文件原样。更新 Atlas 后即可查看和修改 MCP 服务器。",
   "unreadable": "无法读取 {path}，因此无法显示此文件夹的 MCP 服务器。",
   "plaintext": "{path} 以明文保存了令牌（{keys}）。请在下方输入，将其移入本机钥匙串。保存该 MCP 服务器时会清除明文；保存其他服务器则会保留。",
+  "unread": "{path} 中有 {count} 个 MCP 服务器是此 Atlas 无法读取的，因此不会在这里显示或使用。文件中仍原样保留。",
+  "unreadSecret": "其中以明文写有机密值，任何能打开此文件夹的人都能看到。",
+  "exposed": "文件夹中的文件以明文写有 {keys} 的值，任何能打开此文件夹的人都能看到。服务器仍可使用。请打开其设置，将它移到钥匙串。",
+  "exposedLine": "将要运行的内容以明文显示了机密值，任何能打开此文件夹的人都能看到。服务器仍可使用。如果它能以变量传入，请改为保存在钥匙串中。",
+  "exposedValue": "文件夹中的文件以明文写有此值。服务器仍可使用。勾选上方的选项即可将它移到钥匙串。",
+  "exposedBesideKeychain": "使用的是钥匙串中的值，但文件夹中的文件仍以明文写有一个值。",
+  "exposedDrop": "从文件中移除",
   "foundNone": "此应用能读取的位置都没有注册 MCP 服务器。",
   "sourceLabel": "位于",
   "source": {
@@ -101,6 +108,7 @@
   "problem": {
     "name-empty": "请填写名称。",
     "name-not-unique": "已有 MCP 服务器使用此名称。",
+    "id-not-unique": "文件中还有一个 id 相同的 MCP 服务器，因此两个都不会使用。请移除其中一个。",
     "command-missing": "请填写命令。",
     "command-not-absolute": "请写完整路径：智能体运行时没有 PATH。",
     "url-missing": "请填写地址。",

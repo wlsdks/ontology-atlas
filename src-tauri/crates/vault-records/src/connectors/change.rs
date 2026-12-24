@@ -5,12 +5,13 @@
 use std::fmt;
 
 use atlas_contract::{FailureClass, FailureCode, PageType, lists_codes};
+use secret_text::{holds_secret, is_secret_variable};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
     Connector, ConnectorId, ConnectorVariable, ConnectorsFile, FILE_MAX_BYTES, LIST_KEY, VERSION,
-    names_a_credential, of_this_version, rows_of,
+    of_this_version, rows_of, trimmed, version_of,
 };
 use crate::json_layout::{Layout, WHITE_SPACE, text_of};
 
@@ -47,6 +48,8 @@ pub enum ConnectorsRefused {
     PlainSecret {
         variables: Vec<String>,
     },
+    /// The server saved or removed is not the one the screen showed.
+    ServerChanged,
     /// The server a setup is about is not the one it set up, or another one took its name.
     SetupConflict,
 }
@@ -59,6 +62,7 @@ impl FailureCode for ConnectorsRefused {
             Self::Damaged => "connectors-damaged",
             Self::TooLarge => "connectors-too-large",
             Self::PlainSecret { .. } => "connectors-plain-secret",
+            Self::ServerChanged => "connectors-server-changed",
             Self::SetupConflict => "connectors-setup-conflict",
         }
     }
@@ -67,7 +71,7 @@ impl FailureCode for ConnectorsRefused {
         match self {
             Self::Newer | Self::Damaged => FailureClass::Outside,
             Self::TooLarge | Self::PlainSecret { .. } => FailureClass::Invalid,
-            Self::SetupConflict => FailureClass::Changed,
+            Self::ServerChanged | Self::SetupConflict => FailureClass::Changed,
         }
     }
 }
@@ -87,25 +91,42 @@ impl ConnectorsRefused {
     pub fn detail(&self) -> String {
         match self {
             Self::PlainSecret { variables } => variables.join(", "),
-            Self::Newer | Self::Damaged | Self::TooLarge | Self::SetupConflict => String::new(),
+            Self::Newer
+            | Self::Damaged
+            | Self::TooLarge
+            | Self::ServerChanged
+            | Self::SetupConflict => String::new(),
         }
     }
 }
 
 /// The file after `change`, or `None` when it says so already and is not written. `held` is the file's
-/// bytes, `None` for no file.
+/// bytes, `None` for no file; `shown` is the version of the row the screen had of its server.
 pub(super) fn changed(
     held: Option<&[u8]>,
     change: &ConnectorChange,
+    shown: Option<&str>,
 ) -> Result<Option<String>, ConnectorsRefused> {
     let text = held.map(readable).transpose()?;
-    if let ConnectorChange::Save(connector) = change {
-        refuse_plain_secrets(connector)?;
-    }
+    let its = match change {
+        ConnectorChange::Save(connector) => {
+            let its = shown_row(text, &connector.id, shown)?;
+            if its.is_none() && shown.is_some() {
+                return Err(ConnectorsRefused::ServerChanged);
+            }
+            refuse_plain_secrets(connector, its.as_ref())?;
+            its
+        }
+        ConnectorChange::Remove { id } => match shown_row(text, id, shown)? {
+            None => return Ok(None),
+            its => its,
+        },
+        ConnectorChange::Switch { .. } => None,
+    };
     let written = match (text, change) {
         (Some(text), _) => {
             let file = text.trim_matches(WHITE_SPACE);
-            let written = in_file(file, change).ok_or(ConnectorsRefused::Damaged)?;
+            let written = in_file(file, change, its.as_ref()).ok_or(ConnectorsRefused::Damaged)?;
             text.replacen(file, &written, 1)
         }
         (None, ConnectorChange::Save(connector)) => first_file(connector),
@@ -128,11 +149,61 @@ fn readable(held: &[u8]) -> Result<&str, ConnectorsRefused> {
     }
 }
 
-fn refuse_plain_secrets(connector: &Connector) -> Result<(), ConnectorsRefused> {
+/// The row of the file that a save or a removal is about.
+struct ItsRow {
+    /// Its place among all rows, those that do not read too.
+    at: usize,
+    server: Connector,
+}
+
+/// The row with this id as the screen showed it: none when no row has the id, refused when one does and
+/// it is not that one. Of two rows with one id only the one that was shown is meant.
+fn shown_row(
+    text: Option<&str>,
+    id: &ConnectorId,
+    shown: Option<&str>,
+) -> Result<Option<ItsRow>, ConnectorsRefused> {
+    let Some(text) = text else { return Ok(None) };
+    let file = of_this_version(text.trim_matches(WHITE_SPACE)).ok_or(ConnectorsRefused::Damaged)?;
+    let rows = rows_of(&file).ok_or(ConnectorsRefused::Damaged)?;
+    let mut has_the_id = false;
+    for (at, row) in rows.values().enumerate() {
+        let Some(server) = Connector::read(row).filter(|server| server.id == *id) else {
+            continue;
+        };
+        if Some(&*version_of(row.as_bytes())) == shown {
+            return Ok(Some(ItsRow { at, server }));
+        }
+        has_the_id = true;
+    }
+    if has_the_id {
+        Err(ConnectorsRefused::ServerChanged)
+    } else {
+        Ok(None)
+    }
+}
+
+/// A secret the row already holds may stay, or a server that works could not be edited.
+fn refuse_plain_secrets(
+    connector: &Connector,
+    its: Option<&ItsRow>,
+) -> Result<(), ConnectorsRefused> {
+    let stands = |list: &[ConnectorVariable], one: &ConnectorVariable| {
+        list.iter()
+            .any(|held| held.name == trimmed(&one.name) && held.value == one.value)
+    };
+    let is_new = |one: &&ConnectorVariable| {
+        !its.is_some_and(|its| stands(&its.server.env, one) || stands(&its.server.headers, one))
+    };
     let variables: Vec<String> = [&connector.env, &connector.headers]
         .into_iter()
         .flatten()
-        .filter(|variable| variable.value.is_some() && names_a_credential(&variable.name))
+        .filter(|one| {
+            one.value
+                .as_deref()
+                .is_some_and(|value| is_secret_variable(trimmed(&one.name)) || holds_secret(value))
+        })
+        .filter(is_new)
         .map(|variable| format!("{}.{}", connector.name, variable.name))
         .collect();
     if variables.is_empty() {
@@ -157,18 +228,21 @@ fn first_file(connector: &Connector) -> String {
     text
 }
 
-fn in_file(text: &str, change: &ConnectorChange) -> Option<String> {
+fn in_file(text: &str, change: &ConnectorChange, its: Option<&ItsRow>) -> Option<String> {
     let mut file = of_this_version(text)?;
     let mut rows = rows_of(&file)?;
-    let id = match change {
-        ConnectorChange::Save(connector) => &connector.id,
-        ConnectorChange::Remove { id } | ConnectorChange::Switch { id, .. } => id,
+    let is_it = |(at, row): (usize, &str)| match change {
+        ConnectorChange::Switch { id, .. } => {
+            Connector::read(row).is_some_and(|connector| connector.id == *id)
+        }
+        ConnectorChange::Save(_) | ConnectorChange::Remove { .. } => {
+            its.is_some_and(|its| its.at == at)
+        }
     };
-    let is_it = |row: &str| Connector::read(row).is_some_and(|connector| connector.id == *id);
-    let its: Vec<bool> = rows.values().map(is_it).collect();
+    let its_rows: Vec<bool> = rows.values().enumerate().map(is_it).collect();
     let line = rows.item_line().into_owned();
     let mut after: Vec<String> = Vec::new();
-    for row in rows.values().filter(|row| is_it(row)) {
+    for (row, _) in rows.values().zip(&its_rows).filter(|(_, is_its)| **is_its) {
         match change {
             ConnectorChange::Save(connector) => after.push(saved(row, &line, connector)?),
             ConnectorChange::Switch { is_on, .. } => {
@@ -182,7 +256,7 @@ fn in_file(text: &str, change: &ConnectorChange) -> Option<String> {
     if let (ConnectorChange::Save(connector), true) = (change, after.is_empty()) {
         after.push(rows.write(&Row::of(connector)));
     }
-    rows.fill(&its, after);
+    rows.fill(&its_rows, after);
     let rows = rows.to_string();
     file.set(LIST_KEY, rows);
     Some(file.to_string())

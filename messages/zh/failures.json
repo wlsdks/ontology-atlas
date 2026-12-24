@@ -16,6 +16,7 @@
   "connectors-damaged": "无法读取此文件夹的 MCP 服务器列表文件，因此未保存任何内容。请打开 .ontology-atlas/connectors.json 修复或删除。",
   "connectors-too-large": "加入此 MCP 服务器后，列表文件会超过 1 MB，因此未保存。请缩短参数或值，然后重新保存。",
   "connectors-plain-secret": "令牌险些以明文写入，因此未保存任何内容。请改为将该值存入钥匙串。",
+  "connectors-server-changed": "此 MCP 服务器在这里显示之后已发生更改，因此未做任何更改。请查看它现在的内容，然后重试。",
   "connectors-setup-conflict": "设置期间此 MCP 服务器已更改，或已有同名服务器，因此未保存任何内容。请在列表中确认后重新设置。",
   "not-utf8": "这个文件不是 UTF-8 编码，无法在这里编辑。保存会替换掉无法读取的字符。",
   "mcp-entry-twice": "此文件中 Ontology Atlas 出现了两次，因此 Atlas 不会取出任何内容。请打开文件删除其中一个，然后重试。",

@@ -1224,3 +1224,11 @@ pass the door (S10).
     which grew by one line (`vault_connectors_change`) in `shrinking-lists.toml`.
   - What a guided setup checked on the page (its server as it saw it, no other of that name) is
     checked in Rust, on the bytes that are then written.
+- 2026-12-24: S30, after its security review.
+  - What a secret looks like has one owner, the crate `secret-text`: the shown command line and the
+    server list both ask it, and the page has no rule of its own.
+  - "A secret typed by hand never reaches the page's messages" holds for the names Atlas always withheld.
+    A server that works with a secret under a name newly known would stop without it, and the page is what
+    starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
+    the arguments or the address crosses too, since the person allows that line by reading it.
+  - A save or a removal names the version of its row, so a change nobody saw is not undone.

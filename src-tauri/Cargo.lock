@@ -4193,6 +4193,7 @@ dependencies = [
  "rustix",
  "rustls",
  "safetensors",
+ "secret-text",
  "semver",
  "serde",
  "serde_json",
@@ -5398,6 +5399,10 @@ dependencies = [
  "sha2",
  "zbus 5.19.0",
 ]
+
+[[package]]
+name = "secret-text"
+version = "0.1.0"
 
 [[package]]
 name = "security-framework"
@@ -7178,6 +7183,7 @@ dependencies = [
  "confined-files",
  "memchr",
  "saved-constellations",
+ "secret-text",
  "serde",
  "serde_json",
  "whole-characters",

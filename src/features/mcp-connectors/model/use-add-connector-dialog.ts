@@ -140,7 +140,7 @@ export function useAddConnectorDialog({
         onClose();
         return true;
       }
-      setFailure({ reason, code: result?.status === 'write_failed' ? result.code : null });
+      setFailure({ reason, code: result && 'code' in result ? result.code : null });
       return false;
     },
     [onClose],

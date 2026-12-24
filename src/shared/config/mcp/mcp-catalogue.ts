@@ -20,7 +20,7 @@ type CatalogueSource = 'registry' | 'curated';
 export interface CatalogueVariable {
   name: string;
   /**
-   * The publisher saying this is a credential — not `looksLikeSecretKey()` guessing from the
+   * The publisher saying this is a credential — not a guess from the
    * name. A `registry` variant carries the publisher's own `isSecret`; a `curated` one carries
    * what a person read on the vendor's page.
    */
