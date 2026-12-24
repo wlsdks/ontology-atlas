@@ -49,6 +49,7 @@
     "signedByTwo": "Decided by {decided}, typed by {typed}, {day}",
     "notRead": "{count, plural, one {# part could not be read} other {# parts could not be read}}",
     "gone": "The saved file is gone",
+    "unreadable": "This file could not be read: {file}. Fix it, or delete it and save again.",
     "openFile": "Open the file",
     "aboveFirst": "Text above the first heading",
     "notReadWhy": {

@@ -48,8 +48,10 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const t = useTranslations('teachAi');
   const { folder, state, agent } = useTeachFolder(rootPath, folderStamp);
   const rules = useKeepRules(folder);
-  const { works, open, adding, first, notRead } = state;
+  const { works, open, adding, first } = state;
   const work = works?.find(({ id }) => id === open) ?? null;
+  // The open job says it of its own file, beside its rules.
+  const notRead = state.notRead.filter((path) => adding || path !== work?.jobPath);
   const isFirst = works !== null && (adding || work === null);
   const shown = works === null ? state.unread ? 'failed' : 'reading' : isFirst ? 'first' : 'job';
   const strip = useRef<HTMLDivElement>(null);

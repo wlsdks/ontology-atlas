@@ -188,6 +188,7 @@ function Foot({ work, one, signs, change, keep, leads, onRedo, onRedoWaiting, on
           placeholder={t('ask.placeholder')}
           words={work.drafts[key] ?? unsettled?.words ?? ''}
           standing={unsettled ?? undefined}
+          refused={unsettled?.words}
           onWords={(words) => setDraft(key, words)}
           {...sign(key)}
           onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, decidedBy)}

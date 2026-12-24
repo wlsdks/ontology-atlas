@@ -49,6 +49,7 @@
     "signedByTwo": "정한 사람: {decided}, 적은 사람: {typed}, {day}",
     "notRead": "읽지 못한 부분 {count}",
     "gone": "저장된 파일이 없어졌어요",
+    "unreadable": "이 파일을 읽지 못했어요: {file}. 파일을 고치거나, 지우고 다시 저장하세요.",
     "openFile": "파일 열기",
     "aboveFirst": "첫 제목 위의 글",
     "notReadWhy": {

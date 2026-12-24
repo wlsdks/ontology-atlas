@@ -49,6 +49,7 @@
     "signedByTwo": "決めた人：{decided}、書いた人：{typed}、{day}",
     "notRead": "読めなかった部分{count}か所",
     "gone": "保存したファイルがなくなりました",
+    "unreadable": "このファイルを読めませんでした：{file}。ファイルを直すか、削除してもう一度保存してください。",
     "openFile": "ファイルを開く",
     "aboveFirst": "最初の見出しより上の文",
     "notReadWhy": {

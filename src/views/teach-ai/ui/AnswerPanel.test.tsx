@@ -50,6 +50,28 @@ describe('AnswerPanel', () => {
     expect(document.activeElement).toBe(answer());
   });
 
+  it('takes the focus from the page and from its own letter, where no key does anything', () => {
+    render(<IntlProvider locale="ko" messages={{ teachAi: messages.teachAi }}><main tabIndex={-1} ref={(page) => page?.focus()}><Panel /></main></IntlProvider>);
+    expect(document.activeElement).toBe(answer());
+    cleanup();
+    render(<IntlProvider locale="ko" messages={{ teachAi: messages.teachAi }}><div data-letter="1" tabIndex={-1} ref={(letter) => letter?.focus()}><Panel /></div></IntlProvider>);
+    expect(document.activeElement).toBe(answer());
+  });
+
+  it('offers an answer that settled nothing to be typed over, and one being corrected to be gone on with', () => {
+    const words = 'Ask the owner';
+    show({ words, refused: words });
+    expect([answer().selectionStart, answer().selectionEnd]).toEqual([0, words.length]);
+    // Changed in the middle, it keeps the caret there.
+    fireEvent.change(answer(), { target: { value: 'Ask me the owner' } });
+    answer().setSelectionRange(6, 6);
+    fireEvent.change(answer(), { target: { value: 'Ask me! the owner', selectionStart: 7, selectionEnd: 7 } });
+    expect(answer().selectionStart).toBe(7);
+    cleanup();
+    show({ words, takesFocus: true });
+    expect([answer().selectionStart, answer().selectionEnd]).toEqual([words.length, words.length]);
+  });
+
   it('keeps on Command+Enter only, with both fields filled and nothing being composed', () => {
     const onKeep = vi.fn(async () => null);
     show({ onKeep });

@@ -49,6 +49,7 @@
     "signedByTwo": "决定人：{decided}，记录人：{typed}，{day}",
     "notRead": "有 {count} 处无法读取",
     "gone": "保存的文件不见了",
+    "unreadable": "无法读取这个文件：{file}。请修复它，或删除后重新保存。",
     "openFile": "打开文件",
     "aboveFirst": "第一个标题上方的文字",
     "notReadWhy": {

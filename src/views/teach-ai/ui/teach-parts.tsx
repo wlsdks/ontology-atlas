@@ -20,10 +20,13 @@ export const FIELD_GROUND = [
   '[&_textarea:not(:focus-visible)]:border-[color:var(--color-overlay-3)] [&_input:not(:focus-visible)]:border-[color:var(--color-overlay-3)]',
 ].join(' ');
 
-/** Whether something a person can see has the focus, which nothing that arrives by itself may take. */
+/**
+ * Whether something a person can see has the focus, which nothing that arrives by itself may take.
+ * The page as a whole, where a change of route puts it, takes no key, so it counts as nothing.
+ */
 export function holdsFocus(): boolean {
   const active = document.activeElement;
-  return active !== null && active !== document.body && active.closest('[inert]') === null;
+  return active !== null && active !== document.body && !active.matches('main') && active.closest('[inert]') === null;
 }
 
 /** Something to look at, said in a sentence. */

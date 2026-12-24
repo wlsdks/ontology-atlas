@@ -14,6 +14,8 @@ export interface AnswerPanelProps {
   subject: string;
   /** A person opened the panel, so its field takes the focus from whatever has it; else only from nothing. */
   takesFocus?: boolean;
+  /** An answer that settled nothing. */
+  refused?: string;
   /** Its keep is the page's one filled press. */
   leads: boolean;
   title: string;
@@ -42,7 +44,7 @@ export interface AnswerPanelProps {
 
 /** Where a person writes a rule, in its place on the page: a question's answer, a correction. */
 export function AnswerPanel({
-  subject, takesFocus = false, leads, title, isTitled = true, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more,
+  subject, takesFocus = false, refused, leads, title, isTitled = true, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more,
 }: AnswerPanelProps) {
   const t = useTranslations('teachAi');
   const box = useRef<HTMLDivElement>(null);
@@ -66,10 +68,15 @@ export function AnswerPanel({
 
   useEffect(() => {
     const element = field.current;
-    if (!element || !(takesFocus || box.current?.contains(document.activeElement) || !holdsFocus())) return;
+    const active = document.activeElement;
+    // The letter itself holds the focus only until something in it can be typed in.
+    const isInLetter = active?.matches('[data-letter]') && active.contains(element);
+    if (!element || !(takesFocus || isInLetter || box.current?.contains(active) || !holdsFocus())) return;
     element.focus({ preventScroll: true });
-    element.setSelectionRange(element.value.length, element.value.length);
-  }, [subject, takesFocus]);
+    // An answer that settled nothing is there to be replaced: the next words may not run on from it.
+    if (element.value === refused) element.select();
+    else element.setSelectionRange(element.value.length, element.value.length);
+  }, [subject, takesFocus, refused]);
 
   const act = async (keep: () => Promise<string | null>) => {
     if (isKeeping) return;
