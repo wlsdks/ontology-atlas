@@ -4,7 +4,7 @@
 //! - `find` looks for the folders and repeats every check of the rule. It runs three times for a folder
 //!   that goes: for the offer, right before its turn, and once more with Cargo's locks held.
 //! - `clearing` clears one folder, and says how a whole press ended once its last folder is let go.
-//! - `measuring` reads what a press would give back, behind everything else that runs.
+//! - `measuring` reads what a press would give back, behind what a person waits for.
 
 mod clearing;
 mod computer;

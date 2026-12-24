@@ -22,6 +22,7 @@ use tauri::Manager;
 
 use super::BuildOutput;
 use super::computer::Computer;
+use super::measuring::figure_of;
 use crate::test_folder::TestFolder;
 use crate::transports::page::catalogue_of;
 use crate::transports::page::tests::MINT;
@@ -106,8 +107,8 @@ impl Computer for StandIn {
         &self.processes
     }
 
-    fn in_the_background(&self, work: &mut dyn FnMut()) {
-        work();
+    fn on_utility_threads(&self, threads: usize, work: &(dyn Fn() + Sync)) {
+        machine_calls::disk::on_utility_threads(threads, work);
     }
 }
 
@@ -929,6 +930,39 @@ fn it_is_offered_on_a_mac_s_own_disk_alone() {
     let elsewhere = BuildOutput::on(None, Duration::ZERO).read(&desk.main(), true);
     let told = serde_json::to_value(elsewhere).unwrap();
     assert_eq!(told, json!({ "kind": "not-offered", "why": "system" }));
+}
+
+#[test]
+fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
+    let desk = desk();
+    let mut profiles = Vec::new();
+    for worktree in [desk.main(), desk.other()] {
+        for name in ["debug", "release", "test"] {
+            profiles.push(built(&worktree.join("target").join(name), 3 * HOUR));
+        }
+    }
+    let [first, second, ..] = &profiles[..] else {
+        panic!("{profiles:?}");
+    };
+    // One file in two folders: neither returns it.
+    fs::hard_link(first.join("deps/libapp.rlib"), second.join("deps/shared")).unwrap();
+    age(first, 3 * HOUR);
+    age(second, 3 * HOUR);
+    for threads in [1, 2, 4, 9] {
+        let read = figure_of(&desk.main(), &*desk.computer, threads, &|| false);
+        let figure = serde_json::to_value(read.unwrap()).unwrap();
+        assert_eq!(figure["incrementalBytes"], 12 * FILE_BYTES, "{threads}");
+        assert_eq!(figure["wholeProfileBytes"], 17 * FILE_BYTES, "{threads}");
+
+        // Past the listing of the two worktrees, among the folders.
+        let asked = AtomicU64::new(0);
+        let should_stop = || asked.fetch_add(1, SeqCst) > 12;
+        let stopped = figure_of(&desk.main(), &*desk.computer, threads, &should_stop);
+        assert!(
+            stopped.is_none(),
+            "a sum of some folders alone, on {threads}"
+        );
+    }
 }
 
 #[test]

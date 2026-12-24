@@ -103,7 +103,7 @@ before its engine. The days are an order, not a pace.
 ## Flow
 
 1. When the person opens Resources, a Disk bar shows used (total minus free) and free. Atlas reads what step one would
-   return, at background priority and without a lock. **Clear** works before the figure is there. The figure counts only
+   return, four folders at once, behind what the person waits for and without a lock. **Clear** works before the figure is there. The figure counts only
    files those folders hold alone, rounded down (to 5 GB above 20). An old one stays until the new one arrives.
 2. When they press **Clear**, Atlas does step one at once, reading each folder again first. **Stop** ends it after the
    folder being cleared and goes away once the last delete is done.
@@ -213,3 +213,7 @@ None.
 - 2026-12-25: more from the security review. A folder of which only a part could be deleted is told and logged as a part
   (`partly`), not as a failure; a read-only folder a build left is made writable and goes. What Git tracks is compared as
   the disk compares names, without case and in one Unicode form. The log names a platform only when it reads as one.
+- 2026-12-25: the figure is read four folders at once at the utility quality of service, not one at a time at background
+  priority. In the built app the first figure took about 70 seconds at load 4, where the design had said 6 to 18.
+  Measured on 14 `target` folders with 1.5 million files, warm, at load 4: one at a time 22 s at normal priority, 32 s
+  at utility and 60 s in the background; four at once 8 s at utility and 22 s in the background.

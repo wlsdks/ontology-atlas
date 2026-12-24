@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 
 #[cfg(target_os = "macos")]
-pub use crate::macos::disk::{held_alone, in_the_background, volume};
+pub use crate::macos::disk::{held_alone, on_utility_threads, volume};
 
 /// A volume, as `volume` reads it on macOS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

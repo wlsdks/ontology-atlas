@@ -54,7 +54,8 @@ pub(crate) struct BuildOutputFigure {
     pub(super) incremental_bytes: ByteSize,
     /// `incremental` among it.
     pub(super) whole_profile_bytes: ByteSize,
-    /// False where Cargo built in no worktree of the repository.
+    /// False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
+    /// elsewhere is not looked for.
     pub(super) has_output: bool,
     pub(super) read_at: Moment,
 }

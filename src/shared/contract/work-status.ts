@@ -192,7 +192,8 @@ export type BuildOutputFigure = { incrementalBytes: ByteSize,
  */
 wholeProfileBytes: ByteSize,
 /**
- * False where Cargo built in no worktree of the repository.
+ * False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
+ * elsewhere is not looked for.
  */
 hasOutput: boolean, readAt: Moment, };
 
