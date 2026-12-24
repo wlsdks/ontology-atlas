@@ -32,17 +32,26 @@ function box(container: HTMLElement): HTMLElement {
 }
 
 describe("useRowDisclosure does not measure on mount", () => {
-  const withStubbedHeight = (callback: () => void) => {
+  /** Runs `callback` where every height is known, and answers how often one was read. */
+  const withStubbedHeight = (callback: () => void): number => {
+    let reads = 0;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => {
+      reads += 1;
+      return { height: CONTENT_HEIGHT } as DOMRect;
+    });
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
       configurable: true,
       get() {
+        reads += 1;
         return CONTENT_HEIGHT;
       },
     });
     try {
       callback();
+      return reads;
     } finally {
+      rect.mockRestore();
       if (original) Object.defineProperty(HTMLElement.prototype, "offsetHeight", original);
       else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight;
     }
@@ -50,13 +59,14 @@ describe("useRowDisclosure does not measure on mount", () => {
 
   /**
    * This is the reflow fix itself: with `auto` on mount there is no reason to
-   * read `offsetHeight`. A px value means layout was read at that moment.
+   * read a height, and one read forces a layout for every row of a list.
    */
   it("mounting already open leaves the height at auto without measuring", () => {
-    withStubbedHeight(() => {
+    const reads = withStubbedHeight(() => {
       const { container } = render(<Harness open />);
       expect(box(container).style.height).toBe("auto");
     });
+    expect(reads).toBe(0);
   });
 
   it("mounting closed renders nothing", () => {

@@ -44,8 +44,11 @@
   "grantOtherFolder": "고른 폴더는 {picked}예요. 이 온톨로지 폴더는 {path}를 읽어요.",
   "grantConnectOther": "{name} 폴더로 바꿔 연결",
   "grantFailed": "폴더를 고르지 못했어요. 다시 눌러 주세요.",
-  "rebindBody": "이 온톨로지 폴더의 {name} 연결 기록을 Atlas가 확인하지 못해서 파일을 하나도 읽지 않았어요. 다시 연결하면 여기에 채워져요.",
+  "rebindBody": "이 온톨로지 폴더의 {name} 연결 기록을 Atlas가 확인하지 못해서 파일을 하나도 읽지 않았어요. 지도에서 코드를 확인하면 여기에 채워져요.",
+  "connectionOnMap": "지도에서 연결 확인하기",
   "failedMissing": "{path} 폴더가 그 자리에 없어서 파일을 하나도 읽지 않았고, 여기에는 아무것도 세지 않았어요.",
+  "failedRecord": "이 폴더의 연결 기록을 읽지 못해서 아무것도 세지 못했어요.",
+  "failedRecordReason": "지도에서 이유 보기",
   "failedUnsupported": "이 버전의 앱은 연결된 코드 폴더의 하네스 파일을 macOS에서만 읽어요. 그래서 {path}의 파일을 하나도 읽지 않았고, 여기에는 아무것도 세지 않았어요.",
   "failedBody": "{path} 안의 일부를 읽지 못해서, 읽을 수 있을 때까지 여기에는 아무것도 세지 않아요.",
   "skipped": {

@@ -87,6 +87,10 @@ pub(crate) async fn write_library_collections(
     .await
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn write_library_collections_blocking(
     root_path: String,
     expected_content: Option<&String>,
@@ -104,7 +108,7 @@ fn write_library_collections_blocking(
     }
     // The page names the folder: only one the person granted gets a sidecar made in it.
     let root = canonical_root(&root_path)?;
-    ::confined_files::VaultSidecar::new(root)
+    ::confined_files::VaultSidecar::of_real_path(root)
         .create_folder()
         .map_err(|error| error.to_string())?;
     let over = expected_content.map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
@@ -189,6 +193,38 @@ mod library_collections_write_tests {
             "first\n"
         );
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A save made from the text on disk lands, and one made from a text that is no longer there
+    /// is refused with what another program wrote meanwhile.
+    #[test]
+    fn a_save_lands_over_the_text_it_was_made_from_and_over_no_other() {
+        let root = vault("over-earlier-text");
+        let root_path = root.to_string_lossy().to_string();
+        let file = root.join(".ontology-atlas/library-collections.json");
+        write_library_collections(root_path.clone(), None, "first\n".into()).unwrap();
+
+        let made_from = String::from("first\n");
+        let second =
+            write_library_collections(root_path.clone(), Some(&made_from), "second\n".into())
+                .unwrap();
+        assert!(second.written, "a save over the text it was made from");
+        assert_eq!(second.current_content.as_deref(), Some("second\n"));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "second\n");
+
+        std::fs::write(&file, "another program's\n").unwrap();
+        let made_from = String::from("second\n");
+        let refused =
+            write_library_collections(root_path, Some(&made_from), "third\n".into()).unwrap();
+        assert!(!refused.written, "a save over a text it never saw");
+        assert_eq!(
+            refused.current_content.as_deref(),
+            Some("another program's\n")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "another program's\n"
+        );
     }
 
     #[cfg(unix)]

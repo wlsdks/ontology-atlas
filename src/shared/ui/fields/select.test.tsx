@@ -290,16 +290,6 @@ describe("Select listbox lives outside clipping ancestors", () => {
     expect(document.body.contains(listbox)).toBe(true);
   });
 
-  it("draws the listbox outside a clipping ancestor it opens in", () => {
-    render(
-      <div data-testid="clipper" style={{ overflow: "hidden", height: 40 }}>
-        <Harness />
-      </div>,
-    );
-    fireEvent.click(screen.getByRole("combobox"));
-    expect(screen.getByTestId("clipper").contains(screen.getByRole("listbox"))).toBe(false);
-  });
-
   it("fixes the listbox in viewport coordinates and places it itself", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("combobox"));

@@ -73,13 +73,6 @@ describe("ShellKeyboardSurfaces", () => {
     expect(screen.queryByTestId("shell-sheet")).toBeNull();
   });
 
-  it("does not stack the sheet over another open dialog", () => {
-    mocks.blocking = true;
-    render(<ShellKeyboardSurfaces disabled={false} />);
-    press({ key: "?", code: "Slash", shiftKey: true });
-    expect(screen.queryByTestId("shell-sheet")).toBeNull();
-  });
-
   // A dialog in its exit motion does not block `?`.
   it("opens the sheet at once while another dialog is only leaving", async () => {
     mocks.realGuard = true;

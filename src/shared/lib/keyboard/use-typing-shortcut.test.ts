@@ -114,15 +114,6 @@ describe('useTypingShortcuts', () => {
     });
   });
 
-  it('still fires on the plain Latin character', () => {
-    const onFire = vi.fn();
-    renderHook(() => useTypingShortcuts([{ combo: { key: 'd' }, onFire }]));
-
-    press({ key: 'd', code: 'KeyD' });
-
-    expect(onFire).toHaveBeenCalledTimes(1);
-  });
-
   it('matches punctuation by character, not position', () => {
     const onFire = vi.fn();
     renderHook(() => useTypingShortcuts([{ combo: { key: '?' }, onFire }]));

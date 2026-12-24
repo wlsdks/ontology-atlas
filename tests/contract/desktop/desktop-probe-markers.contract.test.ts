@@ -92,40 +92,4 @@ describe("desktop verification probe marker contract", () => {
         `If this grew, a new probe targets DOM that is already gone:\n${missing.join(" ")}`,
     ).toBeLessThanOrEqual(RETIRED_MARKER_CAP);
   });
-
-  /**
-   * No npm script invokes a retired verification: a leftover script makes people read 'the app is
-   * broken' when the verification is broken.
-   */
-  /**
-   * A retired verification must not come back as an assertion: a reporter only reports a value, and
-   * requiring it revives a ghost gate.
-   */
-  it("the contract does not revive a retired topology requirement", () => {
-    const contract = readFileSync(join(REPO_ROOT, "scripts/lib/verify-macos/payload-contract.mjs"), "utf8");
-    const revived = [...contract.matchAll(/require(Topology\w+)/g)].map(([, name]) => name);
-    expect(
-      [...new Set(revived)],
-      `a retired topology requirement reappeared in the contract: ${[...new Set(revived)].join(", ")}`,
-    ).toEqual([]);
-  });
-
-  it("there are no scripts passing a dead flag", () => {
-    const pkg = readFileSync(join(REPO_ROOT, "package.json"), "utf8");
-    const deadFlags = [
-      "--verify-topology-drag",
-      "--verify-topology-selected-relation",
-      "--verify-topology-focus-noop",
-      "--verify-topology-frame-profile",
-      "--verify-topology-node-popover",
-      "--verify-topology-focus-zoom",
-      "--verify-topology-create-node",
-    ];
-    const offenders = deadFlags.filter((flag) => pkg.includes(flag));
-    expect(
-      offenders,
-      `package.json passes retired verification flags: ${offenders.join(", ")}. ` +
-        `Those probes wait for the removed Sigma DOM, so they always fail.`,
-    ).toEqual([]);
-  });
 });

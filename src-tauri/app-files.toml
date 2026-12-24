@@ -421,6 +421,7 @@ written_by = ["append", "rotate_if_needed"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_activity_log_is_kept_as_it_is"
 cap = "4,000 lines"
 
 [[file]]

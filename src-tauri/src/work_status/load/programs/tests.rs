@@ -1,21 +1,18 @@
-use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::{MAX_PROGRAMS, OutsidePrograms, is_macos_own, program_name, shown_name};
-use crate::work_status::load::fake_mac::{EPOCH_SECONDS, FakeMac, MIB};
+use super::{MAX_PROGRAMS, OutsidePrograms, shown_name};
+use crate::work_status::load::Asked;
+use crate::work_status::load::fake_mac::{FakeMac, MIB, sample};
 use crate::work_status::load::offers::Offers;
-use crate::work_status::load::{Asked, sample};
 use machine_facts::AgentTool;
 
 fn outside(mac: &mut FakeMac) -> OutsidePrograms {
     sample(
         mac,
-        &[],
-        Asked::new(&[], &[20]),
+        Asked::new(&[], &[], &[20]),
         None,
         &mut Offers::default(),
         Instant::now(),
-        EPOCH_SECONDS,
     )
     .expect("a sample")
     .0
@@ -32,38 +29,6 @@ fn told(outside: &OutsidePrograms) -> Vec<(&str, u32, u64)> {
             (program.name.text(), sum.count, sum.memory_bytes / MIB)
         })
         .collect()
-}
-
-#[test]
-fn a_program_is_named_by_its_outermost_application_or_its_file() {
-    for (path, name) in [
-        (
-            "/Applications/Sample Browser.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper",
-            "Sample Browser",
-        ),
-        ("/opt/homebrew/bin/postgres", "postgres"),
-        ("/Users/me/tools.apparatus/run", "run"),
-    ] {
-        assert_eq!(program_name(Path::new(path)).as_deref(), Some(name));
-    }
-    assert_eq!(program_name(Path::new("/")), None);
-}
-
-#[test]
-fn macos_own_is_what_lies_in_its_own_folders() {
-    for (path, own) in [
-        (
-            "/System/Library/CoreServices/Sample.app/Contents/MacOS/Sample",
-            true,
-        ),
-        ("/usr/libexec/sampled", true),
-        ("/System/Volumes/Data/Users/me/bin/server", false),
-        ("/usr/libexecutable/server", false),
-        ("/usr/local/bin/node", false),
-        ("/Applications/Sample.app/Contents/MacOS/Sample", false),
-    ] {
-        assert_eq!(is_macos_own(Path::new(path)), own, "{path}");
-    }
 }
 
 #[test]
@@ -116,31 +81,15 @@ fn a_programs_cores_come_with_the_second_sample() {
     mac.add(90, 1, "postgres", None, "/", 10);
     let start = Instant::now();
     let mut offers = Offers::default();
-    let asked = Asked::new(&[], &[]);
-    let first = sample(
-        &mut mac,
-        &[],
-        asked,
-        None,
-        &mut offers,
-        start,
-        EPOCH_SECONDS,
-    )
-    .expect("a sample")
-    .1;
+    let asked = Asked::new(&[], &[], &[]);
+    let first = sample(&mut mac, asked, None, &mut offers, start)
+        .expect("a sample")
+        .1;
     mac.usage.get_mut(&90).expect("its usage").cpu_ns += 2_500_000_000;
     let later = start + Duration::from_secs(5);
-    let read = sample(
-        &mut mac,
-        &[],
-        asked,
-        Some(&first),
-        &mut offers,
-        later,
-        EPOCH_SECONDS + 5,
-    )
-    .expect("a sample")
-    .0;
+    let read = sample(&mut mac, asked, Some(&first), &mut offers, later)
+        .expect("a sample")
+        .0;
     let programs = read
         .outside_programs
         .expect("the programs outside")

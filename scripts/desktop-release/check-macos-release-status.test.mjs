@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 // The release gates compare a tag against package.json/Tauri/Cargo, so these
 // fixtures follow the repo version instead of freezing one — a frozen tag
@@ -759,6 +760,32 @@ test("desktop release status accepts clean PRs when no review is required", () =
       assert.match(check.detail, /PR #274 is merge-ready/);
     },
   );
+});
+
+test("desktop release status reports a finished release as ready, and not when its downloads fail", () => {
+  withFakeGh({}, (fakeGhPath) => {
+    // Answers for the download check, which would read the public release.
+    const standIn = fakeGhPath.replace(/fake-gh\.mjs$/, "download-check.mjs");
+    writeFileSync(standIn, `if (process.argv[1]?.endsWith("check-macos-download-release.mjs")) {
+  console.log("downloads of " + process.argv.slice(2).join(" "));
+  process.exit(Number(process.env.DOWNLOAD_CHECK_EXITS));
+}
+`);
+    const verified = (exits) => runStatus(fakeGhPath, undefined, {
+      OATLAS_RELEASE_STATUS_SKIP_DOWNLOAD_VERIFY: "",
+      NODE_OPTIONS: `--import=${pathToFileURL(standIn)}`,
+      DOWNLOAD_CHECK_EXITS: exits,
+    });
+
+    const ready = verified("0");
+    assert.equal(ready.status, 0, ready.stdout + ready.stderr);
+    assert.match(ready.stdout, /✓ Download assets: public DMGs and \.sha256 assets passed byte verification/);
+    assert.match(ready.stdout, /ready: public macOS release requirements are satisfied/);
+
+    const failing = verified("1");
+    assert.equal(failing.status, 1, failing.stdout);
+    assert.match(failing.stdout, new RegExp(`✗ Download assets: downloads of --repo=wlsdks/ontology-atlas --tag=${APP_TAG_PATTERN}`));
+  });
 });
 
 test("desktop release status cannot report ready when download verification is skipped", () => {

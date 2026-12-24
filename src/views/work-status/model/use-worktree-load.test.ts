@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 import { lateAfter } from '@/tests/helpers/late-read';
-import { LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
+import { LOAD_SAMPLE_MS, LOAD_SHARED_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
@@ -81,6 +81,30 @@ describe('useWorktreeLoad', () => {
     expect(kinds()).toEqual([]);
   });
 
+  it('asks about another repository without telling Rust to let go of its last sample, and tells it once when closed', async () => {
+    const { rerender, unmount } = renderHook(({ root }) => useWorktreeLoad(root, true), { initialProps: { root: '/one' } });
+    await settle(LOAD_SAMPLE_MS);
+    rerender({ root: '/two' });
+    await settle(0);
+    expect(native.readLoad.mock.calls.map(([root]) => root)).toEqual(['/one', '/one', '/two']);
+    const offs = () => native.setLoadRead.mock.calls.filter(([on]) => on === false).length;
+    expect(offs()).toBe(0);
+    unmount();
+    await settle(0);
+    expect(offs()).toBe(1);
+  });
+
+  it('says of a sample only that it began at most as long before its ask as Rust shares one, through a failed one too', async () => {
+    const askedAtMs = Date.now();
+    native.readLoad.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(SAMPLE), 1_000)));
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    await settle(1_000);
+    expect(result.current).toMatchObject({ sample: SAMPLE, begunAfterMs: askedAtMs - LOAD_SHARED_MS });
+    native.readLoad.mockResolvedValue(FAILED);
+    await settle(LOAD_SAMPLE_MS);
+    expect(result.current).toMatchObject({ status: 'failed', begunAfterMs: askedAtMs - LOAD_SHARED_MS });
+  });
+
   it('switched off, empties the history', async () => {
     const { result, rerender } = renderHook(({ on }) => useWorktreeLoad('/emptied', on), { initialProps: { on: true } });
     await settle(0);
@@ -102,6 +126,16 @@ describe('useWorktreeLoad', () => {
     expect(result.current.sample).toMatchObject({ ports: null, outsidePrograms: null });
     expect(result.current.sample!.mac).toBe(mac);
     expect(result.current.history.moments).toHaveLength(2);
+  });
+
+  it('tells Rust to stop when the page hides before the next repository is known', async () => {
+    const { rerender } = renderHook(({ root }: { root: string | null }) => useWorktreeLoad(root, true), { initialProps: { root: '/a' as string | null } });
+    await settle(0);
+    rerender({ root: null });
+    native.setLoadRead.mockClear();
+    setVisibility('hidden');
+    await settle(0);
+    expect(native.setLoadRead.mock.calls).toEqual([[false]]);
   });
 
   it('never runs two samples together, however long one takes', async () => {
@@ -181,7 +215,7 @@ describe('useWorktreeLoad', () => {
     expect(native.readLoad).toHaveBeenCalledTimes(1);
   });
 
-  it('a null answer is a busy or switched-off Rust, so it asks again and tells Rust on each time', async () => {
+  it('a null answer is Rust holding load off, so it asks again and tells Rust on each time', async () => {
     native.readLoad.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const { result } = renderHook(() => useWorktreeLoad('/repo', true));
     await settle(LOAD_SAMPLE_MS * 3);

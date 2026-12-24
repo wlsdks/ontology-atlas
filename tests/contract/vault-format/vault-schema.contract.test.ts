@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import GOLDEN from "../../fixtures/containment-golden.json";
+import { surfaceTools } from "../server-session/tool-surface";
 import { CONTAINMENT_LISTS } from "@/shared/lib/open-vault/validation-protocol";
 import { PRODUCT_DISCIPLINE } from "@/features/vault-agent/model/system-prompt";
 
@@ -44,7 +45,10 @@ describe("construction spec text: the server's guide against the app chat prompt
     // The schema decides project's ownership scope. A prompt saying "domains only"
     // stops the agent proposing a capability or element directly under it.
     expect(CONTAINMENT_LISTS.map(({ holders }) => holders[0])).toEqual(["project", "project", "project"]);
-    expect(GOLDEN.authorableKinds).toEqual(["project", "domain", "capability", "element", "document"]);
+    // The kinds the write tool accepts are the ones the boundary text names.
+    const authorable = surfaceTools().find(({ name }) => name === "add_concept")?.inputSchema.properties.kind.enum ?? [];
+    const named = /has five authorable kinds: ([^.]+)\./.exec(guides.texts.meta_model)?.[1] ?? "";
+    expect(named.match(/[a-z]+/g)?.filter((word) => word !== "and")).toEqual(authorable);
   });
 
   it("the prompt the model reads has no Hangul, a different channel from on-screen wording", () => {

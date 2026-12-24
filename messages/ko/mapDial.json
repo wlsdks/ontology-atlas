@@ -14,8 +14,6 @@
   "linksShown": "링크 {total, number}개 중 {shown, number}개 표시",
   "reading": "파일 {total, number}개 중 {read, number}개 읽는 중",
   "settling": "파일을 읽으며 개념 배치를 정리하고 있어요",
-  "legendNeeds": "의존",
-  "legendUsers": "사용처",
   "moreMembers": "기능 {count, number}개 더 보기",
   "lessMembers": "펼친 기능 {count, number}개 접기",
   "connectionCount": "관계 {count, number}개",

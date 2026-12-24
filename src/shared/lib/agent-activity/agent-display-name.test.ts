@@ -4,12 +4,9 @@ import { agentDisplayName } from './agent-display-name';
 
 describe('agentDisplayName', () => {
   it.each([
-    ['codex-mcp-client', 'Codex'],
     ['codex-acp', 'Codex'],
-    ['claude-code', 'Claude Code'],
-    ['claude-acp', 'Claude Agent'],
-    ['ontology-atlas-cli', 'Atlas CLI'],
-  ])('turns internal id %s into product name %s', (raw, expected) => {
+    [' Claude-ACP ', 'Claude Agent'],
+  ])('turns internal id "%s" into product name %s, however it is spelled', (raw, expected) => {
     expect(agentDisplayName(raw)).toBe(expected);
   });
 

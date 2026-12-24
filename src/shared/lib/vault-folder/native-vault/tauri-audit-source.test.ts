@@ -3,7 +3,7 @@ const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: runtime.invoke, isTauri: () => true }));
 import { openTauriAuditSource } from './tauri-audit-source';
 import { createTauriVaultHandle } from './tauri-vault-handle';
-import { AuditReadError, parseLlmAuditLog, readLlmAuditSummary } from '../../llm-connection/llm-audit-log';
+import { AuditReadError, readLlmAuditSummary } from '../../llm-connection/llm-audit-log';
 afterEach(() => runtime.invoke.mockReset());
 function transport(raw: string, fail?: string) {
   const bytes=new TextEncoder().encode(raw);const calls:string[]=[];
@@ -19,7 +19,11 @@ function transport(raw: string, fail?: string) {
 describe('native audit pull transport',()=>{
   it('keeps exact facts without calling whole-file binary loading',async()=>{
     const raw=Array.from({length:17},(_,i)=>JSON.stringify({v:1,at:String(i),provider:'local',question:'한국어 🔎',outcome:i%2?'ok':'future'})).join('\n');
-    const calls=transport(raw);expect(await readLlmAuditSummary(createTauriVaultHandle('/vault'),{limit:5})).toEqual({total:17,entries:parseLlmAuditLog(raw,{limit:5})});
+    const calls=transport(raw);const read=await readLlmAuditSummary(createTauriVaultHandle('/vault'),{limit:5});
+    expect(read.total).toBe(17);
+    expect(read.entries.map(({at,question,outcome})=>[at,question,outcome])).toEqual([
+      ['12','한국어 🔎','unknown'],['13','한국어 🔎','ok'],['14','한국어 🔎','unknown'],['15','한국어 🔎','ok'],['16','한국어 🔎','unknown'],
+    ]);
     expect(calls).toContain('audit_read_finish');expect(calls).not.toContain('read_vault_binary_file');expect(calls).not.toContain('read_vault_text_file');
   });
   it('propagates changed generations instead of publishing partial or zero counts',async()=>{

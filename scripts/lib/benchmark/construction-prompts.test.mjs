@@ -16,7 +16,7 @@ test('reads the current shared language helper without loading the app', () => {
     const before = constructionPrompts(root, target, 'ko');
     const file = join(root, 'src/i18n/answer-language.ts');
     const text = readFileSync(file, 'utf8');
-    writeFileSync(file, text.replace('const name = answerLanguageName(locale, meta);',
+    writeFileSync(file, text.replace('const name = answerLanguageName(locale);',
       'const name = "changed-helper";'));
     const after = constructionPrompts(root, target, 'ko');
     assert.notEqual(before.handoff, after.handoff);

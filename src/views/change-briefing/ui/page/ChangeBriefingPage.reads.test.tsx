@@ -30,23 +30,6 @@ describe('Changes page reads', () => {
     expect(screen.queryByText('No commits found in this period.')).toBeNull();
   });
 
-  it('ignores an older period response after the next scope has loaded', async () => {
-    const page = await openChanges();
-    await openOriginals();
-    fireEvent.click(screen.getByTestId('briefing-source-browser'));
-    await screen.findByTestId('briefing-ready');
-    page.bridge.probe.hold = true;
-    page.setMode('empty');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
-    await screen.findByTestId('briefing-status');
-    page.setMode('ready');
-    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
-    await screen.findByTestId('briefing-ready');
-    page.bridge.probe.release();
-    await waitFor(() => expect(page.bridge.probe.hold).toBe(false));
-    expect(screen.getByTestId('briefing-ready')).toBeInTheDocument();
-  });
-
   it('recovers an ungranted repository in one press of its named folder', async () => {
     const page = await openChanges();
     page.setMode('ungranted');

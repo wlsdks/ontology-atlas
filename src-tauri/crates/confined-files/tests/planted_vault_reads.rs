@@ -66,13 +66,23 @@ fn a_write_never_touches_a_link_target() {
     fs::write(&outside, "untouched").expect("outside");
     symlink(&outside, planted.root.path().join("linked.md")).expect("link");
     assert!(planted.root.write_path("linked").is_err());
-    // Even a path that skipped the slug rules (the atomic write renames over the name, never
-    // writes through it) leaves the target as it was.
-    let confined = planted.root.read_path("domains/new").expect("new file");
-    fs::create_dir_all(planted.root.path().join("domains")).expect("domains");
-    let writable = planted.root.writable(&confined).expect("writable");
-    write_atomically(&writable, "x", Expectation::Absent, &AtomicWrite::default()).expect("write");
+    // A note that becomes a link after its path was checked, to a file that even holds the text
+    // the write expects: the rename replaces the name and never writes through it.
+    let note = planted.root.path().join("note.md");
+    fs::write(&note, "untouched").expect("note");
+    let writable = planted.root.write_path("note").expect("a plain note");
+    fs::remove_file(&note).expect("the note goes");
+    symlink(&outside, &note).expect("a link in its place");
+    write_atomically(
+        &writable,
+        "new text",
+        Expectation::Text("untouched"),
+        &AtomicWrite::default(),
+    )
+    .expect("write");
     assert_eq!(fs::read_to_string(&outside).expect("outside"), "untouched");
+    assert!(fs::symlink_metadata(&note).expect("note").is_file());
+    assert_eq!(fs::read_to_string(&note).expect("note"), "new text");
 }
 
 #[test]

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 import { withCommandReads } from './use-whole-commands';
 
@@ -15,7 +15,7 @@ const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => (
 const proposal = { kind: 'longSession', triggerAtMs: 500 } as HarnessImproveProposal;
 
 describe('For you rows', () => {
-  it('puts the longest stopped agent first, then questions by concept, then what a person decides, then Harness', () => {
+  it('puts the longest stopped agent first, then questions by concept, then kept documents, then Harness', () => {
     const groups = forYouGroups({
       asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
@@ -27,13 +27,12 @@ describe('For you rows', () => {
       ],
       proposals: [proposal],
     });
-    expect(groups.stopped.map(forYouRowKey)).toEqual(['ask:b', 'session:w', 'ask:a']);
-    expect(groups.questions.map(forYouRowKey)).toEqual([
-      'question:a/one:First?',
-      'question:c/two:Earlier?',
-      'question:c/two:Later?',
+    expect(FOR_YOU_GROUP_ORDER.map((id) => groups[id].map(forYouRowKey))).toEqual([
+      ['ask:b', 'session:w', 'ask:a'],
+      ['question:a/one:First?', 'question:c/two:Earlier?', 'question:c/two:Later?'],
+      ['kept:b/kept'],
+      ['harness:longSession'],
     ]);
-    expect(groups.harness.map(forYouRowKey)).toEqual(['harness:longSession']);
   });
 
   it("keeps a kept document's questions in its row, never as rows of their own", () => {

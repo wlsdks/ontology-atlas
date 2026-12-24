@@ -96,10 +96,11 @@ describe('buildChecksPath', () => {
   });
 
   it('keeps a job with another condition in place and quotes it', () => {
-    const other = stage(path, 'pullRequest')
-      .groups.flatMap((group) => group.rows)
-      .find((row) => row.id === 'job:.github/workflows/job-conditions.yml#other') as JobRow;
-    expect(other.condition).toBe("github.repository == 'owner/repo'");
+    const jobs = stage(path, 'pullRequest').groups.flatMap((group) => group.rows);
+    const condition = (id: string) => (jobs.find((row) => row.id === `job:.github/workflows/job-conditions.yml#${id}`) as JobRow).condition;
+    expect(condition('other')).toBe("github.repository == 'owner/repo'");
+    // A status check alone says nothing about which pull requests run the job.
+    expect(condition('status')).toBeNull();
   });
 
   it('shows an unreadable workflow in place and keeps every other workflow', () => {

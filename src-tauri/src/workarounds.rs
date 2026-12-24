@@ -4,7 +4,8 @@
 //!
 //! The rules are `workaround-count`'s; this module reads the repository, keeps what lives while the
 //! app runs, and answers the page. Each command runs on the blocking pool and fails with a coded
-//! string (`already-running`, `no-repository`, `worktree-failed:<reason>` or `worktree-gone`).
+//! string (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed:<reason>` or
+//! `worktree-gone`).
 
 pub(crate) mod briefs;
 pub(crate) mod count;

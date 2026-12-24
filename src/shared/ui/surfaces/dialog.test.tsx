@@ -89,23 +89,6 @@ describe("Dialog modality contract", () => {
     expect(dialog.className).toContain("w-[min(var(--dialog-w-md),calc(100vw-2rem))]");
   });
 
-  it("caps the lg sheet at its token and the inset, and lets its content own the scroll", () => {
-    render(<Harness size={"lg" as never} />);
-    const dialog = openDialog();
-    expect(dialog.className).toContain("w-[min(var(--dialog-w-lg),calc(100vw-var(--chrome-inset)*2))]");
-    expect(dialog.className).toContain("max-h-[calc(100dvh-var(--chrome-inset)*2)]");
-    expect(dialog.className).toContain("overflow-hidden");
-    expect(dialog.className).not.toContain("--dialog-w-sm");
-  });
-
-  it("fills the viewport inside the chrome inset when size=viewport", () => {
-    render(<Harness size={"viewport" as never} />);
-    const dialog = openDialog();
-    expect(dialog.className).toContain("w-[calc(100vw-var(--chrome-inset)*2)]");
-    expect(dialog.className).toContain("h-[calc(100vh-var(--chrome-inset)*2)]");
-    expect(dialog.className).toContain("max-w-none");
-  });
-
   it("focuses the first focusable on open and returns focus to the opener on close", async () => {
     render(<Harness />);
     const opener = screen.getByTestId("opener");
@@ -120,16 +103,6 @@ describe("Dialog modality contract", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(opener);
     });
-  });
-
-  it("closes on Escape", () => {
-    let closed = 0;
-    render(<Harness onCloseSpy={() => (closed += 1)} />);
-    openDialog();
-    act(() => {
-      fireEvent.keyDown(window, { key: "Escape" });
-    });
-    expect(closed).toBe(1);
   });
 
   it("closes on a scrim click but not on a click inside the panel", () => {

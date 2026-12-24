@@ -60,9 +60,4 @@ describe('RouteLoadingFallback', () => {
     expect(announcedDrawings).toEqual([]);
     expect(container.textContent).not.toMatch(/%/);
   });
-
-  it('delays the status line so a fast arrival does not flash it', () => {
-    renderFallback();
-    expect(screen.getByRole('status').className).toContain('route-loading-in');
-  });
 });

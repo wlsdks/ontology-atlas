@@ -1,0 +1,189 @@
+[
+  {
+    "answer": {
+      "author": "Mina",
+      "authorEmail": "mina@x.example",
+      "body": "",
+      "bodyCut": false,
+      "coAuthors": [],
+      "hash": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
+      "isoTime": "2026-12-20T09:15:00+09:00",
+      "merge": true,
+      "parentNotFetched": false,
+      "paths": [
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": "src/side.txt",
+          "removed": 0,
+          "secret": false
+        }
+      ],
+      "shortHash": "d950338",
+      "subject": "Merge branch 'side'"
+    },
+    "args": {
+      "commit": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d"
+    }
+  },
+  {
+    "answer": {
+      "author": "Jun",
+      "authorEmail": "jun@work.example",
+      "body": "",
+      "bodyCut": false,
+      "coAuthors": [],
+      "hash": "b1c3a94e2735e1d8e8528db9084950840e6ea450",
+      "isoTime": "2026-12-20T09:12:00+09:00",
+      "merge": false,
+      "parentNotFetched": false,
+      "paths": [
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": "src/side.txt",
+          "removed": 0,
+          "secret": false
+        }
+      ],
+      "shortHash": "b1c3a94",
+      "subject": "주문 취소 문서를 더한다"
+    },
+    "args": {
+      "commit": "b1c3a94e2735e1d8e8528db9084950840e6ea450"
+    }
+  },
+  {
+    "answer": {
+      "author": "Jun",
+      "authorEmail": "jun@work.example",
+      "body": "Two customers bought the last item in one minute.",
+      "bodyCut": false,
+      "coAuthors": [
+        "Claude"
+      ],
+      "hash": "ce3feefb71d283e60b6e7784ebbcbf1ee7dac1eb",
+      "isoTime": "2026-12-20T09:08:00+09:00",
+      "merge": false,
+      "parentNotFetched": false,
+      "paths": [
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": ".github/workflows/check.yml",
+          "removed": 0,
+          "secret": false
+        },
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": "map/주문.md",
+          "removed": 0,
+          "secret": false
+        },
+        {
+          "added": null,
+          "change": "added",
+          "oldPath": null,
+          "path": "picture.png",
+          "removed": null,
+          "secret": false
+        },
+        {
+          "added": 0,
+          "change": "deleted",
+          "oldPath": null,
+          "path": "src/old.txt",
+          "removed": 1,
+          "secret": false
+        },
+        {
+          "added": 1,
+          "change": "renamed",
+          "oldPath": "src/app.txt",
+          "path": "src/shop.txt",
+          "removed": 0,
+          "secret": false
+        }
+      ],
+      "shortHash": "ce3feef",
+      "subject": "Hold the stock before the order number"
+    },
+    "args": {
+      "commit": "ce3feefb71d283e60b6e7784ebbcbf1ee7dac1eb"
+    }
+  },
+  {
+    "answer": {
+      "author": "Mina",
+      "authorEmail": "mina@x.example",
+      "body": "",
+      "bodyCut": false,
+      "coAuthors": [],
+      "hash": "f22298760a105eaa40180213c336b14a093adfd8",
+      "isoTime": "2026-12-20T09:04:00+09:00",
+      "merge": false,
+      "parentNotFetched": false,
+      "paths": [
+        {
+          "added": null,
+          "change": "added",
+          "oldPath": null,
+          "path": ".env",
+          "removed": null,
+          "secret": true
+        },
+        {
+          "added": 5,
+          "change": "added",
+          "oldPath": null,
+          "path": "src/app.txt",
+          "removed": 0,
+          "secret": false
+        },
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": "src/old.txt",
+          "removed": 0,
+          "secret": false
+        }
+      ],
+      "shortHash": "f222987",
+      "subject": "Start the shop"
+    },
+    "args": {
+      "commit": "f22298760a105eaa40180213c336b14a093adfd8"
+    }
+  },
+  {
+    "answer": {
+      "author": "Mina",
+      "authorEmail": "mina@x.example",
+      "body": "",
+      "bodyCut": false,
+      "coAuthors": [],
+      "hash": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
+      "isoTime": "2026-12-20T09:15:00+09:00",
+      "merge": false,
+      "parentNotFetched": true,
+      "paths": [],
+      "shortHash": "d950338",
+      "subject": "Merge branch 'side'"
+    },
+    "args": {
+      "commit": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d"
+    }
+  },
+  {
+    "answer": null,
+    "args": {
+      "commit": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d"
+    }
+  }
+]

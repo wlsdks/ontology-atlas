@@ -5,9 +5,9 @@
 //! cost follows the changes and not the size of the repository. A committed or staged file is
 //! identified by the blob id the index holds, which Git already computed.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use confined_files::{EntryKind, ProbeFolder};
+use confined_files::{EntryKind, ProbeFolder, has_no_git_entry, is_repository_top_of, real_path};
 use hardened_git::{GitInvocation, run_git};
 use sha2::{Digest, Sha256};
 
@@ -53,11 +53,46 @@ fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, ProbeError> {
     )))
 }
 
-/// The top folder of the repository holding `root`, or `None` when `root` is in none, `git` is not
-/// there or refuses the repository's own configuration.
-pub fn find_git_root(root: &Path) -> Option<std::path::PathBuf> {
-    let found = hardened_git::Repository::at(root).top_level().ok()??;
-    confined_files::real_path(&found).ok()
+/// Why the repository around a folder does not stand for its code. The words are this program's own:
+/// Git's message can quote a file that the repository's settings include.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NoRepository {
+    #[error("Git found none around the vault or the folder this server started in")]
+    NotInOne,
+    #[error(
+        "the repository Git found is the home folder or holds it, which is never taken as the code"
+    )]
+    HoldsHome,
+    #[error("the Git settings found there name another folder, which is not taken")]
+    NamesAnotherFolder,
+    #[error("Git could not answer, because the git program did not run to its end")]
+    GitDidNotRun,
+    #[error("Git could not answer, though a `.git` is there (`git status`, run there, says why)")]
+    GitRefused,
+}
+
+/// The top folder of the repository holding `folder`, links resolved.
+pub fn repository_around(folder: &Path) -> Result<PathBuf, NoRepository> {
+    let printed = hardened_git::Repository::at(folder)
+        .top_level()
+        .map_err(|_| NoRepository::GitDidNotRun)?;
+    let Some(printed) = printed else {
+        let real = real_path(folder).unwrap_or_else(|_| folder.to_path_buf());
+        return Err(if has_no_git_entry(&real) {
+            NoRepository::NotInOne
+        } else {
+            NoRepository::GitRefused
+        });
+    };
+    real_path(&printed)
+        .ok()
+        .filter(|top| is_repository_top_of(top, folder))
+        .ok_or(NoRepository::NamesAnotherFolder)
+}
+
+/// [`repository_around`] for a caller that treats every reason alike.
+pub fn find_git_root(root: &Path) -> Option<PathBuf> {
+    repository_around(root).ok()
 }
 
 struct IndexLines {

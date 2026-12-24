@@ -11,6 +11,8 @@ import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
 const TRAIT_FILE = 'crates/atlas-contract/src/failure.rs';
 const CONVERSION = /\bimpl(?:<[^{;]*?>)?\s+(?:\w+::)*From<\s*([^{;]+?)\s*>\s+for\s+(?:(?:\w+::)*Halt<\s*)?(?:\w+::)*(\w+)/g;
 const CODE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+/** The door's own word for a launch not ready yet (R-LIFE-7, R-VAL-6), told by the one enum that can meet it. */
+const isDoorWord = (failure: string, word: string) => failure === 'VaultRefused' && word === 'starting';
 const isDefect = (type: string) => /(?:^|::)Defect$/.test(type);
 
 /** The text between the brace that opens at or after `from` and the one that closes it. */
@@ -33,7 +35,7 @@ function offences(files: ReadonlyMap<string, string>): string[] {
       failures.set(match[1]!, file);
       const says = block(text, match.index);
       for (const [, word] of says.matchAll(/"([^"]*)"/g)) {
-        if (!CODE.test(word!)) found.push(`[R-NAME-7] ${match[1]} in ${file} has the code \`${word}\`: say what is wrong, as \`<thing>-<state>\``);
+        if (!CODE.test(word!) && !isDoorWord(match[1]!, word!)) found.push(`[R-NAME-7] ${match[1]} in ${file} has the code \`${word}\`: say what is wrong, as \`<thing>-<state>\``);
       }
       if (/(?:^|[\s,|])_\s*(?:if\b[^=]*)?=>/.test(says)) found.push(`[R-ERR-2] class() has no arm for this variant: say who must act: ${match[1]} matches \`_\` in ${file}`);
     }
@@ -79,7 +81,7 @@ describe('the enums operations refuse with', () => {
 
   it('refuses a code that does not say what is wrong', () => {
     const code = (word: string) => planted('', `match self { Self::GitFailed => FailureClass::Outside, Self::Defect(_) => FailureClass::Defect } } fn code(&self) -> &'static str { match self { Self::GitFailed => "${word}", Self::Defect(defect) => defect.code() }`);
-    for (const word of ['failed', 'gitFailed', 'git failed', '']) {
+    for (const word of ['failed', 'gitFailed', 'git failed', '', 'starting']) {
       expect(code(word)).toEqual([`[R-NAME-7] NoteFailure in ${FAILURE} has the code \`${word}\`: say what is wrong, as \`<thing>-<state>\``]);
     }
     expect(code('git-failed')).toEqual([]);
