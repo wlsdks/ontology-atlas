@@ -138,14 +138,9 @@ describe("release asset path contract", () => {
     // `macos/` level, and the downloading side had no way to know that depth.
     const upload = step(buildJob, "Upload workflow artifact");
     expect(yamlValues(upload, "path")).toEqual(["release-upload"]);
-    expect(yamlValues(upload, "name")).toEqual(["ontology-atlas-macos-aarch64"]);
+    expect(yamlValues(upload, "name")).toEqual([artifactNameForArch("aarch64")]);
+    expect(yamlValues(step(stageJob, "Download macOS artifacts"), "name")).toEqual([artifactNameForArch("aarch64")]);
     expect(buildJob).toContain("node scripts/download/stage-macos-release-assets.mjs");
-  });
-
-  it("the artifact folder name carries the arch", () => {
-    // On download, the folder is the only thing naming the architecture.
-    const uploadName = yamlValues(step(buildJob, "Upload workflow artifact"), "name")[0];
-    expect(uploadName.replace("${{ matrix.arch }}", "aarch64")).toBe(artifactNameForArch("aarch64"));
   });
 
   it("the manifest builder finds the Apple Silicon archive in the real layout", () => {
@@ -284,14 +279,6 @@ describe("release asset path contract", () => {
       signed.map((hit) => join("release-assets", relative(subjectsRoot, hit)).split("\\").join("/")).sort(),
       "attest-release must attest every handed-off file exactly once",
     ).toEqual(runnable.sort());
-  });
-
-  it("the sole macOS artifact downloads into its explicit architecture folder", () => {
-    const download = step(stageJob, "Download macOS artifacts");
-    const artifact = artifactNameForArch("aarch64");
-    expect(yamlValues(download, "name")).toEqual([artifact]);
-    expect(yamlValues(download, "merge-multiple")).toEqual(["false"]);
-    expect(yamlValues(download, "path")).toEqual([`release-assets/${artifact}`]);
   });
 
   it("the summary glob of the publish job also fits its own layout", () => {

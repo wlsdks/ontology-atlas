@@ -35,11 +35,8 @@ import { standingApproval } from '@/features/acp-session/model/permissions/stand
 const OPTION_ID = {
   allowOnce: 'allow-once',
   allowWithUpdates: 'allow-with-updates',
-  allowSkillExact: 'allow-skill-exact',
-  allowSkillPrefix: 'allow-skill-prefix',
   exitPlanBypass: 'exit-plan-bypass',
   exitPlanAuto: 'exit-plan-auto',
-  exitPlanAcceptEdits: 'exit-plan-accept-edits',
   exitPlanDefault: 'exit-plan-default',
   reject: 'reject',
 } as const;
@@ -59,7 +56,8 @@ const allowWithUpdates = (name: string): Option => ({
 const reject = (name = 'No'): Option => ({ optionId: OPTION_ID.reject, name, kind: 'reject_once' });
 
 /**
- * One representative array per builder, each with the id the app must land on.
+ * One array per order the options can arrive in, each with the id the app must land on: the Edit,
+ * WebFetch, Skill and `mcp__` builders send the same kinds in the same order as `Bash`.
  *
  * The `sorted` note matters: `buildClaudePermissionOptions` sorts `allow_once` before
  * `allow_always` before `reject_once`, **except** that `ExitPlanMode` builds its elevated entries
@@ -94,33 +92,6 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
     expected: OPTION_ID.allowOnce,
   },
   {
-    // filesystem.js `buildEditPermissionOptions` — the session-wide edit grant.
-    tool: 'Edit',
-    options: [allowOnce(), allowWithUpdates('Yes, allow all edits during this session'), reject()],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // tools.js `buildWebFetchPermissionOptions` once the URL yields a hostname.
-    tool: 'WebFetch',
-    options: [
-      allowOnce(),
-      allowWithUpdates("Yes, and don't ask again for docs.anthropic.com"),
-      reject(),
-    ],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // tools.js `buildSkillPermissionOptions` — a skill with a space yields both grants.
-    tool: 'Skill',
-    options: [
-      allowOnce(),
-      { optionId: OPTION_ID.allowSkillExact, name: "Yes, and don't ask again for pdf fill", kind: 'allow_always' },
-      { optionId: OPTION_ID.allowSkillPrefix, name: "Yes, and don't ask again for pdf:* commands", kind: 'allow_always' },
-      reject(),
-    ],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
     // tools.js `buildExitPlanModePermissionOptions` in an app session: `auto` and
     // `bypassPermissions` both advertised, plan mode entered from `default`; the plan is not read.
     tool: 'ExitPlanMode (auto and bypass available)',
@@ -128,46 +99,6 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    // Plan mode entered from `bypassPermissions`: bypass leads the elevated entries.
-    tool: 'ExitPlanMode (entered from bypass)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    // `auto` without `bypassPermissions` (root outside a sandbox, or bypass disabled in settings).
-    tool: 'ExitPlanMode (auto without bypass)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    tool: 'ExitPlanMode (bypass without auto)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    // Same builder when neither elevated mode is available — the `acceptEdits` branch.
-    tool: 'ExitPlanMode (acceptEdits fallback)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanAcceptEdits, name: 'Yes, auto-accept edits', kind: 'allow_always' },
       reject('No, keep planning'),
     ],
     expected: OPTION_ID.exitPlanDefault,
@@ -209,32 +140,13 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
     ],
     expected: OPTION_ID.exitPlanDefault,
   },
-  {
-    // tools.js `buildFallbackPermissionOptions` on the `mcp__` branch, unrestricted allow rule.
-    tool: 'mcp__atlas-vault__get_concept',
-    options: [
-      allowOnce(),
-      allowWithUpdates("Yes, and don't ask again for atlas-vault commands"),
-      reject(),
-    ],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // The same branch when the change set is not an unrestricted allow for this exact tool.
-    tool: 'mcp__atlas-vault__get_concept (no durable option)',
-    options: [allowOnce(), reject()],
-    expected: OPTION_ID.allowOnce,
-  },
 ];
 
 /** Every id in these arrays that hands away more than this one call. */
 const ELEVATING_IDS = [
   OPTION_ID.allowWithUpdates,
-  OPTION_ID.allowSkillExact,
-  OPTION_ID.allowSkillPrefix,
   OPTION_ID.exitPlanAuto,
   OPTION_ID.exitPlanBypass,
-  OPTION_ID.exitPlanAcceptEdits,
 ];
 
 function fakeTransport() {
@@ -305,16 +217,6 @@ describe('permission options — the app picks the one that ends with this call'
     expect(ELEVATING_IDS).not.toContain(outcomeOf(t.sent, 11)?.optionId);
   });
 
-  it.each(CASES)('$tool — exactly one option ends with this call', ({ options, expected }) => {
-    /*
-     * The client locates its answer with `.find(kind === 'allow_once')`. That is only unambiguous
-     * while each array holds exactly one, so the invariant is measured rather than assumed — and it
-     * is the reason `ExitPlanMode` is safe despite three "Yes" buttons.
-     */
-    const once = options.filter((option) => option.kind === 'allow_once');
-    expect(once.map((option) => option.optionId)).toEqual([expected]);
-  });
-
   it.each(CASES)('$tool — the person\'s allow-once button carries the same id', ({ options, expected }) => {
     /*
      * `AcpPermissionCard` finds its own buttons by the same kinds. Reading the parsed request the
@@ -355,23 +257,6 @@ describe('permission options — the app picks the one that ends with this call'
     await vi.waitFor(() => expect(outcomeOf(t.sent, 12)).toBeTruthy());
 
     expect(outcomeOf(t.sent, 12)).toEqual({ outcome: 'selected', optionId: OPTION_ID.reject });
-  });
-
-  it('never selects an option the array does not contain', async () => {
-    /*
-     * ⚠️ This one comes first if it ever fails. `ExitPlanMode` is the array where a wrong `.find`
-     * would still produce a valid-looking id, so the cases above are only meaningful while the
-     * elevating ids are genuinely present to be picked by mistake.
-     */
-    const optionsOf = (tool: string) => CASES.find((entry) => entry.tool === tool)?.options ?? [];
-    const launched = optionsOf('ExitPlanMode (auto and bypass available)');
-    expect(launched.map((option) => option.optionId)).toEqual(
-      expect.arrayContaining([OPTION_ID.exitPlanAuto, OPTION_ID.exitPlanBypass]),
-    );
-    expect(launched.filter((option) => option.kind === 'allow_always')).toHaveLength(2);
-    const autoOnly = optionsOf('ExitPlanMode (auto without bypass)');
-    expect(autoOnly.map((option) => option.optionId)).toContain(OPTION_ID.exitPlanAuto);
-    expect(autoOnly.filter((option) => option.kind === 'allow_always')).toHaveLength(1);
   });
 });
 

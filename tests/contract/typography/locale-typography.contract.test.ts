@@ -17,7 +17,7 @@ describe('locale typography', () => {
     }
   });
 
-  it.each(locales)('%s follows its typography rules', (locale) => {
+  it.each(locales.filter((locale) => !NO_RULES.includes(locale)))('%s follows its typography rules', (locale) => {
     const offenders = checkLocale(locale).errors.filter((error) => error.rule === 'typography');
     expect(offenders.map((error) => `${error.key}: ${error.message}`)).toEqual([]);
   });

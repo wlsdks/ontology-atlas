@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { Linter } from 'eslint';
+import globals from 'globals';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -63,6 +65,20 @@ const fileScripts = extractedScripts();
 const libScripts = embeddedScripts(libSource);
 const scripts = [...fileScripts, ...libScripts];
 
+/** Names Rust writes a value over before the script runs. */
+const FILLED_BY_RUST = Object.fromEntries(
+  readdirSync(verifyDir)
+    .filter((name) => name.endsWith('.rs'))
+    .flatMap((name) => [...readFileSync(join(verifyDir, name), 'utf8').matchAll(/"(__[A-Z_]+__)"/g)])
+    .map((match) => [match[1], 'readonly'] as const),
+);
+
+/** A `format!` template as the page gets it: doubled braces are one brace, and `{name}` is a value. */
+function asWritten(body: string): string {
+  if (!body.includes('{{')) return body;
+  return body.replace(/\{\{|\}\}|\{\w+\}/g, (part) => (part === '{{' ? '{' : part === '}}' ? '}' : 'null'));
+}
+
 function locate(script: Script, offsetInBody: number): string {
   const line = script.line + script.body.slice(0, offsetInBody).split('\n').length - 1;
   return `${script.origin}:${line}`;
@@ -99,44 +115,18 @@ describe('the verifier JavaScript contains no dead literals', () => {
   });
 
   it('references no identifier the script never declares', () => {
-    // Shallow check, not a JavaScript engine: collect `const`/`let` declarations and function parameters,
-    // then flag camelCase identifiers used but never declared and not global. A deleted declaration whose
-    // use survived looks exactly like that, and no other lane runs the script.
-    const globals = new Set([
-      'window', 'document', 'navigator', 'location', 'console', 'Math', 'Number', 'String',
-      'Boolean', 'Array', 'Object', 'JSON', 'Date', 'Set', 'Map', 'Promise', 'getComputedStyle',
-      'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
-      'parseFloat', 'parseInt', 'isNaN', 'isFinite', 'Error', 'RegExp', 'history', 'performance',
-    ]);
-
-    const undeclared: string[] = [];
-    for (const script of scripts) {
-      const declared = new Set<string>(globals);
-      for (const hit of script.body.matchAll(/\b(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)/g)) {
-        declared.add(hit[1]);
-      }
-      // Parameters, destructured names, catch bindings, and labelled object keys.
-      for (const hit of script.body.matchAll(/\(([^()]{0,200}?)\)\s*=>/g)) {
-        for (const part of hit[1].split(',')) declared.add(part.trim().replace(/[^\w$].*$/, ''));
-      }
-      for (const hit of script.body.matchAll(/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g)) declared.add(hit[1]);
-
-      // The leading class excludes `-`, so the tail of a hyphenated attribute name such as
-      // `aria-activedescendant` is never mistaken for an identifier.
-      // Comments are prose, not code: a word inside `// …` cannot throw. Stripping them first also
-      // keeps the gate from reading an explanation of an attribute as a use of a variable.
-      const code = script.body.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-      for (const hit of code.matchAll(/(^|[^-.\w$"'`])([a-z][A-Za-z0-9_$]{14,})\b(?!\s*:)/g)) {
-        const name = hit[2];
-        if (!declared.has(name)) undeclared.push(name);
-      }
-    }
-
-    expect(
-      [...new Set(undeclared)].sort(),
-      'the embedded script uses names it never declares — the probe will throw on its first line ' +
-        'and emit no markers at all, which no unit or contract test can see',
-    ).toEqual([]);
+    // No other lane runs the scripts, and one missing name makes the probe throw before its first marker.
+    const linter = new Linter();
+    const undeclared = scripts.filter(({ body }) => body.includes('=>')).flatMap((script) =>
+      linter
+        .verify(asWritten(script.body), {
+          languageOptions: { sourceType: 'script', globals: { ...globals.browser, ...FILLED_BY_RUST } },
+          linterOptions: { reportUnusedDisableDirectives: 'off' },
+          rules: { 'no-undef': 'error' },
+        })
+        .map(({ line, message }) => `${script.origin}:${script.line + line - 1} ${message}`),
+    );
+    expect(undeclared, 'the script throws on its first use of a missing name and emits no marker').toEqual([]);
   });
 
   it('still allows the ordinary uses of null and undefined', () => {

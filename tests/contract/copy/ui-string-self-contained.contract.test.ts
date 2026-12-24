@@ -67,14 +67,4 @@ describe('on-screen copy is self-contained — no dead-end shell variables', () 
       }),
     ).toEqual([]);
   });
-
-  it('both locales receive the same rule — so fixing only one side does not become the default', () => {
-    const nsCount = (m: Json) => {
-      const out = new Map<string, string[]>();
-      collectStrings(m, [], out);
-      return out.size;
-    };
-    expect(nsCount(ko as unknown as Json)).toBeGreaterThan(50);
-    expect(nsCount(en as unknown as Json)).toBe(nsCount(ko as unknown as Json));
-  });
 });

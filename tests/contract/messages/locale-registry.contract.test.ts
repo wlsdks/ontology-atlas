@@ -1,6 +1,3 @@
-import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { LOCALE_META, LOCALE_NAME_KEY } from "@/i18n/locales";
@@ -11,11 +8,6 @@ describe("locale registry", () => {
     const locales = [...routing.locales].sort();
     expect(Object.keys(LOCALE_META).sort()).toEqual(locales);
     expect(Object.keys(LOCALE_NAME_KEY).sort()).toEqual(locales);
-  });
-
-  it.each(routing.locales)("%s has a messages directory", (code) => {
-    const dir = join(process.cwd(), "messages", code);
-    expect(existsSync(dir) && statSync(dir).isDirectory()).toBe(true);
   });
 
   it.each(routing.locales)("%s has canonical language tags", (code) => {

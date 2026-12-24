@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import surface from "../../../docs/.generated/mcp-surface.json";
@@ -42,12 +46,13 @@ const starterFrontmatterKeys = new Set(
 );
 
 /**
- * The health-check names the product **actually emits**. This list exists as no
- * constant in the code (the checks are built inline), and copying it here would
- * create a copy that eventually diverges. So health is run once against the dogfood
- * vault to obtain it — 0.2 s.
+ * The health-check names the server really answers with: it builds them inline, so no constant holds
+ * them. The names do not depend on the folder, so a folder of one concept is asked.
  */
-const healthCheckIds = new Set(runHealthCheck("docs/ontology").map((check) => check.id ?? ""));
+const oneConcept = mkdtempSync(join(tmpdir(), "atlas-guide-health-"));
+writeFileSync(join(oneConcept, "project.md"), "---\nuid: 11111111-1111-4111-8111-111111111111\nslug: project\nkind: project\ntitle: Probe\n---\n\nProbe.\n");
+const healthCheckIds = new Set(runHealthCheck(oneConcept).map((check) => check.id ?? ""));
+rmSync(oneConcept, { recursive: true, force: true });
 
 const knownNames = new Set([
   ...registeredTools,
