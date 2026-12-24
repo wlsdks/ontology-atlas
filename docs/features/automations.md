@@ -135,9 +135,7 @@ saved there. When the clocks go forward, a time the clock skips runs at the firs
 the jump, so a 24-hour schedule still runs on the day whose midnight does not exist. When they
 go back, a time the clock shows twice runs both times, so an hourly schedule runs at both
 01:00s. A missed run catches up once, never before the folder has been read, and one that may ask an
-agent never before Atlas has checked which agents are signed in. On macOS the clock
-keeps running while the window is hidden or minimized (`backgroundThrottling` in
-`src-tauri/tauri.conf.json`), so a round due then runs then. Resuming a
+agent never before Atlas has checked which agents are signed in. Resuming a
 schedule whose time passed while it was paused runs it at the next boundary, not as a
 catch-up. A round paused or removed while it waited behind another pass does not run.
 While an answer is on its way into one of the folder's documents, the clock starts no
