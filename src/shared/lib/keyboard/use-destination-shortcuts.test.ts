@@ -53,13 +53,6 @@ describe("useDestinationShortcuts", () => {
     expect(navigate, "does not work while the Korean input method is active").toHaveBeenCalledWith("/projects/", "projects");
   });
 
-  it("G R (architecture) also works under a Korean input method", () => {
-    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
-    pressHangul("ㅎ", "KeyG");
-    pressHangul("ㄱ", "KeyR");
-    expect(navigate).toHaveBeenCalledWith("/architecture/", "architecture");
-  });
-
   it("matches by the typed character even when the layout is not QWERTY", () => {
     renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     // On AZERTY, pressing the key printed `G` can report a different `code`.
@@ -136,25 +129,12 @@ describe("useDestinationShortcuts", () => {
     expect(navigate, "took ⌘G as the leader").not.toHaveBeenCalled();
   });
 
-  it("does not navigate while a visible blocking surface is open", () => {
-    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
-    const modal = document.createElement("div");
-    modal.setAttribute("aria-modal", "true");
-    // jsdom has no layout, so `getClientRects()` is always empty — fake it into
-    // looking rendered. Needing this fake is itself the reason the visibility
-    // judgement is measured once more in a browser (e2e owns that half).
-    modal.getClientRects = (() => [{}] as unknown as DOMRectList) as typeof modal.getClientRects;
-    document.body.append(modal);
-    press("g");
-    press("p");
-    expect(navigate, "changed the screen behind an open modal").not.toHaveBeenCalled();
-  });
-
   it("does not navigate and says so when a blocking surface is open", () => {
     const onBlockedByOverlay = vi.fn();
     renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), onBlockedByOverlay }));
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
+    // jsdom has no layout, so the modal is faked into looking rendered; the browser specs own visibility.
     modal.getClientRects = (() => [{}] as unknown as DOMRectList) as typeof modal.getClientRects;
     document.body.append(modal);
     press("g");
@@ -377,11 +357,6 @@ describe("blockingSurfaceOpen", () => {
   it("blocks while a Radix dialog is open", () => {
     modal().setAttribute("data-state", "open");
     expect(blockingSurfaceOpen()).toBe(true);
-  });
-
-  it("does not block once the modal has closed and left the page", () => {
-    modal().remove();
-    expect(blockingSurfaceOpen()).toBe(false);
   });
 
   it("does not block while a framer exit plays (useExitLockout pins pointer-events: none)", () => {

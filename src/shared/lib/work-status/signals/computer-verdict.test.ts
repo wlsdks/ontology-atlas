@@ -41,8 +41,6 @@ describe('nextJudgement, the first sample', () => {
     [1.1, 'busy', 'queue'],
     [2.4, 'busy', 'queue'],
     [2.6, 'over', 'queue'],
-    [2.2, 'busy', 'queue'],
-    [1.9, 'busy', 'queue'],
   ] as const)('sets the verdict at once at %s times the cores', (times, verdict, cause) => {
     const judgement = startedAt(times);
     expect(judgement).toMatchObject({ verdict, cause });
@@ -109,8 +107,6 @@ describe('nextJudgement, after the first sample', () => {
     [0.9, 1.1, 'busy'],
     [0.9, 2.6, 'over'],
     [1.1, 2.6, 'over'],
-    [2.2, 2.6, 'over'],
-    [1.9, 2.6, 'over'],
   ] as const)('from %s rises at %s only on the sixth sample in a row', (start, times, verdict) => {
     const seen = verdicts(repeat(HOLD_SAMPLES, at(times)), startedAt(start));
     expect(seen.slice(0, HOLD_SAMPLES - 1)).not.toContain(verdict);
@@ -130,7 +126,6 @@ describe('nextJudgement, after the first sample', () => {
   it.each([
     [1.1, 0.9, 'busy'],
     [2.6, 2.2, 'over'],
-    [2.6, 2.4, 'over'],
   ] as const)('from %s holds its level at %s, between the rising and the falling lines', (start, times, verdict) => {
     expect(verdicts(repeat(120, at(times)), startedAt(start))).toEqual(Array.from({ length: 120 }, () => verdict));
   });

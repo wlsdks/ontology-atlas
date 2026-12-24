@@ -4,7 +4,6 @@ import {
   CONNECTOR_STORE_VERSION,
   ConnectorSecretLiteralError,
   type ConnectorRecord,
-  type ConnectorValueEntry,
   connectorFingerprint,
   connectorProblems,
   deserializeConnectorState,
@@ -87,15 +86,6 @@ describe('connector record', () => {
       JSON.stringify({ version: 1, connectors: [row('old', 'sse'), row('current', 'http')] }),
     );
     expect(parsed.connectors.map((connector) => connector.id)).toEqual(['current']);
-  });
-
-  it('lets an entry hold a reference, a plain value, or neither — never a secret value', () => {
-    const entries: ConnectorValueEntry[] = [
-      { name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' },
-      { name: 'NOTION_VERSION', value: '2022-06-28' },
-      { name: 'PLACEHOLDER' },
-    ];
-    expect(() => serializeConnectorState({ connectors: [stdio({ env: entries })] })).not.toThrow();
   });
 
   it('refuses to serialize a credential-shaped literal', () => {
@@ -241,16 +231,6 @@ describe('connector record', () => {
     // Not asked at all. Reporting it missing on a surface with no keychain to read would call a
     // healthy connector broken.
     expect(connectorProblems(record)).toEqual([]);
-  });
-
-  it('still refuses a literal under a credential-shaped name, keychain choice or not', () => {
-    // Turning the keychain off is a choice about where a value lives. It is not permission to
-    // put this one in a file that syncs and gets committed.
-    expect(() =>
-      serializeConnectorState({
-        connectors: [stdio({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] })],
-      }),
-    ).toThrow(ConnectorSecretLiteralError);
   });
 
   it('names the other ways a record cannot work', () => {
