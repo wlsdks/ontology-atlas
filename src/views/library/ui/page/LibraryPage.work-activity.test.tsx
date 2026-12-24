@@ -87,7 +87,7 @@ describe('Library live work activity', () => {
     page.bridge.agent.read();
     page.bridge.agent.wait();
     await screen.findByTestId('acp-permission-card');
-    await waitFor(() => expect(screen.getByTestId('library-writing-line')).toHaveTextContent('waiting for your OK'));
+    await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('Waiting for your OK'));
     press(screen.getByTestId('acp-permission-reject'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('rejected'));
     page.bridge.agent.finish();

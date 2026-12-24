@@ -16,7 +16,7 @@ const rows: WritingRow[] = [
   { kind: "writing", source: sourceRow("sources/b.md"), hasRing: true },
   { kind: "waiting", source: sourceRow("sources/c.md"), hasRing: false },
 ];
-const press = { onStop: vi.fn(), onResume: vi.fn(), onAsk: vi.fn(), onOpenPage: vi.fn(), next: vi.fn() };
+const press = { onOpenRequest: vi.fn(), onStop: vi.fn(), onResume: vi.fn(), onAsk: vi.fn(), onOpenPage: vi.fn(), next: vi.fn() };
 
 function show(list: Partial<WritingList>, over: Partial<Omit<WritingScreen, "list">> & { chatBeside?: boolean } = {}) {
   cleanup();
@@ -25,7 +25,7 @@ function show(list: Partial<WritingList>, over: Partial<Omit<WritingScreen, "lis
   render(
     <IntlProvider locale="ko" messages={ko} timeZone="UTC">
       <WritingRunList screen={{ list: made, since: Date.now() - 68_000, more: 0, stopReason: null, ...screenOver }} agentName="Claude Agent" blocked={null} chatBeside={chatBeside}
-        onStop={press.onStop} onResume={press.onResume} onContinue={{ count: 4, press: press.next }} onAsk={press.onAsk} onOpenPage={press.onOpenPage} />
+        onStop={press.onStop} onOpenRequest={press.onOpenRequest} onResume={press.onResume} onContinue={{ count: 4, press: press.next }} onAsk={press.onAsk} onOpenPage={press.onOpenPage} />
     </IntlProvider>,
   );
 }
@@ -43,6 +43,24 @@ describe("the pages as they are written", () => {
     show({}, { chatBeside: true });
     expect(text("library-writing-line")).toBe("1분 8초째 쓰고 있어요.");
     expect(screen.queryByRole("button", { name: "중지" })).toBeNull();
+  });
+
+  it.each([[false, 2], [true, 1]])("says it waits for the person in place of the time, and leads to the request (conversation beside: %s)", (chatBeside, buttons) => {
+    show({ isAsking: true, rows: [rows[0]!, { ...rows[1]!, hasRing: false }, rows[2]!] }, { chatBeside });
+    expect(text("library-writing-title")).toBe("허락을 기다리고 있어요");
+    expect(text("library-writing-line")).toBe("문서 3개 중 1개를 썼어요. 답하면 이어서 해요.");
+    expect(document.querySelector("[data-tool-running]")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /중지|요청 보기/ })).toHaveLength(buttons);
+    fireEvent.click(screen.getByRole("button", { name: "요청 보기" }));
+    expect(press.onOpenRequest).toHaveBeenCalledOnce();
+  });
+
+  it("names the page a source was written into, and opens it from the row", () => {
+    show({ rows: [rows[0]!, { kind: "covered", page, source: sourceRow("sources/b.md", "compiled"), hasRing: false }] });
+    const row = screen.getByRole("button", { name: /b\.md/ });
+    expect(row.textContent).toContain("「배송 요금」에 함께 썼어요");
+    fireEvent.click(row);
+    expect(press.onOpenPage).toHaveBeenCalledWith("wiki/a");
   });
 
   it("opens the finished page from its row and says how many other sources wait", () => {

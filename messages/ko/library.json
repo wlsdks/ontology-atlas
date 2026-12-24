@@ -671,7 +671,7 @@
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
-        "unheaded": "제목 없는 부분",
+        "unheaded": "첫 부분",
         "anchor": "주소 {anchor}"
       }
     },
@@ -1148,7 +1148,12 @@
     "ask": "질문하기",
     "resume": "{written, plural, =0 {자료 {count, number}개로 다시 쓰기} other {남은 {count, number}개 이어서 쓰기}}",
     "more": "자료 {count, number}개가 더 기다려요",
-    "asks": "대화에서 허락을 기다리고 있어요. 답하면 이어서 써요.",
+    "asking": {
+      "title": "허락을 기다리고 있어요",
+      "reading": "자료를 읽다가 물어본 게 있어요. 답하면 이어서 해요.",
+      "writing": "문서 {total, number}개 중 {written, number}개를 썼어요. 답하면 이어서 해요.",
+      "open": "요청 보기"
+    },
     "row": {
       "waiting": "차례를 기다려요",
       "reading": "읽는 중",
@@ -1156,7 +1161,8 @@
       "writing": "쓰는 중",
       "asking": "허락을 기다려요",
       "unwritten": "아직 안 썼어요",
-      "covered": "새로운 내용이 없어 쓰지 않았어요"
+      "covered": "이미 위키에 있는 내용이에요",
+      "writtenInto": "「<page></page>」에 함께 썼어요"
     }
   },
   "sourcesHome": {

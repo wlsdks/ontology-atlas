@@ -24,7 +24,7 @@ const SETTLE_MS = MOTION.settle.duration * 1000;
  * The Sources home while its wiki is written, and what the run left: one list, a row per source,
  * and each row turns into its page where it stands. Only the row being worked on has the ring.
  */
-export function WritingRunList({ screen, agentName, blocked, chatBeside, onStop, onResume, onContinue, onAsk, onOpenPage }: {
+export function WritingRunList({ screen, agentName, blocked, chatBeside, onStop, onOpenRequest, onResume, onContinue, onAsk, onOpenPage }: {
   screen: WritingScreen;
   agentName: string;
   /** Null when the agent can write. */
@@ -33,6 +33,8 @@ export function WritingRunList({ screen, agentName, blocked, chatBeside, onStop,
   chatBeside: boolean;
   /** Null until the agent's turn can be stopped. */
   onStop: (() => void) | null;
+  /** Shows the request the agent waits on, where it is answered. */
+  onOpenRequest: () => void;
   onResume: (left: readonly LibrarySourceRow[]) => void;
   /** Writes the next sources of the folder. */
   onContinue: { count: number; press: () => void };
@@ -42,11 +44,16 @@ export function WritingRunList({ screen, agentName, blocked, chatBeside, onStop,
   const t = useTranslations("library");
   const { list, since, more } = screen;
   const isRunning = isWritingNow(list);
-  const time = useWaitedLabel(isRunning ? since : null) ?? "";
+  const time = useWaitedLabel(isRunning && !list.isAsking ? since : null) ?? "";
   const words = headWords(t, screen, { time, agent: agentName, chatBeside });
   let action: ReactNode = null;
   if (isRunning) {
-    action = chatBeside ? null : <Button data-testid="library-writing-stop" size="md" variant="outline" disabled={onStop === null} onClick={onStop ?? undefined}>{t("writing.stop")}</Button>;
+    action = (
+      <>
+        {chatBeside ? null : <Button data-testid="library-writing-stop" size="md" variant="outline" disabled={onStop === null} onClick={onStop ?? undefined}>{t("writing.stop")}</Button>}
+        {list.isAsking ? <Button data-testid="library-writing-request" size="md" onClick={onOpenRequest}>{t("writing.asking.open")}</Button> : null}
+      </>
+    );
   } else if (list.left.length > 0 || more > 0) {
     const label = list.left.length > 0 ? t("writing.resume", { count: list.left.length, written: list.written }) : t("progress.continue", { count: onContinue.count });
     action = blocked?.door ?? (
@@ -63,7 +70,7 @@ export function WritingRunList({ screen, agentName, blocked, chatBeside, onStop,
             {words.title}
           </h2>
           {/* The title sets this row's height, so a button that comes or goes moves nothing under it. */}
-          <div className="flex h-7 flex-none items-center">{action}</div>
+          <div className="flex h-7 flex-none items-center gap-2">{action}</div>
         </div>
         <p data-testid="library-writing-line" className="mt-2 flex min-w-0 items-baseline gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
           <span className="min-w-0 text-pretty break-keep">{words.line}</span>
@@ -84,17 +91,17 @@ type LibraryT = ReturnType<typeof useTranslations<"library">>;
 
 function headWords(t: LibraryT, { list, stopReason }: WritingScreen, { time, agent, chatBeside }: { time: string; agent: string; chatBeside: boolean }): { title: string; line: ReactNode } {
   const { phase, written, total, rows, left } = list;
-  const asks = list.isAsking ? t("writing.asks") : null;
+  if (list.isAsking) return { title: t("writing.asking.title"), line: phase === "writing" ? t("writing.asking.writing", { total, written }) : t("writing.asking.reading") };
   switch (phase) {
     case "starting":
       return { title: t("writing.starting.title", { count: total - written }), line: t("writing.starting.line", { time }) };
     case "reading":
-      return { title: t("writing.reading.title", { count: rows.length }), line: asks ?? t("writing.reading.line", { time }) };
+      return { title: t("writing.reading.title", { count: rows.length }), line: t("writing.reading.line", { time }) };
     case "writing":
       return {
         title: t("writing.pages.title", { total, written }),
-        line: asks ?? (list.stray ? t("writing.pages.stray", { time, path: `${list.stray}.md` })
-          : t(chatBeside ? "writing.pages.lineBeside" : "writing.pages.line", { time })),
+        line: list.stray ? t("writing.pages.stray", { time, path: `${list.stray}.md` })
+          : t(chatBeside ? "writing.pages.lineBeside" : "writing.pages.line", { time }),
       };
     case "done":
       if (left.length > 0) return { title: t("writing.some.title", { count: written }), line: t(written > 0 ? "writing.some.line" : "writing.some.none", { count: left.length }) };
@@ -120,6 +127,7 @@ function headWords(t: LibraryT, { list, stopReason }: WritingScreen, { time, age
 /** One source, then the page it became: the place, the height and the lines around it never change. */
 function SourceToPageRow({ row, onOpenPage }: { row: WritingRow; onOpenPage: (slug: string) => void }) {
   const isPage = row.kind === "page";
+  const shared = row.kind === "covered" ? row.page : null;
   const [leaving, setLeaving] = useState(false);
   const [wasPage, setWasPage] = useState(isPage);
   if (wasPage !== isPage) {
@@ -135,7 +143,7 @@ function SourceToPageRow({ row, onOpenPage }: { row: WritingRow; onOpenPage: (sl
           onClick={() => onOpenPage(row.page.slug)}
           title={row.page.title}
           className={cn(
-            CELL, "text-left hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]",
+            CELL, PRESS,
             leaving && "opacity-100 starting:opacity-0",
           )}
         >
@@ -146,7 +154,12 @@ function SourceToPageRow({ row, onOpenPage }: { row: WritingRow; onOpenPage: (sl
           </span>
         </button>
       ) : null}
-      {!isPage || leaving ? (
+      {!isPage && shared ? (
+        <button type="button" onClick={() => onOpenPage(shared.slug)} title={shared.title} className={cn(CELL, PRESS)}>
+          <SourceWords source={row.source} kind="covered" sharedPage={shared.title} hasRing={false} />
+        </button>
+      ) : null}
+      {(isPage ? leaving : !shared) ? (
         <div inert={isPage} aria-hidden={isPage || undefined} className={cn(CELL, isPage && "pointer-events-none opacity-0 starting:opacity-100")}>
           <SourceWords source={row.source} kind={isPage ? "writing" : row.kind} hasRing={row.hasRing} />
         </div>
@@ -156,11 +169,18 @@ function SourceToPageRow({ row, onOpenPage }: { row: WritingRow; onOpenPage: (sl
 }
 
 const CELL = "col-start-1 row-start-1 flex min-w-0 items-center gap-3.5 transition-opacity duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none";
+const PRESS = "text-left hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]";
 
-function SourceWords({ source, kind, hasRing }: { source: LibrarySourceRow; kind: Exclude<WritingRow["kind"], "page">; hasRing: boolean }) {
+function SourceWords({ source, kind, sharedPage, hasRing }: {
+  source: LibrarySourceRow;
+  kind: Exclude<WritingRow["kind"], "page">;
+  /** The title of the page a covered source was written into. */
+  sharedPage?: string;
+  hasRing: boolean;
+}) {
   const t = useTranslations("library");
   const isNow = kind === "reading" || kind === "writing" || kind === "asking";
-  const isBright = isNow || kind === "read";
+  const isBright = isNow || kind === "read" || kind === "covered";
   return (
     <>
       <Sheet variant="source" name={source.name} format={source.format} className={cn("transition-opacity duration-[var(--motion-fast)] motion-reduce:transition-none", isBright ? "opacity-100" : "opacity-50")} />
@@ -171,9 +191,13 @@ function SourceWords({ source, kind, hasRing }: { source: LibrarySourceRow; kind
         testId="library-writing-name"
         className={cn("flex-1 text-body-lg leading-body-lg", isBright ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]")}
       />
-      <span className={cn("flex flex-none items-center gap-2 text-label leading-label", isNow ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-quaternary)]")}>
+      <span className={cn("flex max-w-1/2 flex-none items-center gap-2 text-label leading-label", isNow ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-quaternary)]")}>
         {hasRing ? <RunningRing /> : null}
-        {t(`writing.row.${kind}`)}
+        {sharedPage === undefined ? t(`writing.row.${kind}`) : (
+          <span className="flex min-w-0 whitespace-pre">
+            {t.rich("writing.row.writtenInto", { page: () => <span className="min-w-0 truncate">{sharedPage}</span> })}
+          </span>
+        )}
       </span>
     </>
   );

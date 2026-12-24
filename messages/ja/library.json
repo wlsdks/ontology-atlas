@@ -671,7 +671,7 @@
         "heading": "見出し：{title}",
         "sheetRow": "シート{sheet} · {row}行目",
         "page": "{number}ページ",
-        "unheaded": "見出しのない部分",
+        "unheaded": "冒頭部分",
         "anchor": "アドレス{anchor}"
       }
     },
@@ -1148,7 +1148,12 @@
     "ask": "質問する",
     "resume": "{written, plural, =0 {資料{count, number}件でもう一度書く} other {残り{count, number}件を続けて書く}}",
     "more": "ほかに資料{count, number}件が待っています",
-    "asks": "会話で許可を待っています。答えると続きを書きます。",
+    "asking": {
+      "title": "許可を待っています",
+      "reading": "資料を読んでいる途中で確認があります。答えると続けます。",
+      "writing": "ページ{total, number}件のうち{written, number}件を書きました。答えると続けます。",
+      "open": "確認を見る"
+    },
     "row": {
       "waiting": "順番を待っています",
       "reading": "読んでいます",
@@ -1156,7 +1161,8 @@
       "writing": "書いています",
       "asking": "許可を待っています",
       "unwritten": "まだ書いていません",
-      "covered": "新しい内容がないため書きませんでした"
+      "covered": "すでにWikiにある内容です",
+      "writtenInto": "「<page></page>」にまとめました"
     }
   },
   "sourcesHome": {

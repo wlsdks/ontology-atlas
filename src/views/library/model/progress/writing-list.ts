@@ -5,8 +5,8 @@ import type { WritingRun } from "../../lib/compile/writing-run";
 /** What one source's row says: its finished page, or how far the run is with it. */
 export type WritingRowState =
   | { kind: "page"; page: LibraryWikiPage }
-  /** The wiki already held all it says, so a page that was there cites it. */
-  | { kind: "covered" }
+  /** Another source's page cites it, and is null only when the wiki does not list that page. */
+  | { kind: "covered"; page: LibraryWikiPage | null }
   | { kind: "reading" | "read" | "writing" | "asking" | "waiting" | "unwritten" };
 
 export type WritingRow = WritingRowState & { source: LibrarySourceRow; hasRing: boolean };
@@ -39,20 +39,21 @@ export const sourceAtWork = (list: WritingList) => list.rows.find((row) => row.h
 const nameKey = (path: string) =>
   path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-");
 
-/** The source a page being written is of: the one it is about already, the one it is named after, or the only one left. */
-function sourceOf(ref: string, rows: readonly LibrarySourceRow[], pages: ReadonlyMap<string, LibraryWikiPage>, isDone: (row: LibrarySourceRow) => boolean): string | null {
+/**
+ * The source a page being written is of: the one it is about already, or the one it is named after.
+ * Never the only one left: a page about something else would take that row and then give it back.
+ */
+function sourceOf(ref: string, rows: readonly LibrarySourceRow[], isDone: (row: LibrarySourceRow) => boolean): string | null {
   const about = rows.find((row) => row.page === ref);
   if (about) return about.path;
   const waiting = rows.filter((row) => !isDone(row));
   const named = waiting.filter((row) => nameKey(row.path) === nameKey(`${ref}.md`));
-  if (named.length === 1) return named[0]!.path;
-  // A page the folder already had is another source's, written again to link this run's.
-  return waiting.length === 1 && !pages.has(ref) ? waiting[0]!.path : null;
+  return named.length === 1 ? named[0]!.path : null;
 }
 
 /**
  * The run as the Sources home draws it. A row is a page only when the folder holds the page, never
- * because the agent said so; `isSettled` says the folder has had time to list what the ended run wrote.
+ * because the agent said so, and no row steps back while the run goes on. `isSettled` says the folder has had time to list what the ended run wrote.
  */
 export function writingList(run: WritingRun, sources: ReadonlyMap<string, LibrarySourceRow>, pages: ReadonlyMap<string, LibraryWikiPage>, isSettled: boolean): WritingList {
   const named = run.sources.flatMap((path) => sources.get(path) ?? []);
@@ -60,25 +61,33 @@ export function writingList(run: WritingRun, sources: ReadonlyMap<string, Librar
   const isDone = (row: LibrarySourceRow) => pageOf(row) !== null || (!row.needsCompile && !row.page);
   const isRunning = run.end === null || !isSettled;
 
+  /** The page that cites a source with none of its own: the one this run wrote first. */
+  const sharedPageOf = (row: LibrarySourceRow) => {
+    const listed = row.citedBy.flatMap((slug) => pages.get(slug) ?? []);
+    return listed.find((page) => run.landed.has(page.slug)) ?? listed[0] ?? null;
+  };
+
   const begun = new Map<string, string>();
   let stray: string | null = null;
   for (const ref of isRunning ? [...run.landed, ...run.open] : []) {
-    const path = sourceOf(ref, named, pages, isDone);
+    const path = sourceOf(ref, named, isDone);
     if (path) begun.set(path, ref);
     else if (run.now?.ref === ref && run.open.has(ref)) stray = ref;
   }
+  const failed = new Set(isRunning ? [...run.failed].map((ref) => sourceOf(ref, named, isDone)) : []);
   const state = (row: LibrarySourceRow): WritingRowState => {
     const page = pageOf(row);
     if (page) return { kind: "page", page };
-    if (isDone(row)) return { kind: "covered" };
+    if (isDone(row)) return { kind: "covered", page: sharedPageOf(row) };
     if (!isRunning) return { kind: "unwritten" };
     const ref = begun.get(row.path);
     if (ref) return { kind: run.now?.does === "asks" && run.now.ref === ref ? "asking" : "writing" };
-    if (run.now?.does === "reads" && run.now.ref === row.path && !run.read.has(row.path)) return { kind: "reading" };
-    return { kind: !run.hasWritten && run.read.has(row.path) ? "read" : "waiting" };
+    if (failed.has(row.path)) return { kind: "unwritten" };
+    if (run.read.has(row.path)) return { kind: "read" };
+    return { kind: run.reading.has(row.path) ? "reading" : "waiting" };
   };
   const isNow = (row: LibrarySourceRow, { kind }: WritingRowState) =>
-    kind === "reading" || (kind === "writing" && run.now?.does === "writes" && begun.get(row.path) === run.now.ref);
+    (kind === "reading" && run.now?.does === "reads" && run.now.ref === row.path) || (kind === "writing" && run.now?.does === "writes" && begun.get(row.path) === run.now.ref);
   const rows = named.map((source) => {
     const said = state(source);
     return { ...said, source, hasRing: isNow(source, said) };

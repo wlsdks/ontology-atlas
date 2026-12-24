@@ -21,7 +21,7 @@ const PAGE = { slug: 'wiki/records', title: 'Records' };
 const agent = { route: 'agent', runtime: null, localModel: null, localCompile: { status: 'idle' }, openingRequest: null, start: () => { throw thrown; } };
 const model = { wikiPages: [], sources: [], hashes: new Map(), pagesBySlug: new Map(), needsCompileCount: 0, log: { lastLint: null }, structural: { findingCount: 0, groups: [] },
   verdicts: new Map([[PAGE.slug, { ok: false, problems: [{ code: 'uncited-fact', message: '', detail: { key: 'uncited-line', values: { text: '' } } }] }]]) };
-const shared = (t: unknown) => ({ t, locale: 'en', toast: { show }, nativeVaultRootPath: '/folder', agent, model });
+const shared = (t: unknown) => ({ t, locale: 'en', toast: { show }, nativeVaultRootPath: '/folder', isCurrent: () => true, agent, model });
 
 afterEach(() => vi.clearAllMocks());
 
@@ -32,9 +32,9 @@ describe.each([['en', en], ['ko', ko]] as const)('an agent that did not start (%
     expect(mocks.log.mock.calls).toEqual([['error', thrown]]);
   };
 
-  it('Compile says one sentence, keeps the batch unmarked and logs the text', () => {
+  it('Compile says one sentence, keeps the batch unmarked and logs the text', async () => {
     const { result } = renderHook(() => useCompileSender(shared(useTranslations('library')) as unknown as Parameters<typeof useCompileSender>[0]), { wrapper });
-    expect(result.current([], false)).toBe(false);
+    expect(await result.current([], false)).toBe(false);
     saidOnce();
   });
 

@@ -14,7 +14,8 @@ export interface WritingRun {
   since: number;
   /** The agent has the request; until then it is still starting. */
   isTaken: boolean;
-  /** Sources the agent finished reading. */
+  /** Sources the agent began to read, and those it finished: several can be open at once. */
+  reading: ReadonlySet<string>;
   read: ReadonlySet<string>;
   /** A write of a page began, so the agent is past reading. */
   hasWritten: boolean;
@@ -24,6 +25,8 @@ export interface WritingRun {
   open: ReadonlySet<string>;
   /** Pages whose write the agent reported done. */
   landed: ReadonlySet<string>;
+  /** Pages whose last write failed or was refused. */
+  failed: ReadonlySet<string>;
   end: { how: "completed" | "cancelled" | "failed"; stopReason: string | null; at: number } | null;
 }
 
@@ -57,7 +60,7 @@ export function beginWritingRun(folder: string, sources: readonly string[], sinc
   const goesOn = last?.end != null && sources.every((path) => last.sources.includes(path));
   publish(folder, {
     sources: goesOn ? last.sources : sources, landed: goesOn ? last.landed : NONE,
-    since, isTaken, read: NONE, hasWritten: false, now: null, open: NONE, end: null,
+    since, isTaken, reading: NONE, read: NONE, hasWritten: false, now: null, open: NONE, failed: NONE, end: null,
   });
 }
 
@@ -83,8 +86,12 @@ const excluding = (set: ReadonlySet<string>, value: string) => (set.has(value) ?
 /** Pages only: the app's own files under `wiki/` and saved answers are not what this run was asked for. */
 const isPageRef = (ref: string) => ref.startsWith("wiki/") && !ref.startsWith("wiki/_") && !ref.startsWith("wiki/answers/");
 
+/** The question was answered, so nothing waits for the person any more. */
+const resumed = (run: WritingRun): WritingRun => (run.now?.does === "asks" ? { ...run, now: null } : run);
+
 /** A step the agent takes: reading a source, writing a page, or asking to. */
 export function observeWritingWork(folder: string, event: LibraryWorkEvent | null): void {
+  if (event?.phase !== "active" || event.kind !== "waiting") change(folder, resumed);
   if (!event || event.phase !== "active") return;
   const { target } = event;
   if (event.kind === "waiting" && !(target && isPageRef(target.ref))) {
@@ -95,12 +102,13 @@ export function observeWritingWork(folder: string, event: LibraryWorkEvent | nul
   const ref = target.ref.normalize("NFC");
   change(folder, (run) => {
     if (event.kind === "read") {
-      return target.kind !== "source" || (run.now?.does === "reads" && run.now.ref === ref) ? run : { ...run, now: { does: "reads", ref } };
+      return target.kind !== "source" || (run.now?.does === "reads" && run.now.ref === ref) ? run
+        : { ...run, now: { does: "reads", ref }, reading: including(run.reading, ref) };
     }
     if ((event.kind !== "proposal" && event.kind !== "waiting") || !isPageRef(ref)) return run;
     const does = event.kind === "waiting" ? "asks" : "writes";
     if (run.now?.does === does && run.now.ref === ref && run.open.has(ref)) return run;
-    return { ...run, now: { does, ref }, hasWritten: true, open: including(run.open, ref) };
+    return { ...run, now: { does, ref }, hasWritten: true, open: including(run.open, ref), failed: excluding(run.failed, ref) };
   });
 }
 
@@ -110,7 +118,11 @@ export function observeWritingResult(folder: string, step: { kind: "read" | "wri
   change(folder, (run) => {
     if (step.kind === "read") return step.isDone ? { ...run, read: including(run.read, ref) } : run;
     if (!isPageRef(ref)) return run;
-    return { ...run, hasWritten: true, open: excluding(run.open, ref), landed: step.isDone ? including(run.landed, ref) : run.landed };
+    return {
+      ...run, hasWritten: true, open: excluding(run.open, ref),
+      landed: step.isDone ? including(run.landed, ref) : run.landed,
+      failed: step.isDone ? excluding(run.failed, ref) : including(run.failed, ref),
+    };
   });
 }
 

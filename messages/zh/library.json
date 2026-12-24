@@ -671,7 +671,7 @@
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
-        "unheaded": "无标题部分",
+        "unheaded": "开头部分",
         "anchor": "地址 {anchor}"
       }
     },
@@ -1148,7 +1148,12 @@
     "ask": "提问",
     "resume": "{written, plural, =0 {用 {count, number} 份资料重新写} other {继续写剩下的 {count, number} 个}}",
     "more": "还有 {count, number} 份资料在等待",
-    "asks": "对话正在等待你的许可。回答后继续写。",
+    "asking": {
+      "title": "正在等待你的许可",
+      "reading": "读资料时有一个请求。回答后继续。",
+      "writing": "已写 {written, number} / {total, number} 个页面。回答后继续。",
+      "open": "查看请求"
+    },
     "row": {
       "waiting": "等待中",
       "reading": "正在读",
@@ -1156,7 +1161,8 @@
       "writing": "正在写",
       "asking": "等待你的许可",
       "unwritten": "还没写",
-      "covered": "没有新内容，所以没写页面"
+      "covered": "Wiki 中已有这些内容",
+      "writtenInto": "已一并写入「<page></page>」"
     }
   },
   "sourcesHome": {

@@ -671,7 +671,7 @@
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
-        "unheaded": "the part with no heading",
+        "unheaded": "the opening",
         "anchor": "address {anchor}"
       }
     },
@@ -1148,7 +1148,12 @@
     "ask": "Ask a question",
     "resume": "{written, plural, =0 {Write from {count, plural, one {# source} other {# sources}} again} other {Write the other {count, number}}}",
     "more": "{count, plural, one {# more source is waiting} other {# more sources are waiting}}",
-    "asks": "The conversation is waiting for your OK. Writing goes on once you answer.",
+    "asking": {
+      "title": "Waiting for your OK",
+      "reading": "The agent asked something while reading. It goes on once you answer.",
+      "writing": "{written, number} of {total, plural, one {# page} other {# pages}} written. It goes on once you answer.",
+      "open": "See the request"
+    },
     "row": {
       "waiting": "Waiting its turn",
       "reading": "Reading",
@@ -1156,7 +1161,8 @@
       "writing": "Writing",
       "asking": "Waiting for your OK",
       "unwritten": "Not written yet",
-      "covered": "Nothing new in it, so no page"
+      "covered": "The wiki already says this",
+      "writtenInto": "Written into “<page></page>”"
     }
   },
   "sourcesHome": {

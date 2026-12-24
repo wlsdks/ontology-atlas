@@ -31,6 +31,7 @@ import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
 import type { AnswerReview } from "@/shared/lib/open-vault/library-protocol";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
@@ -48,7 +49,7 @@ import { answerThreadOf } from "../model/questions/use-open-answer";
 import { useAnswerChoice } from "../model/questions/use-answer-choice";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
-import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
+import { ConversationDoor, useChatWidth, waitingRequestControl } from "@/widgets/acp-chat-panel";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
@@ -234,7 +235,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const answerReviews = useAnswerReviews(retainedAnswers.length > 0 ? model.asked : null);
   const answerRefreshLineOf = useCallback((question: string, asks: AnswerReview | null) => answerRefreshLine(question, asks, t), [t]);
   const answerPlace = useAnswerPlace(workVaultScope);
-  const { startAside } = agent;
+  const { startAside, setOpen: setConversationOpen } = agent;
+  const requestFocus = useFocusIntent();
+  const openRequest = () => {
+    setConversationOpen(true);
+    requestFocus.focus(waitingRequestControl);
+  };
   const { rewriteAsked } = answerPlace;
   const startRewrite = useCallback((request: LibraryRequest, slug: string) => {
     rewriteAsked(request.text, slug);
@@ -292,7 +298,8 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     selected, setHomeSurface, chatWidth, dockOpen, workActivity,
   });
   const { homeVisible } = home;
-  const sendCompile = useCompileSender({ agent, model, locale, nativeVaultRootPath, t, toast });
+  const isFolderCurrent = useCallback(() => latestWorkVaultScopeRef.current === workVaultScope, [workVaultScope]);
+  const sendCompile = useCompileSender({ agent, model, locale, nativeVaultRootPath, isCurrent: isFolderCurrent, t, toast });
   const indexColumn = useLibraryIndexColumn({ segment, model });
   const { indexSegment, setReaderEl, indexFolded, libraryIsEmpty } = indexColumn;
   const sourcesHomeShown = homeVisible && indexSegment !== 'wiki';
@@ -638,6 +645,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               blocked={compileBlock}
               chatBeside={dockOpen}
               onStop={writingTurn ? () => workRuns.stopRun(`turn:${writingTurn.id}`) : null}
+              onOpenRequest={openRequest}
               onResume={(left) => compileSources(left, true)}
               onContinue={{ count: continueBatch.next.length, press: handleCompile }}
               onAsk={() => changeSegment("wiki")}

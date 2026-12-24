@@ -11,8 +11,8 @@ const REFUND = "sources/Refund policy.md";
 const NOTES = "sources/회의/1월.md";
 
 const run = (over: Partial<WritingRun> = {}): WritingRun => ({
-  sources: [FEES, REFUND, NOTES], since: 0, isTaken: true, read: new Set(), hasWritten: false, now: null,
-  open: new Set(), landed: new Set(), end: null, ...over,
+  sources: [FEES, REFUND, NOTES], since: 0, isTaken: true, reading: new Set(), read: new Set(), hasWritten: false, now: null,
+  open: new Set(), landed: new Set(), failed: new Set(), end: null, ...over,
 });
 const page = (slug: string): LibraryWikiPage => ({ slug, title: `About ${slug}`, sourcePaths: [], createdBy: null, compiledAt: null }) as unknown as LibraryWikiPage;
 const pages = new Map(["wiki/배송-요금표", "wiki/refund-policy"].map((slug) => [slug, page(slug)] as const));
@@ -28,7 +28,7 @@ const done = { [FEES]: sourceRow(FEES, "compiled", { page: FEES_PAGE }) };
 
 describe("the list of a run that writes pages", () => {
   it("says each source is read, being read or waiting, and rings the one being read", () => {
-    const made = list({ read: new Set([FEES]), now: { does: "reads", ref: REFUND } });
+    const made = list({ read: new Set([FEES]), reading: new Set([FEES, REFUND]), now: { does: "reads", ref: REFUND } });
     expect(made.phase).toBe("reading");
     expect(kinds(made)).toEqual(["read", "reading", "waiting"]);
     expect(rings(made)).toBe(1);
@@ -53,13 +53,13 @@ describe("the list of a run that writes pages", () => {
     expect(kinds(list({ hasWritten: true, landed: new Set([FEES_PAGE]) }, stale))[0]).toBe("page");
   });
 
-  it("names the page being written when no source is its own, and puts it on the last source left", () => {
+  it("names the page being written when no source is its own, and gives it to no other source, the last one left included", () => {
     const other = { hasWritten: true, now: { does: "writes", ref: "wiki/overview" } as const, open: new Set(["wiki/overview"]) };
     const made = list(other);
     expect(made.stray).toBe("wiki/overview");
     expect([kinds(made), rings(made)]).toEqual([["waiting", "waiting", "waiting"], 1]);
     const last = list(other, { ...done, [REFUND]: sourceRow(REFUND, "compiled", { page: "wiki/refund-policy" }) });
-    expect([last.stray, kinds(last)[2]]).toEqual([null, "writing"]);
+    expect([last.stray, kinds(last)[2]]).toEqual(["wiki/overview", "waiting"]);
   });
 
   it("rings nothing while the page waits for the person's OK", () => {
@@ -71,6 +71,7 @@ describe("the list of a run that writes pages", () => {
     const covered = { ...done, [REFUND]: sourceRow(REFUND, "compiled", { citedBy: [FEES_PAGE] }) };
     const made = list({ hasWritten: true, end: { how: "completed", stopReason: null, at: 1 } }, covered, true);
     expect(kinds(made)).toEqual(["page", "covered", "unwritten"]);
+    expect(made.rows[1]).toMatchObject({ page: { slug: FEES_PAGE } });
     expect([made.written, made.total, made.left.map((row) => row.path)]).toEqual([1, 2, [NOTES]]);
   });
 
@@ -86,5 +87,11 @@ describe("the list of a run that writes pages", () => {
   it("goes on as it was until the folder has had time to list the last page", () => {
     const made = list({ hasWritten: true, landed: new Set([FEES_PAGE]), now: { does: "writes", ref: FEES_PAGE }, end: { how: "completed", stopReason: null, at: 1 } });
     expect([made.phase, kinds(made)[0]]).toEqual(["writing", "writing"]);
+  });
+
+  it("names the page this run wrote when an older one cites a covered source too", () => {
+    const covered = { [REFUND]: sourceRow(REFUND, "compiled", { citedBy: ["wiki/refund-policy", FEES_PAGE] }) };
+    expect(list({ hasWritten: true, landed: new Set([FEES_PAGE]) }, covered).rows[1]).toMatchObject({ kind: "covered", page: { slug: FEES_PAGE } });
+    expect(list({ hasWritten: true }, covered).rows[1]).toMatchObject({ page: { slug: "wiki/refund-policy" } });
   });
 });

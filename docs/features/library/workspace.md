@@ -296,7 +296,11 @@ left the band alone says so.
 one 64px row each. A row says it waits, is being read, was read, or is being written, and turns into its
 finished page where it stands: the page's title and one-line summary, and the whole row opens it. No row
 changes place or height. The headline counts what is on disk (`3 of 6 pages written`), and one ring marks
-the source being worked on; when the agent is at none of them, the ring stands after the line. A page the
+the source being worked on; when the agent is at none of them, the ring stands after the line. A row
+only goes forward while the run goes on: a source read stays read, and a page whose write failed or was
+refused says it is not written yet. While the agent waits for the person, whatever it asks, the headline
+says so in place of the time, no ring turns, and `See the request` opens the conversation at its answer.
+A source whose facts went into another source's page names that page, and its row opens it. A page the
 agent writes under another name is told by the source it cites; one that matches no row is named in the
 line. Past ten sources the rest are one line. **Stop** stands in the headline unless the conversation is
 beside it, which has its own. A stopped or failed run keeps its written rows, says what was not saved,
@@ -809,7 +813,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
   links read when a waiting source sits under `sources/obsidian/`.
 - **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`
-  verbatim and names `wiki-validate` as the acceptance test. Enabled only while some
+  verbatim and names `wiki-validate` as the acceptance test. The batch is hashed at the press,
+  so the brief carries each digest a page must record, and it asks for no shell command: a
+  command waits for the person, and the names, digests, time and page list are all in the
+  request. No permission is wider for it. Enabled only while some
   source is not compiled or stale. Beside it: the coding agent's provider traffic is not
   in `.ontology-atlas/llm-audit.jsonl`. A page under `wiki/` that fits the contract is
   written without a card (2026-09-07, owner direction: agents act, people can step in).

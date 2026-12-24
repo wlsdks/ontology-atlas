@@ -7,6 +7,7 @@ export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
 export type { AcpChatPanelProps, AcpSessionTold, AnswerFold } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
+export { waitingRequestControl } from './model/waiting-request';
 export { nextRequestNonce } from './model/request-nonce';
 export { leaveRequests, settleRequest, useIsToBeSent, useIsUnsent, useLeaving, useReplacedRequest, useRequestGivenBack, type LeftRequestEnd, type StayingRequest } from './model/left-request';
 export { useSayNotSent } from './model/say-not-sent';
