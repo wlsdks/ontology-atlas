@@ -179,6 +179,8 @@ describe('agent hooks', () => {
       // A shifted number is no here-document.
       'x=$((1<<2))\nnpm publish',
       '((n = 1 << 4))\nnpm publish --access public',
+      // Nor are two arrows inside `${…}`.
+      'echo ${x#*<<}\nnpm publish\n}',
     ], /^npm publish guard: A package publish/);
     await refusesEach(claude.publishHook, ['npm pack', 'npm pa', 'npm pac'], /^npm publish guard: 'npm pack'/);
     await refusesEach(codex.publishHook, [
@@ -504,6 +506,8 @@ describe('Git safety guard', () => {
       'cd "$ATLAS_NO_SUCH_NAME" && git config core.hooksPath /dev/null',
       `cd ${at.onFeature}; cd -; git config core.hooksPath /dev/null`,
       `(cd ${at.onFeature}); git config core.hooksPath /dev/null`,
+      // A redirect right before the bracket does not keep the subshell open.
+      `(cd ${at.onFeature} && ls >/dev/null); ${commit}`,
       `cd ${at.onFeature} && git config --file ${process.cwd()}/.git/config core.hooksPath /dev/null`,
       `cd ${at.onFeature} && git --git-dir=${process.cwd()}/.git -c core.hooksPath=/dev/null commit -m x`,
       `cd ${at.onFeature} && GIT_DIR=${process.cwd()}/.git git config core.hooksPath /dev/null`,
@@ -586,6 +590,7 @@ describe('Git safety guard', () => {
         'cd /no-such-folder; git push',
         `cd ${at.onFeature} | cat; git push`,
         `cd ${at.onFeature} & git push`,
+        `(cd ${at.onFeature} && ls 2>/dev/null); git push`,
       ]),
       ...runIn(at.onFeature, [
         `cd ${at.onMain} && git push`,
@@ -618,6 +623,7 @@ describe('Git safety guard', () => {
   it('lets a plain push run from another branch, or where the branch cannot be read', async () => {
     await runsEach(CLAUDE, [
       ...runIn(at.onFeature, [
+        `(cd ${at.onMain} && git pull -q 2>/dev/null) && git push`,
         'git push',
         'git push -u origin HEAD',
         `(cd ${at.onMain} && git log -1); git push`,

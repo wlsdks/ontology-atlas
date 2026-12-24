@@ -189,8 +189,10 @@ export function simpleCommands(text, { document = false, within = null, budget =
     return inner;
   }
   let end = -1;
+  let held = -1;
   while (i < text.length) {
     const char = text[i];
+    if (text.startsWith('${', i) && i > held) held = endOf(i + 2, '}');
     if (char === '\\') {
       if (text[i + 1] !== '\n') addQuoted(text[i + 1] ?? '');
       i += 2;
@@ -219,12 +221,15 @@ export function simpleCommands(text, { document = false, within = null, budget =
       substitute(text.slice(i + 2, end === -1 ? undefined : end), end === -1 ? text.length : end + 1);
     } else if (char === '(' && word === null && redirect === null && (end = sumFrom(i) ?? -1) !== -1) {
       substitute(text.slice(i + 2, end - 1), end + 1);
+    } else if (i < held) {
+      add(char);
+      i += 1;
     } else if (char === '#' && word === null) {
       while (i < text.length && text[i] !== '\n') i += 1;
     } else if (char === ' ' || char === '\t') {
       endWord();
       i += 1;
-    } else if ((char === '(' || char === ')') && redirect === null) {
+    } else if (char === ')' || (char === '(' && redirect === null)) {
       endCommand(char);
       i += 1;
     } else if (OPERATOR.test(text.slice(i, i + 3))) {
