@@ -77,6 +77,8 @@ test("a red run is rerun in place, and an absent one is offered a manual run", (
   const step = (runs) => nextStepFor({ workflow: beta, verdict: judgeWorkflowRuns({ runs, workflow: beta, jobsOf }), repo: "owner/name", ref: "v9.9.9" });
   assert.equal(step([run(7, "2026-11-30T10:00:00Z", "completed", "failure")]), "Rerun its failed jobs with: gh run rerun 7 --failed --repo owner/name");
   assert.match(step([]), /gh workflow run windows-beta-check\.yml/);
+  const windows = (conclusion) => ({ ...run(7, "2026-11-30T10:00:00Z", "completed", conclusion, "workflow_dispatch"), displayTitle: "Rust Checks of windows" });
+  for (const conclusion of ["failure", "cancelled"]) assert.match(step([windows(conclusion)]), /^Start a run with: .* -f systems=all$/, conclusion);
 });
 
 test("a run a newer one replaced while it waited is run again by its id, not waited for", () => {
@@ -126,7 +128,7 @@ test("the command refuses a commit with only an hourly run and prints the next s
   const result = runCommand({ "windows-beta-check.yml": green("repository_dispatch") });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no finished whole Rust Checks run/);
-  assert.match(result.stderr, /gh workflow run windows-beta-check\.yml --repo owner\/name --ref v9\.9\.9/);
+  assert.match(result.stderr, /gh workflow run windows-beta-check\.yml --repo owner\/name --ref v9\.9\.9 -f systems=all/);
 });
 
 test("the command passes on a scheduled whole run of the commit, and refuses its red one", () => {

@@ -22,7 +22,7 @@ import {
   workspaceGraph,
   mayReuse,
 } from './rust-impact.mjs';
-import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { JOBS_OF_SYSTEM, PARTIAL_RUN_TITLE, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -210,7 +210,7 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
   assert.equal(plan.mode, 'version-only');
   assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
   const outputs = planOutputs(plan, PORTABLE);
-  assert.deepEqual([outputs.portable, outputs.whole], [false, false]);
+  assert.deepEqual([outputs.portable, outputs.windows], [false, false]);
 });
 
 test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone is selected', () => {
@@ -218,7 +218,7 @@ test('the v2.10.13 release moved pinned versions in Rust source too, so the app 
   const file = 'src-tauri/src/acp/install/cli.rs';
   assert.equal(isVersionOnlyChange(file, diffs.get(file), new Set([APP_PACKAGE])), false);
   const outputs = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
-  assert.deepEqual([outputs.crates, outputs.portable, outputs.whole], [APP_PACKAGE, false, false]);
+  assert.deepEqual([outputs.crates, outputs.portable, outputs.windows], [APP_PACKAGE, false, false]);
 });
 
 test('a version-shaped line outside a version field is a change', () => {
@@ -313,22 +313,37 @@ test('what only a crate\'s tests use selects that crate and none of its dependen
 test('a change starts the portable tests when it reaches a portable crate, and never a job of the whole run', () => {
   const plan = (file) => planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
   const layout = plan('src-tauri/crates/layout/src/lib.rs');
-  assert.deepEqual([layout.crates, layout.portable, layout.whole], ['layout', true, false]);
-  assert.deepEqual([plan('src-tauri/src/main.rs').portable, plan('src-tauri/src/main.rs').whole], [false, false]);
+  assert.deepEqual([layout.crates, layout.portable, layout.windows], ['layout', true, false]);
+  assert.deepEqual([plan('src-tauri/src/main.rs').portable, plan('src-tauri/src/main.rs').windows], [false, false]);
   // The toolchain and this workflow select every crate and still leave Windows and macOS to the whole run.
   for (const file of ['rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'src-tauri/crates/files/src/lib.rs']) {
     const outputs = plan(file);
-    assert.deepEqual([outputs.portable, outputs.whole], [true, false], file);
+    assert.deepEqual([outputs.portable, outputs.windows, outputs.macos, outputs.linux], [true, false, false, false], file);
   }
   const unreadable = planOutputs(everyCratePlan(GRAPH, 'x'), PORTABLE);
-  assert.deepEqual([unreadable.mode, unreadable.portable, unreadable.whole], ['all', true, false], 'a change that cannot be read is no whole run');
+  assert.deepEqual([unreadable.mode, unreadable.portable, unreadable.windows], ['all', true, false], 'a change that cannot be read is no whole run');
 });
 
-test('a scheduled or manual run is a whole run', () => {
-  for (const event of ['schedule', 'workflow_dispatch']) {
-    const outputs = planOutputs(planFor({ event }, GRAPH), PORTABLE);
-    assert.deepEqual([outputs.mode, outputs.portable, outputs.whole], ['whole', true, true], event);
+test('a scheduled run, one by hand on main or a tag, and one that names every system are whole runs', () => {
+  const main = { event: 'workflow_dispatch', ref: 'refs/heads/main' };
+  const branch = { event: 'workflow_dispatch', ref: 'refs/heads/fix/x' };
+  for (const options of [{ event: 'schedule', ref: 'refs/heads/main' }, main, { ...main, ref: 'refs/tags/v2.0.0' }, { ...branch, systems: 'all' }, { ...branch, systems: 'linux macos windows' }]) {
+    const { mode, portable, windows, macos, linux } = planOutputs(planFor(options, GRAPH), PORTABLE);
+    assert.deepEqual([mode, portable, windows, macos, linux], ['whole', true, true, true, true], JSON.stringify(options));
   }
+});
+
+test('a run by hand on a branch starts the jobs of the systems it names and no other, and refuses to guess', () => {
+  const byHand = (systems, ref = 'refs/heads/fix/x') => {
+    const { mode, portable, windows, macos, linux } = planOutputs(planFor({ event: 'workflow_dispatch', ref, systems }, GRAPH), PORTABLE);
+    return { mode, portable, on: Object.entries({ windows, macos, linux }).filter(([, on]) => on).map(([name]) => name) };
+  };
+  assert.deepEqual(byHand('windows'), { mode: 'systems', portable: false, on: ['windows'] }, 'the portable crates run on the pull request');
+  assert.deepEqual(byHand(' macos  linux ').on, ['macos', 'linux']);
+  assert.throws(() => byHand(''), /-f systems=windows/, 'a whole run on a branch has to be asked for');
+  assert.throws(() => byHand('window'), /no such system: window/);
+  assert.throws(() => byHand('windows', 'refs/heads/main'), /whole runs alone/, 'a red run of one system would read as main\'s whole run');
+  assert.throws(() => byHand('windows', 'refs/tags/v2.0.0'), /whole runs alone/);
 });
 
 test('a .gitattributes pattern selects the crates under or reading its folder', () => {
@@ -380,12 +395,14 @@ test('a pull request and the hourly run start only Linux jobs, and the whole run
   const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].map(([id, block]) => ({
     id, name: /\n {4}name: (.+)\n/.exec(block)[1], starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
   }));
-  assert.deepEqual(jobs.filter(({ starts }) => starts === "github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'").map(({ name }) => name), [...WHOLE_RUN_JOBS]);
+  for (const [system, names] of Object.entries(JOBS_OF_SYSTEM)) {
+    assert.deepEqual(jobs.filter(({ starts }) => starts === `github.event_name != 'pull_request' && needs.plan.outputs.${system} == 'true'`).map(({ name }) => name), names, system);
+  }
   const before = jobs.filter(({ name }) => !WHOLE_RUN_JOBS.includes(name));
   assert.deepEqual(before.map(({ id, runner }) => [id, runner]), ['audit-rust', 'format-rust', 'plan', 'test-rust-linux'].map((id) => [id, 'ubuntu-latest']));
   assert.match(jobs.find(({ name }) => name === PORTABLE_JOB).starts, /^\$\{\{ needs\.plan\.outputs\.portable == 'true' && /);
   const plan = workflowJobs(workflow).get('plan');
-  for (const output of ['crates', 'portable', 'whole']) {
+  for (const output of ['crates', 'portable', ...Object.keys(JOBS_OF_SYSTEM)]) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }
 });
@@ -394,7 +411,8 @@ test('the workflow starts a whole run every four hours, never cancels it, and gi
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   assert.match(workflow, /\n {2}schedule:\n {4}- cron: "\d+ \*\/4 \* \* \*"\n/);
   assert.match(workflow, /\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'schedule' \}\}\n/);
-  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| github\.ref/);
+  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| format\('\{0\} \{1\}', github\.ref, inputs\.systems\) \}\}\n/);
+  assert.ok(workflow.includes(`format('${PARTIAL_RUN_TITLE}{0}', inputs.systems || 'no named system')`), 'the title `countsAsWhole` leaves out');
 });
 
 test('a run that reuses another names it in a step, where `whole-rust-run.mjs` reads it', () => {

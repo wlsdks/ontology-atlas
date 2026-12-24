@@ -203,8 +203,10 @@ tests, and those of every crate that touches files, processes or the operating
 system, run only on the author's computer: `pnpm checks:changed -- --run`, which
 runs the changed crates and the app modules the change is in, not the whole app.
 Windows, macOS and the app on Linux are checked on `main` up to four hours after
-the merge. An author whose change needs one of them starts a whole run on the
-branch: `gh workflow run windows-beta-check.yml --ref <branch>`.
+the merge. An author whose change needs one of them starts that one on the
+branch: `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows`
+(or `macos`, `linux`, or two of them in quotes). `-f systems=all` is a whole run,
+60 to 90 machine minutes; without a name the run on a branch stops at its plan.
 
 Rust runs in `windows-beta-check.yml` (`Rust Checks`). A pull request that
 touches Rust, and `main`'s hourly checks (below), get the dependency audit, the formatting check, the plan
@@ -220,7 +222,7 @@ the pull request.
 A **whole run** tests and lints every crate on Windows and macOS, compares the
 goldens on Windows, tests the portable crates and checks, lints and tests the app
 on Linux. It runs on `main` every four hours, unless one already passed on the
-same tree, and by hand. When none started for six hours, `pnpm pr:land` starts
+same tree, and by hand (on `main` and on a tag without a name). When none started for six hours, `pnpm pr:land` starts
 one: GitHub fires a schedule best-effort and once fired none for five weeks
 (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
 It holds no merge. Every landing and `pnpm main:health` name a red one with its
