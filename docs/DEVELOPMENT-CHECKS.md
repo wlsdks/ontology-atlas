@@ -390,31 +390,33 @@ machine took a job does not count, and one that cannot be read is a warning.
 When every other check is green and no attempt of a macOS Rust job ever got a
 runner, the landing waits 10 minutes from the later of the last green one and
 the job's own queue time, then merges and says in the log and on the pull
-request that macOS was not checked. The checks are read again right
-before the merge, and an answer GitHub does not give means wait. The push to
-`main` asks for a Mac again; when its macOS jobs fail or get no runner,
-`pnpm main:health` names the newest such run until that run, rerun, or a later
-hourly or manual run of every crate passes. A macOS job that ever started is
-awaited, its failure refuses, and no job of another system is ever left out.
+request that macOS was not checked. The checks are read again right before the
+merge, and an answer GitHub does not give means wait. The push to `main` asks
+for a Mac again; when its macOS jobs fail or get no runner, `pnpm main:health`
+names the newest such run until that run, rerun, or a later hourly or manual run
+of every crate passes. A macOS job that ever started is awaited, its failure
+refuses, and no job of another system is ever left out.
 
 While `main`'s newest whole browser run is red, or older than 48 hours, it
-prints one line naming that run and its failing spec files. It still merges: whoever cuts the next stable release
-owns the red, because the release browser gate refuses it until the spec is
-fixed or quarantined with that run as evidence.
+prints one line naming that run and its failing spec files. It still merges:
+whoever cuts the next stable release owns the red, because the release browser
+gate refuses it until the spec is fixed or quarantined with that run as
+evidence.
 
-Before a landing marks a draft ready, it runs
-the checks that take seconds on the trial merge with today's `main`, in a
-temporary worktree of its own: `pnpm knip`, judged as Linux judges it, and the
-lanes CI's own plan selects that are only `node --test`. It leaves out the
-lanes that take 10 seconds or more or start a Rust program (`SLOW_LANES`,
-`PROGRAM_LANES` in `scripts/lib/landing/pr-land/fast-checks.mjs`), and no Rust
-build can start there. A check that fails twice there and passes on `main`
-refuses that pull request with its command and last lines, and no CI run starts. A check with no verdict (packages
-missing, no time left, `main` failing it too) is named in one line and left to
-CI. The checks have 45 seconds, a refusal takes a second and third run on top,
-and the line at the end says how long it took. A pass is kept, so the same tree
-on the same `main` is not run again. `--allow-failing="pnpm knip"` leaves a
-named check out. A pull request that is already ready does not run them.
+Before a landing marks a draft ready, it runs the checks that take seconds on
+the trial merge with today's `main`, in a temporary worktree of its own: `pnpm
+knip`, judged as Linux judges it, and the lanes CI's own plan selects that are
+only `node --test`. It leaves out the lanes that take 10 seconds or more or
+start a Rust program (`SLOW_LANES`, `PROGRAM_LANES` in
+`scripts/lib/landing/pr-land/fast-checks.mjs`), and no Rust build can start
+there. A check that fails twice there and passes on `main` refuses that pull
+request with its command and last lines, and no CI run starts. A check with no
+verdict (packages missing, no time left, `main` failing it too) is named in one
+line and left to CI. The checks have 45 seconds, a refusal takes a second and
+third run on top, and the line at the end says how long it took. A pass is kept,
+so the same tree on the same `main` is not run again. `--allow-failing="pnpm
+knip"` leaves a named check out. A pull request that is already ready does not
+run them.
 
 A red run's failed jobs rerun once on the same head only when the runner, not
 the code, failed them. The verdict reads every job of the red runs: a job that

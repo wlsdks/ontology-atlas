@@ -32,6 +32,10 @@ fails, only its repair may merge. The code is in `scripts/lib/landing/pr-land/me
 
 Not measured yet. Counted from the records of that day, we expect about 85 machine hours instead of 159.
 
+Two landings of the same day, still under the old rules, show what is left. #5120 took 5 minutes from
+opening to merge and 9.9 machine minutes. #5119, which changed only scripts, took 16 and 62.4: its required
+checks were green after 2.9 minutes, and the rest was the Windows tests of all Rust code.
+
 ## What we compared it with
 
 [Checking each pull request alone before it joins a train](a-pull-request-is-checked-before-it-joins-a-train.md):
