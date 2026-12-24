@@ -1,6 +1,7 @@
 //! Which worktrees and local branches `origin/<base>` already holds and from which nothing can be
 //! lost. One read builds the plan; the same read, taken again for one item, is its re-check.
 
+use act_door::Turns;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -820,6 +821,7 @@ fn listed(kind: KeptReason, paths: Vec<String>) -> KeptReason {
 /// Fetches, then judges. The fetch only ever adds to what `origin/<base>` holds, so a failed
 /// one keeps more, never less.
 pub(super) fn fetch_and_plan(
+    turns: &Turns,
     root: &Path,
     holders: Option<Vec<Holder>>,
 ) -> Result<Plan, &'static str> {
@@ -828,7 +830,7 @@ pub(super) fn fetch_and_plan(
             state: FetchState::NoRemote,
             at: None,
         }
-    } else if crate::git::fetch_prune_origin(root) == Ok(true) {
+    } else if crate::git::fetch_prune_origin(turns, root) {
         FetchOutcome {
             state: FetchState::Fetched,
             at: last_fetch_at(root),

@@ -798,7 +798,7 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        finish_work(door, blocking::EXIT_DRAIN_LIMIT)
+        finish_work(door, blocking::EXIT_DRAIN_LIMIT, git::end_runs())
     } else {
         CutShort::NOTHING
     }

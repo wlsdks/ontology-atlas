@@ -201,7 +201,7 @@
   "calm": {
     "clean": "没有要提交的更改"
   },
-  "turnWait": "正在等待：{behind, select, commit {当前提交} pull {拉取} push {推送} fetch {获取} file {文件更改} merge {中止合并} settings {Git 设置更改} recheck {已核对概念的提交} other {修复或工作树清理}}结束后立即开始。",
+  "turnWait": "正在等待：{behind, select, commit {当前提交} pull {拉取} push {推送} fetch {获取} file {文件更改} merge {中止合并} settings {Git 设置更改} recheck {已核对概念的提交} fix {创建修复用工作树} other {修复或工作树清理}}结束后立即开始。",
   "bar": {
     "toPull": "{count, number} 个待拉取的提交",
     "toPush": "{count, number} 个未推送的提交",

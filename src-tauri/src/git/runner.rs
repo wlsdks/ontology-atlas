@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -446,16 +446,31 @@ pub(super) fn run_network_git(_turn: &Turn, cwd: &Path, args: &[&str]) -> Result
     run_network_git_bytes(cwd, args).map(GitRun::from)
 }
 
-/// `git fetch --prune origin` for Workshop's cleanup, on the person's press, through the hardened
-/// network runner (the `git-remote` outbound row). `Ok(false)` when Git ran and failed.
-#[cfg(not(windows))]
-pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
-    run_network_git_bytes(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success())
+/// What a pull asks without a turn, each a read of Git's.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum NetworkQuestion {
+    CatFile,
+    Diff,
+    /// It keeps the merge it tries as objects that nothing names.
+    MergeTree,
 }
 
 /// A question that may have to fetch what a clone without all its content lacks, answered as `git`
 /// printed it: a file's name is any bytes.
-pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
+pub(super) fn ask_with_network(
+    cwd: &Path,
+    question: NetworkQuestion,
+    args: &[&str],
+) -> Result<GitOutput, String> {
+    let verb = match question {
+        NetworkQuestion::CatFile => "cat-file",
+        NetworkQuestion::Diff => "diff",
+        NetworkQuestion::MergeTree => "merge-tree",
+    };
+    run_network_git_bytes(cwd, &[&[verb], args].concat())
+}
+
+fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     refuse_named_program(cwd, args)?;
     run_with_network(cwd, args)
 }
@@ -622,6 +637,55 @@ const _: () = assert!(ENDING.as_secs() > machine_calls::signal::GROUP_END_WAIT.a
 /// How often a run that a person may stop is asked whether they did.
 const STOP_ASKED: Duration = Duration::from_millis(20);
 
+/// Which runs a step of a quit ends.
+enum Ended {
+    UnderWay,
+    AndLater,
+}
+
+static BEGUN: AtomicU64 = AtomicU64::new(0);
+static ENDED_UP_TO: AtomicU64 = AtomicU64::new(0);
+static UNDER_WAY: AtomicUsize = AtomicUsize::new(0);
+
+/// A run by its number, from its press until its group is gone.
+struct UnderWay(u64);
+
+impl UnderWay {
+    fn begins() -> Self {
+        UNDER_WAY.fetch_add(1, Ordering::SeqCst);
+        Self(BEGUN.fetch_add(1, Ordering::SeqCst) + 1)
+    }
+
+    fn is_ended(&self) -> bool {
+        self.0 <= ENDED_UP_TO.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for UnderWay {
+    fn drop(&mut self) {
+        UNDER_WAY.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Each step ends the process groups of the runs under way, as one that a person stopped is ended, so
+/// that none goes on without Atlas, and says how long their callers need. A second step ends what
+/// cleans up after the first and every later run, before it starts.
+pub(crate) fn end_runs() -> impl Iterator<Item = Duration> {
+    let steps = [Ended::UnderWay, Ended::AndLater].into_iter();
+    steps.filter_map(|which| {
+        let up_to = match which {
+            Ended::UnderWay => BEGUN.load(Ordering::SeqCst),
+            Ended::AndLater => u64::MAX,
+        };
+        ENDED_UP_TO.fetch_max(up_to, Ordering::SeqCst);
+        let ended = UNDER_WAY.load(Ordering::SeqCst);
+        (ended > 0).then(|| {
+            log::warn!("the quit ends {ended} git run(s)");
+            ENDING
+        })
+    })
+}
+
 fn run_in_own_group(
     cwd: &Path,
     args: &[&str],
@@ -712,6 +776,7 @@ fn taken<T>(
 ///
 /// [`TreeJob`]: machine_calls::job::TreeJob
 struct GroupRun {
+    under_way: UnderWay,
     cwd: PathBuf,
     args: Vec<String>,
     network: bool,
@@ -734,6 +799,7 @@ impl GroupRun {
             environment.extend(value.clone().map(|value| (OsString::from(name), value)));
         }
         Self {
+            under_way: UnderWay::begins(),
             cwd: cwd.to_path_buf(),
             args: args.iter().map(|arg| (*arg).to_string()).collect(),
             network: terms.network,
@@ -747,7 +813,8 @@ impl GroupRun {
     }
 
     fn run(self) -> Result<GitOutput, GitRunError> {
-        let given_up = || self.given_up.load(Ordering::Relaxed);
+        let under_way = self.under_way;
+        let given_up = || self.given_up.load(Ordering::Relaxed) || under_way.is_ended();
         let mut invocation = hardened_git::GitInvocation::new(&self.cwd, &self.args);
         invocation.network = self.network;
         invocation.max_output = self.max_output;

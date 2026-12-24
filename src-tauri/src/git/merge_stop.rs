@@ -462,7 +462,8 @@ pub async fn git_merge_finish(
     vault_path: String,
     files: Vec<FileShown>,
 ) -> Result<Option<GitFinishAnswer>, String> {
-    in_turn_until_stopped(vault_path, move |turn, running| {
+    let stopped = GitFinishAnswer::Commit(super::repository_commit::stopped(Vec::new()));
+    in_turn_until_stopped(vault_path, stopped, move |turn, running| {
         finish::finish(turn, running, &files)
     })
     .await

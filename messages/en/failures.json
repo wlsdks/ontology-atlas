@@ -142,6 +142,7 @@
   "local-changes": "There are changes here that were never committed, so this stopped instead of overwriting them. Commit them first.",
   "no-upstream": "This branch has no remote connected yet. Connect one first.",
   "push-no-upstream": "Nothing was pushed, because this branch has no remote connected. Your commits are still on this computer.",
+  "pull-branch-changed": "Nothing was merged. The branch of this folder or what it follows changed while Atlas received the commits. Look at the branch now, then pull again.",
   "push-state-changed": "Nothing was pushed. The branch, its commits or its remote changed, or Atlas could not check them. Look at the state now, then push again.",
   "push-tracking-not-set": "Pushed, but Git could not link this branch to its remote branch. Check the branch's remote in a terminal before you push again.",
   "push-multiple-destinations": "Nothing was pushed because this remote has more than one push address. Set one address in a terminal, then try again.",

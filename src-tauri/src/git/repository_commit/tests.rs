@@ -1,6 +1,7 @@
 //! Each press is compared with what Git itself says of the repository before and after it.
 
 use std::fs;
+use tauri::async_runtime::block_on;
 
 use serde_json::{Value, json};
 
@@ -361,5 +362,5 @@ fn a_folder_outside_a_repository_has_no_answer() {
     let vault = outside.to_string_lossy().into_owned();
     let answer = git_commit_chosen(vault.clone(), "x".to_string(), None, None, Vec::new());
     assert_eq!(answer, Ok(None));
-    assert_eq!(git_commit_stop(vault), Ok(false));
+    assert_eq!(block_on(git_commit_stop(vault)), Ok(false));
 }

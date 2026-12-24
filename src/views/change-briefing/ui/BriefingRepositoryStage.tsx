@@ -4,6 +4,7 @@ import { FolderCode, FolderGit2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useCodeFolderOffer } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
+import type { TurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { Button, CONNECT_STAGE_LINK_CLASS, ConnectStage } from '@/shared/ui';
@@ -16,6 +17,8 @@ const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['n
 export interface StartProjectGit {
   start: () => Promise<void>;
   running: boolean;
+  /** The change of Atlas it waits for. */
+  behind: TurnWait['behind'] | null;
   error: string | null;
 }
 
@@ -43,6 +46,7 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
 }) {
   const t = useTranslations('gitBriefing');
   const connect = useTranslations('codeFolder');
+  const git = useTranslations('atlasGit');
   const reduced = usePrefersReducedMotion();
   const { insight } = useOntologyInsight();
   const { offer, loading } = useCodeFolderOffer({ vaultHandle, projectSlug: ungrantedRoot ? null : projectSlug, docs, nodes: insight?.nodes ?? NO_NODES, onConnected });
@@ -60,7 +64,9 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
         </Button>}
         note={startGit.error
           ? <span role="alert" className="text-[color:var(--color-danger-text)]">{startGit.error}</span>
-          : t('startGitNote', { name: untracked.name })}
+          : startGit.behind !== null
+            ? <span role="status">{git('turnWait', { behind: startGit.behind })}</span>
+            : t('startGitNote', { name: untracked.name })}
         link={<button type="button" className={CONNECT_STAGE_LINK_CLASS} onClick={offer?.pick ?? onChoose}>{connect('chooseOther')}</button>}
       />
     </div>;

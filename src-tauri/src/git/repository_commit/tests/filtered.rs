@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
-use crate::git::repository_commit::running::Doing;
+use crate::git::repository_commit::running::{Doing, Part};
 use crate::git::test_support::presses::a_turn;
 
 const COVER: &str = "cover.psd";
@@ -61,7 +61,7 @@ fn finish(planted: &Planted, files: &[&str]) -> Result<Value, String> {
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
     let answer = commit_stopped_merge(
         &a_turn(),
-        &Running::start(Doing::Commit, repo_root),
+        &Running::start(Doing::Commit, Part::Work, repo_root),
         None,
         files,
         || Ok(Vec::new()),

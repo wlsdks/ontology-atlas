@@ -1,3 +1,4 @@
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import type { ListedRow, RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult, SeenPart } from '@/shared/lib/git/tauri-recheck';
 
@@ -42,17 +43,30 @@ export interface SavedMeanwhile {
   diskDiffers: string[];
 }
 
+/** Atlas never asked Git: another change of its own went on too long, or it is closing. */
+export interface NotBegun {
+  kind: 'not-begun';
+  code: 'act-busy' | 'app-closing';
+}
+
+function notBegun(error: unknown): NotBegun | null {
+  const code = failureCodeOf(error);
+  return code === 'act-busy' || code === 'app-closing' ? { kind: 'not-begun', code } : null;
+}
+
 export type SettleOutcome =
   | ({ kind: 'settled'; press: SettledPress } & SavedMeanwhile & LeftRows)
   | ({ kind: 'edited' } & LeftRows)
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
+  | NotBegun
   | { kind: 'failed'; detail: string };
 
 export type UndoOutcome =
   | { kind: 'undone'; keys: string[] }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | NotBegun
   | { kind: 'refused'; detail: string };
 
 export interface SettleBridge {
@@ -126,8 +140,9 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
     .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents, seen })
-    .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckCommitResult);
+    .catch((error: unknown) => notBegun(error) ?? ({ outcome: 'refused', detail: detailOf(error) } as RecheckCommitResult));
   if (!result) return { kind: 'failed', detail: 'Git did not answer' };
+  if ('kind' in result) return result;
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   for (const path of result.codeMoved ?? []) moved.push(keyByPath.get(path)!);
   for (const path of result.offBranch ?? []) left.offBranch.push(keyByPath.get(path)!);
@@ -154,8 +169,9 @@ export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): 
   const paths = press.rows.map((row) => row.path);
   const result = await bridge
     .undo({ runCommit: press.commit, paths, message: stillTrueUndoMessage(paths.map(slugOf)) })
-    .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckUndoResult);
+    .catch((error: unknown) => notBegun(error) ?? ({ outcome: 'refused', detail: detailOf(error) } as RecheckUndoResult));
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
+  if ('kind' in result) return result;
   if (result.outcome === 'held') return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
   if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
   const undone = new Set(result.undone);

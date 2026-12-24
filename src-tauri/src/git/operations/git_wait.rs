@@ -17,7 +17,7 @@ pub(crate) struct GitWaitInput {
 impl Operation for GitWait {
     const NAME: &'static str = "git_wait";
     const SUMMARY: &'static str =
-        "What of the repository around the open folder waits for its turn to change it, and what has the turn.";
+        "What of the repository around the open folder waits for its turn to change it, and behind what.";
 }
 
 impl Fetch for GitWait {

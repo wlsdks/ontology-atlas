@@ -6,6 +6,8 @@ import type { BoardNotice } from '../../model/recheck-desk';
 /** What a press of Still true, or its Undo, did not do as asked, in the words the recheck's runs use. */
 export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind: 'rewritten' | 'disk-differs'; names: readonly string[] }; className?: string }) {
   const t = useTranslations('changeBriefing.recheck');
+  const waits = useTranslations('atlasGit');
+  const failures = useTranslations('failures');
   const gitHold = useGitHoldSentence();
   const words = (): string => {
     switch (notice.kind) {
@@ -24,6 +26,10 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
         return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice.detail) });
       case 'head-moved':
         return t('headMoved');
+      case 'waits':
+        return waits('turnWait', { behind: notice.behind });
+      case 'not-begun':
+        return failures(notice.code);
       case 'refused':
         return t('refused', { detail: notice.detail });
       case 'failed':

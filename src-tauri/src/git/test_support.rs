@@ -83,6 +83,14 @@ impl Scratch {
         self.git(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
     }
 
+    /// A hook's wait for `file`, which ends with the test: once its folder is gone, or after a minute.
+    pub(super) fn until(file: &str) -> String {
+        format!(
+            "i=0; while [ ! -e {file} ] && [ -d .git ] && [ $i -lt 3000 ]; \
+             do i=$((i+1)); sleep 0.02; done"
+        )
+    }
+
     /// Until the guard drops, Atlas runs a program that does `first` and is then the real Git.
     #[cfg(unix)]
     pub(super) fn with_git(&self, first: &str) -> crate::test_git::stand_in::Guard {

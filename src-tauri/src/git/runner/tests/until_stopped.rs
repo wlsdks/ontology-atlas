@@ -57,7 +57,7 @@ fn a_run_stopped_before_it_began_starts_nothing() {
 #[track_caller]
 fn stops_in(hook: &str, records: bool) {
     let scratch = Scratch::new(&format!("until-stopped-{hook}"));
-    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 600");
+    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 60");
     std::fs::write(scratch.work.join("one.md"), "changed").unwrap();
     let before = scratch.git(&["rev-parse", "HEAD"]);
     let holds = || std::fs::read_to_string(scratch.work.join(".git").join("hook-pid"));
