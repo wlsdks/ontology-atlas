@@ -173,6 +173,20 @@ describe('Hangul keyboard query highlighting', () => {
   });
 });
 
+describe('a name that spaces the query otherwise', () => {
+  const marked = (text: string, query: string) =>
+    splitHighlightSegments(text, query).filter((segment) => segment.match).map((segment) => segment.text);
+
+  it('marks the whole stretch rather than one of its words', () => {
+    expect(marked('Map check flow', 'mapcheck flow')).toEqual(['Map check flow']);
+    expect(marked('지도검사', '지도 검사')).toEqual(['지도검사']);
+  });
+
+  it('marks nothing where letters only meet over a space', () => {
+    expect(marked('Project source', 'projects')).toEqual([]);
+  });
+});
+
 describe('snippetAroundFirstMatch', () => {
   const sentence = 'Hands a packed parcel to the courier and keeps the tracking number';
 

@@ -283,6 +283,8 @@ open-folder = { path = "crates/open-folder" }
 # The questions the screens ask of the folder held (`src/open_vault/`): a workspace crate over crates
 # linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
+# Which changed files are code, by the survey's own classes.
+repository-survey = { path = "crates/repository-survey" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }

@@ -391,8 +391,8 @@ into the sources folder** and **Choose files to copy** (the find dialog, filled)
 offered only from the open folder, never a file the ontology knows as a concept (`kind:`),
 never under `sources/`, `wiki/` or `.ontology-atlas/`, and never a repository guide; Rust and
 the renderer apply the same rules (`source-discovery-rules.contract.test.ts`). Files only a
-connected code folder holds, outside its `test` and `tests` folders, stay a quiet suggestion
-below the folder line: up to four sheets,
+connected code folder holds, outside its `test` and `tests` folders and less the plain text, CSV
+and TSV files under any `src` or `scripts` folder, stay a quiet suggestion below the folder line: up to four sheets,
 **Add N**, and **Hide this suggestion**, which the find dialog can undo.
 
 **Drops copy in the background.** A file or folder dropped anywhere on the window while the

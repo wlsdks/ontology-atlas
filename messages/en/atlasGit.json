@@ -147,6 +147,8 @@
   "restoreButton": "Restore",
   "restoreRunning": "Restoring…",
   "restoreDone": "Restored {path} to this commit's content. It is an uncommitted change now.",
+  "restoreDoneCommitted": "Restored {path} to this commit's content. That is its last committed content, so there is nothing to commit.",
+  "restoreSame": "{path} already has the content of this commit. Nothing changed.",
   "restoreDoneOthers": "{count, plural, one {The other document this commit changed stays as it is.} other {The other # documents this commit changed stay as they are.}}",
   "restoreFailedSafe": "The document was not changed.",
   "restoreAbsentDeleted": "This commit deleted the document, so the content to restore is in the commits below",

@@ -63,6 +63,12 @@ pub enum EvidenceQuestion {
         /// the code folder.
         from: Option<String>,
     },
+    /// The concepts of any kind whose `path:` is each of these files, or the deepest folder over it
+    /// that any names. The same limits hold as for `concepts-of`.
+    ConceptsCiting {
+        /// Absolute, in a code folder.
+        paths: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -98,6 +104,10 @@ pub enum EvidenceReply {
     /// equally.
     ConceptsOf {
         concepts: Vec<Option<FileConcept>>,
+    },
+    /// For each file asked, the ids of the concepts that cite it.
+    ConceptsCiting {
+        concepts: Vec<Vec<String>>,
     },
 }
 

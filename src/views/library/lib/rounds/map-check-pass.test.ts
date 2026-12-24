@@ -74,11 +74,18 @@ async function checkedFolder() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** A folder a first check found nothing in, so whatever the next one finds is new. */
+const folderCheckedClean = async () => {
+  const files = aFolder();
+  await pass(files, async () => answer([]));
+  return files;
+};
+
 describe("a map check's pass", () => {
   it("changes only the result file and one short ledger line, with no request and none of a document's text", async () => {
     const request = vi.fn(() => Promise.reject(new Error("the network is denied")));
     vi.stubGlobal("fetch", request);
-    const files = aFolder();
+    const files = await folderCheckedClean();
     const before = new Map(files);
     const line = await pass(files, async () => answer([finding(1), finding(2, { rule: "namesGoneFile", path: "src/old.ts" })]));
     await createVaultRoundLedger(folderOf(files)).append(line);
@@ -98,11 +105,11 @@ describe("a map check's pass", () => {
   });
 
   it("names at most 50 new findings and stays under 8 KB however long they and Git's words are", async () => {
-    const short = await pass(aFolder(), async () => answer(Array.from({ length: 80 }, (_, index) => finding(index))));
+    const short = await pass(await folderCheckedClean(), async () => answer(Array.from({ length: 80 }, (_, index) => finding(index))));
     expect(short.newest).toHaveLength(50);
     expect(short.counts?.newFindings).toBe(80);
     const wide = "\u0001".repeat(4_000);
-    const long = await pass(aFolder(), async () => answer([finding(1), finding(2, { conceptId: wide }), finding(3)], { branch: wide }), {
+    const long = await pass(await folderCheckedClean(), async () => answer([finding(1), finding(2, { conceptId: wide }), finding(3)], { branch: wide }), {
       schedule: { ...schedule, id: "\u0001".repeat(200), name: wide },
     });
     const failed = await pass(aFolder(), async () => Promise.reject(new Error(`map-check-git-failed: ${wide}`)), { schedule: { ...schedule, name: wide } });
