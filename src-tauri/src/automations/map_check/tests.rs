@@ -387,7 +387,7 @@ fn quitting_stops_every_run_and_waits_for_it() {
         assert_eq!(run.outcome, Outcome::Stopped);
     }
     // A run is work the exit handler waits for, so none begins once it has.
-    crate::blocking::drain(Duration::ZERO);
+    crate::blocking::close();
     assert_eq!(project.run().unwrap_err(), crate::blocking::CLOSING);
 }
 
