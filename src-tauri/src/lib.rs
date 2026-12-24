@@ -697,7 +697,6 @@ pub fn run() {
             git::commands::git_probe,
             git::commands::git_init,
             git::commands::git_set_remote,
-            git::commands::git_snapshot,
             git::commands::git_push_only,
             git::commands::git_history,
             git::commands::git_change_briefing,
@@ -728,7 +727,31 @@ pub fn run() {
             git::commands::git_diff,
             git::commands::git_commit_diff,
             git::commands::git_passages,
+            git::commands::git_repository_changes,
+            git::commands::git_file_lines,
+            git::commands::git_changed_file_count,
+            git::commands::git_commit_chosen,
+            git::commands::git_commit_stop,
+            git::commands::git_open_in_editor,
+            git::commands::git_held_texts,
+            git::commands::git_held_text,
+            git::commands::git_put_back,
+            git::commands::git_discard_ask,
+            git::commands::git_discard,
+            git::commands::git_show_trashed,
+            git::commands::git_stopped,
+            git::commands::git_conflict_lines,
+            git::commands::git_conflict_image,
+            git::commands::git_conflict_settle,
+            git::commands::git_merge_finish,
+            git::commands::git_merge_abort_ask,
+            git::commands::git_merge_abort,
             git::commands::git_incoming,
+            git::commands::git_identity,
+            git::commands::git_identity_set,
+            git::commands::git_identity_undo,
+            git::commands::git_repository_history,
+            git::commands::git_repository_commit,
             git::commands::git_pull,
             git::commands::git_fetch,
             git::commands::git_restore_file,
@@ -741,6 +764,7 @@ pub fn run() {
             connectors::secrets::connector_secret_set,
             connectors::secrets::connector_secret_status,
             connectors::secrets::connector_secret_delete,
+            work_status::git_agents_here,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,
             work_status::work_status_set_steps_read,
@@ -1010,8 +1034,7 @@ mod graphics_tests {
 
     #[test]
     fn the_nvidia_driver_disables_the_dmabuf_renderer_only_when_unset() {
-        let dir = std::env::temp_dir().join(format!("atlas-nvidia-probe-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_folder::TestFolder::new("nvidia-probe");
         let probe = dir.join("version");
         assert!(
             !dmabuf_renderer_needs_disabling(&probe, None),
@@ -1029,7 +1052,6 @@ mod graphics_tests {
                 "the person's value {chosen:?} was overridden"
             );
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

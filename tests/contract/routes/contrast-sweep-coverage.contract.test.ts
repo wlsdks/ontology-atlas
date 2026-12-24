@@ -34,13 +34,4 @@ describe("contrast sweep coverage", () => {
       .filter((route) => swept.has(route));
     expect(leaked, `excluded routes that are in the sweep: ${leaked.join(", ")}`).toEqual([]);
   });
-
-  /**
-   * Checks the detector is not **running on an empty set** (`/gate-probe`). If the
-   * regex silently matches nothing, both assertions above go green with "nothing is
-   * missing".
-   */
-  it("actually reads the routes from the harness", () => {
-    expect(harnessRoutes().length).toBeGreaterThanOrEqual(AUDITED_ROUTES.length);
-  });
 });

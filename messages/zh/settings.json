@@ -148,8 +148,7 @@
     "missingHeading": "缺失的依赖引用",
     "missingHint": "这些项目引用已不存在。点击标签可逐个移除。",
     "searchPlaceholder": "搜索项目：名称或地址",
-    "noMatch": "没有匹配的结果",
-    "hubBadge": "枢纽"
+    "noMatch": "没有匹配的结果"
   },
   "markdown": {
     "tabWrite": "编写",

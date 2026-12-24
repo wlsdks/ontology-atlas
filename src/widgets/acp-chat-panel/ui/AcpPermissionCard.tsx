@@ -10,9 +10,9 @@ import {
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
-import type { WikiTemplateProblem } from '@/features/library';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
+import type { WriteCheck } from './chat-panel/chat-panel-props';
 import { PermissionDecisions } from './chat-panel/permission/PermissionDecisions';
 import { PermissionHeader } from './chat-panel/permission/PermissionHeader';
 import { PermissionWriteVerdict } from './chat-panel/permission/PermissionWriteVerdict';
@@ -35,13 +35,14 @@ export function AcpPermissionCard({
   activeItemIndex,
   onActiveItemChange,
   vaultPath,
-  writeVerdict = null,
+  writeCheck = null,
   taskReview,
   onRequestCorrection,
   onDefer,
 }: {
   pending: PendingPermission;
-  writeVerdict?: { ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> } | null;
+  /** The check of the wiki page this write would leave; null where no check will come. */
+  writeCheck?: WriteCheck | null;
   taskReview?: TaskMeaningReviewController;
   onRequestCorrection?: () => void;
   onDefer?: () => void;
@@ -100,11 +101,13 @@ export function AcpPermissionCard({
     else rejectRef.current?.focus();
   }, []);
 
+  const pageChecking = writeCheck?.state === 'checking';
   const allowDisabled = isAllowOnceDisabled({
     hasAllowOnceOption: Boolean(allowOnce),
     acceptingMeaning: review.acceptingMeaning,
     reviewStatus: taskReview?.status,
     executionBlocked: taskReview?.executionBlocked,
+    pageChecking,
   });
   const answeredMessageKey = answeredKey({ answered, failed, targetName, ontologyWrite });
   const answeredText = answeredMessageKey === null ? '' : t(answeredMessageKey, { name: targetName ?? '' });
@@ -272,7 +275,7 @@ export function AcpPermissionCard({
               </div>
             ) : null}
 
-            {writeVerdict ? <PermissionWriteVerdict verdict={writeVerdict} /> : null}
+            {writeCheck ? <PermissionWriteVerdict check={writeCheck} /> : null}
             </div>
           </div>
         </div>
@@ -290,6 +293,7 @@ export function AcpPermissionCard({
           allowOnce={allowOnce}
           rejectOnce={rejectOnce}
           allowAlways={allowAlways}
+          allowAlwaysDisabled={pageChecking}
           allowRestOfTurn={pending.removals?.allowRest}
           ontologyWrite={ontologyWrite}
           scope={scope}

@@ -50,7 +50,7 @@ const FULL = {
     copy: '.ontology-atlas/undone/p1/',
     undoOf: 'p0',
     undone: ['capabilities/pay.md'],
-    rewritten: ['capabilities/ship.md'],
+    rewritten: ['capabilities/ship.md'], diskDiffers: ['capabilities/ship.md'],
   },
 } satisfies Whole<RoundPassEntry>;
 

@@ -258,7 +258,6 @@ describe('WorkaroundsLens states', () => {
     expect(within(stateLater).getByText('queueMicrotask(() => setDrawn(true));').className).toContain('line-through');
     const swallowed = screen.getAllByTestId('workarounds-shape').find((row) => row.dataset.shape === 'swallowed')!;
     expect(within(swallowed).queryByText(/shapeGone/)).toBeNull();
-    expect(screen.queryByTestId('workarounds-removed')).toBeNull();
     shown('result.checkHeld');
     shown('result.waitingMerge');
     expect(screen.getByText(/strip\.fixed/)).toBeTruthy();
@@ -276,7 +275,8 @@ describe('WorkaroundsLens states', () => {
   ])('not counted (%s): nothing counts, and the sentence goes back to the same agent', (key, verdict) => {
     const props = withFix({ verdict });
     shown(key);
-    expect(screen.queryByText('strip.fixed')).toBeNull();
+    expect(screen.queryByText(/strip\.fixed/)).toBeNull();
+    expect(screen.queryByTestId('workarounds-week-fixed')).toBeNull();
     shown('result.discard');
     fireEvent.click(screen.getByText('result.sendBack'));
     expect(props.onSendBack).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace', key);

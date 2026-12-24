@@ -8,7 +8,6 @@ import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
 const domContracts = [
-  'tests/contract/brand/brand-asset-parity.contract.test.ts',
   'tests/contract/map/node-kind-shape-parity.contract.test.ts',
 ];
 /*
@@ -34,7 +33,6 @@ const domUnitFiles = [
   'src/features/agent-activity/model/read-at-storage.test.ts',
   'src/features/app-update/model/update-state.test.ts',
   'src/features/app-update/model/use-app-update.test.ts',
-  'src/features/first-run-starter/model/first-run-starter-dismiss.test.ts',
   'src/features/first-run-starter/model/use-build-from-code.test.ts',
   'src/features/first-run-starter/model/use-first-run-no-folder-settled.test.ts',
   'src/features/first-run-starter/model/use-first-run-starter.test.ts',
@@ -132,6 +130,7 @@ const domUnitFiles = [
   'src/views/home/model/map-canvas/use-spotlight-fit-transition.test.ts',
   'src/views/home/model/map-readouts/use-held-flag.test.ts',
   'src/views/home/model/project-source/use-unbound-project-source.test.ts',
+  'src/views/home/model/route-state/use-map-view-sync.test.ts',
   'src/views/home/model/trail/session-trail-store.test.ts',
   'src/views/home/model/trail/use-footprint-trail.test.ts',
   'src/views/home/model/use-map-waits-for-folder.test.ts',

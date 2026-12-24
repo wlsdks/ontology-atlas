@@ -163,15 +163,7 @@ fn a_shallow_clone_dates_what_its_history_holds() {
         &[],
     );
     assert!(history.facts.documents["late.md"].last_changed_at.is_some());
-    assert_eq!(
-        history.facts.documents["pay.md"].last_changed_at.as_ref(),
-        super::super::note_dates(
-            &clone.join("docs").to_string_lossy(),
-            &["pay.md".to_string()],
-        )
-        .unwrap()
-        .get("pay.md")
-    );
+    assert_eq!(history.facts.documents["pay.md"].last_changed_at, None);
 }
 
 #[test]

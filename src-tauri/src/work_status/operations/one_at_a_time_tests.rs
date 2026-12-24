@@ -30,8 +30,8 @@ use crate::work_status::running::Running;
 use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
 use crate::work_status::{
-    work_status_set_agent_sessions_read, work_status_set_file_pulse, work_status_set_load,
-    work_status_set_session_names, work_status_set_steps_read,
+    agents_for_git, work_status_set_agent_sessions_read, work_status_set_file_pulse,
+    work_status_set_load, work_status_set_session_names, work_status_set_steps_read,
 };
 
 /// The person's privacy switches, as the page sends them; load's needs the app and waits.
@@ -286,6 +286,45 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
         said
     );
     assert_eq!(ask("work_status_fingerprint", json!({})), Value::Null);
+}
+
+/// Git's command reads the same list from outside the catalogue, under the same switch.
+#[test]
+fn git_lists_no_process_until_the_list_is_switched_on_and_shares_the_table_then() {
+    let folder = repository();
+    let computer = computer_with_codex_in(folder.path());
+    let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app_on(computer.clone()));
+    let running = Running::of(reads.app.handle());
+    let path = folder.path().to_string_lossy();
+    let ask = || agents_for_git(&running, &path, None).map(|answer| json!(answer));
+    assert_eq!(ask(), None, "the switch is unread");
+    work_status_set_agent_sessions_read(false);
+    assert_eq!(ask(), None, "the switch is off");
+    assert_eq!(
+        computer.listings(),
+        0,
+        "[R-FACT-7] processes were listed for Git with the list switched off"
+    );
+
+    start_no_program();
+    work_status_set_agent_sessions_read(true);
+    assert_eq!(ask().expect("an answer")["sessions"], json!([]));
+    reads.about(
+        folder.path(),
+        "work_status_agent_sessions",
+        &json!({ "steps": false }),
+    );
+    assert_eq!(computer.listings(), 1, "[R-FACT-1] Git listed them again");
+}
+
+/// Processes that are unknown say nothing of the sessions, and an empty list would.
+#[test]
+fn git_is_told_nothing_while_the_running_processes_are_unknown() {
+    let folder = repository();
+    let refusing = Reads::open_on(ScriptedProcesses::unlisted(Unlisted::Refused));
+    let running = Running::of(refusing.app.handle());
+    let path = folder.path().to_string_lossy();
+    assert_eq!(agents_for_git(&running, &path, None), None);
 }
 
 /// An answer of `null` alone would not show it: the list looks for its sessions before it reads.

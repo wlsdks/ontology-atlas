@@ -9,7 +9,8 @@ import { repositoryFiles } from '../../helpers/repository-files';
 /**
  * Blocks a message no code asks for: `used-message-keys-exist` is the other direction. A key is read
  * when a namespace the code names and the rest of the key both stand in it, the rest whole, under a
- * subtree read with `t.raw`, or fitting a composed key whose gaps hold words the code has.
+ * subtree read with `t.raw`, or fitting a composed key whose gaps hold words the code has. What
+ * is asked of a translator its own file binds is read in that one's namespace and no other.
  */
 
 const ROOT = process.cwd();
@@ -41,29 +42,92 @@ function filesUnder(dir: string, wanted: RegExp): string[] {
 /** What the code says that a key can be read by. */
 interface Words {
   literals: Set<string>;
+  /** The literals that name no one namespace: a table's, or asked of a translator handed in. */
+  loose: Set<string>;
+  /** Asked of a translator its file binds, each with the namespace: whole keys, `t.raw` subtrees and composed keys. */
+  asked: { whole: Set<string>; raw: Set<string>; composed: Set<string> };
   /** Names of members and properties, which a composed key's gap is often filled from. */
   members: Set<string>;
   raw: Set<string>;
   /** Composed strings, each gap a NUL; `namespaces` are the ones its file names, for one with no word of its own. */
   composed: Map<string, Set<string>>;
+  /** Composed strings asked of a bound translator, which another one's gap may hold. */
+  parts: string[];
 }
 
 const GAP = '\0';
 const letters = (text: string) => text.replaceAll(GAP, '').replace(/[^A-Za-z]/g, '').length;
+
+/**
+ * The namespaces of each translator a file binds, without the names it also gives to anything else.
+ * O(nodes).
+ */
+function translatorsOf(source: ts.SourceFile): Map<string, Set<string>> {
+  const bound = new Map<string, Set<string>>();
+  const otherwise = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if ((ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
+      const call = node.initializer;
+      const namespace = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'useTranslations' ? call.arguments[0] : undefined;
+      if (namespace && ts.isStringLiteralLike(namespace)) bound.set(node.name.text, (bound.get(node.name.text) ?? new Set()).add(namespace.text));
+      else otherwise.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  for (const name of otherwise) bound.delete(name);
+  return bound;
+}
+
+/** The keys an argument can be: itself, or either side of a choice. */
+function choicesOf(node: ts.Expression): (ts.StringLiteralLike | ts.TemplateExpression)[] {
+  if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) return [node];
+  if (ts.isParenthesizedExpression(node)) return choicesOf(node.expression);
+  return ts.isConditionalExpression(node) ? [...choicesOf(node.whenTrue), ...choicesOf(node.whenFalse)] : [];
+}
+
+/** A composed string with its gaps, or null for one that holds the gap's own character: a joined identity, never a key. */
+function templateOf(node: ts.TemplateExpression): string | null {
+  const words = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
+  return words.some((word) => word.includes(GAP)) ? null : words.join(GAP);
+}
 
 /** Adds the words of one source. O(nodes). */
 function readWords(file: string, text: string, words: Words): void {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const namespaces = new Set<string>();
   const here: string[] = [];
+  const translators = translatorsOf(source);
+  const placed = new Set<ts.Node>();
   const visit = (node: ts.Node) => {
-    if (ts.isStringLiteralLike(node)) words.literals.add(node.text);
-    else if (ts.isTemplateExpression(node)) here.push(node.head.text + node.templateSpans.map((span) => GAP + span.literal.text).join(''));
+    if (ts.isCallExpression(node) && node.arguments[0]) {
+      const method = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null;
+      const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.expression : node.expression;
+      const askedOf = ts.isIdentifier(callee) ? translators.get(callee.text) : undefined;
+      if (askedOf) {
+        for (const key of choicesOf(node.arguments[0])) {
+          placed.add(key);
+          const into = ts.isTemplateExpression(key) ? words.asked.composed : method === 'raw' ? words.asked.raw : words.asked.whole;
+          const text = ts.isTemplateExpression(key) ? templateOf(key) : key.text;
+          if (text !== null) for (const namespace of askedOf) into.add(`${namespace}.${text}`);
+        }
+      }
+    }
+    if (ts.isStringLiteralLike(node)) {
+      words.literals.add(node.text);
+      if (!placed.has(node)) words.loose.add(node.text);
+    }
+    else if (ts.isTemplateExpression(node)) {
+      const template = templateOf(node);
+      if (template !== null) (placed.has(node) ? words.parts : here).push(template);
+    }
     else if ((ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) && ts.isIdentifier(node.name)) words.members.add(node.name.text);
     else if (ts.isPropertyAccessExpression(node)) words.members.add(node.name.text);
     else if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
       const [{ text: first }] = node.arguments as unknown as [ts.StringLiteralLike];
-      if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'raw') words.raw.add(first);
+      if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'raw') {
+        if (!placed.has(node.arguments[0])) words.raw.add(first);
+      }
       else if (ts.isIdentifier(node.expression) && node.expression.text === 'useTranslations') namespaces.add(first);
       // The preview plates ask under a scope of the namespace their host hands in.
       else if (ts.isIdentifier(node.expression) && node.expression.text === 'usePreviewCopy') words.literals.add(`previewStage.${first}`);
@@ -72,7 +136,8 @@ function readWords(file: string, text: string, words: Words): void {
   };
   visit(source);
   for (const template of here) {
-    if (/[\s/<>=:#]/.test(template)) continue;
+    // An address, a class list or an identity joined by a constant, whose gaps stand side by side.
+    if (/[\s/<>=:#]/.test(template) || template.includes(GAP + GAP)) continue;
     const known = words.composed.get(template) ?? new Set();
     for (const namespace of namespaces) known.add(namespace);
     words.composed.set(template, known);
@@ -81,11 +146,12 @@ function readWords(file: string, text: string, words: Words): void {
 
 /** The keys of `catalog` nothing in `words` reads. O(keys x composed strings). */
 function unreadKeys(catalog: Record<string, unknown>, words: Words): string[] {
-  const { literals, members, raw } = words;
+  const { literals, loose, asked, members, raw } = words;
   const pattern = (template: string) => new RegExp(`^${template.split(GAP).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\w.-]*)')}$`);
   const composed = [...words.composed].map(([template, namespaces]) => ({ matches: pattern(template), worded: letters(template) > 2, namespaces }));
   // A gap's value can itself be composed, as `org.${kind}` fills `scopes.${key}`.
-  const parts = [...words.composed.keys()].filter((template) => letters(template) > 2).map(pattern);
+  const askedComposed = [...asked.composed].map(pattern);
+  const parts = [...words.composed.keys(), ...words.parts].filter((template) => letters(template) > 2).map(pattern);
   const separated = (word: string, by: string) => word.replace(/(?!^)[A-Z]/g, (letter) => by + letter.toLowerCase());
   const said = (text: string) => text === '' || /^\d+$/.test(text) || literals.has(text) || members.has(text);
   const word = (text: string) =>
@@ -104,18 +170,20 @@ function unreadKeys(catalog: Record<string, unknown>, words: Words): string[] {
       }
       const splits = full.map((_, index) => [full.slice(0, index).join('.'), full.slice(index).join('.')] as const)
         .filter(([namespace]) => namespace === '' || literals.has(namespace));
-      const read = splits.some(([namespace, key]) =>
-        literals.has(key) || [...raw].some((subtree) => key.startsWith(`${subtree}.`)) ||
+      const whole = full.join('.');
+      const read = asked.whole.has(whole) || [...asked.raw].some((subtree) => whole.startsWith(`${subtree}.`)) ||
+        askedComposed.some((matches) => matches.exec(whole)?.slice(1).every(fills)) || splits.some(([namespace, key]) =>
+        loose.has(key) || [...raw].some((subtree) => key.startsWith(`${subtree}.`)) ||
         composed.some(({ matches, worded, namespaces }) =>
           (worded || namespaces.has(namespace)) && (matches.exec(key)?.slice(1).every(fills) ?? false)));
-      if (!read) unread.push(full.join('.'));
+      if (!read) unread.push(whole);
     }
   };
   walk(catalog, []);
   return unread;
 }
 
-const emptyWords = (): Words => ({ literals: new Set(), members: new Set(), raw: new Set(), composed: new Map() });
+const emptyWords = (): Words => ({ literals: new Set(), loose: new Set(), asked: { whole: new Set(), raw: new Set(), composed: new Set() }, members: new Set(), raw: new Set(), composed: new Map(), parts: [] });
 
 describe('a message no code asks for', () => {
   it('every key of the catalogue is read', () => {
@@ -125,10 +193,11 @@ describe('a message no code asks for', () => {
     for (const file of sources) readWords(file, readFileSync(file, 'utf8'), words);
     // A code Rust answers with fills a gap too.
     for (const file of filesUnder('src-tauri', /\.rs$/)) {
-      for (const [, code] of readFileSync(file, 'utf8').matchAll(/"([\w.-]+)"/g)) words.literals.add(code!);
+      for (const [, code] of readFileSync(file, 'utf8').matchAll(/"([\w.-]+)"/g)) { words.literals.add(code!); words.loose.add(code!); }
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
-    expect(words.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
+    expect(words.composed.size + words.asked.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
+    expect(words.asked.whole.size, 'the scan placed no key in a namespace').toBeGreaterThan(1000);
     expect(unreadKeys(catalog, words).sort()).toEqual(Object.values(SPECIFIED).flat().sort());
     for (const spec of Object.keys(SPECIFIED)) {
       expect(readFileSync(path.join(ROOT, spec), 'utf8'), `${spec} is still to build`).toMatch(/^status: draft$/m);
@@ -148,5 +217,14 @@ describe('a message no code asks for', () => {
     expect(unread(`${ask} t.raw('relations');`, { relations: { uses: 'a' } })).toEqual([]);
     expect(unread(`${ask} t(\`\${phase}.\${kind}\`); type Kind = 'active' | 'read';`, { active: { read: 'a' } })).toEqual([]);
     expect(unread(`${ask} t(\`what.\${\`\${tool}Skills\`}\`); const tool = 'codex';`, { what: { codexSkills: 'a' } })).toEqual([]);
+    // The same last word asked elsewhere, whole or composed, reads nothing here.
+    const elsewhere = "const names = 'desk'; const s = useTranslations('shelf');";
+    const LONE = { title: 'a' };
+    for (const asked of ["s('title');", "s(open ? 'title' : 'name');", "s.rich('title');"]) expect(unread(`${elsewhere} ${asked}`, LONE), asked).toEqual(['desk.title']);
+    for (const asked of ["s(`title.${kind}`); const kind = 'open';", "s.raw('title');"]) expect(unread(`${elsewhere} ${asked}`, { title: { open: 'a' } }), asked).toEqual(['desk.title.open']);
+    // An identity joined from parts is no key, whatever stands between them.
+    for (const id of ['`title\\u0000${label}`', '`title${SEP}${label}`']) expect(unread(`const names = ['desk', 'Label', ${id}];`, { titleLabel: 'a' }), id).toEqual(['desk.titleLabel']);
+    // A translator handed in, or a key from a table, may be of any namespace.
+    for (const asked of ["function row(t) { return t('title'); }", "function row(s) { return s('title'); }", "const KEY = { open: 'title' };"]) expect(unread(`${elsewhere} ${asked}`, LONE), asked).toEqual([]);
   });
 });

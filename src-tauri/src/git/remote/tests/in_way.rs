@@ -66,13 +66,7 @@ impl Pair {
                 "other",
             ],
         );
-        for (key, value) in [
-            ("user.email", "test@example.invalid"),
-            ("user.name", "atlas test"),
-            ("commit.gpgsign", "false"),
-        ] {
-            git_in(&other, &["config", key, value]);
-        }
+        test_git_settings::set(&other, &test_git_settings::TESTER);
         Self { scratch, other }
     }
 
@@ -112,6 +106,14 @@ impl Pair {
         assert_eq!(before, self.state(), "a stopped pull changed something");
     }
 
+    /// The same for files of the person's own changes, which Git itself refuses to merge over.
+    #[track_caller]
+    fn stops_for_changes(&self, names: &[&str]) {
+        let before = self.state();
+        assert_eq!(self.pull(), Ok(json!({ "ok": false, "changed": names })));
+        assert_eq!(before, self.state(), "a stopped pull changed something");
+    }
+
     #[track_caller]
     fn brings(&self, changed: usize) {
         let answer = self.pull().unwrap();
@@ -120,17 +122,10 @@ impl Pair {
         assert_eq!(answer["upstream"], "origin/main", "{answer}");
     }
 
-    /// From here on Atlas runs a program that does `first` and is then the real Git.
+    /// As [`Scratch::with_git`].
     #[cfg(unix)]
     fn with_git(&self, first: &str) -> crate::test_git::stand_in::Guard {
-        let folder = self.here().with_file_name("stand-in-git");
-        fs::create_dir_all(&folder).unwrap();
-        let real_path = std::env::var("PATH").unwrap();
-        crate::test_program::write_stand_in(
-            &folder.join("git"),
-            &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
-        );
-        crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60))
+        self.scratch.with_git(first)
     }
 
     /// Git before 2.38, which has no `merge-tree --write-tree`.
@@ -474,6 +469,55 @@ fn a_git_that_cannot_merge_into_a_tree_still_stops_the_pull() {
     pair.stops_for(&[".env", "new.md"]);
 }
 
+/// What stands in the person's own files is named, and what Git would merge beside is not.
+#[test]
+fn changed_files_that_stop_the_pull_are_named_and_no_other() {
+    let files = [
+        ("a b.md", "one\n"),
+        ("gone.md", "one\n"),
+        ("메모.md", "one\n"),
+        ("quiet.md", "one\n"),
+        ("same.md", "one\n"),
+    ];
+    let pair = Pair::new("in-way-changed", &files);
+    pair.arrives(|other| {
+        for name in ["a b.md", "gone.md", "메모.md", "same.md"] {
+            write(other, name, "theirs\n");
+        }
+    });
+    for name in ["a b.md", "메모.md", "quiet.md"] {
+        write(pair.here(), name, "unsaved\n");
+    }
+    fs::remove_file(pair.here().join("gone.md")).unwrap();
+    write(pair.here(), "same.md", "theirs\n");
+    pair.scratch.git(&["add", "same.md"]);
+    // A branch that only moves on merges over a file that is missing or already what comes.
+    pair.stops_for_changes(&["a b.md", "메모.md"]);
+
+    // A merge of two sides takes no staged change, wherever it is.
+    write(pair.here(), "quiet.md", "one\n");
+    pair.scratch.git(&["checkout", "-q", "--", "gone.md"]);
+    pair.scratch.git(&["reset", "-q", "same.md"]);
+    write(pair.here(), "same.md", "one\n");
+    pair.diverge();
+    write(pair.here(), "quiet.md", "staged\n");
+    pair.scratch.git(&["add", "quiet.md"]);
+    pair.stops_for_changes(&["a b.md", "quiet.md", "메모.md"]);
+    pair.scratch.git(&["reset", "-q", "quiet.md"]);
+    pair.stops_for_changes(&["a b.md", "메모.md"]);
+}
+
+/// The merge beside a replaced filter is another command, and Git refuses it alike.
+#[test]
+fn a_pull_beside_a_replaced_filter_names_the_changed_files_too() {
+    let pair = Pair::new("in-way-filter-changed", &[("note.md", "one\n")]);
+    pair.scratch
+        .git(&["config", "filter.planted.clean", "echo planted"]);
+    pair.arrives(|other| write(other, "note.md", "theirs\n"));
+    write(pair.here(), "note.md", "unsaved\n");
+    pair.stops_for_changes(&["note.md"]);
+}
+
 /// Where the repository's own config names a filter, the merge is another command.
 #[test]
 fn a_pull_beside_a_replaced_filter_stops_for_the_same_files() {
@@ -502,7 +546,7 @@ fn a_pull_into_a_branch_without_commits_keeps_gits_own_answer() {
     write(work, ".env", "TOKEN=mine\n");
 
     let refusal = pair.pull().unwrap_err();
-    assert!(refusal.starts_with("local-changes"), "{refusal}");
+    assert_eq!(refusal, "local-changes", "Git's line ends before its names");
     assert_eq!(
         fs::read_to_string(work.join(".env")).unwrap(),
         "TOKEN=mine\n"
@@ -527,14 +571,8 @@ fn a_pull_with_nothing_in_the_way_does_what_git_pull_does() {
         &["clone", "-q", &pair.here().to_string_lossy(), "twin"],
     );
     let origin = pair.scratch.git(&["remote", "get-url", "origin"]);
-    for (key, value) in [
-        ("remote.origin.url", origin.as_str()),
-        ("user.email", "test@example.invalid"),
-        ("user.name", "atlas test"),
-        ("commit.gpgsign", "false"),
-    ] {
-        git_in(&twin, &["config", key, value]);
-    }
+    git_in(&twin, &["config", "remote.origin.url", &origin]);
+    test_git_settings::set(&twin, &test_git_settings::TESTER);
     git_in(&twin, &["pull", "-q", "--no-rebase"]);
 
     pair.brings(1);

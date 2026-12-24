@@ -35,7 +35,6 @@
   },
   "state": {
     "missing": "Not at this path any more. It was renamed, moved, or is on a volume that is not mounted.",
-    "missingShort": "Folder not found",
     "unknown": "Could not check whether this folder is reachable."
   },
   "choose": {

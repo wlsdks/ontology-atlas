@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
-use super::repo::{find_repo_root, get_current_branch, vault_pathspec};
+use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
 use super::runner::{GitVersion, git_version, run_git_write};
 use crate::coded_error::coded;
 use crate::vault::scope::validate_vault_dir;
@@ -54,8 +54,12 @@ pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
 }
 
 /// Runs `git init` in `folder` and nothing else, then reads the new repository as the vault sees
-/// it. The caller has already refused a folder inside a work tree.
+/// it. The caller has already refused a folder inside a work tree; one that holds Git's own data is
+/// refused here, for every caller.
 pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInitResult, String> {
+    if holds_git_data(folder)? {
+        return Err(coded("git-holds-its-data", ""));
+    }
     let out = run_git_write(folder, &["init"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "init");

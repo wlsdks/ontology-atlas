@@ -4,12 +4,13 @@
 )]
 use std::path::Path;
 
+use hardened_git::OperationInProgress;
 use serde::Serialize;
 
 use super::changes::{get_folder_changes, staged_outside_vault};
 use super::repo::{
-    divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
-    get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
+    divergence_counts, find_repo_root, get_current_branch, get_head_short_hash, get_remote_url,
+    get_upstream_ref, holds_git_data, is_head_detached, read_head, unfinished, vault_pathspec,
 };
 use super::runner::run_git;
 use crate::vault::scope::validate_vault_dir;
@@ -19,8 +20,16 @@ mod tests;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent fact of the answer the page reads by name"
+)]
 pub struct GitStatusResult {
     initialized: bool,
+    /// Not in a repository's work tree because the folder is Git's own (`repo::holds_git_data`): the
+    /// page then offers another folder, and no new repository. Sent only when it is so.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    holds_git_data: bool,
     repo_root: Option<String>,
     pub(super) branch: Option<String>,
     /// `None` means push is unavailable.
@@ -62,8 +71,9 @@ pub struct GitStatusResult {
     head_short_hash: Option<String>,
     /// The complete commit identity used to bind a push to the status the person saw.
     head_hash: Option<String>,
-    /// `"merge"` or `"rebase"` while git is stopped in the middle of one; the screen holds
-    /// Commit, Pull and Push until it is finished in a terminal.
+    /// The act git is stopped in the middle of (`OperationInProgress::name`), as
+    /// `git_repository_changes` answers it too; the screen holds Pull
+    /// and Push until it ends.
     pub(super) operation: Option<&'static str>,
 }
 
@@ -75,6 +85,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         let Some(repo_root) = find_repo_root(&vault_dir)? else {
             return Ok(GitStatusResult {
                 initialized: false,
+                holds_git_data: holds_git_data(&vault_dir)?,
                 repo_root: None,
                 branch: None,
                 upstream: None,
@@ -106,6 +117,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
 
         Ok(GitStatusResult {
             initialized: true,
+            holds_git_data: false,
             repo_root: Some(repo_root.to_string_lossy().into_owned()),
             branch: get_current_branch(&repo_root)?,
             upstream,
@@ -121,8 +133,8 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             has_origin: get_remote_url(&repo_root, "origin")?.is_some(),
             detached: is_head_detached(&repo_root)?,
             head_short_hash: get_head_short_hash(&repo_root)?,
-            head_hash: get_head_hash(&repo_root)?,
-            operation: operation_in_progress(&repo_root)?,
+            head_hash: read_head(&repo_root)?,
+            operation: unfinished(&repo_root)?.map(OperationInProgress::name),
         })
     })
 }

@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 49] = [
+pub const LISTED: [(&str, &str); 52] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -11,6 +11,10 @@ pub const LISTED: [(&str, &str); 49] = [
     (
         "CLAUDE_CONFIG_DIR",
         "where Claude Code keeps its settings and sessions",
+    ),
+    (
+        "GIT_CONFIG_COUNT",
+        "whether the environment brings Git settings of its own",
     ),
     ("HOME", "the person's home folder"),
     ("LOCALAPPDATA", "the cache and program folder on Windows"),
@@ -132,6 +136,10 @@ pub const LISTED: [(&str, &str); 49] = [
         "the variables an agent program may inherit",
     ),
     (
+        "ontology_atlas::git::identity::settings",
+        "whose name a commit carries and where the person's Git settings are, as Git reads them",
+    ),
+    (
         "ontology_atlas::git::runner",
         "the environment Git is started in, with untranslated answers",
     ),
@@ -142,6 +150,10 @@ pub const LISTED: [(&str, &str); 49] = [
     (
         "ontology_atlas::vault_agent_tools",
         "the folders of Windows the tool server is started with",
+    ),
+    (
+        "project_source::source_folder_inference",
+        "the home folders above, which are too wide to be a project",
     ),
     (
         "test_git_settings",

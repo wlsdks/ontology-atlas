@@ -1,10 +1,11 @@
 import { openToChange } from '../vault-folder/checked-save';
 import { openVaultSidecar } from '../vault-folder/vault-sidecar';
+import { textWithoutPaths } from './text-without-paths';
 
 /**
  * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
- * write rules': request, reviewed shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
- * execution facts stay in activity.jsonl.
+ * write rules': request, reviewed shape, allow/reject, result. The line excludes chat transcripts,
+ * thoughts, tool output and absolute paths; execution facts stay in activity.jsonl.
  */
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
 const RECEIPT_FORMAT = 1;
@@ -14,6 +15,7 @@ const MAX_SNAPSHOTS = 200;
 export type AcpWorkDecision = 'allowed' | 'rejected';
 export type AcpWorkResult = 'pending' | 'completed' | 'failed' | 'cancelled' | 'not-run';
 interface AcpWorkReceiptOrigin {
+  /** The open folder's absolute path. Held in memory only: the line lies in the folder it would name. */
   vaultId: string;
   sessionGeneration: number;
   sessionId: string;
@@ -60,6 +62,12 @@ export interface AcpWorkReceipt {
   appliedWithoutReview?: true;
 }
 
+/**
+ * A receipt as its line holds it: of the folder the file was read from, so without that folder's
+ * path. The missing field keeps it out of the meaning-transition check, which compares the folder.
+ */
+export type StoredAcpWorkReceipt = Omit<AcpWorkReceipt, 'origin'> & { origin?: Omit<AcpWorkReceiptOrigin, 'vaultId'> };
+
 /** Rows written before 2026-11-29 said `approvedBy: "auto-approve"` for the same fact. */
 const LEGACY_APPROVED_BY = 'auto-approve';
 
@@ -93,14 +101,15 @@ function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function readOrigin(value: unknown): AcpWorkReceiptOrigin | null {
+/** Rows written by an earlier version name the folder's path in `vaultId`. It is checked and not carried. */
+function readOrigin(value: unknown): StoredAcpWorkReceipt['origin'] | null {
   const row = record(value);
-  if (!row || !nonblank(row.vaultId) || !Number.isInteger(row.sessionGeneration) || Number(row.sessionGeneration) < 0
+  if (!row || (row.vaultId !== undefined && !nonblank(row.vaultId)) || !Number.isInteger(row.sessionGeneration) || Number(row.sessionGeneration) < 0
     || !nonblank(row.sessionId) || !nonblank(row.userEventId)
     || (typeof row.requestId !== 'string' && typeof row.requestId !== 'number')
     || !Number.isFinite(typeof row.requestId === 'number' ? row.requestId : 0)
     || !nonblank(row.toolCallId)) return null;
-  return { vaultId: row.vaultId, sessionGeneration: row.sessionGeneration as number, sessionId: row.sessionId,
+  return { sessionGeneration: row.sessionGeneration as number, sessionId: row.sessionId,
     userEventId: row.userEventId, requestId: row.requestId, toolCallId: row.toolCallId };
 }
 
@@ -122,7 +131,7 @@ const RESULTS = new Set<AcpWorkResult>([
   'not-run',
 ]);
 
-function readReceipt(value: unknown): AcpWorkReceipt | null {
+function readReceipt(value: unknown): StoredAcpWorkReceipt | null {
   const row = record(value);
   if (
     !row
@@ -180,15 +189,15 @@ function readReceipt(value: unknown): AcpWorkReceipt | null {
 export function parseAcpWorkReceipts(
   raw: string,
   { limit = MAX_RECEIPTS }: { limit?: number } = {},
-): AcpWorkReceipt[] {
-  const latest = new Map<string, AcpWorkReceipt>();
+): StoredAcpWorkReceipt[] {
+  const latest = new Map<string, StoredAcpWorkReceipt>();
   for (const line of raw.split('\n')) {
     if (!line.trim()) continue;
     try {
       const receipt = readReceipt(JSON.parse(line));
       if (receipt) {
         const originKey = receipt.origin
-          ? JSON.stringify([receipt.origin.vaultId, receipt.origin.sessionGeneration, receipt.origin.sessionId,
+          ? JSON.stringify([receipt.origin.sessionGeneration, receipt.origin.sessionId,
               receipt.origin.userEventId, typeof receipt.origin.requestId, receipt.origin.requestId, receipt.origin.toolCallId])
           : 'legacy';
         latest.set(`${receipt.id}:${originKey}`, receipt);
@@ -214,7 +223,7 @@ function isNewerLine(line: string): boolean {
 
 /** The agent work log as the screens read it. */
 export interface AcpWork {
-  receipts: AcpWorkReceipt[];
+  receipts: StoredAcpWorkReceipt[];
   /** Lines a newer Atlas wrote, which no receipt stands for. */
   newerLines: number;
 }
@@ -230,6 +239,22 @@ function keptLines(raw: string): string[] {
   const lines = raw.split('\n').filter((line) => line.trim()).map((line) => ({ line, isNewer: isNewerLine(line) }));
   let over = lines.filter(({ isNewer }) => !isNewer).length - (MAX_SNAPSHOTS - 1);
   return lines.filter(({ isNewer }) => isNewer || over-- <= 0).map(({ line }) => line);
+}
+
+/** The agent chose the names in `items`, so one may be a path; in memory they stay what the check compares. */
+function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt {
+  const { vaultId = null, ...kept } = origin ?? {};
+  const named = (value: string) => textWithoutPaths(value, vaultId);
+  return {
+    ...receipt,
+    items: receipt.items.map((item) => ({
+      ...item,
+      target: item.target === null ? null : named(item.target),
+      relation: item.relation && { ...item.relation, from: named(item.relation.from), to: named(item.relation.to) },
+      fields: item.fields.map(named),
+    })),
+    ...(origin ? { origin: kept as StoredAcpWorkReceipt['origin'] } : {}),
+  };
 }
 
 export interface AcpWorkReceiptStore {
@@ -250,7 +275,7 @@ export function createVaultAcpWorkReceiptStore(
       return enqueue(async () => {
         const directory = await openVaultSidecar(handle, { create: true });
         const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
-        const next = [...keptLines(file.text ?? ''), JSON.stringify(receipt)].join('\n') + '\n';
+        const next = [...keptLines(file.text ?? ''), JSON.stringify(toStored(receipt))].join('\n') + '\n';
         await file.write(next);
       });
     },

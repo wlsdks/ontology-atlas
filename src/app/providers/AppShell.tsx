@@ -22,7 +22,7 @@ import {
   type RailWorkRun,
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { useUncommittedCount } from "@/widgets/atlas-git-panel";
+import { useChangedFileCount } from "@/widgets/git-repository";
 import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import {
   folderMappingRun,
@@ -300,8 +300,8 @@ function AppNavRailSlot() {
   // Only the codebase rail draws Needs you, so only there is its count read.
   const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
-  // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
-  const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
+  // The whole repository's changed files, which the Git screen's bar and lists count too.
+  const gitDirtyCount = useChangedFileCount(rootPath, vault.manifest);
 
   useOffersLeaveWith(rootPath);
   const toast = useToast();

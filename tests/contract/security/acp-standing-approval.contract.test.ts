@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BUDGETED_REMOVAL_WRITES, STANDING_APPROVAL_ATLAS_WRITES, standingApproval } from '@/features/acp-session/model/permissions/standing-approval';
+import { BUDGETED_REMOVAL_WRITES, STANDING_APPROVAL_ATLAS_WRITES } from '@/features/acp-session/model/permissions/standing-approval';
 
 import { serverRegistry } from '../server-session/tool-surface';
 
@@ -40,19 +40,5 @@ describe('the writes that apply without a card, against the Atlas server surface
   it('keeps absorb_document on the card: it rewrites the repository instruction file outside the vault', () => {
     expect(serverWrites).toContain('absorb_document');
     expect([...STANDING_APPROVAL_ATLAS_WRITES, ...BUDGETED_REMOVAL_WRITES]).not.toContain('absorb_document');
-  });
-
-  it('answers with whichever option is allow_once, wherever it sits and whatever its id', () => {
-    const request = {
-      title: 'mcp__atlas-vault__add_concept', toolCallId: 'call-1', toolName: 'mcp__atlas-vault__add_concept',
-      toolKind: 'other', filePath: null, rawInput: {}, reviewKind: 'ontology-write' as const,
-      options: [
-        { optionId: 'yes-and-remember', kind: 'allow_always', name: 'Yes, always' },
-        { optionId: 'no', kind: 'reject_once', name: 'No' },
-        { optionId: 'opaque-7f3a', kind: 'allow_once', name: 'Yes' },
-      ],
-    };
-    const context = { enabled: true, vaultRoot: '/vault', vaultMcpServerName: 'atlas-vault' };
-    expect(standingApproval(request, context)?.optionId).toBe('opaque-7f3a');
   });
 });

@@ -10,16 +10,6 @@ import {
 describe('agent chat intent', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('delivers a same-screen request through the live window event', () => {
-    const listener = vi.fn();
-    const unsubscribe = subscribeAgentChatIntent(listener);
-
-    requestAgentChat('claude-acp');
-
-    expect(listener).toHaveBeenCalledWith('claude-acp', null, null, 'send');
-    unsubscribe();
-  });
-
   it('carries one runtime across a destination change and consumes it once', () => {
     queueAgentChatIntent('codex');
 

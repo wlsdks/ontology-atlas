@@ -1,13 +1,9 @@
 {
   "title": "连接编码智能体",
-  "subtitle": "连接后的智能体会构建并更新本体。",
   "close": "关闭",
-  "statusConnected": "{agent} {ago} 处理过这张地图。",
   "claudeCode": "Claude Code：.mcp.json",
   "codex": "Codex：一条命令",
-  "previewLabel": "连接后，智能体会这样读取它",
   "copyHandoff": "复制提示词",
-  "handoffCopied": "已复制",
   "step2Title": "重启智能体",
   "step2Desc": "退出并重新打开刚连接的智能体，其他保持原样即可。",
   "step3Title": "确认连接",

@@ -7,6 +7,7 @@ import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
+import { askedAndWhy } from '../model/asked-and-why';
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -57,7 +58,7 @@ export function useRowTitle(): (row: ForYouRow) => string {
         // The document's own words for what is to decide; without any, only what was read may be said.
         return row.note ?? row.questions[0]?.statement ?? t(row.document === null ? 'kept.unread' : 'kept.nothing');
       case 'question':
-        return row.statement;
+        return askedAndWhy(row.statement).asked;
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }

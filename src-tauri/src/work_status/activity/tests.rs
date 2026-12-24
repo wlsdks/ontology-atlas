@@ -550,9 +550,10 @@ fn a_git_read_ended_by_its_budget_is_late_and_not_refused() {
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     let read = |args: &[&str], limit| git_read(&dir, args, &Budget::of(limit));
-    let git_dir = ["rev-parse", "--git-dir"];
-    assert!(read(&git_dir, Duration::from_mins(1)).is_ok());
-    assert_eq!(read(&git_dir, Duration::ZERO), Err(Halt::Late));
+    // Not where the repository is: that is known without Git once it was asked.
+    let only_git_knows = ["rev-parse", "--is-inside-work-tree"];
+    assert!(read(&only_git_knows, Duration::from_mins(1)).is_ok());
+    assert_eq!(read(&only_git_knows, Duration::ZERO), Err(Halt::Late));
     assert_eq!(
         read(&["rev-parse", "--verify", "absent"], Duration::from_mins(1)),
         Err(Halt::Refused(LocalReadFailure::Refused))

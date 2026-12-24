@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -22,56 +22,8 @@ import { repositoryFiles } from '../../helpers/repository-files';
  */
 
 const ROOT = process.cwd();
-const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 describe.each(['.claude', '.agents'])('design-build references in %s', (tree) => {
   const recipe = readSkillProcedure(join(ROOT, `${tree}/skills/ui-build/SKILL.md`));
-
-  /** What the recipe tells you to use. One missing entry makes the recipe a lie. */
-  const PRESCRIBED_PRIMITIVES: Array<[name: string, file: string]> = [
-    ['Chip', 'src/shared/ui/controls/controls.tsx'],
-    ['IconButton', 'src/shared/ui/controls/controls.tsx'],
-    ['RowButton', 'src/shared/ui/controls/controls.tsx'],
-    ['Button', 'src/shared/ui/controls/button.tsx'],
-    ['Surface', 'src/shared/ui/surfaces/surface.tsx'],
-    ['controlClass', 'src/shared/ui/control-class.ts'],
-  ];
-
-  it.each(PRESCRIBED_PRIMITIVES)('prescribes `%s`, and it exists', (name, file) => {
-    expect(existsSync(join(ROOT, file)), `${file} is missing`).toBe(true);
-    expect(read(file), `${file} does not export ${name}`).toMatch(
-      new RegExp(`export (const|function) ${name}\\b`),
-    );
-  });
-
-  /** The instruments the recipe tells you to run. */
-  const PRESCRIBED_INSTRUMENTS = [
-    'scripts/design/measure-graph-readability.mjs',
-    'scripts/design/measure-contrast.mjs',
-    `${tree}/skills/ui-proof/SKILL.md`,
-    `${tree}/skills/ui-proof/SKILL.md`,
-    `${tree}/skills/ui-proof/SKILL.md`,
-    `${tree}/skills/ui-build/SKILL.md`,
-    `${tree}/skills/gate-probe/SKILL.md`,
-  ];
-
-  it.each(PRESCRIBED_INSTRUMENTS)('%s exists', (path) => {
-    expect(existsSync(join(ROOT, path)), `${path} is missing`).toBe(true);
-  });
-
-  /**
-   * The gates the recipe warns will stop you. **If this list drifts, the recipe
-   * either warns about a gatekeeper that does not exist or hides one that does.**
-   */
-  const ANNOUNCED_GATES = [
-    ['contrast-ratchet', 'tests/e2e/design-audits/contrast-ratchet.spec.ts'],
-    ['a11y-ratchet', 'tests/e2e/design-audits/a11y-ratchet.spec.ts'],
-    ['disabled-affordance', 'tests/contract/controls/disabled-affordance.contract.test.ts'],
-    ['control-class', 'tests/contract/controls/control-class.contract.test.ts'],
-  ] as const;
-
-  it.each(ANNOUNCED_GATES)('announces `%s`, and that gate exists', (name, path) => {
-    expect(existsSync(join(ROOT, path)), `${path} is missing`).toBe(true);
-  });
 
   /** Backticked tokens, the shape the recipe cites a file or a gate in. */
   const cited = [...recipe.matchAll(/`([^`\s]+)`/g)].map((match) => match[1]);

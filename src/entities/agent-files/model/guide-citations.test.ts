@@ -23,15 +23,10 @@ describe('every tool×file claim is either cited or declared uncited', () => {
 
   it('cites nothing the classifier does not actually claim', () => {
     // A citation for a pair no rule produces would read as coverage for a row that never renders.
-    const claimed = new Set(
-      AGENT_FILE_RULES.flatMap((rule) => rule.tools.map((tool) => `${rule.id}:${tool}`)),
+    const tools = new Set(AGENT_FILE_RULES.flatMap((rule) => rule.tools));
+    const stale = AGENT_FILE_RULES.flatMap((rule) =>
+      [...tools].filter((tool) => !rule.tools.includes(tool) && guideCitation(rule.id, tool)).map((tool) => `${rule.id}:${tool}`),
     );
-    const stale: string[] = [];
-    for (const rule of AGENT_FILE_RULES) {
-      for (const tool of rule.tools) {
-        if (!claimed.has(`${rule.id}:${tool}`)) stale.push(`${rule.id}:${tool}`);
-      }
-    }
     expect(stale).toEqual([]);
   });
 

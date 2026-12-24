@@ -403,13 +403,6 @@ export interface OntologyMapProps {
    * `useExpand()`. Omitted defaults to `DEFAULT_EXPAND`.
    */
   expand?: ExpandPreference;
-  /**
-   * Who owns the wheel and a vertical swipe — see the `wheelIntent` documentation in
-   * `topology-pointer-types.ts`. The workbench omits it (= `"zoom"`, unchanged);
-   * only a surface embedded as a band inside a scrolling document passes
-   * `"page-scroll"`.
-   */
-  wheelIntent?: "zoom" | "page-scroll";
   navigationSpeed?: MapNavigationSpeed;
   /**
    * Idle time before ambient motion sleeps. Omitted uses `AMBIENT_SLEEP_DELAY_MS` (30s, for a
@@ -420,7 +413,7 @@ export interface OntologyMapProps {
 }
 
 export function OntologyMap(props: OntologyMapProps) {
-  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null, expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
+  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null, expand = DEFAULT_EXPAND, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
 
   const realmEnterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -513,7 +506,6 @@ export function OntologyMap(props: OntologyMapProps) {
       edges,
       relationCaptions: props.relationCaptions,
       onWalkDeadEnd: handleWalkDeadEnd,
-      wheelIntent,
       navigationSpeed,
       ambientSleepDelayMs,
       focusedSlug: focus.selectedSlug,
@@ -658,10 +650,8 @@ export function OntologyMap(props: OntologyMapProps) {
             display: "block",
             width: "100%",
             height: "100%",
-            // `none` swallows a vertical swipe too — inside a scrolling document the
-            // page then will not move at all on a phone. With `pan-y` the page takes
-            // vertical and the map takes a horizontal drag.
-            touchAction: wheelIntent === "page-scroll" ? "pan-y" : "none",
+            // The map takes every drag, so the browser starts no scroll or zoom of its own.
+            touchAction: "none",
         }} onPointerDown={(event) => {
             delete event.currentTarget.dataset.keyboardFocus;
             handlePointerDown(event);

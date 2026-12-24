@@ -9,8 +9,8 @@ use super::location::just_start_container;
 use super::scope::{canonical_root, may_look_at, vault_root_rejection};
 
 /// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
-/// source and not a position the picker refuses (home, a system folder), nor the container the app
-/// grants to itself. `read_picked_folder` and `read_code_reach` tell the page the same answer, which
+/// source and not a position the picker refuses (home, a system folder), a folder that holds the
+/// home folder, nor the container the app grants to itself. `read_picked_folder` and `read_code_reach` tell the page the same answer, which
 /// its permission rules go by. Without it the server finds the repository by itself, which for
 /// `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
@@ -23,6 +23,7 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     (grants::is_source_granted(parent)
         && !is_the_apps_container(parent)
         && vault_root_rejection(parent).is_none()
+        && !::project_source::is_too_wide_to_infer(parent)
         && !bound_inside_a_hidden_folder(parent)
         && !is_code_itself(vault))
     .then(|| parent.to_path_buf())
@@ -126,7 +127,7 @@ mod tests {
         }
     }
 
-    /// Names the home folder the test below starts this binary again with.
+    /// Names the home folder the tests below start this binary again with.
     const PLANTED_HOME: &str = "ATLAS_PLANTED_HOME";
 
     #[test]
@@ -139,6 +140,38 @@ mod tests {
         for (label, vault) in [("directly", "atlas"), ("in a folder", "shop/atlas")] {
             println!("\nmade {label}: {:?}", project_root(&container.join(vault)));
         }
+        let around = home.parent().unwrap();
+        for (label, project) in [
+            ("in the home folder", home.clone()),
+            ("beside the home folder", around.to_path_buf()),
+            ("in a project beside it", around.join("shop")),
+        ] {
+            grants::grant_source_root(&project);
+            println!("\nmade {label}: {:?}", project_root(&project.join("atlas")));
+        }
+    }
+
+    /// What the test above answers for `home` as the home folder, by the label it prints.
+    fn opened_projects_of_a_planted_home(home: &Path) -> impl Fn(&str) -> String {
+        let reported = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "vault::opened_project::tests::reports_the_opened_projects_of_a_planted_home",
+                "--exact",
+                "--nocapture",
+            ])
+            .env(PLANTED_HOME, home)
+            .env("HOME", home)
+            .env("USERPROFILE", home)
+            .output()
+            .unwrap();
+        let reported = String::from_utf8(reported.stdout).unwrap();
+        move |label| {
+            reported
+                .lines()
+                .find_map(|line| line.strip_prefix(&format!("made {label}: ")))
+                .unwrap_or_else(|| panic!("no answer: {reported}"))
+                .to_string()
+        }
     }
 
     /// The app grants `~/Ontology Atlas` to itself at every launch, and it holds other maps.
@@ -148,29 +181,30 @@ mod tests {
         let container = home.join("Ontology Atlas");
         std::fs::create_dir_all(container.join("atlas")).unwrap();
         std::fs::create_dir_all(container.join("shop/atlas")).unwrap();
-        let reported = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "vault::opened_project::tests::reports_the_opened_projects_of_a_planted_home",
-                "--exact",
-                "--nocapture",
-            ])
-            .env(PLANTED_HOME, &*home)
-            .env("HOME", &*home)
-            .env("USERPROFILE", &*home)
-            .output()
-            .unwrap();
-        let reported = String::from_utf8(reported.stdout).unwrap();
-        let answer = |label: &str| {
-            reported
-                .lines()
-                .find_map(|line| line.strip_prefix(&format!("made {label}: ")))
-                .unwrap_or_else(|| panic!("no answer: {reported}"))
-        };
+        let answer = opened_projects_of_a_planted_home(&home);
         assert_eq!(
             answer("in a folder"),
             format!("{:?}", Some(container.join("shop")))
         );
         assert_eq!(answer("directly"), "None");
+    }
+
+    /// Granted or not: the page names this project as the code an agent may read.
+    #[test]
+    fn neither_the_home_folder_nor_one_that_holds_it_is_an_opened_project() {
+        let base = TestFolder::canonical("planted-people");
+        let around = base.join("people");
+        let home = around.join("dana");
+        for map in ["dana/atlas", "atlas", "shop/atlas"] {
+            std::fs::create_dir_all(around.join(map)).unwrap();
+        }
+        let answer = opened_projects_of_a_planted_home(&home);
+        assert_eq!(answer("in the home folder"), "None");
+        assert_eq!(answer("beside the home folder"), "None");
+        assert_eq!(
+            answer("in a project beside it"),
+            format!("{:?}", Some(around.join("shop")))
+        );
     }
 
     /// A secret-named or dot folder under the grant would make its files read as plain code.

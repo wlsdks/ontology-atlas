@@ -10,11 +10,11 @@ test.describe("interaction sweep — projects, agents, git", () => {
   });
 
   for (const entry of ["rail", "direct"] as const) {
-    test(`Git arrival through ${entry} places the next keyboard step inside its workbench`, async ({ page }) => {
+    test(`Git arrival through ${entry} places the next keyboard step inside its page`, async ({ page }) => {
       if (entry === "rail") await page.getByTestId("app-nav-rail-item-git").click();
       else await page.goto("/ko/git/?focus=main&guides=off");
       await expect(page.getByTestId("git-page")).toBeVisible();
-      await expect(page.getByTestId("atlas-git-panel")).toHaveAttribute("data-stage", "workbench");
+      await expect(page.getByTestId("git-page")).toHaveAttribute("data-stage", "ready");
       await expect.poll(() => page.getByTestId("git-page").evaluate((main) => {
         const active = document.activeElement;
         return active === main || (active?.matches("h1") === true && main.contains(active));
@@ -25,9 +25,9 @@ test.describe("interaction sweep — projects, agents, git", () => {
     });
   }
 
-  test("git confirms share one grammar, take focus, close on Escape and hand focus back", async ({ page }) => {
+  test("git's discard keeps its document's lines, takes focus, closes on Escape and hands focus back", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 949 });
-    await page.goto("/ko/git/?guides=off");
+    await page.goto("/ko/git/?tab=ontology&guides=off");
     const discard = page.getByTestId("atlas-git-discard");
     await expect(discard).toBeVisible({ timeout: 30_000 });
     const reader = page.getByTestId("atlas-git-change-groups");
@@ -56,89 +56,6 @@ test.describe("interaction sweep — projects, agents, git", () => {
     await page.keyboard.press("Escape");
     await expect(step).toHaveCount(0);
     expect(await activeTestId(page), "Escape dropped focus").toBe("atlas-git-discard");
-
-    // The commit step: the same pair, the message at the field's own type size, and the door
-    // that turns into it on the same step (it was 36px against the pair's 32).
-    const commitDoor = await box(page.getByTestId("atlas-git-snapshot-button"));
-    await page.getByTestId("atlas-git-snapshot-button").click();
-    const input = page.getByTestId("atlas-git-message-input");
-    await expect(input).toBeFocused();
-    const commitConfirm = await box(page.getByTestId("atlas-git-confirm-button"));
-    const commitCancel = await box(page.getByTestId("atlas-git-cancel-button"));
-    expect([commitDoor.height, commitConfirm.height, commitCancel.height]).toEqual([32, 32, 32]);
-    expect(new Set([commitDoor.fontSize, commitConfirm.fontSize, commitCancel.fontSize]).size, "the commit pair and its door use two type sizes").toBe(1);
-    expect((await box(input)).fontSize, "the commit message is set smaller than the field").toBeGreaterThan(11);
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("atlas-git-confirm-step")).toHaveCount(0);
-    expect(await activeTestId(page)).toBe("atlas-git-snapshot-button");
-  });
-
-  test("Push with a pending change asks first and never commits on its own", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await page.goto("/ko/git/?guides=off");
-    const push = page.getByTestId("atlas-git-remote-push");
-    await expect(push).toBeVisible({ timeout: 30_000 });
-    await push.click();
-    await expect(page.getByTestId("atlas-git-confirm-step")).toBeVisible();
-    await expect(page.getByTestId("atlas-git-push-optin")).toBeChecked();
-    const snapshots = await page.evaluate(
-      () =>
-        (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter(
-          (call) => call.command === "git_snapshot",
-        ).length,
-    );
-    expect(snapshots, "Push committed without a confirm").toBe(0);
-    // One name for one action: the confirm that Push opened names it with the button's own word.
-    const pushWord = (await page.getByTestId("atlas-git-remote-push").innerText()).replace(/[\s\d]+$/, "");
-    await expect(page.getByTestId("atlas-git-confirm-step")).toContainText(pushWord);
-
-    // A cancelled Push leaves nothing behind: the next plain commit is not commit-and-push.
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("atlas-git-confirm-step")).toHaveCount(0);
-    await page.getByTestId("atlas-git-snapshot-button").click();
-    await expect(page.getByTestId("atlas-git-confirm-step")).toBeVisible();
-    await expect(page.getByTestId("atlas-git-push-optin"), "a cancelled Push ticked the next commit's send").not.toBeChecked();
-  });
-
-  test("a finished commit hands focus to its result, not to <body>", async ({ page }) => {
-    await page.addInitScript(() => {
-      const internals = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
-        }
-      ).__TAURI_INTERNALS__;
-      const invoke = internals.invoke.bind(internals);
-      internals.invoke = (command, args) =>
-        command === "git_snapshot"
-          ? Promise.resolve({
-              committed: true,
-              reason: null,
-              commitHash: "f".repeat(40),
-              subject: "docs: order",
-              summary: null,
-              counts: { total: 1 },
-              files: [],
-              stagedOutsideVault: [],
-              push: null,
-            })
-          : invoke(command, args);
-    });
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await page.goto("/ko/git/?guides=off");
-    const snapshot = page.getByTestId("atlas-git-snapshot-button");
-    await expect(snapshot).toBeVisible({ timeout: 30_000 });
-    await snapshot.click();
-    await page.getByTestId("atlas-git-confirm-button").click();
-    await expect(page.getByTestId("atlas-git-snapshot-result")).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const active = document.activeElement;
-          if (!active || active === document.body) return "BODY";
-          return active.contains(document.querySelector('[data-testid="atlas-git-snapshot-result"]')) ? "RESULT" : active.tagName;
-        }),
-      )
-      .toBe("RESULT");
   });
 
   test("an info hint opened by keyboard focus closes on Escape and keeps the focus", async ({ page }) => {
@@ -199,41 +116,5 @@ test.describe("interaction sweep — projects, agents, git", () => {
     await page.getByTestId("connectors-add-close").click();
     await expect(page.getByTestId("connectors-add-dialog")).toHaveCount(0);
     expect(await activeTestId(page)).toBe("connectors-add-open");
-  });
-
-  test("remote actions on /ko carry no title attribute and explain themselves on keyboard focus", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await page.goto("/ko/git/?guides=off");
-    const fetch = page.getByTestId("atlas-git-remote-fetch");
-    await expect(fetch).toBeVisible({ timeout: 30_000 });
-    for (const id of ["fetch", "pull", "push"]) {
-      expect(await page.getByTestId(`atlas-git-remote-${id}`).getAttribute("title")).toBeNull();
-    }
-    await fetch.focus();
-    const hint = page.getByTestId("atlas-git-remote-fetch-hint").first();
-    await expect(hint).toBeVisible();
-    await expect(hint).toContainText("git fetch");
-    // The hint panel hangs below the header and never covers the button it explains.
-    const [button, panel] = [await box(fetch), await box(hint)];
-    expect(panel.y, "hint covers its own button").toBeGreaterThanOrEqual(button.y + button.height);
-    // Shown by focus, it lies across the "now" row and must not catch clicks meant for it.
-    const hitsHint = await hint.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const points = [
-        [r.left + 4, r.top + 4],
-        [r.left + r.width / 2, r.top + r.height / 2],
-        [r.right - 4, r.bottom - 4],
-      ];
-      const tooltip = el.closest("[data-radix-popper-content-wrapper]") ?? el;
-      return points.some(([x, y]) => {
-        const hit = document.elementFromPoint(x, y);
-        return hit !== null && tooltip.contains(hit);
-      });
-    });
-    expect(hitsHint, "the focus-shown hint catches the pointer over the row beneath it").toBe(false);
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("atlas-git-remote-fetch-hint")).toHaveCount(0);
   });
 });

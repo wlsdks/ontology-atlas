@@ -44,18 +44,6 @@ afterEach(() => {
 });
 
 describe("change-baseline-store", () => {
-  it("starts with a null baseline", () => {
-    expect(getChangeBaseline()).toBeNull();
-  });
-
-  it("stores a snapshot on mark", () => {
-    mark(nodes, 123);
-    const b = getChangeBaseline();
-    expect(b).not.toBeNull();
-    expect(b?.takenAt).toBe(123);
-    expect(b?.sigs).toHaveLength(2);
-  });
-
   it("rerenders useChangeBaseline on mark", () => {
     const { result } = renderHook(() => useChangeBaseline());
     expect(result.current).toBeNull();
@@ -171,10 +159,13 @@ describe("change-baseline-store vault switching", () => {
     expect(getChangeBaseline()?.takenAt).toBe(42);
   });
 
-  it("stores nothing when the vault is unknown", () => {
-    // The unscoped singleton cannot be rebuilt, so fail-closed is checked from the restore side.
-    setChangeBaselineScope(VAULT_B);
-    expect(restorePersistedBaseline(bravoNodes)).toBe(false);
+  it("stores nothing when the vault is unknown", async () => {
+    // Only a fresh module has no folder yet.
+    vi.resetModules();
+    const fresh = await import("./change-baseline-store");
+    fresh.keepChangeBaseline(marked(nodes, 42));
+    expect(fresh.getChangeBaseline()?.takenAt).toBe(42);
+    expect(storedKeys()).toEqual([]);
   });
 });
 

@@ -134,10 +134,10 @@ export type FixVerdict =
   | { kind: 'checkPassesOld'; check: string }
   | { kind: 'checkFailsNew'; check: string }
   | { kind: 'newWorkaround'; count: number; first: WorkaroundFinding }
-  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'notCommitted' | 'notCommittedFiltered' }
+  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'notCommitted' | 'notCommittedFiltered' | 'notCommittedNoIdentity' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`). */
+/** Rejections carry the Rust code (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {

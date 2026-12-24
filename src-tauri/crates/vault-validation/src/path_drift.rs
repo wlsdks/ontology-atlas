@@ -59,7 +59,7 @@ pub fn path_drift_unchecked(repo_root: String) -> PathDrift {
         nodes_scanned: 0,
         paths_checked: 0,
         drifts: Vec::new(),
-        hint: "Source paths were NOT checked. This vault is not inside a git repository and no repoRoot was given, so the repository it describes is unknown \u{2014} anything measured against the process working directory would be noise, not drift. Pass repoRoot to validate_vault (or set OATLAS_REPO_ROOT) to check implementation paths.".to_string(),
+        hint: "Source paths were NOT checked. No code repository was found around this vault and no repoRoot was given, so the repository it describes is unknown \u{2014} anything measured against the process working directory would be noise, not drift. Pass repoRoot to validate_vault (or set OATLAS_REPO_ROOT) to check implementation paths.".to_string(),
     }
 }
 

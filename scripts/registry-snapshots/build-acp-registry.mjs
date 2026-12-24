@@ -64,14 +64,10 @@ const RUNTIME_LAUNCH_PINS = {
    */
 };
 
-export function runtimeLaunchPinIds() {
-  return Object.keys(RUNTIME_LAUNCH_PINS);
-}
-
-export function runtimeLaunchPinIssues(rawAgents) {
+export function runtimeLaunchPinIssues(rawAgents, pins = RUNTIME_LAUNCH_PINS) {
   const byId = new Map((rawAgents ?? []).map((agent) => [agent.id, agent]));
   const issues = [];
-  for (const [id, pin] of Object.entries(RUNTIME_LAUNCH_PINS)) {
+  for (const [id, pin] of Object.entries(pins)) {
     const upstream = pickLaunch(byId.get(id)?.distribution);
     const actual = upstream?.kind === 'npx' ? upstream.package : null;
     if (actual !== pin.reviewedUpstreamPackage) {

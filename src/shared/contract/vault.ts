@@ -291,9 +291,14 @@ undoOf: RunId | null,
  */
 undone: Array<string> | null,
 /**
- * After `commit-rewritten`: documents a hook changed while Git committed them.
+ * After `commit-rewritten`: documents whose commit holds what someone saved meanwhile.
  */
-rewritten: Array<string> | null, };
+rewritten: Array<string> | null,
+/**
+ * After `commit-rewritten`: documents whose text on disk is not the committed one. An older line
+ * names them in `rewritten`.
+ */
+diskDiffers: Array<string> | null, };
 
 /**
  * One pass of a schedule, or a gap.

@@ -213,7 +213,7 @@ pub(crate) async fn agent_undo_undo(
 mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
-    use crate::vault::undo_store::{initialize, person_write};
+    use crate::vault::undo_store::initialize;
 
     /// A rename that emptied a folder is put back through the person's writer, which must make the
     /// folder again and delete the file the turn created.
@@ -309,40 +309,56 @@ mod tests {
         );
     }
 
-    /// A person's save through the app's command during an open turn stays after undo.
+    /// What a person saves, removes and creates while a turn is open stays after its undo. Each goes
+    /// through the command the page calls, which is what tells the store whose change it is.
     #[test]
     fn a_save_through_the_person_s_command_is_left_out_of_the_turn() {
+        use tauri::async_runtime::block_on;
+
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-agent-undo-person");
         std::fs::create_dir_all(base.join("vault")).unwrap();
         let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
-        std::fs::write(vault.join("a.md"), "before\n").unwrap();
+        for name in ["saved.md", "removed.md"] {
+            std::fs::write(vault.join(name), "before\n").unwrap();
+        }
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         initialize(base.join("stores"));
         let root_path = vault.to_string_lossy().into_owned();
         let (store, _) = store_of(&root_path).unwrap();
         let turn = store.begin_turn("saving", false).unwrap().turn_id;
-        person_write(&root_path, "./a.md", || {
-            crate::vault::write::write_vault_text_file_blocking(
-                root_path.clone(),
-                "a.md".into(),
-                "the person's\n",
-                Over::Bytes(b"before\n"),
-            )
-        })
+        let over = || crate::vault::save_over::SaveOver::Text("before\n".into());
+        block_on(crate::vault::write::write_vault_text_file(
+            root_path.clone(),
+            "saved.md".into(),
+            "the person's\n".into(),
+            over(),
+        ))
         .unwrap();
-        std::fs::write(vault.join("b.md"), "the agent's\n").unwrap();
+        block_on(crate::vault::write::remove_vault_entry(
+            root_path.clone(),
+            "./removed.md".into(),
+            over(),
+        ))
+        .unwrap();
+        let created = block_on(crate::vault::create::create_vault_text_file(
+            root_path.clone(),
+            "created.md".into(),
+            "the person's\n".into(),
+        ));
+        assert_eq!(created, Ok(true));
+        std::fs::write(vault.join("agent.md"), "the agent's\n").unwrap();
         store.end_turn("saving", &turn, false).unwrap();
         let writer = PersonWriter {
             root_path,
             unsaved: HashSet::new(),
         };
         store.undo("saving", None, &writer).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(vault.join("a.md")).unwrap(),
-            "the person's\n"
-        );
-        assert!(!vault.join("b.md").exists());
+        let left = |name: &str| std::fs::read_to_string(vault.join(name)).ok();
+        assert_eq!(left("saved.md").as_deref(), Some("the person's\n"));
+        assert_eq!(left("removed.md"), None);
+        assert_eq!(left("created.md").as_deref(), Some("the person's\n"));
+        assert_eq!(left("agent.md"), None, "the turn's own file is undone");
     }
 
     /// Every command that found the agent's bytes there and wrote nothing leaves them the turn's.

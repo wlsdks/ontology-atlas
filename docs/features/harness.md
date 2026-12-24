@@ -77,8 +77,9 @@ Merged and Running), which names the Git repository that holds the opened folder
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path
-([the rule](map/node-datasheet.md)). Only a folder that
-records no project, or a binding this stage cannot make, links to Projects. A recorded code
+([the rule](map/node-datasheet.md)). A folder that
+records no project links to Domains, where one is made; a binding this stage cannot make links to
+the project's panel on the map, which holds it. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
 it names the folder and its path above the title and offers choosing that folder, whose picker
@@ -91,8 +92,12 @@ connection record the app refuses before reading a file (`harness-binding-invali
 `-ambiguous`: one Atlas did not write, such as one without its receipt, or one whose folder is no
 longer the folder recorded) gets the same stage (`HarnessRebindSource`,
 `data-harness-unread="binding-refused"`): it names the folder, says no file was read, and links to
-Projects, which measures and writes the record again; neither Improve nor Conflicts reads that
-folder meanwhile. The shell-wide
+the project's panel on the map, whose Check code measures and writes the record again; neither Improve nor Conflicts reads that
+folder meanwhile. A connection record that cannot be read at all (`harness-binding-unreadable`:
+damaged, written by a newer Atlas, or refused by the disk) is said as that, never as no code folder
+connected: the failed stage counts nothing, offers Read it again, and links to the project on the
+map, whose panel says which of the three it is. Needs you then names Harness among what it could not
+read. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
 What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.

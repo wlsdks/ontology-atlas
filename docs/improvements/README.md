@@ -41,7 +41,7 @@ made. `result` is one line for the list: what it saved, or "not measured".
 
 | Heading | What it answers |
 |---|---|
-| The problem | What a person or we noticed, with the figure |
+| The problem | What a person or we noticed, with the figure; why it is so, and what shows that: shown, likely or unknown |
 | What we did | The idea in words a non-specialist follows, then the one or two files that hold it |
 | What it saved | Before, after, how and when it was measured, on which machine, how many runs |
 | What we compared it with | The other ways, and why not |

@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::briefing::valid_hash;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    divergence_counts, get_current_branch, get_head_hash, get_remote_url, get_upstream_ref,
+    divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
     require_repo_root,
 };
 use super::runner::{
@@ -39,12 +39,15 @@ pub enum GitPullResult {
     /// ignored or untracked and so in no commit. Names from the top of the repository, all of them;
     /// one that ends in `/` is a folder.
     InWay { ok: bool, in_way: Vec<String> },
+    /// `ok` is false: nothing was merged, because Git refuses to over these files, which have changes in
+    /// no commit. Names from the top of the repository, all of them.
+    Changed { ok: bool, changed: Vec<String> },
 }
 
 /// Counted from the two commits. The last line git prints is its own English, and after a pull that
 /// brings a new file it is that file's mode.
 fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize> {
-    let (before, after) = (before?, get_head_hash(repo_root).ok().flatten()?);
+    let (before, after) = (before?, read_head(repo_root).ok().flatten()?);
     if before == after {
         return Some(0);
     }
@@ -62,6 +65,36 @@ enum Pull {
     Ran(GitRun),
     /// Nothing was merged: these files stand where the merge would write.
     InWay(Vec<String>),
+    /// Git merged nothing over these files, which the person changed.
+    Changed(Vec<String>),
+}
+
+impl Pull {
+    /// How the merge of `heads` ended.
+    fn of_merge(repo_root: &Path, heads: &[String], run: GitRun) -> Self {
+        if !run.success && refusal(&run) == OVER_CHANGES {
+            // Which they are cannot always be told; that they are there is.
+            let changed = in_way::changed_files(repo_root, heads).unwrap_or_default();
+            if !changed.is_empty() {
+                return Self::Changed(changed);
+            }
+        }
+        Self::Ran(run)
+    }
+}
+
+/// The code of a refusal over changes in no commit. It comes without Git's line, which ends before the
+/// names it announces.
+const OVER_CHANGES: &str = "local-changes";
+
+/// Why a pull that ran did not go through.
+fn refusal(run: &GitRun) -> String {
+    let said = classified_error_string(&classify_git_error(&git_error_text(run), "pull"));
+    if said.starts_with(OVER_CHANGES) {
+        OVER_CHANGES.to_string()
+    } else {
+        said
+    }
 }
 
 /// Receives, then merges what the branch follows, as two runs, so that what the merge would write is
@@ -103,7 +136,8 @@ fn run_pull(repo_root: &Path) -> Result<Pull, String> {
                 return Ok(Pull::InWay(in_way));
             }
         }
-        return run_network_git(repo_root, &[PULL[0], PULL[1], ".", &followed]).map(Pull::Ran);
+        let run = run_network_git(repo_root, &[PULL[0], PULL[1], ".", &followed])?;
+        return Ok(Pull::of_merge(repo_root, &[followed], run));
     }
     let fetched = Fetched::read(repo_root)?;
     if fetched.commits.is_empty() {
@@ -113,7 +147,8 @@ fn run_pull(repo_root: &Path) -> Result<Pull, String> {
     if !in_way.is_empty() {
         return Ok(Pull::InWay(in_way));
     }
-    fetched.merge(repo_root).map(Pull::Ran)
+    let run = fetched.merge(repo_root)?;
+    Ok(Pull::of_merge(repo_root, &fetched.commits, run))
 }
 
 /// What a fetch brought for the branch to merge.
@@ -200,14 +235,14 @@ pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
             return Err(coded("no-upstream", format!("git push -u origin {branch}")));
         };
 
-        let before = get_head_hash(&repo_root)?;
+        let before = read_head(&repo_root)?;
         let out = match run_pull(&repo_root)? {
             Pull::Ran(out) => out,
             Pull::InWay(in_way) => return Ok(GitPullResult::InWay { ok: false, in_way }),
+            Pull::Changed(changed) => return Ok(GitPullResult::Changed { ok: false, changed }),
         };
         if !out.success {
-            let info = classify_git_error(&git_error_text(&out), "pull");
-            return Err(classified_error_string(&info));
+            return Err(refusal(&out));
         }
         Ok(GitPullResult::Pulled {
             ok: true,

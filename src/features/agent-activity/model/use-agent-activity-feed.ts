@@ -43,7 +43,7 @@ import {
   type AgentLiveWorkInput,
   type AgentWorkProjection,
 } from './agent-work-projection';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { StoredAcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /**
@@ -93,7 +93,7 @@ export interface AgentActivityFeed {
   sessions: AgentWorkSession[];
   /** The activity log is there but could not be read: `sessions` is empty for a failure, not for a quiet folder. */
   activityLogUnreadable: boolean;
-  workReceipts: AcpWorkReceipt[];
+  workReceipts: StoredAcpWorkReceipt[];
   /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
   newerWorkLines: number;
   /** A newer Atlas wrote the heartbeat, so an agent at work now may be missing here. */

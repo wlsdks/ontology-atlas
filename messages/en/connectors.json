@@ -71,6 +71,8 @@
   "valuePlaceholder": "value",
   "secretMissing": "No value on this machine yet. The MCP server will not start without it.",
   "keychainRefused": "The keychain refused this change, so nothing changed. Try again.",
+  "keychainAsked": "Checking the keychain for its token…",
+  "keychainLate": "The keychain has not answered yet. It may be waiting for you to allow access.",
   "secretSave": "Save",
   "customBody": "For a server that is not registered anywhere yet.",
   "transportLabel": "Transport",

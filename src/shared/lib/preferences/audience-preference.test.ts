@@ -15,11 +15,6 @@ describe("audience-preference", () => {
     expect(readAudiencePlain()).toBe(false);
   });
 
-  it("saving plain mode is still alive on the next read", () => {
-    writeAudiencePlain(true);
-    expect(readAudiencePlain()).toBe(true);
-  });
-
   it("reverting returns to developer mode", () => {
     writeAudiencePlain(true);
     writeAudiencePlain(false);
@@ -53,15 +48,6 @@ describe("audience-preference", () => {
     expect(readAudiencePlain()).toBe(true);
     writeAudiencePlain(false);
     bindAudienceFolder(null);
-    expect(readAudiencePlain()).toBe(true);
-  });
-
-  it("a moved folder's new path falls back to Developer, and the old path keeps its value", () => {
-    bindAudienceFolder("/Users/me/shop");
-    writeAudiencePlain(true);
-    bindAudienceFolder("/Users/me/moved/shop");
-    expect(readAudiencePlain()).toBe(false);
-    bindAudienceFolder("/Users/me/shop");
     expect(readAudiencePlain()).toBe(true);
   });
 

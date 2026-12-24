@@ -65,7 +65,8 @@ stays in this file.
 │ ├─ /ontology/edit          compatibility redirect      │
 │ ├─ /ontology/studio        compatibility → topology    │
 │ ├─ /ontology/insights      compatibility → map         │
-│ ├─ /git                    vault Git workbench         │
+│ ├─ /git                    Git: repository · ontology  │
+│ │                          tabs                        │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
 │ ├─ /work-status            Monitor: sessions ·         │
@@ -831,7 +832,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Bridge | Module | What it does in the app |
 |---|---|---|
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
-| Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the vault's history and snapshots |
+| Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
 | Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
@@ -1339,8 +1340,7 @@ in a test browser that installs the faked app runtime). The bundled
                            "download this app" to someone who is already running it, and the
                            shell chrome and the content always agree on which of the two
 /topology                  map + contextual relation editor + change review. Any link labelled
-                           "map" or "edit relation" points here, not at / (gate:
-                           tests/contract/routes/map-destination-route.contract.test.ts)
+                           "map" or "edit relation" points here, not at /
 /architecture              the Harness destination (relabelled from Architecture since
                            2026-09-13; route unchanged). Tabs on ?view=: context,
                            guardrails, checks and improve (app only, with a connected
@@ -1367,8 +1367,9 @@ in a test browser that installs the faked app runtime). The bundled
                            /architecture/?view=overview with other flags kept; tab=library →
                            /library/?tab=wiki; review=analysis:<id> or node=<slug> →
                            /topology/?p=<canonical id>; anything else → /topology/
-/git                       local vault git history / snapshot workbench; remains a
-                           primary desktop-rail destination with contextual links too
+/git                       Git for the repository around the open folder. Opens on Repository
+                           (changes, commit, history); ?tab=ontology reads the same history by
+                           concept and document. A primary desktop-rail destination
 /agents                    coding agents this computer can run — the app launches them and
                            you talk to them here. Fetches Node and the pinned CLI into an
                            app-only folder when they are missing, runs the eight-step

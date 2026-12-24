@@ -7,6 +7,7 @@ import {
   domeDetailFactor,
   domeFogAlpha,
   DOME_RIM_FOG_FLOOR,
+  domeRimAlphaScale,
   domeHaloPx,
 } from "../../../model/dome-view/ink";
 import {
@@ -238,7 +239,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
     }
     const nodeDome = domeOn ? domeNodeFrameReused[domeNodeIndexReused[drawPos]] : ZERO_DOME_FRAME;
     let domeDetail = 1;
-    let domeRimAlphaScale = 1;
+    let rimAlphaScale = 1;
     if (domeOn) {
       effRadius *= nodeDome.s;
       if (!isHoveredNode && !previewEndpoint && !isTrailKept(node.id) && egoState === "normal") {
@@ -246,7 +247,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
         const domeFog = 1 + (fog - 1) * nodeDome.a;
         realmClarityAlpha *= domeFog;
         domeDetail = 1 + (domeDetailFactor(nodeDome.u) - 1) * nodeDome.a;
-        domeRimAlphaScale = domeFog > 1e-4 ? Math.max(1, DOME_RIM_FOG_FLOOR / domeFog) : 1;
+        rimAlphaScale = domeRimAlphaScale(domeFog);
       }
       if (litOn && litFocusRamp > 0.001 && !isHoveredNode && egoState !== "center" && egoState !== "neighbor" && !inLitLine(node.id)) {
         realmClarityAlpha *= focusFogFactor(nodeDome.u, litFocusRamp);
@@ -355,7 +356,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
       {
         depthShade: domeOn ? nodeDome.a * domeDetail : 0,
         detail: domeDetail,
-        rimAlphaScale: domeRimAlphaScale,
+        rimAlphaScale,
         kind: node.kind,
         screenX: screen.x,
         screenY: screen.y,

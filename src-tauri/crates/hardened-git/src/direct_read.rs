@@ -35,13 +35,16 @@ fn is_head(text: &[u8]) -> bool {
             .is_some_and(|name| name.iter().all(u8::is_ascii_hexdigit))
 }
 
-/// Whether `git` is sure to take this folder for a repository. False says nothing.
+/// Whether `git` is sure to take this folder for a repository. False says nothing: `git` may look
+/// past it to the repository around it, whose config is then the one that counts. It does so for a
+/// `HEAD` that is a link to anything but a name below `refs/`.
 pub(crate) fn is_surely_a_repository(git_dir: &Path) -> bool {
     // `.` inside a folder can be looked at only where the folder may be searched, as `git` asks.
     let is_open_folder = |name: &str| fs::metadata(git_dir.join(name).join(".")).is_ok();
     fs::symlink_metadata(git_dir.join("commondir")).is_err()
         && is_open_folder("objects")
         && is_open_folder("refs")
+        && fs::symlink_metadata(git_dir.join("HEAD")).is_ok_and(|head| head.is_file())
         && read_whole(&git_dir.join("HEAD"), 4096).is_some_and(|text| is_head(&text))
 }
 

@@ -47,6 +47,9 @@ pub struct ConceptRecord {
 /// What a page write is judged against, read only when the page needs it.
 pub trait PageFolder {
     type Error;
+    /// Whether two folder names at the top of the vault open one folder; `None` when that cannot be
+    /// told.
+    fn is_one_folder(&mut self, name: &str, other: &str) -> Option<bool>;
     /// The page's text now; `None` when no file is there.
     fn page_text(&mut self, path: &str) -> Result<Option<String>, Self::Error>;
     /// Every raw source path of the folder, so a citation naming a missing file is reported.
@@ -68,15 +71,47 @@ pub struct PageWriteVerdict {
     pub before: Option<String>,
 }
 
-/// `wiki/<slug>.md` when `file_path` is a Markdown file under the wiki folder of `vault_root`.
-pub fn wiki_page_path_of<'a>(file_path: &'a str, vault_root: &str) -> Option<&'a str> {
+/// Where a write lands in the wiki folder, by its spelling alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WikiPagePath {
+    /// Vault-relative `wiki/<slug>.md`, without the empty and `.` steps the request may hold.
+    pub page: String,
+    /// The folder as the request spells it, when that differs from `wiki` in letter case.
+    other_case: Option<String>,
+}
+
+impl WikiPagePath {
+    /// Whether the page is the wiki's. A folder in another letter case is the wiki only where the
+    /// disk opens one folder by both names; `None` when the folder cannot say.
+    pub fn is_in_wiki<F: PageFolder>(&self, folder: &mut F) -> Option<bool> {
+        match &self.other_case {
+            None => Some(true),
+            Some(name) => folder.is_one_folder(name, WIKI_DIR),
+        }
+    }
+}
+
+/// The page when `file_path` is a Markdown file (`.md` in any letter case) under the wiki folder of
+/// `vault_root`. A path with `..` in it names none: what it opens depends on links.
+pub fn wiki_page_path_of(file_path: &str, vault_root: &str) -> Option<WikiPagePath> {
     let root = vault_root.trim_end_matches('/');
     if file_path.is_empty() || vault_root.is_empty() {
         return None;
     }
     let relative = file_path.strip_prefix(root)?.strip_prefix('/')?;
-    let below_wiki = relative.strip_prefix(WIKI_DIR)?.starts_with('/');
-    (below_wiki && relative.ends_with(".md")).then_some(relative)
+    let mut steps = relative
+        .split('/')
+        .filter(|step| !matches!(*step, "" | "."));
+    let folder = steps.next()?;
+    let below: Vec<&str> = steps.collect();
+    let name = below.last()?.to_ascii_lowercase();
+    if folder.to_lowercase() != WIKI_DIR || below.contains(&"..") || !name.ends_with(".md") {
+        return None;
+    }
+    Some(WikiPagePath {
+        page: format!("{WIKI_DIR}/{}", below.join("/")),
+        other_case: (folder != WIKI_DIR).then(|| folder.to_string()),
+    })
 }
 
 /// The text the tool would leave on disk, or `None` when it cannot be known: an edit of a page that
@@ -171,11 +206,17 @@ mod tests {
         page: Option<String>,
         sources: Vec<&'static str>,
         concepts: Vec<(&'static str, Option<&'static str>)>,
+        folds_case: Option<bool>,
         asked: Vec<&'static str>,
     }
 
     impl PageFolder for Folder {
         type Error = ();
+        fn is_one_folder(&mut self, name: &str, other: &str) -> Option<bool> {
+            self.asked.push("folder");
+            self.folds_case
+                .map(|folds| folds && name.eq_ignore_ascii_case(other))
+        }
         fn page_text(&mut self, _path: &str) -> Result<Option<String>, ()> {
             self.asked.push("page");
             Ok(self.page.clone())
@@ -238,31 +279,78 @@ mod tests {
             .collect()
     }
 
+    /// The page a path names below the root, when its spelling alone settles it.
+    fn page_at(path: &str) -> Option<String> {
+        wiki_page_path_of(&format!("{ROOT}/{path}"), ROOT).map(|found| found.page)
+    }
+
     #[test]
     fn names_a_markdown_file_under_wiki_and_nothing_else() {
-        let at = |path: &str| format!("{ROOT}/{path}");
+        assert_eq!(page_at("wiki/plan.md").as_deref(), Some("wiki/plan.md"));
         assert_eq!(
-            wiki_page_path_of(&at("wiki/plan.md"), ROOT),
-            Some("wiki/plan.md")
-        );
-        assert_eq!(
-            wiki_page_path_of(&at("wiki/deep/plan.md"), ROOT),
+            page_at("wiki/deep/plan.md").as_deref(),
             Some("wiki/deep/plan.md")
         );
-        assert_eq!(
-            wiki_page_path_of(&at("wiki/plan.md"), &format!("{ROOT}/")),
-            Some("wiki/plan.md")
-        );
-        assert_eq!(wiki_page_path_of(&at("sources/plan.pdf"), ROOT), None);
-        assert_eq!(wiki_page_path_of(&at("capabilities/x.md"), ROOT), None);
-        assert_eq!(wiki_page_path_of(&at("wikis/plan.md"), ROOT), None);
+        for outside in [
+            "sources/plan.pdf",
+            "capabilities/x.md",
+            "wikis/plan.md",
+            "wiki",
+            "wiki.md",
+            "wiki/plan.pdf",
+        ] {
+            assert_eq!(page_at(outside), None, "{outside}");
+        }
+        let page = format!("{ROOT}/wiki/plan.md");
+        assert!(wiki_page_path_of(&page, &format!("{ROOT}/")).is_some());
         assert_eq!(wiki_page_path_of("/elsewhere/wiki/plan.md", ROOT), None);
         assert_eq!(
             wiki_page_path_of(&format!("{ROOT}x/wiki/plan.md"), ROOT),
             None
         );
         assert_eq!(wiki_page_path_of("", ROOT), None);
-        assert_eq!(wiki_page_path_of(&at("wiki/plan.md"), ""), None);
+        assert_eq!(wiki_page_path_of(&page, ""), None);
+    }
+
+    #[test]
+    fn another_spelling_of_a_page_names_the_same_page() {
+        for (asked, page) in [
+            ("/wiki/plan.md", "wiki/plan.md"),
+            ("./wiki/plan.md", "wiki/plan.md"),
+            ("wiki//deep/./plan.md", "wiki/deep/plan.md"),
+            ("wiki/plan.MD", "wiki/plan.MD"),
+        ] {
+            assert_eq!(page_at(asked).as_deref(), Some(page), "{asked}");
+        }
+    }
+
+    #[test]
+    fn a_path_that_climbs_names_no_page() {
+        for asked in [
+            "wiki/../plan.md",
+            "wiki/deep/../../plan.md",
+            "wiki/deep/../plan.md",
+            "notes/../wiki/plan.md",
+        ] {
+            assert_eq!(page_at(asked), None, "{asked}");
+        }
+    }
+
+    #[test]
+    fn a_folder_in_another_letter_case_is_the_wiki_only_when_the_folder_says_so() {
+        let found = wiki_page_path_of(&format!("{ROOT}/Wiki/plan.md"), ROOT).unwrap();
+        assert_eq!(found.page, "wiki/plan.md");
+        for says in [Some(true), Some(false), None] {
+            let mut folder = Folder {
+                folds_case: says,
+                ..Folder::default()
+            };
+            assert_eq!(found.is_in_wiki(&mut folder), says);
+        }
+        let plain = wiki_page_path_of(&format!("{ROOT}/wiki/plan.md"), ROOT).unwrap();
+        let mut folder = Folder::default();
+        assert_eq!(plain.is_in_wiki(&mut folder), Some(true));
+        assert!(folder.asked.is_empty());
     }
 
     #[test]
@@ -483,6 +571,9 @@ mod tests {
         struct Broken;
         impl PageFolder for Broken {
             type Error = &'static str;
+            fn is_one_folder(&mut self, _name: &str, _other: &str) -> Option<bool> {
+                None
+            }
             fn page_text(&mut self, _: &str) -> Result<Option<String>, Self::Error> {
                 Err("page")
             }
