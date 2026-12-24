@@ -179,7 +179,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
 
 - **The INDEX tree opens only when the person opens it** (2026-11-13) → a caret,
   an arrow key or a typed search opens rows; a selection never opens or scrolls the
-  tree, so the panel keeps its height. The nearest visible row above a hidden
+  tree, so the panel keeps its height. One selection does scroll it (2026-12-24): a concept
+  the person just made, or put back with Undo, has its row, or the closed row that holds it,
+  brought into view once by the least scroll, with focus left where it is. It waits while the
+  pointer is over the list and gives way to the person's own scroll. The nearest visible row above a hidden
   selection carries a dot before its count, strong ink and the hidden text "the
   selected concept is inside"; opening that row moves the mark down. Clearing a
   search returns the rows that were open before typing. At rest the project is
