@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -203,6 +203,41 @@ describe('what a landing clears', noList, () => {
     const early = tree('early');
     assert.match(cleared('feat/early'), /^kept .*not provably landed/);
     assert.equal(existsSync(early), true);
+  });
+
+  describe('when it was started from that worktree', () => {
+    /** `pnpm pr:land` run in the worktree of `feat/<name>`, `through` a command that stands there too. */
+    const landFrom = (name, through = []) => {
+      const folder = tree(name);
+      land(`feat/${name}`);
+      const library = new URL('../lib/worktrees/finished-work.mjs', import.meta.url).href;
+      const git = new URL('../landing/bundle-branches.mjs', import.meta.url).href;
+      put(planted.scratch, 'pr-land.mjs', `import { clearLanded } from '${library}';
+        import { makeGit } from '${git}';
+        process.chdir(${JSON.stringify(main)});
+        clearLanded(makeGit(process.cwd()), 'feat/${name}', console.log);`);
+      // Named as the real one is, since a process is known by its command line.
+      put(planted.scratch, 'pnpm', `const { status } = require('node:child_process').spawnSync(process.execPath, [${JSON.stringify(path.join(planted.scratch, 'pr-land.mjs'))}], { stdio: 'inherit' });
+        process.exitCode = status;`);
+      const [program, ...args] = [...through, process.execPath, path.join(planted.scratch, 'pnpm'), 'pr:land', '7'];
+      const { status, stdout, stderr } = spawnSync(program, args, { cwd: folder, encoding: 'utf8' });
+      return { folder, status, said: stdout + stderr };
+    };
+
+    it('clears it, since only its own pnpm stands there, and ends well without its folder', () => {
+      const { folder, status, said } = landFrom('here');
+      assert.match(said, /^cleared feat\/here and its worktree .*here\n$/);
+      assert.deepEqual([status, existsSync(folder)], [0, false]);
+    });
+
+    it('keeps it while the shell or the agent session that started it stands there', () => {
+      const shell = landFrom('shell', ['/bin/sh', '-c', '"$@"; exit $?', 'sh']);
+      assert.match(shell.said, /^kept feat\/shell .*a process runs in it: .*sh \(pid/);
+      // A session keeps the command it was given in its own command line.
+      const session = landFrom('session', [process.execPath, '-e', 'process.exitCode = require("node:child_process").spawnSync(process.argv[1], process.argv.slice(2), { stdio: "inherit" }).status']);
+      assert.match(session.said, /^kept feat\/session .*a process runs in it: node/);
+      assert.deepEqual([shell, session].map(({ status, folder }) => [status, existsSync(folder)]), [[0, true], [0, true]]);
+    });
   });
 });
 

@@ -64,8 +64,9 @@ integration branch, at once (`/integrate`); do not hold slices for the end.
 
 ## 3. Merge
 
-**One branch** (a single task). Start the landing from the main checkout: a
-worktree with a process in it, `pr:land` included, is not cleared.
+**One branch** (a single task). The landing may start in the branch's
+worktree, which it then clears unless another process, such as the shell that
+started it, stands there.
 
     pnpm conflicts:scan -- --head=<branch>
     pnpm pr:land <number>    # in the background; exit 0 merged, 1 handed back
