@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use confined_files::names_hidden_or_credential_file;
 use hardened_git::{CommitId, GitReadError, RepoPath, Repository, TouchedCommit};
-use source_scan::DATING_WINDOW_COMMITS;
+use source_scan::{DATING_WINDOW_COMMITS, follow_moves};
 
 use crate::history_pages::in_pages;
 
@@ -62,8 +62,9 @@ fn without_line_suffix(token: &str) -> &str {
 }
 
 /// When each of `missing` was deleted, in the order asked: `None` unless the newest commit that
-/// touched it, in the window of its page, deleted it. `missing` holds only paths with no file now,
-/// so the window counts the commits that touch them and no others.
+/// touched it, in the window of its page, deleted it, and `None` for a file that commit moved to a
+/// name it still has. `missing` holds only paths with no file now, so the window counts the commits
+/// that touch them and no others.
 pub(crate) fn deletion_dates(
     repository: &Repository,
     from: &CommitId,
@@ -71,7 +72,20 @@ pub(crate) fn deletion_dates(
 ) -> Result<Vec<Option<String>>, GitReadError> {
     in_pages(missing, &|page| {
         let commits = repository.touch_history(Some(from), page, DATING_WINDOW_COMMITS)?;
-        Ok(newest_touch_deleted(page, &commits))
+        let mut deleted = newest_touch_deleted(page, &commits);
+        let removed: Vec<RepoPath> = page
+            .iter()
+            .zip(&deleted)
+            .filter(|(_, date)| date.is_some())
+            .map(|(path, _)| path.clone())
+            .collect();
+        let moved = follow_moves(repository, from, &removed, DATING_WINDOW_COMMITS)?;
+        for (path, date) in page.iter().zip(&mut deleted) {
+            if moved.contains_key(path) {
+                *date = None;
+            }
+        }
+        Ok(deleted)
     })
 }
 
