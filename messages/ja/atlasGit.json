@@ -206,6 +206,7 @@
     "toPull": "プルするコミット{count, number}件",
     "toPush": "未プッシュのコミット{count, number}件",
     "lastFetch": "最後のフェッチ：{when}",
+    "lastFetchJustNow": "最後のフェッチ：たった今",
     "noFetch": "フェッチの記録なし",
     "noRemote": "コミットはこのコンピュータに残ります",
     "noBranch": "ブランチなし",

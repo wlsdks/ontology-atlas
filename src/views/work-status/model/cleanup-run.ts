@@ -125,14 +125,30 @@ export function remainingMinutes(state: CleanupState): number | null {
 
 export const putBackCount = (state: CleanupState): number => state.rows.filter(row => row.status === 'putBack').length;
 
-/** Bytes the disk gained, as far as the changes told it. */
-export const freedBytes = ({ free }: CleanupState): number => (free === null ? 0 : Math.max(0, free.after - free.before));
+/** Bytes the disk gained, as far as the changes told it; 0 once anything came back. */
+export const freedBytes = ({ free, rows }: CleanupState): number =>
+  free === null || rows.some(row => TAKES_DISK.has(row.status)) ? 0 : Math.max(0, free.after - free.before);
 
 const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'folderLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'leftUnknown']);
 
 /** What is not back whole can be put back again, until a later cleanup removes something. */
 export const canPutBack = (state: CleanupState): boolean =>
   state.phase === 'done' && state.putBack !== 'running' && state.rows.some(row => CAN_COME_BACK.has(row.status));
+
+/** What Put back was asked to bring back: what is back whole, and what can still come back. */
+export const putBackAsked = (state: CleanupState): number => putBackCount(state) + state.rows.filter(row => CAN_COME_BACK.has(row.status)).length;
+
+const IS_BACK: ReadonlySet<CleanupRowStatus> = new Set(['putBack', 'folderTaken', 'folderStopped', 'settingsStopped']);
+
+/** How much of a finished cleanup stands: the title says it, and no longer what the removal left. */
+export function cleanupStanding(state: CleanupState): 'removed' | 'puttingBack' | 'partlyBack' | 'back' {
+  if (state.putBack === 'running') return 'puttingBack';
+  if (!state.rows.some(row => IS_BACK.has(row.status))) return 'removed';
+  return canPutBack(state) ? 'partlyBack' : 'back';
+}
+
+/** The disk was measured at the removal: what came back since, or may have, has taken of it again. */
+const TAKES_DISK: ReadonlySet<CleanupRowStatus> = new Set([...IS_BACK, 'puttingBack', 'leftUnknown']);
 
 export interface KeptGroup {
   /** The reason's kind, with the holding branch for `in-other`. */

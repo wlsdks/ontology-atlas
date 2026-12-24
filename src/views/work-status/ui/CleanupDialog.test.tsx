@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
@@ -156,8 +156,34 @@ describe('CleanupDialog', () => {
     state = applyPutBack(state, keys, { n: 1, became: notDone('cleanup-folder-taken') });
     show({ ...state, putBack: 'done' });
     expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Not put back: a branch or folder named .claude/worktrees/feat-slice-0 exists now.');
-    expect(screen.getByTestId('cleanup-put-back-done')).toHaveTextContent('Put back 1');
+    expect(screen.getByTestId('cleanup-put-back-done')).toHaveTextContent('1 of 2 is back in place.');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Partly put back');
     expect(screen.getByTestId('cleanup-put-back'), 'one is not back whole').toBeInTheDocument();
+  });
+
+  it('says what is so while Put back runs and after it, and claims the freed space only while nothing came back', () => {
+    const planned = plan(2);
+    const keys = planned.remove.map(each => each.key);
+    let state: CleanupState = { ...IDLE_CLEANUP, phase: 'done', open: true, plan: planned, rows: rowsOf(planned) };
+    state = applyRemoval(state, { n: 0, became: gone({ freeBeforeBytes: 1_000_000, freeAfterBytes: 9_000_000 }) }, 1);
+    state = applyRemoval(state, { n: 1, became: gone() }, 1);
+    const says = (now: CleanupState) => {
+      show(now);
+      const told = {
+        title: screen.getByRole('heading', { level: 2 }).textContent,
+        isFreed: screen.queryByTestId('cleanup-freed') !== null,
+        result: screen.queryByTestId('cleanup-put-back-done')?.textContent ?? null,
+      };
+      cleanup();
+      return told;
+    };
+    const refused = keys.reduce((now, _, n) => applyPutBack(now, keys, { n, became: notDone('cleanup-branch-taken') }), state);
+    expect(says({ ...refused, putBack: 'done' })).toEqual({ title: 'Cleaned up', isFreed: true, result: '0 of 2 are back in place.' });
+
+    state = applyPutBack({ ...state, putBack: 'running' }, keys, { n: 0, became: { kind: 'done', did: 'whole' } });
+    expect(says(state)).toEqual({ title: 'Putting back', isFreed: false, result: null });
+    state = applyPutBack(state, keys, { n: 1, became: { kind: 'done', did: 'whole' } });
+    expect(says({ ...state, putBack: 'done' })).toEqual({ title: 'Put back', isFreed: false, result: '2 of 2 are back in place.' });
   });
 
   it('a row says what became of it, and which folder to look at when Atlas cannot tell', () => {

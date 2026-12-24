@@ -206,6 +206,7 @@
     "toPull": "{count, number} 个待拉取的提交",
     "toPush": "{count, number} 个未推送的提交",
     "lastFetch": "上次获取：{when}",
+    "lastFetchJustNow": "上次获取：刚刚",
     "noFetch": "没有获取记录",
     "noRemote": "提交保存在这台电脑上",
     "noBranch": "不在分支上",

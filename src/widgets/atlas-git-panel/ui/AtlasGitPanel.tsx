@@ -220,14 +220,6 @@ export function AtlasGitPanel({
     if (remoteBusy === "pull") showPull();
   }, [remoteBusy]);
 
-  const lastFetch = useMemo(() => {
-    if (lastFetchMs === null) return null;
-    try {
-      return t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(historyNowMs, lastFetchMs)) });
-    } catch {
-      return null;
-    }
-  }, [lastFetchMs, format, historyNowMs, t]);
   const stage = loadState === "error" ? "error" : status?.initialized ? "workbench" : "loading";
 
   return (
@@ -290,7 +282,7 @@ export function AtlasGitPanel({
           setSelectedPath={setSelectedPath}
           remoteState={remoteState}
           remoteBusy={remoteBusy}
-          lastFetch={lastFetch}
+          lastFetchMs={lastFetchMs}
           concepts={conceptsByHash}
           staleIds={staleIds}
           egoFor={egoFor}

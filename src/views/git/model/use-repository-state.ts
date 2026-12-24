@@ -10,8 +10,6 @@ export interface RepositoryState {
   status: GitStatusResult;
   /** When the followed branch was last fetched; `null` when no fetch is on record, `undefined` when not known. */
   lastFetchMs: number | null | undefined;
-  /** When this was read, which relative times are measured from. */
-  readAtMs: number;
 }
 
 /** A read beside the status: when it fails the bar says nothing about it, and the app log keeps why. */
@@ -31,7 +29,7 @@ async function readRepositoryState(vaultPath: string): Promise<RepositoryState |
   const status = await gitStatus(vaultPath);
   if (!status) return null;
   const lastFetchMs = status.upstream ? await unlessItFails(lastFetch) : null;
-  return { status, lastFetchMs, readAtMs: Date.now() };
+  return { status, lastFetchMs };
 }
 
 /** What a read came to, not on the screen before `land`: the files beside it may still be on their way. */

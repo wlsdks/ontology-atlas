@@ -1,5 +1,5 @@
 import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
@@ -37,7 +37,6 @@ type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" 
  */
 export function GitPage({ search }: { search: GitSearch }) {
   const t = useTranslations("atlasGit");
-  const format = useFormatter();
   const failureLookup = useFailureLookup();
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
@@ -135,10 +134,6 @@ export function GitPage({ search }: { search: GitSearch }) {
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
   const lastFetchMs = state?.lastFetchMs ?? null;
-  const lastFetch =
-    state && lastFetchMs !== null
-      ? t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(state.readAtMs, lastFetchMs)) })
-      : null;
   const neverFetched = remoteState === "tracking" && state?.lastFetchMs === null;
 
   const whyItWaits = (waits: WaitReason): string => {
@@ -189,7 +184,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           bar ? (
             <SyncBar
               reading={bar}
-              lastFetch={lastFetch}
+              lastFetchMs={lastFetchMs}
               neverFetched={neverFetched}
               skipsHook={skipsHook}
               message={message}
