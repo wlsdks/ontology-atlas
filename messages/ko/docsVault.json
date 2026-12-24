@@ -402,6 +402,10 @@
     "showOnMap": "지도에서 보기",
     "changedTitle": "{day}에 마지막으로 바뀌었어요. 확인한 날과는 달라요"
   },
+  "unsavedMark": {
+    "open": "고친 글 열기",
+    "why": "화면의 글은 아직 저장하지 않았어요. 저장하면 맞다고 표시할 수 있어요."
+  },
   "documentBand": {
     "markDecided": "정함으로 표시",
     "decidedEffect": "질문을 지워요. 정한 내용은 먼저 본문에 적어 주세요.",

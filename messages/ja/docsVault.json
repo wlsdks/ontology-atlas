@@ -402,6 +402,10 @@
     "showOnMap": "地図で見る",
     "changedTitle": "最後に変わったのは{day}です。確認した日とは別です"
   },
+  "unsavedMark": {
+    "open": "編集中の文を開く",
+    "why": "画面の文はまだ保存されていません。保存すると印を付けられます。"
+  },
   "documentBand": {
     "markDecided": "決めたことにする",
     "decidedEffect": "質問を消します。決めた内容は先に本文に書いてください。",

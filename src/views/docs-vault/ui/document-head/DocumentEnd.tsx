@@ -22,14 +22,17 @@ interface Props {
   onNavigate: (slug: string) => void;
   /** Present where the folder takes a write. */
   acts: { onMoveToKindFolder: (target: string) => void; onGiveUid: () => void; onStillRight: () => void } | null;
+  /** Present while the page draws words not in the file yet: a mark would vouch for the file's older ones. */
+  onSaveFirst: (() => void) | null;
   busy: boolean;
   /** The band above asks for another act, or for the same one. */
   bandAsks: boolean;
 }
 
 /** What stands after the text: what it still lacks, who names it, and the mark a reader can leave. */
-export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, acts, busy, bandAsks }: Props) {
+export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, acts, onSaveFirst, busy, bandAsks }: Props) {
   const t = useTranslations('docsVault.documentEnd');
+  const tUnsaved = useTranslations('docsVault.unsavedMark');
   const standing = useReviewStanding(doc.slug);
   const formatDay = useDayFormat();
   // Lines that were not read decide what the rest seems to lack: they are put right first.
@@ -70,10 +73,16 @@ export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, act
     ) : canMark ? (
       <Row key="read" label={t('read.label')} control>
         <span className="flex items-center gap-3">
-          <Button size="sm" variant="outline" disabled={busy} data-testid="doc-review-action" onClick={acts.onStillRight} className="h-7 flex-none px-3">
-            {t('read.stillRight')}
-          </Button>
-          <span className="min-w-0 break-keep text-[color:var(--color-text-tertiary)]">{t('read.effect')}</span>
+          {onSaveFirst ? (
+            <Button size="sm" variant="outline" data-testid="doc-save-first" onClick={onSaveFirst} className="h-7 flex-none px-3">
+              {tUnsaved('open')}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" disabled={busy} data-testid="doc-review-action" onClick={acts.onStillRight} className="h-7 flex-none px-3">
+              {t('read.stillRight')}
+            </Button>
+          )}
+          <span className="min-w-0 break-keep text-[color:var(--color-text-tertiary)]">{onSaveFirst ? tUnsaved('why') : t('read.effect')}</span>
         </span>
       </Row>
     ) : null,

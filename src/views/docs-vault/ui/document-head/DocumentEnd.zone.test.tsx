@@ -29,7 +29,7 @@ function saidOn(reviewed_at: string, zone: string) {
   };
   render(
     <IntlProvider locale="en" messages={en}>
-      <DocumentEnd doc={doc} problems={null} offMap={null} linkedFrom={[]} onNavigate={vi.fn()} acts={null} busy={false} bandAsks={false} />
+      <DocumentEnd doc={doc} problems={null} offMap={null} linkedFrom={[]} onNavigate={vi.fn()} acts={null} onSaveFirst={null} busy={false} bandAsks={false} />
     </IntlProvider>,
   );
   return screen.getByText(/^Marked as still right/).textContent;

@@ -136,6 +136,7 @@ export function DocsVaultDocumentPane({
   const draftText = useWaitingDraft(draftScope, selectedDoc.slug, !editing);
   // The example takes no write, so no draft of it can wait.
   const unsavedText = canEditCurrent ? draftText : null;
+  const saveFirst = unsavedText === null ? null : () => setEditing(true);
   const offMap = offMapReason(selectedDoc, projects);
   const chooseKind = () => {
     setProperties({ slug: selectedDoc.slug, choosesKind: true });
@@ -209,6 +210,7 @@ export function DocsVaultDocumentPane({
           key={`band:${selectedDoc.slug}`}
           band={band}
           busy={reviewBusy}
+          onSaveFirst={saveFirst}
           acts={canEditCurrent && getDocContent ? {
             onFixLine: (line) => setEditing(true, line),
             onDecided: () => void handleReviewWrite('release'),
@@ -241,6 +243,7 @@ export function DocsVaultDocumentPane({
             onGiveUid: () => void handleGiveUid(),
             onStillRight: () => void handleReviewWrite('confirm'),
           } : null}
+          onSaveFirst={saveFirst}
           busy={reviewBusy}
           bandAsks={selectedReviewRow !== undefined}
         />

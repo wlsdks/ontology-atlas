@@ -22,8 +22,8 @@ const unread = (fault: HeadFault): DocumentProblems => ({ issues: [], dangling: 
 const FILE = '---\nkind: capability\ntitle: A\ncapabilities: [a, b\n---\n';
 const readFile = async () => FILE;
 
-function Band({ problems = null, reviewRow, canWrite = true }: { problems?: DocumentProblems | null; reviewRow?: ReviewQueueRow; canWrite?: boolean }) {
-  return <PageBand band={useDocumentBand({ doc, problems, reviewRow, getDocContent: readFile })} busy={false} acts={canWrite ? acts : null} />;
+function Band({ problems = null, reviewRow, canWrite = true, onSaveFirst = null }: { problems?: DocumentProblems | null; reviewRow?: ReviewQueueRow; canWrite?: boolean; onSaveFirst?: (() => void) | null }) {
+  return <PageBand band={useDocumentBand({ doc, problems, reviewRow, getDocContent: readFile })} busy={false} acts={canWrite ? acts : null} onSaveFirst={onSaveFirst} />;
 }
 const draw = (props: Parameters<typeof Band>[0]) => render(<IntlProvider locale="en" messages={en}><Band {...props} /></IntlProvider>);
 
@@ -39,6 +39,15 @@ it('leads with the line that cannot be read, shows it, and opens the editor ther
   expect(await screen.findByText('capabilities: [a, b')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Fix line 4' }));
   expect(acts.onFixLine).toHaveBeenCalledWith(4);
+});
+
+it('leads to the unsaved words instead of marking the file they are not in', () => {
+  const onSaveFirst = vi.fn();
+  draw({ reviewRow: row('raised', { note: 'One or two?' }), onSaveFirst });
+  expect(screen.queryByTestId('doc-review-release')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open your edit' }));
+  expect(onSaveFirst).toHaveBeenCalledOnce();
+  expect(acts.onDecided).not.toHaveBeenCalled();
 });
 
 it('puts the question above the button, which says that it removes it', () => {

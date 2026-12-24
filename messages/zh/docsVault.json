@@ -402,6 +402,10 @@
     "showOnMap": "在地图上查看",
     "changedTitle": "最后改动于 {day}，这与有人确认的日期不同"
   },
+  "unsavedMark": {
+    "open": "打开修改中的内容",
+    "why": "屏幕上的内容还没有保存。保存后才能标记。"
+  },
   "documentBand": {
     "markDecided": "标记为已决定",
     "decidedEffect": "这会移除问题。请先把决定写进正文。",

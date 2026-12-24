@@ -402,6 +402,10 @@
     "showOnMap": "Show on the map",
     "changedTitle": "Last changed on {day}, which is not the day someone checked it"
   },
+  "unsavedMark": {
+    "open": "Open your edit",
+    "why": "The text on screen is not saved yet. Save it, then you can mark it."
+  },
   "documentBand": {
     "markDecided": "Mark as decided",
     "decidedEffect": "This removes the question. Write what you decided in the text first.",
