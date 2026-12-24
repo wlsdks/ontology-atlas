@@ -14,7 +14,7 @@ const lineOf = (folder: string, id: string) => `export { feature as ${id} } from
 
 /** T1 for the page: a `feature.ts` has one line in the list, and a line has its `feature.ts`. */
 function listOffences(list: string, idByFolder: ReadonlyMap<string, string>): string[] {
-  const lines = list.split('\n').filter((line) => line.startsWith('export'));
+  const lines = list.split('\n').filter((line) => line.startsWith('export { feature'));
   const wanted = new Map([...idByFolder].map(([folder, id]) => [lineOf(folder, id), folder]));
   return [
     ...[...wanted].filter(([line]) => !lines.includes(line)).map(([line, folder]) => `${folder} is not listed: add \`${line}\` to ${LIST}`),
