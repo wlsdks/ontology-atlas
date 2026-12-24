@@ -43,9 +43,12 @@ pub(crate) fn claude_line(
     }
     let claude = if continues {
         // 1 is Claude Code's own refusal. One that was paused, stopped or killed had begun.
-        format!("claude --resume {session}; left=$?; if [ $left -eq 1 ]; then {anew}; left=$?; fi")
+        format!(
+            "claude --resume {session}; atlas_left=$?; [ $atlas_left -eq 1 ] && {mark}; [ $atlas_left -eq 1 ] && {anew}; atlas_anew=$?; [ $atlas_left -eq 1 ] && atlas_left=$atlas_anew",
+            mark = marks.begins_anew()
+        )
     } else {
-        format!("{anew}; left=$?")
+        format!("{anew}; atlas_left=$?")
     };
     let taken = if has_message {
         // No option of a shell exports a positional parameter to all it starts.
@@ -64,14 +67,19 @@ pub(crate) fn claude_line(
     })
 }
 
-/// What follows Claude Code, which left with `$left`, in the same terminal. When it ends the person
-/// is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are the two
-/// stops), and a line given to a shell runs on after a pause, so that shell says how to go back and
-/// `fg` takes them there. `SHLVL` starts anew, or a prompt that shows it would count this line's shell.
+/// What follows Claude Code, which left with `$atlas_left`, in the same terminal. When it ends the
+/// person is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are
+/// the two stops), and a line given to a shell runs on after a pause, so that shell says how to go
+/// back and `fg` takes them there. `SHLVL` starts anew, or a prompt that shows it would count this
+/// line's shell.
+///
+/// `claude` stands at the top level of the line, outside every `if`, loop and `eval`: paused inside
+/// one, zsh stops the whole line with it or loses its status. `fg` stands outside a loop for bash,
+/// which leaves the loop at the second pause; here each step chooses the text of the next.
 fn afterwards(marks: &AgentMarks) -> String {
-    let (runs, left) = (marks.runs(), marks.left());
+    let (runs, left) = (marks.runs(), marks.left("$atlas_left"));
     format!(
-        r#"while {left}; [ $left -eq 145 ] || [ $left -eq 146 ]; do printf '\n%s\n' 'Claude Code is paused. Type exit to go back to it.'; SHLVL=0 "$SHELL" -l; {runs}; fg; left=$?; done; SHLVL=0 "$SHELL" -l"#
+        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
     )
 }
 
@@ -121,7 +129,7 @@ mod tests {
         assert_eq!(
             own,
             format!(
-                "set -- \"$ATLAS_FIRST\"; unset ATLAS_FIRST; claude --session-id {} -- \"$1\"; left=$?; ",
+                "set -- \"$ATLAS_FIRST\"; unset ATLAS_FIRST; claude --session-id {} -- \"$1\"; atlas_left=$?; ",
                 Uuid::nil()
             )
         );
@@ -142,8 +150,8 @@ mod tests {
     #[test]
     fn a_continued_session_carries_the_message_only_into_a_new_beginning() {
         let (on, own) = going_on("$(id)");
-        let (resumed, anew) = own.split_once("; if ").unwrap();
-        assert!(resumed.ends_with(&format!("claude --resume {}; left=$?", Uuid::nil())));
+        let (resumed, anew) = own.split_once("; [ $atlas_left -eq 1 ] && ").unwrap();
+        assert!(resumed.ends_with(&format!("claude --resume {}; atlas_left=$?", Uuid::nil())));
         assert!(anew.contains(&format!("claude --session-id {} -- \"$1\"", Uuid::nil())));
         assert_eq!(on.variable.unwrap().1, "$(id)");
     }

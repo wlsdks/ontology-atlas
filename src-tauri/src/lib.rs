@@ -217,6 +217,7 @@ pub fn run() {
         ));
     }
 
+    let terminals = terminal_host::Terminals::default();
     let mut builder = tauri::Builder::default();
 
     // First plugin, as it requires: a second launch focuses the existing window, or two
@@ -295,7 +296,8 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
-        .manage(terminal_host::Terminals::default())
+        .manage(terminals.clone())
+        .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -469,8 +471,16 @@ pub fn run() {
             app_shell::terminal::terminal_resize,
             app_shell::terminal::terminal_drawn,
             app_shell::terminal::terminal_end,
+            app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::started_work::started_work_preview,
+            app_shell::started_work::started_work_start,
+            app_shell::started_work::started_work_list,
+            app_shell::started_work::started_work_continue,
+            app_shell::started_work::started_work_open_terminal,
+            app_shell::started_work::started_work_end,
+            app_shell::started_work::started_work_take_off,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -766,6 +776,8 @@ pub fn run() {
             vault::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
+            // Before the terminals: a start that is cut short clears what it made.
+            app_handle.state::<started_work::StartedWork>().stop();
             app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
             if acp::isolation::stop_sign_in().is_err() {
                 log::warn!("acp sign-in: still running at exit");
@@ -803,6 +815,20 @@ fn shutdown_for(event: &RunEvent) -> Shutdown {
         _ => Shutdown::None,
     }
 }
+
+/// What a start of work asks the app.
+const STARTED_WORK: started_work::Settings = started_work::Settings {
+    is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
+    environment: git::environment_before_hardening,
+    base_line: |read| {
+        let found = git::base_line(&|args| read(args))?;
+        Some(started_work::BaseLine {
+            branch: found.branch,
+            reference: found.reference,
+        })
+    },
+    have_begun: work_status::begun_among,
+};
 
 /// Returns how many blocking operations were still running when the exit wait ended.
 fn shut_down(step: Shutdown, stop_agents: impl FnOnce()) -> usize {
@@ -991,6 +1017,11 @@ mod shutdown_tests {
         assert!(
             code.contains(&step),
             "quitting leaves the programs of a terminal running"
+        );
+        let step = ["state::<started_work::", "StartedWork>().stop();"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting while a folder is made leaves its half behind"
         );
     }
 }

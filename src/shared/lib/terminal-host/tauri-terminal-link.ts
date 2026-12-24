@@ -18,6 +18,13 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
   }
 }
 
+/**
+ * Whether a program runs in a plain terminal beside the person's shell, asked before closing it.
+ * Null when it cannot be told: ask the person then too. A no comes at once, the rest after 0.3 s.
+ */
+export const terminalRunsProgram = (id: string): Promise<boolean | null> =>
+  call('terminal_runs_program', { id });
+
 /** The terminal `id` that Rust holds. It lives on when nothing listens. */
 export function terminalLink(id: string): TerminalLink {
   let waiting = '';

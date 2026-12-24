@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::account::Account;
 use crate::agent_marks::AgentMarks;
+use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
 use crate::carrier::{Carried, carry};
 use crate::claude_line::claude_line;
 use crate::end_rule::{Ending, Root, terminate};
@@ -24,6 +25,9 @@ const MOST_ENDED: usize = MOST_TERMINALS;
 /// How long an end waits for the programs it signalled.
 const END_LIMIT: Duration = Duration::from_secs(2);
 const LOOK_GAP: Duration = Duration::from_millis(20);
+
+/// How long a program must be there to be more than a helper of the prompt.
+const PROMPT_LIMIT: Duration = Duration::from_millis(300);
 
 /// The terminals of the app. A clone is the same terminals.
 #[derive(Clone, Default)]
@@ -49,12 +53,32 @@ struct Terminal {
     root: ProcessKey,
     /// The terminal's own thread closes it, and nobody keeps it open longer than a listing takes.
     side: Weak<AtlasSide>,
+    before_the_first_line: OnceLock<BeforeTheFirstLine>,
     carried: Carried,
 }
 
 impl Terminal {
     fn has_ended(&self) -> bool {
         self.carried.flow().life() == Life::Ended
+    }
+
+    fn note_a_first_line(&self, text: &str) {
+        if self.kind != Kind::Shell || !text.contains(['\r', '\n']) {
+            return;
+        }
+        if let Some(side) = self.side.upgrade() {
+            self.before_the_first_line
+                .get_or_init(|| BeforeTheFirstLine::now(&KernelProcesses, &side, self.root));
+        }
+    }
+
+    fn runs_beside_the_shell(&self) -> Option<bool> {
+        if self.has_ended() {
+            return Some(false);
+        }
+        let side = self.side.upgrade()?;
+        let before = self.before_the_first_line.get();
+        runs_beside_the_shell(&KernelProcesses, &side, self.root, before)
     }
 }
 
@@ -138,7 +162,9 @@ impl Terminals {
 
     /// Types `text`, after all that was typed before. Never waits for the program.
     pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
-        self.find(id)?.carried.change(|flow| flow.type_in(text))
+        let terminal = self.find(id)?;
+        terminal.note_a_first_line(text);
+        terminal.carried.change(|flow| flow.type_in(text))
     }
 
     pub fn resize(&self, id: &str, size: Size) -> Result<(), Refusal> {
@@ -160,17 +186,51 @@ impl Terminals {
         Ok(end_these(&[self.find(id)?]))
     }
 
+    /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or
+    /// paused. A shell they started inside it is one, as from here it looks like a script. None when
+    /// it cannot be told, and always for Claude Code, whose state is [`Listed::agent`]. A no is
+    /// answered at once; anything else after [`PROMPT_LIMIT`], as a prompt may run a helper.
+    pub fn runs_a_program(&self, id: &str) -> Result<Option<bool>, Refusal> {
+        self.runs_a_program_for(id, PROMPT_LIMIT)
+    }
+
+    fn runs_a_program_for(&self, id: &str, limit: Duration) -> Result<Option<bool>, Refusal> {
+        let terminal = self.find(id)?;
+        if terminal.kind != Kind::Shell {
+            return Ok(None);
+        }
+        let until = Instant::now() + limit;
+        // A loop may stand between two of its programs at any one look.
+        let mut seen = None;
+        loop {
+            match terminal.runs_beside_the_shell() {
+                Some(false) => return Ok(Some(false)),
+                Some(true) => seen = Some(true),
+                None => {}
+            }
+            if Instant::now() >= until {
+                return Ok(seen);
+            }
+            thread::sleep(LOOK_GAP);
+        }
+    }
+
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         let held = self.held();
-        let listed = held.terminals.iter().map(|terminal| Listed {
-            id: terminal.id.clone(),
-            kind: terminal.kind,
-            state: if terminal.has_ended() {
-                State::Ended
-            } else {
-                State::Running
-            },
-            agent: terminal.carried.flow().agent(),
+        let listed = held.terminals.iter().map(|terminal| {
+            // Taken once: a second lock in the same expression would wait for the first.
+            let flow = terminal.carried.flow();
+            Listed {
+                id: terminal.id.clone(),
+                kind: terminal.kind,
+                state: if flow.life() == Life::Ended {
+                    State::Ended
+                } else {
+                    State::Running
+                },
+                agent: flow.agent(),
+                began_anew: flow.began_anew(),
+            }
         });
         Ok(listed.collect())
     }
@@ -249,6 +309,7 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
         kind,
         root: key,
         side: Arc::downgrade(&side),
+        before_the_first_line: OnceLock::new(),
         carried,
     });
     let carrying = Arc::clone(&terminal);

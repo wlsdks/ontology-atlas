@@ -42,7 +42,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use crate::acp::session::{AcpSessions, HostedAgent};
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
-pub(crate) use agent_sessions::worktree_folders;
+pub(crate) use agent_sessions::{begun_among, worktree_folders};
 use asked_repository::AskedRepository;
 pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
 

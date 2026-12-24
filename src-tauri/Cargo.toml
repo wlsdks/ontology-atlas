@@ -63,6 +63,7 @@ members = [
   "crates/test-git-settings",
   "crates/turn-engine",
   "crates/terminal-host",
+  "crates/started-work",
 ]
 
 [workspace.package]
@@ -182,7 +183,7 @@ tempfile = "3"
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 # serde_json is a transitive dep already pulled by tauri — declaring it adds zero new
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
@@ -254,6 +255,9 @@ machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
 terminal-host = { path = "crates/terminal-host" }
+# What a person starts from a sentence: a folder and a branch with an agent in them
+# (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
+started-work = { path = "crates/started-work" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

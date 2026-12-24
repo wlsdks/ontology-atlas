@@ -18,6 +18,8 @@ mod account;
 #[cfg(target_os = "macos")]
 mod agent_marks;
 #[cfg(target_os = "macos")]
+mod beside_shell;
+#[cfg(target_os = "macos")]
 mod carrier;
 #[cfg(target_os = "macos")]
 mod claude_line;
