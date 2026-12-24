@@ -24,20 +24,21 @@ function open(isGone: boolean) {
   );
 }
 
-const ACTIONS = ["full-detail-copy-path", "full-detail-open-studio", "full-detail-handoff-copy"];
+const ONLY_WITH_ITS_FILE = ["full-detail-freshness", "full-detail-copy-path", "full-detail-open-studio", "full-detail-handoff-copy"];
 
-it("keeps the name, path and last text of a concept whose file was deleted, says so, and offers nothing to do to it", () => {
+it("keeps the name, path and last text of a concept whose file was deleted, says so, and says or offers nothing that needs the file", () => {
   open(true);
   expect(screen.getByTestId("full-detail-title")).toHaveTextContent("Support");
   expect(screen.getByText("domains/support")).toBeVisible();
   expect(screen.getByText("Answers customers.")).toBeVisible();
   expect(screen.getByTestId("full-detail-gone")).toHaveTextContent(`${en.fullDetail.body.gone} ${en.fullDetail.body.goneText}`);
   expect(screen.queryByTestId("mtime-conflict-badge")).toBeNull();
-  for (const action of ACTIONS) expect(screen.queryByTestId(action)).toBeNull();
+  expect(screen.queryByText(en.topology.nodeDatasheet.noConnections)).toBeNull();
+  for (const part of ONLY_WITH_ITS_FILE) expect(screen.queryByTestId(part)).toBeNull();
 });
 
-it("offers them on a concept that has its file", () => {
+it("shows them on a concept that has its file", () => {
   open(false);
   expect(screen.queryByTestId("full-detail-gone")).toBeNull();
-  for (const action of ACTIONS) expect(screen.getByTestId(action)).toBeVisible();
+  for (const part of ONLY_WITH_ITS_FILE) expect(screen.getByTestId(part)).toBeVisible();
 });
