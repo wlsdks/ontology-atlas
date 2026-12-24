@@ -80,14 +80,14 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
-  '/$locale/_app/automations': ['automations', 'changeBriefing', 'metadata', 'notFound', 'openVaultCta'],
+  '/$locale/_app/automations': ['automations', 'changeBriefing', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta'],
   '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
-  '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'notFound', 'ontologyRelations', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
+  '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'ontologyRelations', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],

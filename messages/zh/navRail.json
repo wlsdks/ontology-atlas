@@ -13,6 +13,7 @@
   "git": "Git",
   "changes": "审阅",
   "workStatus": "工作状态",
+  "folderLanding": "{folder} 没有你刚才看的页面，所以打开了“{page}”。",
   "hints": {
     "teach": "用过去的案例，把公司的工作教给 AI",
     "map": "把代码所做的事画成相连概念的地图",

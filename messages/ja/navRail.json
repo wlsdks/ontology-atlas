@@ -13,6 +13,7 @@
   "git": "Git",
   "changes": "レビュー",
   "workStatus": "作業状況",
+  "folderLanding": "{folder}には表示していた画面がないため、「{page}」を開きました。",
   "hints": {
     "teach": "過去の事例から会社の仕事をAIに教える場所",
     "map": "コードがしていることを、つながった概念で描いた地図",

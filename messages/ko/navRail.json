@@ -14,6 +14,7 @@
   "git": "Git",
   "changes": "리뷰",
   "workStatus": "작업 현황",
+  "folderLanding": "{folder}에는 보던 화면이 없어서 {page} 화면을 열었어요.",
   "hints": {
     "teach": "지난 사례로 회사 일을 AI에게 가르치는 곳",
     "forYou": "내가 허락하거나 답하거나 정해야 하는 일",

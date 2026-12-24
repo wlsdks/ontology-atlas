@@ -90,7 +90,7 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useRouterState: () => null, useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
 });
 
 beforeEach(() => {

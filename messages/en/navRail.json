@@ -14,6 +14,7 @@
   "git": "Git",
   "changes": "Review",
   "workStatus": "Monitor",
+  "folderLanding": "{folder} does not have the screen you were on, so this opened {page}.",
   "hints": {
     "teach": "Teach the AI a job from your past cases",
     "forYou": "What waits for you to allow, answer or decide",

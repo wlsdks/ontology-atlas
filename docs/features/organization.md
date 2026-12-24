@@ -39,15 +39,16 @@ The folder's own files decide, never a setting (`VaultShape`, from
   them at once. In the installed
   app `/` opens `/today` once the folder holds a document carrying
   one of the seven types, and `/teach` while it holds none. A codebase folder and the website never show Teach the AI, Today,
-  Flow, Measures or Deliverables: in the app their address moves a codebase
-  folder to its map, so switching folders never lands on a dead end, and a
-  notice says why ("Measures is only in an organization folder, so this opened
+  Flow, Measures or Deliverables: in the app a link to one moves a codebase
+  folder to its map, and a notice says why ("Measures is only in an organization folder, so this opened
   the map of {folder}."); the website answers with the not-found screen.
-  Wiki and Automations keep their address in every folder, but switching from a
-  folder whose menu has the screen to one whose menu lacks it moves to that
-  folder's map and says so ("{folder} has no Wiki in its menu, so this opened
-  its map."). Opening either by a key, a settings row or a run's door still
-  opens it.
+- Changing the folder, by the switcher, New or Back, keeps the screen when the
+  new folder's rail draws it. When it does not, the folder's own first screen
+  opens (Teach the AI, Today, the Wiki or the Map) and a notice names it:
+  "{folder} does not have the screen you were on, so this opened Today." One
+  rule answers for every screen and every kind of folder
+  (`src/app/providers/FolderScreen.tsx`). A screen the rail leaves out still
+  opens by a key, a settings row or a run's door.
 - An empty folder, or no folder, shows the codebase rail.
 - A folder of plain documents becomes one from the map's first card, with Use
   as an organization folder. The documents it counts are copied into

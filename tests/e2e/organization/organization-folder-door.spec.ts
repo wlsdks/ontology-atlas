@@ -103,6 +103,8 @@ test.describe("organization folder door", () => {
     await dialog.getByTestId("new-folder-create").click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => railOrder(page), { timeout: 30_000 }).toEqual(["teach", "organization", "git", "agents"]);
+    await expect(page).toHaveURL(/\/en\/teach\/$/);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "claims-engagement does not have the screen you were on, so this opened Teach the AI." })).toBeVisible();
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 
