@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { callServerTool } from '../server-session/call-server-tool';
 
@@ -23,6 +23,7 @@ async function callTool(vaultRoot: string, name: string, args: Record<string, un
 
 function makeVault(): string {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-scan-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(
     join(dir, 'project.md'),
     '---\nkind: project\ntitle: Probe\nuid: 11111111-1111-4111-8111-111111111111\n---\n',
@@ -38,6 +39,7 @@ describe('MCP rename: names differing only in case are the same file', () => {
    */
   it('a rename that differs only in case is **refused** and the file stays as it is', async () => {
     const vault = mkdtempSync(join(tmpdir(), 'atlas-case-'));
+    onTestFinished(() => rmSync(vault, { recursive: true, force: true }));
     mkdirSync(join(vault, 'capabilities'), { recursive: true });
     writeFileSync(
       join(vault, 'capabilities', 'Auth.md'),

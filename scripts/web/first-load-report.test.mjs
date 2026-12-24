@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { tempFolder } from '../lib/temp-folder.mjs';
 import { findJsonParseModules, firstLoadChunkPaths, main } from './first-load-report.mjs';
 
 const html = `<html><head>
@@ -30,7 +30,7 @@ test('finds JSON.parse literals over the limit, through escapes and both quote s
 });
 
 test('fails only the routes that load a big JSON literal and are not allowed to', () => {
-  const out = mkdtempSync(join(tmpdir(), 'first-load-'));
+  const out = tempFolder('first-load-');
   mkdirSync(join(out, 'assets/chunks'), { recursive: true });
   writeFileSync(join(out, 'assets/chunks/data.js'), `e.exports=JSON.parse("${'z'.repeat(2048)}")`);
   writeFileSync(join(out, 'assets/chunks/app.js'), 'console.log(1)');
@@ -50,7 +50,7 @@ test('fails only the routes that load a big JSON literal and are not allowed to'
 });
 
 test('refuses a page that names no chunks or a chunk that is not in the export', () => {
-  const out = mkdtempSync(join(tmpdir(), 'first-load-'));
+  const out = tempFolder('first-load-');
   mkdirSync(join(out, 'en'), { recursive: true });
   const log = () => {};
   writeFileSync(join(out, 'en/index.html'), '<html><body>no scripts</body></html>');
@@ -66,7 +66,7 @@ test('reads a Vite page: module scripts and module preloads count, a stylesheet 
 });
 
 test('the app screen is the entry plus its route module, and a chunk loaded later is not first load', () => {
-  const app = mkdtempSync(join(tmpdir(), 'first-load-app-'));
+  const app = tempFolder('first-load-app-');
   mkdirSync(join(app, 'assets'), { recursive: true });
   const bytes = { 'entry.js': 'e()', 'shared.js': 's()', 'map.js': 'm()', 'later.js': `JSON.parse("${'z'.repeat(2048)}")` };
   for (const [name, text] of Object.entries(bytes)) writeFileSync(join(app, 'assets', name), text);
