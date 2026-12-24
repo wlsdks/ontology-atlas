@@ -8,7 +8,13 @@ describe('the words of a result that an earlier one did not have', () => {
   it('are the new ones only, not a blank and not what moved along', () => {
     expect(changed('Cards: 15,000\nTax: included\n[[shop name]]', 'Cards: 15,000\nTax: [[tax]]\n[[shop]]')).toEqual(['included']);
     expect(changed('a b c', 'a b c')).toEqual([]);
-    expect(changed('one two three four five six', 'three one four five six')).toEqual(['two', 'three']);
+    expect(changed('one two three four five six', 'three one four five six')).toEqual(['two three']);
+  });
+
+  it('stand in one mark while they are side by side, which ends at its last letter', () => {
+    const pieces = (now: string, was: string) => resultLines(now, was).flat().map((piece) => `${piece.changed ? '*' : ''}${piece.text}`);
+    expect(pieces('over three orders get ten percent off the cards', '[[who]] get ten percent off the cards')).toEqual(['*over three orders', ' get ten percent off the cards']);
+    expect(pieces('pay new [[fee]] now to us all', 'pay [[fee]] to us all')).toEqual(['pay ', '*new', ' ', '[[fee]]', ' ', '*now', ' to us all']);
   });
 
   it('are only the new figures once more than a third is written anew', () => {

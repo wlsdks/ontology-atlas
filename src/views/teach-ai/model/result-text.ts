@@ -75,6 +75,31 @@ function compared(now: Piece[], was: Piece[]): Piece[] {
   return [...out, ...now.slice(now.length - end)];
 }
 
+/** One piece for words side by side that are marked alike: a mark holds the spaces between its words and none after them. */
+function joined(line: readonly Piece[]): Piece[] {
+  const out: Piece[] = [];
+  const add = (text: string, isChanged: boolean) => {
+    const last = out.at(-1);
+    if (last?.blank === null && last.changed === isChanged) last.text += text;
+    else out.push({ text, blank: null, changed: isChanged });
+  };
+  for (const piece of line) {
+    if (piece.blank !== null) {
+      out.push(piece);
+      continue;
+    }
+    const space = out.at(-1);
+    if (piece.changed && out.at(-2)?.changed && space?.blank === null && !space.text.trim()) {
+      out.pop();
+      add(space.text, true);
+    }
+    const words = piece.changed ? piece.text.trimEnd() : piece.text;
+    add(words, piece.changed);
+    if (words !== piece.text) add(piece.text.slice(words.length), false);
+  }
+  return out;
+}
+
 /** The lines of `text`; with `was`, the words it did not have are marked. */
 export function resultLines(text: string, was: string | null): Piece[][] {
   const pieces = was === null ? cut(text) : marked(cut(text), cut(was));
@@ -85,7 +110,7 @@ export function resultLines(text: string, was: string | null): Piece[][] {
       if (part) lines.at(-1)!.push({ ...piece, text: part });
     });
   }
-  return lines;
+  return lines.map(joined);
 }
 
 /** Whether the words before a blank already name it, as in `Delivery: ` or `Regulars (`: there it says how it stands, not its name again. */
