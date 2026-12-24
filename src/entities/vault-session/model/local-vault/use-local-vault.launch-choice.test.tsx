@@ -46,7 +46,7 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedMapSummaryModule(importOriginal));
 const forgetVaultIndex = vi.hoisted(() => vi.fn(async (_rootPath: string, _staying: readonly string[]) => {}));
-const askRemovals = vi.hoisted(() => vi.fn(async (_listed: readonly string[], _removals: readonly string[][]) => null));
+const askRemovals = vi.hoisted(() => vi.fn(async (_listed: readonly string[], _removals: readonly string[][]) => 'untold' as const));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex, askRemovals }));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';

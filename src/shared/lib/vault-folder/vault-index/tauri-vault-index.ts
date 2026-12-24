@@ -94,11 +94,11 @@ export async function forgetEveryGrant(): Promise<void> {
   await nativeInvoke()?.('vault_index_forget', { rootPath: null, stayingRootPaths: [] });
 }
 
-/** What each of `removals` would take off `listed`, the whole list; null when the app could not tell. */
-export async function askRemovals(listed: readonly string[], removals: readonly string[][]): Promise<RemovalsTold | null> {
+/** What each of `removals` would take off `listed`, the whole list, or `untold` when the app could not tell. */
+export async function askRemovals(listed: readonly string[], removals: readonly string[][]): Promise<RemovalsTold | 'untold'> {
   if (!nativeInvoke()) return { removals: removals.map(() => ({ maps: [], codeFolders: [] })), unlisted: 0 };
   const reply = await call('vault_removals_told', { listed, removals });
-  return reply.kind === 'ok' ? reply.value : null;
+  return reply.kind === 'ok' ? reply.value : 'untold';
 }
 
 /**

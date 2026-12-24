@@ -97,7 +97,7 @@ describe('a folder the switcher could not take off the list', () => {
   });
 
   it.each([
-    ['could not tell', () => vault.tellRemovals.mockResolvedValue(null)],
+    ['could not tell', () => vault.tellRemovals.mockResolvedValue('untold')],
     ['failed', () => vault.tellRemovals.mockRejectedValue(new Error('store locked'))],
   ])('says it could not check when the app %s', async (_, answer) => {
     answer();

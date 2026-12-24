@@ -15,12 +15,12 @@ function placeOf(path: string): string {
 }
 
 /** What a press takes with it, in words: null when nothing more goes. Without an answer it says that. */
-export function useRemovalSentence(): (taken: Taken | null | undefined) => string | null {
+export function useRemovalSentence(): (taken: Taken | 'untold') => string | null {
   const t = useTranslations('settingsFolder');
   const format = useFormatter();
   return useCallback(
     (taken) => {
-      if (!taken) return t('recentForgetUnchecked');
+      if (taken === 'untold') return t('recentForgetUnchecked');
       const names = (paths: readonly string[]) => format.list(paths.map(placeOf), { type: 'conjunction' });
       const { maps, codeFolders } = taken;
       const said = [
@@ -38,8 +38,8 @@ export function useRemovalNote(tellRemovals: TellRemovals): (record: LocalFsHand
   const sentenceOf = useRemovalSentence();
   return useCallback(
     async (record) => {
-      const told = await tellRemovals([[record]]).catch(() => null);
-      return sentenceOf(told?.removals[0]);
+      const told = await tellRemovals([[record]]).catch(() => 'untold' as const);
+      return sentenceOf(told === 'untold' ? told : (told.removals[0] ?? 'untold'));
     },
     [tellRemovals, sentenceOf],
   );

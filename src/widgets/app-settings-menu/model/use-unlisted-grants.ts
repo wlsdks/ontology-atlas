@@ -11,7 +11,7 @@ export function useUnlistedGrants(listed: readonly LocalFsHandleRecord[], tellRe
     let isCurrent = true;
     void tellRemovals([]).then(
       (told) => {
-        if (isCurrent) setCount(told?.unlisted ?? 0);
+        if (isCurrent) setCount(told === 'untold' ? 0 : told.unlisted);
       },
       () => undefined,
     );

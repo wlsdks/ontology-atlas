@@ -55,7 +55,10 @@ impl Fetch for VaultRemovalsTold {
     type Failure = RemovalsFailure;
 
     fn subject(input: &VaultRemovalsToldInput) -> Option<Subject> {
-        Some(Subject::of(&format!("{:?}", (&input.listed, &input.removals))))
+        Some(Subject::of(&format!(
+            "{:?}",
+            (&input.listed, &input.removals)
+        )))
     }
 }
 

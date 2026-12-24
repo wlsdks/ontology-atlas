@@ -13,9 +13,9 @@ function onlyTogether(each: readonly Taken[], all: Taken): Taken {
 /** What forgetting each of `rows` takes with it, and what only forgetting them all does. `asking` until the app answered for these rows. */
 export function useMissingFolderNotes(rows: readonly RecentVaultRow[], tellRemovals: TellRemovals) {
   const sentenceOf = useRemovalSentence();
-  const [answer, setAnswer] = useState<{ rows: string; told: RemovalsTold | null } | null>(null);
+  const [answer, setAnswer] = useState<{ rows: string; told: RemovalsTold | 'untold' } | null>(null);
   const identity = rows.map((row) => row.key).join('\n');
-  const ask = useEffectEvent(() => tellRemovals([...rows.map((row) => [row.record]), rows.map((row) => row.record)]).catch(() => null));
+  const ask = useEffectEvent(() => tellRemovals([...rows.map((row) => [row.record]), rows.map((row) => row.record)]).catch(() => 'untold' as const));
   useEffect(() => {
     if (identity === '') return;
     let isCurrent = true;
@@ -29,14 +29,15 @@ export function useMissingFolderNotes(rows: readonly RecentVaultRow[], tellRemov
   }, [identity]);
 
   const isTold = answer?.rows === identity;
-  const each = isTold ? (answer.told?.removals.slice(0, rows.length) ?? []) : [];
-  const all = answer?.told?.removals[rows.length];
+  const removals = isTold && answer.told !== 'untold' ? answer.told.removals : [];
+  const each = removals.slice(0, rows.length);
+  const all = removals[rows.length];
   return {
     asking: rows.length > 0 && !isTold,
     noteOf: (key: string) => {
       const taken = each[rows.findIndex((row) => row.key === key)];
       return taken ? sentenceOf(taken) : null;
     },
-    allNote: isTold ? sentenceOf(all && onlyTogether(each, all)) : null,
+    allNote: isTold ? sentenceOf(all ? onlyTogether(each, all) : 'untold') : null,
   };
 }

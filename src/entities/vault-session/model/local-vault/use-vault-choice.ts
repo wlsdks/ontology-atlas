@@ -300,9 +300,9 @@ export function useVaultChoice({
     return [...new Set([openRoot, ...known].flatMap((path) => path ?? []))];
   }, [stateRef]);
 
-  /** What each press that takes one of `removals` off the list would take with it; null when Atlas could not tell. */
+  /** What each press that takes one of `removals` off the list would take with it, or `untold`. */
   const tellRemovals = useCallback(
-    async (removals: readonly (readonly LocalFsHandleRecord[])[]): Promise<RemovalsTold | null> =>
+    async (removals: readonly (readonly LocalFsHandleRecord[])[]): Promise<RemovalsTold | 'untold'> =>
       askRemovals(await listedPaths(), removals.map((records) => records.flatMap((record) => record.desktopRootPath ?? []))),
     [listedPaths],
   );
