@@ -1,4 +1,4 @@
-mod through_the_door;
+pub(crate) mod through_the_door;
 mod work_at_risk;
 
 use std::collections::BTreeMap;

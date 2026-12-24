@@ -13,6 +13,8 @@ use super::super::make_in;
 use super::super::repository::recorded_admin;
 use super::super::tests::{FOLDER, SHAPE, Scene, turn_in};
 use super::*;
+#[cfg(unix)]
+use crate::act_crash_tests::Scene as CrashScene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -54,6 +56,20 @@ struct Fix {
     catalogue: Catalogue,
     pool: Runtime,
     data: TestFolder,
+}
+
+/// A fix that has begun.
+#[cfg(unix)]
+pub(crate) fn deletion_scene(door: Door) -> CrashScene {
+    let fix = Fix::started();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<FixWorktreeDelete>(Fixes(fix.app.clone()));
+    CrashScene {
+        catalogue,
+        input: json!({ "branch": fix.started.branch }),
+        flips: fix.worktree.clone(),
+        keeps: Box::new(fix),
+    }
 }
 
 impl Fix {
@@ -580,7 +596,9 @@ fn a_deletion_that_stopped_on_the_way_says_what_is_left_and_goes_on() {
 fn what_is_saved_as_the_folder_gets_its_new_name_brings_all_of_it_back() {
     let fix = Fix::started();
     let holdings = fix.place().read().unwrap();
-    let aside = Aside::of(&turn_in(&fix.scene.repo), &holdings.folders[0]).unwrap();
+    let offer = fix.offer();
+    let press = OfferId::parse(offer["id"].as_str().unwrap()).unwrap();
+    let aside = Aside::of(&turn_in(&fix.scene.repo), press, &holdings.folders[0]).unwrap();
     assert!(!fix.worktree.exists());
     fs::write(aside.path.join("late.ts"), "mine\n").unwrap();
     assert_eq!(delete(&[aside]), Err(FixDeleteFailure::ChangedSince));

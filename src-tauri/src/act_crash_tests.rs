@@ -1,0 +1,261 @@
+//! [T21] Atlas dies at every operation on its act log, in a program of its own, for every act the app
+//! registers. What the next Atlas says is then compared with what became of the thing itself.
+
+use std::any::Any;
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
+
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tauri::Manager;
+use tauri::test::MockRuntime;
+use tokio::runtime::{Builder, Runtime};
+
+use crate::acp::session::AcpSessions;
+use crate::test_folder::TestFolder;
+use crate::transports::page::tests::MINT;
+use crate::work_status::cleanup::tests::through_the_door::{put_back_scene, removal_scene};
+use crate::work_status::dev_server_stop::tests::stop_scene;
+use crate::workarounds::fix_worktree::deletion::tests::deletion_scene;
+
+/// One thing an act can change, ready to be offered.
+pub(crate) struct Scene {
+    pub(crate) catalogue: CatalogueBuilder,
+    pub(crate) input: Value,
+    /// A place that is there before the act or after it, and never both.
+    pub(crate) flips: PathBuf,
+    /// Whatever must outlive the press.
+    pub(crate) keeps: Box<dyn Any>,
+}
+
+type SceneBehind = fn(Door) -> Scene;
+
+/// Where each act has something to change. No suite can guess that, so an act that the app registers
+/// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
+const SCENES: [(&str, SceneBehind); 4] = [
+    ("fix_worktree_delete", deletion_scene),
+    ("server_stop", stop_scene),
+    ("work_status_cleanup", removal_scene),
+    ("work_status_cleanup_put_back", put_back_scene),
+];
+
+const ACT: &str = "ATLAS_CRASH_ACT";
+const FOLDER: &str = "ATLAS_CRASH_FOLDER";
+/// How `confined_files::fault_points` is told where a program dies, and how it then ends.
+const DIES: &str = "ATLAS_TEST_FAULT";
+const DIED: i32 = 9;
+
+/// What the program that dies writes down before its press.
+#[derive(Serialize, Deserialize)]
+struct Pressed {
+    request: String,
+    flips: PathBuf,
+    was_there: bool,
+}
+
+impl Pressed {
+    fn has_happened(&self) -> bool {
+        self.flips.exists() != self.was_there
+    }
+}
+
+fn log_folder(folder: &Path) -> PathBuf {
+    folder.join("app")
+}
+
+fn answer(pool: &Runtime, asked: Dispatched) -> Result<Value, &'static str> {
+    let pending = match asked {
+        Dispatched::Pending(read) => read,
+        Dispatched::Acting(press) => press.telling(Box::new(|_| {})),
+        Dispatched::Answered(answer) => {
+            return Ok(serde_json::from_str(&answer.into_string()).unwrap());
+        }
+    };
+    let answer = pool.block_on(pending.run());
+    let answer = answer.map_err(|failure| failure.code())?;
+    Ok(serde_json::from_str(&answer.into_string()).unwrap())
+}
+
+fn pool() -> Runtime {
+    Builder::new_multi_thread().enable_time().build().unwrap()
+}
+
+#[test]
+#[ignore = "another test starts it, and it dies"]
+fn an_atlas_that_dies_as_it_acts() {
+    let of = |name: &str| std::env::var(name).unwrap();
+    let (act, folder) = (of(ACT), PathBuf::from(of(FOLDER)));
+    let (_, scene) = SCENES.into_iter().find(|(name, _)| *name == act).unwrap();
+    let door = Door::with_log_in(log_folder(&folder), Turns::shared_with_nobody());
+    let Scene {
+        catalogue,
+        input,
+        flips,
+        keeps,
+    } = scene(door);
+    let (catalogue, pool) = (catalogue.build().unwrap(), pool());
+    let ask = |asked: Value| {
+        let asked = catalogue.dispatch(&MINT.caller(), &act, &asked);
+        answer(&pool, asked.unwrap())
+    };
+    let offer = ask(json!({ "ask": "offer", "input": input })).unwrap();
+    let pressed = Pressed {
+        request: offer["id"].as_str().unwrap().to_string(),
+        was_there: flips.exists(),
+        flips,
+    };
+    let told = serde_json::to_vec(&pressed).unwrap();
+    fs::write(folder.join("pressed"), told).unwrap();
+    let ended = ask(json!({ "ask": "press", "id": pressed.request })).unwrap();
+    assert_eq!(ended[0]["kind"], "done", "{ended}");
+    assert_eq!(ended.as_array().map(Vec::len), Some(1), "one change");
+    // The next Atlas looks at what is there.
+    std::mem::forget(keeps);
+}
+
+/// The app as it starts, with every operation it registers.
+struct NextAtlas {
+    catalogue: Catalogue,
+    pool: Runtime,
+    _app: tauri::App<MockRuntime>,
+}
+
+impl NextAtlas {
+    fn over(log_folder: PathBuf) -> Self {
+        let app = tauri::test::mock_app();
+        let door = Door::with_log_in(log_folder, Turns::shared_with_nobody());
+        app.manage(AcpSessions::default());
+        app.manage(door.clone());
+        let mut catalogue = CatalogueBuilder::with_door(door);
+        crate::register_operations(app.handle(), &mut catalogue);
+        Self {
+            catalogue: catalogue.build().unwrap(),
+            pool: pool(),
+            _app: app,
+        }
+    }
+
+    /// The operations that take a press.
+    fn acts(&self) -> BTreeSet<&'static str> {
+        let press = json!({ "ask": "press", "id": uuid::Uuid::nil().to_string() });
+        let is_act = |name: &&'static str| {
+            let asked = self.catalogue.dispatch(&MINT.caller(), name, &press);
+            matches!(asked, Ok(Dispatched::Acting(_)))
+        };
+        self.catalogue.names().filter(is_act).collect()
+    }
+
+    fn ask(&self, name: &str, asked: &Value) -> Result<Value, &'static str> {
+        let asked = self.catalogue.dispatch(&MINT.caller(), name, asked);
+        answer(&self.pool, asked.unwrap())
+    }
+
+    fn cut_off(&self) -> Vec<Value> {
+        let nowhere = json!({ "openFolder": null, "codeFolder": null });
+        let told = self.ask("acts_cut_off", &nowhere).unwrap();
+        told.as_array().unwrap().clone()
+    }
+}
+
+/// The word that ends the one change in the log.
+fn ending_in(log_folder: &Path) -> Option<String> {
+    let log = fs::read_to_string(log_folder.join("acts.log")).unwrap_or_default();
+    log.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(|line| Some(line["became"].as_str()?.to_string()))
+}
+
+/// How a crash found the thing, and how the next Atlas speaks of it.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Left {
+    NothingBegun,
+    CutOffBefore,
+    CutOffAfter,
+    Finished,
+}
+
+/// The act alone, up to its death at operation `at`; whether it died, and what it left.
+fn crashed(act: &str, at: usize) -> (bool, Left) {
+    let folder = TestFolder::canonical("crash");
+    let own_temporary = folder.join("tmp");
+    fs::create_dir(&own_temporary).unwrap();
+    let test = "act_crash_tests::an_atlas_that_dies_as_it_acts";
+    // Whatever it made goes with `folder`: it dies before it could clear up.
+    let atlas = Command::new(std::env::current_exe().unwrap())
+        .args([test, "--ignored", "--exact", "--nocapture"])
+        .env(ACT, act)
+        .env(FOLDER, &*folder)
+        .env(DIES, format!("dies:{at}:{}", log_folder(&folder).display()))
+        .env("TMPDIR", &own_temporary)
+        .output()
+        .unwrap();
+    let has_died = atlas.status.code() == Some(DIED);
+    let said = String::from_utf8_lossy(&atlas.stderr);
+    assert!(has_died || atlas.status.success(), "{act} at {at}: {said}");
+
+    let pressed = fs::read(folder.join("pressed")).unwrap();
+    let pressed: Pressed = serde_json::from_slice(&pressed).unwrap();
+    let ending = ending_in(&log_folder(&folder));
+    let next = NextAtlas::over(log_folder(&folder));
+    let has_happened = pressed.has_happened();
+    let left = match (next.cut_off().as_slice(), ending) {
+        ([], None) => {
+            assert!(!has_happened, "[T21] {act} at {at}: changed, and no line");
+            Left::NothingBegun
+        }
+        ([], Some(word)) => {
+            assert!(has_happened, "[T21] {act} at {at}: `{word}`, and unchanged");
+            Left::Finished
+        }
+        ([one], None) => {
+            let named = (&one["act"], &one["id"], &one["n"]);
+            let this = (&json!(act), &json!(pressed.request), &json!(0));
+            assert_eq!(named, this, "[T21] at {at}");
+            assert!(one["on"].is_string(), "[T21] {act}: on what? {one}");
+            if has_happened {
+                Left::CutOffAfter
+            } else {
+                Left::CutOffBefore
+            }
+        }
+        (named, ending) => panic!("[T21] {act} at {at}: {named:?}, ended {ending:?}"),
+    };
+    let again = next.ask(act, &json!({ "ask": "press", "id": pressed.request }));
+    assert_eq!(again, Err("offer-expired"), "[T21] {act} at {at}");
+    let is_as_it_was = pressed.has_happened() == has_happened;
+    assert!(is_as_it_was, "[T21] {act} at {at}: the next Atlas acted");
+    (has_died, left)
+}
+
+#[test]
+fn every_act_tells_the_truth_after_a_crash_at_each_step() {
+    let folder = TestFolder::canonical("crash-registry");
+    let registered = NextAtlas::over(folder.to_path_buf()).acts();
+    let with_scene: BTreeSet<_> = SCENES.map(|(act, _)| act).into();
+    assert_eq!(
+        registered, with_scene,
+        "[T21] an act without a scene: say in `SCENES` what it can change in a test"
+    );
+    thread::scope(|scope| {
+        for act in registered {
+            scope.spawn(move || {
+                let mut all = BTreeSet::new();
+                for at in 0.. {
+                    let (has_died, left) = crashed(act, at);
+                    if !has_died {
+                        assert_eq!(left, Left::Finished, "{act} was not stopped");
+                        break;
+                    }
+                    all.insert(left);
+                }
+                // The last half of its ending is written by an Atlas that then lives.
+                let each = [Left::NothingBegun, Left::CutOffBefore, Left::CutOffAfter];
+                assert_eq!(all, each.into(), "[T21] {act} was not crashed at each side");
+            });
+        }
+    });
+}

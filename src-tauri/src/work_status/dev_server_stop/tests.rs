@@ -12,6 +12,7 @@ use tokio::runtime::Builder;
 
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END};
 use crate::acp::session::HostedAgent;
+use crate::act_crash_tests::Scene;
 use crate::work_status::acts_in_tests::{Acts, Told};
 use crate::work_status::load::fake_mac::{FakeMac, MIB, started_at};
 use crate::work_status::operations::ServerStop;
@@ -34,6 +35,45 @@ impl AtlasAgents for Mutex<Vec<HostedAgent>> {
 
     fn ended_lately(&self) -> Vec<ProcessKey> {
         vec![]
+    }
+}
+
+/// One dev server, whose end is a file, since the machine is a scripted one.
+pub(crate) fn stop_scene(door: Door) -> Scene {
+    struct Marks(PathBuf);
+
+    impl SignalSender for Marks {
+        fn terminate(&self, _: ProcessKey) -> bool {
+            std::fs::write(&self.0, "").is_ok()
+        }
+
+        fn pause(&self) {}
+    }
+
+    let stage = Stage::new();
+    let ended = stage.folder.path().join("ended");
+    let (mut mac, mark) = (stage.mac(), ended.clone());
+    let computer: ScriptedProcesses = mac.computer();
+    computer.before_each_listing(move |computer, _| {
+        if mark.exists() {
+            mac.end(SERVER);
+        }
+        mac.tell(computer);
+    });
+    let stops = Stops {
+        computer: Arc::new(computer),
+        sender: Arc::new(Marks(ended.clone())),
+    };
+    let app = tauri::test::mock_app();
+    let nobody: Arc<dyn AtlasAgents> = Arc::new(Mutex::new(Vec::new()));
+    let domain = Running::of(app.handle()).stopping_on(nobody, stops);
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<ServerStop>(domain);
+    Scene {
+        catalogue,
+        input: stage.row(),
+        flips: ended,
+        keeps: Box::new((stage, app)),
     }
 }
 

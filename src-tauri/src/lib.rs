@@ -20,6 +20,9 @@ use tauri::{Manager, RunEvent};
 use test_git_settings as _;
 
 mod acp;
+#[cfg(test)]
+#[cfg(unix)]
+mod act_crash_tests;
 mod agent_files;
 mod agent_setup;
 mod agent_undo;
