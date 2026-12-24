@@ -35,9 +35,10 @@ function transcriptOf(scrollHeight: number) {
     scrollHeight: { get: () => height },
     scrollTop: { get: () => top, set: (next: number) => { top = Math.min(Math.max(0, next), height - CLIENT_HEIGHT); } },
   });
-  const layOut = (next: number, { drawn = true } = {}) => {
+  const layOut = (next: number, { drawn = true, reported = true } = {}) => {
     height = next;
     scroller.scrollTop = top;
+    if (!reported) return;
     act(() => {
       laidOut();
       if (drawn) drawFrames();
@@ -81,6 +82,18 @@ describe('useTranscriptFollow', () => {
     layOut(5_200, { drawn: false });
     act(() => { fireEvent.scroll(scroller); });
     act(drawFrames);
+    expect(scroller.scrollTop).toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('keeps following when a row leaves and longer text comes before the next layout is reported', async () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const row = scroller.firstElementChild!.appendChild(document.createElement('p'));
+    await act(async () => {});
+    row.remove();
+    layOut(4_900, { reported: false });
+    await act(async () => {});
+    layOut(5_200);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
   });

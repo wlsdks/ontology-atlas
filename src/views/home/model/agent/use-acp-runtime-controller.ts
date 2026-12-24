@@ -1,9 +1,10 @@
 import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-session";
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { GrayAreaBasis } from "../gray-area/asked-questions";
 
 export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void, vaultRoot: string | null) {
   const [acpRuntimes, setAcpRuntimes] = useState<
@@ -32,7 +33,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     scopeKey?: string;
     investigation?: InvestigationSendGuard;
   } | null>(null);
-  const [investigationBasis, setInvestigationBasis] = useState<{nonce:number;vaultPath:string;text:string;snapshot:GrayAreaSnapshot;projectUid:string;sourceRoot?:string;label?:string}|null>(null);
+  const [investigationBasis, setInvestigationBasis] = useState<GrayAreaBasis | null>(null);
   const pendingAgentChatPromptRef = useRef<string | null>(null);
   const [chatMounted, setChatMounted] = useState(false);
   /** The dock calls this once its width has stopped moving, so ACP boot never competes with the reflow. */

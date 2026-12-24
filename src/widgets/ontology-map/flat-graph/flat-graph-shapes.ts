@@ -207,6 +207,8 @@ export interface FlatGraphMemory {
   signatureByDomain: ReadonlyMap<string, string>;
   /** The project each domain was in, none left out. */
   projectByDomain: ReadonlyMap<string, string>;
+  /** The domains the last save brought in no project: the save of the project's own list may still follow. */
+  awaitingProject: ReadonlySet<string>;
   /** The folder's projects, the one the map took as its main one, and whether that one led the others. */
   projects: ReadonlySet<string>;
   mainProjectId: string | null;

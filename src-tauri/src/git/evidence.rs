@@ -15,6 +15,7 @@ pub(crate) mod text;
 use super::repo::require_repo_root;
 use super::runner::{hardened_repository, validate_vault_dir};
 use crate::coded_error::coded;
+use crate::vault::scope::canonical_source_root;
 
 #[cfg(test)]
 mod tests;
@@ -22,15 +23,15 @@ mod tests;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PathLastChange {
-    path: String,
+    pub(crate) path: String,
     /// A moved file or folder reads `false`.
     exists: bool,
     /// A folder's change time is weaker evidence than a file's.
     is_dir: bool,
     /// `None` when uncommitted or older than the window.
-    last_changed_at: Option<String>,
+    pub(crate) last_changed_at: Option<String>,
     /// Hash of that commit: a concept document's is where its cited files are re-read.
-    last_commit: Option<String>,
+    pub(crate) last_commit: Option<String>,
 }
 
 /// One walk over the history dates every wanted path, not one process per concept.
@@ -92,6 +93,16 @@ impl EvidencePlaces {
         Ok(Self { repo_root, vault })
     }
 
+    /// The repository a connected code folder is, under the source grant: the app holds no vault
+    /// grant for it, and it holds no document.
+    fn of_code(source_root: &str) -> Result<Self, String> {
+        let repo_root = require_repo_root(&canonical_source_root(source_root)?)?;
+        Ok(Self {
+            repo_root,
+            vault: None,
+        })
+    }
+
     /// A name is checked as written, then placed under the vault, so the vault's own spelling
     /// decides nothing about whether a name is acceptable.
     fn document(&self, raw: &str) -> Option<WantedPath> {
@@ -131,7 +142,22 @@ pub(crate) fn git_paths_last_change(
     repo_paths: &[String],
     vault_paths: &[String],
 ) -> Result<Vec<PathLastChange>, String> {
-    let places = EvidencePlaces::of(vault_path)?;
+    dated_in(&EvidencePlaces::of(vault_path)?, repo_paths, vault_paths)
+}
+
+/// Date paths of a connected code folder, whose top is its repository's, under the source grant.
+pub(crate) fn code_paths_last_change(
+    source_root: &str,
+    repo_paths: &[String],
+) -> Result<Vec<PathLastChange>, String> {
+    dated_in(&EvidencePlaces::of_code(source_root)?, repo_paths, &[])
+}
+
+fn dated_in(
+    places: &EvidencePlaces,
+    repo_paths: &[String],
+    vault_paths: &[String],
+) -> Result<Vec<PathLastChange>, String> {
     let mut asked: HashSet<&str> = HashSet::new();
     // Documents first: the cap is shared, and implementation paths must not starve
     // concept documents.
@@ -191,28 +217,21 @@ impl WorkingFiles {
 }
 
 /// The dating commit of each wanted path, in the order asked. A branch with no commit has no
-/// history, and a `git log` that cannot finish dates nothing; only a `git` that cannot start
-/// is an error.
+/// history; a Git that did not answer is an error, never "nothing changed".
 fn last_changes(
     repo_root: &Path,
     wanted: &[WantedPath],
 ) -> Result<Vec<Option<DatingCommit>>, String> {
     let repository = hardened_repository(repo_root);
-    let undated = || vec![None; wanted.len()];
-    let head = match repository.head() {
-        Ok(Some(head)) => head,
-        Ok(None) => return Ok(undated()),
-        Err(error) => return unreadable(error, undated),
+    let Some(head) = repository.head().map_err(unread)? else {
+        return Ok(vec![None; wanted.len()]);
     };
-    match date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS) {
-        Ok(dated) => Ok(dated),
-        Err(error) => unreadable(error, undated),
-    }
+    date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS).map_err(unread)
 }
 
-fn unreadable<T>(error: GitReadError, undated: impl FnOnce() -> T) -> Result<T, String> {
+fn unread(error: GitReadError) -> String {
     match error {
-        GitReadError::Run(GitRunError::Spawn(cause)) => Err(coded("git-not-runnable", cause)),
-        _ => Ok(undated()),
+        GitReadError::Run(GitRunError::Spawn(cause)) => coded("git-not-runnable", cause),
+        error => coded("git-command-failed", error),
     }
 }

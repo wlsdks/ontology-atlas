@@ -37,6 +37,8 @@ interface Props {
   anchorRef?: RefObject<HTMLElement | null>;
   /** The saved sets, read once by the screen that also lists them elsewhere. */
   store?: ReturnType<typeof useSavedConstellations>;
+  /** How the row this stands in lets the chosen set's chip give way. */
+  className?: string;
 }
 
 /** The heading and the button that starts a set stand on one line in every language. */
@@ -113,7 +115,7 @@ function resolvedMembers(saved: SavedConstellation, candidates: readonly Constel
 
 export function SavedConstellationsControl({
   handle, candidates, selectedSlug, intent = null, activeId = null, onFocus, onClear, onPrepare,
-  listOpen: listOpenProp, onListOpenChange, anchorRef, store: storeProp,
+  listOpen: listOpenProp, onListOpenChange, anchorRef, store: storeProp, className,
 }: Props) {
   const t = useTranslations('constellations');
   // A handed-in store reads the folder once; the own one then stays idle.
@@ -235,13 +237,15 @@ export function SavedConstellationsControl({
   }, [handle]);
 
   return (
-    <div ref={rootRef} className="pointer-events-auto relative flex items-center gap-2 empty:hidden" data-testid="saved-constellations-control">
+    <div ref={rootRef} className={cn('pointer-events-auto relative flex items-center gap-2 empty:hidden', className)} data-testid="saved-constellations-control">
       {activeConstellation ? (
-        <Tooltip content={t('clearFocus')}>
+        <Tooltip content={t('clearFocusNamed', { name: activeConstellation.folder.name })}>
           <ChromeChip
             type="button"
             icon={<X />}
             active
+            // A long name is cut by the row it stands in; the tooltip says it whole.
+            className="min-w-0"
             onClick={onClear}
             aria-label={t('clearFocusNamed', { name: activeConstellation.folder.name })}
             data-testid="saved-constellation-active"

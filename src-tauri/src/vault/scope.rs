@@ -263,11 +263,17 @@ pub(crate) fn resolve_named_inside(
     names: &NamesOnDisk,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
-    let relative = normalize_relative_path(relative_path)?;
     let spelled = names
-        .find(&relative.to_string_lossy().replace('\\', "/"))
+        .find(&slash_joined(&normalize_relative_path(relative_path)?))
         .map_err(|twice| format!("{NAMED_TWICE}: {}", twice.name))?;
     ensure_inside_canonical(root_path, &resolve_inside(root_path, &spelled)?)
+}
+
+/// A normalised path with `/` between its parts. A `\` left in a part is a letter of the name, as
+/// macOS and Linux allow, and never a folder's end.
+fn slash_joined(relative: &Path) -> String {
+    let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
+    parts.join("/")
 }
 
 /// Two files of the folder have the name, so none was opened; the detail is the name.

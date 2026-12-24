@@ -25,6 +25,9 @@ const TOLD_KINDS: Readonly<Record<string, 'user' | 'agent' | 'thought'>> = {
   agent_thought_chunk: 'thought',
 };
 
+/** What Claude keeps in its history where a turn was stopped, told as if the person had written it. */
+const STOPPED_BY_PERSON = /^\[Request interrupted by user(?: for tool use)?\]$/u;
+
 /** The updates that draw a row in a conversation told again. */
 export const isToldUpdate = (kind: unknown): boolean =>
   typeof kind === 'string' && (ownValue(TOLD_KINDS, kind) !== undefined || kind === 'tool_call' || kind === 'tool_call_update');
@@ -36,6 +39,7 @@ export const isToldUpdate = (kind: unknown): boolean =>
 export function createSessionReplay(sessionId: string, alreadyShown: boolean): SessionReplay {
   let lastMessageId: unknown;
   let toldAgain = false;
+  let afterStop = false;
   const replay: SessionReplay = {
     sessionId,
     loading: true,
@@ -47,7 +51,12 @@ export function createSessionReplay(sessionId: string, alreadyShown: boolean): S
       if (kind) {
         const text = (update.content as { text?: unknown } | undefined)?.text;
         if (typeof text !== 'string' || !text) return false;
-        tellWords(rows, kind, text, startsMessage(rows.at(-1), update.messageId, lastMessageId));
+        if (kind === 'user' && STOPPED_BY_PERSON.test(text.trim())) {
+          afterStop = true;
+          return false;
+        }
+        tellWords(rows, kind, text, afterStop || startsMessage(rows.at(-1), update.messageId, lastMessageId));
+        afterStop = false;
         lastMessageId = update.messageId;
         return true;
       }

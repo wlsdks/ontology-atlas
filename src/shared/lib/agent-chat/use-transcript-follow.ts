@@ -67,6 +67,10 @@ export function useTranscriptFollow({
       jumpShown = next;
       setJumpVisible(next);
     };
+    /** Takes in where the box stands, by the person's move or by the layout's. */
+    const look = (box: ScrollBox, grownPx = 0) => {
+      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: lastClientHeight === 0 ? 0 : box.clientHeight - lastClientHeight });
+    };
     const halt = () => {
       loop.cancel();
       lastStepAt = 0;
@@ -83,7 +87,7 @@ export function useTranscriptFollow({
       if (box.clientHeight === 0) return false;
       if (box.scrollTop < state.lastTop - 0.5) {
         // It went up before its scroll event arrived: the person's move, or rows that folded shorter.
-        stateRef.current = afterScroll(state, box);
+        look(box);
         if (!stateRef.current.following) {
           lastStepAt = 0;
           syncJump(box);
@@ -119,7 +123,7 @@ export function useTranscriptFollow({
     };
     const onScroll = () => {
       const box = read();
-      stateRef.current = afterScroll(stateRef.current, box, box.scrollHeight - lastScrollHeight);
+      look(box, box.scrollHeight - lastScrollHeight);
       lastScrollHeight = box.scrollHeight;
       syncJump(box);
       if (stateRef.current.following) run();
@@ -162,17 +166,22 @@ export function useTranscriptFollow({
       }
       const box = read();
       lastScrollHeight = box.scrollHeight;
+      // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
+      // away again: from then on the same move would read as the person's.
+      look(box);
       if (box.clientHeight !== lastClientHeight) {
         // Shown again, or squeezed from below by a card: keep the tail in view at once.
         if (lastClientHeight === 0 || box.clientHeight < lastClientHeight) restoreRef.current = true;
         lastClientHeight = box.clientHeight;
       }
-      // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
-      // away again: from then on the same move would read as the person's.
-      stateRef.current = afterScroll(stateRef.current, box);
       syncJump(box);
       run();
     });
+    // Late frames bring several changes at once, so a row that left is looked at before the next one comes.
+    const removals = new MutationObserver((changes) => {
+      if (stateRef.current.following && changes.some(({ removedNodes }) => removedNodes.length > 0)) look(read());
+    });
+    removals.observe(content, { childList: true, subtree: true });
     observer.observe(content);
     observer.observe(scroller);
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -190,6 +199,7 @@ export function useTranscriptFollow({
     return () => {
       halt();
       observer.disconnect();
+      removals.disconnect();
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
       scroller.removeEventListener('keydown', onKeyDown);

@@ -18,12 +18,14 @@ import { AddSourcesDialog } from './AddSourcesDialog';
  * once something went in and returns focus to its opener. A note opens to be read from its notice;
  * files are taken back from theirs. `dialogs` is drawn once by the screen.
  */
-export function useAddSources({ rootPath, readNow, drops }: {
+export function useAddSources({ rootPath, readNow, drops, cited }: {
   rootPath: string | null;
   /** Reads the folder again once something went in. */
   readNow: () => Promise<unknown>;
   /** Whether a drop anywhere on the window is taken here too. */
   drops: boolean;
+  /** The sources a claim rests on now. */
+  cited: ReadonlySet<string>;
 }) {
   const t = useTranslations('organization');
   const tLibrary = useTranslations('library');
@@ -38,7 +40,7 @@ export function useAddSources({ rootPath, readNow, drops }: {
   const closeTaken = useCallback((paths: readonly string[]) => {
     setReading((current) => (current && paths.includes(current.path) ? null : current));
   }, []);
-  const sources = useOrganizationSources(rootPath, readNow, { onAdded: closeAdding, onTaking: closeTaken, drops });
+  const sources = useOrganizationSources(rootPath, readNow, { onAdded: closeAdding, onTaking: closeTaken, drops, cited });
 
   /*
    * A note is a source like a file: written once under `sources/notes/`, never over another. The

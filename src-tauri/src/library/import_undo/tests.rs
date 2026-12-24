@@ -218,6 +218,68 @@ fn a_link_put_where_a_copy_or_its_folder_was_removes_nothing() {
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/import-undo-protocol.ts";
 const WRITE_ENV: &str = "IMPORT_UNDO_WRITE_BINDINGS";
 
+/// A person who keeps the vault's copy may put a link to it where their own file was.
+#[cfg(unix)]
+#[test]
+fn a_copy_the_original_now_links_to_is_the_only_one_and_stays() {
+    use std::os::unix::fs::symlink;
+    let (fixture, vault) = fixture_with_vault("undo-linked-original");
+    let root = Path::new(&vault);
+    for name in ["one.txt", "two.txt", "three.txt"] {
+        plant_file(&fixture.join(name), 90);
+    }
+    let picked = ["one.txt", "two.txt", "three.txt"]
+        .map(|name| offer_as_picked(&fixture.join(name)))
+        .to_vec();
+    import(&vault, "linked", picked);
+    // One leads to its own copy, the next to another copy of the same bytes.
+    for (name, copy) in [("one.txt", "one.txt"), ("two.txt", "one.txt")] {
+        fs::remove_file(fixture.join(name)).unwrap();
+        symlink(root.join("sources").join(copy), fixture.join(name)).unwrap();
+    }
+
+    let report = undo(&vault, "linked");
+
+    assert_eq!(report.removed, ["sources/three.txt"]);
+    assert_eq!(
+        kept(&report),
+        [
+            ("sources/one.txt", KeptReason::OriginalGone),
+            ("sources/two.txt", KeptReason::OriginalGone),
+        ]
+    );
+    assert_eq!(fs::read(fixture.join("one.txt")).unwrap().len(), 90);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_copy_stays_when_the_folder_of_its_original_became_a_link_to_it() {
+    use std::os::unix::fs::symlink;
+    let (fixture, vault) = fixture_with_vault("undo-linked-folder");
+    let root = Path::new(&vault);
+    let original = fixture.join("drop/ours/a.txt");
+    plant_file(&original, 90);
+    let key = original.to_string_lossy().into_owned();
+    let offer = SourceOffer::of_file(
+        crate::verbatim::canonicalize(&original).unwrap(),
+        "ours/a.txt".into(),
+    )
+    .unwrap();
+    remember_source_offer(key.clone(), offer);
+    import(&vault, "folder", vec![key]);
+    fs::remove_dir_all(fixture.join("drop/ours")).unwrap();
+    symlink(root.join("sources/ours"), fixture.join("drop/ours")).unwrap();
+
+    let report = undo(&vault, "folder");
+
+    assert!(report.removed.is_empty());
+    assert_eq!(
+        kept(&report),
+        [("sources/ours/a.txt", KeptReason::OriginalGone)]
+    );
+    assert_eq!(fs::read(&original).unwrap().len(), 90);
+}
+
 fn declaration<T: TS>(config: &Config) -> String {
     format!(
         "{}export {}\n",

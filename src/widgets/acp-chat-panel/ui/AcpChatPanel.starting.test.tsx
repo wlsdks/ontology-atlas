@@ -362,11 +362,14 @@ describe('guarded investigation opening request',()=>{
  it('sends exactly once after source revalidation and retains ordinary permission review',async()=>{
    const view=await bootSession({},modes);const consumed=vi.fn();const rejected=vi.fn();
    const revalidate=vi.fn(async()=>true);
-   const openingRequest={text:'Investigate the selected evidence.',nonce:601,scopeKey:'scope-A',investigation:{runtimeId:'claude-acp',revalidate}};
+   const openingRequest={text:'Investigate the selected evidence.',shown:'Check the coupon',nonce:601,scopeKey:'scope-A',investigation:{runtimeId:'claude-acp',revalidate}};
    const props={openingRequest,requestScopeKey:'scope-A',onOpeningRequestSent:consumed,onOpeningRequestRejected:rejected};
    view.rerenderPanel(props);view.rerenderPanel(props);
    await waitFor(()=>expect(bridge.sent.filter(row=>row.method==='session/prompt')).toHaveLength(1));
    expect(revalidate).toHaveBeenCalledOnce();
+   expect(bridge.sent.find(row=>row.method==='session/prompt')!.params).toMatchObject({prompt:[{text:'Ontology Atlas: `Check the coupon`\n\nInvestigate the selected evidence.'}]});
+   expect(screen.getByText('Check the coupon')).toBeVisible();
+   expect(screen.queryByText('Investigate the selected evidence.')).toBeNull();
    emit(permissionRequest('/vault/ontology/concept.md',901));
    await screen.findByTestId('acp-permission-allow');
    expect(answerFor(901)).toBeUndefined();

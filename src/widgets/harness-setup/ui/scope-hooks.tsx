@@ -186,20 +186,12 @@ function FileNotes({ file, scopes, t }: { file: ScopeFile; scopes: HarnessScopes
       </p>
     );
   }
+  if (file.hooksTruncated === 0) return null;
   const shown = file.hooks.length;
   return (
-    <>
-      {file.hooksTruncated > 0 ? (
-        <p data-scope-file-note="truncated" className={cn('pt-0.5', NOTE)}>
-          {say('scopes.now.truncated', { shown, total: shown + file.hooksTruncated })}
-        </p>
-      ) : null}
-      {file.unknownEvents > 0 ? (
-        <p data-scope-file-note="unknown-events" className={cn('pt-0.5', NOTE)}>
-          {say('scopes.now.unknownEvents', { count: file.unknownEvents })}
-        </p>
-      ) : null}
-    </>
+    <p data-scope-file-note="truncated" className={cn('pt-0.5', NOTE)}>
+      {say('scopes.now.truncated', { shown, total: shown + file.hooksTruncated })}
+    </p>
   );
 }
 
@@ -268,6 +260,7 @@ function ScopePlaceHeading({
   const lead = files[0]!;
   const tools = [...new Set(files.map((file) => file.tool))];
   const name = say(`scopes.group.${place.words}`);
+  const unknownEvents = files.reduce((sum, file) => sum + file.unknownEvents, 0);
   const count = place.rows?.length ?? place.headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
   return (
     <div
@@ -311,6 +304,9 @@ function ScopePlaceHeading({
       {files.map((file) => (
         <FileNotes key={file.id} file={file} scopes={scopes} t={t} />
       ))}
+      {unknownEvents > 0 ? (
+        <p data-scope-file-note="unknown-events" className={cn('pt-0.5', NOTE)}>{say('scopes.now.unknownEvents', { count: unknownEvents })}</p>
+      ) : null}
       {files.flatMap((file) =>
         findingsOfFile(file, findings).map((finding) => <FindingLine key={`${file.id}:${finding.kind}`} finding={finding} scopes={scopes} t={t} />),
       )}
