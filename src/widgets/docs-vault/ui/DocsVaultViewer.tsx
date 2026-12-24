@@ -21,6 +21,7 @@ import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { wikiSectionLabels } from '@/shared/lib/library/wiki-sections';
 import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
+import { isRetainedAnswerPath } from '@/features/library';
 import { topologyProjectAddress } from '@/entities/project';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
@@ -209,8 +210,8 @@ export function DocsVaultViewer({
   );
   const sectionWords = useMemo<WikiSectionWords>(() => ({
     labels: wikiSectionLabels(libraryT),
-    empty: libraryT('wiki.sectionEmpty'),
-  }), [libraryT]);
+    empty: isRetainedAnswerPath(doc.slug) ? null : libraryT('wiki.sectionEmpty'),
+  }), [doc.slug, libraryT]);
   const ownSource = ownSourceOf(doc.slug, doc.frontmatter?.sources);
   const isLibraryReader = linkTargets !== undefined;
   /* Only the Library reader names sections and joins page links; every surface words its citations. */

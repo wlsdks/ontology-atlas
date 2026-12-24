@@ -15,6 +15,11 @@ export function claimFlatGraphFolder(folder: string): void {
   rememberedFolder = folder;
 }
 
+/** Lets every place of this session go, so the next layout is the one the folder opens to. */
+export function forgetFlatGraphPlaces(): void {
+  remembered = null;
+}
+
 /** Whether `folder` is the one remembered; a map not told its folder yet (`null`) still shows the last one named. */
 const isRemembered = (folder: string | null) => folder === null || folder === rememberedFolder;
 

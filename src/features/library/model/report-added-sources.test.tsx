@@ -46,3 +46,14 @@ it('names each file an Add files could not copy, with its reason, and counts tho
   expect(said).not.toContain(' f:');
   expect(said).toContain('+2');
 });
+
+it("takes the last failure's notice down once a later Add files copies everything", () => {
+  const show = vi.fn();
+  const dismiss = vi.fn();
+  const toasts = { t: Object.assign((key: string) => key, {}), toast: { show, dismiss } } as never;
+  const row = (status: 'added' | 'failed') => ({ pickedName: 'a.md', relativePath: null, sha256: null, size: null, status, reason: 'disk-full' });
+  reportAddedSources({ results: [row('failed')], importId: null, cancelled: false } as never, toasts);
+  expect(dismiss).not.toHaveBeenCalled();
+  reportAddedSources({ results: [row('added')], importId: null, cancelled: false } as never, toasts, { isAddedShown: true });
+  expect(dismiss).toHaveBeenCalledWith(show.mock.calls[0]![3].offer);
+});

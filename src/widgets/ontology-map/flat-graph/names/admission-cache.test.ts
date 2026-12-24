@@ -59,7 +59,7 @@ function sweep(from: number, to: number, trips: number): number[] {
   return Array.from({ length: trips }, () => [...leg(from, to), ...leg(to, from)]).flat();
 }
 
-type Attention = Pick<NameInput, "lit" | "focusId" | "attentionKey" | "selected" | "named" | "reach" | "lines" | "openStarId" | "asked">;
+type Attention = Pick<NameInput, "lit" | "focusId" | "attentionKey" | "selected" | "named" | "reach" | "lines" | "openStarId" | "asked" | "fresh">;
 const REST: Attention = { lit: null, focusId: null, attentionKey: "rest", selected: false, named: new Set(), reach: null, lines: [], openStarId: null };
 function openStar(domainId: string): Attention {
   const a = cachedGraphAttention(model, domainId, true);
@@ -124,5 +124,37 @@ describe("a path the person asked for", () => {
     namesAt(shared, FIT, { ...REST, asked: [unnamed[1]!, unnamed[2]!] });
     expect(namesAt(shared, FIT, { ...REST, asked })).toEqual(namesAt({ ...layout }, FIT, { ...REST, asked }));
     expect(namesAt(shared, FIT, REST)).toEqual(namesAt({ ...layout }, FIT, REST));
+  });
+});
+
+describe("what an agent just changed", () => {
+  /** Far enough out that the names at rest leave many capabilities without one. */
+  const OUT = FIT * 0.6;
+  const shared = { ...layout };
+  const atRest = namesAt(shared, OUT, REST);
+  const unnamed = [...model.capabilityById.keys()].filter((id) => !atRest.ids.has(id));
+  const boxesOf = (admission: NameAdmission) => admission.names.map((n) => {
+    const at = layout.positions.get(n.id)!;
+    return { id: n.id, minX: at.x * OUT + n.box.minX, maxX: at.x * OUT + n.box.maxX, minY: at.y * OUT + n.box.minY, maxY: at.y * OUT + n.box.maxY };
+  });
+
+  it("is named where it stands though the names at rest crowd it out, over no other concept's name and beside nearly all of them", () => {
+    expect(unnamed.length).toBeGreaterThan(5);
+    const named = unnamed.filter((id) => {
+      const made = namesAt(shared, OUT, { ...REST, fresh: [id] });
+      const lost = [...atRest.ids].filter((other) => !made.ids.has(other));
+      expect(lost.length, `${id} pushed out ${lost.join(", ")}`).toBeLessThanOrEqual(2);
+      const boxes = boxesOf(made);
+      const own = boxes.filter((b) => b.id === id);
+      for (const a of own) for (const b of boxes) if (b.id !== id) expect(a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY, `${id} over ${b.id}`).toBe(false);
+      return own.length > 0;
+    });
+    // Measured on the frozen map: 9 of the 12 the names at rest leave out; the other 3 have no clear side.
+    expect(named.length).toBeGreaterThanOrEqual(Math.floor(unnamed.length * 0.7));
+  });
+
+  it("leaves the names at rest as they were once the mark is gone", () => {
+    namesAt(shared, OUT, { ...REST, fresh: [unnamed[0]!] });
+    expect(namesAt(shared, OUT, REST)).toBe(atRest);
   });
 });

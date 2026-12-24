@@ -164,7 +164,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
       knownSources: ["sources/room.md", "sources/plan.md"],
     });
     expect(page.problems).toEqual([]);
-    expect(page.text).toContain("## Summary\n\nWhat is the current capacity?");
+    expect(page.text).toContain("## Summary\n\nThe room holds 18 participants.");
     expect(page.text).toContain("## Facts\n\n- The room holds 18 participants. [[src:sources/room.md#l1]]");
     expect(page.text).toContain("## Decisions\n\n## Open questions\n\n- Approval of the announcement remains unresolved.");
     expect(page.text).toContain("## Not in sources\n\n");

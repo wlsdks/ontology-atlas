@@ -183,16 +183,17 @@ export function LibraryDocumentColumn({
     landingCleanupRef.current = () => undo?.();
   }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, reducedMotion]);
   const isDraft = draft !== null;
-  // The folder answers a page's headings, and the draft is not in it.
-  const [draftHeadings, setDraftHeadings] = useState<DrawnHeading[]>(NO_HEADINGS);
-  // The saved answer's hold the outline's place until the draft is drawn.
-  const headings = isDraft && draftHeadings.length > 0 ? draftHeadings : outlineHeadings;
+  // The folder answers a page's headings: it does not hold a draft, and an answer leaves its empty sections out.
+  const listsAsDrawn = isDraft || selectedAnswer !== null;
+  const [asDrawn, setAsDrawn] = useState<DrawnHeading[]>(NO_HEADINGS);
+  // The file's hold the outline's place until the page is drawn.
+  const headings = listsAsDrawn && asDrawn.length > 0 ? asDrawn : outlineHeadings;
   const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
     painted.set(body === null ? null : citations);
     if (body === null) return;
     standWherePageLands();
-    setDraftHeadings(isDraft ? drawnHeadings(pageBodyRef.current) : NO_HEADINGS);
-  }, [isDraft, pageBodyRef, painted, standWherePageLands]);
+    setAsDrawn(listsAsDrawn ? drawnHeadings(pageBodyRef.current) : NO_HEADINGS);
+  }, [listsAsDrawn, pageBodyRef, painted, standWherePageLands]);
   useLayoutEffect(() => {
     if (paintedBeforeScrollerRef.current) standWherePageLands();
   });

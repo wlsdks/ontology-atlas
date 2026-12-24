@@ -42,7 +42,7 @@ interface ToastAction {
 interface ToastMetadata {
   description?: string;
   /**
-   * Names the act whose Undo this toast offers. A later toast of the same act takes its place, and
+   * Names the act this toast speaks for, such as the one its Undo takes back. A later toast of the same act takes its place, and
    * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
    */
   offer?: string;

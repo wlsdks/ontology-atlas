@@ -123,6 +123,26 @@ export function admitNamesAt(input: NameInput): NameAdmission {
   return admit(withSelectedRadius(input), zoomStep(input.scale, input.tokens.zoomStepsPerOctave), null, null);
 }
 
+/** The step held under `attention`, or `make`'s, given the nearest step held; at most `FOCUS_CACHE_MAX` steps are kept. */
+function admittedUnder(focus: NameSteps["focus"], attention: string, step: number, make: (beside: NameAdmission | null) => NameAdmission): NameAdmission {
+  let steps = focus.get(attention);
+  const hit = steps?.get(step);
+  if (hit) return hit;
+  let admitted = 0;
+  for (const kept of focus.values()) admitted += kept.size;
+  if (admitted >= FOCUS_CACHE_MAX) {
+    focus.clear();
+    steps = undefined;
+  }
+  if (!steps) {
+    steps = new Map();
+    focus.set(attention, steps);
+  }
+  const made = make(nearest(steps, step, true) ?? nearest(steps, step, false));
+  steps.set(step, made);
+  return made;
+}
+
 /**
  * Names admitted at the camera's quantised zoom step, cached per step so pan and drag never
  * re-run admission. Without attention, a step's names include every name of the nearest admitted
@@ -147,35 +167,32 @@ export function admittedNames(input: NameInput): NameAdmission {
   const asked = input.asked ?? NOTHING_ASKED;
   if (input.lit !== null || (input.openStarId ?? null) !== null || asked.length > 0) {
     const attention = `${input.attentionKey}|${input.openStarId ?? ""}|${asked.join("\n")}`;
-    let steps = held.focus.get(attention);
-    const hit = steps?.get(step);
-    if (hit) return hit;
-    let admitted = 0;
-    for (const kept of held.focus.values()) admitted += kept.size;
-    if (admitted >= FOCUS_CACHE_MAX) {
-      held.focus.clear();
-      steps = undefined;
-    }
-    if (!steps) {
-      steps = new Map();
-      held.focus.set(attention, steps);
-    }
     // Under attention a step names what the attention asks, each name on the side it took at the
     // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
-    const beside = nearest(steps, step, true) ?? nearest(steps, step, false);
     // The titles of several projects stay as they stand at rest, but for what the attention needs.
-    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null, beside ?? held.rest.get(step) ?? null);
-    steps.set(step, made);
-    return made;
+    return admittedUnder(held.focus, attention, step, (beside) =>
+      admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null, beside ?? held.rest.get(step) ?? null));
   }
-  const hit = held.rest.get(step);
+  const atRest = namesAtRest(input, step, floor, held.rest);
+  const fresh = input.fresh ?? NOTHING_ASKED;
+  if (fresh.length === 0) return atRest;
+  return admittedUnder(held.focus, `fresh|${fresh.join("\n")}`, step, () => admit({ ...restInputOf(input), fresh }, step, atRest, null));
+}
+
+/** The input as the map rests: nothing lit, chosen or drawn between. */
+function restInputOf(input: NameInput): NameInput {
+  return { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [], fresh: null };
+}
+
+function namesAtRest(input: NameInput, step: number, floor: number, rest: Map<number, NameAdmission>): NameAdmission {
+  const hit = rest.get(step);
   if (hit) return hit;
-  const restInput = { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
+  const restInput = restInputOf(input);
   const closest = zoomStep(floor > 0 ? floor : input.scale, input.tokens.zoomStepsPerOctave) + CLOSEST_STEPS;
-  if (input.model.projects.length > 1 && input.sizesAt && step <= closest) return admitOutwards(restInput, input.sizesAt, step, closest, held.rest);
-  const below = nearest(held.rest, step, true);
-  const above = nearest(held.rest, step, false);
+  if (input.model.projects.length > 1 && input.sizesAt && step <= closest) return admitOutwards(restInput, input.sizesAt, step, closest, rest);
+  const below = nearest(rest, step, true);
+  const above = nearest(rest, step, false);
   const made = admit(restInput, step, below, above?.ids ?? null, undefined, below ?? above);
-  held.rest.set(step, made);
+  rest.set(step, made);
   return made;
 }
