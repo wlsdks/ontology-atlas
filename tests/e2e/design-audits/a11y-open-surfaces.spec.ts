@@ -96,10 +96,15 @@ async function openAndAudit(page: Page, o: Opener) {
   if (o.libraryWorkReceipt) {
     const harness = await openLibraryWorkScenario(page);
     await harness.read(page);
-    await expect(page.getByTestId("library-work-current")).toBeVisible();
-    // Recent lists finished work only, so the read finishes before the list has a row to open.
     await harness.wait(page);
-    await expect(page.getByTestId("library-work-current")).toHaveAttribute("data-work-kind", "waiting");
+    await page.getByTestId("acp-permission-allow").click();
+    await harness.write(page);
+    await harness.finish(page);
+    // While pages are written their list says what runs; an open page has the line with the history.
+    const row = page.locator('[data-testid="library-writing-row"][data-path="sources/architecture.docx"]');
+    await expect(row).toHaveAttribute("data-state", "page");
+    await row.getByRole("button").click();
+    await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "wiki");
   }
   if (!o.libraryWorkReceipt) {
     await installDesktopRailRuntime(page, {}, { fast: [READY_RUNTIME], probed: [READY_RUNTIME] });
