@@ -43,7 +43,6 @@ export const DECLARED_CLIMBS = {
       'Err(_) => match probe.parent()',
       'let is_one_name = !name.is_empty() && name != ".." && name != "." && !name.contains([\'/\', \'\\\\\', \'\\0\'])',
       'let outside = directory.path().parent().expect("parent").join(format!( "outside-',
-      'let outside_target = directory .path() .parent() .expect("parent") .join("planted-target-that-does-not-exist.md")',
       'probe = probe.parent()?.to_path_buf()',
     ],
   },
