@@ -630,10 +630,11 @@ fn a_store_that_cannot_be_deleted_whole_still_says_whose_it_is() {
         UndoStore::forget(&place.stores, &place.vault).unwrap_err();
         let (operation, path) = run.reached().unwrap();
         assert_eq!(operation, Operation::Remove);
-        assert_eq!(
-            path.parent().and_then(Path::parent),
-            Some(&*place.stores),
-            "the copies go before the folder that says whose they are"
+        let holds = path.parent().and_then(Path::parent).unwrap();
+        assert!(
+            confined_files::is_within(&place.stores, holds)
+                && confined_files::is_within(holds, &place.stores),
+            "the copies go before the folder that says whose they are: {path:?}"
         );
     }
 }

@@ -12,8 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::blocking::run_blocking;
-use crate::git::code_sources::CodeSources;
-use crate::git::evidence::folder_history::repository_around;
+use crate::git::CodeSources;
 use crate::vault::scope::canonical_root;
 use crate::work_status::checkout_dir;
 
@@ -63,10 +62,8 @@ fn checkouts(root: &Path) -> Vec<PathBuf> {
 
 /// The Git folder of each checkout the notes of `root` are read against.
 fn checkouts_of(root: &Path) -> Vec<PathBuf> {
-    let around = repository_around(root).ok();
-    let code = CodeSources::of(root, around.as_deref().unwrap_or(root));
-    let roots = around.as_deref().into_iter().chain(code.reached_folders());
-    let mut found: Vec<PathBuf> = roots.filter_map(checkout_dir).collect();
+    let code = CodeSources::of_any(root);
+    let mut found: Vec<PathBuf> = code.repositories().filter_map(checkout_dir).collect();
     found.sort();
     found.dedup();
     found

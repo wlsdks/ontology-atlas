@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { giveOwnGitHome } from '../lib/test-git/own-git-config.mjs';
 import { domains } from './contract.mjs';
 import { nextSteps, plan, write } from './operation-new.mjs';
 import { plantedRepository } from './planted-repository.mjs';
 
+giveOwnGitHome();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ASK = { domain: 'shelf-facts', kind: 'fetch', name: 'shelf_notes', summary: 'The notes of one shelf.' };
 const NEW_DOMAIN = { ...ASK, domain: 'trial-facts', 'belongs-to': 'machine' };
@@ -25,7 +28,7 @@ after(() => repositories.forEach(({ remove }) => remove()));
 /** What budget Q24 allows: files made, lines added and files they are added to. */
 function budget(text, of) {
   const row = text.split('\n').find((line) => line.startsWith('| **Q24** |')) ?? '';
-  const [, files, lines, lists] = new RegExp(`${of}: (\\d+) new files, and (\\d+) lines in (\\d+) files`).exec(row) ?? [];
+  const [, files, lines, lists] = new RegExp(`${of}: (\\d+) new files, and (\\d+) lines? in (\\d+) files?`).exec(row) ?? [];
   assert.ok(files, `Q24 says nothing of "${of}: <n> new files, and <n> lines in <n> files"`);
   return { files: Number(files), lines: Number(lines), lists: Number(lists) };
 }
@@ -81,17 +84,19 @@ describe('the scaffold', () => {
     assert.equal(stubs.text.match(/panic!\(\s*"\[R-TEST-13\] `shelf_notes_tests\.rs` still holds/g).length, 2);
   });
 
-  it('registers an operation in each list, and refuses to write it twice', () => {
+  it('registers an operation by one line, and refuses to write it twice', () => {
     const { make, once, read } = planted();
     make({ summary: 'What "it" is: a \\ path.' });
     const list = 'src-tauri/src/shelf_facts/operations.rs';
-    for (const line of ['\nmod shelf_notes;', '\nmod shelf_notes_tests;', '\nuse shelf_notes::ShelfNotes;', '\n    catalogue.fetch::<ShelfNotes>(reads.clone());\n}']) once(list, line);
-    once('src-tauri/src/shelf_facts/operations/generated_types_tests.rs', '\n        .fetch::<ShelfNotes>()\n}');
+    once(list, '\n    fetch shelf_books::ShelfBooks;\n    fetch shelf_notes::ShelfNotes;\n}');
     const operation = 'src-tauri/src/shelf_facts/operations/shelf_notes.rs';
     once(operation, 'use crate::shelf_facts::reads::Reads;');
     once(operation, 'const SUMMARY: &\'static str = "What \\"it\\" is: a \\\\ path.";');
+    once(operation, '\n#[cfg(test)]\n#[path = "shelf_notes_tests.rs"]\nmod tests;\n');
     once(operation, '#[wire(input)]\npub(crate) struct ShelfNotesInput {');
     assert.doesNotMatch(read(operation), /TheDomain|NewFetch|new_fetch/);
+    make({ name: 'desk_rows' });
+    once(list, ' for Reads;\n    fetch desk_rows::DeskRows;\n    fetch shelf_books');
     assert.throws(() => make({}), /shelf_notes\.rs is there already$/);
   });
 
@@ -103,18 +108,19 @@ describe('the scaffold', () => {
     once('src-tauri/src/lib.rs', '\n    trial_facts::register(catalogue, &trial_facts::Reads);\n}');
     assert.match(read('src/shared/lib/atlas-client/call.ts'), /^type Operations = .* & TrialFactsOperations;$/m);
     once('src-tauri/crates/trial-facts/Cargo.toml', 'domain = "machine"');
-    once('src-tauri/crates/trial-facts/src/operations.rs', '\n    catalogue.fetch::<ShelfNotes>(reads.clone());\n}');
+    once('src-tauri/crates/trial-facts/src/operations.rs', '\n    pub register for Reads;\n    fetch shelf_notes::ShelfNotes;\n}');
     assert.ok(domains(root).some(({ id }) => id === 'trial-facts'));
     const second = { domain: 'trial-facts', kind: 'query', name: 'trial_rows' };
     assert.equal(plan({ ...ASK, ...second }, root).creates.length, 2);
     make(second);
-    once('src-tauri/crates/trial-facts/src/operations.rs', '\n    catalogue.query::<TrialRows>(reads.clone());\n}');
+    once('src-tauri/crates/trial-facts/src/operations.rs', '\n    fetch shelf_notes::ShelfNotes;\n    query trial_rows::TrialRows;\n}');
   });
 
   it('gives a module of the app its first list', () => {
     const { make, once } = planted();
     make({ domain: 'desks', name: 'desk_rows' });
     once('src-tauri/src/desks.rs', '\npub(crate) mod operations;');
+    once('src-tauri/src/desks/operations.rs', '\n    pub(crate) register for Reads;\n    fetch desk_rows::DeskRows;\n}');
     once('src-tauri/src/desks/operations/desk_rows.rs', 'use crate::desks::reads::Reads;');
     once('src-tauri/src/lib.rs', '\n    desks::operations::register(catalogue, &desks::reads::Reads);\n}');
   });
@@ -140,6 +146,37 @@ describe('the scaffold', () => {
     once('src-tauri/src/compositions.rs', '\npub(crate) mod quiet_room;');
     once('src-tauri/src/lib.rs', '\n    compositions::quiet_room::operations::register(catalogue, &compositions::quiet_room::reads::Reads);\n}');
     assert.ok(domains(root).some(({ id }) => id === 'quiet-room'));
+  });
+});
+
+describe('two operations of one domain, made on two branches', () => {
+  it('merge with every line of both, and one leaves with its line and its files', () => {
+    const { root, make, read } = planted();
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const commit = (subject) => {
+      git('add', '--all');
+      git('commit', '-q', '-m', subject);
+    };
+    const list = 'src-tauri/src/shelf_facts/operations.rs';
+    cpSync(path.join(ROOT, '.gitattributes'), path.join(root, '.gitattributes'));
+    git('init', '-q', '-b', 'main');
+    commit('the shelf');
+    const before = read(list);
+    for (const name of ['shelf_notes', 'shelf_loans']) {
+      git('checkout', '-q', '-b', name, 'main');
+      make({ name });
+      commit(name);
+    }
+    git('merge', '-q', '--no-edit', 'shelf_notes');
+    assert.deepEqual(read(list).match(/fetch \w+/g).sort(), ['fetch shelf_books', 'fetch shelf_loans', 'fetch shelf_notes']);
+
+    for (const [name, type] of [['shelf_notes', 'ShelfNotes'], ['shelf_loans', 'ShelfLoans']]) {
+      writeFileSync(path.join(root, list), read(list).replace(`    fetch ${name}::${type};\n`, ''));
+      for (const file of [name, `${name}_tests`]) rmSync(path.join(root, `src-tauri/src/shelf_facts/operations/${file}.rs`));
+    }
+    assert.equal(read(list), before);
+    commit('both leave');
+    assert.equal(git('diff', '--stat', 'main'), '');
   });
 });
 

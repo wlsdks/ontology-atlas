@@ -1,5 +1,7 @@
 use super::*;
 use crate::llm::tests::temp_vault;
+#[cfg(unix)]
+use crate::llm_audit::tests::only_request;
 use std::cell::Cell;
 use std::fs;
 
@@ -125,10 +127,27 @@ fn a_gemini_key_rejected_with_400_is_a_rejection_not_a_failure() {
     assert!(!result.ok);
     assert!(result.denied, "400 must read as denied");
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "denied");
     assert_eq!(line["host"], "generativelanguage.googleapis.com");
     fs::remove_dir_all(&vault).ok();
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn a_check_whose_end_is_not_recorded_is_not_called_unsent() {
+    let vault = temp_vault("end-lost");
+    let result = verify_with(
+        "openai",
+        &vault,
+        &Target::Vendor { secret: "sk-test" },
+        |_| {
+            llm_audit::tests::block_the_end(&vault);
+            Ok(HttpEcho::status_only(200, 10))
+        },
+    );
+    let failure = result.unwrap_err();
+    assert!(failure.starts_with("audit-end-failed: "), "{failure}");
 }
 
 #[cfg(unix)]
@@ -145,7 +164,7 @@ fn a_400_from_a_bearer_vendor_is_still_a_plain_failure() {
     .unwrap();
     assert!(!result.denied);
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "error");
     fs::remove_dir_all(&vault).ok();
 }
@@ -162,7 +181,7 @@ fn every_recorded_call_names_the_host_it_went_to() {
     )
     .unwrap();
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["host"], "api.openai.com");
     assert_eq!(line["v"], 1);
     fs::remove_dir_all(&vault).ok();
@@ -210,8 +229,7 @@ fn a_successful_check_leaves_exactly_one_complete_line() {
     assert_eq!(result.http_status, Some(200));
 
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    assert_eq!(raw.lines().count(), 1);
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "ok");
     assert_eq!(line["purpose"], "verify");
     assert_eq!(line["scope"]["vaultChars"], 0);
@@ -234,7 +252,7 @@ fn a_rejected_key_is_recorded_as_denied_not_as_an_error() {
     assert!(!result.ok);
     assert_eq!(result.http_status, Some(401));
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "denied");
     fs::remove_dir_all(&vault).ok();
 }
@@ -256,7 +274,7 @@ fn a_network_failure_is_still_recorded() {
     assert!(!result.ok);
     assert!(result.message.is_some());
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "error");
     assert_eq!(line["httpStatus"], serde_json::Value::Null);
     fs::remove_dir_all(&vault).ok();
@@ -342,7 +360,7 @@ fn a_local_check_records_localhost_and_hands_back_the_model_list() {
     assert_eq!(result.body.as_deref(), Some(listing));
 
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["provider"], "local");
     assert_eq!(line["host"], "localhost:11434");
     assert_eq!(line["outcome"], "ok");

@@ -161,15 +161,6 @@
     ],
     "why": "The host mints it only for a JSON-RPC error the server raises before any handler runs (a malformed line, an unknown method, params that are not a call), and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
-  "vault-unreadable": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src/entities/workarounds/model/use-workarounds-report.ts"
-      }
-    ],
-    "why": "Nothing was pressed: the Workarounds lens stops offering its count."
-  },
   "organization-file-changed": {
     "reader": "screen",
     "read": [
@@ -378,5 +369,14 @@
       }
     ],
     "why": "The folder stays on the list, as something Atlas keeps of it could not be deleted; the reason is in the app log and another press deletes the rest."
+  },
+  "unknown-operation": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/transports/page.rs"
+      }
+    ],
+    "why": "It never reaches the page: the page's transport hands a name the catalogue does not hold to the old command list, and a name neither knows becomes `bridge-broken`."
   }
 }

@@ -57,9 +57,9 @@ fn log_of(lines: &[Value]) -> String {
 }
 
 #[test]
-fn the_lines_the_writer_writes_are_eight_requests() {
+fn the_lines_the_writer_writes_and_those_of_older_builds_are_eleven_requests() {
     let told = read(FIXTURE, 50);
-    assert_eq!(counts(&told), [8, 0, 0]);
+    assert_eq!(counts(&told), [11, 0, 0]);
     let row = |to: &str, purpose: &str, what: Value, ended: &str| json!({ "to": to, "purpose": purpose, "what": what, "ended": ended });
     let vault = |chars: u64| json!({ "kind": "vault", "chars": chars });
     let mut seen = rows(&told).clone();
@@ -95,12 +95,21 @@ fn the_lines_the_writer_writes_are_eight_requests() {
                 json!({ "kind": "question", "chars": 17 }),
                 "ok"
             ),
+            // From here on, as this build writes them; the runs are as they were.
+            row(
+                "127.0.0.1:11434",
+                "embed-query",
+                json!({ "kind": "question", "chars": 17 }),
+                "ok"
+            ),
             row(
                 "127.0.0.1:11434",
                 "model-download",
                 json!({ "kind": "download", "model": "bge-m3" }),
                 "ok"
             ),
+            row("api.anthropic.com", "verify", vault(0), "denied"),
+            row("api.anthropic.com", "ask", vault(1020), "ok"),
         ]
     );
 }
@@ -217,6 +226,102 @@ fn a_run_is_one_row_that_says_what_it_planned_until_it_closes() {
         rows(&told)[1]["what"],
         json!({ "kind": "passages", "passages": 4, "chars": 40 })
     );
+}
+
+/// A question sent to `to` whose end is a line of its own.
+fn sent(to: &str, id: &str) -> Value {
+    with(line(to), json!({ "id": id, "outcome": null }))
+}
+
+fn end(id: &str, outcome: &str) -> Value {
+    json!({ "v": 1, "at": "2026-12-24T07:00:01.000Z", "closes": id, "host": "gone.example", "outcome": outcome, "httpStatus": 200, "responseChars": 1, "durationMs": 1 })
+}
+
+fn ends(told: &Value) -> Vec<(&str, &str)> {
+    rows(told)
+        .iter()
+        .map(|row| {
+            let text = |name: &str| row[name].as_str().expect("a text");
+            (text("to"), text("ended"))
+        })
+        .collect()
+}
+
+#[test]
+fn each_of_two_requests_in_flight_gets_its_own_end_whichever_comes_first() {
+    let lines = [
+        sent("a", "1"),
+        sent("b", "2"),
+        end("2", "error"),
+        end("1", "ok"),
+        sent("c", "3"),
+    ];
+    let told = read(&log_of(&lines), 5);
+    assert_eq!(counts(&told), [3, 0, 0]);
+    assert_eq!(ends(&told), [("a", "ok"), ("b", "error"), ("c", "unknown")]);
+}
+
+#[test]
+fn an_end_after_a_cut_line_still_reaches_its_request() {
+    let log = format!("{}\n{{\"v\":1,\"at\n{}\n", sent("a", "1"), end("1", "ok"));
+    let told = read(&log, 5);
+    assert_eq!((counts(&told), ends(&told)), ([1, 0, 1], vec![("a", "ok")]));
+}
+
+/// A merge in Git can keep a line of both sides.
+#[test]
+fn an_end_written_twice_says_no_more_than_once() {
+    let lines = [
+        sent("a", "1"),
+        end("1", "denied"),
+        sent("b", "2"),
+        end("1", "ok"),
+        end("1", "denied"),
+    ];
+    let told = read(&log_of(&lines), 1);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    let told = read(&log_of(&lines), 5);
+    assert_eq!(ends(&told), [("a", "denied"), ("b", "unknown")]);
+}
+
+/// Git or a person can take the log away while a request is under way.
+#[test]
+fn an_end_whose_request_is_not_in_the_file_is_a_request_that_says_what_its_end_knows() {
+    let told = read(&log_of(&[line("a"), end("1", "denied"), end("1", "ok")]), 5);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    assert_eq!(
+        rows(&told)[1],
+        json!({
+            "sentAt": "2026-12-24T07:00:01.000Z",
+            "to": "gone.example",
+            "purpose": "unknown",
+            "what": { "kind": "unknown" },
+            "ended": "denied",
+        })
+    );
+    let run_is_no_request = [run("a", "1", "start"), end("1", "ok")];
+    let told = read(&log_of(&run_is_no_request), 5);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    assert_eq!(ends(&told), [("a", "open"), ("gone.example", "ok")]);
+}
+
+#[test]
+fn an_end_whose_row_is_past_adds_nothing() {
+    let past = read(&log_of(&[sent("a", "1"), line("b"), end("1", "ok")]), 1);
+    assert_eq!((counts(&past), hosts(&past)), ([2, 0, 0], vec!["b"]));
+}
+
+#[test]
+fn an_end_that_names_no_request_or_no_host_of_a_missing_one_is_damage() {
+    let nameless = with(end("1", "ok"), json!({ "closes": 1 }));
+    assert_eq!(counts(&read(&log_of(&[nameless]), 5)), [0, 0, 1]);
+    let no_host = with(end("1", "ok"), json!({ "host": null }));
+    assert_eq!(
+        counts(&read(&log_of(std::slice::from_ref(&no_host)), 5)),
+        [0, 0, 1]
+    );
+    let told = read(&log_of(&[sent("a", "1"), no_host]), 5);
+    assert_eq!((counts(&told), ends(&told)), ([1, 0, 0], vec![("a", "ok")]));
 }
 
 #[test]

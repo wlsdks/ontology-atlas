@@ -97,6 +97,7 @@ describe('deskLine', () => {
     ['modelMissing', 'modelMissing', 'resume', 'warning'],
     ['write', 'writeFailed', 'resume', 'danger'],
     ['auditBlocked', 'auditBlocked', 'resume', 'danger'],
+    ['auditEndFailed', 'auditEndFailed', 'resume', 'danger'],
     ['unreadable', 'unreadable', 'resume', 'danger'],
   ])('says %s with its sentence and press, before and after work was kept', (failure, message, action, tone) => {
     for (const phase of ['failed', 'stopped'] as const) {

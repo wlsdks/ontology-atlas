@@ -113,3 +113,7 @@ impl Fetches<WorkStatusRead> for Running {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "work_status_read_tests.rs"]
+mod tests;

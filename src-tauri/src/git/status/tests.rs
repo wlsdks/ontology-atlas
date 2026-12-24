@@ -115,9 +115,9 @@ fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
     for argument in ["@{u}", "get-url", "MERGE_HEAD", "symbolic-ref"] {
-        crate::git::stand_in::git_that_never_finishes(&programs, argument);
+        crate::test_git::stand_in::git_that_never_finishes(&programs, argument);
         let _installed =
-            crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+            crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(2));
         let error = git_status(scratch.vault()).map(|_| ()).unwrap_err();
         assert!(
             error.starts_with("git-read-timeout:"),

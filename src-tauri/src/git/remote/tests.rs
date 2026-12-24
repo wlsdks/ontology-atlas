@@ -227,8 +227,8 @@ fn a_git_that_never_answers_ends_a_pull_and_never_means_no_upstream() {
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
     let hung_on = |argument: &str| {
-        crate::git::stand_in::git_that_never_finishes(&programs, argument);
-        crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2))
+        crate::test_git::stand_in::git_that_never_finishes(&programs, argument);
+        crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(2))
     };
     let started = std::time::Instant::now();
     for argument in ["@{u}", "fmt-merge-msg"] {
@@ -533,7 +533,7 @@ fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
     scratch.git(&["remote", "set-url", "origin", address]);
     let folder = scratch.work.with_file_name("programs");
     std::fs::create_dir(&folder).unwrap();
-    let _programs = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60));
+    let _programs = crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60));
     let ssh_says = |line: &str| {
         crate::test_program::write_stand_in(
             &folder.join("ssh"),

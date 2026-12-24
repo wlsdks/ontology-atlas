@@ -1,7 +1,9 @@
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use atlas_contract::{Definite, FailureClass, FailureCode, PageType, Subject, WireInput};
+use atlas_contract::{
+    Definite, FailureClass, FailureCode, PageType, Subject, WireInput, lists_codes,
+};
 use confined_files::{SidecarError, VaultSidecar};
 use serde::Deserialize;
 
@@ -83,6 +85,7 @@ impl VaultRefused {
     }
 }
 
+#[lists_codes]
 impl FailureCode for VaultRefused {
     fn code(&self) -> &'static str {
         match self {

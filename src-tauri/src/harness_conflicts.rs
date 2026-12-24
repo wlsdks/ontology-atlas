@@ -117,14 +117,12 @@ impl Opened {
     /// granted, or no repository is there.
     fn granted(path: &str) -> Option<Self> {
         let chosen = crate::canonical_source_root(path).ok()?;
-        let search_path = app_search_path(&chosen)?;
-        let top = hardened_git::Repository::at(&chosen)
-            .with_search_path(search_path.clone())
+        let top = crate::git::hardened_repository(&chosen)
             .top_level()
             .ok()??;
         Some(Self {
             root: crate::canonical_source_root(&top.to_string_lossy()).ok()?,
-            environment: hardened_git::environment_with_search_path(search_path),
+            environment: crate::git::environment(),
         })
     }
 
@@ -151,7 +149,7 @@ impl Opened {
 
 /// The base branch every other screen measures against.
 fn find_base(run: &TextRead<'_>) -> Option<Base> {
-    crate::git::base_line::base_line(&|args: &[&str]| run(args)).map(|line| Base {
+    crate::git::base_line(&|args: &[&str]| run(args)).map(|line| Base {
         branch: line.branch,
         reference: line.reference,
     })
@@ -163,15 +161,6 @@ fn holds_secrets(path: &str) -> bool {
         crate::harness_source::scope::is_denied_name(part)
             || confined_files::is_credential_name(part)
     })
-}
-
-/// The `PATH` every `git` of the app starts with, which a Dock launch does not inherit.
-fn app_search_path(folder: &Path) -> Option<std::ffi::OsString> {
-    let command = crate::git::git_command(folder, &["--version"]).ok()?;
-    command
-        .get_envs()
-        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
-        .and_then(|(_, value)| value.map(std::ffi::OsStr::to_os_string))
 }
 
 fn folder_name(folder: &Path) -> String {

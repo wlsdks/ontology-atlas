@@ -30,8 +30,8 @@ use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 use confined_files::StoredRecord;
 
-pub mod causes;
-pub(crate) mod listed;
+pub(super) mod causes;
+mod listed;
 mod since;
 #[cfg(test)]
 mod tests;
@@ -274,7 +274,7 @@ impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
         let vault_dir = validate_vault_dir(vault_path)?;
         let around = super::repo::require_repo_root(&vault_dir)?;
-        let sources = CodeSources::of(&vault_dir, &around);
+        let sources = CodeSources::beside(&vault_dir, &around);
         Ok(Self { around, sources })
     }
 

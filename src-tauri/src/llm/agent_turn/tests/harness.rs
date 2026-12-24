@@ -271,11 +271,8 @@ pub(super) fn server_calls(vault: &Path) -> Vec<Value> {
 }
 
 pub(super) fn audit_lines(vault: &Path) -> Vec<Value> {
-    std::fs::read_to_string(crate::llm_audit::audit_log_path(vault))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(vault)).unwrap_or_default();
+    crate::llm_audit::tests::requests_in(&log)
 }
 
 pub(super) fn turn(

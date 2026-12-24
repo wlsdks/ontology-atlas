@@ -100,6 +100,7 @@ export const LIBRARY_VECTOR_FAILURES: Record<VectorFailure, VectorStatus> = {
   modelFailed: failedAfterWork("modelFailed", "worker-exited"),
   write: failedAfterWork("write", "vectors-store-failed"),
   auditBlocked: failedBeforeWork("auditBlocked", "embed-audit-blocked"),
+  auditEndFailed: failedBeforeWork("auditEndFailed", "embed-audit-end-failed"),
   unreadable: failedBeforeWork("unreadable", "vectors-walk-failed"),
 };
 

@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use syn::{Expr, Item, ItemFn, Stmt};
+use syn::Item;
 
 use crate::marks::{self, Call, Marks};
 use crate::service_crates;
@@ -270,15 +270,14 @@ pub fn line_offences(place: &str, text: &str) -> Vec<String> {
     let name = place.rsplit('/').next().unwrap_or(place);
     let instead = match name {
         "operations.rs" => "it lists operations, put the logic in `operations/<name>.rs`",
-        "lib.rs" => "it holds `mod` lines, named exports and `register`: put the rest in a module",
+        "lib.rs" => "it holds `mod` lines and named exports: put the rest in a module",
         _ => "it holds traits: put the rest beside what uses it",
     };
     let holds = |item: &Item| match item {
         Item::Use(_) => None,
         Item::Mod(module) if module.content.is_none() => None,
         Item::Trait(_) if name == "ports.rs" => None,
-        Item::Fn(function) if name != "ports.rs" && only_registers(function) => None,
-        Item::Macro(call) if name == "operations.rs" && spells(&call.mac) => None,
+        Item::Macro(call) if name == "operations.rs" && is_a_list(&call.mac) => None,
         Item::Fn(_) => Some("a function body"),
         _ => Some("more than its lines"),
     };
@@ -288,28 +287,7 @@ pub fn line_offences(place: &str, text: &str) -> Vec<String> {
         .collect()
 }
 
-fn spells(of: &syn::Macro) -> bool {
+fn is_a_list(of: &syn::Macro) -> bool {
     let last = of.path.segments.last();
-    last.is_some_and(|name| name.ident == "spelled_before_the_rules")
-}
-
-/// Whether `function` is `register` and each of its statements is one plain call.
-fn only_registers(function: &ItemFn) -> bool {
-    let is_a_line = |statement: &Stmt| {
-        let Stmt::Expr(line, _) = statement else {
-            return false;
-        };
-        let arguments = match line {
-            Expr::Call(call) => &call.args,
-            Expr::MethodCall(call) => &call.args,
-            _ => return false,
-        };
-        !arguments.iter().any(|argument| {
-            matches!(
-                argument,
-                Expr::Closure(_) | Expr::Block(_) | Expr::If(_) | Expr::Match(_)
-            )
-        })
-    };
-    function.sig.ident == "register" && function.block.stmts.iter().all(is_a_line)
+    last.is_some_and(|name| name.ident == "operations" || name.ident == "spelled_before_the_rules")
 }

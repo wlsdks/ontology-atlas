@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Item, Meta, Token};
 
@@ -147,10 +148,27 @@ fn keep_module(source: &mut ShippedSource, path: &str, items: Vec<Item>, folder:
             other => kept.push(other),
         }
     }
+    let listed: BTreeSet<String> = kept
+        .iter()
+        .flat_map(listed_operations)
+        .map(|line| line.segments[0].ident.to_string())
+        .collect();
     source.modules.push(Module {
         path: path.to_string(),
         items: kept,
     });
+    for name in listed {
+        let file = folder.join(format!("{name}.rs"));
+        // A line whose file is gone is T1's to name.
+        if file.is_file() {
+            read_file(
+                source,
+                &format!("{path}::{name}"),
+                &file,
+                &folder.join(&name),
+            );
+        }
+    }
     for module in nested {
         let name = module.ident.to_string();
         let child = format!("{path}::{name}");
@@ -167,6 +185,33 @@ fn keep_module(source: &mut ShippedSource, path: &str, items: Vec<Item>, folder:
         };
         read_file(source, &child, &file, &children);
     }
+}
+
+/// The `file::Type` of each line of an `act_door::operations!`.
+pub fn listed_operations(item: &Item) -> Vec<syn::Path> {
+    let Item::Macro(call) = item else {
+        return Vec::new();
+    };
+    let last = call.mac.path.segments.last();
+    if last.is_none_or(|name| name.ident != "operations") {
+        return Vec::new();
+    }
+    let lines = |input: ParseStream| {
+        input.parse::<syn::Visibility>()?;
+        input.parse::<syn::Ident>()?;
+        input.parse::<Token![for]>()?;
+        input.parse::<syn::Type>()?;
+        input.parse::<Token![;]>()?;
+        let mut listed = Vec::new();
+        while !input.is_empty() {
+            input.parse::<syn::Ident>()?;
+            listed.push(input.parse()?);
+            input.parse::<Token![;]>()?;
+        }
+        Ok(listed)
+    };
+    let listed = call.mac.parse_body_with(lines);
+    listed.expect("the lines of an `operations!`")
 }
 
 fn text_of(value: &syn::Expr) -> Option<String> {

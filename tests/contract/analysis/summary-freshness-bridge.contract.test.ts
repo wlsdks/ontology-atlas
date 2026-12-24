@@ -16,7 +16,7 @@ describe('summary freshness bridge', () => {
   it('registers that command, without which the app calls into nothing', () => {
     const lib = read('src-tauri/src/lib.rs');
     expect(lib, 'summary_freshness is not in the invoke handler').toContain(
-      'git::summary_freshness::summary_freshness',
+      'git::commands::summary_freshness',
     );
   });
 

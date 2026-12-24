@@ -31,7 +31,8 @@ pnpm improvements:index
 ```
 
 The folder is the group: `checks`, `app-speed`, `map`, `memory`, `agents-and-mcp`, `release`,
-`reliability` or `ways-of-working` (`IMPROVEMENT_GROUPS` in `scripts/lib/docs/doc-types.mjs`).
+`reliability`, `architecture` or
+`ways-of-working` (`IMPROVEMENT_GROUPS` in `scripts/lib/docs/doc-types.mjs`).
 
 ## The shape
 
@@ -70,3 +71,56 @@ names no alternative".
 `status` of each file. `pnpm docs:meta`, which runs before a push and on every pull request, fails
 while the list differs. Lines are in file-name order, so two branches seldom write the same place;
 when they do, `pnpm conflicts:resolve` writes the list again.
+
+## The architecture series
+
+From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
+and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
+story. Each says where it stands: on 2026-12-24 the pull requests #5032 and #5056 were not merged.
+
+**Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
+again. The structure is for that, not for speed. Its parts were tried in small models first
+([the proofs](../experiments/2026-12-22-architecture-joint-proofs.md)).
+
+**The first repairs**, which needed no new structure:
+
+1. [A stop reaches the right program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): a number is not a name.
+2. [An agent nobody can answer is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): what a reload left behind.
+3. [Windows keeps the same promises](architecture/windows-ends-and-writes-what-it-was-asked-to.md): stop, save, and "cannot see".
+
+**One door for operations:**
+
+4. [A question is described once](architecture/an-operation-is-written-in-one-place.md): the page's types come from Rust.
+5. [A rule has a check](architecture/a-rule-of-the-structure-has-a-check.md): old offenders by name, and only fewer.
+6. [A late read answers what it has](architecture/a-late-read-answers-what-it-has.md): from nothing after 30 s to most of it after 5.
+7. [A wrong message does not compile](architecture/a-wrong-message-does-not-compile.md): 23 mistakes nobody can make.
+8. [A failure says whether to ask again](architecture/a-failure-says-whether-to-ask-again.md): the page stops guessing.
+9. [The page names a folder, not a file](architecture/the-page-names-a-folder-and-not-a-file.md): permission is the only way in.
+
+**One owner for each fact:**
+
+10. [The programs are listed once](architecture/the-programs-of-a-computer-are-listed-once.md): "refused" is not "nobody".
+11. [What the computer spends is read once](architecture/what-the-computer-spends-is-read-once.md): four faults, one cause.
+
+**Files a newer version wrote:**
+
+12. [A newer file is left alone](architecture/a-newer-file-is-left-alone.md): a failed read is not an absent file.
+13. [A log says what it cannot show](architecture/a-log-says-what-it-cannot-show.md): a short list that admits it.
+14. [A folder off the list stays off](architecture/a-folder-off-the-list-stays-off.md): what only the running app showed.
+
+**The knot:**
+
+15. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
+16. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
+
+**What the trial changed:**
+
+17. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
+
+The next slice adds its part in its own pull request, once it is built and reviewed:
+
+- If it finishes something a file above tells, it updates that file, its figures and its last heading.
+  If it is something new, it gets a file in `architecture/`, named by what is now true, and one line here.
+- The file says what went wrong on the way and what the review found, with the commit.
+- A figure is written down on the day it is measured, with its source. Notes outside the repository go.
+- A slice that only prepares another waits for that one. What is planned is not told as done.

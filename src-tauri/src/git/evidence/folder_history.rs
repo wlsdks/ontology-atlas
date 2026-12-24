@@ -15,8 +15,9 @@ use source_scan::{
 use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
 use super::super::changes::get_folder_changes;
+use super::super::code_sources::CodeSources;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
-use super::super::repo::{require_repo_root, vault_pathspec};
+use super::super::repo::{repository_around, text_of, vault_pathspec};
 use super::super::runner::hardened_repository;
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
@@ -43,43 +44,6 @@ struct CodeHistory {
     repo_root: PathBuf,
     /// What `kept_dates` knows it by; `None` when nothing read under it may be kept.
     history: Option<u64>,
-}
-
-/// The repository around the folder `root`, which holds the documents' history.
-pub(crate) fn repository_around(root: &Path) -> Result<PathBuf, String> {
-    require_repo_root(&validate_vault_dir(text_of(root)?)?)
-}
-
-fn text_of(root: &Path) -> Result<&str, String> {
-    root.to_str()
-        .ok_or_else(|| coded("vault-path-unresolvable", ""))
-}
-
-/// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
-/// cited in it. The first source is the repository around `root`. `None` when history moved under
-/// every attempt. Fails for a folder in no repository and a computer without Git.
-pub(crate) fn folder_history(
-    kept: &KeptDates,
-    root: &Path,
-    documents: &[String],
-    cited: Vec<(CodeSource, Vec<String>)>,
-) -> Result<Option<FolderHistory>, String> {
-    let mut cited = cited.into_iter();
-    let Some((around, paths)) = cited.next() else {
-        return Err(coded("vault-path-unresolvable", ""));
-    };
-    let Some(mut read) = folder_history_by(kept, root, documents, (around, &paths), &walk_dates)?
-    else {
-        return Ok(None);
-    };
-    for (source, paths) in cited {
-        let Some((code, history)) = connected_history(kept, source, &paths, &read.facts)? else {
-            return Ok(None);
-        };
-        read.facts.code.push(code);
-        read.code.push(history);
-    }
-    Ok(Some(read))
 }
 
 fn walk_dates(
@@ -254,6 +218,45 @@ impl From<PathLastChange> for PathChange {
 }
 
 impl FolderHistory {
+    /// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
+    /// cited in it. The first source is the repository around `root`. `None` when history moved under
+    /// every attempt. Fails for a folder in no repository and a computer without Git.
+    pub(crate) fn read(
+        kept: &KeptDates,
+        root: &Path,
+        documents: &[String],
+        cited: Vec<(CodeSource, Vec<String>)>,
+    ) -> Result<Option<Self>, String> {
+        let mut cited = cited.into_iter();
+        let Some((around, paths)) = cited.next() else {
+            return Err(coded("vault-path-unresolvable", ""));
+        };
+        let Some(mut read) =
+            folder_history_by(kept, root, documents, (around, &paths), &walk_dates)?
+        else {
+            return Ok(None);
+        };
+        for (source, paths) in cited {
+            let Some((code, history)) = connected_history(kept, source, &paths, &read.facts)?
+            else {
+                return Ok(None);
+            };
+            read.facts.code.push(code);
+            read.code.push(history);
+        }
+        Ok(Some(read))
+    }
+
+    /// [`Self::read`] for the notes alone, whatever code they cite.
+    pub(crate) fn of_notes(
+        kept: &KeptDates,
+        root: &Path,
+        documents: &[String],
+    ) -> Result<Option<Self>, String> {
+        let around = CodeSources::around(&repository_around(root)?);
+        Self::read(kept, root, documents, vec![(around, Vec::new())])
+    }
+
     /// Per source, the `moved` pairs whose file differs only in comments, imports or layout from
     /// the commit its note is compared from.
     pub(crate) fn unchanged(

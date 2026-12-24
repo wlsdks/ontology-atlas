@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use atlas_contract::{
     Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, Subject,
-    WireInput, WireOutput, wire,
+    WireInput, WireOutput, lists_codes, wire,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -45,6 +45,7 @@ enum ShelfBookFailure {
     NoBookThere,
 }
 
+#[lists_codes]
 impl FailureCode for ShelfBookFailure {
     fn code(&self) -> &'static str {
         match self {

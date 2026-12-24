@@ -609,8 +609,8 @@ impl Store {
     /// paths. A state that names no root this build reads is matched by its key, which holds for a
     /// repository at `folder` or holding it and not for one inside.
     pub(crate) fn related_to(&self, folder: &Path) -> io::Result<Vec<String>> {
-        let real = crate::verbatim::canonicalize(folder).ok();
-        let folders = || std::iter::once(folder).chain(real.as_deref());
+        let real = crate::verbatim::as_once_canonical(folder);
+        let folders = || [folder, real.as_path()].into_iter();
         let holding: HashSet<String> = folders().flat_map(Path::ancestors).map(repo_key).collect();
         let mut related = Vec::new();
         for key in self.keys()? {
