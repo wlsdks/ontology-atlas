@@ -147,6 +147,7 @@ mod tests {
             lines: 1,
             reading: None,
             digest: None,
+            stamp: None,
         }
     }
 
