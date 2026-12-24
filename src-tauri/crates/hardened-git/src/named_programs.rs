@@ -36,6 +36,8 @@ pub(crate) struct NamedPrograms {
     /// Files `git` reads whole that the config names.
     named_texts: NamedTexts,
     pub(crate) included: Included,
+    /// A read of these came back without an answer of `git`'s, so they hold for one run only.
+    is_unanswered: bool,
 }
 
 /// Whether the config includes other files, which then have a say as well.
@@ -72,7 +74,7 @@ impl NamedPrograms {
     ) -> Result<Self, HardeningError> {
         let mut programs = Self::default();
         let mut names_text: BTreeSet<&'static str> = BTreeSet::new();
-        read_config(place, environment, &pattern(), limit, |entry| {
+        let is_answered = read_config(place, environment, &pattern(), limit, |entry| {
             if !REPOSITORY_SCOPES.contains(&entry.scope) {
                 return Ok(());
             }
@@ -82,8 +84,11 @@ impl NamedPrograms {
             }
             programs.add(&entry)
         })?;
+        programs.is_unanswered = !is_answered;
         for setting in names_text {
-            if let Some(path) = named_by(setting, place, environment)? {
+            let text = named_by(setting, place, environment)?;
+            programs.is_unanswered |= !text.is_sure;
+            if let Some(path) = text.path {
                 programs.named_texts.insert(setting, path);
             }
         }
@@ -206,6 +211,11 @@ impl NamedPrograms {
         self.included > Included::Nothing
     }
 
+    /// Whether the text of the config alone decides them.
+    fn may_be_kept(&self) -> bool {
+        !self.is_unanswered && !self.include_other_files()
+    }
+
     /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay
     /// out: no run of this crate merges inside a submodule.
     pub(crate) fn merge(&mut self, other: &Self, folder: &str) {
@@ -307,7 +317,7 @@ impl ReadRepository {
         });
         // A config that was written while `git` read it may have said something else to `git`.
         let is_what_git_read = files.config_stamps() == stamps && files.config_texts() == texts;
-        let keep = is_what_git_read && !programs.include_other_files();
+        let keep = is_what_git_read && programs.may_be_kept();
         if let Ok(mut all) = kept().lock()
             && files.may_be_kept()
         {
@@ -331,7 +341,7 @@ impl ReadRepository {
     pub(crate) fn lasting_files(&self) -> Option<&Arc<RepositoryFiles>> {
         self.files
             .as_ref()
-            .filter(|files| files.may_be_kept() && !self.programs.include_other_files())
+            .filter(|files| files.may_be_kept() && self.programs.may_be_kept())
     }
 }
 

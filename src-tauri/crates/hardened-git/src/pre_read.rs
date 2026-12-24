@@ -230,13 +230,18 @@ pub(crate) struct ConfigEntry<'a> {
 /// Every entry whose key matches `pattern`, of every scope, given to `each` in the order `git`
 /// reads them. Every scope with its scope named, instead of `--local`, so a folder outside any
 /// repository answers "no key" and only a config `git` cannot read fails.
+///
+/// Answers whether a `git` said this. What Apple's launcher ends with when its tools are gone is
+/// also what `git` ends with when no key matches, so the read asks as well for a setting this
+/// crate gives every run ([`BASE_HARDENING`]): a `git` that ran always has that one to print.
 pub(crate) fn read_config(
     place: &Place,
     environment: &Environment,
     pattern: &str,
     limit: u64,
     mut each: impl FnMut(ConfigEntry<'_>) -> Result<(), HardeningError>,
-) -> Result<(), HardeningError> {
+) -> Result<bool, HardeningError> {
+    let pattern = format!("^core\\.fsmonitor$|{pattern}");
     let args = [
         "config",
         "--show-scope",
@@ -244,15 +249,15 @@ pub(crate) fn read_config(
         "--includes",
         "-z",
         "--get-regexp",
-        pattern,
+        pattern.as_str(),
     ];
     let collect = move |stdout| read_up_to(stdout, limit);
     let Some(read) = pre_read(place, environment, &args, collect)? else {
-        return Ok(());
+        return Ok(false);
     };
     match read.code {
         0 => {}
-        NO_MATCHING_KEY => return Ok(()),
+        NO_MATCHING_KEY => return Ok(false),
         _ => return Err(HardeningError::ConfigUnreadable),
     }
     // `<scope> NUL <origin> NUL <key> LF <value> NUL`, and no line feed for a key written without a
@@ -264,6 +269,10 @@ pub(crate) fn read_config(
         let mut parts = entry.splitn(2, |byte| *byte == b'\n');
         let key = parts.next().unwrap_or_default();
         let value = parts.next().unwrap_or_default();
+        // A repository's own is turned off for every run, so nobody needs to hear of it either.
+        if key == b"core.fsmonitor" {
+            continue;
+        }
         each(ConfigEntry {
             scope,
             origin,
@@ -271,7 +280,7 @@ pub(crate) fn read_config(
             value,
         })?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Reads up to `limit` bytes and reports whether more was waiting: one extra byte is read to tell
