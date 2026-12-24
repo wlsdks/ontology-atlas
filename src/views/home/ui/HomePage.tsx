@@ -65,6 +65,7 @@ import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites } from "../model/route-state/use-last-place";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
+import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
@@ -534,9 +535,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   }), [topologyNavigationActions, selectLensConcept]);
   // The lens's place inspector and the card that adds a concept stand where the concept panel does, so
   // each takes the right rail as that panel does: the top row recentres in the map left over and the
-  // right-hand tiles step aside.
+  // right-hand tiles step aside. The lens's place stands there beside an open dock too, unless it takes
+  // the list's place below the row.
+  const placeReplacesList = usePlaceReplacesList(agentDockOpen || runtimeChatOpen ? chatWidth.width : 0);
   const cardOwnsRightRail =
-    (workaroundsLens.lensProps?.selectedPlaceId != null || topologyAuthoring.createNodeOpen) && !acpDockFrameOpen;
+    (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || (topologyAuthoring.createNodeOpen && !acpDockFrameOpen);
   const chromeInspectorState = useMemo(
     () =>
       cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
@@ -732,7 +735,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
         <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
-        {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} /></SilentSuspense> : null}
+        {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} placeReplacesList={placeReplacesList} /></SilentSuspense> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
         <TitleBarDragStrip place="map" />

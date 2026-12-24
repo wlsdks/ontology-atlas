@@ -182,3 +182,30 @@ test("a check that passes on the old code too counts nothing; an agent Atlas can
   const modes = (await fakeWorkarounds(page)).acp.filter((request) => request.method === "session/set_mode");
   expect(modes.map((request) => request.detail)).toEqual(["read-only", "read-only"]);
 });
+
+for (const width of [1040, 1280, 1440, 1512]) {
+  test(`with the conversation open at ${width}, the bar, the list, a place and its weeks stand clear of each other`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openOnPlace(page, { kind: "worktreeGone" });
+    await page.keyboard.press("Escape");
+    await page.getByTestId("topology-vault-agent-toggle").click();
+    await expect(page.locator('[data-agent-panel-open="true"]').first()).toBeAttached();
+    const clear = () => page.evaluate(() => {
+      const shown = [
+        ...document.querySelectorAll('[data-testid="map-command-bar"], [data-testid="map-command-bar"] :is(button, a), [data-testid="workarounds-chip"], [data-testid="workarounds-lens-panel"], [data-testid="workarounds-inspector"], [data-testid="workarounds-lens"] [data-map-fit-obstacle="bottom"]'),
+      ].map((part) => ({ name: part.getAttribute("data-testid") ?? (part.closest('[data-testid="map-command-bar"]') ? "bar button" : "weeks"), part, box: part.getBoundingClientRect() })).filter(({ box }) => box.width > 0);
+      const crossed = shown.flatMap((a, at) => shown.slice(at + 1).filter((b) =>
+        !a.part.contains(b.part) &&
+        a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1,
+      ).map((b) => `${a.name} over ${b.name}`));
+      const narrow = shown.filter(({ name, box }) => name === "weeks" && box.width < 240).map(({ box }) => `weeks ${Math.round(box.width)}px`);
+      return [...crossed, ...narrow];
+    });
+    await expect.poll(clear).toEqual([]);
+    await page.getByTestId("workarounds-row").nth(1).click();
+    await expect(page.getByTestId("workarounds-inspector")).toBeVisible();
+    await expect.poll(clear).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("workarounds-lens-panel")).toBeVisible();
+  });
+}

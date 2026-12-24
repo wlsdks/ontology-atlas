@@ -60,7 +60,7 @@ export function PlaceInspector({
       aria-label={offMap ? t('offMapRow', { folder: place.folder }) : title}
       data-testid="workarounds-inspector"
       data-place={place.id}
-      className={`${LENS_PANEL_FRAME} pointer-events-auto flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
+      className={`${LENS_PANEL_FRAME} pointer-events-auto flex min-h-0 max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
     >
       <div className="min-h-0 overflow-y-auto">
         <header className="flex items-start gap-2 px-[var(--map-panel-pad)] py-3">

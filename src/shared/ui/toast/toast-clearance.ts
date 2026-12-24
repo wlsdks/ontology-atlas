@@ -71,14 +71,15 @@ const CONTROLS =
   'button, a[href], input, textarea, select, summary, [contenteditable="true"], [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="slider"], [role="treeitem"]';
 
 interface SeenControl extends ToastBox {
-  /** A scroll inside the page moves it, so a toast over it can be got round. */
+  /** A scroll moves it, or its own text when it is a page to write on, so a toast over it can be got round. */
   scrolls: boolean;
 }
 
 /** The part of a control a person can see: its box cut by every ancestor that clips it, or null. */
 function seenBox(control: HTMLElement): SeenControl | null {
   const { left, top, right, bottom } = control.getBoundingClientRect();
-  const seen = { left, top, right, bottom, scrolls: false };
+  const isPageToWriteOn = control.matches('textarea, [contenteditable="true"]') && bottom - top > window.innerHeight * TOAST_FLOOR_MAX_SHARE;
+  const seen = { left, top, right, bottom, scrolls: isPageToWriteOn };
   if (!control.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return null;
   if (control.closest('[inert], [aria-hidden="true"]')) return null;
   for (let node = control.parentElement; node && node !== document.body; node = node.parentElement) {

@@ -2,6 +2,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { AcpSlashCommand } from '@/features/acp-session';
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
+import { useCaretAfterKeptText } from '@/shared/lib/agent-chat/use-caret-after-kept-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Textarea } from '@/shared/ui';
 
@@ -46,6 +47,7 @@ export function ComposerInput({
   slash,
   submit,
 }: ComposerInputProps) {
+  useCaretAfterKeptText(inputRef);
   return (
     <div className="relative" data-acp-composer>
       <Textarea

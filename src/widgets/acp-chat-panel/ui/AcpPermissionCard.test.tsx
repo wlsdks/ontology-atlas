@@ -86,9 +86,9 @@ describe('permission card: says what is about to happen, not only where', () => 
     expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('unknown');
   });
 
-  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
+  it('focus lands on the question when it opens, so no stray key press answers', () => {
     render(card('edit'));
-    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
     // The dialog role also promises a body that reads out what is being asked.
     const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
     expect(body?.textContent).toBeTruthy();
@@ -740,6 +740,26 @@ describe('ontology write: a card a person reads in eight sentences', () => {
   });
 });
 
+describe('where the focus is when a card comes', () => {
+  const beside = (asks: boolean, written = '쓰던 문장') => <><textarea aria-label="메시지" defaultValue={written} />{asks ? card('edit') : null}</>;
+
+  it('stays in the field the person types in, so no key of a sentence answers, and the card is announced', () => {
+    const { rerender } = render(beside(false));
+    screen.getByLabelText('메시지').focus();
+    rerender(beside(true));
+    expect(screen.getByLabelText('메시지')).toHaveFocus();
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+  });
+
+  it('goes to the question, never to an answer, when nothing is being written', () => {
+    const { rerender } = render(beside(false, ''));
+    screen.getByLabelText('메시지').focus();
+    rerender(beside(true, ''));
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('permission card: shows the document verdict before writing', () => {
   function cardWithCheck(check: WriteCheck | null, resolve: (optionId: string | null) => void = vi.fn()) {
     return (
@@ -792,12 +812,12 @@ describe('permission card: shows the document verdict before writing', () => {
     }
     expect(resolve).not.toHaveBeenCalled();
     expect(screen.getByTestId('acp-permission-reject')).toBeEnabled();
-    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
 
     rerender(cardWithCheck(check, resolve));
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent(says);
-    expect(screen.getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
     expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
     fireEvent.click(screen.getByTestId('acp-permission-allow'));
     expect(resolve).toHaveBeenCalledExactlyOnceWith('allow');

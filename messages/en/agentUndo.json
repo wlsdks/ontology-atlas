@@ -14,6 +14,7 @@
   "allUndone": "All undone",
   "savedCount": "{count, plural, one {# file saved} other {# files saved}}",
   "reopen": "Undo…",
+  "showFiles": "Show files",
   "undoAll": "Undo all",
   "undo": "Undo",
   "finishUndo": "Finish undo",
@@ -53,7 +54,7 @@
     "folderUnreadable": "the folder could not be read, so undo cannot tell what changed in it",
     "keptChanging": "a file kept changing while it was copied",
     "copyDamaged": "a kept copy is missing or damaged",
-    "notGranted": "this folder is no longer open in Atlas",
+    "notGranted": "Atlas keeps no copies for a folder you did not open in it",
     "newerStore": "a newer Atlas wrote this folder's undo store, so this Atlas keeps it as it is",
     "fileNotWritten": "a file in the folder could not be written",
     "storeUnavailable": "the undo store in the app's data folder could not be written"
