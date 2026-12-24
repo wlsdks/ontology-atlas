@@ -8,6 +8,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
@@ -244,6 +245,7 @@ export function NodeExplanationEdit({
         labelledBy={headingId}
         className="mt-2 w-full"
         value={draft}
+        ref={caretAfterText}
         autoFocus
         disabled={saving}
         rows={6}

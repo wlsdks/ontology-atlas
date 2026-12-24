@@ -202,11 +202,11 @@ test('full detail shows a long concept\'s code and relations without a scroll, a
   await detail.getByTestId('node-explanation-edit-button').click();
   const save = detail.getByTestId('node-explanation-save');
   await expect(save).toBeDisabled();
-  await page.keyboard.type('First. ');
+  await page.keyboard.type(' Last.');
   await expect(save).toBeEnabled();
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
-  await expect.poll(() => readDesktopFile(page, 'elements/pay-api.md'), { timeout: 15_000 }).toContain('First. Paragraph 1');
+  await expect.poll(() => readDesktopFile(page, 'elements/pay-api.md'), { timeout: 15_000 }).toContain('halfway through. Last.');
   await expect.poll(() => activeTestId(page)).toBe('node-explanation-edit-button');
 });
 
@@ -255,7 +255,7 @@ test('words over a document deleted outside are told at once that it is gone, an
   await expect(detail.getByTestId('node-explanation-gone')).toBeInViewport({ ratio: 1, timeout: 15_000 });
   await expect(detail.getByTestId('node-explanation-copy')).toBeInViewport({ ratio: 1 });
   await expect(detail.getByTestId('node-explanation-save')).toHaveCount(0);
-  await expect(detail.getByTestId('node-explanation-input')).toHaveValue(/^Half a thought\. /);
+  await expect(detail.getByTestId('node-explanation-input')).toHaveValue(/fails halfway through\.Half a thought\. $/);
 });
 
 test('a change made outside says so and opens; the person\'s own save does not', async ({ page }) => {

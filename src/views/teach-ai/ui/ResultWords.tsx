@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { caretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 
 import { blankLook, type BlankLook, type JobWork, type OpenQuestion, type TaughtCase } from '../model/job-work';
@@ -55,6 +56,7 @@ function FilledBlank({ label, shown, words, onFill }: { label: string; shown: st
   if (isTyping) {
     return (
       <input
+        ref={caretAfterText}
         autoFocus
         aria-label={label}
         defaultValue={words ?? ''}

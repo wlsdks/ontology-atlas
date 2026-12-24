@@ -1277,6 +1277,25 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     await waitFor(() => expect(save.mock.calls).toEqual([["Mine"]]));
   });
 
+  it("opens a paragraph with the caret after it and a name selected, and moves neither when the window comes back", () => {
+    renderPanel(undefined, { onRename: vi.fn(), onSaveDescription: vi.fn() });
+    const caretOf = (testId: string) => {
+      const field = screen.getByTestId<HTMLTextAreaElement>(testId);
+      const opened = [field.selectionStart, field.selectionEnd];
+      field.setSelectionRange(3, 3);
+      field.blur();
+      field.focus();
+      return { opened, length: field.value.length, back: field.selectionStart };
+    };
+    openEditMenuItem("map-detail-panel-action-describe");
+    const paragraph = caretOf("map-detail-panel-describe");
+    expect(paragraph).toEqual({ opened: [paragraph.length, paragraph.length], length: paragraph.length, back: 3 });
+    fireEvent.keyDown(screen.getByTestId("map-detail-panel-describe"), { key: "Escape" });
+    openEditMenuItem("map-detail-panel-action-rename");
+    const name = caretOf("map-detail-panel-rename");
+    expect(name).toEqual({ opened: [0, name.length], length: name.length, back: 3 });
+  });
+
   it("opens the edit the map's menu asked for, once", () => {
     const onAskedEditTaken = vi.fn();
     const props = { onRename: vi.fn(), deleteConcept: { referrers: [], left: [], onDelete: vi.fn() } };

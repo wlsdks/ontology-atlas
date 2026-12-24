@@ -21,6 +21,7 @@ import {
 import { useTranslations } from "use-intl";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
+import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
@@ -571,6 +572,9 @@ export function OntologyMapDetailPanel({
   );
 }
 
+/** A name is retyped, so it opens selected; a paragraph is written on, and one keystroke over a selected one would replace it all. */
+const selectText = (field: HTMLInputElement | null) => field?.select();
+
 /** One field that saves on Enter and leaves on Escape; the panel stays where it is. */
 function InPlaceEditor({
   multiline,
@@ -626,21 +630,15 @@ function InPlaceEditor({
     value,
     autoFocus: true,
     disabled: saving,
-    onFocus: ({ currentTarget: field }: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
-      // A name is retyped; a paragraph is amended, and one keystroke over a selected one would replace it all.
-      // At its start, the part in view: a caret below the fold would take the first keystroke out of sight.
-      if (multiline) field.setSelectionRange(0, 0);
-      else field.select();
-    },
     onKeyDown: handleKeyDown,
     "data-testid": testId,
   };
   return (
     <div data-testid={`${testId}-editor`} className="flex flex-col gap-2 px-[var(--map-panel-pad)] pb-3">
       {multiline ? (
-        <Textarea {...fieldProps} rows={3} autoGrow maxRows={8} onChange={(event) => setValue(event.target.value)} />
+        <Textarea {...fieldProps} ref={caretAfterText} rows={3} autoGrow maxRows={8} onChange={(event) => setValue(event.target.value)} />
       ) : (
-        <Input {...fieldProps} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
+        <Input {...fieldProps} ref={selectText} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
       )}
       <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />
       <div className="flex items-center justify-end gap-2">
