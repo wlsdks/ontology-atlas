@@ -5,7 +5,7 @@
 //! (`agent-file-scan` over `harness_source`). `fixtures/instruction-bytes.json` is run by this
 //! module's tests from disk and by `instruction-bytes.fixture.test.ts` through the scan.
 
-use super::super::contract::{ConfigFs, EntryKind};
+use super::super::contract::{ConfigFs, EntryKind, Reason};
 use crate::harness_source::scope::is_denied_name;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -311,7 +311,7 @@ pub fn instruction_bytes(fs: &dyn ConfigFs, repo_root: &Path) -> Option<u64> {
     // keeps Claude Code from falling back to AGENTS.md.
     let is_claude_absent = fs
         .metadata(&repo_root.join("CLAUDE.md"))
-        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+        .is_err_and(|reason| reason == Reason::NotFound);
     if !files.is_empty() || is_claude_absent {
         files.extend(read_root_file(fs, repo_root, "AGENTS.md"));
     }
