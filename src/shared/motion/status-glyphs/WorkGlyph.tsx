@@ -1,4 +1,7 @@
 import { useState } from "react";
+
+import { cn } from "@/shared/lib/cn";
+
 import { DrawnCheck } from "./DrawnCheck";
 
 export type WorkPhase = "waiting" | "running" | "done" | "failed";
@@ -34,7 +37,7 @@ export function WorkGlyph({ phase, progress, size = GLYPH, inControl = false }: 
         className="relative inline-grid shrink-0 place-items-center"
         style={{ width: size, height: size }}
       >
-        <svg width={size} height={size} viewBox="0 0 12 12" fill="none" className="col-start-1 row-start-1">
+        <svg width={size} height={size} viewBox="0 0 12 12" fill="none" className={cn("col-start-1 row-start-1", phase === "running" && !determinate && "motion-work-spin")}>
           <circle cx={6} cy={6} r={RADIUS} strokeWidth={1.5} stroke={RING_STROKE[phase]} className="motion-work-ring" />
           {phase === "running" ? (
             <circle
@@ -48,7 +51,7 @@ export function WorkGlyph({ phase, progress, size = GLYPH, inControl = false }: 
               strokeDasharray={determinate ? "1 1" : "0.25 0.75"}
               strokeDashoffset={determinate ? 1 - ratio : 0}
               transform="rotate(-90 6 6)"
-              className={determinate ? "motion-work-arc" : "motion-work-spin"}
+              className={determinate ? "motion-work-arc" : undefined}
             />
           ) : null}
           {phase === "failed" ? (
