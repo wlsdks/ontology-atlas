@@ -37,7 +37,7 @@ export function ownWords({ draft, request, aside }: MessageBox): string {
 /** Puts an app's request in the box and sets the person's own words aside; one already there stays as they left it. */
 export function seatRequest(box: MessageBox, request: SeatedRequest): MessageBox {
   if (box.request?.full === request.full) return box;
-  return { draft: request.lead, request, aside: box.draft === request.lead ? '' : ownWords(box) };
+  return { draft: request.lead, request, aside: box.draft === request.lead ? box.aside : ownWords(box) };
 }
 
 /** The box after its text changed. Once the request was sent or removed, the words set aside for it return. */

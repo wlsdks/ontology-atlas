@@ -22,6 +22,13 @@ describe('a request in a message box', () => {
     expect(seatRequest(written, next).aside).toBe(`${HALF}\n\nAnd test it.`);
   });
 
+  it('keeps the words set aside when the same sentence is asked again on another basis', () => {
+    const [cart, order] = ['Scope:\nthe cart', 'Scope:\nthe order'].map((basis) => asked('Is anything missing here?', basis));
+    const box = seatRequest(seatRequest(typed(HALF), cart!), order!);
+    expect(box).toMatchObject({ draft: order!.lead, request: order, aside: HALF });
+    expect(writeIn(box, '').draft).toBe(HALF);
+  });
+
   it('is not written a second time over what the person made of it', () => {
     const edited = writeIn(seatRequest(typed(HALF), FIND_X), 'Find x, please.');
     expect(seatRequest(edited, FIND_X)).toBe(edited);
