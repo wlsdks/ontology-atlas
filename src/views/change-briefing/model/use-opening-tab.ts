@@ -7,15 +7,17 @@ export type OpeningTab = 'recheck' | 'merged';
 export interface OpeningFacts {
   /** The list holds a row, or one was settled here. */
   hasRows: boolean;
-  /** No row is on its way. */
+  /** No row is on its way, and none listed is one a mark already settled. */
   isListRead: boolean;
   lastWork: 'found' | 'none' | 'reading';
 }
 
 /** The tab Review opens on where no one chose: Merged only once it is known that To review has nothing to show; `null` until then. */
 export function openingTab({ hasRows, isListRead, lastWork }: OpeningFacts): OpeningTab | null {
-  if (hasRows || lastWork === 'found') return 'recheck';
-  return isListRead && lastWork === 'none' ? 'merged' : null;
+  if (lastWork === 'found') return 'recheck';
+  if (!isListRead) return null;
+  if (hasRows) return 'recheck';
+  return lastWork === 'none' ? 'merged' : null;
 }
 
 /**
