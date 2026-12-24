@@ -163,20 +163,29 @@ fn propagate_labels(
     iterations: usize,
 ) -> Vec<NodeId> {
     let mut labels: Vec<NodeId> = graph.node_ids().collect();
+    // By label. A node many others lean on meets as many labels, so none is looked for in a list.
+    let mut counts = vec![0_usize; labels.len()];
+    let mut met: Vec<NodeId> = Vec::new();
     for _ in 0..iterations {
         let mut changed = false;
         for node in graph.node_ids() {
             let neighbors = adjacency.get(node.index()).map_or(&[][..], Vec::as_slice);
-            let mut counts: Vec<(NodeId, usize)> = Vec::new();
             for neighbor in neighbors {
                 let label = labels.get(neighbor.index()).copied().unwrap_or(*neighbor);
-                match counts.iter_mut().find(|(known, _)| *known == label) {
-                    Some((_, count)) => *count += 1,
-                    None => counts.push((label, 1)),
+                if let Some(count) = counts.get_mut(label.index()) {
+                    if *count == 0 {
+                        met.push(label);
+                    }
+                    *count += 1;
                 }
             }
-            let Some(best) = counts
-                .into_iter()
+            let counted = met.drain(..).map(|label| {
+                (
+                    label,
+                    counts.get_mut(label.index()).map_or(0, std::mem::take),
+                )
+            });
+            let Some(best) = counted
                 .min_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)))
                 .map(|(label, _)| label)
             else {
