@@ -1,7 +1,9 @@
 use super::*;
 #[cfg(not(windows))]
 use crate::acp::detection::detect_runtimes;
+#[cfg(not(windows))]
 use crate::acp::test_support::{empty_dirs, probe_with};
+#[cfg(not(windows))]
 use std::collections::HashSet;
 
 /// nvm directories hold stale global CLIs the user's shell never runs.
