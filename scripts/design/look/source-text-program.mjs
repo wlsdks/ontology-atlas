@@ -172,14 +172,14 @@ export async function recordAnswer(command, content) {
   return answered.ok;
 }
 
-const ANALYSES = ".ontology-atlas/analyses/";
+export const ANALYSES = ".ontology-atlas/analyses";
 
 /**
  * What the app answers `vault_analyses` for a folder of these files.
  * @param {Iterable<readonly [path: string, content: string]>} files
  */
 export async function analysesAnswer(files) {
-  const records = [...files].filter(([path]) => path.startsWith(ANALYSES)).map(([path, content]) => [path.slice(ANALYSES.length), content]);
+  const records = [...files].filter(([path]) => path.startsWith(`${ANALYSES}/`)).map(([path, content]) => [path.slice(ANALYSES.length + 1), content]);
   const answered = await askServeProgram({ command: "vault_analyses", files: Object.fromEntries(records) });
   if ("error" in answered) throw answered.error;
   return answered.ok;

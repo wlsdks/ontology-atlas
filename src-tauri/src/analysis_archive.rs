@@ -6,7 +6,9 @@ use analysis_archive_format::{
 };
 use serde::Serialize;
 use std::fs;
-use std::io::{Read, Write};
+#[cfg(unix)]
+use std::io::Read;
+use std::io::Write;
 #[cfg(windows)]
 use std::path::Path;
 

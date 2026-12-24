@@ -16,7 +16,7 @@ import {
 
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
-import { askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
+import { analysesAnswer, askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
 import { createOpenVaultBridge } from './open-vault-bridge';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
@@ -354,6 +354,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const invoke = async (command: string, args: JsonRecord = {}): Promise<unknown> => {
     calls.push({ command, args });
     if (isRecordFetch(command)) return recordAnswer(command, text(RECORD_FILES[command]));
+    if (command === 'vault_analyses') return analysesAnswer([...files.keys()].map((path) => [path, text(path)!]));
     switch (command) {
       case 'plugin:event|listen': {
         const id = Number(args.handler);

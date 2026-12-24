@@ -7,7 +7,7 @@ import { citedPaths } from "../../design/look/cited-paths.mjs";
 import { askHeldFolder, HELD_FOLDER_QUESTIONS, readListedFolder, readPickedFolder, readProjectOutline, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
-import { askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
+import { ANALYSES, analysesAnswer, askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -32,6 +32,15 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
   const listDirectory = (root, relativePath) => files.listDirectory(root, relativePath, overlay, repository);
   const readText = (root, relativePath) => files.readText(root, relativePath, overlay, repository);
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
+  const analysisFiles = (root) => {
+    let entries = [];
+    try {
+      entries = listDirectory(root, ANALYSES);
+    } catch {
+      // The folder has no archive.
+    }
+    return entries.filter(({ kind }) => kind === "file").map(({ name }) => [`${ANALYSES}/${name}`, readText(root, `${ANALYSES}/${name}`)]);
+  };
   /** Every file of the folder under `root`, hidden ones left out, as the app's reader walks it. */
   const folderFiles = (root, relativePath = "") =>
     listDirectory(root, relativePath)
@@ -201,7 +210,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return answer.ok.scan;
       }
       case "vault_analyses":
-        return { kind: "absent" };
+        return analysesAnswer(analysisFiles(input.vaultPath));
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":
