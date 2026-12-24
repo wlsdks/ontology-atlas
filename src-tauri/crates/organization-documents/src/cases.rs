@@ -1,9 +1,9 @@
 //! The cases a person puts in: split at empty lines, and masked before anything is sent. A
-//! [`JobCase`] is made only here, so what a request is built from is always masked.
+//! [`JobCase`] is made only here, so a case in a request is always masked.
 
 use atlas_contract::wire;
 
-use crate::masking::mask;
+use crate::masking::{mask, mask_own_words};
 use crate::shape::visible_text;
 
 /// The most cases one request takes: the largest number measured.
@@ -15,19 +15,18 @@ pub const CASES_MAX: usize = 24;
 pub struct JobCase {
     pub(crate) number: u32,
     pub(crate) text: String,
-    /// What the person asked of the result of this case alone.
+    /// What the person asked of the result of this case alone, in their own words.
     pub(crate) note: Option<String>,
 }
 
 impl JobCase {
     /// A case that is done again under the number it has. `None` when it says nothing.
     pub fn again(number: u32, text: &str, note: Option<&str>) -> Option<Self> {
-        let typed =
-            |text: &str| Some(mask(text.trim())).filter(|text| !visible_text(text).is_empty());
+        let said = |text: String| Some(text).filter(|text| !visible_text(text).is_empty());
         Some(Self {
             number,
-            text: typed(text)?,
-            note: note.and_then(typed),
+            text: said(mask(text.trim()))?,
+            note: note.and_then(|note| said(mask_own_words(note.trim()))),
         })
     }
 }

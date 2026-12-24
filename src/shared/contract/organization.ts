@@ -125,7 +125,7 @@ export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases",
  */
 export type JobCase = { number: number, text: string,
 /**
- * What the person asked of the result of this case alone.
+ * What the person asked of the result of this case alone, in their own words.
  */
 note: string | null, };
 

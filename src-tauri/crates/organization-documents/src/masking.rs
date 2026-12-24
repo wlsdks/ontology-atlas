@@ -1,5 +1,9 @@
-//! What a script can find of a person in a text, masked before the text is sent or kept: phone
-//! numbers, e-mail addresses, and resident registration, card and account numbers.
+//! What a script can find of a person in a text, masked before the text is sent or kept.
+//!
+//! A pasted case is somebody else's words, so [`mask`] takes every phone number, e-mail address and
+//! resident registration, card and account number out of it. What a person types about their own job
+//! holds the numbers they teach on purpose ("Call us at", "Pay to"), so [`mask_own_words`] takes
+//! only resident registration and card numbers, which no job needs.
 //!
 //! - Phone: Korean mobile, landline and `070`/`080`/`050x` numbers starting with 0, the same after
 //!   `+82`, `0082` or a mobile's bare `82`, and a number of another country written with `+`.
@@ -14,7 +18,8 @@
 //! and a barcode that is also a valid registration number. What it leaves though it is someone's: an
 //! account number without dashes and without such a word, one in groups of 3, 2 and 5, which is how
 //! a business registration number is written, a representative number (`1588-1234`), a local number
-//! without its area code, digits spelled as words, and any name.
+//! without its area code, digits spelled as words, and any name. In a person's own words an account
+//! number of 13 digits without dashes that is also a valid registration number is masked too.
 
 /// What stands where a number was. The same in every language, and never masked again.
 const PHONE_MASK: &str = "***-****-****";
@@ -23,9 +28,23 @@ const REGISTRATION_MASK: &str = "******-*******";
 const CARD_MASK: &str = "****-****-****-****";
 const ACCOUNT_MASK: &str = "***-***-******";
 
-/// `text` with everything it finds masked. Masking twice changes nothing more.
+/// `text`, somebody else's, with everything it finds masked. Masking twice changes nothing more.
 pub fn mask(text: &str) -> String {
-    mask_numbers(&mask_emails(text))
+    mask_numbers(&mask_emails(text), number_at)
+}
+
+/// `text`, typed by the person whose job it is, with only resident registration and card numbers
+/// masked.
+pub fn mask_own_words(text: &str) -> String {
+    mask_numbers(text, |text, before| {
+        let chain = Chain::read(text);
+        // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
+        let is_account = chain.groups == [14] && names_an_account(before);
+        if is_account {
+            return None;
+        }
+        chain.registration().or_else(|| card(text, &chain))
+    })
 }
 
 /// Whether a character may stand in an address written in ASCII.
@@ -86,7 +105,7 @@ fn domain_length(after: &str, belongs: impl Fn(char) -> bool) -> Option<usize> {
 
 /// Linear in the text: a number is looked for only where a run of digits starts, and each look
 /// reads a bounded number of characters.
-fn mask_numbers(text: &str) -> String {
+fn mask_numbers(text: &str, number_at: impl Fn(&str, &str) -> Option<Found>) -> String {
     let mut masked = String::with_capacity(text.len());
     let mut rest = text;
     let mut last: Option<char> = None;
@@ -110,24 +129,29 @@ fn mask_numbers(text: &str) -> String {
     masked
 }
 
-/// The length of the number `text` starts with, and its mask. `before` is the text up to it.
-fn number_at(text: &str, before: &str) -> Option<(usize, &'static str)> {
+/// The length of a number and its mask.
+type Found = (usize, &'static str);
+
+/// The number of any kind that `text` starts with. `before` is the text up to it.
+fn number_at(text: &str, before: &str) -> Option<Found> {
     let chain = Chain::read(text);
-    if chain.is_registration() {
-        return Some((chain.length, REGISTRATION_MASK));
-    }
-    if let Some(length) = phone_length(text) {
-        return Some((length, PHONE_MASK));
-    }
+    chain
+        .registration()
+        .or_else(|| Some((phone_length(text)?, PHONE_MASK)))
+        .or_else(|| card(text, &chain))
+        .or_else(|| {
+            chain
+                .is_account(before, &text[chain.length..])
+                .then_some((chain.length, ACCOUNT_MASK))
+        })
+}
+
+/// The card number `text` starts with, whose first digits are `chain`.
+fn card(text: &str, chain: &Chain) -> Option<Found> {
     if chain.is_card() {
         return Some((chain.length, CARD_MASK));
     }
-    if let Some(length) = spaced_card_length(text) {
-        return Some((length, CARD_MASK));
-    }
-    chain
-        .is_account(before, &text[chain.length..])
-        .then_some((chain.length, ACCOUNT_MASK))
+    Some((spaced_card_length(text)?, CARD_MASK))
 }
 
 fn is_dash(character: char) -> bool {
@@ -190,6 +214,11 @@ impl Chain {
                 .digits
                 .get(6)
                 .is_some_and(|digit| (1..=8).contains(digit))
+    }
+
+    fn registration(&self) -> Option<Found> {
+        self.is_registration()
+            .then_some((self.length, REGISTRATION_MASK))
     }
 
     fn is_card(&self) -> bool {
@@ -286,14 +315,28 @@ const BANK_WORDS: [&str; 12] = [
 
 /// Whether one of [`BANK_WORDS`] stands in the last few characters of `before`, on the same line.
 fn names_a_bank(before: &str) -> bool {
+    let near = just_before(before);
+    BANK_WORDS.iter().any(|word| near.contains(word))
+}
+
+/// [`names_a_bank`], and no word for a card: a bank's card carries the bank's name too.
+fn names_an_account(before: &str) -> bool {
+    let near = just_before(before);
+    names_a_bank(before)
+        && !["card", "\u{CE74}\u{B4DC}"]
+            .iter()
+            .any(|word| near.contains(word))
+}
+
+/// The last few characters of `before` on its line, in lower case.
+fn just_before(before: &str) -> String {
     let near: String = before
         .chars()
         .rev()
         .take(16)
         .take_while(|character| *character != '\n')
         .collect();
-    let near: String = near.chars().rev().collect::<String>().to_lowercase();
-    BANK_WORDS.iter().any(|word| near.contains(word))
+    near.chars().rev().collect::<String>().to_lowercase()
 }
 
 /// A digit, plain or fullwidth.
@@ -600,5 +643,44 @@ mod tests {
         ] {
             assert_eq!(mask(typed), masked, "{typed}");
         }
+    }
+
+    #[test]
+    fn a_person_s_own_words_keep_every_number_but_a_registration_and_a_card() {
+        for kept in [
+            "Call 010-1234-5678, (02) 1234-5678 or +82 10-1234-5678",
+            "Mail hello@shop.example",
+            "Pay to 110-123-456789 or 123456-12-345678",
+            "\u{AD6D}\u{BBFC}\u{C740}\u{D589} 43210101234560",
+            "Bank account 11012345678",
+            "Call 1588-1234 before 2026-12-24, 15,000 won",
+        ] {
+            assert_eq!(mask_own_words(kept), kept);
+        }
+        for (typed, masked) in [
+            (
+                "Call 02-123-4567, 800101-1234567",
+                "Call 02-123-4567, ******-*******",
+            ),
+            ("8001011234567", "******-*******"),
+            ("4111-1111-1111-1111", CARD_MASK),
+            ("card 4111 1111 1111 1111", "card ****-****-****-****"),
+            (
+                "Bank account 4111111111111111",
+                "Bank account ****-****-****-****",
+            ),
+            ("Bank card 30569309025904", "Bank card ****-****-****-****"),
+            // What reads as an account can still hold a registration number.
+            ("1-800101-1234567", "1-******-*******"),
+        ] {
+            assert_eq!(mask_own_words(typed), masked);
+            assert_eq!(mask_own_words(masked), masked);
+        }
+        // Without a bank's name before them the same 14 digits are a card's.
+        assert_eq!(mask_own_words("30569309025904"), CARD_MASK);
+        assert_eq!(
+            mask_own_words("Bank account 30569309025904"),
+            "Bank account 30569309025904"
+        );
     }
 }

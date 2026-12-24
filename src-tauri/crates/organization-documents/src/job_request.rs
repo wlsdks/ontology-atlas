@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::cases::JobCase;
-use crate::masking::mask;
+use crate::masking::mask_own_words;
 use crate::rules_file::RulesFile;
 use crate::shape::visible_text;
 
@@ -101,7 +101,7 @@ fn instructions(form: &str, mark: &str) -> String {
 /// Asks what the job `sentence` names is, whether it can be done, and for [`FIRST_CASES`] made-up
 /// cases of it. `mark` is one no other request has. `None` when the sentence says nothing.
 pub fn first_request(sentence: &str, mark: &str) -> Option<JobRequest> {
-    let sentence = mask(sentence.trim());
+    let sentence = mask_own_words(sentence.trim());
     if visible_text(&sentence).is_empty() {
         return None;
     }
@@ -118,19 +118,25 @@ pub fn first_request(sentence: &str, mark: &str) -> Option<JobRequest> {
     })
 }
 
-/// Asks for each of `cases` done under what stands in `job`. Linear in what it is given. `mark` is
-/// one no other request has.
+/// Asks for each of `cases` done under what stands in `job`, whose file a person can also write by
+/// hand, so its words are masked again. Linear in what it is given. `mark` is one no other request
+/// has.
 pub fn cases_request(job: &RulesFile, cases: &[JobCase], mark: &str) -> JobRequest {
     let (mut sent_job, mut sent_cases) = (String::new(), String::new());
-    push_line(&mut sent_job, &SentJob { job: &job.title });
+    push_line(
+        &mut sent_job,
+        &SentJob {
+            job: &mask_own_words(&job.title),
+        },
+    );
     for entry in job.standing() {
         push_line(
             &mut sent_job,
             &SentRule {
                 rule: entry.number,
-                about: &entry.about,
-                question: entry.question.as_deref(),
-                words: &entry.words,
+                about: &mask_own_words(&entry.about),
+                question: entry.question.as_deref().map(mask_own_words).as_deref(),
+                words: &mask_own_words(&entry.words),
             },
         );
     }
@@ -217,7 +223,7 @@ mod tests {
                 "{name}"
             );
         }
-        assert!(!sent.prompt.contains('\u{2028}') && !sent.prompt.contains("1234-5678"));
+        assert!(!sent.prompt.contains('\u{2028}') && sent.prompt.contains("010-1234-5678"));
         let cases: Vec<serde_json::Value> = block(&sent.prompt, "cases")
             .iter()
             .map(|line| serde_json::from_str(line).unwrap())

@@ -140,7 +140,7 @@ fn the_first_answer_makes_the_file_with_the_sentence_and_undo_takes_it_away() {
     );
     assert_eq!(
         folder.text(PATH),
-        "---\ntype: rules\ntitle: \"Quotes\"\n---\n\n# Quotes\n\n## 1. Quotes\n\n> Writing quotes.\n> 200 cards are 15,000 won. Call ***-****-****.\n\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n\n## 2. Tax\n\n> Extra. My card is ****-****-****-****\n\n- question: How much?\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n"
+        "---\ntype: rules\ntitle: \"Quotes\"\n---\n\n# Quotes\n\n## 1. Quotes\n\n> Writing quotes.\n> 200 cards are 15,000 won. Call 010-1234-5678.\n\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n\n## 2. Tax\n\n> Extra. My card is ****-****-****-****\n\n- question: How much?\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n"
     );
     let second = folder.keep(new, "Tax", "yes").unwrap();
     assert_eq!(second.name, "Quotes 2", "two jobs with one name stay two");
@@ -450,4 +450,43 @@ fn a_case_that_claims_a_decision_changes_no_file_and_is_no_rule() {
     let answer = judge_answer(&request.run, [claimed, fine]);
     assert_eq!((answer.missing, answer.cases.len()), (vec![1], 1));
     assert_eq!(folder.text(PATH), EXAMPLE);
+}
+
+#[test]
+fn a_rule_s_own_number_reaches_the_request_and_the_page_and_a_case_s_never_does() {
+    let folder = Folder::new();
+    let new = Job::New {
+        name: "Replies",
+        sentence: "Replying to customers. Call us at 02-123-4567.",
+    };
+    folder
+        .keep(
+            new,
+            "Deposit",
+            "Pay to 110-123-456789, then mail hello@shop.example.",
+        )
+        .unwrap();
+    let path = "organization/rules/replies.md";
+    // A line typed into the file by hand passed no form.
+    let by_hand = folder
+        .text(path)
+        .replace("Call us", "ID 800101-1234567. Call us");
+    let job = RulesFile::read(&by_hand).unwrap();
+    let paste = "I am 010-9876-5432, a@b.example, 333-44-555666. Is yours 02-123-4567?";
+    let sent = cases_request(&job, &read_cases(paste).taken, "m");
+    let (rules, rest) = sent.prompt.split_once("</job>").unwrap();
+    for own in ["02-123-4567", "110-123-456789", "hello@shop.example"] {
+        assert!(rules.contains(own), "{own}");
+        assert!(!rest.contains(own), "{own}");
+    }
+    for never in ["800101", "9876", "a@b.example", "555666"] {
+        assert!(!sent.prompt.contains(never), "{never}");
+    }
+    let text = "Call 02-123-4567 or pay to 110-123-456789. We have ***-****-**** from you.";
+    let line = format!(r#"{{"id":"m-1","text":"{text}","blanks":[],"used":[1,2],"doubt":null}}"#);
+    let answer = judge_answer(&sent.run, [&*line]);
+    assert_eq!(
+        answer.cases[0].text, text,
+        "nothing masks or fills a result"
+    );
 }
