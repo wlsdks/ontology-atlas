@@ -11,6 +11,7 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
+import { rowOfDocument } from "../lib/document-row";
 import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
@@ -64,11 +65,14 @@ export interface RepositoryTabHandle {
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull }: {
+export function RepositoryTab({ ref, vaultPath, status, document: askedDocument, onDocumentRead, readBar, onActed, onPull }: {
   ref?: Ref<RepositoryTabHandle>;
   vaultPath: string;
   /** The repository as the bar shows it: where a push goes, and what is pushed. */
   status: GitStatusResult;
+  /** The slug of a document of the open folder to open among the changed files, once they are read. */
+  document?: string;
+  onDocumentRead: () => void;
   /** Reads the repository for the bar, which shows it when the files are shown. */
   readBar: () => Promise<ReadBeside>;
   /** An act of this tab was done. */
@@ -217,6 +221,17 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     },
     [openFile, intent],
   );
+  const [arrivedAtMs] = useState(() => Date.now());
+  // The list kept from an earlier visit may be older than the edit, so only a new one says it is not there.
+  const isAnswered = read.shownAtMs >= arrivedAtMs || read.notice?.kind === "readFailed";
+  const askedPath = askedDocument && shown ? (rowOfDocument(rows, `${askedDocument}.md`, status.repoRoot, vaultPath)?.path ?? null) : null;
+  const openAsked = useEffectEvent((path: string | null) => {
+    if (path) readFile(path);
+    onDocumentRead();
+  });
+  useEffect(() => {
+    if (askedDocument && (askedPath !== null || isAnswered)) openAsked(askedPath);
+  }, [askedDocument, askedPath, isAnswered]);
   const wordsOfRow = useRowWords();
   const toast = useToast();
   const revealFailure = useRevealFailure();

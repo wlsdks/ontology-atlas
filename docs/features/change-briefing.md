@@ -150,7 +150,9 @@ raised on it, lists the part again, and so does a branch without the mark: while
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
-the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
+the list is read again. A document with an edit nobody has committed is said to be that, before any
+press: its row and its group take no mark, and the pane offers **See this document in Git** in the mark's
+place. A row Git is still being asked about cannot be marked, and a press that has to ask
 first only shows what it read; the next one marks. A line that only
 marks another document is no such change. When someone saved a marked document while it was committed, the
 press says so beside its Undo, and offers no Undo for a document whose text on disk is not the

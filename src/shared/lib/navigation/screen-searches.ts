@@ -258,9 +258,14 @@ export const monitorSearch = screenSearch(monitorFields);
 
 const gitFields = {
   tab: oneOf(["ontology"]),
+  document: anyText,
 };
 
-/** Git's query. No `tab` is the repository; `ontology` is the reading tab, whatever its name on screen. */
+/**
+ * Git's query. No `tab` is the repository; `ontology` is the reading tab, whatever its name on screen.
+ * `document` is the slug of a document of the open folder to open among the changed files on arrival;
+ * Repository reads it once and drops it, and one with nothing to commit opens the files as they are.
+ */
 export type GitSearch = ScreenSearch<typeof gitFields>;
 
 export const gitSearch = screenSearch(gitFields);

@@ -6,7 +6,7 @@ import type { useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
-import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, type RecheckGitState } from '@/shared/lib/git/tauri-recheck';
+import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, gitUncommittedPaths, type RecheckGitState } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -17,6 +17,7 @@ import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type
 import { domainTitles } from './use-change-digest';
 
 const NO_DOCS: readonly VaultDoc[] = [];
+const NO_SLUGS: ReadonlySet<string> = new Set();
 const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
 /**
  * How long the list stands still before a press in it counts: longer than a double press takes, so
@@ -45,6 +46,8 @@ export interface RecheckBoard {
   canWrite: boolean;
   /** Why Git would refuse a mark now, asked before any press: the remote's default branch is checked out, or Git cannot commit. */
   hold: RecheckGitState['hold'];
+  /** The documents, by slug, with an edit Git has not committed: a mark cannot be committed beside it. */
+  uncommitted: ReadonlySet<string>;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
@@ -203,6 +206,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const bridge = useMemo<SettleBridge | null>(() => (rootPath ? {
     state: (listed) => gitRecheckState(rootPath, listed),
     read: (path) => readTauriVaultText(rootPath, path),
+    uncommitted: async (paths) => (await gitUncommittedPaths(rootPath, paths, [], null))?.changed ?? [],
     commit: (input) => ownWrite(ledger, input.documents.map((document) => document.path), () => gitRecheckCommit({ vaultPath: rootPath, ...input }), (result) => result && [...result.written, ...result.restored]),
     undo: (input) => ownWrite(ledger, input.paths, () => gitRecheckUndo({ vaultPath: rootPath, ...input }), (result) => result?.undone),
   } : null), [ledger, rootPath]);
@@ -245,6 +249,20 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       live = false;
     };
   }, [bridge, canMark, look, setHold]);
+  const markable = useMemo(() => [...new Set(recheck.groups.flatMap((group) => group.rows).filter(canMarkStillTrue).map((row) => row.docSlug!))].sort(), [recheck]);
+  const [uncommitted, setUncommitted] = useState(NO_SLUGS);
+  useEffect(() => {
+    if (!bridge || markable.length === 0) return;
+    let live = true;
+    // Unanswered, the last answer stands, and a press asks Git again before it commits.
+    bridge.uncommitted(markable.map(documentPath)).then((paths) => {
+      const changed = new Set(paths);
+      if (live) setUncommitted(new Set(markable.filter((slug) => changed.has(documentPath(slug)))));
+    }, () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [bridge, look, markable]);
   const doubted = useMemo(() => (isMeasured ? recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && hidden.has(rowStand(row))) : []), [hidden, isMeasured, recheck]);
   // A list that still names a settled row is older than its mark, or read on a branch without it. A
   // reading equal to the last one changes nothing here, so each look at Git asks again.
@@ -309,6 +327,8 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
         const unread = named(outcome.unread);
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
+        if (outcome.uncommitted.length > 0) setUncommitted((before) => new Set([...before, ...rowsBy(outcome.uncommitted).map((row) => row.docSlug!)]));
+        for (const kind of ['uncommitted', 'unmarkable'] as const) for (const row of rowsBy(outcome[kind])) tell(desk, rowScope(row), { kind, name: '' });
         for (const row of rowsBy(outcome.moved)) tell(desk, rowScope(row), { kind: 'code-moved', name: row.name });
         if (outcome.offBranch.length > 0) tell(desk, scope, { kind: 'head-moved' });
         const fellBehind = new Set(rowsBy([...outcome.moved, ...outcome.offBranch, ...outcome.edited]).map(rowStand));
@@ -366,5 +386,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
 }

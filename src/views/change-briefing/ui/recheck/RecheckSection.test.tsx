@@ -46,7 +46,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, uncommitted: new Set(), settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -169,6 +169,17 @@ describe('Recheck', () => {
     rerender(view(reading, 'en', boardFor(recheck)));
     expect(screen.queryByTestId('recheck-hold')).toBeNull();
     expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
+  });
+
+  it('says before any press that a document holds uncommitted edits, and opens it in Git instead', () => {
+    const recheck = stalePage();
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { uncommitted: new Set(['capabilities/parser', 'capabilities/schema']) }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    const pane = screen.getByTestId('recheck-pane');
+    expect(pane).toHaveTextContent('This document has edits that are not committed.');
+    expect(pane).not.toHaveTextContent('changed after the list was read');
+    expect(within(pane).queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: 'See the document of parser in Git' }).getAttribute('href')).toMatch(/\/git\/\?document=capabilities%2Fparser$/);
+    expect(screen.getByRole('button', { name: 'All 1 still right' })).toBeInTheDocument();
   });
 
   it('says the commits behind the changes could not be read', () => {
