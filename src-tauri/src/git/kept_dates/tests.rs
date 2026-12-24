@@ -131,7 +131,7 @@ fn a_folder_that_holds_more_notes_than_one_walk_takes_is_asked_as_a_folder() {
             .map(|number| format!("{folder}{number}.md"))
             .collect();
         for name in &names {
-            std::fs::write(scratch.work.join(name), name).unwrap();
+            std::fs::write(scratch.work.join(name), "a note").unwrap();
         }
         scratch.git(&["add", "."]);
         scratch.git(&["commit", "-qm", "notes"]);

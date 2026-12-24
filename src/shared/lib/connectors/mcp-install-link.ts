@@ -7,7 +7,6 @@ import { readConnectorAddress } from './connector-address';
 import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
 import {
   INSTALL_LINK_ORIGIN,
-  looksLikeSecretKey,
   runsHiddenCharacter,
   type ConnectorRecord,
   type ConnectorValueEntry,
@@ -167,11 +166,8 @@ export function parseMcpInstallLink(
   const toEntries = (raw: unknown): ConnectorValueEntry[] => {
     const { names, hadValues } = linkVariableNames(raw);
     droppedValues.push(...hadValues);
-    return names.map((variable) =>
-      looksLikeSecretKey(variable)
-        ? { name: variable, secretRef: options.secretRef(options.id, variable) }
-        : { name: variable },
-    );
+    // A link does not say what a secret is, so each starts in the keychain and the form can untick it.
+    return names.map((variable) => ({ name: variable, secretRef: options.secretRef(options.id, variable) }));
   };
 
   if (isRemote) {

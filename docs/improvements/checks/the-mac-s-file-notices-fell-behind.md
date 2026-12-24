@@ -81,7 +81,7 @@ most in the trial with subscriptions:
 - 1.8 million files deleted;
 - asking for past changes. This hardly tested anything: of the last 30 million it gave 42.
 
-Three stronger ways to make fewer changes, tried and not taken yet:
+Two stronger ways to make fewer changes, tried and not taken yet:
 
 - A whole worktree cloned folder by folder from a clean one: about 11 thousand changes in place of 144
   thousand without our hook, but 3.6 s in place of 1.4 s, because Git reads every file again.
@@ -89,7 +89,8 @@ Three stronger ways to make fewer changes, tried and not taken yet:
   one, but writing there makes as many as before, and letting go of the image took 11 s.
 
 We also ran the app's tests with Git's sample files turned off and saw no fewer changes. That trial showed
-nothing: the tests clear Git's settings before they start, so the files were never off.
+nothing: the tests clear Git's settings before they start, so the files were never off. The tests have
+since been changed, and [make about half as many](the-app-s-tests-make-half-the-file-changes.md).
 
 ## What it can miss, and when to go back
 

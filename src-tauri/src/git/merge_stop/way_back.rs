@@ -7,6 +7,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use act_door::Turn;
+
 use super::entries::{Entry, Index, put, put_as_in, when_free};
 use crate::coded_error::coded;
 use crate::git::discard::clear;
@@ -15,6 +17,7 @@ use crate::git::held_text::{Act, Aside, Left, is_free, on_another_disk};
 /// The index file before the press, so that a press Git refuses leaves every entry and every mark on
 /// it as they were. Atlas writes it back as Git writes one: under Git's own lock, whole.
 pub(super) struct IndexBefore<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     file: PathBuf,
     bytes: Vec<u8>,
@@ -30,6 +33,7 @@ const READS_OF_AN_INDEX: usize = 3;
 impl<'a> IndexBefore<'a> {
     /// `None` when its entries are no longer the `known` ones.
     pub(super) fn read(
+        turn: &'a Turn,
         repo_root: &'a Path,
         git_dir: &Path,
         known: &Index,
@@ -47,6 +51,7 @@ impl<'a> IndexBefore<'a> {
             }
             if read()? == (bytes.clone(), written) {
                 return Ok(Some(Self {
+                    turn,
                     repo_root,
                     file,
                     bytes,
@@ -70,7 +75,7 @@ impl<'a> IndexBefore<'a> {
                 None => self.after.entries.remove(*path),
             };
         }
-        put(self.repo_root, entries)
+        put(self.turn, self.repo_root, entries)
     }
 
     /// The entries as `known` again, and the names of those that are not.
@@ -109,7 +114,7 @@ impl<'a> IndexBefore<'a> {
         let names: Vec<&str> = names
             .filter(|name| self.after.is_same_at(name, &now))
             .collect();
-        put_as_in(self.repo_root, &names, known)
+        put_as_in(self.turn, self.repo_root, &names, known)
     }
 
     /// `false` when it is no longer as the press made it.
@@ -177,7 +182,8 @@ fn not_kept(error: &std::io::Error) -> String {
 
 /// The files a press took out of their places. One that Atlas cannot give back, because it ended first
 /// or another file took the place, is found by the next question or list of held texts.
-pub(super) struct SetAside {
+pub(super) struct SetAside<'a> {
+    turn: &'a Turn,
     act: Act,
     files: Vec<OneAside>,
 }
@@ -189,9 +195,10 @@ struct OneAside {
     written: Left,
 }
 
-impl SetAside {
-    pub(super) fn of(act: Act) -> Self {
+impl<'a> SetAside<'a> {
+    pub(super) fn of(turn: &'a Turn, act: Act) -> Self {
         Self {
+            turn,
             act,
             files: Vec::new(),
         }
@@ -205,7 +212,7 @@ impl SetAside {
         path: &str,
         as_seen: &Left,
     ) -> Result<bool, String> {
-        let aside = Aside::take(repo_root, path, self.act);
+        let aside = Aside::take(self.turn, repo_root, path, self.act);
         let aside = aside.map_err(|error| {
             let other = || coded("git-command-failed", format!("{path}: {error}"));
             on_another_disk(&error).unwrap_or_else(other)
@@ -248,9 +255,9 @@ impl SetAside {
             written,
         } in self.files
         {
-            take_away(repo_root, &path, self.act, &written);
+            take_away(self.turn, repo_root, &path, self.act, &written);
             if self.act == Act::Abort && Left::read(repo_root, &path) != Left::Nothing {
-                clear(repo_root, "HEAD", &path);
+                clear(self.turn, repo_root, "HEAD", &path);
             }
             if let Err(error) = aside.give_back() {
                 log::warn!("git: a file stays aside: {error}");
@@ -280,11 +287,11 @@ impl SetAside {
 }
 
 /// Removes what stands at `path` when it is what Git wrote there.
-fn take_away(repo_root: &Path, path: &str, act: Act, written: &Left) {
+fn take_away(turn: &Turn, repo_root: &Path, path: &str, act: Act, written: &Left) {
     if *written == Left::Nothing {
         return;
     }
-    if let Ok(copy) = Aside::take(repo_root, path, act)
+    if let Ok(copy) = Aside::take(turn, repo_root, path, act)
         && written.is_still(&copy.standing())
     {
         copy.throw_away();

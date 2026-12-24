@@ -181,7 +181,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`) and `agent-activity.json` (`vault_agent_heartbeat`) are read so. |
+| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -378,6 +378,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
@@ -706,11 +707,11 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
+| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `workarounds_map_folder_brief`) and the act `fix_worktree_delete` (`operations/`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes fix worktrees, its `holdings` reads all that stands only in one and refuses one that cannot be deleted safely, and its `deletion` is the act; `fix_check` the check worktree and the verdict, `fix_start` one press from the worktree to the brief, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
 | `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
-| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict, send back and discard |
+| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict and send back; and the deletion: the question with what is lost, the press, and how it ended |
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's
@@ -719,7 +720,11 @@ data folder only: the fix's own folder
 Atlas writes in, holds a worktree `fix-<id>` made from the checked-out commit
 on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and on when taken),
 which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
-`atlas-fix-base` in the repository's `.git/config`; and each check makes a
+`atlas-fix-base` in the repository's `.git/config`. `atlas-fix-starting` stands
+beside them until every file is written, so a start that Atlas stopped in is
+listed as `startStopped`: nothing checks or commits it, and the page offers to
+delete it. What one left before it had a branch, settings and empty folders, is
+cleared when fixes are next listed or started. Each check makes a
 new worktree `check-<id>` beside it, detached at the base commit. Every place
 is a name never used before, made empty by Atlas, so a job a conversation
 left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
@@ -729,12 +734,17 @@ committed as a link) and leaving agent and tool settings out, with every `git`
 on a worktree pinned to its verified records, then reads the fix only from
 that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
-its verdict, which lives only in memory, reads as not run. Discard and Remove
-once merged (refused while the worktree holds anything not committed) end the
-fix's conversations, delete these folders without following a link, with
-Git's records of them, then the branch (`git branch -D`, `-d`), and nothing
-else; a
-worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
+its verdict, which lives only in memory, reads as not run. A press on Discard,
+or on Delete once merged, names what is lost and then ends the fix's
+conversations, reads everything once more, and renames these folders to
+`deleting-<name>` beside them, so whoever still knew them by name saves nothing
+more there. A folder that comes back under the old name stays, with the branch,
+and the next question names what is in it. It deletes what it had read, without following a link and while
+others may change the repository, then Git's records of the folders, and last
+the branch. A file saved meanwhile stays, with the branch. After a stop on the
+way the fix is `worktree-gone`: the next question finds the `deleting-` folder,
+says so, and deletes the rest. For a worktree moved or deleted by hand only the
+branch is offered.
 `.claude/rules/local-first.md` promise 3 lists this store; decision
 b7cc25f9 records it.
 

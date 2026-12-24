@@ -8,12 +8,15 @@
 
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::repo::{find_repo_root, holds_git_data};
+use super::repository_commit::running::Doing;
 use super::runner::run_git;
 use super::setup::{GitInitResult, init_repository};
+use super::turn::in_turn;
 use crate::coded_error::coded;
 use crate::vault::{GrantedVault, is_source_granted, just_start_container};
 
@@ -68,18 +71,29 @@ pub fn git_enclosing_repository(
 /// Starts Git in the project above an Atlas-made folder, only on the person's press, and only where
 /// `enclosing` names that project untracked. The page sends the open folder; Rust takes the granted
 /// parent itself. It only inits; nothing is added, committed or configured.
-#[tauri::command(async)]
-pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitInitResult, String> {
-    crate::blocking::in_place(|| {
-        let vault = GrantedVault::named_or_code(&vault_path)?;
-        if binding_stands(&vault, &project_slug) {
-            return Err(coded("git-init-project-unavailable", ""));
-        }
-        match enclosing(&vault, &project_slug) {
-            Enclosing::UntrackedProject(project) => init_repository(&project, &vault),
-            _ => Err(coded("git-init-project-unavailable", "")),
-        }
+#[tauri::command]
+pub async fn git_init_project(
+    vault_path: String,
+    project_slug: String,
+) -> Result<GitInitResult, String> {
+    in_turn(vault_path, Doing::Settings, move |turn, vault| {
+        init_project(turn, vault, &project_slug)
     })
+    .await
+}
+
+pub(super) fn init_project(
+    turn: &Turn,
+    vault: &GrantedVault,
+    project_slug: &str,
+) -> Result<GitInitResult, String> {
+    if binding_stands(vault, project_slug) {
+        return Err(coded("git-init-project-unavailable", ""));
+    }
+    match enclosing(vault, project_slug) {
+        Enclosing::UntrackedProject(project) => init_repository(turn, &project, vault),
+        _ => Err(coded("git-init-project-unavailable", "")),
+    }
 }
 
 /// What stands in for a project's binding when it does not stand: the granted work tree the folder

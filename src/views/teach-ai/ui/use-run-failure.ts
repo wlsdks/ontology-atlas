@@ -30,6 +30,9 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'network': return { sentence: t('network.title'), repair: null, raw };
       case 'launch': return { sentence: t('launch.title'), repair: { kind: 'setUp', runtimeId }, raw };
       case 'auth': return { sentence: t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
+      // A turn here has no tools, so it is never put in a mode that asks.
+      case 'mode':
+      case 'modeInNewChat':
       case 'install':
       case 'timeout':
       case 'exited':

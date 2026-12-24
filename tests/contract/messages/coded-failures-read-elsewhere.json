@@ -99,15 +99,6 @@
     ],
     "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
   },
-  "repository-unreadable": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src/entities/workarounds/model/use-workarounds-report.ts"
-      }
-    ],
-    "why": "Nothing was pressed: the Workarounds lens stops offering its count."
-  },
   "request-invalid": {
     "reader": "screen",
     "read": [

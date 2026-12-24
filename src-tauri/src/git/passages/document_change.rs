@@ -1,17 +1,13 @@
-//! What changed between two texts of one document, passage by passage.
+//! How many words changed between two texts of one document, passage by passage.
 
 use std::collections::HashMap;
 
 use answer_format::number::of_count;
-use serde::Serialize;
-use unicode_segmentation::UnicodeSegmentation;
 use vault_document::Document;
 
 use super::blocks::{Block, Part, body_blocks, properties};
 use super::sequence::kept_pairs;
-use super::words::{
-    Segment, SegmentKind, Vocabulary, WordChange, WordCounts, is_word, pieces, word_change,
-};
+use super::words::{SegmentKind, Vocabulary, WordChange, WordCounts, is_word, pieces, word_change};
 
 /// Past this many old-by-new comparisons a rewritten stretch is shown as removed, then added.
 const MAX_COMPARISONS: usize = 40_000;
@@ -21,113 +17,49 @@ const SAME_PASSAGE: f64 = 0.4;
 const MOST_OF_THE_SHORTER: f64 = 0.7;
 const FEWEST_WORDS_TO_HOLD: usize = 4;
 
-/// One changed place: a property, a heading, a paragraph, a list item, a table row or a code block.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Passage {
-    pub(super) part: Part,
-    /// The property's name, or the nearest heading above; `None` before the first heading, and for
-    /// front matter that no property owns, such as a comment.
-    pub(super) under: Option<String>,
-    /// Prose where the document's definition belongs: before the first `##`, or under the first
-    /// heading that names one.
-    pub(super) definition: bool,
-    pub(super) segments: Vec<Segment>,
-    /// Longer than one passage may be: the segments stop before its end.
-    pub(super) cut: bool,
-}
-
-impl Passage {
-    pub(super) fn text_bytes(&self) -> usize {
-        self.segments.iter().map(|segment| segment.text.len()).sum()
-    }
-
-    /// Drops what stands past `limit` bytes, between two graphemes, and says so.
-    pub(super) fn cut_to(&mut self, limit: usize) {
-        let mut left = limit;
-        for at in 0..self.segments.len() {
-            let Some(segment) = self.segments.get_mut(at) else {
-                return;
-            };
-            if segment.text.len() <= left {
-                left -= segment.text.len();
-                continue;
-            }
-            let end = segment
-                .text
-                .grapheme_indices(true)
-                .map(|(start, _)| start)
-                .take_while(|start| *start <= left)
-                .last()
-                .unwrap_or_default();
-            segment.text.truncate(end);
-            self.segments.truncate(at + usize::from(end > 0));
-            self.cut = true;
-            return;
-        }
-    }
-}
-
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct DocumentChange {
-    /// Every changed place, properties first, then the body in reading order.
-    pub(super) passages: Vec<Passage>,
-    pub(crate) words: WordCounts,
-    /// Something changed that no passage shows: line breaks, spaces or the order of properties.
-    pub(super) unseen: bool,
-}
-
 /// `None` for a side where the document is not there.
-pub(crate) fn document_change(old: Option<&str>, new: Option<&str>) -> DocumentChange {
+pub(super) fn changed_words(old: Option<&str>, new: Option<&str>) -> WordCounts {
     let old_document = Document::from_text(old.unwrap_or_default());
     let new_document = Document::from_text(new.unwrap_or_default());
-    let mut change = DocumentChange::default();
-    change.compare_properties(&properties(&old_document), &properties(&new_document));
+    let mut words = WordCounts::default();
+    words.compare_properties(&properties(&old_document), &properties(&new_document));
     let (old_body, new_body) = (old_document.body(), new_document.body());
-    change.compare_bodies(&body_blocks(&old_body), &body_blocks(&new_body));
-    change.unseen |= change.passages.is_empty() && old != new;
-    change
+    words.compare_bodies(&body_blocks(&old_body), &body_blocks(&new_body));
+    words
 }
 
-impl DocumentChange {
-    fn push(&mut self, block: &Block<'_>, change: WordChange) {
-        self.words.add(change.words);
-        self.passages.push(Passage {
-            part: block.part,
-            under: block.under.clone(),
-            definition: block.is_definition,
-            segments: change.segments,
-            cut: false,
-        });
+impl WordCounts {
+    fn push_whole(&mut self, block: &Block, kind: SegmentKind) {
+        self.add(WordChange::whole(kind, &block.text).words);
     }
 
-    fn push_whole(&mut self, block: &Block<'_>, kind: SegmentKind) {
-        self.push(block, WordChange::whole(kind, &block.text));
-    }
-
-    fn push_pair(&mut self, old: &Block<'_>, new: &Block<'_>) {
-        if old.text == new.text {
-            self.unseen |= old.written != new.written;
-        } else {
-            self.push(new, word_change(&old.text, &new.text));
+    fn push_pair(&mut self, old: &Block, new: &Block) {
+        if old.text != new.text {
+            self.add(word_change(&old.text, &new.text).words);
         }
     }
 
     /// By name, so a property that only moved is no change of its value.
-    fn compare_properties(&mut self, old: &[Block<'_>], new: &[Block<'_>]) {
-        let mut waiting: HashMap<&Option<String>, Vec<&Block<'_>>> = HashMap::new();
+    fn compare_properties(&mut self, old: &[Block], new: &[Block]) {
+        let mut waiting: HashMap<Option<&str>, Vec<&Block>> = HashMap::new();
         for property in old.iter().rev() {
-            waiting.entry(&property.under).or_default().push(property);
+            waiting
+                .entry(property.name.as_deref())
+                .or_default()
+                .push(property);
         }
         for property in new {
-            match waiting.get_mut(&property.under).and_then(Vec::pop) {
+            match waiting
+                .get_mut(&property.name.as_deref())
+                .and_then(Vec::pop)
+            {
                 Some(before) => self.push_pair(before, property),
                 None => self.push_whole(property, SegmentKind::Added),
             }
         }
         for property in old {
             let is_gone = waiting
-                .get(&property.under)
+                .get(&property.name.as_deref())
                 .is_some_and(|left| left.iter().any(|gone| std::ptr::eq(*gone, property)));
             if is_gone {
                 self.push_whole(property, SegmentKind::Removed);
@@ -135,7 +67,7 @@ impl DocumentChange {
         }
     }
 
-    fn compare_bodies(&mut self, old: &[Block<'_>], new: &[Block<'_>]) {
+    fn compare_bodies(&mut self, old: &[Block], new: &[Block]) {
         let mut numbers: HashMap<(Part, &str), u32> = HashMap::new();
         let old_numbers = block_numbers(old, &mut numbers);
         let new_numbers = block_numbers(new, &mut numbers);
@@ -156,7 +88,7 @@ impl DocumentChange {
         );
     }
 
-    fn compare_rewritten(&mut self, old: &[Block<'_>], new: &[Block<'_>]) {
+    fn compare_rewritten(&mut self, old: &[Block], new: &[Block]) {
         for (before, after) in same_passages(old, new) {
             match (
                 before.and_then(|at| old.get(at)),
@@ -172,10 +104,7 @@ impl DocumentChange {
 }
 
 /// One number per distinct part and text.
-fn block_numbers<'a>(
-    blocks: &'a [Block<'_>],
-    numbers: &mut HashMap<(Part, &'a str), u32>,
-) -> Vec<u32> {
+fn block_numbers<'a>(blocks: &'a [Block], numbers: &mut HashMap<(Part, &'a str), u32>) -> Vec<u32> {
     blocks
         .iter()
         .map(|block| {
@@ -192,7 +121,7 @@ type Placed = (Option<usize>, Option<usize>);
 /// Which old block became which new one, in reading order, a removed one before an added one. The
 /// pairs hold the most shared words an order-keeping pairing can: O(old · new) comparisons, at
 /// most [`MAX_COMPARISONS`].
-fn same_passages(old: &[Block<'_>], new: &[Block<'_>]) -> Vec<Placed> {
+fn same_passages(old: &[Block], new: &[Block]) -> Vec<Placed> {
     if let ([before], [after]) = (old, new)
         && before.part == after.part
     {

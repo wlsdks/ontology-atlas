@@ -315,11 +315,15 @@ fn listed(repo: &Path, session_id: &str) -> Vec<ListedSession> {
     parse_sessions(&entry.to_string(), false).expect("a list")
 }
 
+fn rows_of(joined: &[(&ListedSession, String)], follower: &Follower) -> Vec<SessionRow> {
+    rows(joined, follower, |session| Some(session.state))
+}
+
 fn read_rows(plants: &Plants, follower: &mut Follower) -> Vec<SessionRow> {
     read_at(plants, follower, plants.now_ms);
     let listed = listed(&plants.repo, SESSION_ID);
     let worktrees = [(plants.repo.clone(), "main".to_string())];
-    rows(&joined(&listed, &SESSIONS, &worktrees), follower)
+    rows_of(&joined(&listed, &SESSIONS, &worktrees), follower)
 }
 
 const SESSIONS: [(u32, Option<i64>); 1] = [(PID, Some(1_700_000_000))];
@@ -545,7 +549,7 @@ fn a_followed_subagent_survives_an_onward_skipped_read() {
     }
     let listed = listed(&plants.repo, SESSION_ID);
     let worktrees = [(plants.repo.clone(), "main".to_string())];
-    let row = &payload(&rows(&joined(&listed, &SESSIONS, &worktrees), &follower))[0];
+    let row = &payload(&rows_of(&joined(&listed, &SESSIONS, &worktrees), &follower))[0];
     assert_eq!(running_types(row), ["type-a"], "A is at work: {row}");
 }
 
@@ -661,7 +665,7 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     let worktrees = [(plants.repo.clone(), "main".to_string())];
     let joined = joined(&listed, &sessions, &worktrees);
     follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
-    let row = &payload(&rows(&joined, &follower))[0];
+    let row = &payload(&rows_of(&joined, &follower))[0];
     assert_eq!(row["subagents"]["status"], "unknown");
     assert_eq!(row.get("model"), None);
 
@@ -678,7 +682,7 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     let mut empty = reading_steps();
     empty.read(&targets(&joined), &[], &worktrees, plants.now_ms);
     assert_eq!(
-        payload(&rows(&joined, &empty))[0]["subagents"]["status"],
+        payload(&rows_of(&joined, &empty))[0]["subagents"]["status"],
         "unknown"
     );
 }
@@ -773,7 +777,7 @@ fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
     opened::take();
     let mut follower = reading_steps();
     follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
-    assert!(rows(&joined, &follower).is_empty());
+    assert!(rows_of(&joined, &follower).is_empty());
     assert_eq!(opened::take(), (vec![], 0));
 }
 
@@ -1156,13 +1160,13 @@ mod steps_lease {
 
     use super::super::super::{Reader, SessionRow};
     use super::{Plants, SESSION_ID};
-    use super::{SESSIONS, joined, listed, payload, plant, read_at, rows};
+    use super::{SESSIONS, joined, listed, payload, plant, read_at, rows_of};
 
     /// The rows an ask gets: with steps only for a steps ask.
     fn answer(plants: &Plants, reader: &Reader, steps_ask: bool) -> Value {
         let listed = listed(&plants.repo, SESSION_ID);
         let worktrees = [(plants.repo.clone(), "main".to_string())];
-        let rows = rows(&joined(&listed, &SESSIONS, &worktrees), &reader.follower);
+        let rows = rows_of(&joined(&listed, &SESSIONS, &worktrees), &reader.follower);
         let rows: Vec<SessionRow> = if steps_ask {
             rows
         } else {
@@ -1265,7 +1269,7 @@ mod steps_lease {
     #[test]
     fn a_steps_ask_answers_the_trail_when_another_ask_read_the_files() {
         use crate::work_status::agent_processes::AgentProcess;
-        use crate::work_status::agent_sessions::{READER, ReadStatus, sessions_read};
+        use crate::work_status::agent_sessions::{READER, held_list::ListRead, sessions_read};
         use crate::work_status::step_trail;
         use machine_facts::AgentTool;
         let plants = plant("trail-starved");
@@ -1285,7 +1289,7 @@ mod steps_lease {
         let mut guard = READER.lock().expect("the reader");
         let reader = guard.insert(Reader::switched_on());
         let now = std::time::Instant::now();
-        reader.take(ReadStatus::Read, listed(&plants.repo, SESSION_ID));
+        reader.take(ListRead::of_one_home(listed(&plants.repo, SESSION_ID)));
         assert!(reader.pace.take_turn(now, &SESSIONS));
         reader.pace.read_ended(now);
         reader.steps_for_ask(Some(&plants.repo));

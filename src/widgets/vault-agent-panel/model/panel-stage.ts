@@ -26,14 +26,16 @@ export function canSendDraft({
   stage,
   running,
   applying,
+  folderBusy,
   draft,
 }: {
   stage: AgentPanelStage;
   running: boolean;
   applying: boolean;
+  folderBusy: boolean;
   draft: string;
 }): boolean {
   return (
-    stage.kind === 'chat' && !running && !applying && draft.trim().length > 0
+    stage.kind === 'chat' && !running && !applying && !folderBusy && draft.trim().length > 0
   );
 }

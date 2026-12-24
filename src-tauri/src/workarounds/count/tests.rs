@@ -10,8 +10,8 @@ use crate::vault::GrantedVault;
 use workaround_count::WorkaroundFinding;
 use workaround_count::attribute::{self, Attribution};
 
-use super::concepts::concept_paths;
-use super::{CountCache, count_repository, in_written_code};
+use super::concepts::concepts_of;
+use super::{CountCache, count_repository, in_written_code, place_in_commit};
 use crate::workarounds::history::{self, count_commit};
 
 fn this_repository() -> PathBuf {
@@ -60,7 +60,7 @@ const LIBRARY_CONCEPT: &str = "---\nuid: 0b9b3d52-2f4e-4a4c-9a55-6c1f8f0e4a11\ns
 fn pinned_repository() -> (crate::test_folder::TestFolder, String) {
     let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-repo");
     let root = folder.to_path_buf();
-    git_ok(&root, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&root, &[]);
     for (key, value) in [
         ("user.email", "test@example.invalid"),
         ("user.name", "atlas test"),
@@ -115,17 +115,17 @@ fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, At
         .output()
         .unwrap();
     assert!(unpacked.status.success(), "tar: {unpacked:?}");
-    let concepts = concept_paths(
+    let concepts = concepts_of(
         &GrantedVault::at(&folder.join("docs/ontology"))
             .open()
             .unwrap(),
     )
     .unwrap();
     assert!(
-        !concepts.is_empty(),
+        !concepts.paths.is_empty(),
         "the pinned commit has concepts with paths"
     );
-    (folder, Attribution::new(&concepts))
+    (folder, Attribution::new(&concepts.paths))
 }
 
 /// Criterion 4, on a repository made here: the library's concept holds the workarounds of
@@ -205,6 +205,35 @@ fn a_file_a_program_generated_holds_no_workaround() {
     assert!(in_written_code("web/src/routes.gen.ts", lint_off).is_empty());
 }
 
+#[test]
+fn a_place_is_told_without_the_files_a_program_generated() {
+    let folder = crate::test_folder::TestFolder::canonical("workaround-generated-in-place");
+    let root = folder.to_path_buf();
+    test_git_settings::repository(&root, &[]);
+    let rows = root.join("src/views/library/lib");
+    std::fs::create_dir_all(&rows).unwrap();
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(rows.join("rows.tsx"), deferred_focus(1)).unwrap();
+    std::fs::write(rows.join("rows.gen.tsx"), deferred_focus(2)).unwrap();
+    git_ok(&root, &["add", "-A"]);
+    git_ok(&root, &["commit", "-qm", "rows"]);
+    let commit = git_ok(&root, &["rev-parse", "HEAD"]);
+    let none = concepts_of(&GrantedVault::at(&root.join("docs")).open().unwrap()).unwrap();
+    let cache = CountCache::default();
+    let counted = count_commit(&root, &commit, &cache, &in_written_code).unwrap();
+    let written = &counted.findings[0];
+    let place = Attribution::new(&[]).owner(&written.file).place_id();
+    let place = place_in_commit(
+        &root,
+        &commit,
+        &none,
+        &CountCache::default(),
+        &place,
+        &written.shape,
+    );
+    assert_eq!(place.unwrap().unwrap().findings, counted.findings);
+}
+
 /// How long the person waits: the working tree and 12 weeks of this repository, first with a
 /// cold cache and then again, once with the classifier as built and once parsing every file.
 #[test]
@@ -212,12 +241,13 @@ fn a_file_a_program_generated_holds_no_workaround() {
 fn measure_this_repository() {
     let root = this_repository();
     let attribution = Attribution::new(
-        &concept_paths(
+        &concepts_of(
             &GrantedVault::at(&root.join("docs/ontology"))
                 .open()
                 .unwrap(),
         )
-        .unwrap(),
+        .unwrap()
+        .paths,
     );
     let today = history::today(&root);
     for (name, classify) in [

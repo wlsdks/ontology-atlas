@@ -3,6 +3,7 @@ import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-win
 
 import type { GitNoTick } from "./changes";
 import type { GitShownFile } from "./commit";
+import { inTurn } from "./turn-wait";
 
 /** Typed wrappers over `src-tauri/src/git/discard.rs` and `held_text.rs`, which own the contract. */
 
@@ -42,7 +43,8 @@ export type GitDiscardAnswer =
 
 /** Rust `GitPutBackAnswer`. `changedSince` wrote nothing, and `withheld` text is in no answer. */
 export type GitPutBackAnswer =
-  | { state: "back" }
+  /** `unstaged`: it had been staged, and is so no longer. */
+  | { state: "back"; unstaged: boolean }
   | { state: "gone" }
   | { state: "changedSince"; paths: string[]; withheld: boolean; canCopy: boolean };
 
@@ -58,7 +60,7 @@ export interface GitHeldFile {
 
 /** One act and the files of it that can still be put back. Rust `GitHeldAct`. */
 export interface GitHeldAct {
-  act: "discard" | "side" | "abort";
+  act: "discard" | "restore" | "side" | "abort";
   /** Milliseconds since 1970. */
   takenAt: number;
   /** Puts all of them back. */
@@ -75,12 +77,16 @@ export async function gitDiscard(
   vaultPath: string,
   asked: GitShownFile & { held: boolean; instead: "trash" | null },
 ): Promise<GitDiscardAnswer | null> {
-  return withinAppWriteWindow(vaultPath, async () => (await nativeInvoke()?.<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked })) ?? null);
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return withinAppWriteWindow(vaultPath, async () => (await inTurn(vaultPath, "file", () => invoke<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked }))) ?? null);
 }
 
 /** The number of an act puts all its files back, that of a file only itself. */
 export async function gitPutBack(vaultPath: string, putBack: number): Promise<GitPutBackAnswer | null> {
-  return withinAppWriteWindow(vaultPath, async () => (await nativeInvoke()?.<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack })) ?? null);
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return withinAppWriteWindow(vaultPath, async () => (await inTurn(vaultPath, "file", () => invoke<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack }))) ?? null);
 }
 
 /** What can be put back, the latest act first. Asking also returns a file that an unexpected end of the app left aside. */

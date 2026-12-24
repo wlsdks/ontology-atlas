@@ -10,7 +10,12 @@ use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
 /// Each kind of operation with the word its line starts with.
-const KINDS: [(&str, &str); 3] = [("Query", "query"), ("Fetch", "fetch"), ("Cue", "cue")];
+const KINDS: [(&str, &str); 4] = [
+    ("Query", "query"),
+    ("Fetch", "fetch"),
+    ("Cue", "cue"),
+    ("Act", "act"),
+];
 /// A generic type that is an operation of its kind for each file it names: `type X = RecordOf<…>;`.
 const KINDS_OF_MANY: [(&str, &str); 1] = [("RecordOf", "fetch")];
 /// What a file that is answered at once does not name: each can wait, and a cue changes none of them.
@@ -357,7 +362,8 @@ pub fn naming_fault(name: &str) -> Option<String> {
 /// T8: a query or a cue whose file names what can wait. What its reader does is not seen,
 /// but in a feature, whose whole folder `feature_folders.rs` reads.
 fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
-    let is_answered_at_once = |one: &&Operation| one.kinds.iter().any(|kind| *kind != "fetch");
+    let is_answered_at_once =
+        |one: &&Operation| one.kinds.iter().any(|kind| ["query", "cue"].contains(kind));
     let mut offences = Vec::new();
     for operation in operations.iter().filter(is_answered_at_once) {
         if operation.never_waits.as_deref() == Some(UNSAID) {

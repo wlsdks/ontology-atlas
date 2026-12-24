@@ -1,4 +1,4 @@
-import type { RunningAgent } from './running-board';
+import type { LastLeft, RunningAgent } from './running-board';
 import { compareText } from '../../locale-text/text-order';
 import { folderName } from '../work-tracks';
 
@@ -73,11 +73,20 @@ const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? (a
 const endOf = (agent: RunningAgent): number | null => (agent.line.kind === 'ended' ? agent.line.endedAtMs : null);
 
 /** Whether `agent` is the session held: the same key, and not a later program that took its pid. */
-function isSame(held: RegisteredSession, agent: RunningAgent): boolean {
+function isSame(held: RegisteredSession, agent: Pick<RunningAgent, 'key' | 'startedAtMs'>): boolean {
   if (held.agent.key !== agent.key) return false;
   const before = held.agent.startedAtMs;
   return before === null || agent.startedAtMs === null || before === agent.startedAtMs;
 }
+
+/** When the session held was last seen at work, also when it left while no page looked. */
+function lastHereOf(held: RegisteredSession, left: ReadonlyMap<string, LastLeft>): number | null {
+  const { key } = held.agent;
+  const last = left.get(key);
+  return last && isSame(held, { key, startedAtMs: last.startedAtMs }) ? last.agent.lastHereMs : null;
+}
+
+const NOBODY_LEFT: ReadonlyMap<string, LastLeft> = new Map();
 
 const byStart = (a: RunningAgent, b: RunningAgent) =>
   (a.startedAtMs ?? Number.POSITIVE_INFINITY) - (b.startedAtMs ?? Number.POSITIVE_INFINITY) || compareText(a.key, b.key);
@@ -90,9 +99,10 @@ function lowestFree(taken: ReadonlySet<number>): number {
 
 /**
  * The registry after one read. `registry` itself when nothing changed. A session still drawn keeps
- * its number however long ago it ended. O(sessions x agents), both a few dozen at most.
+ * its number however long ago it ended. One that `left` tells of ended when it was last at work, any
+ * other now. O(sessions x agents), both a few dozen at most.
  */
-export function registerSessions(registry: SessionRegistry, agents: readonly RunningAgent[], nowMs: number): SessionRegistry {
+export function registerSessions(registry: SessionRegistry, agents: readonly RunningAgent[], nowMs: number, left: ReadonlyMap<string, LastLeft> = NOBODY_LEFT): SessionRegistry {
   const waiting = new Set(agents);
   const kept: RegisteredSession[] = [];
   for (const held of registry.sessions) {
@@ -103,7 +113,7 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
       kept.push(agent === held.agent && endedAtMs === held.endedAtMs ? held : { ...held, agent, name: nameOf(agent), endedAtMs });
       continue;
     }
-    const endedAtMs = held.endedAtMs ?? nowMs;
+    const endedAtMs = held.endedAtMs ?? lastHereOf(held, left) ?? nowMs;
     if (nowMs - endedAtMs >= NUMBER_KEPT_MS) continue;
     kept.push(endedAtMs === held.endedAtMs ? held : { ...held, agent: withoutWords(held.agent, { kind: 'ended', endedAtMs, files: null, sinceMs: null }), endedAtMs });
   }

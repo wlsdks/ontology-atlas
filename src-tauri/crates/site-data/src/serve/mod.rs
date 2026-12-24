@@ -12,6 +12,8 @@
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"vault_activity_log","bytes":…}
 //! {"command":"vault_agent_heartbeat","bytes":…}
+//! {"command":"vault_connectors","bytes":…}
+//! {"command":"vault_connectors_change","bytes":…,"asked":{"change":{"kind":"remove","id":"c1"},"seen":"0f1e…"}}
 //! {"command":"vault_finished_check","bytes":…}
 //! {"command":"vault_rounds_ledger","bytes":…}
 //! {"command":"vault_sent_log","bytes":…}
@@ -78,6 +80,7 @@ use serde::{Deserialize, Serialize};
 use vault_records::activity::ActivityLog;
 use vault_records::agent_work::AgentWork;
 use vault_records::collections::CollectionsFile;
+use vault_records::connectors::{ConnectorsChangeAsked, ConnectorsFile};
 use vault_records::finished_check::FinishedCheckRead;
 use vault_records::heartbeat::HeartbeatRead;
 use vault_records::ledger::RoundsLedger;
@@ -95,7 +98,7 @@ use self::project_source::{
 use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
 use self::source_text::{
     SentFile, answer_analyses, answer_map_analysis_record, answer_read, answer_record,
-    answer_search, answer_sent_log,
+    answer_search, answer_sent_log, connectors_change,
 };
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
@@ -150,6 +153,14 @@ enum Request {
     },
     #[serde(rename = "vault_collections")]
     Collections { bytes: String },
+    #[serde(rename = "vault_connectors")]
+    Connectors { bytes: String },
+    #[serde(rename = "vault_connectors_change")]
+    ConnectorsChange {
+        /// None while there is no file.
+        bytes: Option<String>,
+        asked: ConnectorsChangeAsked,
+    },
     #[serde(rename = "vault_agent_heartbeat")]
     Heartbeat { bytes: String },
     #[serde(rename = "vault_finished_check")]
@@ -451,6 +462,10 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::AgentWork { bytes }) => Reply::Now(answer_record::<AgentWork>(&bytes)),
         Ok(Request::Collections { bytes }) => Reply::Now(answer_record::<CollectionsFile>(&bytes)),
         Ok(Request::Analyses { files }) => Reply::Now(answer_analyses(&files)),
+        Ok(Request::Connectors { bytes }) => Reply::Now(answer_record::<ConnectorsFile>(&bytes)),
+        Ok(Request::ConnectorsChange { bytes, asked }) => {
+            answered(connectors_change(bytes.as_deref(), &asked))
+        }
         Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_record::<ActivityLog>(&bytes)),
         Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_record::<HeartbeatRead>(&bytes)),
         Ok(Request::FinishedCheck { bytes }) => {

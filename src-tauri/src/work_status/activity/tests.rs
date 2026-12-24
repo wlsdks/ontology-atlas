@@ -177,10 +177,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
         dir: crate::verbatim::canonicalize(&dir).unwrap(),
     };
     let main = fixture.dir.join("main");
-    git(&main, &["init", "-q", "-b", "main"]);
-    git(&main, &["config", "user.email", "test@example.invalid"]);
-    git(&main, &["config", "user.name", "atlas test"]);
-    git(&main, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::repository(&main, &test_git_settings::TESTER);
     commit(&main, "base.md", "base");
     let folder = fixture.dir.join("feat-lines");
     git(
@@ -332,10 +329,7 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     let main = dir.join("main");
     fs::create_dir_all(&main).unwrap();
     git(&dir, &["init", "-q", "--bare", &git_arg(&remote)]);
-    git(&main, &["init", "-q", "-b", "main"]);
-    git(&main, &["config", "user.email", "test@example.invalid"]);
-    git(&main, &["config", "user.name", "atlas test"]);
-    git(&main, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::repository(&main, &test_git_settings::TESTER);
     git(&main, &["remote", "add", "origin", &git_arg(&remote)]);
     commit(&main, "base.md", "base");
     git(&main, &["push", "-q", "origin", "main"]);
@@ -406,7 +400,7 @@ fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_no
         &dir,
         &["init", "-q", "--bare", "-b", "main", &git_arg(&remote)],
     );
-    git(&main, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&main, &[]);
     for (name, value) in [
         ("user.email", "test@example.invalid"),
         ("user.name", "atlas test"),
@@ -518,10 +512,7 @@ impl Pair {
         let [main, feat, stand_ins] = ["main", "feat", "stand-ins"].map(|name| base.join(name));
         fs::create_dir_all(&main).unwrap();
         fs::create_dir_all(&stand_ins).unwrap();
-        git(&main, &["init", "-q", "-b", "main"]);
-        git(&main, &["config", "user.email", "test@example.invalid"]);
-        git(&main, &["config", "user.name", "atlas test"]);
-        git(&main, &["config", "commit.gpgsign", "false"]);
+        test_git_settings::repository(&main, &test_git_settings::TESTER);
         commit(&main, "base.md", "base");
         let folder = git_arg(&feat);
         git(&main, &["worktree", "add", "-q", "-b", "feat/x", &folder]);
@@ -686,7 +677,7 @@ fn a_git_read_ended_by_its_budget_is_late_and_not_refused() {
     use crate::git::LocalReadFailure;
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
-    git(&dir, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&dir, &[]);
     let read = |args: &[&str], limit| git_read(&dir, args, &Budget::of(limit));
     // Not where the repository is: that is known without Git once it was asked.
     let only_git_knows = ["rev-parse", "--is-inside-work-tree"];
@@ -709,10 +700,7 @@ fn a_pipe_planted_where_a_worktree_record_is_read_is_refused_and_the_next_read_s
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     let main = dir.join("main");
     fs::create_dir_all(&main).unwrap();
-    git(&main, &["init", "-q", "-b", "main"]);
-    git(&main, &["config", "user.email", "test@example.invalid"]);
-    git(&main, &["config", "user.name", "atlas test"]);
-    git(&main, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::repository(&main, &test_git_settings::TESTER);
     commit(&main, "base.md", "base");
     git(
         &main,

@@ -10,14 +10,16 @@ const CHECK: &str = "vault_finished_check";
 const HEARTBEAT: &str = "vault_agent_heartbeat";
 const ANALYSES: &str = "vault_analyses";
 const COLLECTIONS: &str = "vault_collections";
+const CONNECTORS: &str = "vault_connectors";
 const WORK: &str = "vault_agent_work";
 
 const PASS: &str = r#"{"v":1,"id":"p1","startedAt":"2026-12-24T07:00:00Z","endedAt":"2026-12-24T07:00:01Z","outcome":"held"}"#;
 
 /// Each fetch with its file.
-const FETCHES: [(&str, &str); 6] = [
+const FETCHES: [(&str, &str); 7] = [
     (ANALYSES, "analyses"),
     (COLLECTIONS, "library-collections.json"),
+    (CONNECTORS, "connectors.json"),
     (WORK, "acp-work.jsonl"),
     (LEDGER, "rounds-ledger.jsonl"),
     (CHECK, "map-check-result.json"),
@@ -117,9 +119,33 @@ fn a_file_of_a_newer_atlas_is_told_as_newer_and_never_as_damaged() {
         told_of("library-collections.json", collections, COLLECTIONS),
         newer
     );
+    let connectors = include_str!("../../../tests/fixtures/format-plus-one/connectors.json");
+    assert_eq!(told_of("connectors.json", connectors, CONNECTORS), newer);
     assert_eq!(told_of("map-check-result.json", finished, CHECK), newer);
     assert_eq!(
         told_of("agent-activity.json", "{\"v\":2,\"at\":7}", HEARTBEAT),
         newer
     );
+}
+
+/// The page learns which variable holds a token typed into the file by hand, and never the token.
+#[test]
+fn a_token_typed_into_the_connectors_file_never_reaches_the_page() {
+    const PLANTED: &str = "ntn_planted_by_hand";
+    let row = json!({
+        "id": "c1", "name": "notion", "transport": "stdio", "command": "/bin/npx", "token": PLANTED,
+        "env": [{ "name": "NOTION_TOKEN", "value": PLANTED }],
+        "headers": [{ "name": "Authorization", "value": format!("Bearer {PLANTED}") }],
+    });
+    let whole = json!({ "version": 1, "connectors": [row] }).to_string();
+    let told = told_of("connectors.json", &whole, CONNECTORS);
+    let held = json!({
+        "name": "NOTION_TOKEN", "secretRef": null, "value": null, "hasPlainSecret": true,
+        "isExposed": false, "isSecretName": true,
+    });
+    assert_eq!(told["rows"][0]["server"]["env"][0], held);
+    let cut = whole.trim_end_matches('}');
+    let damaged = told_of("connectors.json", cut, CONNECTORS);
+    assert_eq!(damaged, json!({ "kind": "damaged" }));
+    assert!(!format!("{told}{damaged}").contains(PLANTED));
 }

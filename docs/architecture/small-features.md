@@ -13,8 +13,7 @@ folders, two lists hold one line each for it, and nothing else names it but the 
 `src/features/agent-attention/` is one of them; copy its shape.
 
 A part of one screen with none of these is an ordinary folder that its screen imports, and needs nothing
-from this page. A new screen, or a change to a file, a program, a repository or another computer, is not a
-small feature: [layers.md](layers.md), section 5, says where those go.
+from this page. A new screen is not a small feature: [layers.md](layers.md), section 5, says where it goes.
 
 Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust module.
 
@@ -70,6 +69,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    | `query` | an answer from memory | at once, on the thread of the window |
    | `cue` | a small effect on the person's own screen that keeps nothing, as a notification | the same |
    | `fetch` | an answer that waits on a disk or a program | off that thread, within its deadline |
+   | `act` | a change; [Add an act](#add-an-act) says which of three it is | off that thread, once a person pressed it |
 
    The first one also makes `src-tauri/src/features/desk_lamp.rs` and adds `desk_lamp;` to
    `src-tauri/src/features.rs`. What an operation needs of the app, `Needs::of(app)` takes from the
@@ -92,14 +92,48 @@ short list `MAY_USE` in `src-tauri/crates/act-door/tests/structure_rules/feature
 that only reads joins that list with what it is for. It uses no other feature. What two of them need moves down
 to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
 
-**What it changes.** Its own stored choices, and nothing else. Only the file of a `fetch`, and modules below it,
-may read a disk or run a program, and it changes neither; what a program changes, no check sees. A feature that writes a file, or asks the app to,
-does it with an act; the first act comes with S10 of [migration.md](migration.md), and until then such a
-feature waits.
+**What it changes.** Its own stored choices, and what an act of its own changes. The file of a `fetch`, and
+modules below it, may read a disk or run a program and change neither. The file of an act, and modules below
+it, may change both, but not where it only reads: `offer`, `look`, `recorded` and `claims`. No check sees what
+a program changes, so run none in those four that writes.
 
 What a part throws stays inside it: the app and the other features stand, and Settings says which rows it
 could not show. What `feature.ts` throws while it loads is not caught, because the list is read before the
 first screen; every test of the list loads it, so such a feature does not land.
+
+## Add an act
+
+Better than all below is a change that keeps what it takes, since a person can undo it. For what is left, ask
+the scaffold, which asks back what becomes of what is changed:
+
+```sh
+pnpm operation:new -- --domain=desk-lamp --feature --kind=act --name=lamp_reset --summary='<one sentence>'
+```
+
+| It changes | `--changes=` | What is written |
+|---|---|---|
+| what nothing keeps: a folder, a process, a message sent | `no-way-back` | an act: `offer` shows exactly what goes, the press looks again, and the log holds a line before the change |
+| a repository, where Git or the change itself keeps what was there | `repository` | a command that holds the repository's turn. It belongs to the module that owns the repository's part, as `--domain=git` without `--feature`, and stays there when the feature leaves |
+| a file of the person's own in the open folder | `file` | a checked save, in `model/`: `write` replaces the text that was shown, or throws `ChangedOnDiskError` |
+
+For an act:
+
+1. `Seen` holds every fact the choice rests on. `look` reads each of them again from the world. The door calls
+   it at the press and changes nothing once one differs.
+2. `claims` says what no other change may touch meanwhile, as `Claim::repository`. Whatever `perform` calls to
+   change something takes `&Turn`, so it cannot be called without one. A slow part that nobody else can reach
+   any more may let the turn go (`Cleared::out_of_turn`).
+3. Answer `Became::Unknown` when nobody can say how it ended, and `NotDone` only when nothing was changed or
+   the code says what was.
+4. Write the first test: offer, change what the offer read, press, and find it as it was.
+5. On the page, `offer('lamp_reset', …)` and `press(…)` of `@/shared/lib/atlas-client/act`. Show what the offer
+   answers before the button that presses it. A test answers both with `invokeOf`.
+6. If Atlas stops on the way, Needs you says so after the next start, by the act's name. A sentence of its own
+   is `cutOff.act.<name>` in `messages/<locale>/forYou.json`, a `title` and a `look`; an act that deletes a
+   folder has one. Without it the general sentence is said.
+
+An act leaves as any operation does: its two files and its line in `operations.rs`, then the page that asked
+it. A line it left in the log is still told, in the general sentence.
 
 ## Take one out
 
@@ -131,5 +165,5 @@ Before the pull request, `pnpm checks:changed -- --run --slice` picks what else 
 | its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
 | its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
 | each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
-| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch and changes no file | `pnpm catalogue:check` |
+| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch or an act, and changes a file only where an act performs | `pnpm catalogue:check` |
 | no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

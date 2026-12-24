@@ -11,9 +11,8 @@ import { repositoryFiles } from '../../helpers/repository-files';
  * (`docs/architecture/detail/persistence.md`): a second one on the page drops a newer build's lines
  * or calls its file damaged. What still parses one here is named with the slice that ends it.
  */
-const WAITS_FOR_ITS_SLICE: Record<string, { files: string[]; slice: 'S19' | 'S30' }> = {
+const WAITS_FOR_ITS_SLICE: Record<string, { files: string[]; slice: 'S19' }> = {
   'src/entities/library-round/model/round-record.ts': { files: ['rounds.json', 'map-check-schedule.json'], slice: 'S19' },
-  'src/shared/lib/connectors/connector-record.ts': { files: ['connectors.json'], slice: 'S30' },
 };
 /** The agents' own configuration, no file of Atlas's. */
 const AGENT_CONFIGURATION = ['src/entities/vault-session/lib/mcp-json-entry.ts', 'src/entities/vault-session/model/local-vault/vault-sidecars.ts'];

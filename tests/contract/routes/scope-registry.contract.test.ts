@@ -129,7 +129,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.workStatus.filePulse", kind: "storage", scope: "global", note: "Whether Work status watches worktree folders for file-change counts: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.loadRead", kind: "storage", scope: "global", note: "Whether Work status reads process memory, CPU and GPU use: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.stepsRead", kind: "storage", scope: "global", note: "Whether Work status reads each agent's steps, question and context size into memory: a choice about this machine, not about any folder" },
-  { key: "atlas.workStatus.cleanupPlanSeen", kind: "storage", scope: "global", note: "Whether this Mac's person has seen the cleanup plan once, so later presses remove at once: a fact about this machine, never a branch or path" },
+  { key: "atlas.workStatus.cleanupPlanSeen", kind: "storage", scope: "global", note: "Whether this Mac's person has seen the cleanup plan once, so later presses remove at once, but after one that was cut off: a fact about this machine, never a branch or path" },
   { key: "ontology-atlas:canvas-background:v1", kind: "storage", scope: "global", note: "canvas background preference" },
   { key: "ontology-atlas:glyph-set:v1", kind: "storage", scope: "global", note: "glyph set preference" },
   { key: "ontology-atlas:vault-index:v1", kind: "storage", scope: "global", note: "search index on/off preference" },

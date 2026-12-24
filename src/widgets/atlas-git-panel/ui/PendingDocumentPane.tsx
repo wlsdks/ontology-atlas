@@ -144,6 +144,12 @@ export function DocumentChangeReader({
   const [whole, setWhole] = useState<AtlasGitDiffFile | null | undefined>(undefined);
   const [tooLarge, setTooLarge] = useState(false);
   const [withheld, setWithheld] = useState<GitDocumentDiffResult["withheld"]>(null);
+  // A commit's text never changes. The folder's does: the list tells by its own lines, or by the
+  // file's time where those are too long to send.
+  const textStamp = useMemo(
+    () => (source ? null : JSON.stringify([entry.status, entry.readAt, fallback?.lines])),
+    [source, entry.status, entry.readAt, fallback],
+  );
   useEffect(() => {
     if (!vaultPath) return;
     let cancelled = false;
@@ -165,7 +171,7 @@ export function DocumentChangeReader({
     return () => {
       cancelled = true;
     };
-  }, [vaultPath, entry.path, entry.renamedFrom, source]);
+  }, [vaultPath, entry.path, entry.renamedFrom, source, textStamp]);
 
   const scroll = useKeptScroll<HTMLElement>(vaultPath && `${vaultPath}:git:${source ?? "pending"}:${entry.path}`);
 

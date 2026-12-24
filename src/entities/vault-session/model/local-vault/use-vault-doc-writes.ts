@@ -306,14 +306,17 @@ export function useVaultDocWrites(
     [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],
   );
 
-  /** Makes a note and resolves to the text written, as `saveDoc` does. */
+  /**
+   * Makes a note and resolves to the text written, as `saveDoc` does. `isRestore` puts back a file that
+   * was deleted: exactly `content`, with no `uid:` it did not have and the byte order mark it had.
+   */
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean } & OwnChange = {}): Promise<string> => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean; isRestore?: boolean } & OwnChange = {}): Promise<string> => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      const text = await identified(live.handle, slug, content, null, options.asOwnNote);
+      const text = options.isRestore ? content : await identified(live.handle, slug, content, null, options.asOwnNote);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {
