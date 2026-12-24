@@ -6,7 +6,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, destinationsForVaultShape } from "@/shared/config/destinations";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type {
@@ -318,8 +318,9 @@ describe("GlobalSearch", () => {
 
     it("sends a customer's folder, which holds no concept, to the Wiki that searches its text", () => {
       const onOpenScreen = vi.fn();
-      const destination = (id: "organization" | "library") => ({ id, destination: id, address: DESTINATION_ADDRESS[id], name: id, words: [] });
-      render(<Search open onOpenChange={vi.fn()} nodes={[]} onSelectNode={vi.fn()} screens={[destination("organization"), destination("library")]} onOpenScreen={onOpenScreen} />);
+      const menu = [...destinationsForVaultShape({ map: false, wiki: false, organization: true, sources: true })];
+      const screens = menu.map((id) => ({ id, destination: id, address: DESTINATION_ADDRESS[id], name: id, words: [] }));
+      render(<Search open onOpenChange={vi.fn()} nodes={[]} onSelectNode={vi.fn()} screens={screens} onOpenScreen={onOpenScreen} />);
       fireEvent.change(searchField(), { target: { value: "refund" } });
       fireEvent.click(screen.getByTestId("global-search-open-wiki"));
       expect(onOpenScreen).toHaveBeenCalledWith(DESTINATION_ADDRESS.library);
