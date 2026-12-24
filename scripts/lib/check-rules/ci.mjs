@@ -34,7 +34,7 @@ export const BROWSER_EXECUTION_SURFACE_PATTERNS = Object.freeze([
 
 export const CI_PLANNER_SURFACE_PATTERNS = Object.freeze([
   /^scripts\/lib\/ci\/package-script-files(?:\.test)?\.mjs$/,
-  /^scripts\/ci\/(?:classify-change|plan-base)(?:\.test)?\.mjs$/,
+  /^scripts\/ci\/(?:classify-change|near-tests|plan-base)(?:\.test)?\.mjs$/,
   /^scripts\/ci\/run-ci-lane(?:\.test)?\.mjs$/,
   /^scripts\/ci\/merge-smoke-specs\.mjs$/,
   /^scripts\/lib\/ci\/(?:focused-check-suggestions(?:\.test)?|known-against-base(?:\.test)?|rust-named-paths)\.mjs$/,
