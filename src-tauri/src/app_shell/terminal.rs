@@ -109,9 +109,13 @@ pub(crate) fn end_all(terminals: &Terminals) {
     warn_of_what_still_runs(terminals.end_all());
 }
 
-fn warn_of_what_still_runs(count: usize) {
-    if count > 0 {
-        log::warn!("terminal: {count} program(s) still run after the end of their terminal");
+fn warn_of_what_still_runs(still_run: Option<usize>) {
+    match still_run {
+        Some(0) => {}
+        Some(count) => {
+            log::warn!("terminal: {count} program(s) still run after the end of their terminal");
+        }
+        None => log::warn!("terminal: the programs of an ended terminal could not be listed"),
     }
 }
 

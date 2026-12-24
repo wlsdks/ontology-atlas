@@ -16,6 +16,8 @@
 )]
 mod account;
 #[cfg(target_os = "macos")]
+mod agent_marks;
+#[cfg(target_os = "macos")]
 mod carrier;
 #[cfg(target_os = "macos")]
 mod claude_line;
@@ -44,7 +46,7 @@ mod terminals;
 #[cfg(not(target_os = "macos"))]
 pub use not_supported::Terminals;
 pub use opening::{
-    ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
+    Agent, ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
 };
 #[cfg(target_os = "macos")]
 pub use terminals::Terminals;

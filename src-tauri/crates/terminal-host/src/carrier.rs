@@ -6,15 +6,16 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::os::fd::OwnedFd;
 use std::process::Child;
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use machine_calls::signal::exit_uncollected;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 
+use crate::agent_marks::AgentMarks;
 use crate::flow::{Flow, Life, Turn};
-use crate::pseudo_terminal::resize;
+use crate::pseudo_terminal::{AtlasSide, resize};
 
 const READ_AT_ONCE: usize = 64 * 1024;
 
@@ -33,14 +34,15 @@ pub(crate) struct Carried {
 pub(crate) struct Listener(OwnedFd);
 
 impl Carried {
-    pub(crate) fn new() -> io::Result<(Self, Listener)> {
+    /// `marks` are those of Atlas's line, for a shell that was given one.
+    pub(crate) fn new(marks: Option<AgentMarks>) -> io::Result<(Self, Listener)> {
         let (heard, bell) = rustix::pipe::pipe()?;
         for end in [&heard, &bell] {
             rustix::io::fcntl_setfd(end, rustix::io::FdFlags::CLOEXEC)?;
             rustix::io::ioctl_fionbio(end, true)?;
         }
         let carried = Self {
-            flow: Mutex::default(),
+            flow: Mutex::new(Flow::with(marks)),
             closed: Condvar::new(),
             bell,
         };
@@ -72,12 +74,20 @@ impl Carried {
 }
 
 /// Carries a terminal's output, input and end until nobody will ask for it again.
-pub(crate) fn carry(carried: &Carried, listener: &Listener, atlas_side: File, program: Child) {
+pub(crate) fn carry(
+    carried: &Carried,
+    listener: &Listener,
+    atlas_side: Arc<AtlasSide>,
+    program: Child,
+) {
     let mut terminal = Some(atlas_side);
     let mut program = Some(program);
     let mut buffer = vec![0; READ_AT_ONCE];
     loop {
         let turn = carried.flow().turn(Instant::now());
+        if let (Some(terminal), Some(size)) = (&terminal, turn.resize) {
+            let _ = resize(&terminal.file, size);
+        }
         if let Some(message) = turn.message {
             if !(message.page)(message.bytes) {
                 carried.flow().leave(message.attach);
@@ -100,23 +110,20 @@ pub(crate) fn carry(carried: &Carried, listener: &Listener, atlas_side: File, pr
         if turn.is_dismissed && program.is_none() {
             return;
         }
-        if let (Some(terminal), Some(size)) = (&terminal, turn.resize) {
-            let _ = resize(terminal, size);
-        }
         let next_look = match (&terminal, &program) {
             (None, Some(_)) => Some(LOOK_FOR_THE_EXIT),
             _ => turn.next_look,
         };
-        let Ok(happened) = wait(listener, terminal.as_ref(), &turn, next_look) else {
+        let Ok(happened) = wait(listener, terminal.as_deref(), &turn, next_look) else {
             continue;
         };
-        let Some(open) = &mut terminal else {
+        let Some(AtlasSide { file, .. }) = terminal.as_deref() else {
             continue;
         };
         if happened.writable {
-            type_into(open, carried);
+            type_into(file, carried);
         }
-        if happened.readable && !read_from(open, carried, &mut buffer) {
+        if happened.readable && !read_from(file, carried, &mut buffer) {
             terminal = None;
             carried.changed_life(Flow::has_closed);
         }
@@ -135,7 +142,7 @@ struct Happened {
 
 fn wait(
     Listener(heard): &Listener,
-    terminal: Option<&File>,
+    terminal: Option<&AtlasSide>,
     turn: &Turn,
     next_look: Option<Duration>,
 ) -> io::Result<Happened> {
@@ -151,7 +158,7 @@ fn wait(
     sources.extend(
         terminal
             .filter(|_| !wanted.is_empty())
-            .map(|terminal| PollFd::new(terminal, wanted)),
+            .map(|terminal| PollFd::new(&terminal.file, wanted)),
     );
     match poll(&mut sources, limit.as_ref()) {
         Ok(_) | Err(Errno::INTR) => {}
@@ -170,12 +177,13 @@ fn wait(
     let is_over = of_the_terminal.intersects(PollFlags::HUP | PollFlags::ERR);
     Ok(Happened {
         readable: turn.reads && (is_over || of_the_terminal.contains(PollFlags::IN)),
-        writable: of_the_terminal.contains(PollFlags::OUT),
+        // A terminal that is over takes nothing: the write that fails is what drops the text.
+        writable: turn.has_input && (is_over || of_the_terminal.contains(PollFlags::OUT)),
     })
 }
 
 /// Reads what the program drew, no more than a page may wait for. `false` when its terminal is closed.
-fn read_from(terminal: &mut File, carried: &Carried, buffer: &mut [u8]) -> bool {
+fn read_from(mut terminal: &File, carried: &Carried, buffer: &mut [u8]) -> bool {
     let mut filled = 0;
     let is_open = loop {
         let Some(room) = buffer.get_mut(filled..).filter(|room| !room.is_empty()) else {
@@ -194,7 +202,7 @@ fn read_from(terminal: &mut File, carried: &Carried, buffer: &mut [u8]) -> bool 
     is_open
 }
 
-fn type_into(terminal: &mut File, carried: &Carried) {
+fn type_into(mut terminal: &File, carried: &Carried) {
     let mut flow = carried.flow();
     while !flow.input().is_empty() {
         match terminal.write(flow.input()) {

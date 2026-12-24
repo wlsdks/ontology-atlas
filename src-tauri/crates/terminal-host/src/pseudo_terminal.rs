@@ -12,12 +12,17 @@ use rustix::termios::{InputModes, OptionalActions, Winsize};
 
 use crate::Size;
 
-pub(crate) struct Started {
-    /// Atlas's side: what the program draws is read here, and what is typed is written.
-    pub(crate) atlas_side: File,
-    pub(crate) program: Child,
-    /// The terminal's number in the system, by which its programs are listed.
+/// Atlas's side of a terminal: what the program draws is read here, and what is typed is written.
+pub(crate) struct AtlasSide {
+    pub(crate) file: File,
+    /// The terminal's number in the system. It names this terminal only while `file` is open; after
+    /// that the system gives it to the next one, which may be another app's.
     pub(crate) device: u32,
+}
+
+pub(crate) struct Started {
+    pub(crate) atlas_side: AtlasSide,
+    pub(crate) program: Child,
 }
 
 pub(crate) struct Start<'a> {
@@ -74,9 +79,11 @@ pub(crate) fn start(start: Start<'_>) -> io::Result<Started> {
     }
     let program = command.spawn()?;
     Ok(Started {
-        atlas_side,
+        atlas_side: AtlasSide {
+            file: atlas_side,
+            device,
+        },
         program,
-        device,
     })
 }
 

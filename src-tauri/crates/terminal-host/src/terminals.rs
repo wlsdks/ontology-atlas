@@ -1,20 +1,21 @@
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::KernelProcesses;
+use machine_calls::processes::{KernelProcesses, Unlisted};
 use uuid::Uuid;
 
 use crate::account::Account;
+use crate::agent_marks::AgentMarks;
 use crate::carrier::{Carried, carry};
 use crate::claude_line::claude_line;
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
-use crate::pseudo_terminal::{Start, start};
+use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::{Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
 
 /// Terminals whose program ended are kept with their last output, the newest this many.
@@ -26,7 +27,11 @@ const LOOK_GAP: Duration = Duration::from_millis(20);
 
 /// The terminals of the app. A clone is the same terminals.
 #[derive(Clone, Default)]
-pub struct Terminals(Arc<Mutex<Held>>);
+pub struct Terminals {
+    held: Arc<Mutex<Held>>,
+    #[cfg(any(test, feature = "test-hooks"))]
+    account: Option<Arc<Account>>,
+}
 
 #[derive(Default)]
 struct Held {
@@ -41,7 +46,9 @@ struct Held {
 struct Terminal {
     id: String,
     kind: Kind,
-    root: Root,
+    root: ProcessKey,
+    /// The terminal's own thread closes it, and nobody keeps it open longer than a listing takes.
+    side: Weak<AtlasSide>,
     carried: Carried,
 }
 
@@ -53,7 +60,7 @@ impl Terminal {
 
 impl Terminals {
     fn held(&self) -> MutexGuard<'_, Held> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn find(&self, id: &str) -> Result<Arc<Terminal>, Refusal> {
@@ -65,10 +72,28 @@ impl Terminals {
     /// Starts `opening` in a terminal of its own and returns the terminal's id. Its output is held
     /// until a page [attaches](Self::attach).
     pub fn open(&self, opening: Opening) -> Result<String, Refusal> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(account) = &self.account {
+            return self.open_as(account, opening);
+        }
         let account = Account::of_this_person().ok_or_else(|| {
             Refusal::NotStarted(std::io::Error::other("this account has no record"))
         })?;
         self.open_as(&account, opening)
+    }
+
+    /// Opens in the home of `name`, so that a test reads no file of the person who runs it.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn for_account(name: &str, home: &Path, shell: &Path) -> Self {
+        let account = Account {
+            name: name.into(),
+            home: home.to_path_buf(),
+            shell: shell.to_path_buf(),
+        };
+        Self {
+            account: Some(Arc::new(account)),
+            ..Self::default()
+        }
     }
 
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
@@ -129,8 +154,9 @@ impl Terminals {
     }
 
     /// Ends the terminal and every program that started under it. Returns how many still run after
-    /// [`END_LIMIT`]: a program may take its time, and none is killed.
-    pub fn end(&self, id: &str) -> Result<usize, Refusal> {
+    /// [`END_LIMIT`]: a program may take its time, and none is killed. None when the system would
+    /// not list them, so none was signalled and some may run.
+    pub fn end(&self, id: &str) -> Result<Option<usize>, Refusal> {
         Ok(end_these(&[self.find(id)?]))
     }
 
@@ -144,6 +170,7 @@ impl Terminals {
             } else {
                 State::Running
             },
+            agent: terminal.carried.flow().agent(),
         });
         Ok(listed.collect())
     }
@@ -155,9 +182,9 @@ impl Terminals {
         }
     }
 
-    /// Ends every terminal with the app, and lets none start after. Returns how many programs still
-    /// run after [`END_LIMIT`].
-    pub fn end_all(&self) -> usize {
+    /// Ends every terminal with the app, and lets none start after. Answers as
+    /// [`Self::end`] does.
+    pub fn end_all(&self) -> Option<usize> {
         let terminals = {
             let mut held = self.held();
             held.is_over = true;
@@ -192,16 +219,18 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     }
     let held = |name: &str| std::env::var_os(name);
     let mut environment = environment(account, &opening.folder, held);
+    let marks = AgentMarks::new();
     let (kind, shell, line) = match opening.program {
         Program::Shell => (Kind::Shell, account.shell.clone(), None),
         Program::Claude(start) => {
-            let told = claude_line(&account.shell, start)?;
+            let told = claude_line(&account.shell, start, &marks)?;
             environment.extend(told.variable);
             (Kind::Claude, told.shell, Some(told.line))
         }
     };
     let arguments = line.as_ref().map(|line| ["-i", "-c", line].map(OsStr::new));
-    let (carried, listener) = Carried::new().map_err(Refusal::NotStarted)?;
+    let (carried, listener) =
+        Carried::new(line.is_some().then_some(marks)).map_err(Refusal::NotStarted)?;
     let started = start(Start {
         program: &shell,
         called: login_name(&shell),
@@ -214,25 +243,19 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     // Not collected yet, so its number is its own whatever has become of it.
     let key = ProcessKey::of_child(&started.program)
         .map_err(|error| Refusal::NotStarted(std::io::Error::other(error.to_string())))?;
+    let side = Arc::new(started.atlas_side);
     let terminal = Arc::new(Terminal {
         id: Uuid::new_v4().to_string(),
         kind,
-        root: Root {
-            key,
-            device: started.device,
-        },
+        root: key,
+        side: Arc::downgrade(&side),
         carried,
     });
     let carrying = Arc::clone(&terminal);
     thread::Builder::new()
         .name("terminal".into())
         .spawn(move || {
-            carry(
-                &carrying.carried,
-                &listener,
-                started.atlas_side,
-                started.program,
-            );
+            carry(&carrying.carried, &listener, side, started.program);
         })
         .map_err(Refusal::NotStarted)?;
     Ok(terminal)
@@ -246,17 +269,16 @@ fn login_name(shell: &Path) -> OsString {
 }
 
 /// The end rule for `terminals` together: what runs in them is listed, each terminal is closed, and
-/// each program is told to end.
-fn end_these(terminals: &[Arc<Terminal>]) -> usize {
+/// each program is told to end. Returns how many still run, or None when nobody can say.
+fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
     let running: Vec<&Arc<Terminal>> = terminals.iter().filter(|one| !one.has_ended()).collect();
     if running.is_empty() {
-        return 0;
+        return Some(0);
     }
     let until = Instant::now() + END_LIMIT;
-    let roots: Vec<Root> = running.iter().map(|terminal| terminal.root).collect();
     let mut ending = Ending::default();
     // Without a listing the closed terminal still hangs up its shell, and nothing is signalled.
-    let is_listed = ending.find(&KernelProcesses, &roots).is_ok();
+    let is_listed = find_what_runs_in(&running, &mut ending).is_ok();
     for terminal in &running {
         terminal.carried.change(crate::flow::Flow::close);
     }
@@ -264,17 +286,33 @@ fn end_these(terminals: &[Arc<Terminal>]) -> usize {
         let left = until.saturating_duration_since(Instant::now());
         terminal.carried.wait_until_closed(left);
     }
-    let mut still_run = running.len();
     loop {
-        if is_listed && let Ok(count) = ending.signal(&KernelProcesses, terminate) {
-            still_run = count;
-        }
+        let still_run = is_listed
+            .then(|| ending.signal(&KernelProcesses, terminate).ok())
+            .flatten();
         let have_ended = running.iter().all(|terminal| terminal.has_ended());
-        if (have_ended && (still_run == 0 || !is_listed)) || Instant::now() >= until {
-            return if is_listed { still_run } else { 0 };
+        if (have_ended && (still_run == Some(0) || !is_listed)) || Instant::now() >= until {
+            return still_run;
         }
         thread::sleep(LOOK_GAP);
     }
+}
+
+fn find_what_runs_in(terminals: &[&Arc<Terminal>], ending: &mut Ending) -> Result<(), Unlisted> {
+    // Kept open until all are listed, so each number is still that terminal's.
+    let open: Vec<Option<Arc<AtlasSide>>> = terminals
+        .iter()
+        .map(|terminal| terminal.side.upgrade())
+        .collect();
+    let roots: Vec<Root> = terminals
+        .iter()
+        .zip(&open)
+        .map(|(terminal, side)| Root {
+            key: terminal.root,
+            device: side.as_ref().map(|side| side.device),
+        })
+        .collect();
+    ending.find(&KernelProcesses, &roots)
 }
 
 #[cfg(test)]

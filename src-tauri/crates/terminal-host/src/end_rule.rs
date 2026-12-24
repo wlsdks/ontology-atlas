@@ -17,7 +17,8 @@ const LAUNCHD: u32 = 1;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Root {
     pub(crate) key: ProcessKey,
-    pub(crate) device: u32,
+    /// None when the terminal is closed, and the number may be another app's.
+    pub(crate) device: Option<u32>,
 }
 
 /// The programs found under terminals that end. Each is signalled once.
@@ -32,8 +33,7 @@ struct Found {
 }
 
 impl Ending {
-    /// Adds what runs under `roots`: only while their terminals are open, because the system gives a
-    /// closed terminal's number to the next one, which may be another app's.
+    /// Adds what runs under `roots`, and on their terminals, which the caller keeps open meanwhile.
     pub(crate) fn find(
         &mut self,
         computer: &impl Processes,
@@ -45,7 +45,8 @@ impl Ending {
         first.extend(
             roots
                 .iter()
-                .flat_map(|root| computer.on_terminal(root.device)),
+                .filter_map(|root| root.device)
+                .flat_map(|device| computer.on_terminal(device)),
         );
         self.add_under(&running, first);
         Ok(())
@@ -208,7 +209,7 @@ mod tests {
     fn root() -> Root {
         Root {
             key: ProcessKey::fixture_started(SHELL, 10),
-            device: TERMINAL,
+            device: Some(TERMINAL),
         }
     }
 
