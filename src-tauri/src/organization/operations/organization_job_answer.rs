@@ -35,8 +35,7 @@ impl FailureCode for RunNotKnown {
 
 impl Operation for OrganizationJobAnswer {
     const NAME: &'static str = "organization_job_answer";
-    const SUMMARY: &'static str =
-        "What an agent program answered to one request so far: results, questions and refused lines.";
+    const SUMMARY: &'static str = "What an agent program answered to one request so far: results, questions and refused lines.";
 }
 
 impl Query for OrganizationJobAnswer {
@@ -49,6 +48,9 @@ impl Query for OrganizationJobAnswer {
 impl Answers<OrganizationJobAnswer> for Reads {
     fn answer(&self, input: OrganizationJobAnswerInput) -> Result<JobAnswer, RunNotKnown> {
         let run = JobRun::of_token(input.run.as_str()).ok_or(RunNotKnown)?;
-        Ok(judge_answer(&run, input.lines.as_slice().iter().map(Text::as_str)))
+        Ok(judge_answer(
+            &run,
+            input.lines.as_slice().iter().map(Text::as_str),
+        ))
     }
 }
