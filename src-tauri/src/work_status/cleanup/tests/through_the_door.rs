@@ -339,7 +339,11 @@ fn what_is_pressed_while_a_removal_runs_waits_and_then_looks_again() {
     assert!(!path.exists());
     let ends = waiting.map(|press| {
         let told = atlas.pool.block_on(press).unwrap().unwrap();
-        told.as_array().unwrap().iter().map(end_of).collect()
+        told.as_array()
+            .unwrap()
+            .iter()
+            .map(end_of)
+            .collect::<Vec<_>>()
     });
     assert_eq!(
         ends,
