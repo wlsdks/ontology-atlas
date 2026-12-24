@@ -3,8 +3,8 @@
  * for them. Every rule is Rust's (`src-tauri/crates/organization-documents`): the page sends what was
  * typed, hands a prompt to the agent program, and shows what the answer's lines are read as.
  */
-import type { AskedCases, AskedJob, JobAsk } from '@/shared/contract/organization';
-import { call, type Operations, type Reply, type SharedCode } from '@/shared/lib/atlas-client/call';
+import type { AskedCases, AskedJob, CopyLabels, JobAsk } from '@/shared/contract/organization';
+import { call } from '@/shared/lib/atlas-client/call';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
@@ -15,6 +15,7 @@ export type {
   AskedCases,
   AskedJob,
   CaseResult,
+  CopyLabels,
   JobAnswer,
   JobCase,
   JobEntry,
@@ -28,22 +29,20 @@ export type {
   ResultBlank,
 } from '@/shared/contract/organization';
 
-type Told<Name extends keyof Operations> = Promise<Reply<Operations[Name]['output'], Operations[Name]['code'] | SharedCode>>;
-
 /** The jobs of the folder, by file name. Which one was used last is the page's to remember. */
-export const taughtJobs = (vaultPath: string): Told<'organization_jobs'> => call('organization_jobs', { vaultPath });
+export const taughtJobs = (vaultPath: string) => call('organization_jobs', { vaultPath });
 
 /** One job, with the rules that stand. */
-export const taughtJob = (vaultPath: string, jobPath: string): Told<'organization_job'> => call('organization_job', { vaultPath, jobPath });
+export const taughtJob = (vaultPath: string, jobPath: string) => call('organization_job', { vaultPath, jobPath });
 
 /** One job as text to paste. Its fields are called what `labels` says, in the reader's language. */
 export const taughtJobCopy = (
   vaultPath: string,
   jobPath: string,
-  labels: Operations['organization_job_copy']['input']['labels'],
-): Told<'organization_job_copy'> => call('organization_job_copy', { vaultPath, jobPath, labels });
+  labels: CopyLabels,
+) => call('organization_job_copy', { vaultPath, jobPath, labels });
 
-const requestOf = (vaultPath: string, ask: JobAsk): Told<'organization_job_request'> => call('organization_job_request', { vaultPath, ask });
+const requestOf = (vaultPath: string, ask: JobAsk) => call('organization_job_request', { vaultPath, ask });
 
 /** Asks what the job of `sentence` is, and for four made-up cases of it done. */
 export const firstJobRequest = (vaultPath: string, sentence: string) => requestOf(vaultPath, { kind: 'first', sentence });
@@ -55,7 +54,7 @@ export const jobCasesRequest = (vaultPath: string, job: AskedJob, cases: AskedCa
  * What every line of one answer so far is read as. `run` is the one its own prompt came with, so a
  * line of another request counts for nothing. Ask again with all the lines each time one more comes.
  */
-export const readJobAnswer = (run: string, lines: readonly string[]): Told<'organization_job_answer'> => call('organization_job_answer', { run, lines });
+export const readJobAnswer = (run: string, lines: readonly string[]) => call('organization_job_answer', { run, lines });
 
 /** What a person said: an answer to a question, or how a result should differ. */
 export interface SaidWords {

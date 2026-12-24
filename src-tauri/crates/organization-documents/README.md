@@ -5,8 +5,8 @@ document under `organization/` must carry (`docs/specs/2026-12-04-organization-s
 each quote is in its source, what a script says about the folder (standing answers, accounts that
 differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
 may land, what each line of a deliverable under `deliverables/` rests on
-(`docs/specs/2026-12-04-organization-deliverables.md`), the rules a shop settles from real customer
-inquiries (`docs/specs/2026-12-24-teach-the-ai-a-job.md`), and the writes a person makes, each
+(`docs/specs/2026-12-04-organization-deliverables.md`), the jobs a person teaches the
+AI (`docs/specs/2026-12-24-teach-the-ai-a-job.md`), and the writes a person makes, each
 with its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
 through the vault's own write path. The clock is never read here: `today` is passed in as a
@@ -37,9 +37,11 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
-| `src/rules_file.rs` | `organization/rules/<kind>.md`: read strictly, append one entry and read it back, the standing entries, and all of them as text to copy. No document of the folder's |
-| `src/inquiries.rs` | A paste of inquiries split and counted, phone numbers and e-mail addresses masked |
-| `src/reply_lines.rs` | The request for replies, and each line of the answer kept or refused whole against what was sent |
+| `src/rules_file.rs` | `organization/rules/<job>.md`, a job a person taught the AI: read strictly, append one answer or correction and read it back, the entries that stand, which one is the job's sentence, and one job as text to copy. No document of the folder's |
+| `src/masking.rs` | Phone, resident registration, card and account numbers and e-mail addresses masked before a text is sent or kept, and what a script cannot tell apart |
+| `src/cases.rs` | A paste split into cases at its empty lines, counted and masked |
+| `src/job_request.rs` | What is sent to an agent program: a first request made of the job's sentence, or cases done under the job's file. Its wording was measured |
+| `src/job_answer.rs` | The answer so far: each line kept or refused whole against its own request, and one question for every case that waits for it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/frontmatter_lines.rs` | The frontmatter's lines and their byte places for a ruling and a hand-written claim, a line past them refused, and the read-back both make: only the claims changed |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |
