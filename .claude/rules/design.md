@@ -191,9 +191,9 @@ names the ones a change reaches.
   "Motion").
 - Smooth means no frame interval above 50 ms while it runs; loops animate only
   `transform`, `translate`, `scale`, `rotate`, `opacity`, `filter` or
-  `clip-path`, or a sprite or text-clipped gradient moved by
-  `background-position` once its keyframe is listed in `PAINT_LICENSED` (a
-  scripted `repeat: Infinity` loop lists its file in `SCRIPTED_LOOPS`; both in
+  `clip-path`, on the `<svg>` and never on a shape inside it, or a sprite
+  stepped by `background-position` once its keyframe is listed in
+  `PAINT_LICENSED` (a scripted `repeat: Infinity` loop lists its file in `SCRIPTED_LOOPS`; both in
   the `infinite-motion` contract); a layout property animates only as a
   one-shot reflow per input;
   the next input settles or retargets any motion; a moving value continues

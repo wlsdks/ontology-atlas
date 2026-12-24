@@ -279,8 +279,10 @@ once (`pnpm test:contracts`), documents included: a contract reads the tree from
 disk as often as through an import, so no list of files can say which one judges
 a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).
 
-The plan also says how many machines a change takes: one, and one more for each further four minutes of
-its tests (`machinesFor` in `scripts/ci/classify-change.mjs`). A machine is prepared once and runs its
+The plan also says how many machines a change takes (`machinesFor` in `scripts/ci/classify-change.mjs`):
+one for up to five minutes of work, then one more while it saves 1.5 s of waiting for each second of
+preparing it. Work is the tests' measured seconds and those of the long commands (`COMMAND_SECONDS`); a
+machine with other lanes gets fewer tests (`ATLAS_SHARD_LOADS`). A machine is prepared once and runs its
 lanes beside each other: every machine a part of the tests, the first the gates, the second (or only)
 one the MCP checks, the last the measurements, alone. A change of the planner or the workflow
 runs every gate and MCP check, and the unit tests that reach it. No list may name a file the Vitest

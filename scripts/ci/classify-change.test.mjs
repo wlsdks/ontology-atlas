@@ -8,13 +8,17 @@ import test from 'node:test';
 import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks, testConfigFiles } from '../lib/ci/focused-check-suggestions.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
-import { commandsForLane } from './run-ci-lane.mjs';
+import { commandsForLane, shardLoads } from './run-ci-lane.mjs';
+import { assignShards, startingLoads } from './vitest-shard-sequencer.mjs';
+import { readDurations } from './vitest-weights.mjs';
 import { suiteImportingAScript } from '../lib/import-graph/suite-importing-a-script.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   browserBuildFiles,
   buildImpactPlan,
+  COMMAND_SECONDS,
+  commandLoads,
   withoutSubsetsOfWholeFiles,
   decide,
   decodePlan,
@@ -223,7 +227,7 @@ test('a command that starts cargo says so, and only such a one', () => {
   assert.equal(usesCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
 });
 
-test('a small change takes one machine and a larger one a machine for each four minutes of tests begun', () => {
+test('a small change takes one machine, and a larger one no machine that saves too little of the wait', () => {
   const machines = (options) => machinesFor(buildImpactPlan(options));
   assert.deepEqual(machines({ files: ['docs/DEVELOPMENT-CHECKS.md'] }), [{ part: '1/1', rust: false }]);
   const whole = machines({ forceFull: true });
@@ -231,18 +235,57 @@ test('a small change takes one machine and a larger one a machine for each four 
   assert.deepEqual(whole.map(({ part }) => part), whole.map((_, at) => `${at + 1}/${whole.length}`));
   assert.ok(machines({ files: ['src-tauri/crates/map-layout/src/fit.rs'] }).length <= whole.length);
   assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
+  const gatesAlone = buildImpactPlan({ forceFull: true });
+  Object.assign(gatesAlone.lanes, { gates: { ...gatesAlone.lanes.gates, commands: [...gatesAlone.lanes.gates.commands, ...gatesAlone.lanes.gates.commands] }, unit: { ...gatesAlone.lanes.unit, mode: 'skip' }, mcp: { ...gatesAlone.lanes.mcp, commands: [] }, perf: { ...gatesAlone.lanes.perf, mode: 'skip' } });
+  assert.equal(machinesFor(gatesAlone).length, 1, 'a second machine does not shorten a lane that cannot be shared');
+  // One test file, with a Rust build beside the contracts: 3.6 minutes of work, which a second machine would halve.
+  assert.equal(machines({ files: [real('src-tauri/crates/agent-undo/src/tests.rs')] }).length, 1);
 });
 
-test('a file the Vitest configuration is loaded from takes the machines of the whole suite, which Vitest runs for it', () => {
-  const machines = (file) => machinesFor(buildImpactPlan({ files: [file] })).length;
-  const whole = machinesFor(buildImpactPlan({ forceFull: true })).length;
+test('the commands of a plan count as work: every gate beside a few tests is more than one machine', () => {
+  const planner = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
+  const [gates, mcp] = commandLoads(planner, 2);
+  assert.ok(gates > mcp && mcp > 0, `${gates} and ${mcp}`);
+  assert.equal(machinesFor(planner).length, 2);
+  assert.deepEqual(commandLoads(planner, 1), [gates + mcp], 'one machine carries every lane');
+});
+
+test('every weighed command is one the lanes still run', () => {
+  const { gates, mcp } = buildImpactPlan({ forceFull: true }).lanes;
+  const planned = new Set([...gates.commands, ...mcp.commands, 'pnpm knip', 'pnpm test:perf']);
+  assert.deepEqual(Object.keys(COMMAND_SECONDS).filter((command) => !planned.has(command)), []);
+});
+
+test('one to six machines given the encoded plan agree on the split, and run each test file of the suite once', () => {
+  const plan = buildImpactPlan({ forceFull: true });
+  const weights = readDurations();
+  const files = Object.entries(weights).map(([key, seconds]) => ({ key, seconds }));
+  for (let count = 1; count <= 6; count++) {
+    // Each machine decodes the plan, lists the files in its own order and keeps its own part.
+    const parts = Array.from({ length: count }, (_, at) => {
+      const seen = at % 2 ? [...files].reverse() : files;
+      const given = shardLoads(decodePlan(encodeLanePlan(plan)), `${at + 1}/${count}`);
+      return assignShards(seen, count, startingLoads(seen, given))[at];
+    });
+    assert.deepEqual(parts.flat().sort(), Object.keys(weights).sort(), `${count} machines`);
+    assert.ok(parts.every((keys) => keys.length > 0), `a machine of ${count} has no test, which Vitest fails`);
+    const loads = commandLoads(plan, count);
+    const work = loads.map((load, at) => load + parts[at].reduce((sum, key) => sum + weights[key], 0));
+    const even = Math.max(work.reduce((sum, each) => sum + each, 0) / count, ...loads);
+    assert.ok(Math.max(...work) <= even * 1.05, `${count} machines carry ${work.map(Math.round)}`);
+  }
+});
+
+test('a file the Vitest configuration is loaded from is weighed as the whole suite, which Vitest runs for it', () => {
+  const weight = (plan) => decodePlan(encodeLanePlan(plan)).testWeight;
+  const whole = weight(buildImpactPlan({ forceFull: true }));
   for (const file of ['scripts/lib/heavy-slots.mjs', 'scripts/lib/frontmatter-codec.mjs', 'scripts/ci/vitest-shard-sequencer.mjs', 'scripts/vite/atlas-index-html.ts', 'src/i18n/routing.ts', 'src/i18n/locales.ts', 'vite.config.ts', 'vitest.config.ts']) {
-    assert.equal(machines(file), whole, file);
+    assert.equal(weight(buildImpactPlan({ files: [file] })), whole, file);
     assert.notEqual(buildImpactPlan({ files: [file] }).lanes.unit.mode, 'focused', `${file} plans no unit test`);
   }
   // Named in a string the configuration holds, not imported by it.
   for (const file of ['src/app/route-tree.gen.ts', 'scripts/data/vitest-file-durations.json']) assert.equal(testConfigFiles().has(file), false, file);
-  assert.equal(machines('src/app/route-tree.gen.ts'), 1);
+  assert.ok(weight(buildImpactPlan({ files: ['src/app/route-tree.gen.ts'] })) < whole / 2);
 });
 
 test('the Vite configuration, whose transform every test uses, runs every unit test', () => {

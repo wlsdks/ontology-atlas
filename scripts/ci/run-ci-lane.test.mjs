@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
-import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands, runMachine } from './run-ci-lane.mjs';
+import { buildImpactPlan, commandLoads, encodeLanePlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
+import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCiLane, runCommands, runMachine } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
@@ -534,4 +534,14 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
     }
   }
   assert.ok(sweeps >= 5, `the plans reached ${sweeps} Vitest sweeps`);
+});
+
+test('every machine of a change hands its tests the same loads of all the machines', async () => {
+  const plan = buildImpactPlan({ forceFull: true });
+  const given = [];
+  for (const shard of ['1/2', '2/2']) {
+    await runCiLane({ argv: ['--lane=change', `--shard=${shard}`], env: { CI_IMPACT_PLAN: encodeLanePlan(plan) }, machine: ({ env }) => { given.push(env.ATLAS_SHARD_LOADS); return 0; } });
+  }
+  assert.equal(given[0], given[1]);
+  assert.deepEqual(JSON.parse(given[0]).loads, commandLoads(plan, 2));
 });
