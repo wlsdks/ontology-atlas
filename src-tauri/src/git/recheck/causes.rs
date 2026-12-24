@@ -14,7 +14,9 @@ use super::{CodeRoots, is_commit_name};
 use crate::git::runner::run_git;
 
 /// Commits one call names at most: a screen asks once for the causes of every stale concept.
-const CAUSES_MAX: usize = 512;
+pub(super) const CAUSES_MAX: usize = 512;
+/// Moves of one file followed to the commit that removed it.
+const MOVES_MAX: usize = 8;
 /// Parts the fields of a record; a subject never holds a NUL, which parts the records.
 const FIELD: char = '\u{1f}';
 
@@ -22,7 +24,7 @@ const FIELD: char = '\u{1f}';
 #[serde(rename_all = "camelCase")]
 pub struct RecheckCause {
     pub(super) commit: String,
-    subject: String,
+    pub(super) subject: String,
     pub(super) committed_at: String,
 }
 
@@ -76,6 +78,76 @@ pub(super) fn commit_causes(
         return Ok(Vec::new());
     }
     Ok(out.stdout.split('\0').filter_map(parse_cause).collect())
+}
+
+/// The commit after `from`, up to `head`, that took the file away: not one that only moved it.
+pub(super) fn removal_of(
+    repo_root: &Path,
+    from: &str,
+    head: &str,
+    path: &str,
+) -> Option<RecheckCause> {
+    let mut removal = last_commit_without(repo_root, from, head, path)?;
+    let mut name = path.to_string();
+    for _ in 0..MOVES_MAX {
+        let Some(moved_to) = name_after_move(repo_root, &removal.commit, &name) else {
+            break;
+        };
+        let Some(later) = last_commit_without(repo_root, &removal.commit, head, &moved_to) else {
+            break;
+        };
+        (removal, name) = (later, moved_to);
+    }
+    Some(removal)
+}
+
+fn last_commit_without(
+    repo_root: &Path,
+    from: &str,
+    head: &str,
+    path: &str,
+) -> Option<RecheckCause> {
+    if !is_commit_name(from) || !is_commit_name(head) {
+        return None;
+    }
+    let range = format!("{from}..{head}");
+    let args = [
+        "log",
+        "-1",
+        "--no-renames",
+        "--diff-filter=D",
+        "--format=%H%x1f%cI%x1f%s",
+        &range,
+        "--",
+        path,
+    ];
+    let out = run_git(repo_root, &args).ok()?;
+    out.success.then(|| parse_cause(&out.stdout)).flatten()
+}
+
+/// The name `commit` gave the file it took from `path`; `None` when it moved it nowhere.
+fn name_after_move(repo_root: &Path, commit: &str, path: &str) -> Option<String> {
+    let args = [
+        "show",
+        "-M",
+        "-m",
+        "--first-parent",
+        "--diff-filter=R",
+        "--name-status",
+        "-z",
+        "--format=",
+        commit,
+    ];
+    let out = run_git(repo_root, &args).ok()?;
+    let mut fields = out.stdout.split('\0');
+    while let (Some(_likeness), Some(old), Some(new)) =
+        (fields.next(), fields.next(), fields.next())
+    {
+        if old == path {
+            return Some(new.to_string());
+        }
+    }
+    None
 }
 
 fn parse_cause(record: &str) -> Option<RecheckCause> {

@@ -65,7 +65,7 @@
     "newSinceCheck": "前回の点検から新しい",
     "listReading": "レビューするものを読み込み中…",
     "checkReading": "前回の点検結果を読み込み中…",
-    "checkNone": "このフォルダでは点検がまだ終わっていません。上の一覧はGitで見つけたもので、削除されたファイルに触れている文書と古くなった説明は、最初の点検のあとに出ます。",
+    "checkNone": "削除されたファイルに触れている文書と古くなった説明は、毎晩の点検が見つけます。このフォルダで終わった点検はまだありません。",
     "scheduleCheck": "毎晩の点検を予約",
     "checkFailed": "前回の点検結果を読めませんでした。「自動化」を開いて「今すぐ実行」を押してください。",
     "checkNewer": "前回の点検結果は新しいAtlasが書いたファイルのため、このAtlasは読めず、そのまま残します。Atlasをアップデートするとここに表示されます。",
@@ -77,7 +77,6 @@
     "areaBehindPlain": "説明を最後に書いたあとに、中の概念の一覧が変わりました",
     "checkTooMany": "その点検で見つかったものが多すぎるため、ここには最初の分だけを並べ、新しいものの印は付けていません。",
     "openAutomations": "「自動化」を開く",
-    "firstNote": "動作が変わった、ファイルが消えた、または決めることが残っています。",
     "rowLine": "{area} · {when}に変更 · {file}",
     "rowLinePlain": "{when}に変更 · {file}",
     "stillTrueLabel": "{concept}をそのまま正しいと記録",
@@ -118,7 +117,6 @@
     "unmeasuredNoGit": "ここではGitを読み取れないため、文書を書いたあとに何が変わったか分かりません。コードのGitリポジトリの中にあるフォルダを開いてください。",
     "openMap": "マップを開く",
     "progress": "{done, number}件を確認済み",
-    "progressLabel": "{total, number}件中{done, number}件を確認済み",
     "decide": "文書で決める",
     "decideLabel": "{concept}を文書で決める",
     "decideNote": "決定済みにするまで、質問は文書に残ります。",
@@ -137,8 +135,8 @@
     "noLabel": "{concept}：もう正しくない",
     "noNote": "文書の直し方を選びます。",
     "allTidied": "整理だけの{count, number}件はすべて今も正しい",
-    "askAgent": "エージェントに直してもらう",
-    "editMyself": "文書を開いて自分で直す",
+    "askAgent": "エージェントに任せる",
+    "editMyself": "自分で直す",
     "staysNote": "依頼は会話に下書きするだけです。読んでから送ってください。文書を直すまでこの質問は残ります。",
     "askPrompt": "「{concept}」の説明が今のコードと合っていません。\n\n文書：{document}\n文書が根拠にしているコード：\n{places}\n\n今のコードを読み、説明と根拠の行を今のコードに合わせて直してください。機能そのものがなくなっている場合は、何も変えずに先に知らせてください。",
     "askGone": "（ファイルは今はない）",
@@ -159,17 +157,19 @@
       "all": "根拠のコード{total, number}行がすべて変わりました",
       "some": "根拠のコード{total, number}行のうち{changed, number}行が変わりました",
       "added": "根拠のコード{total, number}行の間に{added, number}行が加わりました",
-      "same": "根拠のコード{total, number}行は同じです。別の場所が変わりました"
+      "same": "根拠のコード{total, number}行は同じです。別の行が変わりました",
+      "unread": "根拠のコードをGitから読めませんでした"
     },
     "heaps": {
       "label": "質問の種類",
       "decide": "決めること",
       "gone": "ファイルなし",
       "small": "小さな変更",
-      "tidy": "整理のみ",
+      "tidy": "整理コミットのみ",
       "large": "大きな変更",
       "other": "根拠の行なし"
-    }
+    },
+    "notSure": "わからないので次の質問へ"
   },
   "intro": "mainにマージされたコードの変更を日付・リリースごとにまとめ、マップのどの能力に触れたかを示します。",
   "project": "プロジェクト",

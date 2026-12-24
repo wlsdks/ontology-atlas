@@ -65,7 +65,7 @@
     "newSinceCheck": "上次检查后新出现",
     "listReading": "正在读取待审阅的内容…",
     "checkReading": "正在读取上次检查的结果…",
-    "checkNone": "这个文件夹还没有完成过检查。上面的列表来自 Git；提到已删除文件的文档和落后的说明，会在第一次检查后出现。",
+    "checkNone": "每晚的检查会找出提到已删除文件的文档和落后的说明。这个文件夹还没有完成过检查。",
     "scheduleCheck": "安排每晚检查",
     "checkFailed": "无法读取上次检查的结果。请打开“自动化”并按“立即运行”。",
     "checkNewer": "上次检查的结果由较新的 Atlas 写入，因此此 Atlas 无法读取并保留原样。更新 Atlas 后即可在这里查看。",
@@ -77,7 +77,6 @@
     "areaBehindPlain": "说明最后一次写成之后，其中的概念列表发生了变化",
     "checkTooMany": "那次检查发现的内容太多，所以这里只列出最前面的部分，也没有标出哪些是新出现的。",
     "openAutomations": "打开“自动化”",
-    "firstNote": "行为变了、文件不在了，或者还有事情待定。",
     "rowLine": "{area} · {when} 变更 · {file}",
     "rowLinePlain": "{when} 变更 · {file}",
     "stillTrueLabel": "将 {concept} 标记为依然正确",
@@ -118,7 +117,6 @@
     "unmeasuredNoGit": "这里无法读取 Git，所以不知道文档写好之后有什么变化。请打开代码的 Git 仓库中的文件夹。",
     "openMap": "打开地图",
     "progress": "已确认 {done, number} 项",
-    "progressLabel": "{total, number} 项中已确认 {done, number} 项",
     "decide": "在文档中决定",
     "decideLabel": "在文档中决定 {concept}",
     "decideNote": "在你标记为已决定之前，问题会一直留在文档里。",
@@ -137,8 +135,8 @@
     "noLabel": "{concept}：不再正确",
     "noNote": "选择如何修改文档。",
     "allTidied": "仅整理过的 {count, number} 项都仍然正确",
-    "askAgent": "请智能体修改",
-    "editMyself": "打开文档自己修改",
+    "askAgent": "交给智能体",
+    "editMyself": "自己修改",
     "staysNote": "请求只会作为草稿写入对话，请读过再发送。文档改好之前，这个问题会一直保留。",
     "askPrompt": "“{concept}”的说明与现在的代码不符。\n\n文档：{document}\n文档引用的代码：\n{places}\n\n请阅读现在的代码，并按现在的代码修改说明和引用的行。如果这项功能已经不存在，请先告诉我，不要修改。",
     "askGone": "（文件现已不存在）",
@@ -159,17 +157,19 @@
       "all": "引用的 {total, number} 行代码全部有改动",
       "some": "引用的 {total, number} 行代码中有 {changed, number} 行改动",
       "added": "引用的 {total, number} 行代码之间新增了 {added, number} 行",
-      "same": "引用的 {total, number} 行代码没有变化，改动在别处"
+      "same": "引用的 {total, number} 行代码没有变化，改动在别处",
+      "unread": "Git 无法读取引用的代码"
     },
     "heaps": {
       "label": "问题类型",
       "decide": "待决定",
       "gone": "文件已删除",
       "small": "小改动",
-      "tidy": "仅整理",
+      "tidy": "仅整理提交",
       "large": "大改动",
       "other": "未引用行"
-    }
+    },
+    "notSure": "不确定，下一个问题"
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",

@@ -50,8 +50,8 @@ export function useCitedCounts(rows: readonly RecheckRow[] | null): { cited: Cit
 }
 
 /** What one document says and the lines it cites, then and now; `null` until they are read, or when Git could not say. */
-export function useCitedLines(row: RecheckRow | null): { code: CitedCode | null; isRead: boolean } {
+export function useCitedLines(row: RecheckRow | null): { code: CitedCode | null; isRead: boolean; isUnread: boolean } {
   const rows = useMemo(() => (row === null ? null : [row]), [row]);
   const { value, status, isAsked } = useCitedQuestion('cited-lines', rows, true);
-  return { code: value?.[0] ?? null, isRead: !isAsked || value !== null || status === 'unreadable' };
+  return { code: value?.[0] ?? null, isRead: !isAsked || value !== null || status === 'unreadable', isUnread: isAsked && value === null && status === 'unreadable' };
 }

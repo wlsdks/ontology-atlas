@@ -26,7 +26,7 @@ export function QuestionView({ queue, board }: { queue: ReviewQueue; board: Rech
   const reach = useTranslations('changeDigest.reach');
   const rowLine = useRowLine(board.areaOf);
   const row = queue.question!.row;
-  const { code, isRead } = useCitedLines(row.docSlug === null ? null : row);
+  const { code, isRead, isUnread } = useCitedLines(row.docSlug === null ? null : row);
   const changes = board.changesOf(row);
   const citesLines = (code?.places.length ?? 0) > 0;
   const { isRead: areFilesRead } = useRecheckLines(isRead && !citesLines ? changes : null);
@@ -45,7 +45,7 @@ export function QuestionView({ queue, board }: { queue: ReviewQueue; board: Rech
           {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={PLACE_LINK}>{reach('openDocument')}</Link> : null}
           {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={PLACE_LINK}>{reach('showOnMap')}</Link> : null}
         </p>
-        <WhatChanged key={queue.question!.key} row={row} board={board} code={code} isRead={isRead} />
+        <WhatChanged key={queue.question!.key} row={row} board={board} code={code} isRead={isRead} isUnread={isUnread} />
       </div>
       <div className="min-w-0">
         <div className="mb-3 flex h-8 items-center justify-between text-body tabular-nums text-[color:var(--color-text-tertiary)]">
@@ -55,7 +55,7 @@ export function QuestionView({ queue, board }: { queue: ReviewQueue; board: Rech
             <IconButton label={t('next')} data-testid="review-next" onClick={() => move(1)}><ChevronRight size={ICON_SIZE.md} aria-hidden /></IconButton>
           </span> : null}
         </div>
-        <AnswerColumn question={queue.question!} heap={heap!} board={board} code={code} isReading={isReading} onUndone={queue.choose} />
+        <AnswerColumn question={queue.question!} heap={heap!} board={board} code={code} isReading={isReading} onSkip={heap && heap.questions.length > 1 ? () => move(1) : null} onUndone={queue.choose} />
       </div>
     </div>
     <CitedEvidence key={queue.question!.key} row={row} code={code} isRead={isRead} changes={changes} />

@@ -10,6 +10,9 @@ pub(super) struct Change {
     new_len: usize,
 }
 
+/// A cite that a rewrite carried to a whole file is not sent whole.
+const PATCH_LINES_MAX: usize = 2_000;
+
 /// The first and the last line, counted from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct LineRange {
@@ -31,7 +34,7 @@ impl LineRange {
     }
 
     pub(super) const fn touches(self, other: Self) -> bool {
-        self.start <= other.end + 1 && other.start <= self.end + 1
+        self.start <= other.end.saturating_add(1) && other.start <= self.end.saturating_add(1)
     }
 
     pub(super) fn joined(self, other: Self) -> Self {
@@ -125,8 +128,9 @@ pub(super) fn changes_of(diff: &str) -> Vec<Change> {
 }
 
 /// The part of a whole-file diff that shows `lines` of the old file and what stands in their place,
-/// as one hunk; `None` for a diff without a hunk. O(lines of the diff).
-pub(super) fn clip_patch(diff: &str, lines: LineRange) -> Option<String> {
+/// as one hunk; `None` for a diff without a hunk, or one that `is_cut` before those lines end.
+/// O(lines of the diff).
+pub(super) fn clip_patch(diff: &str, lines: LineRange, is_cut: bool) -> Option<String> {
     let mut text = diff.lines();
     let whole = text.by_ref().find_map(Change::of_header)?;
     let (mut old, mut new) = (whole.first_old(), whole.first_new());
@@ -135,6 +139,7 @@ pub(super) fn clip_patch(diff: &str, lines: LineRange) -> Option<String> {
     let (mut old_len, mut new_len) = (0, 0);
     // Lines written after a removed one took its place.
     let mut replaces = false;
+    let mut is_whole = !is_cut;
     for line in text {
         let (is_old, is_new) = match line.as_bytes().first() {
             Some(b'-') => (true, false),
@@ -157,11 +162,13 @@ pub(super) fn clip_patch(diff: &str, lines: LineRange) -> Option<String> {
         }
         old += usize::from(is_old);
         new += usize::from(is_new);
-        if old > lines.end && !replaces {
+        let is_full = old_len + new_len >= PATCH_LINES_MAX;
+        if is_full || (old > lines.end && !replaces) {
+            is_whole = true;
             break;
         }
     }
-    let (old_start, new_start) = from?;
+    let (old_start, new_start) = from.filter(|_| is_whole)?;
     let old_start = if old_len == 0 {
         old_start - 1
     } else {
@@ -175,6 +182,18 @@ pub(super) fn clip_patch(diff: &str, lines: LineRange) -> Option<String> {
     Some(format!(
         "@@ -{old_start},{old_len} +{new_start},{new_len} @@\n{kept}"
     ))
+}
+
+/// `lines` of a file that did not change, as one hunk that changes nothing. O(lines of the text).
+pub(super) fn kept_patch(text: &str, lines: LineRange) -> Option<String> {
+    let kept: String = text
+        .lines()
+        .skip(lines.start - 1)
+        .take(lines.len().min(PATCH_LINES_MAX))
+        .flat_map(|line| [" ", line, "\n"])
+        .collect();
+    let (start, count) = (lines.start, kept.lines().count());
+    (count > 0).then(|| format!("@@ -{start},{count} +{start},{count} @@\n{kept}"))
 }
 
 #[cfg(test)]
@@ -221,30 +240,61 @@ mod tests {
         assert_eq!(range(25, 30).changed_by(&far_and_near), (0, 0));
     }
 
+    #[test]
+    fn unchanged_lines_are_a_patch_that_changes_nothing() {
+        assert_eq!(
+            kept_patch("one\ntwo\nthree\n", range(2, 9)).as_deref(),
+            Some("@@ -2,2 +2,2 @@\n two\n three\n")
+        );
+        assert_eq!(kept_patch("one\n", range(2, 3)), None);
+    }
+
+    #[test]
+    fn a_patch_of_very_many_lines_is_cut_with_its_header_true() {
+        let text = "a\n".repeat(PATCH_LINES_MAX + 9);
+        let all = range(1, PATCH_LINES_MAX + 9);
+        let lines = |patch: Option<String>| patch.unwrap().lines().count();
+        assert_eq!(lines(kept_patch(&text, all)), PATCH_LINES_MAX + 1);
+        let removed = format!(
+            "@@ -1,{0} +0,0 @@\n{1}",
+            all.len(),
+            "-a\n".repeat(all.len())
+        );
+        let cut = clip_patch(&removed, all, false).unwrap();
+        assert!(cut.starts_with(&format!("@@ -1,{PATCH_LINES_MAX} +0,0 @@")));
+        assert_eq!(lines(Some(cut)), PATCH_LINES_MAX + 1);
+    }
+
     const WHOLE: &str = "diff --git a/pay.ts b/pay.ts\n@@ -1,6 +1,7 @@\n one\n two\n-three\n+3\n+and a half\n four\n five\n six\n";
+
+    #[test]
+    fn a_diff_that_ends_within_the_cited_lines_shows_none_of_them() {
+        assert!(clip_patch(WHOLE, range(2, 4), true).is_some());
+        assert_eq!(clip_patch(WHOLE, range(4, 9), true), None);
+    }
 
     #[test]
     fn a_patch_is_cut_to_the_cited_lines_and_what_replaced_them() {
         assert_eq!(
-            clip_patch(WHOLE, range(2, 4)).as_deref(),
+            clip_patch(WHOLE, range(2, 4), false).as_deref(),
             Some("@@ -2,3 +2,4 @@\n two\n-three\n+3\n+and a half\n four\n")
         );
         assert_eq!(
-            clip_patch(WHOLE, range(3, 3)).as_deref(),
+            clip_patch(WHOLE, range(3, 3), false).as_deref(),
             Some("@@ -3,1 +3,2 @@\n-three\n+3\n+and a half\n")
         );
         assert_eq!(
-            clip_patch(WHOLE, range(5, 6)).as_deref(),
+            clip_patch(WHOLE, range(5, 6), false).as_deref(),
             Some("@@ -5,2 +6,2 @@\n five\n six\n")
         );
-        assert_eq!(clip_patch("", range(1, 2)), None);
+        assert_eq!(clip_patch("", range(1, 2), false), None);
     }
 
     #[test]
     fn a_deleted_file_shows_the_lines_that_are_gone() {
         let gone = "@@ -1,3 +0,0 @@\n-one\n-two\n-three\n";
         assert_eq!(
-            clip_patch(gone, range(2, 3)).as_deref(),
+            clip_patch(gone, range(2, 3), false).as_deref(),
             Some("@@ -2,2 +0,0 @@\n-two\n-three\n")
         );
     }

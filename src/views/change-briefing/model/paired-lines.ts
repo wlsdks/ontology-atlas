@@ -63,6 +63,9 @@ export function pairedLines(patch: string): PairedRow[] {
   return folded(rows);
 }
 
+/** The lines a fold leaves out put back. */
+export const unfolded = (rows: readonly PairedRow[]): PairedRow[] => rows.flatMap((row) => (row.kind === 'fold' ? row.rows : [row]));
+
 const whole = (text = '') => [{ text, isChanged: false }];
 
 /** The first line stays, since it names what the lines belong to. */

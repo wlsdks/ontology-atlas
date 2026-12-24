@@ -4,30 +4,29 @@
 //! lines alone.
 
 use std::collections::{HashMap, HashSet};
+use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
 
-use atlas_contract::{
-    Budget, Count, Definite, Halt, Late, Moment, PageType, Text, WireInput, wire,
-};
+use atlas_contract::{Budget, Count, Halt, Late, List, Moment, Text, wire};
 use build_depth::{Cite, cites_in};
 use folder_answers::evidence::{AROUND, CodeFacts, CodeSource};
-use serde::Deserialize;
 use vault_validation::{CodeBaselines, PathChange};
 
 use self::description::description_in;
-use self::line_ranges::{Change, LineRange, changes_of, clip_patch};
-use super::causes::commit_causes;
+use self::line_ranges::{Change, LineRange, changes_of, clip_patch, kept_patch};
+use super::causes::{CAUSES_MAX, commit_causes, removal_of};
 use super::{
     CodeRoots, CodeSince, DIFF_READ_CEILING, DiffExtent, MARKS_MAX, RecheckDiffRequest, cited_diff,
     hardened_repository, is_commit_name,
 };
 use crate::code_reader::refusal::path_refusal;
+use crate::git::briefing::read_bounded_git_within;
 use crate::git::code_sources::CodeSources;
 use crate::git::document::is_file_at;
 use crate::git::evidence::folder_history::FolderHistory;
 use crate::git::kept_dates::KeptDates;
 use crate::git::repo::read_head;
-use crate::git::runner::run_git;
+use crate::git::runner::run_git_read_lines_bounded;
 use crate::vault::GrantedVault;
 
 mod description;
@@ -57,24 +56,7 @@ pub(crate) struct AskedDocument {
     source: Option<Text<PATH_CHARS>>,
 }
 
-#[derive(Debug, Deserialize, PageType)]
-#[serde(try_from = "Vec<AskedDocument>")]
-#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
-pub(crate) struct AskedDocuments(Vec<AskedDocument>);
-
-impl TryFrom<Vec<AskedDocument>> for AskedDocuments {
-    type Error = String;
-
-    fn try_from(documents: Vec<AskedDocument>) -> Result<Self, Self::Error> {
-        if documents.len() > MARKS_MAX {
-            return Err(format!("more than {MARKS_MAX} documents"));
-        }
-        Ok(Self(documents))
-    }
-}
-
-impl WireInput for AskedDocuments {}
-impl Definite for AskedDocuments {}
+pub(crate) type AskedDocuments = List<AskedDocument, MARKS_MAX>;
 
 /// Git could not be read here.
 pub(crate) struct Unread;
@@ -94,6 +76,14 @@ pub(crate) struct CitedCode {
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RemovingCommit {
+    commit: String,
+    subject: String,
+    committed_at: Moment,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CitedPlace {
     /// Its name and lines when the document was last checked.
     path: String,
@@ -105,9 +95,11 @@ pub(crate) struct CitedPlace {
     changed: Count,
     /// Lines written between them, in place of none.
     added: Count,
-    /// The lines and what stands in their place, as one hunk of a diff; `null` when they were not
-    /// asked for, did not change, or may not be shown.
+    /// The lines and what stands in their place, as one hunk of a diff, which removes and adds
+    /// nothing where they stayed the same; `null` when they were not asked for or may not be shown.
     patch: Option<String>,
+    /// The commit that took the file away; `null` for one that is there, and without the lines.
+    removed_by: Option<RemovingCommit>,
     /// The code reader refuses the file, or its text may hold a secret.
     refused: bool,
 }
@@ -123,9 +115,9 @@ pub(crate) fn cited_code(
 ) -> Result<Vec<CitedCode>, Halt<Unread>> {
     let mut cited = compared_code(kept, vault, asked, with_lines, budget)?;
     if with_lines {
-        let folder = vault.open().map_err(|_| Halt::Refused(Unread))?;
         for code in &mut cited {
-            code.says = description_in(&folder, &code.document);
+            budget.left()?;
+            code.says = description_in(vault, &code.document);
         }
     }
     Ok(cited)
@@ -154,11 +146,14 @@ fn compared_code(
     let unread = |_| Halt::Refused(Unread);
     let code = CodeRoots::around(vault).map_err(unread)?;
     let sources = CodeSources::of(vault).map_err(unread)?.sources;
-    let documents = in_parallel(asked.0, |request| {
+    let documents = in_parallel(asked.into_vec(), |request| {
         budget.left()?;
         let source = place_of(&sources, request.source.as_ref().map(Text::as_str));
-        Ok(source.map(|source| CitingDocument {
-            cites: written_cites(vault, request.document.as_str()),
+        let Some(source) = source else {
+            return Ok(None);
+        };
+        Ok(Some(CitingDocument {
+            cites: written_cites(vault, request.document.as_str(), budget)?,
             request,
             source,
         }))
@@ -170,6 +165,7 @@ fn compared_code(
     let Some(history) = history_of(kept, vault, &sources, &documents).map_err(unread)? else {
         return Ok(Vec::new());
     };
+    budget.left()?;
     let baselines = baselines_of_cites(&code, &history, &documents);
     let heads: Vec<Option<String>> = sources
         .iter()
@@ -189,11 +185,13 @@ fn compared_code(
                 from: code_facts.compared_from(dated?.last_commit.as_deref()?)?,
                 source: document.request.source.as_ref().map(Text::as_str),
                 baselines: baselines.get(document.source)?.as_ref(),
+                budget,
             })
         };
-        let places = compared().map_or_else(Vec::new, |compared| {
-            compared.places(&document.cites, with_lines)
-        });
+        let places = match compared() {
+            Some(compared) => compared.places(&document.cites, with_lines)?,
+            None => Vec::new(),
+        };
         Ok(CitedCode {
             document: document.request.document.as_str().to_string(),
             says: None,
@@ -214,15 +212,17 @@ fn place_of(sources: &[CodeSource], named: Option<&str>) -> Option<usize> {
 }
 
 /// The cites of a document's body with the commit that wrote each. O(lines of the document).
-fn written_cites(vault: &Path, document: &str) -> Vec<WrittenCite> {
+fn written_cites(vault: &Path, document: &str, budget: &Budget) -> Result<Vec<WrittenCite>, Late> {
     if path_refusal(document).is_some() || document.starts_with('-') {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let blame = ["blame", "--line-porcelain", "HEAD", "--", document];
-    match run_git(vault, &blame) {
-        Ok(out) if out.success => cites_of_blame(&out.stdout),
-        _ => Vec::new(),
-    }
+    let blame = ["blame", "--porcelain", "HEAD", "--", document];
+    let printed = read_bounded_git_within(vault, &blame, DIFF_READ_CEILING, budget.left()?);
+    budget.left()?;
+    Ok(printed.map_or_else(
+        |_| Vec::new(),
+        |out| cites_of_blame(&String::from_utf8_lossy(&out.bytes)),
+    ))
 }
 
 fn cites_of_blame(blame: &str) -> Vec<WrittenCite> {
@@ -297,15 +297,21 @@ fn baselines_of_cites(
     sources
         .map(|(at, facts)| {
             facts.baselines.as_ref()?;
-            let commits: Vec<String> = documents
+            let commits: HashSet<String> = documents
                 .iter()
                 .filter(|document| document.source == at)
                 .flat_map(|document| &document.cites)
                 .map(|written| written.commit.clone())
                 .collect();
-            let written: Vec<PathChange> = commit_causes(&code.around, &commits)
-                .ok()?
+            let distinct: Vec<String> = commits.into_iter().collect();
+            let causes: Vec<_> = distinct
+                .chunks(CAUSES_MAX)
+                .map(|page| commit_causes(&code.around, page))
+                .collect::<Result<_, _>>()
+                .ok()?;
+            let written: Vec<PathChange> = causes
                 .into_iter()
+                .flatten()
                 .map(|cause| PathChange {
                     exists: true,
                     is_dir: false,
@@ -329,12 +335,14 @@ struct Compared<'a> {
     from: &'a str,
     source: Option<&'a str>,
     baselines: Option<&'a CodeBaselines>,
+    budget: &'a Budget,
 }
 
 impl Compared<'_> {
-    fn places(&self, cites: &[WrittenCite], with_lines: bool) -> Vec<CitedPlace> {
+    fn places(&self, cites: &[WrittenCite], with_lines: bool) -> Result<Vec<CitedPlace>, Late> {
         let mut stood: Vec<(String, LineRange, &str)> = Vec::new();
         for written in cites.iter().take(PLACES_MAX) {
+            self.budget.left()?;
             let Some((path, lines)) = self.lines_when_checked(written) else {
                 continue;
             };
@@ -346,10 +354,20 @@ impl Compared<'_> {
                 None => stood.push((path, lines, &written.cite.path)),
             }
         }
-        stood
-            .into_iter()
-            .map(|(path, lines, cited_as)| self.place(path, lines, cited_as, with_lines))
-            .collect()
+        let mut since = HashMap::new();
+        let mut places = Vec::with_capacity(stood.len());
+        for (path, lines, cited_as) in stood {
+            self.budget.left()?;
+            let mut place = self.place(path, lines, cited_as);
+            if with_lines && !place.refused {
+                place.removed_by = self.removal_of(&place);
+                self.show_lines(&mut place, lines, &mut since);
+            }
+            places.push(place);
+        }
+        // A read that ran out of time answered nothing, which is not that nothing changed.
+        self.budget.left()?;
+        Ok(places)
     }
 
     fn root(&self) -> &Path {
@@ -391,17 +409,12 @@ impl Compared<'_> {
             format!("{}:{}", to.0, to.1),
         ];
         let args = ["diff", "-w", "--no-color", "-U0", &ends[0], &ends[1]];
-        let out = run_git(self.root(), &args).ok()?;
-        out.success.then(|| changes_of(&out.stdout))
+        let left = self.budget.left().ok()?;
+        let out = read_bounded_git_within(self.root(), &args, DIFF_READ_CEILING, left).ok()?;
+        (!out.truncated).then(|| changes_of(&String::from_utf8_lossy(&out.bytes)))
     }
 
-    fn place(
-        &self,
-        path: String,
-        lines: LineRange,
-        cited_as: &str,
-        with_lines: bool,
-    ) -> CitedPlace {
+    fn place(&self, path: String, lines: LineRange, cited_as: &str) -> CitedPlace {
         let path_now = self.name_at(self.head, cited_as);
         let counts = match &path_now {
             None => Some((lines.len(), 0)),
@@ -409,24 +422,39 @@ impl Compared<'_> {
                 .changes((self.from, &path), (self.head, now))
                 .map(|changes| lines.changed_by(&changes)),
         };
-        let (changed, added) = counts.unwrap_or_default();
-        let mut place = CitedPlace {
+        // What Git could not count is told as changed, so that a person looks.
+        let (changed, added) = counts.unwrap_or((lines.len(), 0));
+        CitedPlace {
             start: count_of(lines.start),
             end: count_of(lines.end),
             path_now,
             changed: count_of(changed),
             added: count_of(added),
             patch: None,
+            removed_by: None,
             refused: path_refusal(&path).is_some(),
             path,
-        };
-        if with_lines && !place.refused {
-            self.show_lines(&mut place, lines);
         }
-        place
     }
 
-    fn show_lines(&self, place: &mut CitedPlace, lines: LineRange) {
+    fn removal_of(&self, place: &CitedPlace) -> Option<RemovingCommit> {
+        if place.path_now.is_some() {
+            return None;
+        }
+        let removal = removal_of(self.root(), self.from, self.head, &place.path)?;
+        Some(RemovingCommit {
+            commit: removal.commit,
+            subject: removal.subject,
+            committed_at: Moment::parse(&removal.committed_at)?,
+        })
+    }
+
+    fn show_lines(
+        &self,
+        place: &mut CitedPlace,
+        lines: LineRange,
+        read: &mut HashMap<PathBuf, CodeSince>,
+    ) {
         let now = place.path_now.clone().unwrap_or_else(|| place.path.clone());
         let earlier_names = if now == place.path {
             Vec::new()
@@ -435,14 +463,37 @@ impl Compared<'_> {
         };
         let request = RecheckDiffRequest {
             commit: self.from.to_string(),
-            path: now,
+            path: now.clone(),
             earlier_names,
             source: self.source.map(ToString::to_string),
         };
-        let mut read: HashMap<PathBuf, CodeSince> = HashMap::new();
-        let answer = cited_diff(self.code, &mut read, request, WHOLE_FILE);
+        let answer = cited_diff(self.code, read, request, WHOLE_FILE);
         place.refused = answer.refused;
-        place.patch = answer.diff.and_then(|diff| clip_patch(&diff, lines));
+        let Some(diff) = answer.diff else { return };
+        if !diff.is_empty() {
+            place.patch = clip_patch(&diff, lines, answer.cut);
+        } else if place.path_now.is_some()
+            && let Some(patch) = self.kept_lines(&now, lines)
+        {
+            place.refused = read
+                .values()
+                .any(|since| since.holds_secret_line(self.from, &patch));
+            place.patch = (!place.refused).then_some(patch);
+        }
+    }
+
+    /// The cited lines of a file that is the same at both ends, whose diff is empty.
+    fn kept_lines(&self, path: &str, lines: LineRange) -> Option<String> {
+        let object = format!("{}:{path}", self.head);
+        let read = run_git_read_lines_bounded(
+            self.root(),
+            &["cat-file", "blob", &object],
+            lines.end,
+            DIFF_READ_CEILING,
+            DIFF_READ_CEILING,
+        );
+        let text = read.ok().filter(|out| out.success)?;
+        kept_patch(&text.kept, lines)
     }
 }
 
@@ -470,7 +521,7 @@ fn in_parallel<T: Send, R: Send>(items: Vec<T>, read: impl Fn(T) -> R + Sync) ->
             .collect();
         readers
             .into_iter()
-            .flat_map(|reader| reader.join().unwrap_or_default())
+            .flat_map(|reader| reader.join().unwrap_or_else(|panic| resume_unwind(panic)))
             .collect()
     });
     answers.sort_unstable_by_key(|(at, _)| *at);

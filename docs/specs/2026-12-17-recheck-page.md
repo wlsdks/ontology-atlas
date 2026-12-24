@@ -192,3 +192,9 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   replaces the content model above and criteria 1, 2 and 6's group titles; criteria 3, 4, 5 and 7 stand.
   Known limits: a function moved to another file by hand is shown as gone from its old one, and a
   document that cites no line shows every change of its files.
+- 2026-12-24: A designer who had not drawn the built screen tried to refuse it on real captures. Kept from
+  that: the cited lines that stayed the same can be read, the commit that removed a file is named, a person
+  who cannot tell goes on without an answer, and File gone is asked after the small changes, since its
+  question stays listed until the document is corrected. Not kept: listing the files the removing commit
+  added (13 to 236 of them on the open source map, so noise), and longer heap names that state the share of
+  lines (the sentence beside the question already counts them).

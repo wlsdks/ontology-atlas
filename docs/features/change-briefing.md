@@ -86,16 +86,19 @@ reads, the same Git walk the map's evidence uses, and the last finished map chec
 
 - On the left: the question, what the document says above its first section without its cites and marks, its
   area, **Open document** and **Show on map**, then one sentence that counts how many of the lines it cites
-  changed, with the commits that did it, three and then the rest.
-- On the right: the place in the heap with Previous and Next, and the two answers, each with what it does.
+  changed, with the commits that did it, three and then the rest; for a file that is gone, the commit that
+  removed it.
+- On the right: the place in the heap with Previous and Next, the two answers, each with what it does, and
+  **Not sure, next question**, which writes nothing.
 - Under both: the cited lines as they were when the document was last checked beside what they are now
   (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
-  marked. A place that is the same, withheld or unread says so in one line; one whose file or lines are gone has
-  nothing on the right and says why.
+  marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
+  the cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are
+  gone has nothing on the right and says why.
 
 Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when
-there is one heap (`model/review-queue.ts`): **To decide**, **File gone**, **Small change** (at most half of the cited
-lines changed), **Only tidied**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
+there is one heap (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
+lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
 Answering asks the question that followed; an Undo brings its question back. The question on screen stands
 when the person leaves and returns.
 
@@ -110,7 +113,7 @@ A concept is asked about for one of these reasons:
   stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
   that changed under any of its names is named by its path now, and the opened row says the path the document still has. A folder
   is not followed. A part that cites a missing file stands under **File gone**,
-  whatever else it cites changed. A part stands under **Only tidied**,
+  whatever else it cites changed. A part stands under **Tidy-up commits only**,
   where one press answers all of them, only when every commit since its document was last checked,
   on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git
   cannot say, it stands by how much of its cited code changed.

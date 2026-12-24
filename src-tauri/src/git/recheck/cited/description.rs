@@ -4,10 +4,10 @@
 use std::path::Path;
 use std::sync::LazyLock;
 
-use confined_files::VaultRoot;
 use regex::Regex;
 
 use crate::code_reader::refusal::path_refusal;
+use crate::vault::GrantedVault;
 
 static CITE_IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\s*\([^()]*[:#]L\d+[^()]*\)").expect("the pattern is a valid literal")
@@ -18,13 +18,11 @@ static LINK: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// The description a Markdown document of the vault has on disk now.
-pub(super) fn description_in(vault: &VaultRoot, document: &str) -> Option<String> {
+pub(super) fn description_in(vault: &GrantedVault, document: &str) -> Option<String> {
     if path_refusal(document).is_some() || !document.ends_with(".md") {
         return None;
     }
-    let file = vault.confined_file(Path::new(document))?;
-    let snapshot = file.read_snapshot().ok()??;
-    let text = String::from_utf8(snapshot.bytes).ok()?;
+    let text = vault.read_text(Path::new(document)).ok()?;
     Some(description_of(&text)).filter(|said| !said.is_empty())
 }
 
@@ -80,7 +78,7 @@ mod tests {
         for name in ["pay.md", "pay.txt", ".env.md"] {
             std::fs::write(folder.path().join(name), "Pays once.\n").unwrap();
         }
-        let vault = VaultRoot::open(folder.path()).unwrap();
+        let vault = GrantedVault::at(folder.path());
         let read = |name| description_in(&vault, name);
         assert_eq!(read("pay.md").as_deref(), Some("Pays once."));
         for name in ["pay.txt", ".env.md", "../pay.md", "gone.md"] {

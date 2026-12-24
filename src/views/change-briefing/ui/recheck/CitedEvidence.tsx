@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { CitedCode, CitedPlace } from '@/shared/contract/git';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
-import { pairedLines, type PairedRow, type SideLine } from '../../model/paired-lines';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { pairedLines, unfolded, type PairedRow, type SideLine } from '../../model/paired-lines';
 import type { RecheckRow } from '../../model/recheck';
 import type { RowChanges } from '../../model/recheck-changes';
 import { citedCount } from '../../model/review-queue';
@@ -18,7 +20,7 @@ const RIGHT = 'border-l border-[color:var(--color-divider)]';
 const SIDE = 'grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)]';
 
 /** One sentence on how much of the evidence changed, and the commits that did it. */
-export function WhatChanged({ row, board, code, isRead }: { row: RecheckRow; board: RecheckBoard; code: CitedCode | null; isRead: boolean }) {
+export function WhatChanged({ row, board, code, isRead, isUnread }: { row: RecheckRow; board: RecheckBoard; code: CitedCode | null; isRead: boolean; isUnread: boolean }) {
   const t = useTranslations('changeBriefing.review');
   const recheck = useTranslations('changeBriefing.recheck');
   const locale = useLocale();
@@ -26,11 +28,14 @@ export function WhatChanged({ row, board, code, isRead }: { row: RecheckRow; boa
   if (row.reason !== 'stale' && !row.alsoMoved) return null;
   const told = board.triage.changes.get((row.behind ?? row).commit ?? '');
   const changes = board.changesOf(row);
-  const commits = changes?.commits ?? (told ? [{ commit: told.commit, subject: told.title, committedAt: told.committedAt }] : []);
+  const removals = [...new Map((code?.places ?? []).flatMap(({ removedBy }) => (removedBy ? [[removedBy.commit, removedBy] as const] : []))).values()];
+  const last = told ? [{ commit: told.commit, subject: told.title, committedAt: told.committedAt }] : [];
+  const commits = changes?.commits ?? (removals.length > 0 ? removals : last);
   const shown = showsAll ? commits : commits.slice(0, COMMITS_SHOWN);
   const count = citedCount(code ?? undefined);
   const said = (): string => {
     if (row.pathGone) return t('evidence.gone');
+    if (isUnread) return t('evidence.unread');
     if (count === null) return t('evidence.noLines');
     if (count.changed > 0) return t(count.changed === count.total ? 'evidence.all' : 'evidence.some', count);
     return count.added > 0 ? t('evidence.added', count) : t('evidence.same', count);
@@ -61,7 +66,7 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
   const body = (): ReactNode => {
     if (!isRead) return <p role="status" className={NOTE}>{recheck('linesReading')}</p>;
     return <>
-      {ordered.map((place) => <Place key={`${place.path}:${place.start}`} place={place} comparedAt={code!.comparedAt} />)}
+      {ordered.map((place) => <Place key={`${place.path}:${place.start}`} place={place} comparedAt={code!.comparedAt} opensUnchanged={isUntouched} />)}
       {row.pathGone && ordered.length === 0 ? <p className={NOTE}><span className="font-mono text-label">{row.path}</span> · {recheck('fileGone')}</p> : null}
       {showsFiles ? <ChangedFiles changes={changes} /> : null}
     </>;
@@ -70,7 +75,7 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
     className="min-h-0 flex-1 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]">{body()}</section>;
 }
 
-function Place({ place, comparedAt }: { place: CitedPlace; comparedAt: string | null }) {
+function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; comparedAt: string | null; opensUnchanged: boolean }) {
   const t = useTranslations('changeBriefing.review');
   const briefing = useTranslations('changeBriefing');
   const locale = useLocale();
@@ -79,14 +84,30 @@ function Place({ place, comparedAt }: { place: CitedPlace; comparedAt: string | 
   const isEmptyNow = rows.every((row) => row.kind !== 'fold' && row.now === null);
   const lines = `${place.path}:${place.start}–${place.end}`;
   if (place.refused) return <PlaceNote path={lines}>{briefing('patchWithheld')}</PlaceNote>;
-  if (isUnchanged) return <PlaceNote path={lines}>{t('placeSame')}</PlaceNote>;
-  if (place.patch === null) return <PlaceNote path={lines}>{briefing('lastWork.linesUnread')}</PlaceNote>;
+  if (place.patch === null) return <PlaceNote path={lines}>{isUnchanged ? t('placeSame') : briefing('lastWork.linesUnread')}</PlaceNote>;
+  if (isUnchanged) return <UnchangedPlace path={lines} rows={unfolded(rows)} startsOpen={opensUnchanged} />;
   return <div data-testid="review-place" className="border-b border-[color:var(--color-divider)] last:border-b-0">
     <div className={cn(SIDES, 'sticky top-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-panel)]')}>
       <SideHeading title={comparedAt === null ? t('codeThen') : t('codeOf', { date: shortDate(locale, new Date(comparedAt)) })} path={place.path} />
       <SideHeading title={t(place.pathNow === null ? 'codeGone' : isEmptyNow ? 'codeLeft' : 'codeNow')} path={place.pathNow} className={RIGHT} />
     </div>
     <div className="font-mono text-label leading-body">{rows.map((row, at) => <PairedLine key={at} row={row} />)}</div>
+  </div>;
+}
+
+/** Cited lines nobody touched: what the description still stands on, said once rather than on two sides. */
+function UnchangedPlace({ path, rows, startsOpen }: { path: string; rows: readonly PairedRow[]; startsOpen: boolean }) {
+  const t = useTranslations('changeBriefing.review');
+  const [isOpen, setIsOpen] = useState(startsOpen);
+  return <div data-testid="review-place-kept" className="border-b border-[color:var(--color-divider)] last:border-b-0">
+    <RowButton size="sm" hoverInk="strong" hoverSurface="lift" aria-expanded={isOpen} className="min-h-10 rounded-none px-5 text-body" onClick={() => setIsOpen(!isOpen)}>
+      <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', isOpen && 'rotate-90')} />
+      <span className="flex-none">{t('placeSame')}</span>
+      <span className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>{path}</span>
+    </RowButton>
+    {isOpen ? <div className="border-t border-[color:var(--color-divider)] font-mono text-label leading-body">
+      {rows.map((row, at) => (row.kind === 'fold' ? null : <Side key={at} line={row.now} tone="kept" />))}
+    </div> : null}
   </div>;
 }
 
@@ -116,6 +137,7 @@ function PairedLine({ row }: { row: PairedRow }) {
 }
 
 const TONES = {
+  kept: { line: 'text-[color:var(--color-text-secondary)]', word: '' },
   same: { line: 'text-[color:var(--color-text-tertiary)]', word: '' },
   removed: { line: 'bg-[color:var(--color-danger-a12)] text-[color:var(--color-text-primary)]', word: 'bg-[color:var(--color-danger-a32)]' },
   added: { line: 'bg-[color:var(--color-success-a12)] text-[color:var(--color-text-primary)]', word: 'bg-[color:var(--color-success-a35)]' },

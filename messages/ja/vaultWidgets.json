@@ -265,11 +265,8 @@
       "newDocButtonLabel": "新規文書",
       "newDocDisabledHint": "文書を作るにはオントロジーフォルダを開いてください。クリックして選びます",
       "review": {
-        "raisedHeader": "決めること · {count}",
-        "changedHeader": "確認後に変更 · {count}",
         "changedPlain": "一度確認された後に変更されました",
         "docChipRaised": "決めること",
-        "unverifiableHeader": "確認できない · {count}",
         "unverifiablePlain": "このファイルを読み取れないため、変更されたかどうかは不明です",
         "reviewedOn": "{date}に確認",
         "reviewedOnTitle": "人がこの文書を読み、意味が正しいと判断した日",

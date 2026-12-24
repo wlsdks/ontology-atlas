@@ -124,11 +124,17 @@ function readCitedCode(root, files, documents) {
     const places = cites.map(([, file, start, end = start]) => {
       const lines = { path: file, start: Number(start), end: Number(end), pathNow: existsSync(path.join(root, file)) ? file : null, refused: false };
       const patch = patchSince(lastCommit, file);
-      return { ...lines, ...(patch === "" ? { changed: 0, added: 0, patch: null } : cutToLines(patch, lines.start, lines.end)) };
+      return { ...lines, removedBy: null, ...(patch === "" ? { changed: 0, added: 0, patch: sameLines(root, file, lines) } : cutToLines(patch, lines.start, lines.end)) };
     });
     const says = body.replace(/^\s*#.*\n+/, "").split(/^#/m)[0].replace(/\s*\([^()]*:L\d+[^()]*\)/g, "").replace(/\*\*|`/g, "").trim();
     return [document, { document, says: says || null, comparedAt: lastChangedAt, places }];
   }));
+}
+
+/** The cited lines of a file nobody changed, as a hunk that changes nothing. */
+function sameLines(root, file, { start, end }) {
+  const kept = readFileSync(path.join(root, file), "utf8").split("\n").slice(start - 1, end);
+  return `@@ -${start},${kept.length} +${start},${kept.length} @@\n${kept.map((line) => ` ${line}\n`).join("")}`;
 }
 
 /** Lines of one file's change a look keeps. */

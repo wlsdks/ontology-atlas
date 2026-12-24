@@ -71,7 +71,7 @@ const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' 
   </IntlProvider>
 );
 
-const place = (more: Partial<CitedPlace> = {}): CitedPlace => ({ path: 'src/a.ts', start: 1, end: 10, pathNow: 'src/a.ts', changed: 0, added: 0, patch: null, refused: false, ...more });
+const place = (more: Partial<CitedPlace> = {}): CitedPlace => ({ path: 'src/a.ts', start: 1, end: 10, pathNow: 'src/a.ts', changed: 0, added: 0, patch: null, removedBy: null, refused: false, ...more });
 const code = (document: string, places: CitedPlace[], says: string | null = null): CitedCode => ({ document: `${document}.md`, says, comparedAt: '2026-12-10T05:02:00Z', places });
 const asked = () => screen.getByTestId('review-asked').textContent;
 const still = () => screen.getByTestId('review-still-right');
@@ -80,7 +80,7 @@ beforeEach(() => {
   clearArrivalMemory();
   const none: CitedByDocument = new Map();
   cited.counts.mockReturnValue(none);
-  cited.lines.mockReturnValue({ code: null, isRead: true });
+  cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: false });
   git.read.mockReturnValue({ lines: null, isRead: true });
 });
 
@@ -246,7 +246,7 @@ describe('Review', () => {
 
   it('offers the nightly check when none finished, and its own row once it is scheduled', () => {
     const { rerender } = render(withCheck({ state: 'none' }));
-    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('No check has run in this folder yet');
+    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('None has finished in this folder yet');
     expect(screen.getByRole('link', { name: 'Schedule the nightly check' }).getAttribute('href')).toContain('start=map-check');
     rerender(withCheck({ state: 'none' }, 'nightly'));
     expect(screen.getByRole('link', { name: 'Open Automations' }).getAttribute('href')).toContain('round=nightly');
@@ -288,6 +288,17 @@ describe('Review', () => {
     return { recheck, page };
   };
   const pressOn = (key: string, name: string, more = {}) => ({ commit: 'c'.repeat(40), rows: [{ key, path: `${name}.md` }], names: [name], rewritten: [], diskDiffers: [], listed: [], scope: `row:${key}`, place: { groupKey: 'other', tier: 'first' as const, title: '', meta: '' }, ...more });
+
+  it('lets a person who cannot tell go on without an answer, and says so only where a question is left', () => {
+    const { page } = parts(2);
+    const settle = vi.fn();
+    const { rerender } = render(page([], { settle }));
+    fireEvent.click(screen.getByTestId('review-skip'));
+    expect(asked()).toContain('“part 1”');
+    expect(settle).not.toHaveBeenCalled();
+    rerender(page([1], { settle }));
+    expect(screen.queryByTestId('review-skip')).toBeNull();
+  });
 
   it('goes on to the question that followed the answered one, and an Undo brings the answered one back', () => {
     const { page } = parts(5);
@@ -357,10 +368,10 @@ describe('Review', () => {
     cited.counts.mockReturnValue(new Map([['capabilities/parser.md', code('capabilities/parser', [place({ changed: 2 })])]]));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
     const heaps = screen.getByTestId('review-heaps');
-    expect(within(heaps).getAllByRole('button').map((heap) => heap.textContent)).toEqual(['Small change1', 'Only tidied2']);
+    expect(within(heaps).getAllByRole('button').map((heap) => heap.textContent)).toEqual(['Small change1', 'Tidy-up commits only2']);
     expect(asked()).toContain('“parser”');
     expect(screen.queryByTestId('recheck-all-still-true')).toBeNull();
-    fireEvent.click(within(heaps).getByRole('button', { name: /^Only tidied/ }));
+    fireEvent.click(within(heaps).getByRole('button', { name: /^Tidy-up commits only/ }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 that were only tidied are still right' }));
     expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy' }));
   });
@@ -368,7 +379,7 @@ describe('Review', () => {
   it('drafts the correction with the document and the lines it cites, and writes nothing', () => {
     const { page } = parts(1);
     const settle = vi.fn();
-    cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true });
+    cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
     render(page([], { settle }));
     fireEvent.click(screen.getByRole('button', { name: 'part 0 is no longer right' }));
     const ask = screen.getByTestId('review-ask-agent');
@@ -385,7 +396,7 @@ describe('Review', () => {
   describe('the evidence', () => {
     const PATCH = "@@ -3,3 +7,4 @@\n if (paid) {\n-  send(order);\n+  send(order, receipt);\n+  log(order);\n }\n";
     const show = (places: CitedPlace[], changes: RowChanges | null = null) => {
-      cited.lines.mockReturnValue({ code: code('capabilities/p0', places, 'Sends one receipt.'), isRead: true });
+      cited.lines.mockReturnValue({ code: code('capabilities/p0', places, 'Sends one receipt.'), isRead: true, isUnread: false });
       const { page } = parts(1);
       render(page([], { changesOf: () => changes }));
       return screen.getByTestId('review-code');
@@ -417,6 +428,32 @@ describe('Review', () => {
         expect.stringContaining('The file is gone'),
         'src/same.ts:1–10 · These lines are the same.',
       ]);
+    });
+
+    it('opens the cited lines nobody touched when they are all there is to judge by, and keeps them shut beside a change', () => {
+      const kept = place({ path: 'src/kept.ts', start: 3, end: 11, patch: `@@ -3,9 +3,9 @@\n${Array.from({ length: 9 }, (_, at) => ` rule ${at}\n`).join('')}` });
+      const panel = show([kept]);
+      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('3rule 04rule 1');
+      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('11rule 8');
+      cleanup();
+      const beside = within(show([kept, place({ path: 'src/pay.ts', start: 3, end: 5, changed: 1, added: 1, patch: PATCH })])).getByTestId('review-place-kept');
+      expect(beside).not.toHaveTextContent('rule 0');
+      fireEvent.click(within(beside).getByRole('button'));
+      expect(beside).toHaveTextContent('rule 0');
+    });
+
+    it('names the commit that took the file away', () => {
+      cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: null, changed: 10, removedBy: { commit: 'c'.repeat(40), subject: 'refactor: remove RSS feed support', committedAt: '2026-12-16T05:02:00Z' } })]), isRead: true, isUnread: false });
+      const { page } = parts(1);
+      render(page([], { changesOf: () => null }));
+      expect(screen.getByTestId('recheck-commit')).toHaveTextContent('refactor: remove RSS feed support');
+    });
+
+    it('says that Git could not read the lines, not that none are cited', () => {
+      cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: true });
+      const { page } = parts(1);
+      render(page([], { changesOf: () => null }));
+      expect(screen.getByTestId('review-evidence')).toHaveTextContent('Git could not read the lines it cites');
     });
 
     it('shows what else changed where the cited lines are the same, or the document cites none', () => {

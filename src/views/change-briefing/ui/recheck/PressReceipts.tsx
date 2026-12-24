@@ -28,7 +28,7 @@ export function PressReceipts({ board, onUndone }: { board: RecheckBoard; onUndo
 function LastAnswer({ names, isBusy, onUndo }: { names: readonly string[]; isBusy: boolean; onUndo: () => void }) {
   const t = useTranslations('changeBriefing.recheck');
   const review = useTranslations('changeBriefing.review');
-  return <div data-testid="recheck-settled" className="flex items-start justify-between gap-3 text-label text-[color:var(--color-text-secondary)]">
+  return <div data-testid="recheck-settled" className="flex items-baseline justify-between gap-3 text-label text-[color:var(--color-text-secondary)]">
     <p role="status" className="min-w-0 [overflow-wrap:anywhere] [word-break:keep-all]">{names.length === 1 ? review('answered', { concept: names[0]! }) : t('settled', { count: names.length })}</p>
     <button type="button" data-testid="recheck-undo" disabled={isBusy} onClick={onUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'strong', className: 'flex-none' })}>{t('undo')}</button>
   </div>;

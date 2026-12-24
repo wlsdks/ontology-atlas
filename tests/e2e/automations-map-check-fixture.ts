@@ -102,7 +102,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         const cites = /`([^`\s]+):L(\d+)-L(\d+)`/.exec(stub.__roundsStubFiles[document] ?? "");
         const patch = withLines ? "@@ -1,3 +1,4 @@\n export function pay() {\n-  charge();\n+  reserve();\n+  capture();\n }\n" : null;
         return { document, says: withLines ? "Charges a card." : null, comparedAt: "2026-12-01T09:00:00.000Z",
-          places: cites ? [{ path: cites[1], start: Number(cites[2]), end: Number(cites[3]), pathNow: cites[1], changed: 1, added: 1, patch, refused: false }] : [] };
+          places: cites ? [{ path: cites[1], start: Number(cites[2]), end: Number(cites[3]), pathNow: cites[1], changed: 1, added: 1, patch, removedBy: null, refused: false }] : [] };
       }),
     };
     stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {

@@ -8,7 +8,7 @@ import { rowKey, type RecheckTriage } from './recheck-triage';
  */
 export type HeapName = 'decide' | 'gone' | 'tidy' | 'small' | 'large' | 'other';
 
-const HEAP_ORDER: readonly HeapName[] = ['decide', 'gone', 'small', 'tidy', 'large', 'other'];
+const HEAP_ORDER: readonly HeapName[] = ['decide', 'small', 'tidy', 'gone', 'large', 'other'];
 /** Past half of its cited lines, a description is read against new code rather than a change. */
 const SMALL_CHANGE_SHARE = 0.5;
 

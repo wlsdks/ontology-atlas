@@ -134,6 +134,8 @@ fn a_moved_file_is_followed_and_a_deleted_one_shows_what_it_held() {
     assert_eq!(gone.path_now, None);
     assert_eq!(gone.changed, Count::of(3));
     assert!(gone.patch.unwrap().ends_with("-three\n-four\n-five\n"));
+    let removal = gone.removed_by.map(|commit| commit.subject);
+    assert_eq!(removal.as_deref(), Some("removes payments"));
 }
 
 #[test]
@@ -206,4 +208,62 @@ fn an_ask_for_more_documents_than_a_list_holds_is_refused() {
     };
     assert!(asked(MARKS_MAX).is_ok());
     assert!(asked(MARKS_MAX + 1).is_err());
+}
+
+#[test]
+fn cited_lines_that_stayed_the_same_are_shown_too() {
+    let (scratch, vault) = citing("cited-kept");
+    let kept = "@@ -3,3 +3,3 @@\n three\n four\n five\n";
+    let shown = |scratch: &Scratch| cited(scratch, &vault, true).places.remove(0);
+    assert_eq!(shown(&scratch).patch.as_deref(), Some(kept));
+    write(&scratch, "src/pay.ts", "one\ntwo\nthree\nfour\nfive\n6\n");
+    commit_all(&scratch, "beside the cited lines");
+    let beside = shown(&scratch);
+    assert_eq!(
+        (beside.changed, beside.patch.as_deref()),
+        (Count::of(0), Some(kept))
+    );
+    assert_eq!(cited(&scratch, &vault, false).places[0].patch, None);
+}
+
+/// Each such read of six at once would otherwise be held whole.
+#[test]
+fn a_change_too_long_to_read_is_told_as_changed() {
+    let (scratch, vault) = citing("cited-long");
+    let rewritten = |mark: &str| format!("{mark}\n").repeat(1_200_000);
+    write(&scratch, "src/pay.ts", &rewritten("abcd"));
+    write(
+        &scratch,
+        "docs/capabilities/pay.md",
+        &DOCUMENT.replace("once", "twice"),
+    );
+    commit_all(&scratch, "long");
+    write(&scratch, "src/pay.ts", &rewritten("wxyz"));
+    commit_all(&scratch, "rewritten");
+    let place = cited(&scratch, &vault, true).places.remove(0);
+    assert_eq!(place.changed, Count::of(3));
+}
+
+#[test]
+fn an_ask_past_its_deadline_says_so() {
+    let (_scratch, vault) = citing("cited-late");
+    let asked = serde_json::json!([{ "document": "capabilities/pay.md", "source": null }]);
+    let late = cited_code(
+        &KeptDates::default(),
+        &GrantedVault::named(&vault).unwrap(),
+        serde_json::from_value(asked).unwrap(),
+        true,
+        &Budget::of(std::time::Duration::ZERO),
+    );
+    assert!(matches!(late, Err(Halt::Late)));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_document_that_is_a_link_says_nothing() {
+    let (scratch, vault) = citing("cited-link");
+    write(&scratch, "docs/.env", "TOKEN=hunter2\n");
+    std::os::unix::fs::symlink(".env", scratch.work.join("docs/linked.md")).unwrap();
+    let granted = GrantedVault::named(&vault).unwrap();
+    assert_eq!(description_in(&granted, "linked.md"), None);
 }

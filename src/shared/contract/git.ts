@@ -18,8 +18,6 @@ document: string,
  */
 source?: string | null, };
 
-export type AskedDocuments = Array<AskedDocument>;
-
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
  * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
@@ -50,7 +48,7 @@ comparedAt: Moment | null,
  */
 places: Array<CitedPlace>, };
 
-export type CitedCodeInput = { vaultPath: AskedVault, documents: AskedDocuments, withLines: boolean, };
+export type CitedCodeInput = { vaultPath: AskedVault, documents: Array<AskedDocument>, withLines: boolean, };
 
 export type CitedPlace = {
 /**
@@ -70,10 +68,14 @@ changed: Count,
  */
 added: Count,
 /**
- * The lines and what stands in their place, as one hunk of a diff; `null` when they were not
- * asked for, did not change, or may not be shown.
+ * The lines and what stands in their place, as one hunk of a diff, which removes and adds
+ * nothing where they stayed the same; `null` when they were not asked for or may not be shown.
  */
 patch: string | null,
+/**
+ * The commit that took the file away; `null` for one that is there, and without the lines.
+ */
+removedBy: RemovingCommit | null,
 /**
  * The code reader refuses the file, or its text may hold a secret.
  */
@@ -124,5 +126,7 @@ export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": 
  * in `At`.
  */
 export type Moment = string;
+
+export type RemovingCommit = { commit: string, subject: string, committedAt: Moment, };
 
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";

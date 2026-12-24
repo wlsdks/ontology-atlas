@@ -24,12 +24,14 @@ const NOTE = 'mt-1.5 text-label text-[color:var(--color-text-tertiary)] [word-br
 const WIDE = 'w-full gap-2';
 
 /** The two answers to one question, each with what it does under it. */
-export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onUndone }: {
+export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onSkip, onUndone }: {
   question: Question;
   heap: Heap;
   board: RecheckBoard;
   code: CitedCode | null;
   isReading: boolean;
+  /** `null` when no other question is left in the heap. */
+  onSkip: (() => void) | null;
   /** An answer to the question `key` is taken back. */
   onUndone: (key: string) => void;
 }) {
@@ -50,7 +52,8 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
       </Button>
       {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : <p className={NOTE}>{t('noNote')}</p>}
     </div>}
-    <PressReceipts board={board} onUndone={onUndone} />
+    {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' })}>{t('notSure')}</button>}
+    {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} />}
   </div>;
 }
 
@@ -99,10 +102,12 @@ function FixChoices({ row, docSlug, code }: { row: RecheckRow; docSlug: string; 
   const places = (code?.places ?? []).map(({ path, start, end, pathNow }) => `- ${path}:L${start}-L${end}${pathNow === null ? ` ${t('askGone')}` : pathNow === path ? '' : ` ${t('askMoved', { path: pathNow })}`}`);
   const cited = places.length > 0 ? places : row.path ? [`- ${row.path}`] : [];
   const request = t('askPrompt', { concept: row.name, document: `${docSlug}.md`, places: cited.join('\n') });
-  return <div data-testid="review-fix" className="mt-2 space-y-2">
-    <Link {...DESTINATION_ADDRESS.map} data-testid="review-ask-agent" className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'w-full')}
-      onClick={() => queueAgentChatIntent(null, request, (handle && getTauriVaultRootPath(handle)) || null, 'draft')}>{t('askAgent')}</Link>
-    <Link {...docsVaultAddress({ slug: docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-edit" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'w-full')}>{t('editMyself')}</Link>
+  return <div data-testid="review-fix" className="mt-2">
+    <div className="flex gap-2">
+      <Link {...DESTINATION_ADDRESS.map} data-testid="review-ask-agent" className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'flex-auto px-2')}
+        onClick={() => queueAgentChatIntent(null, request, (handle && getTauriVaultRootPath(handle)) || null, 'draft')}>{t('askAgent')}</Link>
+      <Link {...docsVaultAddress({ slug: docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-edit" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-auto px-2')}>{t('editMyself')}</Link>
+    </div>
     <p className={NOTE}>{t('staysNote')}</p>
   </div>;
 }

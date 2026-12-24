@@ -7,7 +7,7 @@ import { questionAfter, reviewHeaps, type Heap } from './review-queue';
 const row = (name: string, more: Partial<RecheckRow> = {}): RecheckRow => ({ reason: 'stale', nodeId: name, docSlug: name, name, path: `src/${name}.ts`, ...more });
 const tier = (name: TierName, rows: RecheckRow[]) => ({ tier: name, count: rows.length, groups: [{ key: name, kind: 'other' as const, rows }] });
 const triage = (first: RecheckRow[], tidy: RecheckRow[] = []): RecheckTriage => ({ first: tier('first', first), tidy: tier('tidy', tidy), changes: new Map(), total: first.length + tidy.length });
-const place = (lines: number, changed: number, added = 0): CitedPlace => ({ path: 'src/a.ts', start: 1, end: lines, pathNow: 'src/a.ts', changed, added, patch: null, refused: false });
+const place = (lines: number, changed: number, added = 0): CitedPlace => ({ path: 'src/a.ts', start: 1, end: lines, pathNow: 'src/a.ts', changed, added, patch: null, removedBy: null, refused: false });
 const cited = (places: Record<string, CitedPlace[]>) => new Map<string, CitedCode>(Object.entries(places).map(([name, of]) => [`${name}.md`, { document: `${name}.md`, says: null, comparedAt: null, places: of }]));
 const drawn = (heaps: readonly Heap[]) => heaps.map(({ name, questions }) => `${name}: ${questions.map(({ key }) => key).join(' ')}`);
 
@@ -15,7 +15,7 @@ describe('the order questions are asked in', () => {
   it('puts what one look answers first, by how much of the cited lines changed', () => {
     const rows = [row('rewritten'), row('half'), row('touched'), row('beside'), row('uncited'), row('gone', { pathGone: true }), row('asked', { reason: 'raised' })];
     const counts = cited({ rewritten: [place(10, 6)], half: [place(10, 3, 2)], touched: [place(8, 0), place(12, 1)], beside: [place(5, 0)], uncited: [], gone: [place(9, 9)] });
-    expect(drawn(reviewHeaps(triage(rows, [row('formatted')]), counts))).toEqual(['decide: asked', 'gone: gone', 'small: beside touched half', 'tidy: formatted', 'large: rewritten', 'other: uncited']);
+    expect(drawn(reviewHeaps(triage(rows, [row('formatted')]), counts))).toEqual(['decide: asked', 'small: beside touched half', 'tidy: formatted', 'gone: gone', 'large: rewritten', 'other: uncited']);
   });
 
   it('goes on to the next question of the heap, then back in it, then to the next heap', () => {

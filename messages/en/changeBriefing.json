@@ -65,7 +65,7 @@
     "newSinceCheck": "New since the last check",
     "listReading": "Reading what is to review…",
     "checkReading": "Reading the last check…",
-    "checkNone": "No check has run in this folder yet. Missing files here come from Git; documents that mention a deleted file and descriptions that fell behind appear after the first check.",
+    "checkNone": "The nightly check finds documents that mention deleted files and descriptions that fell behind. None has finished in this folder yet.",
     "scheduleCheck": "Schedule the nightly check",
     "checkFailed": "The last check's result could not be read. Open Automations and press Run now.",
     "checkNewer": "A newer Atlas wrote the last check's result, so this Atlas cannot read it and keeps it as it is. Update Atlas to see it here.",
@@ -77,7 +77,6 @@
     "areaBehindPlain": "Its list of concepts changed after its description was last written",
     "checkTooMany": "That check found more than Atlas keeps, so only the first ones are listed here and none is marked as new.",
     "openAutomations": "Open Automations",
-    "firstNote": "Behaviour changed, a file is gone, or something is left to decide.",
     "rowLine": "{area} · changed {when} · {file}",
     "rowLinePlain": "changed {when} · {file}",
     "stillTrueLabel": "Mark {concept} as still right",
@@ -118,7 +117,6 @@
     "unmeasuredNoGit": "Git could not be read here, so Atlas cannot tell what changed after a document was written. Open the folder that sits in the code's Git repository.",
     "openMap": "Open the map",
     "progress": "{done, number} settled",
-    "progressLabel": "{done, number} of {total, number} settled",
     "decide": "Decide in the document",
     "decideLabel": "Decide {concept} in its document",
     "decideNote": "The question stays in the document until you mark it as decided.",
@@ -137,8 +135,8 @@
     "noLabel": "{concept} is no longer right",
     "noNote": "Choose how to correct the document.",
     "allTidied": "All {count, number} that were only tidied are still right",
-    "askAgent": "Ask an agent to correct it",
-    "editMyself": "Open the document and edit it",
+    "askAgent": "Ask an agent",
+    "editMyself": "Edit it myself",
     "staysNote": "The request is only drafted in the conversation: read it, then send it. The question stays until the document is corrected.",
     "askPrompt": "The description of “{concept}” no longer matches the code.\n\nDocument: {document}\nCode it gives as its evidence:\n{places}\n\nRead the code as it is now, then correct the description and the lines it cites. If the ability itself is gone, change nothing and tell me first.",
     "askGone": "(the file is gone)",
@@ -159,17 +157,19 @@
       "all": "{total, plural, one {The # line it cites changed} other {All # lines it cites changed}}",
       "some": "{changed, number} of the {total, number} lines it cites changed",
       "added": "{added, plural, one {# line was} other {# lines were}} added between the {total, number} it cites",
-      "same": "{total, plural, one {The # line it cites is} other {The # lines it cites are}} the same. Other lines changed"
+      "same": "{total, plural, one {The # line it cites is} other {The # lines it cites are}} the same. Other lines changed",
+      "unread": "Git could not read the lines it cites"
     },
     "heaps": {
       "label": "Kinds of question",
       "decide": "To decide",
       "gone": "File gone",
       "small": "Small change",
-      "tidy": "Only tidied",
+      "tidy": "Tidy-up commits only",
       "large": "Large change",
       "other": "No lines cited"
-    }
+    },
+    "notSure": "Not sure, next question"
   },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",

@@ -196,7 +196,7 @@ pub(super) fn read_bounded_git(
 ) -> Result<BoundedOutput, String> {
     read_bounded_git_within(root, args, limit, READ_DEADLINE)
 }
-fn read_bounded_git_within(
+pub(super) fn read_bounded_git_within(
     root: &Path,
     args: &[&str],
     limit: usize,

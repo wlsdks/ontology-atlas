@@ -1,7 +1,7 @@
 {
   "ariaLabel": "与 {runtime} 的对话",
   "emptyHint": "智能体会读取此文件夹中的文件来回答。",
-  "emptySeatedHint": "推荐问题已放入输入框。可以修改，也可以直接发送。",
+  "emptySeatedHint": "要发送的内容已放入输入框。可以修改，也可以直接发送。",
   "codeCopy": "复制",
   "codeCopied": "已复制",
   "jumpToLatest": "跳到最新",
