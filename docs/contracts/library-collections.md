@@ -5,7 +5,7 @@ status: current
 area: library
 stores: ".ontology-atlas/library-collections.json"
 contract_version: 1
-enforced_by: [src-tauri/crates/saved-constellations/src/collections_file.rs]
+enforced_by: [src-tauri/crates/saved-constellations/src/collections_file.rs, src-tauri/crates/vault-records/src/collections.rs]
 ---
 
 # Library collections format
@@ -30,6 +30,9 @@ exist and cannot form cycles. An ontology target resolves only by UID; its last-
 context and never a fallback identity. Missing, duplicated, or path-reused targets remain unresolved.
 Sources and wiki pages likewise use exact paths without title, basename, or fuzzy retargeting. All
 folder, item, and ontology identity values are lowercase UUIDv4 strings.
+
+One Rust judge, the crate `saved-constellations`, decides whether the file is sound, for the app's
+fetch `vault_collections` and for `get_constellation`. The page parses no file.
 
 Malformed data and unknown schema versions are read as unavailable and preserved byte for byte until
 the person reloads or repairs them. A file whose schema number is larger was written by a newer
