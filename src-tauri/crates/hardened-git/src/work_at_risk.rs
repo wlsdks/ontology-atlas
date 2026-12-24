@@ -13,12 +13,13 @@ pub const ENTRIES_LOOKED_AT: usize = 1_000_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unfinished;
 
-/// Every `.git`, file or folder, at any depth of `worktree` but its own, as paths from there.
-/// Ignored folders are looked through too, and no link is followed, as Git follows none when it
-/// deletes. More than `most_entries` entries, or a folder that cannot be read, is [`Unfinished`].
-pub fn repositories_inside(
+/// Every `.git`, file or folder, at any depth of `worktree` but its own, and every other entry that
+/// `is_sought` by its path from there, as such paths; what was found is not looked into. Ignored
+/// folders are looked through too, and no link is followed, as Git follows none when it deletes. More than `most_entries` entries, or a folder that cannot be read, is [`Unfinished`].
+pub fn found_inside(
     worktree: &Path,
     most_entries: usize,
+    is_sought: impl Fn(&Path) -> bool,
 ) -> Result<Vec<PathBuf>, Unfinished> {
     let mut left = most_entries;
     let mut folders = vec![worktree.to_path_buf()];
@@ -28,16 +29,27 @@ pub fn repositories_inside(
             let entry = entry.map_err(|_| Unfinished)?;
             left = left.checked_sub(1).ok_or(Unfinished)?;
             let path = entry.path();
-            if entry.file_name().eq_ignore_ascii_case(".git") {
-                if folder != worktree {
-                    found.push(path.strip_prefix(worktree).unwrap_or(&path).to_path_buf());
-                }
+            let inside = path.strip_prefix(worktree).unwrap_or(&path);
+            let is_git = entry.file_name().eq_ignore_ascii_case(".git");
+            if is_git && folder == worktree {
+                continue;
+            }
+            if is_git || is_sought(inside) {
+                found.push(inside.to_path_buf());
             } else if entry.file_type().map_err(|_| Unfinished)?.is_dir() {
                 folders.push(path);
             }
         }
     }
     Ok(found)
+}
+
+/// [`found_inside`] for the `.git` of other repositories alone.
+pub fn repositories_inside(
+    worktree: &Path,
+    most_entries: usize,
+) -> Result<Vec<PathBuf>, Unfinished> {
+    found_inside(worktree, most_entries, |_| false)
 }
 
 /// Where Git writes which branches a rebase or a bisect gives back when it ends. The worktree itself
@@ -63,6 +75,23 @@ pub fn branches_held(git_dir: &Path) -> io::Result<HashSet<String>> {
                 .lines()
                 .map(|line| line.strip_prefix("refs/heads/").unwrap_or(line).to_string()),
         );
+    }
+    Ok(held)
+}
+
+/// What [`branches_held`] tells of the main checkout and of every worktree whose record is in
+/// `common_dir`, the record `but` left out. What is no folder among the records is none of them.
+pub fn branches_held_in_any(common_dir: &Path, but: Option<&Path>) -> io::Result<HashSet<String>> {
+    let mut held = branches_held(common_dir)?;
+    let records = match std::fs::read_dir(common_dir.join("worktrees")) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(held),
+        found => found?,
+    };
+    for record in records {
+        let record = record?;
+        if record.file_type()?.is_dir() && but != Some(record.path().as_path()) {
+            held.extend(branches_held(&record.path())?);
+        }
     }
     Ok(held)
 }
@@ -140,5 +169,30 @@ mod tests {
         fs::create_dir(elsewhere.path().join(".git")).unwrap();
         std::os::unix::fs::symlink(elsewhere.path(), folder.path().join("link")).unwrap();
         assert_eq!(repositories_inside(folder.path(), 9), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_branch_is_held_in_any_record_and_a_stray_file_is_none() {
+        let common = tempfile::tempdir().unwrap();
+        let held = |but: Option<&str>| {
+            let but = but.map(|record| common.path().join("worktrees").join(record));
+            branches_held_in_any(common.path(), but.as_deref())
+        };
+        assert_eq!(held(None).unwrap(), HashSet::new());
+
+        for record in ["one", "two"] {
+            let git_dir = common.path().join("worktrees").join(record);
+            fs::create_dir_all(git_dir.join("rebase-merge")).unwrap();
+            let name = format!("refs/heads/feat/{record}\n");
+            fs::write(git_dir.join("rebase-merge/head-name"), name).unwrap();
+        }
+        fs::write(common.path().join("worktrees/.DS_Store"), "").unwrap();
+        let both = ["feat/one", "feat/two"].map(String::from);
+        assert_eq!(held(None).unwrap(), HashSet::from(both));
+        assert!(!held(Some("one")).unwrap().contains("feat/one"));
+
+        let unread = common.path().join("worktrees/two/BISECT_START");
+        fs::create_dir(unread).unwrap();
+        assert!(held(None).is_err());
     }
 }

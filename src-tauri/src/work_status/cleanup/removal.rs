@@ -177,7 +177,8 @@ impl Performs<WorkStatusCleanup> for Running {
                 }
                 self.last_removal.let_go_before(press);
             }
-            Became::Unknown => self.last_removal.let_go_before(press),
+            // Perhaps nothing was removed, so what an earlier press removed can still be put back.
+            Became::Unknown => {}
         }
         match became {
             Became::Done(left) => Became::Done(CleanupRemoved {
@@ -257,7 +258,7 @@ fn remove_worktree(
             WorktreeNow::Gone | WorktreeNow::RecordOnly => Became::Done(CleanupLeft::Nothing),
             WorktreeNow::FolderOnly => Became::Done(CleanupLeft::Folder),
             WorktreeNow::Stands(_) => Became::NotDone(CleanupFailure::GitStopped),
-            WorktreeNow::Unread => Became::Unknown,
+            WorktreeNow::InPart | WorktreeNow::Unread => Became::Unknown,
         },
         Changed::CannotTell(_) => Became::Unknown,
     }
