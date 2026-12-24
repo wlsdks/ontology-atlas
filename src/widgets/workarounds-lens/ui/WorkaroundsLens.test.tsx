@@ -240,6 +240,20 @@ describe('WorkaroundsLens states', () => {
     expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
+  it.each([
+    { phase: 'stopped' },
+    { phase: 'result', verdict: fixedVerdict },
+    { phase: 'result', verdict: { kind: 'noCheck' } },
+    { phase: 'result', verdict: { kind: 'notRun', reason: 'noReport' } },
+  ] satisfies Partial<FixRunView>[])('a fix that is over opens its conversation, while this app session holds one: %o', (run) => {
+    const props = withFix({}, { ...run, hasConversation: true });
+    fireEvent.click(screen.getByTestId('workarounds-open-conversation'));
+    expect(props.onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    cleanup();
+    withFix({}, run);
+    expect(screen.queryByTestId('workarounds-open-conversation')).toBeNull();
+  });
+
   it.each(['working', 'checking'] as const)('a fix that is %s can be opened and stopped', (phase) => {
     const props = withFix({}, { phase });
     fireEvent.click(screen.getByText('showRunningFix'));

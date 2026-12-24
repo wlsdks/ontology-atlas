@@ -36,7 +36,7 @@ const openLens = (pathShown: boolean) =>
       useScreenEscape(true, leavePath);
       return useWorkaroundsLens({
         routeLens: "workarounds", pathShown: props.pathShown, showConcept, openConceptId: props.openConceptId ?? null, closeConcept, setRouteState, vaultRoot: "/shop", nodes,
-        agentLabel: null, sendToAgent: vi.fn(), openDock: vi.fn(), onFailed: vi.fn(),
+        agentLabel: null, sendToAgent: vi.fn(), onFailed: vi.fn(),
         keysBlocked: { createNodeOpen: false, agentAwaitingDecision: false },
       });
     },

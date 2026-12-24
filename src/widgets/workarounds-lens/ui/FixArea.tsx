@@ -30,7 +30,7 @@ export interface FixAreaActions {
   onOpenAgents?: () => void;
   onSeeChange?: (fixId: string) => void;
   onCheckAgain?: (fixId: string) => void;
-  /** Opens the dock on the conversation of a fix that runs. */
+  /** Opens the dock on the fix's conversation, while it runs and after. */
   onShowFix?: (fixId: string) => void;
 }
 
@@ -75,6 +75,12 @@ export function FixArea({
   const seeChange = actions.onSeeChange ? (
     <button type="button" className={actionClass(false)} onClick={() => actions.onSeeChange?.(fixId)}>
       {t('result.seeChange')}
+    </button>
+  ) : null;
+
+  const openConversation = actions.onShowFix && state.kind === 'run' && state.run.hasConversation ? (
+    <button type="button" data-testid="workarounds-open-conversation" className={actionClass(false)} onClick={() => actions.onShowFix?.(fixId)}>
+      {t('openConversation')}
     </button>
   ) : null;
 
@@ -124,6 +130,7 @@ export function FixArea({
         <Block testId="workarounds-run-stopped">
           <Line>{t('result.stopped', { branch: run.branch })}</Line>
           <Actions>
+            {openConversation}
             {seeChange}
             <Delete fixId={fixId} branch={branch} label={t('result.discard')} actions={actions} />
           </Actions>
@@ -185,7 +192,7 @@ export function FixArea({
   const agentName = state.kind === 'run' ? state.run.agent : (agent?.name ?? null);
   return (
     <>
-      <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} actions={actions} />
+      <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} openConversation={openConversation} actions={actions} />
       {state.kind === 'run' && state.run.isTaskLost ? (
         <Block testId="workarounds-task-lost">
           <Line live>{t('result.taskLost', { agent: state.run.agent })}</Line>
@@ -258,6 +265,7 @@ function Verdict({
   branch,
   agentName,
   seeChange,
+  openConversation,
   actions,
 }: {
   verdict: FixVerdict;
@@ -265,6 +273,7 @@ function Verdict({
   branch: string;
   agentName: string | null;
   seeChange: ReactNode;
+  openConversation: ReactNode;
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
@@ -279,6 +288,7 @@ function Verdict({
         <Line>{t('result.checkHeld', { check: verdict.check })}</Line>
         <Quiet>{t('result.waitingMerge', { branch })}</Quiet>
         <Actions>
+          {openConversation}
           {seeChange}
           {discard}
         </Actions>
@@ -296,6 +306,7 @@ function Verdict({
               {t('result.checkAgain')}
             </button>
           ) : null}
+          {openConversation}
           {discard}
         </Actions>
       </Block>
@@ -320,6 +331,7 @@ function Verdict({
             {t('result.sendBack', { agent: agentName })}
           </button>
         ) : null}
+        {openConversation}
         {discard}
       </Actions>
     </Block>

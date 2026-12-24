@@ -108,8 +108,14 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       startedAt: frame.startedAt,
     };
   }, [acpRuntimeId, acpTurnActivityFrame]);
+  /** The turns under way by the conversation that tells them: a fix's check runs beside another one. */
+  const turnsRef = useRef(new Map<string, AcpTurnActivity>());
   const handleAcpTurnActivityChange = useCallback(
-    (activity: AcpTurnActivity | null) => {
+    (conversation: string, told: AcpTurnActivity | null) => {
+      const turns = turnsRef.current;
+      turns.delete(conversation);
+      if (told) turns.set(conversation, told);
+      const activity = [...turns.values()].at(-1) ?? null;
       const wasRunning = acpTurnStartedAtRef.current !== null || holdsHeartbeatRef.current;
       if (activity) acpTurnStartedAtRef.current ??= Date.now();
       else acpTurnStartedAtRef.current = null;

@@ -544,7 +544,8 @@
     "calmHeadline": "{count, plural, =0 {하나도 남지 않았어요} other {#곳 남았어요}}. {date}에는 {peak, number}곳이었어요",
     "calmWatch": "새로 생기면 생긴 주에 여기 나타나요.",
     "shapeGone": "이번 수정으로 {count, number}곳 사라짐",
-    "showRunningFix": "진행 중인 수정 보기"
+    "showRunningFix": "진행 중인 수정 보기",
+    "openConversation": "대화 열기"
   },
   "agentWork": {
     "reading": "읽는 중",
