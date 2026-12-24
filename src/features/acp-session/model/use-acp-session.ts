@@ -47,9 +47,10 @@ import type { OrganizationWriteJudge } from './permissions/organization-write-ju
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
-import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
+import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
-import { sendTurn, type RequestAuthor } from './turns/send-turn';
+import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
+import type { ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -113,7 +114,7 @@ export interface StaysFor {
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
-const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false };
+const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false, atWork: false, background: 0 };
 
 /** The crate's judge of organization documents, through the desktop bridge; without it every such write asks. */
 const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
@@ -237,6 +238,7 @@ export function useAcpSession({
     undrawnTextRef.current = { at: Date.now(), cancel };
   }, [drawText, noteTurnUpdate, putAwayRef, updateEvents]);
   const activeTurnRef = useRef<ActiveTurn | null>(null);
+  const lastTurnRef = useRef<PastTurn | null>(null);
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
@@ -301,8 +303,22 @@ export function useAcpSession({
   const autoDecideRef = useRef<UseAcpSessionOptions['autoDecide']>(undefined);
   const onToolSettledRef = useRef<UseAcpSessionOptions['onToolSettled']>(undefined);
   const systemPromptAppendixRef = useRef<string | null>(systemPromptAppendix);
-  /** Of the agent that runs: whether it may have started a command, and whether what runs under it was ever told. */
+  /**
+   * Of the agent that runs: whether it may have started a command, whether what runs under it was ever
+   * told, and what it says itself, where it does: that it works, and how many commands it still waits for.
+   */
   const agentRef = useRef(NEW_AGENT);
+  /** Lets a turn end that waits for the agent to rest. */
+  const atRestRef = useRef<(() => void) | null>(null);
+  const agentRests = useCallback(() => {
+    agentRef.current = { ...agentRef.current, atWork: false };
+    atRestRef.current?.();
+    atRestRef.current = null;
+  }, []);
+  const untilAtRest = useCallback(() => (agentRef.current.atWork
+    ? new Promise<void>((resolve) => { atRestRef.current = resolve; })
+    : Promise.resolve()), []);
+  const toldWorkRef = useRef<((told: ToldWork) => void) | null>(null);
   const stopRef = useRef<((asked?: boolean) => Promise<void>) | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const acpSessionRef = useRef<string | null>(null);
@@ -359,6 +375,7 @@ export function useAcpSession({
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
+    lastTurnRef.current = { start: active.start, investigation: active.investigation, readOnly: active.readOnly };
     const cutShort = active.cancelRequested || stopReason === 'session_closed';
     if (cutShort || outcome === 'failed') {
       noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, cutShort ? 'stopped' : 'failed');
@@ -579,6 +596,7 @@ export function useAcpSession({
           finishTurn('failed', 'process_exited');
           setAgentPid(null);
           // A dead agent has nothing left for its closing to end.
+          agentRests();
           agentRef.current = NEW_AGENT;
           setStatusTracked('exited');
           refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
@@ -625,6 +643,9 @@ export function useAcpSession({
         commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
         askUser,
         onProtocolNotice: (message) => keepDiagnostic(message),
+        onToldWork: (told, toldOf) => {
+          if (!stale() && toldOf === sessionIdRef.current) toldWorkRef.current?.(told);
+        },
       });
       clientRef.current = client;
 
@@ -710,6 +731,7 @@ export function useAcpSession({
       if (!stale()) startingRef.current = false;
     }
   }, [
+    agentRests,
     applyUpdate,
     askUser,
     finishTurn,
@@ -827,42 +849,57 @@ export function useAcpSession({
     setError(message);
   }, [updateEvents]);
 
+  const turnSession = useMemo<TurnSendSession>(() => ({
+    runtimeId,
+    vaultRoot,
+    onTurnStarted,
+    captureTaskBaseline,
+    undoableTurns,
+    clientRef,
+    sessionIdRef,
+    activeTurnRef,
+    lastTurnRef,
+    statusRef,
+    generationRef,
+    disposedRef,
+    changingModeRef,
+    openAsksRef,
+    choicesRef,
+    sessionConsentRef,
+    gateOffRef,
+    turnReadOnlyRef,
+    turnOutlivesScreenRef,
+    currentTurnScopeRef,
+    latestUserRequestRef,
+    setActiveTurnReadOnly,
+    setActiveTurnOutlivesScreen,
+    setReportedPlan,
+    setLastTurnUpdateAt: noteTurnUpdate,
+    failTurn,
+    keepDiagnostic,
+    push,
+    markEndedEarly,
+    finishTurn,
+    untilAtRest,
+    setStatusTracked,
+    setApprovedOntologyWriteTracked,
+  }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, vaultRoot]);
   const sendInternal = useCallback(
-    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => sendTurn(text, guard, {
-      runtimeId,
-      vaultRoot,
-      onTurnStarted,
-      captureTaskBaseline,
-      undoableTurns,
-      clientRef,
-      sessionIdRef,
-      activeTurnRef,
-      statusRef,
-      generationRef,
-      disposedRef,
-      changingModeRef,
-      openAsksRef,
-      choicesRef,
-      sessionConsentRef,
-      gateOffRef,
-      turnReadOnlyRef,
-      turnOutlivesScreenRef,
-      currentTurnScopeRef,
-      latestUserRequestRef,
-      setActiveTurnReadOnly,
-      setActiveTurnOutlivesScreen,
-      setReportedPlan,
-      setLastTurnUpdateAt: noteTurnUpdate,
-      failTurn,
-      keepDiagnostic,
-      push,
-      markEndedEarly,
-      finishTurn,
-      setStatusTracked,
-      setApprovedOntologyWriteTracked,
-    }, shown, author),
-    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
+    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> =>
+      sendTurn(text, guard, turnSession, shown, author),
+    [turnSession],
   );
+  const hearOfWork = useCallback((told: ToldWork) => {
+    if ('background' in told) {
+      agentRef.current = { ...agentRef.current, background: told.background };
+    } else if (told.atWork) {
+      agentRef.current = { ...agentRef.current, atWork: true };
+      beginOwnTurn(turnSession);
+    } else {
+      agentRests();
+      endOwnTurn(turnSession);
+    }
+  }, [agentRests, turnSession]);
   /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
   const send = useCallback(
     (text: string, shown?: string, author?: RequestAuthor): Promise<boolean> => sendInternal(text, undefined, shown, author),
@@ -896,15 +933,23 @@ export function useAcpSession({
     }, TURN_STOP_GRACE_MS);
   }, [cancel]);
 
-  /** Whether a command the agent started still runs; `null` where that cannot be told and it may have started one. */
+  /**
+   * Whether a command the agent started still runs; `null` where that cannot be told and it may have
+   * started one. What the agent still waits for counts, for its process is gone a moment before the
+   * agent says that it goes on.
+   */
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
     const acpSessionId = acpSessionRef.current;
     if (acpSessionId === null) return false;
+    if (agentRef.current.background > 0) {
+      agentRef.current = { ...agentRef.current, mayHaveStartedACommand: true, wasTold: true };
+      return true;
+    }
     const { mayHaveStartedACommand } = agentRef.current;
     const pid = acpSessionPid(acpSessionId);
     const running = pid === null ? null : await agentLeftRunning(pid);
     if (running !== null && acpSessionRef.current === acpSessionId) {
-      agentRef.current = { mayHaveStartedACommand: agentRef.current.mayHaveStartedACommand || running, wasTold: true };
+      agentRef.current = { ...agentRef.current, mayHaveStartedACommand: agentRef.current.mayHaveStartedACommand || running, wasTold: true };
     }
     return running ?? (mayHaveStartedACommand ? null : false);
   }, []);
@@ -917,6 +962,7 @@ export function useAcpSession({
     finishTurn('cancelled', 'session_closed');
     // Bump first: closing mid-start would make `stop()` clean up nothing and `start()` create the process anyway.
     generationRef.current += 1;
+    agentRests();
 
     // Order matters: close the pending permission first, then end the process. Reversed, it tries to
     // send an answer to something already dead.
@@ -949,7 +995,7 @@ export function useAcpSession({
       if (endedWork !== false) onWorkEndedRef.current?.(endedWork === true);
     }
     setStatusTracked('idle');
-  }, [emitWorkReceipt, finishTurn, leftRunning, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
+  }, [agentRests, emitWorkReceipt, finishTurn, leftRunning, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
 
   const stopIdleChain = useCallback(async (running: boolean | null) => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
@@ -1014,7 +1060,8 @@ export function useAcpSession({
     stopRef.current = stop;
     reopenRef.current = reopen;
     onWorkEndedRef.current = onWorkEnded;
-  }, [start, stop, reopen, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix, onWorkEnded]);
+    toldWorkRef.current = hearOfWork;
+  }, [start, stop, reopen, hearOfWork, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix, onWorkEnded]);
 
   useEffect(() => {
     disposedRef.current = false;
