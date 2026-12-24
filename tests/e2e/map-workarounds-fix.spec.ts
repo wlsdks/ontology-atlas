@@ -25,6 +25,7 @@ interface LensProbe {
 }
 
 const MONDAYS = ["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
+const FIX_ID = "atlas/fix-focusLater-cart";
 const WORKTREE = "/app-data/fix-worktrees/vault-1a2b3c4d/fix-focusLater-cart";
 const BASE = `${WORKTREE}-base`;
 const CHECK = "src/cart/cart-focus.test.ts";
@@ -172,6 +173,54 @@ test("a held check shows before and after, keeps the count until merge, then ste
   expect(commands.filter((command) => /^vault_edit_/.test(command)), `nothing written in ${DESKTOP_VAULT_ROOT}`).toEqual([]);
 });
 
+const HELD: FixVerdict = { kind: "fixed", before: 21, after: 9, removed: [], check: `pnpm vitest run ${CHECK}` };
+
+/** Every sentence the lens says for the place's fix, from now on, as the person could read it. */
+async function verdictsSaid(page: Page) {
+  await page.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { __verdictsSaid: string[] }).__verdictsSaid = said;
+    const read = () => {
+      const now = document.querySelector('[data-testid^="workarounds-result-"], [data-testid^="workarounds-run-"]');
+      const words = now ? `${now.getAttribute("data-testid")}${now.getAttribute("data-kind") ? `:${now.getAttribute("data-kind")}` : ""}` : "";
+      if (words && said.at(-1) !== words) said.push(words);
+    };
+    new MutationObserver(read).observe(document.body, { childList: true, subtree: true, attributes: true });
+    read();
+  });
+  return () => page.evaluate(() => (window as unknown as { __verdictsSaid: string[] }).__verdictsSaid);
+}
+
+test("a check pressed again is judged by its own run, never by the end of the one before", async ({ page }) => {
+  await openOnPlace(page, HELD, undefined, { silentChecks: 1 });
+  await page.getByTestId("workarounds-fix-press").click();
+  await expect(page.getByTestId("workarounds-result-not-run")).toBeVisible({ timeout: 20_000 });
+
+  const said = await verdictsSaid(page);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByTestId("workarounds-result-fixed")).toBeVisible({ timeout: 20_000 });
+  expect(await said()).toEqual(["workarounds-result-not-run", "workarounds-run-checking", "workarounds-result-fixed"]);
+  const fake = await fakeWorkarounds(page);
+  expect(fake.judged).toEqual([null, CHECK_LINE]);
+  expect(fake.prompts.map(({ cwd }) => cwd), "one press is one paid run").toEqual([WORKTREE, BASE, BASE]);
+});
+
+test("a check that ended offers no conversation, since its folder went with it", async ({ page }) => {
+  const { placeId } = await openOnPlace(page, HELD, undefined, { silentChecks: 1 });
+  // A fix of an earlier app session: Git lists it, and no conversation of it is held.
+  await listWorkaroundFixes(page, [{ fixId: FIX_ID, branch: FIX_ID, worktree: WORKTREE, placeId, shape: "focusLater", state: "open", verdict: null }]);
+  await page.getByTestId("workarounds-chip").click();
+  await expect(page.getByTestId("workarounds-lens")).toHaveCount(0);
+  await page.keyboard.press("w");
+  await row(page, placeId).click();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.locator(`[data-kept-agent-seat^="fix:checking:"]`)).toContainText("Looked at the check.", { timeout: 20_000 });
+  await expect(page.getByTestId("workarounds-result-not-run")).toBeVisible();
+  await page.getByTestId("analysis-workbench-close").click();
+  await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
+  await expect(page.getByTestId("workarounds-open-conversation")).toHaveCount(0);
+});
+
 test("a check that passes on the old code too counts nothing; an agent Atlas cannot sandbox asks for each command", async ({ page }) => {
   const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` }, null);
   await page.getByTestId("workarounds-fix-press").click();
@@ -215,7 +264,6 @@ for (const width of [1040, 1280, 1440, 1512]) {
 
 const ANSWER = "Changed what made the wait necessary and added a check.";
 const FOLLOW_UP = "Also say which file the check is in";
-const FIX_ID = "atlas/fix-focusLater-cart";
 /** The panel of the fix's own conversation where a person can see it, not its check's nor one behind the map. */
 const fixChat = (page: Page) => page.locator(`[data-kept-agent-seat="fix:fixing:${FIX_ID}"]:not([hidden] *) [data-testid="acp-chat-panel"]`);
 const NOT_COUNTED: FixVerdict = { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` };
