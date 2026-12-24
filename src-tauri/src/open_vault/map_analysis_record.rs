@@ -12,9 +12,9 @@ use ::map_analysis_record::{
 };
 use confined_files::{SidecarError, VaultRoot, VaultSidecar};
 
-use crate::open_vault::pool::{Pool, run_on};
+use super::pool::{Pool, run_on};
 
-use super::scope::canonical_root;
+use crate::vault::scope::canonical_root;
 
 /// Reads of a record an agent keeps appending to: one that changed while it was read is read again.
 const READ_ATTEMPTS: usize = 3;

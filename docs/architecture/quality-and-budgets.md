@@ -96,7 +96,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
-| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, 260 a day later, and 272 with 15 pairs on 2026-12-24 (242 and 14 without tests); 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; R11's test counts 221 edges on 2026-12-24, with 45 modules outside the shell and the transports: shipped code only, by its syntax, against the list in `src-tauri/shrinking-lists.toml` |
+| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, 260 a day later, and 272 with 15 pairs on 2026-12-24 (242 and 14 without tests); 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; R11's test counts 221 edges on 2026-12-24, with 45 modules outside the shell and the transports: shipped code only, by its syntax, against the list in `src-tauri/shrinking-lists.toml`. S31 took 19 modules out of cycles: 196 edges, no mutual pair |
 | **N19** | scaffolds for a command, a route or a feature | 0 until S04, which added `operation:new` for a query and a fetch (`doc:new`, `record:new`, `brief:new` exist for documents) | `package.json` |
 
 ## 3. Budgets
@@ -181,7 +181,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; new code adds none | S05c |
 | **R9** | app-crate files over 800 lines | 16 (N13) | falls as a family moves. A file may stay on a committed list for good, with one line saying why it is one job (`architecture.md` forbids splitting for length alone); what fails is a file that crosses the line without being added by name | S15 |
 | **R10** | logs of acts | 3 (N12) | 1 for the app process, 1 for the tool server, one line shape | S10 |
-| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 218 (N18; 221 before S05b) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 196 (N18; 221 before S05b, 219 before S31) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
@@ -248,7 +248,7 @@ holds no real agent, no network and no timing: tests own the clock.
 Every architecture test fails with a message that names the fix, in the form
 "*what is wrong*: *what to do instead*", as `family_boundary.rs:1045-1052` already does. The
 tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
-[ai-extension.md](ai-extension.md), section 6. Four more hold the layout of [layers.md](layers.md):
+[ai-extension.md](ai-extension.md), section 6. Five more hold the layout of [layers.md](layers.md):
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
@@ -256,6 +256,7 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 | **T18** | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
+| **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
 

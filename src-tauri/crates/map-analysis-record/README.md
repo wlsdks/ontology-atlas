@@ -3,7 +3,7 @@
 The map analysis record of a vault, `.ontology-atlas/map-analysis.jsonl`: the one fixed place it is
 kept, how its lines are read, and the state the map reads it as (`absent`, `unreadable`, or its
 analyses). It opens no file. The MCP server writes the record and numbers each analysis from this
-reader; the app (`src-tauri/src/vault/map_analysis_record.rs`) and the `site-data` program, which
+reader; the app (`src-tauri/src/open_vault/map_analysis_record.rs`) and the `site-data` program, which
 answers the browser tests' faked app runtime, read it with the same reader.
 
 | File | What it gives |

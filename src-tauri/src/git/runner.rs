@@ -9,37 +9,15 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError, HardeningError};
+use machine_calls::program_search::{
+    Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
+};
 
-use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
-use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
-
-// The path comes from the WebView; canonicalized as git's cwd so relative
-// pathspecs cannot reach outside the vault.
-pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
-    if vault_path.trim().is_empty() {
-        return Err(coded("vault-path-empty", ""));
-    }
-    let path = PathBuf::from(vault_path);
-    if !crate::vault::scope::may_look_at(&path) && !crate::vault::grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !crate::vault::grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
-}
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,15 +77,13 @@ fn git_search_path() -> OsString {
 
 /// The app's own installs are left out: a hook must behave as it does in the terminal.
 fn search_path_from(home: Option<&Path>, path_env: Option<&OsStr>) -> OsString {
-    let (is_executable, list_dir, read_text, login_ok) =
-        crate::acp::detection::login_probe::real_probe();
-    let probe = FsProbe {
+    let (is_executable, list_dir, read_text) = real_disk();
+    let disk = Disk {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
-        login_ok: &login_ok,
     };
-    let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
+    let dirs = program_folders(home, path_env, &disk);
     path_without_relative_or_node_modules_bin(&dirs)
 }
 

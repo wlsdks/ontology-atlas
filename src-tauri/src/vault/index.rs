@@ -743,6 +743,11 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Who keeps the Harness Improve history. The root names it: its module stands above the vault.
+pub(crate) struct ImproveHistory {
+    pub forget: fn(&Path) -> std::io::Result<()>,
+}
+
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
 /// undo store and the Harness Improve history of the repositories at it are deleted at once,
 /// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
@@ -754,13 +759,19 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
 /// goes after two weeks.
 #[tauri::command]
 pub(crate) async fn vault_index_forget(
+    history: tauri::State<'_, ImproveHistory>,
     root_path: String,
     staying_root_paths: Vec<String>,
 ) -> Result<(), String> {
-    run_blocking(move || forget_folder(&root_path, staying_root_paths)).await
+    let forget_history = history.forget;
+    run_blocking(move || forget_folder(&root_path, staying_root_paths, forget_history)).await
 }
 
-fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(), String> {
+fn forget_folder(
+    root_path: &str,
+    staying_root_paths: Vec<String>,
+    forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), String> {
     let named = PathBuf::from(root_path);
     if !named.is_absolute() {
         return Err("vault-index-forget-needs-an-absolute-path".into());
@@ -783,10 +794,10 @@ fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(),
         crate::coded_error::coded("folder-traces-not-deleted", why)
     };
     // Before the list is written, so a launch can end a removal that a crash cut short.
-    let is_newly_marked = crate::agent_undo::mark_taken_off(&root).map_err(not_deleted)?;
+    let is_newly_marked = crate::vault::undo_store::mark_taken_off(&root).map_err(not_deleted)?;
     let unmark = || {
         if is_newly_marked {
-            crate::agent_undo::unmark(&root);
+            crate::vault::undo_store::unmark(&root);
         }
     };
     // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
@@ -794,7 +805,7 @@ fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(),
     if change.is_none() && !is_granted {
         // The person agreed to delete the undo copies, and a list that lost the folder is no reason
         // to keep them.
-        crate::agent_undo::forget(&root).map_err(|why| {
+        crate::vault::undo_store::forget(&root).map_err(|why| {
             unmark();
             not_deleted(why)
         })?;
@@ -803,7 +814,7 @@ fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(),
             "no recorded folder grants it",
         ));
     }
-    if let Err(why) = delete_traces(&root, crate::harness_improve::runtime::forget) {
+    if let Err(why) = delete_traces(&root, forget_history) {
         if let Some(change) = &change {
             super::grants::put_back_recorded_root(change);
         }
@@ -821,7 +832,7 @@ fn delete_traces(
     forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     forget_history(root).map_err(|error| error.to_string())?;
-    crate::agent_undo::forget(root)
+    crate::vault::undo_store::forget(root)
 }
 
 fn is_spelled_plainly(root: &Path) -> bool {
@@ -860,6 +871,10 @@ mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
     use ::confined_files::fault_points::{Fault, FaultRun};
+
+    fn forget_folder(root_path: &str, staying: Vec<String>) -> Result<(), String> {
+        super::forget_folder(root_path, staying, |_| Ok(()))
+    }
 
     fn temp_vault(label: &str) -> crate::test_folder::TestFolder {
         let dir = crate::test_folder::TestFolder::indexed(&format!("index-{label}"));
@@ -1309,7 +1324,7 @@ mod tests {
         let (_base, shop) = picked_shop(&records, &["atlas", "docs"]);
         let store = records.join("granted-vault-roots.json");
         let before = std::fs::read(&store).unwrap();
-        let undo = crate::agent_undo::test_store_folder(&records, &shop.join("atlas"));
+        let undo = crate::vault::undo_store::test_store_folder(&records, &shop.join("atlas"));
         std::fs::create_dir_all(&undo).unwrap();
         let _launch = launch_from(&records);
 
@@ -1317,7 +1332,7 @@ mod tests {
         for is_marked in [false, true] {
             if is_marked {
                 assert_eq!(
-                    crate::agent_undo::mark_taken_off(&shop.join("atlas")),
+                    crate::vault::undo_store::mark_taken_off(&shop.join("atlas")),
                     Ok(true)
                 );
             }
@@ -1387,7 +1402,7 @@ mod tests {
         let records = crate::test_folder::TestFolder::plain("forget-around-records");
         let (_base, shop) = picked_shop(&records, &["atlas"]);
         let map = shop.join("atlas");
-        let stores = crate::agent_undo::test_store_folder(&records, &map);
+        let stores = crate::vault::undo_store::test_store_folder(&records, &map);
         let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &map);
         let _launch = launch_from(&records);
 
@@ -1403,7 +1418,7 @@ mod tests {
     /// The undo store of `root` once an agent's turn in it has ended.
     fn undo_with_a_turn(records: &Path, root: &Path) -> PathBuf {
         std::fs::create_dir_all(root).unwrap();
-        let place = crate::agent_undo::test_store_folder(records, root);
+        let place = crate::vault::undo_store::test_store_folder(records, root);
         let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root);
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         std::fs::write(root.join("a.md"), "the agent's").unwrap();
@@ -1451,11 +1466,11 @@ mod tests {
         let [off, spared, gone, unmarked] = roots.each_ref().map(|r| undo_with_a_turn(&records, r));
         let map = undo_with_a_turn(&records, &shop.join("atlas"));
         for root in [&roots[0], &roots[1], &roots[2], &shop.join("atlas")] {
-            assert_eq!(crate::agent_undo::mark_taken_off(root), Ok(true));
+            assert_eq!(crate::vault::undo_store::mark_taken_off(root), Ok(true));
         }
         let listed = serde_json::to_string(&[&shop, &roots[2]]).unwrap();
         std::fs::remove_dir_all(&roots[2]).unwrap();
-        let sweep = || crate::agent_undo::finish_removals(std::slice::from_ref(&roots[1]));
+        let sweep = || crate::vault::undo_store::finish_removals(std::slice::from_ref(&roots[1]));
 
         for unsure in [Some(NEWER), Some("[\"/cut"), None] {
             match unsure {
@@ -1503,14 +1518,14 @@ mod tests {
             assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
 
             assert_eq!(
-                crate::agent_undo::mark_taken_off(&around.join("map")),
+                crate::vault::undo_store::mark_taken_off(&around.join("map")),
                 Ok(true)
             );
             super::super::location::choose(&around);
         }
         std::fs::write(&store, "[]").unwrap();
         let _next = launch_from(&records);
-        crate::agent_undo::finish_removals(&[]);
+        crate::vault::undo_store::finish_removals(&[]);
         assert!(undo.exists() && inner.exists());
 
         // No mark and no permission left: the row is still the person's way to delete it.
@@ -1531,7 +1546,7 @@ mod tests {
         let _launch = launch_from(&records);
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         assert_eq!(taking_off(&map, &[]), Ok(()));
-        assert_eq!(crate::agent_undo::mark_taken_off(&map), Ok(false));
+        assert_eq!(crate::vault::undo_store::mark_taken_off(&map), Ok(false));
         undo.end_turn("talk", &turn, false).unwrap();
         assert!(!place.exists());
     }
@@ -1542,7 +1557,7 @@ mod tests {
         let folder = crate::verbatim::canonicalize(&*vault).unwrap();
         let named = folder.to_string_lossy().into_owned();
         let records = crate::test_folder::TestFolder::plain("forget-mid-turn-records");
-        let stores = crate::agent_undo::test_store_folder(&records, &folder);
+        let stores = crate::vault::undo_store::test_store_folder(&records, &folder);
         let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &folder);
         let _launch = EnforcedScope::restoring(
             &records.join("granted-vault-roots.json"),
@@ -1571,9 +1586,9 @@ mod tests {
         let recorded = serde_json::to_vec_pretty(&[dunce::simplified(&folder)]).unwrap();
         std::fs::write(&store, &recorded).unwrap();
         let _scope = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
-        let undo = crate::agent_undo::test_store_folder(&records, &folder);
+        let undo = crate::vault::undo_store::test_store_folder(&records, &folder);
         std::fs::create_dir_all(&undo).unwrap();
-        assert_eq!(crate::agent_undo::mark_taken_off(&folder), Ok(true));
+        assert_eq!(crate::vault::undo_store::mark_taken_off(&folder), Ok(true));
 
         let held = FaultRun::under(&undo, 0, Fault::Fails);
         let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
@@ -1594,7 +1609,7 @@ mod tests {
         let folder = temp_vault("forget-untold");
         let stores = crate::test_folder::TestFolder::plain("forget-untold-stores");
         let real = crate::verbatim::canonicalize(&*folder).unwrap();
-        let undo = crate::agent_undo::test_store_folder(&stores, &real);
+        let undo = crate::vault::undo_store::test_store_folder(&stores, &real);
         std::fs::create_dir_all(&undo).unwrap();
 
         delete_traces(&real, |_| Err(std::io::ErrorKind::PermissionDenied.into())).unwrap_err();

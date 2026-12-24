@@ -14,9 +14,10 @@ use super::repo::{
 };
 use super::runner::{
     GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
-    run_merge_half_of_pull, run_network_git, validate_vault_dir,
+    run_merge_half_of_pull, run_network_git,
 };
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod already_there;
 mod in_way;

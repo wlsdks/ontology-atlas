@@ -1,4 +1,5 @@
-//! The only code that lists, signals or measures the processes of this computer.
+//! The only code that lists, signals or measures the processes of this computer, and where its
+//! programs are found.
 //!
 //! - [`processes`]: which processes run. A system that refuses, or that Atlas cannot ask, is an
 //!   error of the answer and never an empty list.
@@ -7,6 +8,7 @@
 //! - `job` (Windows): a child's whole tree, held in a job.
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
+//! - [`program_search`]: the folders a program is looked for in, and the one that has it.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
@@ -30,6 +32,7 @@ pub mod one_tree;
 mod proc_stat;
 pub mod process_key;
 pub mod processes;
+pub mod program_search;
 pub mod resources;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod scripted;

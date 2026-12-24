@@ -1,7 +1,7 @@
 //! Notes as people write them, made from a seed: comments, odd front matter, CRLF, no newline at the
 //! end, Hangul, very long lines. Every line of a person's holds a word no other line has, so a line
 //! that disappears is seen. The test of the MCP tools and the one of the app's own saves
-//! (`src/vault/edit/meanwhile_tests.rs`) share them.
+//! (`src/open_vault/edit/meanwhile_tests.rs`) share them.
 
 #![allow(dead_code, reason = "each of the two tests uses a part of it")]
 

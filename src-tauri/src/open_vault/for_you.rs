@@ -1,9 +1,9 @@
 //! What the open folder's concept documents hold for a person to decide: For you's vault rows
 //! (`vault_document::for_you_rows`) and the rail's count of them, walked on the folder's read pool.
 
-use crate::open_vault::pool::{Pool, run_on};
+use super::pool::{Pool, run_on};
 
-use super::scope::canonical_root;
+use crate::vault::scope::canonical_root;
 
 /// The reserved documents and open questions of the granted folder at `root_path`, each concept
 /// named in `locale`. A document that cannot be read adds no row; only a folder that is not granted

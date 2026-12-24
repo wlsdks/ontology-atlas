@@ -10,11 +10,12 @@ use super::cloud_model::{
     CLOUD_MODEL_REFUSED, Shown, has_remote_marker, ollama_api_url, refuse_cloud_name,
     show_request_body, shown_placement,
 };
+use super::folder_side::FolderSide;
 use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_PROVIDER, is_loopback_authority, is_loopback_url, normalize_base_url,
 };
-use super::requests;
+use super::requests::Request;
 use super::verify::{AUTH_DENIED_STATUSES, Target};
 use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
@@ -204,13 +205,15 @@ pub(in crate::llm) fn agent_route(
     })
 }
 
-/// The `agent` line of one round trip, before it is sent.
+/// The `agent` line of one round trip, before it is sent. It finds the tool replies in the body
+/// itself, so none is left out by a caller.
 pub(in crate::llm) fn agent_draft(
     provider: ProviderName,
     route: &AgentRoute,
     question: Option<&str>,
     scope: AuditScopeInput,
     body: &str,
+    folder_side: &dyn FolderSide,
 ) -> AuditDraft {
     AuditDraft {
         v: 1,
@@ -227,8 +230,7 @@ pub(in crate::llm) fn agent_draft(
         },
         // An empty list means "sent with no tools", unlike `None` on connection checks.
         tools: Some(scope.tools),
-        // Found in the body by the app, so a reply the scope left out is still here.
-        tool_replies: crate::vault_agent_tools::replies_sent_in(body),
+        tool_replies: folder_side.replies_in(body),
         // The only anchor that the bytes sent match the scope the screen showed.
         payload_sha256: llm_audit::sha256_hex(body),
         embed: None,
@@ -269,6 +271,7 @@ fn chat_with<S>(
     target: &Target<'_>,
     body: &str,
     scope: AuditScopeInput,
+    folder_side: &dyn FolderSide,
     send: S,
 ) -> Result<LlmChatEcho, String>
 where
@@ -276,7 +279,7 @@ where
 {
     let request = chat_request(provider, model, target, body)?;
     let route = agent_route(provider, model, target)?;
-    let draft = agent_draft(provider, &route, question, scope, body);
+    let draft = agent_draft(provider, &route, question, scope, body, folder_side);
     let logged_at = draft.at.clone();
     // No recording, no transmission.
     let reservation = llm_audit::reserve(vault_dir, draft)

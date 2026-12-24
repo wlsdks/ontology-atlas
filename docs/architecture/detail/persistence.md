@@ -141,9 +141,9 @@ Atlas read; the question says so beforehand when the map is inside the folder.
 person chose the folder, or one around it, again before that end, that turn keeps its undo and the
 rest of the store goes. A removal marks the store (`taken-off-the-list`) before the list is written, and
 takes the mark off when it fails; choosing the folder again does too. So a launch can end what a crash
-cut short (`agent_undo::finish_removals`): it deletes each marked store whose folder no recorded root
-grants, and unmarks one whose folder is listed. Absence from the list alone deletes nothing, as a list
-can lose a folder nobody took off. The limit: a store without a mark, left by a crash of an earlier
+cut short (`vault::undo_store::finish_removals`): it deletes each marked store whose folder no
+recorded root grants, and unmarks one whose folder is listed. Absence from the list alone deletes
+nothing, as a list can lose a folder nobody took off. The limit: a store without a mark, left by a crash of an earlier
 build or by a turn begun after the removal, stays until the person takes its folder off the list
 again.
 

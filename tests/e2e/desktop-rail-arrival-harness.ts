@@ -769,7 +769,7 @@ export async function installDesktopRailRuntime(
       const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
         setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
       };
-      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/vault/edit.rs`). */
+      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/open_vault/edit.rs`). */
       const tellOwnSave = (folderRoot: string, changes: FolderChange[]): Promise<void> => {
         echoAppWrite(folderRoot, changes);
         return tellHeldFolder(folderRoot, changes, false, true);

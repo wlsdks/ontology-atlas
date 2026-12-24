@@ -19,9 +19,11 @@ use super::super::ordered_json::{self, Json};
 use super::super::outbound::{Keys, Network, Transport};
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
 use super::super::scope::counted_chars;
+use crate::llm::folder_side::InstalledFolderSide;
 use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
+use crate::vault_agent_tools::AgentFolder;
 use crate::vault_agent_tools::tests::{RECEIVED_CALLS, SCRIPTED_REPLIES, fake_program};
 
 /// A hang detector, not a budget: no turn here takes more than a few seconds.
@@ -85,11 +87,16 @@ impl Transport for ToLoopback {
     }
 }
 
+/// The app's own folder side with the fake child as its tool server.
+pub(in crate::llm::agent_turn) fn fake_folder_side() -> InstalledFolderSide {
+    Arc::new(AgentFolder::running(|_| fake_program()))
+}
+
 pub(super) fn local_deps() -> Deps {
     Deps {
         transport: Arc::new(Network),
         keys: Arc::new(NoKey),
-        program: Arc::new(fake_program),
+        folder_side: fake_folder_side(),
     }
 }
 
@@ -97,7 +104,7 @@ pub(super) fn vendor_deps(provider: SocketAddr) -> Deps {
     Deps {
         transport: Arc::new(ToLoopback(provider)),
         keys: Arc::new(PlantedKey),
-        program: Arc::new(fake_program),
+        folder_side: fake_folder_side(),
     }
 }
 

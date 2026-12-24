@@ -32,7 +32,7 @@ pub(crate) mod test_support;
 mod tests;
 mod unseen_edits;
 
-pub(crate) use repo::{find_repo_root, trusted_root};
+pub(crate) use repo::{find_repo_root, trusted_root, vault_and_repository, verify_identity};
 #[cfg(unix)]
 pub(crate) use runner::CONDITIONAL_SETTINGS;
 #[cfg(not(windows))]
@@ -41,5 +41,5 @@ pub(crate) use runner::lone_local_git_read;
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
     LocalReadFailure, LocalRun, Refusal, filtered_files, git_command, hardened_repository,
-    is_refused_by_settings, local_git_read, run_local, run_local_with_input, validate_vault_dir,
+    is_refused_by_settings, local_git_read, run_local, run_local_with_input,
 };

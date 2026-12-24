@@ -18,10 +18,11 @@ use super::repo::{
 };
 use super::runner::{
     GitRun, file_names, filtered_files, named_in_refusal, refuse_filtered, run_git,
-    run_git_with_deadline, run_git_write, run_network_git, validate_vault_dir,
+    run_git_with_deadline, run_git_write, run_network_git,
 };
 use super::unseen_edits::unseen_edits;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 /// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
 /// it is stopped with every process it started, and the person is told Git did not finish in time.

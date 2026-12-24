@@ -1,0 +1,102 @@
+//! The folder and its tools as a model's turn takes them: the port `llm::folder_side` names,
+//! filled with the granted vault and the app's tool conversations.
+
+use std::path::{Path, PathBuf};
+
+use super::{
+    Program, VaultAgentTool, allowed_tools, bundled_program, conversations, folder_to_connect,
+    replies_sent_in,
+};
+use crate::llm::agent_turn::ordered_json;
+use crate::llm::agent_turn::provider::AgentTool;
+use crate::llm::agent_turn::tool_branches::ServerReply;
+use crate::llm::folder_side::{Conversation, FolderSide, ToolCall, WriteToHold};
+use crate::llm_audit::AuditToolReply;
+
+/// Names the program a conversation's child runs for the provider whose model asks.
+type ProgramFor = fn(Option<&str>) -> Result<Program, String>;
+
+pub(crate) struct AgentFolder {
+    program: ProgramFor,
+}
+
+impl AgentFolder {
+    /// With the bundled server.
+    pub(crate) fn installed() -> Self {
+        Self {
+            program: bundled_program,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn running(program: ProgramFor) -> Self {
+        Self { program }
+    }
+}
+
+impl FolderSide for AgentFolder {
+    fn granted_vault(&self, vault_path: &str) -> Result<PathBuf, String> {
+        crate::vault::scope::validate_vault_dir(vault_path)
+    }
+
+    fn is_granted(&self, vault: &Path) -> bool {
+        crate::vault::grants::is_vault_granted(vault)
+    }
+
+    fn tools(&self) -> Vec<AgentTool> {
+        allowed_tools().iter().map(AgentTool::from).collect()
+    }
+
+    fn call(&self, call: &ToolCall<'_>) -> Result<ServerReply, String> {
+        let reply = conversations().call(
+            || (self.program)(Some(call.provider.word())),
+            call.conversation.window,
+            call.conversation.id,
+            call.vault_path,
+            call.name,
+            call.arguments,
+        )?;
+        Ok(ServerReply {
+            text: reply.text,
+            is_error: reply.is_error,
+            wrote_nothing: reply.wrote_nothing,
+        })
+    }
+
+    fn folder_to_connect(&self, vault_path: &str, project: Option<&str>) -> Option<String> {
+        folder_to_connect(vault_path, project)
+    }
+
+    fn hold(&self, write: WriteToHold<'_>) {
+        conversations().hold(
+            write.conversation.window,
+            write.conversation.id,
+            write.vault,
+            write.id,
+            write.name,
+            write.arguments,
+        );
+    }
+
+    fn forget_held(&self, conversation: Conversation<'_>) {
+        conversations().forget_held(conversation.window, conversation.id);
+    }
+
+    fn replies_in(&self, body: &str) -> Vec<AuditToolReply> {
+        replies_sent_in(body)
+    }
+}
+
+/// The catalog entry as the panel held it: its schema serialized by `serde_json` and read back
+/// by `JSON.parse`.
+impl From<&VaultAgentTool> for AgentTool {
+    fn from(tool: &VaultAgentTool) -> Self {
+        Self {
+            name: tool.name.clone(),
+            description: tool.description.clone(),
+            parameters: ordered_json::js_normalized(&ordered_json::from_serde(&tool.input_schema)),
+            read_only: tool.read_only,
+            previews: tool.previews,
+        }
+    }
+}

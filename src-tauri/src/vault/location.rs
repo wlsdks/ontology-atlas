@@ -35,7 +35,7 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
 /// The person chose `resolved`, a real path past the picker's refusals.
 pub(super) fn choose(resolved: &Path) {
     grants::grant_vault_root(resolved);
-    crate::agent_undo::chosen_again(resolved);
+    super::undo_store::chosen_again(resolved);
 }
 
 #[tauri::command]

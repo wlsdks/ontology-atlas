@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 
+use ::project_source::source_digest;
 use source_scan::{FolderPlacementError, place_folder};
 
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, run_git};
 use crate::coded_error::coded;
+use crate::vault::project_binding::BoundSource;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;
@@ -15,7 +18,15 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
     Ok(printed_root(vault_dir, &ask_root(vault_dir)?))
 }
 
-/// The same, where a repository Git refuses (dubious ownership, a config damaged since the last
+/// The granted vault the page names, resolved, and the repository that holds it, by the rule of
+/// [`find_repo_root`].
+pub(crate) fn vault_and_repository(vault_path: &str) -> Result<(PathBuf, Option<PathBuf>), String> {
+    let vault = validate_vault_dir(vault_path)?;
+    let repository = find_repo_root(&vault)?;
+    Ok((vault, repository))
+}
+
+/// [`find_repo_root`], where a repository Git refuses (dubious ownership, a config damaged since the last
 /// read) is an error with Git's reason after the code. `Ok(None)` then says that no repository Atlas
 /// reads is there, so a caller may take it as an answer. A top Atlas never reads, such as a home
 /// folder kept in Git, is that too: every plain folder below it answers so.
@@ -56,6 +67,22 @@ pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf
     // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
     (repo_toplevel_is_trustworthy(&canonical) && confined_files::is_within(&canonical, vault_dir))
         .then_some(canonical)
+}
+
+/// Whether the bound folder is still what it was connected as: the top of its own repository, or a
+/// folder in none.
+pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
+    let git_root = find_repo_root(&binding.root)?;
+    let kind = if git_root.is_some() { "git" } else { "folder" };
+    if git_root.as_ref().is_some_and(|p| p != &binding.root) || kind != binding.kind {
+        return Err("binding_identity_changed".into());
+    }
+    let root = binding.root.to_string_lossy();
+    let expected = source_digest(&[kind.as_bytes(), root.as_bytes()]);
+    if expected != binding.source_id {
+        return Err("binding_identity_changed".into());
+    }
+    Ok(())
 }
 
 pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {

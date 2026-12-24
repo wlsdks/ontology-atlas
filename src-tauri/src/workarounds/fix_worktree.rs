@@ -82,6 +82,12 @@ impl FixStarts {
     }
 }
 
+/// Whoever runs the agents a fix was given to. The root names it, since the agents' own module
+/// reads the fixes here.
+pub(crate) struct FixConversations {
+    pub end_all: fn(&AppHandle, &str) -> Result<(), String>,
+}
+
 pub(crate) fn start(
     app: &AppHandle,
     vault_root: &str,
@@ -119,10 +125,7 @@ pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
 /// Ends every conversation started for the fix, each agent's process group included, before
 /// Atlas commits, reads or deletes its files: nothing the agent started can change them after.
 pub(crate) fn end_fix_conversations(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    match app.try_state::<crate::acp::session::AcpSessions>() {
-        Some(sessions) => sessions.end_fix(fix_id),
-        None => Ok(()),
-    }
+    (app.state::<FixConversations>().end_all)(app, fix_id)
 }
 
 /// `<app data>/fix-worktrees`, made when missing and spelled as the file system resolves it, so the
@@ -136,8 +139,8 @@ pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// The top of the repository that holds a granted vault.
 fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
-    let vault = crate::git::validate_vault_dir(vault_root)?;
-    crate::git::find_repo_root(&vault)?.ok_or_else(|| NO_REPOSITORY.to_string())
+    let (_, repository) = crate::git::vault_and_repository(vault_root)?;
+    repository.ok_or_else(|| NO_REPOSITORY.to_string())
 }
 
 /// The folder that holds this repository's fixes.

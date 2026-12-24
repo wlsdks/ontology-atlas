@@ -7,7 +7,7 @@
 mod door_scan;
 mod failures;
 pub(super) mod fake_provider;
-mod harness;
+pub(super) mod harness;
 mod source_connection;
 
 use serde_json::{Value, json};
@@ -262,7 +262,8 @@ fn the_request_cannot_declare_a_scope() {
         let refused = serde_json::from_value::<super::protocol::AgentTurnRequest>(planted_request);
         assert!(refused.is_err(), "a request carrying `{field}` was read");
     }
-    // The command takes the window, its ticket, the request and the channel, and nothing else
+    // The command takes the window, the app's folder side, its ticket, the request and the channel,
+    // and nothing else
     // the WebView could fill.
     let source = include_str!("command.rs");
     let signature = source
@@ -271,7 +272,7 @@ fn the_request_cannot_declare_a_scope() {
         .and_then(|rest| rest.split(") -> ").next())
         .unwrap();
     let parameters: Vec<&str> = signature
-        .split(',')
+        .split(",\n")
         .map(str::trim)
         .filter(|parameter| !parameter.is_empty())
         .collect();
@@ -279,6 +280,7 @@ fn the_request_cannot_declare_a_scope() {
         parameters,
         [
             "window: tauri::WebviewWindow",
+            "folder_side: tauri::State<'_, InstalledFolderSide>",
             "request_id: String",
             "turn: AgentTurnRequest",
             "events: Channel<AgentTurnEvent>",

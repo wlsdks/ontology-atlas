@@ -172,13 +172,17 @@ pub(crate) fn launch_folders() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Grants a folder for this launch alone, or says why not. The root passes the vault's: the shell
+/// asks this module for the window's size, and the vault asks the shell.
+type GrantLaunchRoot = fn(&Path) -> Result<PathBuf, String>;
+
 /// The planted store record only names a folder, and `vault::grants` honours no folder
 /// the renderer names; without the grant the fixture restores as "grant needed" and
 /// every map route falls back to first run. Each root's verdict is printed so a refused
 /// fixture is reported as itself, not as a wrong route.
-fn grant_and_build_verify_vault_bootstrap(raw: &str) -> String {
+fn grant_and_build_verify_vault_bootstrap(raw: &str, grant: GrantLaunchRoot) -> String {
     for root in verify_vault_roots(raw) {
-        let verdict = match crate::vault::grants::grant_launch_vault_root(Path::new(root)) {
+        let verdict = match grant(Path::new(root)) {
             Ok(granted) => format!("root={} granted=true", granted.display()),
             Err(reason) => format!("root={root} granted=false reason={reason}"),
         };
@@ -435,7 +439,7 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
     }
 }
 
-pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
+pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLaunchRoot) {
     let verify_window = window.clone();
     let verify_route = std::env::var(WEBVIEW_VERIFY_ROUTE_ENV)
         .ok()
@@ -455,7 +459,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
         .filter(|slug| is_safe_verify_slug(slug));
     tauri::async_runtime::spawn(async move {
         if let Some(vault_path) = verify_vault {
-            let bootstrap_script = grant_and_build_verify_vault_bootstrap(&vault_path);
+            let bootstrap_script = grant_and_build_verify_vault_bootstrap(&vault_path, grant);
             let _ = verify_window.eval(&bootstrap_script);
             std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_FIXTURE_SETTLE_MS));
         }
@@ -767,7 +771,10 @@ mod tests {
             "vault-root-not-granted"
         );
 
-        let script = grant_and_build_verify_vault_bootstrap(&format!("{map_path}::{wiki_path}"));
+        let script = grant_and_build_verify_vault_bootstrap(
+            &format!("{map_path}::{wiki_path}"),
+            crate::vault::grants::grant_launch_vault_root,
+        );
 
         assert!(script.contains("\"docs-vault:fs-handle:current\""));
         assert!(

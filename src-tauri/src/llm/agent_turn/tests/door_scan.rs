@@ -26,27 +26,24 @@ const NETWORK_NAMES: [&str; 11] = [
 /// here is a reviewed change; `crate::llm::http` and the key store belong to `outbound.rs` alone.
 const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("command.rs", "crate::coded_error::coded"),
-    ("command.rs", "crate::git::validate_vault_dir"),
     (
         "command.rs",
         "crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL",
     ),
+    ("command.rs", "crate::llm::folder_side::Conversation"),
+    ("command.rs", "crate::llm::folder_side::FolderSide"),
+    ("command.rs", "crate::llm::folder_side::InstalledFolderSide"),
+    ("command.rs", "crate::llm::folder_side::WriteToHold"),
     ("command.rs", "crate::llm::requests"),
     ("command.rs", "crate::llm::verify::wrong_target"),
-    ("command.rs", "crate::vault_agent_tools"),
-    ("command.rs", "crate::vault_agent_tools::Conversations"),
-    ("command.rs", "crate::vault_agent_tools::Program"),
     ("compile/command.rs", "crate::coded_error::coded"),
-    ("compile/command.rs", "crate::git::validate_vault_dir"),
+    ("compile/command.rs", "crate::llm::folder_side::FolderSide"),
+    (
+        "compile/command.rs",
+        "crate::llm::folder_side::InstalledFolderSide",
+    ),
     ("compile/command.rs", "crate::llm::requests"),
-    (
-        "compile/folder.rs",
-        "crate::vault::grants::is_vault_granted",
-    ),
-    (
-        "compile/folder.rs",
-        "crate::vault::read::whole_milliseconds_since_epoch",
-    ),
+    ("compile/folder.rs", "crate::llm::folder_side::FolderSide"),
     ("outbound.rs", "crate::llm::host_of"),
     ("outbound.rs", "crate::llm::chat::AgentRoute"),
     ("outbound.rs", "crate::llm::chat::AuditScopeInput"),
@@ -61,6 +58,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm::chat::refuse_remote_local_model"),
     ("outbound.rs", "crate::llm::chat::verify_draft"),
     ("outbound.rs", "crate::llm::chat::verify_outcome"),
+    ("outbound.rs", "crate::llm::folder_side::FolderSide"),
     ("outbound.rs", "crate::llm::http"),
     ("outbound.rs", "crate::llm::http::Answer"),
     ("outbound.rs", "crate::llm::http::Call"),
@@ -73,15 +71,10 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm_audit::AuditToolRef"),
     ("outbound.rs", "crate::secrets::read_secret"),
     ("protocol.rs", "crate::llm::local_endpoint::LOCAL_PROVIDER"),
-    ("provider.rs", "crate::vault_agent_tools::VaultAgentTool"),
     ("server_tools.rs", "crate::coded_error::coded"),
-    ("server_tools.rs", "crate::vault_agent_tools::Conversations"),
-    ("server_tools.rs", "crate::vault_agent_tools::Program"),
-    ("server_tools.rs", "crate::vault_agent_tools::allowed_tools"),
-    (
-        "server_tools.rs",
-        "crate::vault_agent_tools::folder_to_connect",
-    ),
+    ("server_tools.rs", "crate::llm::folder_side::Conversation"),
+    ("server_tools.rs", "crate::llm::folder_side::FolderSide"),
+    ("server_tools.rs", "crate::llm::folder_side::ToolCall"),
 ];
 
 /// Production sources of `agent_turn/`; tests are left out so a test's own transport is not
