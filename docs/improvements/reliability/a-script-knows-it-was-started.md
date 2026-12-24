@@ -13,15 +13,20 @@ result: "162 scripts ask Node whether they were started; before, a path through 
 
 Our scripts can be started or imported, so each asks which of the two happened. 162 of them compared
 their own path with the path on the command line, in more than ten spellings. When the two paths are
-written differently, the script does nothing and ends as if all were well. That happened in these
-places, each shown with a planted fault or an empty answer:
+written differently, the script does nothing and ends as if all were well.
 
-- The commit hook checks a copy of the message files in the temporary folder, which macOS reaches
-  through a link. A broken message file was committed.
-- The two notes at the start of an agent's session, about the vault and about `main`, stayed empty
-  when the project folder was reached through a link.
-- Two scripts of the ontology field trial did nothing when the trial was started through a link.
-- 17 scripts, among them the raw-colour check, did nothing in a folder whose name has a space.
+Two gates passed for months without checking anything:
+
+- **The commit hook's check of message files, on every macOS commit since 26 September 2026.** It runs
+  a copy in the temporary folder, which macOS reaches through a link. Proof: in a fresh clone we
+  staged a message file cut down to `{`, and the commit went through.
+- **The raw-colour check, since 20 July 2026, in any folder whose name has a space.** Proof: in a
+  clone in such a folder we added a raw colour. The old script printed nothing and passed; the new one
+  fails. 16 other scripts compared the paths in the same way.
+
+Two notes at the start of an agent's session, about the vault and about `main`, stayed empty when the
+project folder was reached through a link. So did a script of the ontology field trial, and a second
+one there has the same line. Proof: each printed its text by the real path and nothing by the link.
 
 ## What we did
 
