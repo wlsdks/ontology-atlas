@@ -522,6 +522,31 @@ fn a_project_written_over_domains_stands_among_them() {
     }
 }
 
+/// The first project of a folder, its file written after its domains, stands clear among them: they
+/// were laid out round no mark, the first of them where a mark would go.
+#[test]
+fn the_first_project_written_over_domains_stands_on_none() {
+    let of = |count: usize| as_one_ground(&folder_of(&[("a", vec![3; count])]));
+    let unlisted = |count: usize| {
+        let mut folder = of(count);
+        folder.model.project_id = None;
+        folder
+    };
+    let mut layout = drawn(&unlisted(1), None);
+    for count in 2..=8 {
+        layout = drawn(&unlisted(count), Some(&sent(&layout)));
+    }
+    let written = drawn(&of(8), Some(&sent(&layout)));
+    let stands = places(&written);
+    let mark = stands["a"];
+    for (id, at) in places(&layout) {
+        let moved = (stands[id].x - at.x).hypot(stands[id].y - at.y);
+        assert!(moved < 1e-6, "{id} moved {moved:.1}");
+        let gap = (mark.x - at.x).hypot(mark.y - at.y);
+        assert!(gap > TOKENS.domain_clearance / 2.0, "{gap:.0} from {id}");
+    }
+}
+
 /// A folder in another window size is fitted again, from the places it has.
 #[test]
 fn another_window_size_moves_no_concept() {

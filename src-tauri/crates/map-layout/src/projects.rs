@@ -26,7 +26,7 @@ use crate::fit::{
     FitFrame, GraphBasis, LayoutInput, Placing, aspect_of, fallback_title, graph_basis, lay_out,
     map_in_order, orphan_corner, orphan_slot, place_graphs,
 };
-use crate::seed::by_id;
+use crate::seed::{by_id, hypot};
 use crate::seeded::seeded_flat_layout;
 use crate::stop::Stop;
 use crate::{
@@ -986,10 +986,15 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
 }
 
 /// Whether the folder is laid out here: it holds several projects, or a session showed its one
-/// project, or a domain of a folder without any.
+/// project, or a domain of a folder without any. A first project written after its domains is too
+/// where one of them, laid out round no mark, stands in the middle its mark would take.
 pub(crate) fn stands_beside(input: &LayoutInput<'_>) -> bool {
+    let clearance = input.tokens.hub_clearance;
     let shown = |pins: &Pins| match &input.model.project_id {
-        Some(project) => pins.positions.contains_key(project),
+        Some(project) => {
+            pins.positions.contains_key(project)
+                || (pins.positions.values()).any(|at| hypot(at.x, at.y) < clearance)
+        }
         None => (input.model.domains.iter()).any(|d| pins.positions.contains_key(&d.id)),
     };
     !input.model.grounds.is_empty() || input.pins.is_some_and(shown)

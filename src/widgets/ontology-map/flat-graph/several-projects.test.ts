@@ -257,15 +257,16 @@ describe("a project that comes, goes or changes beside the others", () => {
   const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
   it("moves nothing when a project's file is written after its domains, alone or beside other projects", () => {
-    // Alone, the only project of the folder.
-    const alone = writtenFirst({}, 8);
-    expect(movedIn(alone.at.layout, alone.listIn({ shop: alone.names }).layout), "the only project").toEqual([]);
-    // Beside one project, whose own they were until the new one listed them, and beside two.
-    for (const others of [{ ops: [4, 3, 3] }, { ops: [4, 3, 3], lab: [3, 3, 2] }]) {
-      const { names, at, listIn } = writtenFirst(others, 6);
+    // The only project of the folder, beside one whose own the domains were until then, and beside two.
+    const beside: Record<string, number[]>[] = [{}, { ops: [4, 3, 3] }, { ops: [4, 3, 3], lab: [3, 3, 2] }];
+    for (const others of beside) {
+      const { names, at, listIn } = writtenFirst(others, 8);
       const now = listIn({ shop: names });
-      expect(movedIn(at.layout, now.layout), Object.keys(others).join()).toEqual([]);
-      expect(apart(now.layout.positions.get("shop")!, middleOf(now.layout, names)), "its mark stands among them").toBeLessThan(reachOf(now.layout, names));
+      const label = `beside ${Object.keys(others).join() || "none"}`;
+      expect(movedIn(at.layout, now.layout), label).toEqual([]);
+      const mark = now.layout.positions.get("shop")!;
+      expect(apart(mark, middleOf(now.layout, names)), label).toBeLessThan(reachOf(now.layout, names));
+      expect(Math.min(...[...now.layout.positions].filter(([id]) => id !== "shop").map(([, p]) => apart(mark, p))), label).toBeGreaterThan(TOKENS.paint.capDiscMaxPx * 2);
     }
   });
 
