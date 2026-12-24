@@ -346,7 +346,7 @@ describe('quitting while words are held', () => {
     terminal.focus();
     fireEvent.keyDown(terminal, { key: 'l' });
     act(() => holdWords('place', true));
-    askToQuit();
+    await askToQuit();
     await question();
     fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
