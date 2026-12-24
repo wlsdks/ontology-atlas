@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { Button, IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -44,7 +45,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
 
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
-      <header className="flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:calc(var(--spacing)*11)]">
+      <header className="flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
         <TaskMark hue={hue} />
         <h2 title={task.title || name} className="max-w-1/2 flex-none truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
         {task.terminals.length > 0 ? (
@@ -109,7 +110,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, on
     );
   }
   const onKeyDownCapture = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) desk.enterPressed(shown.id);
+    if (event.key === 'Enter' && !isImeComposing(event)) desk.enterPressed(shown.id);
   };
   return (
     <>
