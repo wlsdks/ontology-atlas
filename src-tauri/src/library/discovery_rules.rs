@@ -231,6 +231,17 @@ pub(crate) fn holds_a_code_roots_tests(name: &str) -> bool {
 const DISCOVERY_CODE_ROOT_PROGRAM_DIRS: &[&str] = &["src", "scripts"];
 const DISCOVERY_PLAIN_DATA_EXTENSIONS: &[&str] = &["txt", "csv", "tsv"];
 
+const DISCOVERY_CODE_ROOT_DOCUMENT_DIRS: &[&str] = &["docs", "doc"];
+
+/// Takes a folder's path relative to the code root, slash-joined. A document filed there is a
+/// person's even where the folder is built as a site or belongs to a package.
+pub(crate) fn is_below_a_documents_folder(relative: &str) -> bool {
+    relative
+        .to_ascii_lowercase()
+        .split('/')
+        .any(|folder| DISCOVERY_CODE_ROOT_DOCUMENT_DIRS.contains(&folder))
+}
+
 /// Takes the path relative to the code root, slash-joined, and whether the file stands in a
 /// package below that root.
 pub(crate) fn is_a_programs_data(relative: &str, in_a_package: bool) -> bool {

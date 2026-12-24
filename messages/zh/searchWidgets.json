@@ -7,6 +7,7 @@
     "closeAriaLabel": "关闭搜索",
     "placeholderWithProjects": "搜索概念、项目和页面",
     "placeholderOntologyOnly": "搜索概念和页面",
+    "placeholderFiltered": "在这些筛选条件内搜索",
     "filterAriaLabel": "本体筛选",
     "kindLabel": "类型",
     "projectLabel": "项目 · {count}",

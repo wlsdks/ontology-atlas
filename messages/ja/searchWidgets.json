@@ -7,6 +7,7 @@
     "closeAriaLabel": "検索を閉じる",
     "placeholderWithProjects": "概念・プロジェクト・画面を検索",
     "placeholderOntologyOnly": "概念と画面を検索",
+    "placeholderFiltered": "このフィルター内を検索",
     "filterAriaLabel": "オントロジーの絞り込み",
     "kindLabel": "種類",
     "projectLabel": "プロジェクト · {count}",

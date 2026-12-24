@@ -393,7 +393,7 @@ never under `sources/`, `wiki/` or `.ontology-atlas/`, and never a repository gu
 the renderer apply the same rules (`source-discovery-rules.contract.test.ts`). Files only a
 connected code folder holds, outside its `test` and `tests` folders and less the plain text, CSV
 and TSV files under any `src` or `scripts` folder or in a package below its root (a folder with its own
-`Cargo.toml`, `package.json` or other build file), stay a quiet suggestion below the folder line: up to four sheets,
+`Cargo.toml`, `package.json` or other build file) unless they stand under `docs` or `doc`, stay a quiet suggestion below the folder line: up to four sheets,
 **Add N**, and **Hide this suggestion**, which the find dialog can undo.
 
 **Drops copy in the background.** A file or folder dropped anywhere on the window while the

@@ -20,7 +20,8 @@ use crate::canonical_source_root;
 use super::discovery_rules::{
     DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES,
     DISCOVERY_VAULT_OWNED_DIRS, discovery_accepts_directory, discovery_accepts_file,
-    holds_a_code_roots_tests, is_a_programs_data, lower_extension, offered_only_from_open_folder,
+    holds_a_code_roots_tests, is_a_programs_data, is_below_a_documents_folder, lower_extension,
+    offered_only_from_open_folder,
 };
 use super::source_offer::{SourceOffer, remember_source_offer};
 
@@ -63,6 +64,14 @@ pub struct SourceDiscoveryReport {
     pub walked_roots: Vec<String>,
 }
 
+fn holds_a_build_file(directory: &Path) -> bool {
+    fs::read_dir(directory).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| is_a_build_file(&entry.file_name().to_string_lossy()))
+    })
+}
+
 fn walk_candidates(
     directory: &Path,
     root: &DiscoveryRoot,
@@ -77,14 +86,10 @@ fn walk_candidates(
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
-    let entries: Vec<fs::DirEntry> = entries.flatten().collect();
-    // The root's own build file says only that the whole folder is code, and it still files documents.
-    let in_a_package = in_a_package
-        || (depth > 0
-            && entries
-                .iter()
-                .any(|entry| is_a_build_file(&entry.file_name().to_string_lossy())));
-    for entry in entries {
+    let in_a_package = !root.open_folder
+        && !is_below_a_documents_folder(prefix)
+        && (in_a_package || (depth > 0 && holds_a_build_file(directory)));
+    for entry in entries.flatten() {
         if report.candidates.len() >= DISCOVERY_MAX_CANDIDATES {
             report.truncated = true;
             return;

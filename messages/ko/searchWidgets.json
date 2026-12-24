@@ -7,6 +7,7 @@
     "closeAriaLabel": "검색 닫기",
     "placeholderWithProjects": "개념 · 프로젝트 · 화면 검색",
     "placeholderOntologyOnly": "개념 · 화면 검색",
+    "placeholderFiltered": "이 필터 안에서 검색",
     "filterAriaLabel": "온톨로지 필터",
     "kindLabel": "종류",
     "projectLabel": "프로젝트 · {count}",
