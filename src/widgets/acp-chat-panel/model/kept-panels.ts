@@ -371,9 +371,11 @@ export function folderHolder(key: string, vaultRoot: string | null): KeptPanel |
   return panels.find((panel) => panel.key !== key && holdsFolder(panel) && panel.props.vaultRoot === vaultRoot) ?? null;
 }
 
-/** The tool of a conversation that goes on out of sight: of `folder`, or without one of any folder. */
-export function keptAwayRuntimeId(folder?: string): string | null {
-  return panels.find((panel) => !panel.seated && (folder === undefined || panel.props.vaultRoot === folder))?.props.runtimeId ?? null;
+/** The tool of the conversation `folder` keeps out of sight: the one that asks, before one at work, before one at rest. */
+export function keptAwayRuntimeId(folder: string): string | null {
+  const away = panels.filter((panel) => !panel.seated && panel.props.vaultRoot === folder);
+  const kept = away.find((panel) => panel.waiting) ?? away.find((panel) => panel.busy) ?? away[0];
+  return kept?.props.runtimeId ?? null;
 }
 
 /** Presses the Stop of the turn the conversation runs, on screen or away. */

@@ -2,7 +2,7 @@ import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-se
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
+import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void, vaultRoot: string | null) {
@@ -64,7 +64,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
       answering = new Set(usable.map((runtime) => runtime.id));
       setAcpRuntimes(usable);
       setAcpRuntimeId((current) => {
-        const preferred = requestedAcpRuntimeRef.current ?? current ?? keptAwayRuntimeId();
+        const preferred = requestedAcpRuntimeRef.current ?? current;
         return preferred && usable.some((runtime) => runtime.id === preferred)
           ? preferred
           : (usable[0]?.id ?? null);

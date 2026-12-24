@@ -10,10 +10,10 @@ import {
 import { keptAwayRuntimeId, keptPanels } from './kept-panels';
 
 /**
- * Seats the tool last chosen in this folder, else the app's default tool, once the folder and the
- * usable tools are both known, and again when the folder changes. A changed default re-seats only
- * while no conversation is open, so it never swaps the tool under a live one. Returns the setter a
- * person's own pick goes through. `setRuntimeId` must be state of the component that calls this hook.
+ * Seats the tool of the conversation this folder keeps out of sight, else the one last chosen here,
+ * else the app's default, once the folder and the usable tools are both known, and again when the
+ * folder changes. A changed default re-seats only while this folder has no conversation open, so it
+ * never swaps the tool under a live one. Returns the setter a person's own pick goes through. `setRuntimeId` must be state of the component that calls this hook.
  */
 export function useRememberedTool({
   vaultRoot,
@@ -35,16 +35,16 @@ export function useRememberedTool({
   if (vaultRoot !== null && runtimes.length > 0 && (seatedFor?.folder !== vaultRoot || seatedFor.seat !== seat)) {
     const folderChanged = seatedFor?.folder !== vaultRoot;
     setSeatedFor({ folder: vaultRoot, seat });
-    const preferred = preferredConversationRuntime(rememberedTool(vaultRoot), defaultRuntime, runtimes)
+    const kept = folderChanged ? keptAwayRuntimeId(vaultRoot) : null;
+    const preferred = runtimes.find(({ id }) => id === kept)?.id
+      ?? preferredConversationRuntime(rememberedTool(vaultRoot), defaultRuntime, runtimes)
       // Back to automatic with no conversation open: the first usable tool, as with nothing chosen.
       ?? (folderChanged ? null : (runtimes[0]?.id ?? null));
     if (
       preferred !== null
       && preferred !== runtimeId
       && !held
-      // A conversation of this folder still running out of sight keeps its tool until it is seated again.
-      && keptAwayRuntimeId(vaultRoot) === null
-      && (folderChanged || keptPanels.read().length === 0)
+      && (folderChanged || !keptPanels.read().some(({ props }) => props.vaultRoot === vaultRoot))
     ) {
       setRuntimeId(preferred);
     }

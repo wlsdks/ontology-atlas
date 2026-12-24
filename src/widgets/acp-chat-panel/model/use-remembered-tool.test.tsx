@@ -11,10 +11,10 @@ import {
   writeConversationRuntimeDefault,
 } from '@/shared/lib/preferences/agent-default-preferences';
 
-const kept = vi.hoisted(() => ({ runtimeId: null as string | null, folder: null as string | null, open: 0 }));
+const kept = vi.hoisted(() => ({ runtimeId: null as string | null, folder: null as string | null, open: 0, openIn: '/notes' }));
 vi.mock('./kept-panels', () => ({
-  keptAwayRuntimeId: (folder?: string) => (folder === undefined || kept.folder === null || kept.folder === folder ? kept.runtimeId : null),
-  keptPanels: { read: () => Array.from({ length: kept.open }) },
+  keptAwayRuntimeId: (folder: string) => (kept.folder === null || kept.folder === folder ? kept.runtimeId : null),
+  keptPanels: { read: () => Array.from({ length: kept.open }, () => ({ props: { vaultRoot: kept.openIn } })) },
 }));
 
 const CLAUDE = { id: 'claude-acp' };
@@ -45,6 +45,7 @@ beforeEach(() => {
   kept.runtimeId = null;
   kept.folder = null;
   kept.open = 0;
+  kept.openIn = '/notes';
 });
 
 describe('the tool last chosen in a folder', () => {
@@ -122,6 +123,14 @@ describe('the app default tool', () => {
     kept.open = 1;
     act(() => writeConversationRuntimeDefault('codex-acp'));
     expect(hook.result.current.runtimeId).toBe('claude-acp');
+  });
+
+  it('follows a changed default beside a conversation of another folder', () => {
+    const hook = mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] });
+    kept.open = 1;
+    kept.openIn = '/other';
+    act(() => writeConversationRuntimeDefault('codex-acp'));
+    expect(hook.result.current.runtimeId).toBe('codex-acp');
   });
 
   it('is not remembered as the folder choice', () => {

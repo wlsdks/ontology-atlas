@@ -260,13 +260,14 @@ describe('kept agent panels', () => {
 
   it('names the tool of the answer left running, so a returning screen reopens that one', () => {
     vi.useFakeTimers();
-    expect(keptAwayRuntimeId()).toBeNull();
+    expect(keptAwayRuntimeId('/a')).toBeNull();
     keptPanels.seat('map:a:codex', props('/a', { runtimeId: 'codex' }));
-    expect(keptAwayRuntimeId()).toBeNull();
+    expect(keptAwayRuntimeId('/a')).toBeNull();
     keptPanels.busyReporter('map:a:codex')(true);
     keptPanels.leave('map:a:codex');
     keptPanels.dropLeft();
-    expect(keptAwayRuntimeId()).toBe('codex');
+    expect(keptAwayRuntimeId('/a')).toBe('codex');
+    expect(keptAwayRuntimeId('/b')).toBeNull();
   });
 });
 
