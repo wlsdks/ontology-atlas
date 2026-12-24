@@ -30,10 +30,15 @@ const ENV_PREFIXES = ['OATLAS_', 'ATLAS_', 'VITEST_', 'PLAYWRIGHT_'];
 const ROOT_FILES = [
   'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', '.node-version', '.tool-versions',
   'mise.toml', '.npmrc',
+  // What is installed, which a merge leaves behind the lockfile until the next install.
+  'node_modules/.pnpm/lock.yaml',
 ];
 const ROOT_FILE_PATTERN = /^tsconfig(?:\.[a-z]+)?\.json$/;
 /** Vitest's configuration, setup and global setup: they shape every unit test, whatever it imports. */
-const VITEST_ROOTS = ['vitest.config.ts', 'vite.config.ts', 'vitest.setup.ts', 'index.html'];
+const VITEST_CONFIG = 'vitest.config.ts';
+const VITEST_ROOTS = [VITEST_CONFIG, 'vite.config.ts', 'vitest.setup.ts', 'index.html'];
+/** Setup files the configuration names as text, which no import shows. */
+const SETUP_LIST = /\b(?:setupFiles|globalSetup)\s*:\s*\[([^\]]*)\]/g;
 /** The root global setup composes the message catalogs from these parts before any test runs. */
 const VITEST_DIRECTORIES = ['messages'];
 /**
@@ -154,11 +159,37 @@ function resolveSpecifier(root, from, specifier, aliases) {
 }
 
 /**
+ * What one look at the checkout read, so a hundred test files that share most of their imports read
+ * each file once. A key made after a run needs a look of its own.
+ */
+export function createLook() {
+  return { digests: new Map(), modules: new Map(), roots: null, vitest: undefined };
+}
+
+function remember(map, key, make) {
+  if (!map.has(key)) map.set(key, make());
+  return map.get(key);
+}
+
+/** `{ escapes, targets }` of one module; `targets` is null when an import does not resolve. */
+function readModule(root, from, aliases) {
+  const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, ' ');
+  const targets = [];
+  for (const match of source.matchAll(SPECIFIER)) {
+    const { bare, target } = resolveSpecifier(root, from, match[2] ?? match[4], aliases);
+    if (bare) continue;
+    if (!target) return { escapes: ESCAPE.test(source), targets: null };
+    targets.push(target);
+  }
+  return { escapes: ESCAPE.test(source), targets };
+}
+
+/**
  * Every repository file `files` load through relative and aliased imports. `bounded` is false when
  * an import does not resolve or a source reaches outside its imports (`ESCAPE`).
  */
-export function boundedClosure(files, { root = process.cwd(), checkEscapes = true } = {}) {
-  const aliases = readAliases(root);
+export function boundedClosure(files, { root = process.cwd(), checkEscapes = true, look = createLook() } = {}) {
+  look.aliases ??= readAliases(root);
   const reached = new Set();
   const queue = [];
   for (const file of files) {
@@ -169,20 +200,31 @@ export function boundedClosure(files, { root = process.cwd(), checkEscapes = tru
   while (queue.length > 0) {
     const from = queue.pop();
     if (!CODE_FILE.test(from)) continue;
-    const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, ' ');
-    if (checkEscapes && ESCAPE.test(source)) return { bounded: false, files: [] };
-    for (const match of source.matchAll(SPECIFIER)) {
-      const specifier = match[2] ?? match[4];
-      const { bare, target } = resolveSpecifier(root, from, specifier, aliases);
-      if (bare) continue;
-      if (!target) return { bounded: false, files: [] };
-      if (!reached.has(target)) {
-        reached.add(target);
-        queue.push(target);
-      }
+    const { escapes, targets } = remember(look.modules, from, () => readModule(root, from, look.aliases));
+    if ((checkEscapes && escapes) || !targets) return { bounded: false, files: [] };
+    for (const target of targets) {
+      if (reached.has(target)) continue;
+      reached.add(target);
+      queue.push(target);
     }
   }
   return { bounded: true, files: [...reached].sort() };
+}
+
+/** What shapes every unit test whatever it imports, or null when it cannot be told. */
+function vitestShape(root, look) {
+  if (look.vitest === undefined) look.vitest = readVitestShape(root, look);
+  return look.vitest;
+}
+
+function readVitestShape(root, look) {
+  let config = '';
+  try { config = readFileSync(join(root, VITEST_CONFIG), 'utf8'); } catch { config = ''; }
+  const setup = [...config.matchAll(SETUP_LIST)]
+    .flatMap(([, list]) => [...list.matchAll(/['"]\.\/([^'"]+)['"]/g)].map(([, path]) => path));
+  const roots = [...VITEST_ROOTS.filter((file) => isFile(root, file)), ...setup];
+  const closure = boundedClosure(roots, { root, checkEscapes: false, look });
+  return closure.bounded ? [...closure.files, ...VITEST_DIRECTORIES.flatMap((directory) => listDirectory(root, directory))] : null;
 }
 
 function listDirectory(root, directory) {
@@ -203,7 +245,7 @@ function scriptsOf(root) {
  * `{ cache: false }`, `{ cache: true, scope: 'tree' }` or `{ cache: true, scope: 'files', files }`.
  * Fails closed: what this cannot classify is never cached, and what it cannot bound uses the tree.
  */
-export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(root) } = {}) {
+export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(root), look = createLook() } = {}) {
   const text = String(command ?? '').trim();
   const step = parseStep(text);
   // A runner step is judged by its runner and flags; a file name such as `run-playwright-ci.test.mjs` is no browser.
@@ -213,20 +255,15 @@ export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(
   if (step.kind === 'vitest-run') {
     const unit = step.files.every((file) => UNIT_TEST.test(file)) && step.flags.length === 0;
     if (unit) {
-      const own = boundedClosure(step.files, { root });
-      if (own.bounded) {
-        const config = boundedClosure(VITEST_ROOTS.filter((file) => isFile(root, file)), { root, checkEscapes: false });
-        const extra = VITEST_DIRECTORIES.flatMap((directory) => listDirectory(root, directory));
-        if (config.bounded) {
-          return { cache: true, scope: 'files', files: [...new Set([...own.files, ...config.files, ...extra])].sort() };
-        }
-      }
+      const own = boundedClosure(step.files, { root, look });
+      const shape = own.bounded ? vitestShape(root, look) : null;
+      if (shape) return { cache: true, scope: 'files', files: [...new Set([...own.files, ...shape])].sort() };
     }
     return { cache: true, scope: 'tree' };
   }
   if (step.kind === 'node-test') {
     if (step.files.every((file) => NODE_TEST.test(file))) {
-      const own = boundedClosure(step.files, { root });
+      const own = boundedClosure(step.files, { root, look });
       if (own.bounded) return { cache: true, scope: 'files', files: own.files };
     }
     return { cache: true, scope: 'tree' };
@@ -278,17 +315,19 @@ export function generatedFingerprint(root = process.cwd()) {
  * `null` when the step is not cacheable or its tree is unknown.
  */
 export function stepKey(command, inputs, {
-  root = process.cwd(), tree = null, generated = null, env = process.env, version = process.version,
+  root = process.cwd(), tree = null, generated = null, env = process.env, version = process.version, look = createLook(),
 } = {}) {
   if (!inputs?.cache) return null;
+  const digestOf = (path) => remember(look.digests, path, () => fileDigest(root, path));
   const hash = createHash('sha256');
   hash.update(`command\0${command}\0${environmentFingerprint(env, version)}\0`);
-  for (const path of rootFiles(root)) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+  look.roots ??= rootFiles(root);
+  for (const path of look.roots) hash.update(`${path}\0${digestOf(path)}\0`);
   if (inputs.scope === 'tree') {
     if (!tree) return null;
     hash.update(`tree\0${tree}\0generated\0${generated ?? generatedFingerprint(root)}\0`);
   } else {
-    for (const path of inputs.files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+    for (const path of inputs.files) hash.update(`${path}\0${digestOf(path)}\0`);
   }
   return hash.digest('hex');
 }

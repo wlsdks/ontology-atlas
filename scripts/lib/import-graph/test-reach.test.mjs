@@ -108,6 +108,25 @@ test('a file is reached by the tests that read it from the disk: named by the te
   assert.deepEqual(reach.unseenSources(['styles/parts/cjk.css', 'styles/named.css']), ['src/styles/named.test.ts', 'src/styles/time.perf.test.ts', 'tests/helpers/read-styles.ts']);
 });
 
+test('the nearest tests of a file import it, directly or through index files alone, or name it to read it', () => {
+  assert.deepEqual(reach.nearestTests(['src/views/home/ui/Home.tsx']), ['src/views/home/ui/Home.test.tsx'], 'through the index file');
+  assert.deepEqual(reach.nearestTests(['src/shared/lib/format.ts']), ['src/shared/lib/format.test.ts']);
+  assert.deepEqual(reach.nearestTests(['styles/named.css']), ['src/styles/named.test.ts'], 'a performance test is no unit test');
+  assert.deepEqual(reach.nearestTests(['src/graph/removed-runtime.ts']), ['src/graph/runtime-forms.test.ts'], 'a deleted file a test still imports');
+});
+
+test('a file no test imports has the tests of the first importers that have any, and no further ones', () => {
+  assert.deepEqual(reach.nearestTests(['cli/src/engine/helpers.mjs']), ['src/shared/lib/format.test.ts'], 'three modules below its test');
+  write('src/steps/deep.ts');
+  write('src/steps/middle.ts', "import './deep';\n");
+  write('src/steps/middle.test.ts', "import './middle';\n");
+  write('src/steps/top.ts', "import './middle';\n");
+  write('src/steps/top.test.ts', "import './top';\n");
+  const steps = createTestReach(repo);
+  assert.deepEqual(steps.nearestTests(['src/steps/deep.ts']), ['src/steps/middle.test.ts']);
+  assert.deepEqual(steps.testsReaching(['src/steps/deep.ts']).unit, ['src/steps/middle.test.ts', 'src/steps/top.test.ts']);
+});
+
 test('a path missing on disk reaches the tests whose imports would resolve to it', () => {
   assert.deepEqual(reach.testsReaching(['src/views/home/ui/removed.tsx']).unit, ['src/views/home/ui/Home.test.tsx']);
   for (const file of ['messages/ja.json', 'messages/ja/library.json']) assert.deepEqual(reach.testsReaching([file]).unit, ['src/views/home/ui/Home.test.tsx'], file);
