@@ -1257,26 +1257,24 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
 
 #[test]
 fn a_huge_diff_is_read_only_up_to_the_ceiling() {
-    let (scratch, _vault) = vault_in_repository("recheck-diff-ceiling");
+    let (scratch, vault) = vault_in_repository("recheck-diff-ceiling");
     fs::write(scratch.work.join("big.ts"), "start\n").unwrap();
     scratch.git(&["add", "big.ts"]);
     scratch.git(&["commit", "-qm", "big"]);
     let from = scratch.git(&["rev-parse", "HEAD"]);
-    let long: String = (0..5000).map(|line| format!("line {line}\n")).collect();
-    fs::write(scratch.work.join("big.ts"), long).unwrap();
+    let line = format!("{}\n", "a".repeat(1023));
+    let lines = DIFF_READ_CEILING / line.len() + 100;
+    fs::write(scratch.work.join("big.ts"), line.repeat(lines)).unwrap();
     scratch.git(&["commit", "-qam", "bigger"]);
-    let read = crate::git::runner::run_git_read_lines_bounded(
-        &scratch.work,
-        &["diff", "-w", "--no-color", &from, "HEAD", "--", "big.ts"],
-        10,
-        DIFF_MAX_BYTES,
-        4096,
-    )
-    .unwrap();
-    assert!(read.success);
+    let request = RecheckDiffRequest {
+        commit: from,
+        path: "big.ts".into(),
+        source: None,
+    };
+    let read = &git_recheck_diffs(vault, vec![request], 10).unwrap()[0];
     assert!(read.cut);
-    assert!(read.lines < 5000);
-    assert_eq!(read.kept.lines().count(), 10);
+    assert!(read.lines < lines, "{} lines were read", read.lines);
+    assert_eq!(read.diff.as_ref().unwrap().lines().count(), 10);
 }
 
 /// A rename row carries its source name as a second field; read as a row of its own, the source

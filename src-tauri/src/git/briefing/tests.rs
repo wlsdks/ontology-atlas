@@ -128,6 +128,11 @@ fn root_commit_compares_against_an_empty_tree_without_writing_objects() {
     let _scope = f.grant();
     f.write("root.ts", "first\n");
     f.commit(START, "root");
+    let objects = || {
+        let every = ["cat-file", "--batch-all-objects", "--batch-check"];
+        git(&f.source, &every)
+    };
+    let before = objects();
     let result = f.read(START, START + 10);
     assert_eq!(result.status, "measured");
     assert!(result.base.is_none());
@@ -136,6 +141,7 @@ fn root_commit_compares_against_an_empty_tree_without_writing_objects() {
     assert_eq!(patch.status, "measured");
     assert!(patch.patch.contains("+first"));
     assert!(!patch.truncated);
+    assert_eq!(objects(), before);
 }
 #[test]
 fn retains_touch_evidence_when_changes_are_reverted() {

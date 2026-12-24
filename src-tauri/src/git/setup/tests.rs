@@ -5,8 +5,8 @@ use std::fs;
 use std::path::PathBuf;
 
 #[test]
-fn host_platform_is_one_of_the_three_we_guide() {
-    assert!(matches!(host_platform(), "macos" | "windows" | "linux"));
+fn host_platform_is_this_computers() {
+    assert_eq!(host_platform(), std::env::consts::OS);
 }
 
 #[test]

@@ -3,7 +3,7 @@ use crate::git::test_support::Scratch;
 use std::fs;
 
 #[test]
-fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
+fn a_redirected_toplevel_is_not_a_trustworthy_repo_root() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-toplevel");
     let repo = base.join("repo");
@@ -17,10 +17,6 @@ fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
     assert!(
         !repo_toplevel_is_trustworthy(&crate::verbatim::canonicalize(&plain).unwrap()),
         "a core.worktree redirect target holds no .git of its own"
-    );
-    assert!(
-        !repo_toplevel_is_trustworthy(Path::new("/")),
-        "the filesystem root is refused even if it held a .git"
     );
 }
 

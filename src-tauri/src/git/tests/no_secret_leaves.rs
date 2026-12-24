@@ -137,6 +137,50 @@ fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
+/// `branch` follows `main` of a remote that no read asks.
+fn follow_origin(folder: &Path, branch: &str) {
+    let fetch = "+refs/heads/*:refs/remotes/origin/*";
+    let (remote, merge) = (
+        format!("branch.{branch}.remote"),
+        format!("branch.{branch}.merge"),
+    );
+    test_git_settings::set(
+        folder,
+        &[
+            ("remote.origin.url", "nowhere"),
+            ("remote.origin.fetch", fetch),
+            (&remote, "origin"),
+            (&merge, "refs/heads/main"),
+        ],
+    );
+}
+
+/// What a pull would bring where it brings every commit of the repository. It asks a copy, for the
+/// other reads.
+fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
+    let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
+    let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
+    let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
+    copy_folder(&root, &copy);
+    let git = |args: &[&str]| {
+        let done = Command::new("git").args(args).current_dir(&*copy).output();
+        let done = done.unwrap();
+        let printed = String::from_utf8(done.stdout).unwrap().trim().to_string();
+        done.status.success().then_some(printed)
+    };
+    if let Some(head) = git(&["rev-parse", "--verify", "-q", "HEAD"]) {
+        // The branch stands at a commit with the same files, which shares no history with the others.
+        let files = format!("{head}^{{tree}}");
+        let start = git(&["commit-tree", "-m", "start", &files]).unwrap();
+        git(&["update-ref", "refs/remotes/origin/main", &head]).unwrap();
+        git(&["update-ref", "refs/heads/arriving", &start]).unwrap();
+        git(&["symbolic-ref", "HEAD", "refs/heads/arriving"]).unwrap();
+        follow_origin(&copy, "arriving");
+    }
+    let arriving = git_incoming(copy.to_string_lossy().into_owned());
+    vec![answered(arriving)]
+}
+
 /// Every answer about the files that can be discarded, once each is and somebody changed it again.
 /// It changes a copy, for the other reads.
 fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
@@ -182,9 +226,7 @@ const READS: [(&str, Read); 22] = [
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
-    ("git_incoming", |asked| {
-        vec![answered(git_incoming(asked.vault.clone()))]
-    }),
+    ("git_incoming", every_commit_arriving),
     ("git_diff", |asked| {
         [None, Some(false)]
             .map(|patch| answered(git_diff(asked.vault.clone(), patch)))
@@ -613,6 +655,25 @@ fn a_secret_renamed_in_one_change() {
     scratch.git(&["mv", "credentials/a.md", "settings.md"]);
     write(&scratch, "settings.md", &around);
     nothing_leaves(&scratch, &["settings.md"], &[]);
+}
+
+/// Its text still stands in the folder, though the commit that arrives left an ordinary one.
+#[test]
+fn a_commit_that_arrives_for_a_secret_renamed_here() {
+    let scratch = Scratch::new("sweep-arrives");
+    write(&scratch, "credentials/a.md", DOCUMENT);
+    commit_all(&scratch, "secret");
+    scratch.git(&["mv", "credentials/a.md", "settings.md"]);
+    let here = commit_all(&scratch, "rename");
+    write(&scratch, "settings.md", "---\nkind: note\n---\nPlain.\n");
+    let there = commit_all(&scratch, "edit");
+    scratch.git(&["update-ref", "refs/remotes/origin/main", &there]);
+    scratch.git(&["reset", "-q", "--hard", &here]);
+    follow_origin(&scratch.work, "main");
+
+    let arriving = json!(git_incoming(scratch.vault()).unwrap());
+    assert_eq!(arriving["commits"][0]["files"][0]["path"], "settings.md");
+    assert!(!arriving.to_string().contains(PLANTED), "{arriving}");
 }
 
 /// Larger than Git's least size for a file it reads as rewritten.

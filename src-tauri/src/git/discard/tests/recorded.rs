@@ -54,6 +54,24 @@ impl Recorder {
         }
     }
 
+    /// Every command that names a repository, where there is none.
+    fn asks_outside(&mut self) {
+        let folder = crate::test_folder::TestFolder::plain("record-outside");
+        let vault = || folder.to_string_lossy().into_owned();
+        let (path, stamp) = (String::from("a.txt"), String::from("any"));
+        let question = git_discard_ask(vault(), path.clone(), None, stamp.clone());
+        let answer = git_discard(vault(), path, None, stamp, true, None);
+        for (command, answer) in [
+            ("git_discard", json!(answer.unwrap())),
+            ("git_discard_ask", json!(question.unwrap())),
+            ("git_held_text", json!(git_held_text(vault(), 1).unwrap())),
+            ("git_held_texts", json!(git_held_texts(vault()).unwrap())),
+            ("git_put_back", json!(git_put_back(vault(), 1).unwrap())),
+        ] {
+            self.note(command, "outside a repository", &json!({}), &answer);
+        }
+    }
+
     /// Answers what was asked with, and the question.
     fn ask(&mut self, planted: &Planted, state: &str, path: &str) -> (Asked, Value) {
         let asked = planted.asked(path);
@@ -159,12 +177,7 @@ fn recorded() -> BTreeMap<&'static str, Vec<Value>> {
         calls: BTreeMap::new(),
         numbers: Vec::new(),
     };
-    for command in COMMANDS
-        .iter()
-        .filter(|command| **command != "git_show_trashed")
-    {
-        record.note(command, "outside a repository", &json!({}), &Value::Null);
-    }
+    record.asks_outside();
     let shop = shop();
     record.lists(&shop, "nothing discarded");
     let edited = record.press(&shop, "changed", "src/app.ts");

@@ -707,6 +707,32 @@ fn a_file_that_the_trash_keeps_is_said_to_be_there() {
     }
 }
 
+/// Another Git takes the index between the last commit's text on the disk and the one in the index.
+#[cfg(unix)]
+#[test]
+fn an_index_locked_half_way_leaves_nothing_of_the_last_commit() {
+    let planted = repository(&[("a.txt", "one\n")]);
+    let mine = too_much(&planted, "a.txt");
+    planted.git(&["add", "a.txt"]);
+    let programs = planted.beside("programs");
+    fs::create_dir_all(&programs).unwrap();
+    crate::test_program::write_stand_in(
+        &programs.join("git"),
+        &format!(
+            "PATH='{}'; export PATH\ncase \" $* \" in *' --worktree '*) git \"$@\"; code=$?; \
+             : > '{}'; exit $code;; esac\nexec git \"$@\"",
+            std::env::var("PATH").unwrap(),
+            planted.work.join(".git/index.lock").display(),
+        ),
+    );
+    let trash = StandIn::Folder(planted.beside("trash"));
+    let open = planted.open("a.txt");
+    let _other = crate::git::stand_in::install(&programs, std::time::Duration::from_secs(60));
+    let error = act::discard(&planted.work, open, &trash).unwrap_err();
+    assert_ne!(error, "git-discard-in-trash: a.txt");
+    assert_eq!(planted.text("a.txt"), mine, "the file is back at its place");
+}
+
 #[test]
 fn a_file_that_is_no_longer_in_the_trash_is_an_error() {
     let planted = repository(&[("a.txt", "one\n")]);

@@ -2,50 +2,58 @@
 
 use super::*;
 
-/// The question waits for `paths`, and neither it nor a press with an older one changes anything.
+/// The question waits for `paths`, and neither it nor a press with the one asked `earlier`, when
+/// nothing stood in the way, changes anything.
 #[track_caller]
-fn assert_waits(planted: &Planted, paths: &[&str]) {
+fn assert_waits(planted: &Planted, earlier: &Value, paths: &[&str]) {
     let before = Whole::of(planted);
     assert_eq!(asked(planted), json!({"state": "waits", "paths": paths}));
-    let pressed = git_merge_abort(planted.vault(), "0".repeat(64)).unwrap();
-    assert_eq!(pressed, Some(GitAbortAnswer::Changed));
+    assert_eq!(aborted(planted, earlier), json!({"state": "changed"}));
     assert_eq!(Whole::of(planted), before);
 }
 
+/// The texts are those of the earlier question: only the store has no room for them any more.
 #[test]
 fn an_edit_that_cannot_be_held_waits() {
-    for is_staged in [true, false] {
+    let edited = [true, false].map(|is_staged| {
         let planted = usual("abort-full");
         planted.write("brought.txt", "edited\n");
         if is_staged {
             planted.git(&["add", "brought.txt"]);
         }
-        fill_the_store(&planted);
-        assert_waits(&planted, &["brought.txt"]);
+        let earlier = asked(&planted);
+        (planted, earlier)
+    });
+    fill_the_store(&edited[0].0);
+    for (planted, earlier) in &edited {
+        assert_waits(planted, earlier, &["brought.txt"]);
     }
 }
 
 #[test]
 fn an_edit_larger_than_the_store_waits() {
     let planted = usual("abort-too-large");
+    let earlier = asked(&planted);
     let large = vec![b'x'; crate::git::held_text::MOST_HELD + 1];
     planted.write("added.txt", large);
-    assert_waits(&planted, &["added.txt"]);
+    assert_waits(&planted, &earlier, &["added.txt"]);
 }
 
 /// One text staged and another on disk: whichever is put away is lost.
 #[test]
 fn two_texts_of_one_file_wait_whoever_brought_it() {
     let planted = usual("abort-two-texts");
+    let earlier = asked(&planted);
     for name in ["brought.txt", "readme.txt", "new.txt"] {
         planted.write(name, "staged\n");
         planted.git(&["add", name]);
         planted.write(name, "on disk\n");
     }
-    assert_waits(&planted, &["brought.txt", "new.txt", "readme.txt"]);
+    let names = ["brought.txt", "new.txt", "readme.txt"];
+    assert_waits(&planted, &earlier, &names);
     // Staged, and gone from the disk.
     planted.remove("new.txt");
-    assert_waits(&planted, &["brought.txt", "new.txt", "readme.txt"]);
+    assert_waits(&planted, &earlier, &names);
 }
 
 /// Git takes a folder away with every ignored file in it when it needs the place for a file.
@@ -78,10 +86,10 @@ fn files_in_the_way_of_what_comes_back_are_named_and_stand() {
     make(&planted, sides.ours);
     planted.commit_all("ours");
     assert!(!planted.tries(&["merge", "side"]));
-    assert_eq!(asked(&planted)["state"], "asks");
+    let earlier = asked(&planted);
     planted.write("place/trace.log", "ignored\n");
     planted.write("place/new.txt", "new\n");
-    assert_waits(&planted, &["place/new.txt", "place/trace.log"]);
+    assert_waits(&planted, &earlier, &["place/new.txt", "place/trace.log"]);
     planted.remove("place/trace.log");
     planted.remove("place/new.txt");
     assert_eq!(aborted(&planted, &asked(&planted))["state"], "aborted");
@@ -104,9 +112,10 @@ fn a_file_where_a_folder_has_to_come_back_is_named_and_stands() {
     planted.write("a.txt", OURS);
     planted.commit_all("ours");
     assert!(!planted.tries(&["merge", "side"]));
+    let earlier = asked(&planted);
     let _ = fs::remove_dir(planted.work.join("logs"));
     planted.write("logs", "mine\n");
-    assert_waits(&planted, &["logs"]);
+    assert_waits(&planted, &earlier, &["logs"]);
 }
 
 /// Everything the question compared can change before the press.
@@ -355,11 +364,17 @@ mod on_unix {
     #[test]
     fn a_repository_whose_filter_is_replaced_is_refused_before_anything_changes() {
         let planted = everything("abort-filter");
+        let question = asked(&planted)["question"].as_str().unwrap().to_string();
         planted.git(&["config", "filter.own.clean", "touch ran; cat"]);
         planted.git(&["config", "filter.own.smudge", "touch ran; cat"]);
         planted.write(".git/info/attributes", "*.txt filter=own\n");
         let before = Whole::of(&planted);
+        // A file that is taken aside and put back leaves the folder with another time.
+        let folder_time = || fs::metadata(&planted.work).unwrap().modified().unwrap();
+        let untouched = folder_time();
         assert!(git_merge_abort_ask(planted.vault()).is_err());
+        assert!(git_merge_abort(planted.vault(), question).is_err());
+        assert_eq!(folder_time(), untouched, "no file was taken aside");
         assert_eq!(Whole::of(&planted), before);
         assert!(!planted.work.join("ran").exists());
     }

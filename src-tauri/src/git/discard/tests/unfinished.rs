@@ -357,38 +357,45 @@ mod brought {
         }),
         ("a lock that is a link", |folder| {
             fs::create_dir_all(folder.join("file")).unwrap();
-            symlink("../../../private/plan.txt", folder.join("in-use")).unwrap();
+            // Empty words in a lock are taken for this folder's own.
+            symlink("../../../private/empty.txt", folder.join("in-use")).unwrap();
             fs::write(folder.join("file/planted.txt"), "planted\n").unwrap();
         }),
     ];
 
-    fn beside_something_private(what: &str) -> Planted {
+    fn beside_something_private() -> Planted {
         let planted = repository(&[("readme.txt", "one\n")]);
         let private = planted.beside("private");
         fs::create_dir_all(private.join("keys")).unwrap();
         fs::write(private.join("keys/id.txt"), "private\n").unwrap();
-        fs::write(private.join("plan.txt"), "private\n").unwrap();
-        assert!(!what.is_empty());
+        fs::write(private.join("empty.txt"), "").unwrap();
         planted
     }
 
+    /// All that an act leaves behind, so only the place says that no act of Atlas made it.
     #[test]
     fn a_folder_that_a_clone_brings_is_left_alone() {
-        for (what, plant) in ROWS {
-            for name in [NAME, ".atlas-aside-1"] {
-                let planted = beside_something_private(what);
-                plant(&planted.work.join(name));
-                planted.commit_all("brings it");
-                assert_nothing_moves(&planted, what);
-            }
+        let planted = repository(&[("readme.txt", "one\n")]);
+        for name in ["in-use", "file/planted.txt"] {
+            planted.write(&format!("{NAME}/{name}"), "");
         }
+        planted.commit_all("brings it");
+        assert_nothing_moves(&planted, "in the folder itself");
+        // In the Git folder it is an act's, and goes back.
+        fs::rename(
+            planted.work.join(NAME),
+            planted.work.join(".git").join(NAME),
+        )
+        .unwrap();
+        git_held_texts(planted.vault()).unwrap();
+        assert!(planted.work.join("planted.txt").exists());
     }
 
     /// The whole folder was copied, its Git folder too.
     #[test]
     fn a_folder_in_a_copied_git_folder_is_not_believed() {
         for (what, plant) in ROWS {
-            let planted = beside_something_private(what);
+            let planted = beside_something_private();
             plant(&planted.work.join(".git").join(NAME));
             if what.starts_with("a link") {
                 fs::write(planted.work.join(".git").join(NAME).join("in-use"), "").ok();
@@ -400,7 +407,7 @@ mod brought {
     /// A folder of the repository became a link since: the file would land outside.
     #[test]
     fn a_file_goes_back_through_no_link() {
-        let planted = beside_something_private("a link on the way back");
+        let planted = beside_something_private();
         planted.write("notes/a.txt", "mine\n");
         let aside = Aside::take(&planted.work, "notes/a.txt", Act::Discard).unwrap();
         fs::remove_dir(planted.work.join("notes")).unwrap();

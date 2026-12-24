@@ -444,12 +444,14 @@ mod on_unix {
         assert_eq!(json!(answer.unwrap())["state"], "locked");
         assert!(lock.exists());
         assert_eq!(Whole::of(&planted), before);
-        std::thread::scope(|scope| {
-            scope.spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(300));
-                fs::remove_file(&lock).unwrap();
-            });
-            assert_eq!(choose(&planted, "a.png", Choice::Theirs), done());
-        });
+        // The other Git is done as soon as the first write failed at its lock.
+        let ends = format!(
+            "case \" $* \" in *' --index-info '*) [ -e '{lock}' ] && {{ git \"$@\"; \
+             code=$?; rm '{lock}'; exit $code; }};; esac",
+            lock = lock.display()
+        );
+        let _other = with_git(&planted, "2.50.0", &ends);
+        assert_eq!(choose(&planted, "a.png", Choice::Theirs), done());
+        assert!(!lock.exists(), "the first write met the lock");
     }
 }
