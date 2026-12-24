@@ -284,7 +284,11 @@ fn a_second_process_reads_while_one_writes() {
 #[test]
 fn a_number_and_its_counter_are_found_with_a_particle_attached() {
     let vault = TempVault::new("counter");
-    std::fs::write(vault.root.join("a.md"), "환불 기간을 14일에서 30일로 늘린다").unwrap();
+    std::fs::write(
+        vault.root.join("a.md"),
+        "환불 기간을 14일에서 30일로 늘린다",
+    )
+    .unwrap();
     std::fs::write(vault.root.join("b.md"), "문의 30건").unwrap();
     sync_all(&vault, Check::IfInterrupted);
     let only_a = BTreeSet::from(["a.md".to_string()]);

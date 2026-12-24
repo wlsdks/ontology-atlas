@@ -44,7 +44,6 @@ interface Options {
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
-    | "setSelectedEdge"
     | "selectedEdge"
     | "createNodeOpen"
     | "acpTurnActivityFrame"
@@ -63,7 +62,7 @@ export function useTopologyKeyboard({
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, closeRelation } = topologyNavigationActions;
-  const { setSelectedEdge, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
+  const { selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
     fullDetailOpen, selectedRelationActive, setSelectedRelationActive
   } = topologyCanvasFocus;

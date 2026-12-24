@@ -77,8 +77,8 @@ fn query_head(query: &str) -> &str {
 }
 
 /// Each whitespace-separated term becomes a phrase of its tokens, and every term must match. A term
-/// that ends in a lone Hangul, kana or CJK character (`값`, `30일`) matches as a prefix there, because
-/// inside a longer run (`30일로`) that character is only indexed as the start of a pair.
+/// that ends in a lone Hangul, kana or CJK character matches as a prefix there, because
+/// inside a longer run that character is only indexed as the start of a pair.
 pub(crate) fn match_expression(query: &str) -> Option<String> {
     let mut phrases = Vec::new();
     for term in query_head(query).split_whitespace().take(MAX_QUERY_TERMS) {
