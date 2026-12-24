@@ -17,22 +17,42 @@ export function specKey(project, root, moduleId) {
 /**
  * Longest-first greedy assignment. `entries` are `{ key, seconds }`; a file never measured
  * weighs the median of the measured ones. Ties break by key, so the result does not depend on
- * input order. Returns one key list per shard.
+ * input order. `loads` is what each shard's machine has to do besides, in the same seconds. A
+ * shard that would get nothing gets the lightest file of the fullest one, because Vitest fails a run
+ * without a file. Returns one key list per shard.
  */
-export function assignShards(entries, count) {
+export function assignShards(entries, count, loads = []) {
   const known = entries.map((entry) => entry.seconds).filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
   const fallback = known.length ? known[Math.floor(known.length / 2)] : 1;
   const weighed = entries
     .map(({ key, seconds }) => ({ key, seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : fallback }))
     .sort((a, b) => b.seconds - a.seconds || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const shards = Array.from({ length: count }, () => ({ load: 0, keys: [] }));
+  const shards = Array.from({ length: count }, (_, at) => ({ load: loads[at] ?? 0, keys: [] }));
   for (const entry of weighed) {
     let target = shards[0];
     for (const shard of shards) if (shard.load < target.load) target = shard;
     target.load += entry.seconds;
     target.keys.push(entry.key);
   }
+  for (const shard of shards) {
+    if (shard.keys.length > 0) continue;
+    const fullest = shards.reduce((most, each) => (each.keys.length > most.keys.length ? each : most));
+    if (fullest.keys.length > 1) shard.keys.push(fullest.keys.pop());
+  }
   return shards.map((shard) => shard.keys);
+}
+
+/**
+ * The load each shard starts a sweep with, from `ATLAS_SHARD_LOADS` (`run-ci-lane.mjs`). A lane can hold
+ * several sweeps that do not know of each other, so each counts the share of the load that its files
+ * are of all the tests; together the sweeps then count it once.
+ */
+export function startingLoads(entries, given = process.env.ATLAS_SHARD_LOADS) {
+  if (!given) return [];
+  const { tests, loads } = JSON.parse(given);
+  const seconds = entries.reduce((sum, entry) => sum + (entry.seconds ?? 0), 0);
+  const share = tests > 0 ? Math.min(1, seconds / tests) : 1;
+  return loads.map((load) => load * share);
 }
 
 export class DurationShardSequencer extends BaseSequencer {
@@ -41,7 +61,8 @@ export class DurationShardSequencer extends BaseSequencer {
     const root = this.ctx.config.root;
     const durations = readDurations();
     const keyed = files.map((spec) => ({ spec, key: specKey(spec.project.name, root, spec.moduleId) }));
-    const shards = assignShards(keyed.map(({ key }) => ({ key, seconds: durations[key] })), count);
+    const entries = keyed.map(({ key }) => ({ key, seconds: durations[key] }));
+    const shards = assignShards(entries, count, startingLoads(entries));
     const mine = new Set(shards[index - 1]);
     return keyed.filter(({ key }) => mine.has(key)).map(({ spec }) => spec);
   }
