@@ -162,6 +162,8 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
+    // A clone brings no name along, and Git makes one up on macOS but not on Windows.
+    test_git_settings::set(&copy, &test_git_settings::TESTER);
     let git = |args: &[&str]| {
         let done = Command::new("git").args(args).current_dir(&*copy).output();
         let done = done.unwrap();
