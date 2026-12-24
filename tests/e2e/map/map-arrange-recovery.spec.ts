@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { MODEL_VIEW } from "../../../src/shared/lib/open-vault/view-layout/map-wire";
 import "../atlas-map-probe";
 import {
   chooseDesktopFolder,
@@ -54,9 +55,9 @@ async function countDraws(page: Page): Promise<void> {
 }
 
 const draws = (page: Page) => page.evaluate(() => (window as unknown as { __layoutDraws: number }).__layoutDraws);
-/** The layouts asked; the model a layout is made from (view 6) is none. */
+/** The layouts asked; the model a layout is made from is none. */
 const layoutsAsked = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __nativeCalls: { command: string; view?: number }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout" && call.view !== 6).length);
+  page.evaluate((model) => (window as unknown as { __nativeCalls: { command: string; view?: number }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout" && call.view !== model).length, MODEL_VIEW);
 /** The INDEX counts, which a save changes as soon as the page has taken it in. */
 const census = (page: Page) => page.getByTestId("topology-index-census").innerText();
 /** Enough frames for a build that asks at once to have asked. */

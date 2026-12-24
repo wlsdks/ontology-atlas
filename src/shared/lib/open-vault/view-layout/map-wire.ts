@@ -6,11 +6,11 @@
  */
 import type { HeldMapGraph, MapConceptKind, MapGraph } from './map-graph';
 
-export const FLAT_VIEW = 4;
+export const FLAT_VIEW = 9;
 export const HEX_VIEW = 5;
-export const MODEL_VIEW = 6;
+export const MODEL_VIEW = 10;
 export const NEURAL_VIEW = 7;
-export const BRANCH_VIEW = 8;
+export const BRANCH_VIEW = 11;
 
 const HELD = 0;
 const CARRIED = 1;

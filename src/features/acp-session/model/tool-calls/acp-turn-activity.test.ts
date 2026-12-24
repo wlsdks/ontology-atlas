@@ -65,6 +65,7 @@ describe('deriveAcpTurnActivity', () => {
     }];
     expect(deriveAcpTurnToolActivity('thinking', pendingTool, null)).toEqual({
       id: 'read-source',
+      title: 'read_source',
       toolKind: 'read',
       status: 'pending',
       rawInput: { path: 'sources/plan.txt' },
@@ -73,6 +74,7 @@ describe('deriveAcpTurnActivity', () => {
     expect(deriveAcpTurnToolActivity('ready', pendingTool, null)).toBeNull();
     expect(deriveAcpTurnToolActivity('thinking', pendingTool, waitingRelation)).toEqual({
       id: 'tool-relation',
+      title: 'mcp__atlas-vault__add_relation',
       toolKind: 'write',
       status: 'waiting-permission',
       rawInput: { from: 'capabilities/reviewed-ontology-writing' },

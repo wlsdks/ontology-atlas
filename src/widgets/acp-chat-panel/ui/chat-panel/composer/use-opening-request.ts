@@ -119,7 +119,7 @@ export function useOpeningRequest({
       };
       const guard={...openingInvestigation,revalidate:async()=>requestCurrent()
         &&await openingInvestigation.revalidate()&&requestCurrent()};
-      void sendInvestigation(openingText, guard).then(sent => {
+      void sendInvestigation(openingText, guard, openingShown).then(sent => {
         setSentOpeningNonce(openingNonce);
         if (sent) onOpeningRequestSent?.(openingNonce);
         else onOpeningRequestRejected?.(openingNonce);

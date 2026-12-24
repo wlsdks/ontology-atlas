@@ -410,7 +410,7 @@ test.describe("the Library pane", () => {
     // The overview is the pane: most of the reader's height, and nothing covers its first row.
     const reader = (await page.getByTestId("library-reader").boundingBox())!;
     expect((await overview.boundingBox())!.height).toBeGreaterThan(reader.height * 0.6);
-    const row = overview.getByTestId("sources-row").first();
+    const row = overview.getByTestId("sources-recent-row").first();
     const reachable = await row.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(rect.left + 20, rect.top + rect.height / 2));

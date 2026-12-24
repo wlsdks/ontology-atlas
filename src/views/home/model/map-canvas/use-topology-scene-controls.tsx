@@ -160,6 +160,9 @@ export function useTopologySceneControls({
       reachNeeds: (count) => tDial("reachNeeds", { count }),
       reachNeededBy: (count) => tDial("reachNeededBy", { count }),
       reachNone: () => tDial("reachNone"),
+      project: () => tDial("project"),
+      noDomains: () => tDial("noDomains"),
+      noProject: () => tDial("noProject"),
     }),
     [tDial],
   );

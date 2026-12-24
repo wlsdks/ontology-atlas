@@ -1,10 +1,11 @@
 import type { GrayAreaLeftOut } from '@/shared/lib/project-source/tauri-gray-area';
 
 /** Which sentence says why a check gave no answer. */
-export type CheckFailure = 'documents' | 'scope' | 'platform' | 'tooLarge' | 'ontology' | 'changed' | 'code';
+export type CheckFailure = 'documents' | 'scope' | 'scopeTooLarge' | 'noCode' | 'platform' | 'tooLarge' | 'ontology' | 'changed' | 'code';
 
 const FAILURE_OF: Readonly<Record<string, CheckFailure>> = {
-  scope_limit: 'scope',
+  scope_limit: 'scopeTooLarge',
+  scope_no_code: 'noCode',
   scope_invalid: 'scope',
   unsupported_platform: 'platform',
   vault_limit: 'tooLarge',

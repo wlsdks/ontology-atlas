@@ -30,40 +30,118 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
   if (d.directElementIds.length > 0) yield directItemId(domainId);
 }
 
-/** How many elements fan round an item. */
-const fanOf = (model: DialModel, itemId: string, domainId: string): number =>
-  (itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? [])).length;
+/** The elements that fan round an item. */
+const fanOf = (model: DialModel, itemId: string, domainId: string): readonly string[] =>
+  itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? []);
+
+/** Every id the layout places. */
+function* conceptsOf(model: DialModel): Generator<string> {
+  for (const { id } of model.projects) yield id;
+  yield* model.orphanIds;
+  for (const { id } of model.domains) {
+    yield id;
+    for (const item of itemsOf(model, id)) {
+      yield item;
+      yield* fanOf(model, item, id);
+    }
+  }
+}
+
+/**
+ * Where the concepts no longer on the map last stood, so one that comes back, as an undone removal
+ * does, finds its place again until the folder is opened anew. The latest `GONE_MOST`. O(positions).
+ */
+const GONE_MOST = 4000;
+function placesOfTheGone(before: FlatGraphMemory | null, face: string, now: ReadonlyMap<string, Point>): ReadonlyMap<string, Point> {
+  if (before === null || before.face !== face) return new Map();
+  const left = [...before.positions].filter(([id]) => !now.has(id));
+  if (left.length === 0 && ![...before.gone.keys()].some((id) => now.has(id))) return before.gone;
+  return new Map([...before.gone].filter(([id]) => !now.has(id)).concat(left).slice(-GONE_MOST));
+}
+
+/** The project a domain stands in the ground of: a folder's only project has them all. */
+const projectOf = (model: DialModel, domainId: string): string | undefined =>
+  model.projects.length > 1 ? model.projectOf.get(domainId) : model.projectId ?? undefined;
+
+/** Each project's remembered place. The first one that took over domains of a project now gone, as a new id does, stands where that one stood. O(projects + domains). */
+function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, Point> {
+  const places = new Map<string, Point>();
+  const taken = new Set(model.projects.map(({ id }) => id));
+  for (const { id, domainIds } of model.projects) {
+    const before = memory.positions.has(id) ? id : domainIds.map((d) => memory.projectByDomain.get(d)).find((was) => was !== undefined && !taken.has(was));
+    const at = before === undefined ? undefined : memory.positions.get(before);
+    if (!at) continue;
+    taken.add(before!);
+    places.set(id, at);
+  }
+  return places;
+}
+
+/**
+ * The main project the open map already chose, held while the folder still has it, so a saved concept
+ * that makes another project the fullest changes neither the main one nor whether lines to the domains
+ * rest. Another choice is made as the folder is opened, or when that project goes; which lines rest is
+ * read again whenever a project comes or goes. O(projects).
+ */
+export function holdMainProject(folder: string | null, model: DialModel): DialModel {
+  const memory = remembered;
+  if (memory === null || !isRemembered(folder) || model.projects.length < 2) return model;
+  const main = model.projects.find(({ id }) => id === memory.mainProjectId);
+  if (!main) return model;
+  const same = memory.projects.size === model.projects.length && model.projects.every(({ id }) => memory.projects.has(id));
+  const firstLeads = same ? memory.firstLeads : model.firstLeads;
+  if (main.id === model.projectId && firstLeads === model.firstLeads) return model;
+  return { ...model, projectId: main.id, projectLabel: main.label, firstLeads };
+}
 
 /**
  * Positions this session already showed: a domain and every member it still has keep their places,
  * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
- * the concepts outside every domain. A member that gained elements is a seed: it stays while its
- * larger fan still has the room, and a domain that grew over another moves off it, both in the
- * layout. A domain more than half new starts its single re-run from where it stood. Names measured in another
- * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
- * Pins are not stored yet.
+ * the concepts outside every domain. Names measured in another face (the product font arriving after
+ * the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
+ *
+ * In a folder of several projects, and in one whose only project stands off the middle since another
+ * beside it left, every project and element keeps its place too, whatever is added and whichever
+ * project a domain now belongs to; a concept that comes back is a seed at the place it last had, which
+ * the layout takes while it is clear; and a domain drawn for one save in no project, its file written
+ * before the project's list, looks for room by its project as a new one does. In any other folder a
+ * member that gained elements is a seed: it stays while its larger fan still has the room, and a domain
+ * that grew over another moves off it, both in the layout; and a domain more than half new starts its single re-run from where it stood.
  */
 export function flatGraphPins(folder: string | null, model: DialModel, face: string): RememberedPins | null {
   const memory = remembered;
   if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
   const positions = new Map<string, Point>();
   const seeds = new Map<string, Point>();
+  const places = projectPlaces(model, memory);
+  const allStay = model.projects.length > 1 || [...places.values()].some((at) => at.x !== 0 || at.y !== 0);
   for (const d of model.domains) {
     const was = memory.positions.get(d.id);
     const members = memory.itemsByDomain.get(d.id);
     if (!was || members === undefined) continue;
+    if (memory.awaitingProject.has(d.id) && projectOf(model, d.id) !== undefined) continue;
     const items = [...itemsOf(model, d.id)];
     const kept = items.filter((id) => members.has(id));
-    if (items.length - kept.length > Math.max(1, kept.length)) {
+    if (!allStay && items.length - kept.length > Math.max(1, kept.length)) {
       seeds.set(d.id, was);
       continue;
     }
     positions.set(d.id, was);
-    for (const id of kept) (fanOf(model, id, d.id) > members.get(id)! ? seeds : positions).set(id, memory.positions.get(id)!);
+    for (const id of kept) {
+      const fan = fanOf(model, id, d.id);
+      const had = members.get(id)!;
+      (!allStay && fan.length > had.size ? seeds : positions).set(id, memory.positions.get(id)!);
+      if (allStay) for (const element of fan) if (had.has(element)) positions.set(element, memory.positions.get(element)!);
+    }
   }
+  if (allStay) for (const [id, at] of places) positions.set(id, at);
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
+  if (allStay && memory.gone.size > 0) for (const id of conceptsOf(model)) {
+    const at = positions.has(id) ? undefined : memory.gone.get(id);
+    if (at) seeds.set(id, at);
+  }
   const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
   return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
 }
@@ -79,13 +157,21 @@ export function settleFlatGraph(folder: string | null, model: DialModel, layout:
 
 function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: string): void {
   const positions = new Map([...layout.positions, ...layout.itemAt]);
+  const before = remembered;
+  const isNewAndLoose = (id: string) => before !== null && !before.positions.has(id) && projectOf(model, id) === undefined;
   remembered = {
     face,
     positions,
+    gone: placesOfTheGone(remembered, face, positions),
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: new Set(layout.orphanIds),
-    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
+    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, new Set(fanOf(model, id, d.id))]))])),
+    projectByDomain: new Map(model.domains.flatMap((d) => { const project = projectOf(model, d.id); return project === undefined ? [] : [[d.id, project] as const]; })),
+    awaitingProject: new Set(model.domains.map(({ id }) => id).filter(isNewAndLoose)),
+    projects: new Set(model.projects.map(({ id }) => id)),
+    mainProjectId: model.projectId,
+    firstLeads: model.firstLeads,
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }

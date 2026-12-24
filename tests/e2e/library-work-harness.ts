@@ -192,6 +192,7 @@ interface HarnessWindow extends Window {
     mutateSource(path: string, text: string): void;
     writeFiles(files: Record<string, string>): void;
     tool(call: LibraryWorkToolCall): void;
+    ask(call: LibraryWorkToolCall): void;
     emitVectorStatus(status: VectorStatus): void;
     streamVectorStatus(base: VectorStatus, count: number, perSecond: number): void;
     vectorStream(): LibraryVectorStreamProgress;
@@ -252,6 +253,8 @@ export interface LibraryWorkHarness {
   writeFiles(page: Page, files: Record<string, string>): Promise<void>;
   /** Reports one tool call in the open turn, or a later status of one it already reported. */
   tool(page: Page, call: LibraryWorkToolCall): Promise<void>;
+  /** Asks the person to allow a tool call of the open turn, as the adapter does before it runs one; any number, one after another. */
+  ask(page: Page, call: LibraryWorkToolCall): Promise<void>;
   /** Sends one `vault-vectors-status` event for the vault; later status commands answer it too. */
   emitVectorStatus(page: Page, status: VectorStatus): Promise<void>;
   /** What every later `vault_vectors_search` answers, whatever the question. */
@@ -472,6 +475,11 @@ export async function installLibraryWorkHarness(
         result(promptId, { stopReason: initialScenario === "successful-write" && Object.keys(files).includes("wiki/architecture.md") ? "end_turn" : "tool_rejected" });
         promptId = null;
       };
+      let asked = 0;
+      const ask = (toolCall: LibraryWorkToolCall) => {
+        update({ sessionUpdate: "tool_call", ...toolCall });
+        acp({ jsonrpc: "2.0", id: 1_000 + (asked += 1), method: "session/request_permission", params: { sessionId, options: [{ kind: "reject_once", optionId: "reject", name: "Reject" }, { kind: "allow_once", optionId: "allow", name: "Allow once" }], toolCall } });
+      };
       /** One chunk of the agent's thinking, which the transcript folds into its work trace. */
       const think = (text: string) => {
         if (promptId === null) return;
@@ -673,6 +681,7 @@ export async function installLibraryWorkHarness(
           emit("vault-changed", {});
           return Promise.resolve(null);
         }
+        if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         // The folder is in no Git repository, so it has no sessions to list.
         if (command === "work_status_read") return Promise.resolve({ status: "not-repository", root: "", repository: "", host: null, baseBranch: null, agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: [] });
         return Promise.reject(new Error(`no stub for ${command}`));
@@ -680,7 +689,7 @@ export async function installLibraryWorkHarness(
       fixtureWindow.isTauri = true;
       fixtureWindow.__TAURI_INTERNALS__ = { transformCallback: (callback: EventCallback) => { const id = callbackId++; callbacks.set(id, callback); return id; }, invoke };
       fixtureWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event: string, id: number) => { listeners.get(event)?.delete(id); callbacks.delete(id); } };
-      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: told.some((line) => line.update.toolCallId === call.toolCallId) ? "tool_call_update" : "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
+      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, ask, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: told.some((line) => line.update.toolCallId === call.toolCallId) ? "tool_call_update" : "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
         const progress = { emitted: 0, total: count };
         vectorStreamProgress = progress;
         const startedAt = performance.now();
@@ -735,6 +744,7 @@ export async function installLibraryWorkHarness(
   think: (currentPage, text) => currentPage.evaluate((text) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.think(text), text),
   mutateSource: (currentPage, path, text) => currentPage.evaluate(({ path, text }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.mutateSource(path, text), { path, text }),
   writeFiles: (currentPage, files) => currentPage.evaluate((files) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.writeFiles(files), files),
+  ask: (currentPage, toolCall) => currentPage.evaluate((toolCall) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.ask(toolCall), toolCall),
   tool: (currentPage, call) => currentPage.evaluate((call) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.tool(call), call),
   emitVectorStatus: (currentPage, status) => currentPage.evaluate((status) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.emitVectorStatus(status), status),
   streamVectorStatus: (currentPage, base, { count, perSecond }) => currentPage.evaluate(
@@ -763,7 +773,8 @@ export async function openLibraryWorkScenario(
   await page.goto("/en/library/?guides=off&e2e=1");
   await page.getByTestId("library-progress-continue").click();
   await page.getByTestId("library-agent-dock").waitFor();
-  await page.getByTestId("acp-chat-panel").waitFor();
+  // A narrow window keeps the list of pages in view and the conversation put away.
+  await page.getByTestId("acp-chat-panel").waitFor({ state: "attached" });
   await page.waitForFunction(
     () => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls.some((call) => call.method === "session/prompt"),
   );

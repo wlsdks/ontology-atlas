@@ -70,7 +70,12 @@ pub(crate) fn element_fan_radius(count: usize, tokens: &LayoutTokens) -> f64 {
 }
 
 pub(crate) fn item_reach(item: &Item, tokens: &LayoutTokens) -> f64 {
-    (tokens.cap_spacing / 2.0).max(element_fan_radius(item.element_ids.len(), tokens))
+    reach_with(item.element_ids.len(), tokens)
+}
+
+/// How far from its place an item of `elements` elements reaches.
+pub(crate) fn reach_with(elements: usize, tokens: &LayoutTokens) -> f64 {
+    (tokens.cap_spacing / 2.0).max(element_fan_radius(elements, tokens))
 }
 
 pub(crate) fn estimate_footprint(items: &[Item], tokens: &LayoutTokens) -> f64 {

@@ -10,6 +10,7 @@ use crate::domains::circular_seed;
 use crate::fit::{
     aspect_of, assemble, dependency_degree, domains_in_order, fallback_title, outward_of,
 };
+use crate::projects::seeded_projects;
 use crate::stop::Stop;
 use crate::{Bounds, DialModel, FlatLayout, Frame, LayoutTokens, Point};
 
@@ -22,6 +23,9 @@ pub fn seeded_flat_layout(
     tokens: &LayoutTokens,
     frame: Option<&Frame>,
 ) -> FlatLayout {
+    if !model.grounds.is_empty() {
+        return seeded_projects(model, tokens, frame);
+    }
     let aspect = aspect_of(frame.and_then(|f| f.area_px), tokens);
     let (ids, items) = domains_in_order(model, order);
     let degree = dependency_degree(model);

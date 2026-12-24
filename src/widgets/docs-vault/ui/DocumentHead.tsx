@@ -10,8 +10,9 @@ export const DOCUMENT_COLUMN = 'mx-auto max-w-[var(--measure-doc-column)] px-[va
 const FACTS_ROW = 'flex min-w-0 items-center gap-4 whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]';
 
 interface Props {
-  /** The document's file, from the folder. */
-  path: string;
+  /** The document's file, from the folder; null while it is on no disk, which `unsaved` says. */
+  path: string | null;
+  unsaved?: string;
   title: string;
   /** The id of the text's own first heading, which `title` stands for. */
   titleAnchor?: string;
@@ -28,13 +29,13 @@ interface Props {
 }
 
 /** A document's file, its name, and its facts: the head of every document read in the app. */
-export function DocumentHead({ path, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
+export function DocumentHead({ path, unsaved, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
   return (
     <header data-testid={testIds.head} className={cn(DOCUMENT_COLUMN, 'pt-7', className)}>
       <div className="flex min-h-8 items-center gap-4">
         {before}
-        <p data-testid={testIds.path} title={path} className="min-w-0 flex-1 truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {path}
+        <p data-testid={testIds.path} title={path ?? undefined} className={cn('min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', path !== null && 'font-mono')}>
+          {path ?? unsaved}
         </p>
         {actions}
       </div>

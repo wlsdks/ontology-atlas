@@ -8,7 +8,8 @@ use raw_source_text::{
 };
 
 use crate::blocking::run_blocking;
-use crate::{canonical_root, resolve_existing_inside};
+use crate::canonical_root;
+use crate::vault::scope::resolve_named_inside;
 
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
@@ -89,15 +90,19 @@ struct SourceVersion {
 pub(crate) struct SourceFolder<'a> {
     root_path: &'a str,
     vault: ::confined_files::VaultRoot,
+    /// Listed once for the request, however many files it opens.
+    names: ::confined_files::NamesOnDisk,
 }
 
 impl<'a> SourceFolder<'a> {
     /// Refuses a folder the person did not grant.
     pub(crate) fn open(root_path: &'a str) -> Result<Self, String> {
+        let vault = ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
+            .map_err(|error| error.to_string())?;
         Ok(Self {
             root_path,
-            vault: ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
-                .map_err(|error| error.to_string())?,
+            names: ::confined_files::NamesOnDisk::of(&vault),
+            vault,
         })
     }
 
@@ -105,9 +110,9 @@ impl<'a> SourceFolder<'a> {
         self.vault.path()
     }
 
-    /// The file at `relative_path`, which no `..`, absolute path or link may lead out of the folder.
+    /// The file at `relative_path` in whichever Unicode form the disk spells it, which no `..`, absolute path or link may lead out of the folder.
     fn file(&self, relative_path: &str) -> Result<::confined_files::ConfinedPath, String> {
-        resolve_existing_inside(self.root_path, relative_path)?
+        resolve_named_inside(self.root_path, &self.names, relative_path)?
             .strip_prefix(self.vault.path())
             .ok()
             .and_then(|relative| self.vault.confined_file(relative))

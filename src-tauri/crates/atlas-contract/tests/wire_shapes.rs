@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use atlas_contract::{ByteSize, Count, Millis, Moment, wire};
+use atlas_contract::{ByteSize, Count, Millis, Moment, Text, wire};
 use serde_json::json;
 use ts_rs::{Config, TS};
 
@@ -233,5 +233,17 @@ fn a_moment_moves_by_a_duration_as_far_as_one_can_be_written() {
     );
     for too_far in [Millis::of(1), Millis::of(u64::MAX)] {
         assert_eq!(last.after(too_far), None);
+    }
+}
+
+#[test]
+fn a_text_is_refused_over_its_bytes_or_with_a_control_character() {
+    let read = |text: &str| serde_json::from_value::<Text<6>>(json!(text));
+    for taken in ["", "abcdef", "가나", "a\n\tb"] {
+        assert_eq!(read(taken).expect("within its limit").as_str(), taken);
+    }
+    for refused in ["abcdefg", "가나a", "a\0b", "a\u{1b}b"] {
+        let said = read(refused).err().expect("refused").to_string();
+        assert!(!said.contains(refused), "{said}");
     }
 }

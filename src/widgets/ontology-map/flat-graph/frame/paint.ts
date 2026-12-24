@@ -190,7 +190,7 @@ const level = (share: number): number => Math.round(Math.min(1, Math.max(0, shar
 /** The share of its rim's ink a hollow owner gives up. */
 const HOLLOW_RIM_STEP = 0.5;
 const discKey = (d: Disc): number => ((((inkCode(d.hue) * GROUP_LEVELS + level(d.ink)) * GROUP_LEVELS + level(d.hollow)) * 2 + (d.focus ? 1 : 0)) * 2 + (d.state === "unknown" ? 1 : 0)) | 0;
-const segmentKey = (s: Segment): number => ((inkCode(s.ink) * 3 + (s.spoke ? 2 : s.toElement ? 1 : 0)) * GROUP_LEVELS + level(s.alpha * 8)) | 0;
+const segmentKey = (s: Segment): number => ((inkCode(s.ink) * 5 + (s.joins > 0 ? 2 + s.joins : s.spoke ? 2 : s.toElement ? 1 : 0)) * GROUP_LEVELS + level(s.alpha * 8)) | 0;
 const segmentDrawn = (s: Segment): boolean => s.alpha > 0.004;
 const dotLit = (d: Dot): boolean => d.lit && !agentPlan.dots.has(d);
 const dotUnlit = (d: Dot): boolean => !d.lit && !agentPlan.dots.has(d);

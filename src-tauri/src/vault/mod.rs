@@ -17,7 +17,7 @@ pub(crate) mod operations;
 pub(crate) mod read;
 pub(crate) mod reads;
 pub(crate) mod recorded_unknowns;
-mod remove_entry;
+pub(crate) mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;

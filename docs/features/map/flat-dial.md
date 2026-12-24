@@ -155,11 +155,71 @@ Decision `9cc79e76-48db-4606-9376-c050cb690221` and the branch records it
 built on are overturned by decision `38e33f2e-dd02-4874-bd5f-2b1b5891072e`. Scoped
 realms still draw domain branches.
 
+## Several projects in one folder
+
+A folder with one project draws as described above. With two or more, each project has its own
+ground, so whose a domain is reads from where it stands:
+
+- **Order.** The project holding the most concepts is the main one and stands in the middle; two
+  that hold as many are ordered by id. The choice is made as the folder is opened and held while it
+  stays open: a save that makes another project the fullest swaps nothing and moves nothing. It is
+  made again when the folder is next opened or when that project leaves.
+- **Grounds.** A main project with at least two thirds of the concepts is laid out as it is alone.
+  The others stand beside it across an empty channel of at most `--map-graph-project-channel-px`:
+  each project of three or more domains on a ground of its own, to the right or below, and the
+  small ones, with every large one after the twelfth, together in one block of as many columns as
+  show the map largest, their marks in line. Two projects of a row keep the whole channel where
+  domains stand at the sides of their marks; other neighbours keep
+  `--map-graph-project-block-air-px`. Where no zoom gives every name its room, a smaller fit is
+  taken when it shows the map clearly larger, and names that would meet are left out as anywhere
+  on this map. Domains no project holds stand last, their captions opening with "In no project".
+- **Names.** Every mark is an obstacle to every name but its own. Projects' names go down first:
+  above, below, right or left of the mark, then a little off it with a hairline to the mark, each
+  at the first clear place. A small "Project" caption stands with a name where it fits, and an empty
+  project's adds "No domains yet"; a caption goes before a name does. A domain's name then takes the
+  first clear side of below, above, right and left; failing those, a corner of its mark or a place
+  between a side and a corner, then any of these one name row farther out, each only where the name
+  stands nearer to its own mark than to any other domain's or project's mark or name. Capabilities' names take
+  what is left. A name with no clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
+  name back. Zooming in only adds names: up to 8 times the overview, a zoom shows no name the next
+  closer one does not.
+- **Smaller marks.** Where the whole picture has no room for a project's name between its mark and
+  the nearest one, marks draw smaller, down to `--map-graph-shrink-min`, and grow with the zoom until
+  they have their usual size.
+- **Lines to the domains.** None rests while the main project holds two thirds. Otherwise a thin
+  neutral line joins each project to its domains. A domain two projects list is drawn once, with
+  the project that holds it, and a slightly stronger line joins the other. The key names the line
+  only while one is drawn, and names the project and the domain apart.
+- **Pointing and choosing.** A project lights its domains and their members and draws its lines;
+  the rest sinks.
+- **Saving.** Nothing on the map moves when a save adds or removes something, in any project, or
+  gives a domain to another one: only what is new looks for room, and the camera moves to show it.
+  A new capability takes the nearest clear place on its own domain's side; a new element takes a free
+  place in its fan; a new domain goes where its forces put it, else to the nearest clear place where
+  its own project's marks are the nearest ones, and only a project shut in on every side sends it
+  past the others; a new project fades in beside them all. A project written over domains already on
+  the map gets its mark in the clear place nearest to their middle, and a domain that changes project
+  stays where it is: the line to its mark says whose it is until the folder is opened again, which
+  arranges it. A capability that changes domain goes to its new one. A project taken out fades where
+  it stood. The room a removed concept leaves stays empty until the folder is opened again, when
+  everything is placed anew; undoing the removal before then puts the concept back in that place
+  while it is still clear, a project or a domain as a whole. The map remembers the last 4,000 it lost.
+- **What may overlap then.** Names keep their size on screen, so when a save makes the open map
+  show smaller, fewer of them have a clear place, and the channel between two projects looks
+  narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
+  No disc of one project covers another's, and what is new never lands on a mark. Opening the
+  folder again clears the overlaps.
+
+Dependency lines pass beside every project's name and disc. Where two stand too close for a line to
+have its air, it runs midway between them. Neural stands every project on a ring. The hex board
+draws every domain round the first project's tile and counts the other projects with the concepts
+no domain holds; an opened area draws the one project around it.
+
 ## Scope readout
 
 Above the map's bottom edge a key row draws a small sample beside each mark
 on screen: every kind of concept (the project and a domain share the largest
-ring, then the capability's ring and the component's dot, since Flat draws all
+ring in a folder of one project, then the capability's ring and the component's dot, since Flat draws all
 round and tells them apart by size), the resting domain lines, and under a
 selection only the line kinds that selection draws.
 

@@ -1,4 +1,5 @@
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { isProject } from "../../../dial/dial-model";
 import { createMeasureText } from "../../../dial/fit";
 import { branchMemberCount } from "../../../dial/branches/member-disclosure";
 import { branchNameLines, branchTextStyle } from "../../../dial/branches/text";
@@ -204,7 +205,7 @@ export function selectionSlideTarget(
 ): CameraTarget | null {
   const node = world.nodeById.get(id);
   if (!node) return null;
-  if (dial?.scene.graph && id !== dial.model.projectId) {
+  if (dial?.scene.graph && !isProject(dial.model, id)) {
     const free = { minX: insets.safeInsetLeft, maxX: viewport.width - insets.safeInsetRight, minY: insets.safeInsetTop, maxY: viewport.height - insets.safeInsetBottom };
     const entryScale = overviewScale * insets.overviewEntryRatio;
     const maxScale = computeEffectiveCameraScaleMax(entryScale, insets.cameraMaxZoomRatio, insets.cameraScaleMax, world.dialScaleMax ?? undefined);

@@ -8,7 +8,7 @@
 //! Little-endian. A flag is one byte, 0 or 1, and an optional value is a flag followed by the value
 //! when it is 1. An id is a `u32` place in the request's table of ids. Every number is finite.
 //!
-//! The Flat part: the 16 layout tokens as `f64` in the field order of
+//! The Flat part: the 19 layout tokens as `f64` in the field order of
 //! [`LayoutTokens`](crate::LayoutTokens) (TypeScript's `TOKEN_ORDER`), the three counts whole
 //! numbers up to [`MAX_ROUNDS`]; an optional frame: an optional area (`f64` width, height), `f64`
 //! cap disc px and hub px, `u32` title count, each an id and `f64` half width, top and bottom px,
@@ -45,7 +45,8 @@ use crate::{DialModel, layout_flat_graph_unless_stopped, seeded_flat_layout};
 
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had: 1
 /// and 2 named the Flat map and the board whose requests carried their own model, 3 the retired 3D
-/// tree, and none of them is given again.
+/// tree, 4, 6 and 8 the Flat map, the model and the branch that knew one project; none of them is
+/// given again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Flat,
@@ -69,11 +70,11 @@ impl View {
 
     pub const fn tag(self) -> u8 {
         match self {
-            Self::Flat => 4,
+            Self::Flat => 9,
             Self::Hex => 5,
-            Self::Model => 6,
+            Self::Model => 10,
             Self::Neural => 7,
-            Self::Branch => 8,
+            Self::Branch => 11,
         }
     }
 

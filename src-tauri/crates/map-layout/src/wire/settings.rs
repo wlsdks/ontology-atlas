@@ -33,7 +33,7 @@ fn sorted<V: Copy>(map: &HashMap<String, V>) -> Vec<(&str, V)> {
     entries
 }
 
-fn tokens_in_order(t: &LayoutTokens) -> [f64; 16] {
+fn tokens_in_order(t: &LayoutTokens) -> [f64; 19] {
     [
         t.cap_spacing,
         t.domain_clearance,
@@ -51,6 +51,9 @@ fn tokens_in_order(t: &LayoutTokens) -> [f64; 16] {
         f64::from(t.relax_rounds),
         t.title_drop_px,
         t.title_half_px,
+        t.project_channel_px,
+        t.project_block_air_px,
+        t.project_held_px,
     ]
 }
 
@@ -171,6 +174,9 @@ fn read_tokens(read: &mut Reader<'_>) -> Result<LayoutTokens, WireError> {
         relax_rounds: read_rounds(read)?,
         title_drop_px: read.f64()?,
         title_half_px: read.f64()?,
+        project_channel_px: read.f64()?,
+        project_block_air_px: read.f64()?,
+        project_held_px: read.f64()?,
     })
 }
 

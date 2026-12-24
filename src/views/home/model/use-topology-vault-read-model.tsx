@@ -152,11 +152,9 @@ export function useTopologyVaultReadModel({
     selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope: useDocumentDraftScope(), ready: deeplinkSourceReady && ontologyInsight !== null, fileThere, openDocument, toast, t,
   });
   const selectedOntologyNode = keptNode ?? foundOntologyNode;
-  /** The concept this screen wrote last, selected before the folder is read again. */
-  const justMadeRef = useRef<string | null>(null);
-  const expectMade = useCallback((slug: string) => {
-    justMadeRef.current = slug;
-  }, []);
+  /** The concept this screen wrote last, selected before the folder is read again; a new object for each writing. */
+  const [justMade, setJustMade] = useState<{ id: string } | null>(null);
+  const expectMade = useCallback((id: string) => setJustMade({ id }), []);
   /**
    * The first render reads a `sample:` identity before restore; recording it would make the restore
    * look like a vault switch and erase the arrival deep link. Only values seen
@@ -184,7 +182,7 @@ export function useTopologyVaultReadModel({
       sourceReady: deeplinkSourceReady,
       // A selection the last place restored was the person's own, not a link to report: it leaves quietly.
       resolvedBefore: selectedSlug !== null && (resolvedSlugRef.current === selectedSlug || isRestoredPlaceValue(placeRoot, "p", selectedSlug)),
-      justMade: selectedSlug !== null && justMadeRef.current === selectedSlug,
+      justMade: selectedSlug !== null && justMade?.id === selectedSlug,
     });
     if (decision.action === "none") return;
     if (decision.action === "deselect") {
@@ -218,6 +216,7 @@ export function useTopologyVaultReadModel({
     toast,
     t,
     placeRoot,
+    justMade?.id,
   ]);
   /*
    * The rest of a restored place, checked once the whole folder is read: an expanded parent, a realm
@@ -265,7 +264,7 @@ export function useTopologyVaultReadModel({
   return {
     vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, placeRoot, documentLost, expectRemoval, expectMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
+    gitVaultPath, placeRoot, documentLost, expectRemoval, expectMade, justMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;

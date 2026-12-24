@@ -1,275 +1,313 @@
-import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
-import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
-import { cn } from '@/shared/lib/cn';
-import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { copyText } from '@/shared/lib/clipboard/copy-text';
-import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
-import { checkGrayAreaEvidence, grayAreaSourceAccessRequired, readGrayAreaEvidence, previewGrayAreaScope, type GrayAreaScopePreview, type GrayAreaSnapshot, type GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
-import { Button, Chip, CloseButton, Disclosure, RowButton, Surface, buttonVariants, controlClass } from '@/shared/ui';
-import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
-import { Link } from '@/shared/ui/routing/link';
-import { ArrowRight, Check, ChevronDown, Copy, FileSearch, RefreshCw } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { grayAreaCandidatePage, formatRecordedPath, type GrayAreaCandidate } from '../model/candidates';
-import { checkFailure } from '../model/check-failure';
-import { buildGrayAreaInvestigation } from '../model/investigation';
-import { useInvestigationHistory } from '../model/investigation/use-investigation-history';
-import { InvestigationResult } from './investigation/InvestigationResult';
+
+import type { AnalysisRun } from '@/entities/analysis-record';
+import { cn } from '@/shared/lib/cn';
+import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
+import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { Button, CloseButton, IconButton, Surface } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import { viewMemoryKey } from '../model/check/forget';
+import { useGrayAreaCheck, type GrayAreaSelection } from '../model/check/use-gray-area-check';
+import { buildGrayAreaCandidates, findingKey, type GrayAreaCandidate } from '../model/candidates';
+import { buildGrayAreaInvestigation, isChangeUnread, sentCode } from '../model/investigation';
+import { latestInvestigationMatch, parseInvestigationPacket } from '../model/investigation-record';
+import { improvementRequest } from '../model/investigation/improvement-request';
+import type { GrayAreaAgent } from '../model/investigation/run';
+import { AnswerBlock } from './ask/AnswerBlock';
+import { AskBlock } from './ask/AskBlock';
+import { RunBlock } from './ask/RunBlock';
+import { CheckEvidence } from './CheckEvidence';
+import { FindingList } from './FindingList';
+import { FindingPage } from './finding/FindingPage';
 import { LeftOutDocuments } from './LeftOutDocuments';
-import styles from './GrayAreaInspector.module.css';
+import { checkingLabel, DatesNote, DIVIDER, NOTE, SECONDARY, useConceptNames } from './panel-parts';
+import { CheckFailed, FirstStep, NoFolder, NothingFound } from './PanelStates';
 import { useInspectorClearance } from './use-inspector-clearance';
 
-export interface GrayAreaSelection { projectSlug: string; projectUid?:string; uids: string[]; label: string; key: string }
-interface Props {
+/** A review a person wrote here, by document: the panel compares identity, never what is in it. */
+export type GrayAreaReviews = Readonly<Record<string, unknown>>;
+
+export interface GrayAreaInspectorProps {
   open: boolean;
   vaultPath: string | null;
-  vaultHandle?:FileSystemDirectoryHandle|null;
   selection: GrayAreaSelection;
+  /** Changes whenever a document of the folder does. */
+  revision: string;
+  /** The reviews written in this run, and whether one is being written. */
+  reviews: GrayAreaReviews;
+  reviewing: boolean;
+  history: { runs: readonly AnalysisRun[]; limited: boolean; unavailable: boolean } | null;
+  agent: GrayAreaAgent;
+  /** What a concept the check did not read is called. */
+  nameOf: (slug: string) => string;
   onClose: () => void;
-  onFocus: (candidate: GrayAreaCandidate) => void;
-  /** Absent while nobody in the chat could answer: a draft put there would have no field to stand in. */
-  onPrepare?: (packet: string, candidate: GrayAreaCandidate, snapshot?:GrayAreaSnapshot, sourceRoot?:string) => void;
-  onNarrowScope?:()=>void;
-  onPrepareImprovement?:(request:string,candidate:GrayAreaCandidate,snapshot:GrayAreaSnapshot,sourceRoot:string)=>void;
-  onAnalyze?: (packet:string,candidate:GrayAreaCandidate,snapshot:GrayAreaSnapshot,sourceRoot:string)=>void;
-  runtimeLabel?:string;
-  canAnalyze?:boolean;
-  busyConversation?:boolean;
-  previousResultAt?:string;
   onExited?: () => void;
+  onFocus: (row: GrayAreaCandidate) => void;
+  onNarrowScope: () => void;
+  onEdit: (slug: string) => void;
+  onStillRight: (slug: string, name: string) => void;
+  onAddRelation?: (row: GrayAreaCandidate) => void;
+  /** Sends a text to the agent. */
+  onAnalyze?: GrayAreaRequest;
+  /** Puts a text in the conversation, not sent. Absent while nobody there could answer. */
+  onPrepare?: GrayAreaRequest;
+  /** The whole message a request goes out as; `asksFix` for one that asks for the sentence to change. */
+  asSent?: (request: string, row: GrayAreaCandidate, asksFix: boolean) => string;
 }
 
-export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onClose, onFocus, onPrepare, onNarrowScope, onPrepareImprovement, onAnalyze, runtimeLabel, canAnalyze, busyConversation, previousResultAt, onExited }: Props) {
+/** `answer` is the one that a request for the sentence to change rests on. */
+type GrayAreaRequest = (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string, answer?: AnalysisRun) => void;
+const plain = (request: string) => request;
+
+/** What the person was looking at in the panel, kept while they are on another screen. */
+interface View {
+  page: string | null;
+  dismissed: readonly string[];
+}
+const FIRST_VIEW: View = { page: null, dismissed: [] };
+
+const ACTION = 'min-w-0 flex-auto px-2';
+
+/** One opening of the check, from its first step to the last finding answered. */
+export function GrayAreaInspector(props: GrayAreaInspectorProps) {
+  return <Panel key={props.selection.key} {...props} />;
+}
+
+function Panel({
+  open, vaultPath, selection, revision, reviews, reviewing, history, agent, nameOf, onClose, onExited, onFocus, onNarrowScope,
+  onEdit, onStillRight, onAddRelation, onAnalyze, onPrepare, asSent = plain,
+}: GrayAreaInspectorProps) {
   const t = useTranslations('grayArea');
   const panelRef = useInspectorClearance();
-  const [attempt, setAttempt] = useState(0);
-  const [preview,setPreview] = useState<{key:string;value:GrayAreaScopePreview|null;error:unknown}|null>(null);
-  const [sourceSelection,setSourceSelection] = useState<{key:string;busy:boolean;error:'sourceSelectionFailed'|'sourceSelectionMismatch'|null}|null>(null);
-  const sourcePickerRef = useRef<HTMLButtonElement>(null);
-  const [scanKey,setScanKey] = useState<string|null>(null);
-  const [result, setResult] = useState<{ key: string; snapshot: GrayAreaSnapshot | null; error: unknown } | null>(null);
+  const check = useGrayAreaCheck({ shown: open, vaultPath, selection, revision, ownWrites: reviews, writing: reviewing });
+  const { snapshot, stale } = check;
+  const [view, setView] = useArrivalMemory<View>(vaultPath ? viewMemoryKey(selection) : null, FIRST_VIEW);
+  const names = useConceptNames(snapshot, nameOf);
+  const [asking, setAsking] = useState(false);
+  const [acting, setActing] = useState<'review' | 'other' | null>(null);
+  /** Two presses in one frame are one act. */
+  const actingNow = useRef(false);
+  /** The documents marked here, with the review each had before the press. */
+  const [marked, setMarked] = useState<GrayAreaReviews>({});
   const closeRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const mountResults = useCallback((node:HTMLDivElement|null)=>{
-    if(!node)return;
-    node.focus({preventScroll:true});
-    if(bodyRef.current)bodyRef.current.scrollTop=0;
-  },[]);
-  const sequence = useRef(0);
-  const escapeFirstRef = useRef<(()=>boolean)|null>(null);
-  const requestKey = JSON.stringify([vaultPath,selection.key,attempt]);
-  /** The code folder the person last let this panel check, and whether the next preview may go straight on to it. */
-  const approved = useRef<{sourcePath:string;again:boolean}|null>(null);
-  const check = useCallback(async (key:string,scope:GrayAreaScopePreview) => {
-    if(!vaultPath)return;
-    const ticket=sequence.current;
-    approved.current={sourcePath:scope.sourcePath,again:false};
-    setScanKey(key);
-    try{const snapshot=await readGrayAreaEvidence(vaultPath,selection.projectSlug,selection.uids,scope.bindingDigest);if(ticket===sequence.current)setResult({key,snapshot,error:null});}
-    catch(error){if(ticket===sequence.current)setResult({key,snapshot:null,error});}
-  },[vaultPath,selection]);
-  /** Checks once more; a folder the person has not agreed to yet is shown first. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const listScroll = useRef(0);
+  const [returnKey, setReturnKey] = useState<string | null>(null);
+
+  const all = useMemo(() => (snapshot ? buildGrayAreaCandidates(snapshot) : []), [snapshot]);
+  const isMarked = (slug: string) => slug in marked && reviews[slug] !== undefined && reviews[slug] !== marked[slug];
+  const standing = all.filter((row) => !(row.kind === 'changed-source' && isMarked(row.slug)));
+  const rows = standing.filter((row) => !view.dismissed.includes(findingKey(row)));
+  const hidden = standing.length - rows.length;
+  const page = view.page === null ? null : rows.find((row) => findingKey(row) === view.page) ?? null;
+  const pageKey = page ? findingKey(page) : null;
+  const sourcePath = check.scope?.sourcePath ?? '';
+
+  // A finding that was answered, or that no later check has, is no place to stay on.
+  const gone = snapshot !== null && view.page !== null && page === null;
+  useEffect(() => { if (gone) setView({ ...view, page: null }); }, [gone, setView, view]);
+
+  /** What was hidden or marked by hand comes back when a new check still finds it. */
   const checkAgain = () => {
-    if(approved.current)approved.current.again=true;
-    setAttempt(n=>n+1);
+    setMarked({});
+    setView({ ...view, dismissed: [] });
+    void check.checkAgain();
   };
-  useEffect(() => {
+  const toList = () => {
+    setReturnKey(pageKey);
+    setAsking(false);
+    setView({ ...view, page: null });
+  };
+  const openPage = (row: GrayAreaCandidate) => {
+    listScroll.current = bodyRef.current?.scrollTop ?? 0;
+    setAsking(false);
+    setView({ ...view, page: findingKey(row) });
+  };
+  useEscapeLayer({ open, onEscape: () => { if (pageKey) toList(); else onClose(); } });
+
+  // Focus follows the swap between the list and a page. Opening the panel gives it to Close.
+  const shownPage = useRef<string | null | undefined>(undefined);
+  useLayoutEffect(() => {
     if (!open) return;
-    sequence.current+=1;
-    closeRef.current?.focus();
-    let cancelled = false;
-    const read = async () => {
-      try {
-        const value = vaultPath ? await previewGrayAreaScope(vaultPath,selection.projectSlug) : null;
-        if (!cancelled) {
-          setSourceSelection(null);
-          setPreview({key:requestKey,value,error:null});
-          if (value&&approved.current?.again&&approved.current.sourcePath===value.sourcePath) void check(requestKey,value);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setSourceSelection(null);
-          setPreview({key:requestKey,value:null,error});
-        }
-      }
-    };
-    void read();
-    return () => { cancelled = true; sequence.current+=1; };
-  }, [open, requestKey, vaultPath, selection, check]);
-  useEscapeLayer({ open, onEscape: () => { if (!escapeFirstRef.current?.()) onClose(); } });
-  const current = result?.key === requestKey ? result : null;
-  const proposal = preview?.key===requestKey?preview:null;
-  const sourceAccess = grayAreaSourceAccessRequired(proposal?.error);
-  const error = current?.error??proposal?.error;
-  const { failure, leftOut } = checkFailure(error);
-  const sourceSelectionState = sourceSelection?.key===requestKey?sourceSelection:null;
-  useEffect(()=>{
-    if(sourceSelectionState&&!sourceSelectionState.busy)sourcePickerRef.current?.focus();
-  },[sourceSelectionState]);
-  const selectSource = async()=>{
-    if(!vaultPath||!sourceAccess||sourceSelectionState?.busy)return;
-    const ticket=sequence.current;
-    setSourceSelection({key:requestKey,busy:true,error:null});
-    let repreviewing=false;
-    try{
-      const selectedSourcePath=await pickTauriSourceDirectory(t('sourcePickerTitle'));
-      if(ticket!==sequence.current||!selectedSourcePath)return;
-      if(!selectedSourcePath)throw new Error('picker_failed');
-      repreviewing=true;
-      const value=await previewGrayAreaScope(vaultPath,selection.projectSlug,{selectedSourcePath,expectedBindingDigest:sourceAccess.bindingDigest});
-      if(ticket===sequence.current)setPreview({key:requestKey,value,error:null});
-    }catch(error){
-      if(ticket!==sequence.current)return;
-      if(repreviewing&&error!=='source_selection_mismatch')setPreview({key:requestKey,value:null,error});
-      else setSourceSelection({key:requestKey,busy:false,error:error==='source_selection_mismatch'?'sourceSelectionMismatch':'sourceSelectionFailed'});
-    }finally{
-      if(ticket===sequence.current){
-        setSourceSelection(current=>current?.key===requestKey?{...current,busy:false}:current);
-      }
+    const before = shownPage.current;
+    shownPage.current = pageKey;
+    if (before === pageKey) return;
+    const body = bodyRef.current;
+    if (pageKey) {
+      if (body) body.scrollTop = 0;
+      backRef.current?.focus({ preventScroll: true });
+    } else if (before === undefined) {
+      closeRef.current?.focus({ preventScroll: true });
+    } else {
+      if (body) body.scrollTop = listScroll.current;
+      if (!panelHoldsFocus(closeRef.current)) titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, pageKey]);
+  const returnTo = useMemo(() => returnKey === null ? null : {
+    key: returnKey,
+    ref: (row: HTMLElement | null) => { row?.focus({ preventScroll: true }); },
+  }, [returnKey]);
+
+  /** The act, once the files are shown to be the ones on screen; else the panel says they moved on. */
+  const guarded = async (act: (now: GrayAreaSnapshot) => void | Promise<void>, as: 'review' | 'other' = 'other') => {
+    if (actingNow.current) return;
+    actingNow.current = true;
+    setActing(as);
+    try {
+      const now = await check.current();
+      if (now) await act(now);
+    } finally {
+      actingNow.current = false;
+      setActing(null);
     }
   };
-  return <Surface ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
-    data-testid="gray-area-inspector" data-topology-camera-obstacle="side-panel"
-    className={`${styles.inspector} topology-ui-scale pointer-events-auto fixed bottom-[var(--map-panel-bottom-reserve)] z-40 flex max-h-[var(--map-inspector-max-height)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)] inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] w-[var(--map-panel-width)]`}>
-    <header className="flex shrink-0 items-start gap-3 border-b border-[color:var(--color-divider)] p-[var(--card-pad)]">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-caption text-[color:var(--color-text-secondary)]">{t('eyebrow')}</p><p className="break-words text-body text-[color:var(--color-text-secondary)]">{selection.label}</p></div>
-        <h2 id="gray-area-title" className="mt-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('entry')}</h2>
-      </div>
-      <CloseButton ref={closeRef} label={t('close')} onClick={onClose} />
-    </header>
-    <div ref={bodyRef} data-testid="gray-area-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-[var(--card-pad)]">
-      {previousResultAt?<p className="mb-3 text-caption text-[color:var(--color-text-secondary)]">{t('continuation.previousResult',{time:previousResultAt})}</p>:null}
-      {sourceAccess ? <div className="space-y-3 text-body" data-testid="gray-area-source-access">
-        <p role="status">{t('sourceAccessRequired')}</p>
-        <p className="break-words text-[color:var(--color-text-secondary)]">{t(sourceAccess.detail===NEWER_GRANTS?'sourceAccessNewerHint':'sourceAccessHint',{path:sourceAccess.sourcePath})}</p>
-        {sourceSelectionState?.error ? <p role="status">{t(sourceSelectionState.error)}</p>:null}
-        <Button ref={sourcePickerRef} className="max-w-full" busy={sourceSelectionState?.busy} onClick={()=>void selectSource()}><span className="min-w-0 whitespace-normal">{t('selectSourceFolder')}</span></Button>
-      </div> : proposal?.value && scanKey!==requestKey ? <div className="space-y-4" data-testid="gray-area-scope-preview" ref={mountResults} tabIndex={-1}><p className="text-body">{t('preview')}</p><p className="break-all rounded-card border border-[color:var(--color-divider)] p-3 font-mono text-caption">{proposal.value.sourcePath}</p><p className="text-caption text-[color:var(--color-text-secondary)]">{t('previewLimit',{limit:proposal.value.maxFiles})}</p><Button className="max-w-full" onClick={()=>void check(requestKey,proposal.value!)}><span className="min-w-0 whitespace-normal">{t('inspectFolder')}</span></Button></div> : !current && (!proposal || scanKey===requestKey) ? <div role="status" className="space-y-3 text-body text-[color:var(--color-text-secondary)]"><FileSearch size={ICON_SIZE.lg}/><p>{t('reading')}</p><p className="text-caption">{t('localOnly')}</p></div> : current?.snapshot && vaultPath ?
-        <Findings onReady={mountResults} enabled={open} escapeFirstRef={escapeFirstRef} key={current.snapshot.snapshotId} snapshot={current.snapshot} sourceRoot={proposal?.value?.sourcePath} vaultPath={vaultPath} vaultHandle={vaultHandle} onFocus={onFocus} onPrepare={onPrepare} onPrepareImprovement={onPrepareImprovement} onAnalyze={onAnalyze} runtimeLabel={runtimeLabel} canAnalyze={canAnalyze} busyConversation={busyConversation} projectUid={selection.projectUid} onRefresh={checkAgain}/> :
-        !error ? <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid="gray-area-local-folder-required">
-          <p>{t('localFolderRequired')}</p>
-          <p className="text-caption">{t('stillWorks')}</p>
-        </div> : <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid="gray-area-unavailable" data-failure={failure}>
-          {failure==='documents'?null:<p>{failure==='scope'?t('continuation.narrowScope'):t(`failure.${failure}`)}</p>}
-          {leftOut.length>0?<LeftOutDocuments documents={leftOut} sentence={t(failure==='documents'?'leftOut.blocked':'leftOut.title')}/>:null}
-          {failure==='code'||failure==='changed'?<p className="text-caption">{t(`failure.${failure}Hint`)}</p>:null}
-          {failure==='scope'?<Button variant="outline" onClick={()=>onNarrowScope?onNarrowScope():onClose()}>{t('continuation.chooseScopeAction')}</Button>:failure==='platform'?null:<Button variant="outline" onClick={checkAgain}><RefreshCw size={14}/>{t('retry')}</Button>}
-        </div>}
-    </div>
-  </Surface>;
-}
 
-function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,onPrepareImprovement,onAnalyze,runtimeLabel,canAnalyze,busyConversation,projectUid,onRefresh,escapeFirstRef,enabled,onReady }: { snapshot:GrayAreaSnapshot;sourceRoot?:string; vaultPath:string;vaultHandle?:FileSystemDirectoryHandle|null; onFocus:Props['onFocus']; onPrepare?:Props['onPrepare'];onPrepareImprovement?:Props['onPrepareImprovement']; onAnalyze?:Props['onAnalyze']; runtimeLabel?:string;canAnalyze?:boolean;busyConversation?:boolean;projectUid?:string; onRefresh:()=>void; escapeFirstRef:MutableRefObject<(()=>boolean)|null>;enabled:boolean;onReady:(node:HTMLDivElement|null)=>void }) {
-  const t = useTranslations('grayArea');
-  const tConnect = useTranslations('agentConnect');
-  const history=useInvestigationHistory(vaultHandle);
-  const [dismissed,setDismissed] = useState<Set<string>>(()=>new Set());
-  const page = grayAreaCandidatePage(snapshot,dismissed);
-  const candidates = page.candidates;
-  const visible = candidates;
-  const [expanded,setExpanded] = useState<string|null>(candidates[0]?.id ?? null);
-  const [witness,setWitness] = useState<{candidateId:string;source:GrayAreaWitness}|null>(null);
-  const sourceReturn=useRef<HTMLElement|null>(null);
-  const [scopeOpen,setScopeOpen]=useState(false);
-  useEffect(()=>{escapeFirstRef.current=witness?()=>{setWitness(null);return true;}:null;return()=>{escapeFirstRef.current=null;};},[escapeFirstRef,witness]);
-  const [stale,setStale] = useState(false);
-  const [busy,setBusy] = useState(false);
-  const actionBusy=useRef(false);
-  const [notice,setNotice] = useState<string|null>(null);
-  const live = useRef(true);
-  useEffect(()=>{live.current=enabled;return()=>{live.current=false;};},[enabled]);
-  const guarded = async (action:()=>void|Promise<void>) => {
-    if (stale || actionBusy.current) return;
-    actionBusy.current=true;
-    setBusy(true); setNotice(null);
-    try {
-      const current = await checkGrayAreaEvidence(vaultPath,snapshot);
-      if (!live.current) return;
-      if (!current) {setStale(true);setWitness(null);return;}
-      await action();
-    } catch { if(live.current){setStale(true);setWitness(null);} }
-    finally {actionBusy.current=false;if(live.current)setBusy(false);}
+  const codeUnread = snapshot !== null && page !== null && isChangeUnread(snapshot, page);
+  const { projectUid } = selection;
+  const request = snapshot && page ? buildGrayAreaInvestigation(snapshot, page, projectUid ? { projectUid, explicit: true } : undefined) : null;
+  const packet = request ? parseInvestigationPacket(request) : null;
+  const match = packet && history ? latestInvestigationMatch(history.runs, packet) : null;
+  const run = agent.run && agent.run.finding === pageKey ? agent.run : null;
+  /** One question at a time: the agent is busy for this finding while it works on another one's. */
+  const asked = run === null && agent.run?.state === 'running' ? { ...agent, busy: true } : agent;
+  /** The folder's record holds this question's answer. A whole one counts over the end the panel last heard; a stopped turn is recorded too. */
+  const recorded = run !== null && match !== null && Date.parse(match.run.createdAt) >= run.startedAt
+    && (run.state === 'answered' || match.run.origin.outcome === 'completed');
+
+  const askLabel = agent.label ? t('askBtn', { agent: agent.label }) : t('askBtnNone');
+  const askButton = (
+    <Button variant="outline" size="sm" className={cn(ACTION, asking && 'bg-[color:var(--map-panel-row-active)] hover:bg-[color:var(--map-panel-row-active)]')}
+      aria-expanded={asking} disabled={run?.state === 'running'} onClick={() => setAsking(!asking)}><span className="truncate">{askLabel}</span></Button>
+  );
+  const hide = () => {
+    if (!pageKey) return;
+    setAsking(false);
+    setReturnKey(null);
+    setView({ page: null, dismissed: [...view.dismissed, pageKey] });
   };
-  const label = (slug:string|null) => snapshot.nodes.find(n=>n.slug===slug)?.title ?? slug ?? '';
-  return <div ref={onReady} tabIndex={-1} role="group" aria-label={t('entry')} className="space-y-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]">
-    <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('boundary')}</p>
-    {snapshot.leftOut?.length?<LeftOutDocuments documents={snapshot.leftOut} sentence={t('leftOut.title')}/>:null}
-    {sourceRoot?<p className="break-all font-mono text-caption text-[color:var(--color-text-secondary)]">{sourceRoot}</p>:null}
-    {stale ? <div ref={onReady} tabIndex={-1} role="status" className="space-y-3 rounded-card border border-[color:var(--color-divider)] p-[var(--card-pad)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]"><p className="text-body">{t('stale')}</p><Button onClick={onRefresh} variant="outline">{t('refresh')}</Button></div> : null}
-    {visible.length===0 ? <div role="status" className="space-y-2 py-4"><h3 className="text-body font-[var(--font-weight-strong)]">{dismissed.size ? t('foldedAll') : t('empty')}</h3><p className="text-caption text-[color:var(--color-text-secondary)]">{t('emptyLimit')}</p></div> : null}
-    {visible.map(candidate=>{
-      const active=expanded===candidate.id;
-      const request=projectUid?buildGrayAreaInvestigation(snapshot,candidate,{projectUid,explicit:true}):null;
-      const detailsId=`gray-area-${encodeURIComponent(candidate.id)}`;
-      return <article key={candidate.id} data-testid={`gray-area-${candidate.kind}`} className="overflow-hidden rounded-card border border-[color:var(--color-divider)]">
-        <RowButton size="md" tone="strong" hoverSurface="lift" aria-expanded={active} aria-controls={detailsId} onClick={()=>setExpanded(active?null:candidate.id)}>
-          <span className="min-w-0 flex-1 text-left"><span className="block whitespace-normal break-words text-body-lg font-[var(--font-weight-strong)]">{label(candidate.slug)}{candidate.relatedSlug ? ` · ${label(candidate.relatedSlug)}` : ''}</span><span className="mt-1 block whitespace-normal text-caption text-[color:var(--color-text-secondary)]">{t(`kind.${candidate.kind}`)}</span></span><ChevronDown size={16} className="shrink-0"/>
-        </RowButton>
-        <Surface open={active} id={detailsId} motion="overlay" className="space-y-3 border-t border-[color:var(--color-divider)] p-3">
-          <dl className="space-y-2">
-            <Fact label={t('observed')} value={candidate.kind==='recorded-gap'?candidate.statement:candidate.kind==='missing-link'?t('importFact'):t('driftFact')} detail={candidate.kind==='missing-link'?candidate.statement:undefined}/>
-            <Fact compact label={t('relevance')} value={t('pathRelevance',{path:formatRecordedPath(snapshot,candidate.path,label)})}/>
-            <Fact unknown label={t('unknown')} value={t(candidate.currency==='recorded-unverified'?'recordedUnknown':candidate.kind==='missing-link'?'importUnknown':'driftUnknown')}/>
-            <Fact compact label={t('nextRead')} value={t(candidate.kind==='recorded-gap'?'readGap':candidate.kind==='missing-link'?'readImport':'readDrift')}/>
-          </dl>
-          <div className="space-y-2">
-            <p className="text-caption text-[color:var(--color-text-secondary)]">{t('source')}</p>
-            {candidate.sourcePaths.length ? candidate.sourcePaths.map(path=>{
-              const source=snapshot.witnesses.find(w=>w.path===path && w.status==='read');
-              return source ? <RowButton key={path} className={styles.sourceRow} tone="secondary" hoverSurface="lift" size="sm" onClick={event=>{sourceReturn.current=event.currentTarget;void guarded(()=>setWitness({candidateId:candidate.id,source}));}} disabled={stale||busy}><FileSearch size={14} className="shrink-0"/><span className="min-w-0 flex-1 break-all text-left font-mono text-body leading-body">{path}:{source.actualRange?.startLine}–{source.actualRange?.endLine}</span><ArrowRight size={14} aria-hidden className="shrink-0"/></RowButton> : <p key={path} className="break-all text-body leading-body text-[color:var(--color-text-tertiary)]">{path} · {t('notCaptured')}</p>;
-            }) : <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('noExactPath')}</p>}
-          </div>
-          <SourceExcerpt source={witness?.candidateId===candidate.id?witness.source:null} measuredAt={snapshot.measuredAt} onClose={()=>setWitness(null)} onExited={()=>{if(sourceReturn.current?.isConnected)sourceReturn.current.focus();}}/>
-          {projectUid&&history?<InvestigationResult runs={history.runs} snapshot={snapshot} candidate={candidate} projectUid={projectUid} disabled={stale||busy||Boolean(busyConversation)||!onPrepareImprovement||!sourceRoot} onPrepare={(request,row)=>void guarded(()=>onPrepareImprovement?.(request,row,snapshot,sourceRoot!))}/>:null}
-          <div className="space-y-2" data-testid="gray-area-next-analysis">
-            <p className={cn(runtimeLabel||busyConversation?'text-caption text-[color:var(--color-text-secondary)]':'text-body leading-body text-[color:var(--color-text-tertiary)]')}>{busyConversation?t('continuation.busy'):runtimeLabel?t('continuation.transfer',{runtime:runtimeLabel}):t('continuation.agentUnavailable')}</p>
-            {runtimeLabel?<p className="text-caption text-[color:var(--color-text-tertiary)]">{t('continuation.modelUnknown')}</p>:null}
-            {request?<Disclosure summary={t('continuation.requestDetails')}><pre data-testid="gray-area-exact-request" className="whitespace-pre-wrap break-words font-mono text-caption">{request}</pre></Disclosure>:null}
-            {runtimeLabel?<Button busy={busy} disabled={stale||!canAnalyze||!onAnalyze||!request||!sourceRoot} onClick={()=>void guarded(()=>onAnalyze?.(request!,candidate,snapshot,sourceRoot!))}>{t('continuation.analyze')}</Button>
-              /* Nobody can analyze yet, so the press becomes the way to connect who will. */
-              :<Link {...AGENTS_CHAT_ADDRESS} data-testid="gray-area-connect-agent" className={cn(buttonVariants())}>{tConnect('title')}</Link>}
-            <p className="text-caption text-[color:var(--color-text-secondary)]">{t('continuation.packetLimits')}</p>
-          </div>
-          <div className="space-y-2"><RowButton size="md" tone="accent" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onFocus(candidate))}><span className="min-w-0 flex-1 break-words">{t(candidate.kind==='missing-link'?'compareConcepts':'showPath')}</span><ArrowRight size={14} className="shrink-0"/></RowButton><div className="flex flex-wrap items-center gap-2"><Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(async()=>{const copied=await copyText(buildGrayAreaInvestigation(snapshot,candidate));setNotice(t(copied?'copied':'copyFailed'));})}><Copy size={14} className="shrink-0"/><span className="min-w-0 whitespace-normal break-words">{t('copy')}</span></Chip>
-          {onPrepare?<Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onPrepare(buildGrayAreaInvestigation(snapshot,candidate),candidate,snapshot,sourceRoot))}><span className="min-w-0 whitespace-normal break-words">{t('prepare')}</span></Chip>:null}</div></div>
-          {onPrepare?<p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('draftOnly')}</p>:null}
-          <div className="border-t border-[color:var(--color-divider)] pt-2"><button type="button" className={controlClass({shape:'link',size:'sm',tone:'secondary',hoverInk:'strong'})} onClick={()=>{const next=new Set([...dismissed,candidate.id]);setDismissed(next);setExpanded(grayAreaCandidatePage(snapshot,next).candidates[0]?.id??null);setWitness(null);}}>{t('dismiss')}</button></div>
-        </Surface>
-      </article>;
-    })}
-    {notice ? <p role="status" className="flex items-center gap-2 text-caption"><Check size={14}/>{notice}</p> : null}
-    {busy ? <p role="status" className="text-caption">{t('checking')}</p> : null}
-    {dismissed.size ? <RowButton tone="secondary" hoverSurface="lift" onClick={()=>setDismissed(new Set())}>{t('restore',{count:dismissed.size})}</RowButton> : null}
-    <footer className="space-y-2 border-t border-[color:var(--color-divider)] pt-3 text-caption text-[color:var(--color-text-secondary)]">
-      {history?.limited||history?.unavailable?<p role="status">{t('continuation.historyLimited')}</p>:null}
-      <p>{t('candidateCoverage',{total:page.total,omitted:page.omitted})}</p>
-      <RowButton tone="secondary" hoverSurface="lift" aria-expanded={scopeOpen} onClick={()=>setScopeOpen(!scopeOpen)}><span className="min-w-0 flex-1 break-words">{t('scopeDetails')}</span><ChevronDown size={14} className="shrink-0"/></RowButton>
-      <Surface open={scopeOpen} motion="overlay" className="space-y-2">
-        <p>{snapshot.coverage.importsAvailable?t('coverage',{count:snapshot.coverage.filesScanned,limit:snapshot.coverage.maxFiles}):t('scanUnavailable')}</p>
-        {snapshot.basis.sourceRoots?.length ? <div className="space-y-1">
-          <p id="gray-area-source-folders-label">{t('sourceFolders')}</p>
-          <ul aria-labelledby="gray-area-source-folders-label" className="space-y-1">
-            {snapshot.basis.sourceRoots.map(folder=><li key={folder} className="break-all font-mono">{folder&&folder!=='.'?folder:t('sourceFolderRoot')}</li>)}
-          </ul>
-        </div> : <p>{t('sourceFoldersUnknown')}</p>}
-        {snapshot.coverage.importsLimited||snapshot.coverage.readsLimited ? <p>{t('limited')}</p>:null}
-        <p>{t('scopeBoundary')}</p><p>{t('coverageUnknown')}</p><p>{t('sessionOnly')}</p>{onPrepare?<p>{t('prepareBoundary')}</p>:null}
-      </Surface>
-    </footer>
-  </div>;
-}
-function Fact({label,value,detail,compact=false,unknown=false}:{label:string;value:string;detail?:string;compact?:boolean;unknown?:boolean}) { return <div className={cn(styles.fact,compact&&styles.compactFact,unknown&&styles.unknown)}><dt className="text-caption text-[color:var(--color-text-tertiary)]">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-body leading-body text-[color:var(--color-text-secondary)]">{value}{detail ? <code className={styles.observedPath}>{detail}</code>:null}</dd></div>; }
 
-function SourceExcerpt({source,measuredAt,onClose,onExited}:{source:GrayAreaWitness|null;measuredAt:string;onClose:()=>void;onExited:()=>void}) {
-  const t=useTranslations('grayArea');const shown=useHeldValue(source,source?.path??'');
-  const mountSource=useCallback((node:HTMLDivElement|null)=>{if(node&&source){node.focus({preventScroll:true});node.scrollIntoView({block:'start'});}},[source]);
-  return <Surface open={Boolean(source)} onExited={onExited} motion="overlay" className="space-y-2 border-t border-[color:var(--color-divider)] pt-3" data-testid="gray-area-source-witness">
-    <div tabIndex={-1} ref={mountSource} role="region" aria-label={t('source')} className="space-y-2 rounded-chip focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]">
-      <div className="flex items-start gap-2"><p className="min-w-0 flex-1 break-all text-body leading-body font-mono">{shown?.path}:{shown?.actualRange?.startLine}–{shown?.actualRange?.endLine}</p><CloseButton label={t('closeSource')} onClick={onClose} /></div>
-      <p className="text-caption text-[color:var(--color-text-secondary)]">{t('capturedSource',{time:measuredAt})}</p><pre className="whitespace-pre-wrap break-words text-body leading-body font-mono">{shown?.text}</pre><p className="break-all font-mono text-caption text-[color:var(--color-text-tertiary)]">SHA256 {shown?.fullFileSha256}</p>
-    </div>
-  </Surface>;
+  let title: ReactNode = t('entry');
+  let subtitle: ReactNode = null;
+  let body: ReactNode;
+  let foot: ReactNode = null;
+  if (!vaultPath) {
+    body = <NoFolder />;
+  } else if (check.error) {
+    body = <CheckFailed check={check} onNarrowScope={onNarrowScope} />;
+  } else if (!snapshot) {
+    body = <FirstStep check={check} selection={selection} />;
+  } else if (page) {
+    title = names(page.slug);
+    body = (
+      <div className="space-y-5 px-4 py-4" data-testid="gray-area-finding" data-kind={page.kind}>
+        <FindingPage key={pageKey} snapshot={snapshot} row={page} nameOf={names} onShowOnMap={() => onFocus(page)} onReadChange={check.readChange} />
+      </div>
+    );
+    let block: ReactNode = null;
+    if (run?.state === 'running') block = <RunBlock run={run} agent={agent} />;
+    else if (asking) {
+      block = <AskBlock
+        agent={asked} busy={acting !== null} code={sentCode(snapshot, page)} prompt={codeUnread || !request ? null : asSent(request, page, false)}
+        onSend={onAnalyze && packet ? () => void guarded((now) => {
+          // What is sent is what was shown: a check read again meanwhile has another text.
+          if (now.snapshotId !== snapshot.snapshotId) return;
+          setAsking(false);
+          onAnalyze(request!, page, now, sourcePath);
+        }) : undefined}
+        onCopy={() => copyText(asSent(request ?? '', page, false))}
+        onDraft={onPrepare && !asked.busy ? () => void guarded((now) => {
+          setAsking(false);
+          onPrepare(buildGrayAreaInvestigation(now, page), page, now, sourcePath);
+        }) : undefined}
+      />;
+    } else if (run && !recorded) block = <RunBlock run={run} agent={agent} />;
+    else if (match) {
+      const send = onAnalyze ?? onPrepare;
+      const fixRequest = improvementRequest(request!, match.run);
+      block = <AnswerBlock
+        key={`${match.run.id}:${match.status}`} match={match} agentLabel={agent.label ?? t('anAgent')} onOpenChat={agent.onOpenChat} busy={acting !== null}
+        fix={send && !asked.busy && match.status === 'current' && match.run.origin.outcome === 'completed' ? {
+          prompt: asSent(fixRequest, page, true),
+          onAsk: () => void guarded((now) => { if (now.snapshotId === snapshot.snapshotId) send(fixRequest, page, now, sourcePath, match.run); }),
+        } : undefined}
+      />;
+    }
+    const isLink = page.kind === 'missing-link';
+    const edit = <Button variant="outline" size="sm" className={ACTION} onClick={() => onEdit(page.slug)}><span className="truncate">{t('edit')}</span></Button>;
+    // A question under way outlasts the check it was asked from: its progress and its Stop stay.
+    if (stale && run?.state !== 'running') block = null;
+    const answered = block ? <div data-answer-room className={cn('max-h-[45vh] shrink-0 overflow-y-auto border-t p-4', DIVIDER)}>{block}</div> : null;
+    foot = stale ? answered : <>
+      {answered}
+      <div className={cn('shrink-0 space-y-2 border-t px-4 py-3', DIVIDER)}>
+        <div className="flex gap-2">
+          {isLink
+            ? <Button variant="outline" size="sm" className={ACTION} disabled={!onAddRelation} onClick={() => onAddRelation?.(page)}><span className="truncate">{t('addRel')}</span></Button>
+            : edit}
+          {page.kind === 'changed-source'
+            ? <Button variant="outline" size="sm" className={ACTION} busy={reviewing || acting === 'review'} busyLabel={t('saving')} disabled={codeUnread} onClick={() => void guarded(() => {
+              setMarked({ ...marked, [page.slug]: reviews[page.slug] });
+              onStillRight(page.slug, names(page.slug));
+            }, 'review')}><span className="truncate">{t('right')}</span></Button>
+            : <Button variant="outline" size="sm" className={ACTION} onClick={hide}>{t('hide')}</Button>}
+          {askButton}
+        </div>
+        <p className={cn(NOTE, 'break-keep')}>{t(page.kind === 'changed-source' ? 'rightNote' : 'hideNote')}</p>
+      </div>
+    </>;
+  } else {
+    const set = selection.label;
+    const named = { set: set ? 'yes' : 'none', name: set ?? '' };
+    const nothing = rows.length === 0;
+    title = nothing ? t(snapshot.coverage.dates === 'compared' ? 'noneTitle' : 'datesTitle', named) : t('title', { ...named, count: rows.length });
+    if (!nothing) subtitle = t(rows.every((row) => row.kind === 'changed-source') ? 'lead' : 'leadMixed');
+    body = <>
+      {nothing ? <NothingFound check={check} snapshot={snapshot} settled={all.length > 0} onAgain={checkAgain} /> : null}
+      {!nothing || hidden > 0 ? (
+        <FindingList snapshot={snapshot} rows={rows} nameOf={names} onOpen={openPage} returnTo={returnTo} hidden={hidden} onRestore={() => setView({ ...view, dismissed: [] })} />
+      ) : null}
+      {nothing ? null : <DatesNote coverage={snapshot.coverage} className={cn(NOTE, 'block border-t px-4 py-3', DIVIDER)} />}
+      {snapshot.leftOut?.length ? <div className={cn('border-t px-4 py-3.5', DIVIDER)}><LeftOutDocuments documents={snapshot.leftOut} /></div> : null}
+      {history?.limited || history?.unavailable ? <p className={cn(NOTE, 'break-keep border-t px-4 py-3', DIVIDER)}>{t('continuation.historyLimited')}</p> : null}
+    </>;
+    foot = <CheckEvidence snapshot={snapshot} sourcePath={sourcePath} rows={rows} />;
+  }
+
+  return (
+    <Surface
+      ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
+      data-testid="gray-area-inspector" data-fixed-surface-role="selected-node-inspector" data-topology-camera-obstacle="side-panel"
+      className="topology-ui-scale pointer-events-auto fixed inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] z-40 flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)]"
+    >
+      <header className={cn('flex shrink-0 items-start gap-2 border-b p-4', DIVIDER)}>
+        {page ? <IconButton ref={backRef} size="md" hoverInk="strong" hoverSurface="lift" className="-my-1 -ml-1.5" label={t('back')} onClick={toList}><ChevronLeft size={ICON_SIZE.lg} aria-hidden /></IconButton> : null}
+        <div className="min-w-0 flex-1">
+          <h2 id="gray-area-title" ref={titleRef} tabIndex={-1} className="break-words text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)] focus-visible:outline-hidden">{title}</h2>
+          {subtitle ? <p className={cn(NOTE, 'mt-1 break-keep')}>{subtitle}</p> : null}
+        </div>
+        <CloseButton ref={closeRef} className="-my-1.5 -mr-1.5" label={t('close')} onClick={onClose} />
+      </header>
+      <div ref={bodyRef} data-testid="gray-area-body" className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain">{body}</div>
+      {foot}
+      {stale && snapshot ? (
+        <div data-testid="gray-area-stale" className={cn('shrink-0 space-y-2 border-t px-4 py-3', DIVIDER)}>
+          <p role="status" className={cn(SECONDARY, 'break-keep')}>{t('stale')}</p>
+          <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={checkAgain}>{t('refresh')}</Button>
+        </div>
+      ) : null}
+    </Surface>
+  );
+}
+
+/** Whether focus already stands on something in the panel, such as the row a person came back to. */
+function panelHoldsFocus(close: HTMLButtonElement | null): boolean {
+  const panel = close?.closest('aside');
+  return Boolean(panel?.contains(document.activeElement) && document.activeElement !== document.body);
 }

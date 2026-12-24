@@ -10,7 +10,7 @@ const relation = (source: string, target: string, relationType: string) => ({ so
 const tokens: FlatLayoutSettings['tokens'] = {
   capSpacing: 36, domainClearance: 58, clusterGap: 56, hubClearance: 110, aspect: 1.6, elementPitch: 13, elementHole: 22,
   orphanPitch: 22, flowWeight: 0.6, anchorWeight: 0.12, anchorReach: 3, domainIterations: 400, capabilityIterations: 240,
-  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84,
+  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84, projectChannelPx: 96, projectBlockAirPx: 56, projectHeldPx: 64,
 };
 const graph: MapGraph = { nodes: [concept('domain:a', 'domain'), concept('domain:b', 'domain')], edges: [] };
 const places = conceptPlaces(graph.nodes);

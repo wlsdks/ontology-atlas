@@ -56,7 +56,7 @@ test('one saved answer makes the header door Open saved answer with the question
   await expect(door).toHaveCount(1);
   await expect(page.getByTestId('library-question-desk').getByTestId('library-questions-open')).toHaveCount(0);
   await door.click();
-  await expect(page.getByTestId('retained-answer-context')).toBeVisible();
+  await expect(page.getByTestId('retained-answer-footer')).toBeVisible();
 });
 
 test('a folder with no wiki page starts from three of its sources and leads to the rest', async ({ page }) => {

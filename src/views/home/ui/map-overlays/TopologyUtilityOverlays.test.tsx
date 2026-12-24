@@ -42,6 +42,7 @@ function TheMap({ creating = false, agentAsks = false, view = { neural: false, h
     <IntlProvider locale="en" messages={messages} timeZone="UTC">
       <input aria-label="words" defaultValue="half a na" />
       <TopologyUtilityOverlays
+        concepts={[]}
         onAskAgent={vi.fn()}
         ontologySearchOpen={searchOpen} setOntologySearchOpen={setSearchOpen}
         shortcutsOpen={false} setShortcutsOpen={vi.fn()} docsDrawerOpen={false} setDocsDrawerOpen={vi.fn()}

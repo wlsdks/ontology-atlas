@@ -50,6 +50,9 @@ pub(crate) enum EditOf {
 pub(crate) enum Over<'a> {
     /// The exact bytes the file must still hold, compared byte for byte, never decoded.
     Bytes(&'a [u8]),
+    /// The sha256, in lower hex, of the bytes the file must still hold, for a file too large to be
+    /// carried whole.
+    Sha256(&'a str),
     /// The modification time, in milliseconds, the file must still have.
     ReadAt(f64),
     /// Nothing may be at the name.

@@ -1,7 +1,12 @@
 import type { DialAttention, DialEvidence, DialEvidenceView, DialModel } from "./dial-shapes";
 
 export function dialConceptTotal(model: DialModel): number {
-  return model.domainOf.size + (model.projectId === null ? 0 : 1);
+  return model.domainOf.size + model.projects.length;
+}
+
+/** Whether `id` is a project the map draws. O(projects), and O(1) in a folder of one. */
+export function isProject(model: DialModel, id: string | null | undefined): boolean {
+  return id !== null && id !== undefined && (id === model.projectId || (model.projects.length > 1 && model.projects.some((project) => project.id === id)));
 }
 
 const evidenceViews = new WeakMap<DialModel, { evidence: ReadonlyMap<string, DialEvidence> | null; view: DialEvidenceView }>();

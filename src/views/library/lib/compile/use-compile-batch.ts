@@ -4,6 +4,8 @@ import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { COMPILE_BATCH_SIZE, selectCompileBatch } from "@/features/library";
 import { useIsUnsent } from "@/widgets/acp-chat-panel";
 
+import { beginWritingRun, dropWritingRun, endWritingRun, takeWritingRun, type WritingRun } from "./writing-run";
+
 /**
  * The bounded Continue request and what came back from it. Which sources an earlier request named
  * and left without a page is session-only memory: it lives in this module, per folder, survives the
@@ -47,16 +49,19 @@ function abandon(key: string): void {
   const session = readSession(key);
   if (session.inFlight.length === 0 || session.started) return;
   writeSession(key, { ...session, inFlight: [], request: null, started: false });
+  dropWritingRun(key);
 }
 
 /** A turn began for these sources, which a connection that failed or was stopped before it had dropped. */
 export function compileTurnBegan(key: string, sources: readonly string[]): void {
   const session = readSession(key);
   if (session.inFlight.length === 0 && sources.length > 0) writeSession(key, { ...session, inFlight: sources, request: null });
+  if (sources.length > 0) takeWritingRun(key, sources, Date.now());
 }
 
 /** That turn ended, whether or not a Library stood to see it run. */
-export function compileTurnEnded(key: string): void {
+export function compileTurnEnded(key: string, end: Pick<NonNullable<WritingRun["end"]>, "how" | "stopReason">): void {
+  endWritingRun(key, { ...end, at: Date.now() });
   const session = readSession(key);
   if (session.inFlight.length > 0 && !session.started) writeSession(key, { ...session, started: true });
 }
@@ -179,7 +184,10 @@ export function useCompileBatch({
 
   const sentAs = useCallback((request: number | null) => {
     const current = readSession(key);
-    if (current.inFlight.length > 0) writeSession(key, { ...current, request });
+    if (current.inFlight.length === 0) return;
+    writeSession(key, { ...current, request });
+    // A local turn is followed on its own card.
+    if (request !== null) beginWritingRun(key, current.inFlight, Date.now());
   }, [key]);
 
   const finish = useCallback(() => abandon(key), [key]);

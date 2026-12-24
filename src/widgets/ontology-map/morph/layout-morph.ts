@@ -42,10 +42,10 @@ export function chooseLayoutSwitch({
 }
 
 /** The concept each concept sits in: a domain in the project, an element in its capability or its domain. */
-export function containmentParents({ projectId, domainOf, capabilityOf }: DialModel): ReadonlyMap<string, string> {
+export function containmentParents({ projectId, projects, projectOf, domainOf, capabilityOf }: DialModel): ReadonlyMap<string, string> {
   const parents = new Map<string, string>();
   for (const [id, domain] of domainOf) {
-    const parent = id === domain ? projectId : capabilityOf.get(id) ?? domain;
+    const parent = id === domain ? (projects.length > 1 ? projectOf.get(id) ?? null : projectId) : capabilityOf.get(id) ?? domain;
     if (parent !== null) parents.set(id, parent);
   }
   return parents;

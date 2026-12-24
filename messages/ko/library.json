@@ -380,7 +380,22 @@
     "seeEarlier": "먼저 있던 자료 보기",
     "seeNamed": "{name} 보기",
     "rowChanged": "바뀜",
-    "gone": "{name} 파일이 sources/에 더 없어요. 자료 첫 화면으로 돌아왔어요."
+    "gone": "{name} 파일이 sources/에 더 없어요. 자료 첫 화면으로 돌아왔어요.",
+    "takeBack": "되돌리기",
+    "takeBackLast": "방금 넣은 {count, number}개 되돌리기",
+    "takenBack": "넣은 자료 {count, number}개를 되돌렸어요",
+    "takenBackExcept": "{count, number}개를 되돌리고 {kept, number}개는 그대로 뒀어요",
+    "takenBackNone": "되돌리지 않았어요. {count, number}개가 그대로 있어요",
+    "takeBackBusy": "다른 자료를 넣는 중이에요. 끝나면 다시 되돌려 주세요.",
+    "takeBackFailed": "되돌리지 못했어요. 파일은 그대로예요.",
+    "kept": {
+      "changed": "넣은 뒤에 내용이 바뀌었어요",
+      "gone": "넣은 자리에 없어요",
+      "originalGone": "원래 파일이 없어서 이것만 남아 있어요",
+      "originalChanged": "원래 파일이 바뀌어서 그때 내용은 이것만 남아 있어요",
+      "replaced": "전에 넣은 것을 새 내용으로 바꾼 파일이에요",
+      "unremovable": "지울 수 없는 파일이에요"
+    }
   },
   "wiki": {
     "listAria": "이 폴더의 위키 문서",
@@ -656,7 +671,7 @@
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
-        "unheaded": "제목 없는 부분",
+        "unheaded": "첫 부분",
         "anchor": "주소 {anchor}"
       }
     },
@@ -850,52 +865,66 @@
     "ask": "질문하기",
     "empty": "자료에 대해 질문한 뒤 대화에서 ‘위키에 저장’을 선택하세요. 저장한 질문이 여기에 모여요.",
     "provenance": "자료 확인은 파일의 변경 여부만 알려줘요. 답의 정확성이나 에이전트가 읽은 자료 버전을 증명하지 않아요.",
-    "state": {
-      "changed": "인용한 자료가 바뀌었어요",
-      "missing": "인용한 자료가 없어요",
-      "new-sources": "새 자료를 리뷰해 주세요",
-      "rewritten": "인용한 자료가 바뀌었고, 이 답은 그 버전으로 다시 쓰였어요",
-      "unmeasured": "저장한 뒤 자료가 바뀌었는지 알 수 없어요",
-      "unchanged": "지난 자료 확인 이후 변경 없음"
-    },
     "alternatives": "갱신 대안 {count, number}개",
     "historyProblem": "이력을 확인해 주세요",
     "evidence": "답의 근거와 이전 답",
     "refresh": "에이전트에게 답 다시 쓰게 하기",
     "back": "질문 목록으로",
-    "refreshUnavailable": "답 갱신에는 앱에 연결된 코딩 에이전트가 필요해요. 여기서는 답과 자료, 이전 버전을 읽을 수 있어요.",
-    "phase": {
-      "preparing": "근거 확인 중…",
-      "running": "새 답을 준비하는 중…",
-      "saving": "새 버전 저장 중…"
-    },
-    "compareTitle": "갱신할 답 비교",
-    "compareHint": "자료와 직접 남긴 메모, 미해결 질문을 비교하세요. 저장하면 이전 문서를 보존하고 새 초안을 만들어요.",
-    "before": "이전에 저장한 답",
-    "after": "새 답 초안",
-    "rawText": "정확한 Markdown 보기",
-    "sourceDelta": "인용 자료 {added}개 추가 · {removed}개 제외",
-    "sameSources": "같은 자료를 인용하는 초안이에요.",
-    "removedLines": "빠지거나 바뀐 이전 문장 {count, number}개",
-    "closeCompare": "계속 읽기",
-    "saveDraft": "새 초안으로 저장",
-    "reviewDraft": "갱신 초안 비교",
-    "saved": "새 답 초안을 저장했어요. 이전 버전도 보존했어요.",
-    "savedNeedsReview": "초안은 저장했지만 비교 근거를 다시 확인해야 해요. 두 버전 모두 보존했어요.",
-    "refreshHint": "연결한 코딩 에이전트와 해당 제공자에게 초안을 요청해요. 에이전트는 기존 폴더 권한으로 실행돼요. Atlas에서는 비교 후 ‘새 초안으로 저장’을 누르면 새 답을 저장해요.",
+    "savedNeedsReview": "새 답으로 바꿨지만 그사이 자료가 또 바뀌었어요. 이전 답도 남아 있어요.",
     "refreshBlockedHistory": "이력을 확인해 주세요. 이전 버전 연결이 올바르지 않아 갱신 초안을 요청할 수 없어요. 파일 맨 위 frontmatter의 answer_thread 값을 고친 뒤 다시 열어 주세요.",
-    "refreshFailed": "갱신 초안을 요청하지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
-    "replaced": "이전 답이에요. 새 답이 이 답을 대신해요.",
+    "refreshFailed": "답을 다시 써 달라고 요청하지 못했어요.",
+    "replaced": "이전 답이에요",
     "currentSays": "지금 답: {answer}",
     "openCurrent": "지금 답 보기",
     "earlier": "이전 답 {count, number}개",
     "historyMissing": "이 답이 대신한 이전 답이 폴더에 없어요. 답은 그대로 쓸 수 있어요.",
     "historyBroken": "이전 답과의 연결이 잘못 적혀 있어요. 파일 맨 위 frontmatter의 answer_previous 값을 확인해 주세요.",
-    "paths": {
-      "changed": "바뀐 자료",
-      "missing": "없는 자료",
-      "added": "리뷰할 새 자료",
-      "rewritten": "다시 쓴 자료"
+    "band": {
+      "asks": {
+        "arrived": "이 답을 쓴 뒤 새 자료가 들어왔어요",
+        "changed": "이 답을 쓴 뒤 자료가 바뀌었어요",
+        "missing": "이 답이 인용한 자료가 폴더에 없어요",
+        "pages": "이 답이 가리키는 위키 문서를 다시 썼어요",
+        "mixed": "이 답을 쓴 뒤 자료가 달라졌어요"
+      },
+      "names": "{names} 외 {count, number}개",
+      "writing": {
+        "arrived": "새 자료를 읽고 답을 다시 쓰고 있어요",
+        "other": "자료를 읽고 답을 다시 쓰고 있어요"
+      },
+      "writingLine": "{elapsed}째. 이전 답은 그대로 있어요",
+      "stop": "중지",
+      "busy": "에이전트가 하던 일을 끝내면 누를 수 있어요",
+      "rewrote": {
+        "arrived": "새 자료 <strong>{name}</strong>{josa} 읽고 답을 다시 썼어요",
+        "changed": "바뀐 자료 <strong>{name}</strong>{josa} 읽고 답을 다시 썼어요",
+        "other": "자료를 읽고 답을 다시 썼어요"
+      },
+      "same": "자료를 읽었지만 답은 그대로예요",
+      "sameNew": "새 자료를 읽었지만 답은 그대로예요",
+      "sameLine": "첫 문장은 같고, 아래 내용만 다시 썼어요.",
+      "before": "이전 답",
+      "after": "새 답",
+      "use": "새 답으로 바꾸기",
+      "keep": "이전 답 그대로 두기",
+      "seeBefore": "이전 답 전체 보기",
+      "useNote": "바꾸면 이 폴더의 wiki/answers에 저장돼요. 이전 답도 남아서 되돌릴 수 있어요.",
+      "waitsLine": "새 답: {answer}",
+      "waitsSame": "첫 문장은 새 답과 같아요",
+      "seeNew": "새 답 보기",
+      "failed": "답을 다시 쓰지 못했어요",
+      "failedLine": "{reason} 이전 답은 그대로예요.",
+      "retry": "다시 시도",
+      "lost": "{agent} 연결이 끊겼어요.",
+      "unreached": "{agent}에 연결하지 못했어요.",
+      "stopped": "중지했어요",
+      "stoppedLine": "이전 답은 그대로예요.",
+      "again": "다시 쓰게 하기",
+      "unsaved": "아직 저장하지 않은 새 답",
+      "justNow": "방금",
+      "arrived": "새 답이 왔어요",
+      "used": "새 답으로 바꿨어요. 이전 답도 남아 있어요.",
+      "putBack": "이전 답으로 되돌렸어요. 새 답은 아직 저장하지 않은 채 남아 있어요."
     }
   },
   "workspace": {
@@ -1062,26 +1091,78 @@
   },
   "progress": {
     "aria": "자료 위키 문서 진행률",
-    "percent": "{percent, number}%",
-    "underOne": "1% 미만",
     "first": "아직 위키 문서가 있는 자료가 없어요",
     "noneCurrent": "최신 위키 문서가 있는 자료가 아직 없어요",
     "today": "오늘 +{count, number}",
     "chartAria": "위키 문서가 있는 자료 수, 각 문서에 적힌 날짜 기준",
     "chartTitle": "{date}부터 위키 문서가 있는 자료 수",
-    "point": "{date}: 지금 자료 {total, number}개 중 {count, number}개 ({percent, number}%)",
+    "point": "{date}: 지금 자료 {total, number}개 중 {count, number}개",
     "dateBasis": "각 점은 위키 문서에 적힌 날짜예요.",
     "undated": "{count, number}개는 날짜 없음",
     "continue": "{count, plural, =1 {자료 1개로 위키 문서 만들기} other {다음 #개 위키 문서 만들기}}",
-    "writing": "위키 문서 쓰는 중…",
     "batchRest": "그 밖에 {count, number}개가 더 있어요.",
     "writer": "<name>{agent}</name>가 써요",
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
     "allDone": "더 쓸 위키 문서가 없어요",
-    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요",
-    "reading": "자료 {count, number}개를 읽고 위키 문서를 쓰는 중이에요",
-    "writing": "자료 {count, number}개 중 {written, number}개의 위키 문서를 썼어요"
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
+  },
+  "writing": {
+    "aria": "위키 문서 쓰는 중",
+    "starting": {
+      "title": "자료 {count, number}개로 위키 문서를 써요",
+      "line": "에이전트를 시작하는 중이에요. {time}째"
+    },
+    "reading": {
+      "title": "자료 {count, number}개를 읽고 있어요",
+      "line": "{time}째 읽고 있어요. 다 읽으면 문서를 쓰기 시작해요."
+    },
+    "pages": {
+      "title": "문서 {total, number}개 중 {written, number}개를 썼어요",
+      "line": "{time}째 쓰고 있어요. 중지해도 쓴 문서는 남아요.",
+      "lineBeside": "{time}째 쓰고 있어요.",
+      "stray": "{time}째 쓰고 있어요. 지금 쓰는 문서: {path}"
+    },
+    "done": {
+      "title": "위키 문서 {count, number}개를 다 썼어요",
+      "line": "에이전트가 쓴 초안이에요. 읽으면서 확인하세요."
+    },
+    "some": {
+      "title": "{count, plural, =0 {쓴 위키 문서가 없어요} other {위키 문서 #개를 썼어요}}",
+      "line": "자료 {count, number}개는 아직 문서가 없어요. 쓴 문서는 초안이니 읽으면서 확인하세요.",
+      "none": "에이전트가 문서를 쓰지 않고 끝냈어요. 이유는 대화에 있어요."
+    },
+    "covered": {
+      "title": "새로 쓸 문서가 없었어요",
+      "line": "위키에 이미 있는 내용이라, 있던 문서가 이 자료를 함께 인용해요."
+    },
+    "stopped": "{count, plural, =0 {문서를 쓰기 전에 멈췄어요} other {문서 #개를 쓰고 멈췄어요}}",
+    "failed": "{count, plural, =0 {문서를 쓰기 전에 끊겼어요} other {문서 #개를 쓰고 끊겼어요}}",
+    "kept": "쓴 문서는 그대로 있어요.",
+    "keptNone": "폴더에 쓴 문서는 없어요.",
+    "cut": "쓰던 문서는 저장하지 않았어요.",
+    "unfinished": "{agent}가 일을 끝내지 못했어요.",
+    "join": " ",
+    "stop": "중지",
+    "ask": "질문하기",
+    "resume": "{written, plural, =0 {자료 {count, number}개로 다시 쓰기} other {남은 {count, number}개 이어서 쓰기}}",
+    "more": "자료 {count, number}개가 더 기다려요",
+    "asking": {
+      "title": "허락을 기다리고 있어요",
+      "reading": "자료를 읽다가 물어본 게 있어요. 답하면 이어서 해요.",
+      "writing": "문서 {total, number}개 중 {written, number}개를 썼어요. 답하면 이어서 해요.",
+      "open": "요청 보기"
+    },
+    "row": {
+      "waiting": "차례를 기다려요",
+      "reading": "읽는 중",
+      "read": "읽었어요",
+      "writing": "쓰는 중",
+      "asking": "허락을 기다려요",
+      "unwritten": "아직 안 썼어요",
+      "covered": "이미 위키에 있는 내용이에요",
+      "writtenInto": "「<page></page>」에 함께 썼어요"
+    }
   },
   "sourcesHome": {
     "aria": "폴더나 파일 형식으로 묶은 자료와 위키 문서가 있는 자료 수",
@@ -1106,11 +1187,9 @@
       "undated": "날짜 없음"
     },
     "rowAria": "{name}: 자료 {total, number}개 중 위키 문서 있음 {withPage, number}개, 위키 문서를 쓸 자료 {waiting, number}개. 누르면 표 옆에 목록이 나와요.",
-    "writing": "여기 있는 자료로 위키 문서를 쓰는 중이에요",
     "panel": {
       "nextTitle": "위키 문서를 쓸 순서",
       "lead": "「{action}」⁠를 누르면 에이전트가 아래 자료를 위에서부터 읽고 위키 문서를 써요.",
-      "leadRunning": "아직 쓰지 않은 자료 {count, number}개예요. 에이전트가 위에서부터 쓰고, 다 쓴 자료는 목록에서 빠져요.",
       "privacy": "Atlas는 자료를 어디에도 보내지 않고, 에이전트에게 맡긴 일만 그 에이전트의 서비스를 거쳐요.",
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
@@ -1124,7 +1203,6 @@
       "order": "위키 문서에 적힌 날짜순",
       "from": "{more, plural, =0 {{source}에서} other {{source} 외 #개에서}}",
       "empty": "아직 날짜가 적힌 위키 문서가 없어요.",
-      "none": "위키 문서가 써지면 여기에 자료와 함께 나타나요. 위키 문서는 자료를 요약하고 사실마다 자료의 위치를 달아 둔 Markdown 파일이에요.",
       "steps": {
         "press": "「{action}」⁠를 누르세요.",
         "connectThenPress": "코딩 에이전트를 연결한 뒤 「{action}」⁠를 누르세요.",

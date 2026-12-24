@@ -169,13 +169,12 @@ The [external reference permission review](design/external-reference-permissions
 records the original terms for twelve design resources and the techniques
 selected for Atlas's existing design system.
 
-The map offers optional continued analysis from a selected concept or concept
-set through the existing bounded inspector. Explicit Analyze next sends one selected
-question to guarded ACP; exact saved results remain dated evidence, and Prepare
-improvement opens an unsent editable request. Opening the map never starts paid
-analysis. Counts, agent-reported tasks, source freshness and meaning acceptance
-are distinct; there is no global completeness score. See the
-[map workflow](features/map/README.md#optional-continued-analysis).
+The map finds, for a selected concept or concept set, the sentences whose code
+changed after them, and offers three answers: Edit, Still right, or one question
+to the guarded agent, which answers in the panel while the chat stays closed.
+Opening the map never starts paid analysis. Counts, source freshness, a saved
+answer and meaning acceptance are distinct; there is no global completeness
+score. See the [map workflow](features/map/README.md#find-what-the-ontology-misses).
 
 The Flat graph refits into the free map when the conversation panel reduces
 the available area.
@@ -256,7 +255,7 @@ WebView, so this table lists what the app does, not a parity backlog.
 | Choose between known folders on launch | ✅ | two or more known folders open a centered, content-sized chooser with Open folder and Create new beside the list heading; the list grows with its contents and scrolls internally only when space runs out; names wrap and paths keep their full value on hover; a folder the system refused to open keeps its row with recovery/removal actions, while folders that no longer exist fold into one quiet line at the end of the list, reviewed in a dialog (in place in the rail switcher) that lists each path and forgets one or all of them only when pressed; constrained height or larger text folds optional guidance into an accessible help dialog so the list stays usable; one folder resumes directly |
 | See which folder is open, and leave it | ✅ | the folder's name sits at the top of the rail on every destination and opens the switcher; each row carries the folder's contents, its last opening, and whether it opens now |
 | Map entry feedback | ✅ | sidebar and G M map entry mark Map in the rail at once and fade the page to the map's canvas before navigating; the preparation scene appears only when preparation outlasts that fade, the first canvas draw releases the cover, and another destination or the return action can cancel the pending entry |
-| Explore overlooked areas | macOS local evidence reader; Windows stays unmeasured | selected scope + explicit bound-folder confirmation; native re-selection recovers missing source access without rebinding or scanning automatically; no agent or service needed |
+| Find what the ontology misses | macOS local evidence reader; Windows stays unmeasured | for a concept or a concept set: the sentence whose code changed after it beside the changed lines, and relations no document names; Edit, Still right (with Undo) or Ask an agent answers each; reads the connected code folder on a press, never says that a document is wrong, and needs no agent or service |
 | Work offline | ✅ | the folder, the map and MCP need no network; the website has no offline copy |
 | Map the rest of the code with one press | ✅ | a row above the map conversation's composer states how many abilities found in the code are on the map and the requests and minutes it expects; Start sends request after request, each in a fresh agent session, and reads progress from the project note's `Not mapped yet` line; it never answers a permission card; unless Ask before every write is on, adding, changing and up to five removals a turn pass while overwriting waits; any Stop, no progress, 100 requests, a usage limit, a folder switch or the person's own message ends it; the work card and the map tile's ring follow it on other screens; one transcript line per request and one History row per run ([spec](specs/2026-11-23-one-press-maps-the-rest.md)) |
 | Agent usage and limits | ✅ once the agent reports | a tile at the rail's foot appears with the connected agent's first ACP `usage_update`: rings for Claude's 5-hour and weekly limits when its adapter sends them (`_claude/rateLimit`), the context window otherwise (Codex sends tokens only); pressing it lists each limit with its reset, this conversation's context and Claude's cost estimate, each with the time it arrived; from 70% the fullest limit is named beside the agent in the composer (amber from 85%) and before Start on the mapping row, which it never blocks; nothing is read from files, the keychain or the network, and nothing is kept after the app closes |

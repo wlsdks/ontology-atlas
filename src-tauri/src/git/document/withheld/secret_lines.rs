@@ -7,8 +7,8 @@ use std::path::Path;
 use hardened_git::CommitId;
 
 use super::super::super::runner::{hardened_repository, run_git};
-use super::is_secret_name;
-use super::raw_diff::{DiffedFile, SUBMODULE, TEXTS_GONE, read_changes};
+use super::raw_diff::{SUBMODULE, UNPAIRED, read_changes};
+use super::{COMMITS_PER_RUN, is_secret_name, read_together};
 use crate::coded_error::coded;
 
 /// Below this many letters and digits a line is `end` or `]);` and says nothing.
@@ -30,6 +30,9 @@ pub(in super::super::super) struct SecretLines {
     whole: HashSet<String>,
     /// The long ones by their first bytes.
     by_start: HashMap<[u8; START], Vec<String>>,
+    /// Whether this computer has every text the commits in between changed. Following the secrets
+    /// ([`super::GuardedChange::follow_secrets`]) reads them and withholds every file when one lacks.
+    pub(in super::super::super) are_all_here: bool,
 }
 
 impl SecretLines {
@@ -43,26 +46,49 @@ impl SecretLines {
     ) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
         let log = [
-            &["log", "--diff-merges=separate", "--format=%x00%H"],
-            &TEXTS_GONE[..],
+            &[
+                "log",
+                "--no-walk",
+                "--diff-merges=separate",
+                "--format=%x00%H",
+            ][..],
+            &UNPAIRED[..],
         ];
-        let changes = read_changes(repo_root, &log.concat(), &[&format!("{from}..{to}")], &[])?;
-        let mut ids: BTreeSet<String> = changes
-            .into_iter()
-            .flat_map(|change| change.files)
-            .filter(|file| file.name_left().is_some_and(is_secret_name))
-            .map(|DiffedFile { old_id, .. }| old_id)
-            .collect();
+        let log = log.concat();
+        let commits = commits_between(repo_root, from, to)?;
+        let commits: Vec<&str> = commits.lines().collect();
+        let runs: Vec<_> = commits.chunks(COMMITS_PER_RUN).collect();
+        let read = read_together(&runs, |commits| {
+            let changes = read_changes(repo_root, &log, commits, &[])?;
+            let files = || changes.iter().flat_map(|change| &change.files);
+            let texts: HashSet<String> = files()
+                .flat_map(|file| file.texts().map(str::to_string))
+                .collect();
+            let secret = files().filter(|file| file.name_left().is_some_and(is_secret_name));
+            let secret: Vec<String> = secret.map(|file| file.old_id.clone()).collect();
+            Ok((texts, secret))
+        });
+        let read: Result<Vec<_>, String> = read.into_iter().collect();
+        let (texts, secret): (Vec<_>, Vec<_>) = read?.into_iter().unzip();
+        let mut ids: BTreeSet<String> = secret.into_iter().flatten().collect();
         for commit in [from, to] {
             ids.extend(secrets_at(repo_root, commit)?);
         }
         let ids: Option<Vec<CommitId>> = ids.iter().map(|id| CommitId::new(id)).collect();
         let ids = ids.ok_or_else(|| failed("an id that is none".to_string()))?;
-        let texts = hardened_repository(repo_root)
+        let secrets = hardened_repository(repo_root)
             .blobs_by_id(&ids)
             .map_err(|error| failed(error.to_string()))?;
-        let mut lines = Self::default();
-        for text in texts {
+        let changed: HashSet<String> = texts.into_iter().flatten().collect();
+        let changed: Option<Vec<CommitId>> = changed.iter().map(|id| CommitId::new(id)).collect();
+        let mut lines = Self {
+            are_all_here: changed.is_some_and(|ids| {
+                let has_all = hardened_repository(repo_root).has_all(&ids);
+                has_all.unwrap_or_default()
+            }),
+            ..Self::default()
+        };
+        for text in secrets {
             let text = text.ok_or_else(|| failed("a text is not here".to_string()))?;
             lines.add(&String::from_utf8_lossy(&text));
         }
@@ -115,6 +141,13 @@ impl SecretLines {
             })
         })
     }
+}
+
+fn commits_between(repo_root: &Path, from: &str, to: &str) -> Result<String, String> {
+    let out = run_git(repo_root, &["rev-list", &format!("{from}..{to}")])?;
+    out.success
+        .then_some(out.stdout)
+        .ok_or_else(|| coded("git-command-failed", out.stderr))
 }
 
 /// The texts under a secret name in the commit's tree.

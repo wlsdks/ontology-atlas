@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 
 use crate::seed::hypot;
 use crate::stop::Stop;
-use crate::{LayoutTokens, Point};
+use crate::{Bounds, LayoutTokens, Point, grow};
 
 /// Bearings a move is tried on.
 const BEARINGS: u32 = 72;
@@ -39,6 +39,24 @@ impl Pair {
         let aside = dx * along.y - dy * along.x;
         Some(ahead + libm::sqrt((self.keep * self.keep - aside * aside).max(0.0)))
     }
+}
+
+/// How far a box must go along the unit vector `along`, having gone `gone`, to leave `wall`; `None`
+/// when it is off it there. O(1).
+pub(crate) fn leaves_wall_at(shape: Bounds, wall: Bounds, along: Point, gone: f64) -> Option<f64> {
+    // From where to where along the way the two overlap on one axis.
+    let overlap = |lo: f64, hi: f64, from: f64, to: f64, along: f64| {
+        if along.abs() < 1e-9 {
+            let over = hi > from + TOUCH && lo < to - TOUCH;
+            return over.then_some((f64::NEG_INFINITY, f64::INFINITY));
+        }
+        let (a, b) = ((from - hi) / along, (to - lo) / along);
+        Some((a.min(b), a.max(b)))
+    };
+    let (from_x, to_x) = overlap(shape.min_x, shape.max_x, wall.min_x, wall.max_x, along.x)?;
+    let (from_y, to_y) = overlap(shape.min_y, shape.max_y, wall.min_y, wall.max_y, along.y)?;
+    let (from, to) = (from_x.max(from_y), to_x.min(to_y));
+    (from < to - TOUCH && gone > from + TOUCH && gone < to - TOUCH).then_some(to)
 }
 
 /// The least straight move, of those on `BEARINGS`, after which `blocked` names no blocker.
@@ -105,6 +123,8 @@ pub(crate) struct Star {
     /// The circle its members end in, and the one its title ends in too.
     fan: f64,
     whole: f64,
+    /// The box round all it draws, about its centre.
+    bounds: Bounds,
 }
 
 impl Star {
@@ -121,6 +141,20 @@ impl Star {
             .iter()
             .fold(tokens.domain_clearance, |far, m| far.max(end(m)));
         let whole = title.iter().fold(fan, |far, t| far.max(end(t)));
+        let mut bounds = Bounds {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: 0.0,
+            max_y: 0.0,
+        };
+        grow(
+            &mut bounds,
+            Point { x: 0.0, y: 0.0 },
+            tokens.domain_clearance / 2.0,
+        );
+        for disc in members.iter().chain(&title) {
+            grow(&mut bounds, disc.offset, disc.r);
+        }
         Self {
             centre,
             settled,
@@ -128,6 +162,65 @@ impl Star {
             title,
             fan,
             whole,
+            bounds,
+        }
+    }
+
+    /// Whether it would stand at `at` with a first layout's room from every settled star and
+    /// `hub`, the clearance of the project they stand about. O(stars + disc pairs of the stars near it).
+    pub(crate) fn is_clear_at(
+        &self,
+        at: Point,
+        stars: &[Self],
+        hub: Option<f64>,
+        tokens: &LayoutTokens,
+    ) -> bool {
+        let (dx, dy) = (at.x - self.centre.x, at.y - self.centre.y);
+        let gone = hypot(dx, dy);
+        let along = if gone > TOUCH {
+            Point {
+                x: dx / gone,
+                y: dy / gone,
+            }
+        } else {
+            Point { x: 1.0, y: 0.0 }
+        };
+        leaves_at(self, stars, hub, Room::Full, tokens, along, gone).is_none()
+    }
+
+    /// Whether nothing is drawn over it where it stands, but for what others draw.
+    pub(crate) fn is_bare(&self, stars: &[Self], hub: Option<f64>, tokens: &LayoutTokens) -> bool {
+        let still = Point { x: 1.0, y: 0.0 };
+        leaves_at(self, stars, hub, Room::Bare, tokens, still, 0.0).is_none()
+    }
+
+    /// The least move that gives it a first layout's room and leaves `walls`, which answers how far
+    /// a move along a unit vector must go to leave those it stands on; see `least_move`.
+    pub(crate) fn least_clear(
+        &self,
+        stars: &[Self],
+        hub: Option<f64>,
+        walls: impl Fn(Point, f64) -> Option<f64>,
+        tokens: &LayoutTokens,
+        stop: &Stop<'_>,
+    ) -> Option<Point> {
+        let blocked = |along, gone| {
+            let stars = leaves_at(self, stars, hub, Room::Full, tokens, along, gone);
+            [stars, walls(along, gone)]
+                .into_iter()
+                .flatten()
+                .reduce(f64::max)
+        };
+        least_move(blocked, stop)
+    }
+
+    /// The box round all it draws.
+    pub(crate) fn stands(&self) -> Bounds {
+        Bounds {
+            min_x: self.centre.x + self.bounds.min_x,
+            min_y: self.centre.y + self.bounds.min_y,
+            max_x: self.centre.x + self.bounds.max_x,
+            max_y: self.centre.y + self.bounds.max_y,
         }
     }
 }
@@ -213,9 +306,9 @@ fn each_pair(
     });
 }
 
-/// How far `moving`, `gone` along `along`, must go to leave every settled star and the project's
-/// disc it stands on; `None` when it is clear there. Two stars whose circles stand apart are
-/// clear, whatever their discs. O(stars + disc pairs of the stars near it).
+/// How far `moving`, `gone` along `along`, must go to leave every settled star, the project's disc
+/// and every wall it stands on; `None` when it is clear there. Two stars whose circles stand apart
+/// are clear, whatever their discs. O(stars + disc pairs of the stars near it).
 fn leaves_at(
     moving: &Star,
     stars: &[Star],
@@ -278,8 +371,7 @@ fn leaves_at(
 
 /// Moves each star that is not settled off the ones that are, in order, as little as it must; one
 /// that already stands clear, and every settled one, keeps its place. A star that has moved counts
-/// as settled for those after it, so no two are left one over the other. `hub` is the project's
-/// clearance. O(moving stars · blockers left behind · `leaves_at`), asking `stop` once a star and
+/// as settled for those after it, so no two are left one over the other. O(moving stars · blockers left behind · `leaves_at`), asking `stop` once a star and
 /// once a bearing.
 pub(crate) fn clear_grown(
     stars: &mut [Star],
@@ -294,13 +386,9 @@ pub(crate) fn clear_grown(
         let Some(moving) = stars.get(k).filter(|star| !star.settled) else {
             continue;
         };
-        let still = Point { x: 1.0, y: 0.0 };
-        let shift = leaves_at(moving, stars, hub, Room::Bare, tokens, still, 0.0).and_then(|_| {
-            least_move(
-                |along, gone| leaves_at(moving, stars, hub, Room::Full, tokens, along, gone),
-                stop,
-            )
-        });
+        let shift = (!moving.is_bare(stars, hub, tokens))
+            .then(|| moving.least_clear(stars, hub, |_, _| None, tokens, stop))
+            .flatten();
         if let Some(star) = stars.get_mut(k) {
             if let Some(shift) = shift {
                 star.centre.x += shift.x;
@@ -334,6 +422,9 @@ mod tests {
             relax_rounds: 60,
             title_drop_px: 46.0,
             title_half_px: 84.0,
+            project_channel_px: 96.0,
+            project_block_air_px: 56.0,
+            project_held_px: 64.0,
         }
     }
 
@@ -395,7 +486,8 @@ mod tests {
     #[test]
     fn two_stars_that_grew_at_once_are_not_left_over_each_other() {
         let mut stars = [star(0.0, 100.0, false), star(20.0, 100.0, false)];
-        clear_grown(&mut stars, Some(110.0), &tokens(), &Stop::never());
+        let hub = Some(110.0);
+        clear_grown(&mut stars, hub, &tokens(), &Stop::never());
         let at = placed(&stars);
         assert!(
             hypot(at[0].0 - at[1].0, at[0].1 - at[1].1) > 200.0,
@@ -405,6 +497,29 @@ mod tests {
             at.iter().all(|&(x, y)| hypot(x, y) > 58.0 + 110.0 - 0.01),
             "{at:?}"
         );
+    }
+
+    #[test]
+    fn a_new_star_leaves_every_wall_and_no_farther_than_it_must() {
+        let wall = Bounds {
+            min_x: -400.0,
+            min_y: -150.0,
+            max_x: 400.0,
+            max_y: 900.0,
+        };
+        let moves = |star: &Star| {
+            let stands = star.stands();
+            let walls = |along, gone| leaves_wall_at(stands, wall, along, gone);
+            star.least_clear(&[], None, walls, &tokens(), &Stop::never())
+                .unwrap()
+        };
+        let one = star(0.0, 100.0, false);
+        let by = moves(&one);
+        let bottom = one.stands().max_y + by.y;
+        assert!((bottom - wall.min_y).abs() < 1e-3, "just over it: {by:?}");
+        assert!(by.x.abs() < 1e-3);
+        let clear = moves(&star(700.0, 100.0, false));
+        assert!(clear.x == 0.0 && clear.y == 0.0);
     }
 
     #[test]

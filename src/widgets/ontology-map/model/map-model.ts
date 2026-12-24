@@ -7,7 +7,7 @@ import { useEffect, useReducer, useState } from "react";
 import { sharesItem } from "@/shared/lib/identity/keep-if-equal";
 import { askMapModel, type MapModelAnswer } from "@/shared/lib/open-vault/view-layout/map-model-client";
 import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
-import type { DialCapability, DialDomain, DialModel } from "../dial/dial-shapes";
+import type { DialCapability, DialDomain, DialModel, DialProject } from "../dial/dial-shapes";
 
 export type MapNodes = readonly MapConcept[];
 export type MapEdges = readonly MapRelation[];
@@ -40,6 +40,8 @@ export function dialModelOf({ reply, about }: MapModelAnswer, only: readonly str
   }
   for (const id of reply.loose) domainOf.set(id, null);
   const flows = reply.flows.map(({ a, b, ab, ba }) => ({ key: `${a}\0${b}`, a, b, ab, ba, total: ab + ba, relatesOnly: ab + ba === 0 }));
+  const alone = reply.project === null ? [] : [{ project: reply.project, domains: reply.domains.map((d) => d.id), listed: [] }];
+  const projects = (reply.grounds.length > 0 ? reply.grounds : alone).map((ground): DialProject => ({ id: ground.project, label: label(ground.project), domainIds: ground.domains, listedIds: ground.listed }));
   return {
     about,
     only,
@@ -47,6 +49,9 @@ export function dialModelOf({ reply, about }: MapModelAnswer, only: readonly str
     ownLinks: new Map(reply.domains.map((d) => [d.id, d.ownLinks] as const)),
     projectId: reply.project,
     projectLabel: reply.project === null ? "" : label(reply.project),
+    projects,
+    projectOf: new Map(reply.grounds.flatMap((ground) => ground.domains.map((id) => [id, ground.project] as const))),
+    firstLeads: reply.firstLeads,
     domains,
     domainById: new Map(domains.map((d) => [d.id, d] as const)),
     capabilityById,

@@ -10,7 +10,7 @@ function model(dependents: Record<string, number>): DialModel {
   const domains: DialDomain[] = Object.keys(dependents).map((id) => ({ id, label: id, capabilityIds: [], directElementIds: [], capabilityCount: 0, elementCount: 0 }));
   return {
     about: { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} }, only: null, order: domains.map((d) => d.id), ownLinks: new Map(),
-    projectId: "project", projectLabel: "P", domains, domainById: new Map(domains.map((d) => [d.id, d])),
+    projectId: "project", projectLabel: "P", projects: [{ id: "project", label: "P", domainIds: domains.map((d) => d.id), listedIds: [] }], projectOf: new Map(), firstLeads: false, domains, domainById: new Map(domains.map((d) => [d.id, d])),
     capabilityById: new Map(), domainOf: new Map(), capabilityOf: new Map(), flows: [],
     capabilityDependencies: [], capabilityRelates: [], conceptRelations: [], orphanIds: [], dependents: new Map(Object.entries(dependents)),
   };

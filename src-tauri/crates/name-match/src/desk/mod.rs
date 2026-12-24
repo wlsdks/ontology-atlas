@@ -3,6 +3,7 @@
 //! the passages search by meaning returned, fused into one order. Pure: the caller reads the files
 //! and keeps what [`PageClaims`] and [`SourcePassage`] make of them between questions.
 
+mod asked_words;
 mod claims;
 mod fusion;
 mod js_log;
@@ -16,6 +17,7 @@ use std::collections::HashMap;
 use answer_format::collation::compare_text;
 
 use crate::Stopped;
+pub use asked_words::AskedWords;
 pub use claims::{PageClaim, PageClaims};
 pub use fusion::{FusedItem, ScoredItem, fuse_scored_lists};
 pub use meaning::PassageHit;

@@ -1,51 +1,197 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { installLibraryWorkHarness, type LibraryWorkRuntimeId } from '../library-work-harness';
-import { waitForAnimationsDone } from '../settle';
-import snapshot from './fixtures/evidence.json' with { type: 'json' };
 
-function fixtureFiles(directory:string,prefix=''):Record<string,string>{
-  return Object.fromEntries(readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
-    const path=join(directory,entry.name);const relative=prefix+entry.name;
-    return entry.isDirectory()?Object.entries(fixtureFiles(path,relative+'/')):[[relative,readFileSync(path,'utf8')]];
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
+import { openFolderFromFirstRun } from '../open-folder';
+import { waitForAnimationsDone } from '../settle';
+import evidence from './fixtures/evidence.json' with { type: 'json' };
+
+const FIXTURE = join(process.cwd(), 'tests/e2e/gray-area/fixtures/vault');
+export const CONNECTED_CODE = '/fixture/connected-code';
+
+/** What changed in the fixture's code after its document. */
+const CHANGE: GrayAreaLines = {
+  kind: 'lines',
+  isCut: false,
+  parts: [{
+    within: 'export function retryRequest(request: Request) {',
+    lines: [
+      { isAdded: false, text: '  return { canWrite: true, request };' },
+      { isAdded: true, text: '  return { canWrite: canWrite(request), request };' },
+    ],
+  }],
+};
+
+export function folderFiles(directory: string, prefix = ''): Record<string, string> {
+  return Object.fromEntries(readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory()
+      ? Object.entries(folderFiles(path, `${prefix}${entry.name}/`))
+      : [[prefix + entry.name, readFileSync(path, 'utf8')]];
   }));
 }
-export async function installGrayAreaHarness(page:Page,options:{runtimeIds?:readonly LibraryWorkRuntimeId[]}={}){
-  await installLibraryWorkHarness(page,{files:fixtureFiles(join(process.cwd(),'tests/e2e/gray-area/fixtures/vault')),...options});
-  await page.addInitScript(({snapshot})=>{
-    const w=window as unknown as {__TAURI_INTERNALS__?:{invoke:(command:string,args?:Record<string,unknown>)=>Promise<unknown>};__gray:{current:boolean;calls:{command:string;args:unknown}[]}};
-    w.__gray={current:true,calls:[]};
-    let internals=w.__TAURI_INTERNALS__;
-    const wrap=(value:NonNullable<typeof internals>)=>{
-      const original=value.invoke;
-      value.invoke=(command,args)=>{
-        if(command.startsWith('preview_gray')||command.startsWith('read_gray')||command.startsWith('check_gray'))w.__gray.calls.push({command,args});
-        if(command==='preview_gray_area_scope')return Promise.resolve({projectSlug:snapshot.basis.projectSlug,sourcePath:'/fixture/connected-code',sourceId:snapshot.basis.sourceId,bindingDigest:snapshot.basis.bindingDigest,maxFiles:2000});
-        if(command==='read_gray_area_evidence')return Promise.resolve(snapshot);
-        if(command==='check_gray_area_evidence')return Promise.resolve(w.__gray.current);
-        return original(command,args);
-      };return value;
-    };
-    if(internals)internals=wrap(internals);
-    Object.defineProperty(w,'__TAURI_INTERNALS__',{configurable:true,get:()=>internals,set:value=>{internals=wrap(value);}});
-  },{snapshot});
-  await page.goto('/en/');
-  await page.getByTestId('first-run-open').click();
-  await expect(page.getByRole('heading',{name:'Map',exact:true})).toBeVisible();
-  await page.goto('/en/topology/?p=elements/retry-dispatch&guides=off');
-  await expect(page.getByTestId('map-detail-panel')).toBeVisible();
+
+/** What a spec turns on the check that answers the page. */
+export interface GrayAreaBridge {
+  /** False once the code or the folder moved on after the check read them. */
+  current: boolean;
+  /** Reads wait until this is false again. */
+  held: boolean;
+  /** What the next preview, read or saved answer is refused with. */
+  refusal: { preview?: unknown; read?: unknown; record?: unknown };
+  /** Notes gone from the folder that the watcher has not told the page of. */
+  vanished: string[];
+  change: GrayAreaLines;
+  calls: { command: string; args: unknown }[];
 }
-export async function openGrayAreaPreview(page:Page){
+type GrayAreaWindow = Window & { __gray: GrayAreaBridge };
+
+export const setGrayArea = (page: Page, next: Partial<Omit<GrayAreaBridge, 'calls'>>) =>
+  page.evaluate((value) => { Object.assign((window as unknown as GrayAreaWindow).__gray, value); }, next);
+export const grayAreaCalls = (page: Page, command: string) =>
+  page.evaluate((name) => (window as unknown as GrayAreaWindow).__gray.calls.filter((call) => call.command === name).length, command);
+
+type Runtimes = NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>;
+export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'localTurn' | 'listsConversations'> {
+  locale?: 'en' | 'ko';
+  /** The concept whose panel stands open; `null` opens the map alone. */
+  concept?: string | null;
+  files?: Record<string, string>;
+  snapshot?: GrayAreaSnapshot;
+  change?: GrayAreaLines;
+  sourcePath?: string;
+}
+
+/**
+ * The installed app over a faked folder and a faked check. The check answers as the app's own does:
+ * it reads the documents that stand in the folder now, leaves out a change a person's review
+ * answered, and holds no longer once a document changed after it was read.
+ */
+export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnessOptions = {}): Promise<LibraryWorkHarness> {
+  const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, change = CHANGE, sourcePath = CONNECTED_CODE, ...runtimes } = options;
+  const work = await installLibraryWorkHarness(page, { files, writesNow: true, ...runtimes });
+  await page.addInitScript(({ snapshot, change, sourcePath }) => {
+    type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+    const host = window as unknown as {
+      __TAURI_INTERNALS__?: { invoke: Invoke };
+      __gray: GrayAreaBridge;
+      __atlasLibraryWorkHarness?: { snapshot(): { files: Record<string, string>; writes: { relativePath: string }[] } };
+    };
+    const COLLECTIONS = '.ontology-atlas/library-collections.json';
+    const ANALYSES = '.ontology-atlas/analyses';
+    const gray: GrayAreaBridge = { current: true, held: false, refusal: {}, vanished: [], change, calls: [] };
+    host.__gray = gray;
+    const documents = () => {
+      const all = host.__atlasLibraryWorkHarness?.snapshot().files ?? {};
+      return Object.fromEntries(Object.entries(all).filter(([path]) => path.endsWith('.md') && !path.startsWith('.') && !gray.vanished.includes(path)));
+    };
+    /** Tells two states of the folder apart, an undone one too: a note written back is a new file. */
+    const digestOf = (standing: Record<string, string>) => {
+      const written = (host.__atlasLibraryWorkHarness?.snapshot().writes ?? []).filter(({ relativePath }) => relativePath in standing).length;
+      let hash = 5381;
+      for (const letter of JSON.stringify([standing, written])) hash = (hash * 33 + letter.codePointAt(0)!) % 4_294_967_291;
+      return `sha256:${hash}`;
+    };
+    let read = 0;
+    const release = async () => { while (gray.held) await new Promise((resolve) => setTimeout(resolve, 20)); };
+    const answers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+      async preview_gray_area_scope() {
+        if (gray.refusal.preview) throw gray.refusal.preview;
+        const { projectSlug, sourceId, bindingDigest } = snapshot.basis;
+        return { projectSlug, sourcePath, sourceId, bindingDigest, maxFiles: 2000 };
+      },
+      async read_gray_area_evidence(args) {
+        const standing = documents();
+        await release();
+        if (gray.refusal.read) throw gray.refusal.read;
+        const nodes = snapshot.nodes.filter((node) => `${node.slug}.md` in standing);
+        const uids = args.selectedUids as string[];
+        if (uids.some((uid) => !Object.values(standing).some((text) => text.includes(uid)))) throw 'scope_invalid';
+        const has = (slug: string) => nodes.some((node) => node.slug === slug);
+        read += 1;
+        return {
+          ...snapshot, snapshotId: `${snapshot.snapshotId}-${read}`, measuredAt: new Date().toISOString(), nodes,
+          basis: { ...snapshot.basis, selectedUids: uids, bodyDigest: digestOf(standing) },
+          drift: snapshot.drift.filter((row) => has(row.slug) && !/^reviewed_at:/m.test(standing[`${row.slug}.md`]!)),
+          recordedReads: snapshot.recordedReads.filter((row) => has(row.slug)),
+        };
+      },
+      async check_gray_area_evidence(args) {
+        return gray.current && (args.basis as { bodyDigest: string }).bodyDigest === digestOf(documents());
+      },
+      // The app writes these itself, beside the notes and outside the page's checked saves.
+      async append_analysis_record({ fileName, content }) {
+        if (gray.refusal.record) throw gray.refusal.record;
+        await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: `${ANALYSES}/${String(fileName)}`, content, over: 'uncheckedAppRecord' });
+        return { fileName, created: true };
+      },
+      async read_analysis_record_text({ fileName }) {
+        return host.__atlasLibraryWorkHarness!.snapshot().files[`${ANALYSES}/${String(fileName)}`];
+      },
+      async read_library_collections() { return host.__atlasLibraryWorkHarness!.snapshot().files[COLLECTIONS] ?? null; },
+      async write_library_collections({ content }) {
+        await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: COLLECTIONS, content, over: 'uncheckedAppRecord' });
+        return { written: true, currentContent: content };
+      },
+      async gray_area_change() { await release(); return gray.change; },
+    };
+    const wrap = (internals: { invoke: Invoke }) => {
+      const { invoke } = internals;
+      internals.invoke = (command, args = {}) => {
+        const answer = answers[command];
+        if (!answer) return invoke(command, args);
+        gray.calls.push({ command, args });
+        return answer(args);
+      };
+      return internals;
+    };
+    let internals = host.__TAURI_INTERNALS__;
+    if (internals) internals = wrap(internals);
+    Object.defineProperty(host, '__TAURI_INTERNALS__', { configurable: true, get: () => internals, set: (value) => { internals = wrap(value); } });
+  }, { snapshot, change, sourcePath });
+  await openFolderFromFirstRun(page, locale);
+  if (concept === null) return work;
+  await page.goto(`/${locale}/topology/?p=${concept}&guides=off&e2e=1`);
+  await expect(page.getByTestId('map-detail-panel')).toBeVisible();
+  return work;
+}
+
+export const grayAreaPanel = (page: Page) => page.getByTestId('gray-area-inspector');
+
+/** Opens the check from the concept's own menu, up to its first step. */
+export async function openGrayAreaPreview(page: Page) {
   await page.getByTestId('map-detail-panel-more-menu-trigger').click();
   await page.getByTestId('map-detail-panel-action-gray-area').click();
-  await expect(page.getByTestId('gray-area-scope-preview')).toContainText('/fixture/connected-code');
+  await expect(page.getByTestId('gray-area-scope-preview')).toBeVisible();
 }
-export async function inspectGrayArea(page:Page){await openGrayAreaPreview(page);await page.getByRole('button',{name:'Check this folder',exact:true}).click();await expect(page.getByTestId('gray-area-missing-link')).toBeVisible();}
 
+/** Runs the check and waits for its list. */
+export async function checkGrayArea(page: Page) {
+  await openGrayAreaPreview(page);
+  await page.getByTestId('gray-area-scope-preview').getByRole('button').click();
+  await expect(page.getByTestId('gray-area-evidence')).toBeVisible();
+  await waitForAnimationsDone(grayAreaPanel(page));
+}
 
-export async function waitForGrayAreaTop(page:Page) {
-  const panel=page.getByTestId('gray-area-inspector');await waitForAnimationsDone(panel);
-  await expect.poll(()=>page.getByTestId('gray-area-body').evaluate(e=>e.scrollTop)).toBeLessThanOrEqual(1);
-  await expect.poll(()=>panel.getByText('Observed',{exact:true}).first().evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})).toBe(true);
+/** Opens the page of the concept's changed code. */
+export async function openChangedPage(page: Page) {
+  await page.getByTestId('gray-area-changed-source').first().click();
+  await expect(page.getByTestId('gray-area-changed-code')).toBeVisible();
+}
+
+/** Saves the named concepts as a set through the map's own list, and leaves it chosen on the map. */
+export async function chooseConceptSet(page: Page, words: { name: string; nameLabel: string; save: string }, members: readonly string[]) {
+  await page.getByTestId('topology-view-3d').click();
+  await page.getByTestId('saved-constellations-open').click();
+  await page.getByTestId('saved-constellations-create').click();
+  await page.getByLabel(words.nameLabel).fill(words.name);
+  for (const member of members) await page.getByTestId('constellation-member-picker').getByRole('checkbox', { name: member }).check({ force: true });
+  await page.getByRole('button', { name: words.save, exact: true }).click();
+  const chip = page.getByTestId('saved-constellation-active');
+  const row = page.getByTestId('saved-constellations-list').getByRole('button', { name: words.name });
+  await expect(chip.or(row).first()).toBeVisible();
+  if (!(await chip.isVisible())) await row.first().click();
+  await expect(chip).toBeVisible();
 }

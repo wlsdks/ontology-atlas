@@ -1,5 +1,5 @@
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use atlas_contract::{Definite, FailureClass, FailureCode, PageType, Subject, WireInput};
 use confined_files::{SidecarError, VaultSidecar};
@@ -19,11 +19,11 @@ impl Definite for AskedVault {}
 
 impl AskedVault {
     /// Tells one ask from another before its grant is asked; it opens nothing.
-    pub(super) fn subject(&self) -> Subject {
+    pub(crate) fn subject(&self) -> Subject {
         Subject::of(&self.0)
     }
 
-    pub(super) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
+    pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
         granted_vault_folder(&self.0)
             .map(GrantedVault)
             .map_err(VaultRefused::of)
@@ -35,6 +35,11 @@ impl AskedVault {
 pub(crate) struct GrantedVault(PathBuf);
 
 impl GrantedVault {
+    /// For a read that is asked by folder, as each of Git's is.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.0
+    }
+
     /// The files Atlas keeps beside its notes.
     #[expect(
         clippy::disallowed_methods,

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, writeDesktopFile } from "../desktop-rail-arrival-harness";
+import { MODEL_VIEW } from "../../../src/shared/lib/open-vault/view-layout/map-wire";
 import { waitForMapSettled } from "../settle";
 import { openMapOnApp, READY_AGENT } from "./open-map-on-app";
 
@@ -58,6 +59,6 @@ test("one saved file asks each question once, and none for a closed surface", as
 test("a folded INDEX does not count the folder's problems", async ({ page }) => {
   await openMap(page, "collapsed");
   const counts = await save(page, "exchange");
-  expect(counts["layout 6"], "the map was drawn from the saved folder").toBe(1);
+  expect(counts[`layout ${MODEL_VIEW}`], "the map was drawn from the saved folder").toBe(1);
   expect(counts).not.toHaveProperty("validation counts");
 });

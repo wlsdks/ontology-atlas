@@ -58,7 +58,6 @@
     {"path":"src/views/sample-map/lib/read-sample-census.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/views/sample-map/lib/sample-map-graph.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/widgets/docs-vault/lib/tree-order.ts","slice":3,"verdict":"move","deleted":true},
-    {"path":"src/widgets/library-sources-overview/model/share.ts","slice":3,"verdict":"stays","deleted":false,"reason":"Rounds one percentage and picks its words."},
     {"path":"src/widgets/library-sources-overview/model/source-group-index.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/widgets/library-sources-overview/model/table-rows.ts","slice":3,"verdict":"stays","deleted":false,"reason":"Says which way a pressed header sorts the table; Rust sorts it."},
     {"path":"src/widgets/ontology-map/dial/dial-model.ts","slice":3,"verdict":"stays","deleted":false,"reason":"Reads the model Rust made for the concept the person points at: which discs and lines its picture lifts."},

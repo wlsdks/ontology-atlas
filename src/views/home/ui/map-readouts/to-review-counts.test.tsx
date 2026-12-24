@@ -7,6 +7,7 @@ import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { MapEvidence } from "@/features/vault-ontology";
 import { MapRecheckLine } from "./MapRecheckLine";
 import { TopologyNeuralLegend } from "./TopologyNeuralLegend";
+import { FLAT_LINE_BITS } from "@/widgets/ontology-map";
 import { TopologyFlatKey } from "./TopologyScopeReadout";
 
 const stale = ["pay", "ship"];
@@ -60,6 +61,19 @@ describe("what the map calls to review", () => {
     draw();
     const keys = [...screen.getByTestId("topology-flat-key").querySelectorAll("[data-legend-key]")].map((key) => key.textContent);
     expect(keys.slice(0, 3)).toEqual([`${messages.kinds.project} · ${messages.kinds.domain}`, messages.mapDial.keyCapability, messages.kinds.element]);
+  });
+
+  it("tells projects from domains, and names the line between them only while it is drawn, once a folder holds several", () => {
+    const several = [["shop", "project"], ["ops", "project"], ["pay", "domain"]].map(([id, kind]) => ({ id: id!, kind: kind! }));
+    const keysWith = (lineKinds: number) => {
+      const { unmount } = render(inKorean(<TopologyFlatKey evidence={evidence} nodes={several} concepts={nodes} selected={false} lineKinds={lineKinds} links={null} agentMarksFolder={null} />));
+      const keys = [...screen.getByTestId("topology-flat-key").querySelectorAll("[data-legend-key]")].map((key) => key.textContent);
+      unmount();
+      return keys;
+    };
+    expect(keysWith(FLAT_LINE_BITS.projects).slice(0, 2)).toEqual([messages.mapDial.keyProject, messages.mapDial.keyDomain]);
+    expect(keysWith(FLAT_LINE_BITS.projects)).toContain(messages.mapDial.keyProjectLines);
+    expect(keysWith(FLAT_LINE_BITS.rest)).not.toContain(messages.mapDial.keyProjectLines);
   });
 
   it("counts a concept the review queue holds among the marked ones, and says the whole where one of them has no mark", () => {

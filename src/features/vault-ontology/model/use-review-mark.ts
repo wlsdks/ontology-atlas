@@ -34,6 +34,7 @@ export type ReviewMarks = Readonly<Record<string, ReviewMark>>;
 type ReviewedDocument = Pick<VaultDoc, 'slug' | 'title' | 'mtime' | 'frontmatter'>;
 
 const NO_MARKS: ReviewMarks = {};
+const NONE: ReadonlySet<string> = new Set();
 
 function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
   const read = (key: keyof ReviewPatch) => (typeof doc.frontmatter[key] === 'string' ? (doc.frontmatter[key] as string) : null);
@@ -66,6 +67,8 @@ export function useReviewMark() {
     setMarks(next);
   }, [setMarks]);
   const [busy, setBusy] = useState(false);
+  /** The documents whose review here is being taken back. */
+  const [undoing, setUndoing] = useState<ReadonlySet<string>>(NONE);
   /** The documents a press here is still answering for: a second one on the same document is the same press. */
   const pressed = useRef(new Set<string>());
 
@@ -89,13 +92,17 @@ export function useReviewMark() {
   const undo = useCallback(async (slug: string) => {
     const mark = written.current[slug];
     if (!mark) return;
+    if (pressed.current.has(slug)) return;
+    setUndoing((now) => new Set([...now, slug]));
     const isBack = await saving(slug, async () => {
       await saveDoc(slug, mark.before, { expectedText: mark.after });
       return true;
     });
-    if (!isBack) return;
-    const { [slug]: _undone, ...rest } = written.current;
-    keep(rest);
+    if (isBack) {
+      const { [slug]: _undone, ...rest } = written.current;
+      keep(rest);
+    }
+    setUndoing((now) => new Set([...now].filter((other) => other !== slug)));
   }, [keep, saveDoc, saving]);
 
   /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. */
@@ -142,5 +149,5 @@ export function useReviewMark() {
     return mark !== undefined && standsAsWritten(doc, mark);
   }, [marks]);
 
-  return { busy, marks, confirm, release, undo, undoable };
+  return { busy, marks, undoing, confirm, release, undo, undoable };
 }

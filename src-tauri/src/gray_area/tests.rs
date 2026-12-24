@@ -19,10 +19,83 @@ fn oversized_scopes_can_be_recovered_with_a_narrower_selection() {
     let oversized: Vec<_> = (0..13).map(|index| format!("member-{index}")).collect();
     assert_eq!(
         selected_scope(&nodes, &edges, "project", &oversized).unwrap_err(),
-        "scope_invalid"
+        "scope_limit"
     );
     let (scope, _) = selected_scope(&nodes, &edges, "project", &["member-0".into()]).unwrap();
     assert_eq!(scope, vec!["elements/member-0"]);
+}
+
+/// A store as most folders write it: the capability says what is done and its element where.
+fn store() -> (Vec<Value>, Vec<Value>) {
+    let node = |slug: &str, kind: &str, path: Option<&str>| json!({"uid":format!("uid-{slug}"),"slug":slug,"kind":kind,"path":path});
+    let edge = |from: &str, via: &str, to: &str| json!({"from":from,"to":to,"via":via});
+    let nodes = vec![
+        node("store", "project", None),
+        node("marketing", "domain", None),
+        node("redeem", "capability", None),
+        node("issue", "capability", Some("src/issue.ts")),
+        node("review", "capability", None),
+        node("wallet", "element", Some("src/wallet/wallet.ts")),
+        node("page", "element", Some("../page.ts")),
+        node("elsewhere", "element", Some("src/elsewhere.ts")),
+    ];
+    let edges = vec![
+        edge("store", "domains", "marketing"),
+        edge("redeem", "domain", "marketing"),
+        edge("issue", "domain", "marketing"),
+        edge("review", "domain", "marketing"),
+        edge("redeem", "elements", "wallet"),
+        edge("issue", "elements", "wallet"),
+        edge("review", "elements", "page"),
+    ];
+    (nodes, edges)
+}
+fn chosen(slugs: &[&str]) -> Vec<String> {
+    slugs.iter().map(|slug| format!("uid-{slug}")).collect()
+}
+
+#[test]
+fn a_capability_is_checked_with_the_elements_it_contains() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["redeem"])).unwrap();
+    assert_eq!(scope, ["redeem", "wallet"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["marketing"])).unwrap();
+    assert_eq!(
+        scope,
+        ["issue", "marketing", "page", "redeem", "review", "wallet"]
+    );
+    let outside = selected_scope(&nodes, &edges, "store", &chosen(&["elsewhere"]));
+    assert_eq!(outside.unwrap_err(), "scope_invalid");
+}
+
+#[test]
+fn an_elements_capabilities_are_read_beside_it_and_their_code_is_not_checked() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["wallet"])).unwrap();
+    assert_eq!(scope, ["wallet"]);
+    assert_eq!(
+        capabilities_around(&nodes, &edges, &scope),
+        ["issue", "redeem"]
+    );
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let mut full = scope;
+    full.extend((2..MOST_DOCUMENTS).map(|n| format!("other-{n}")));
+    assert_eq!(capabilities_around(&nodes, &edges, &full), ["issue"]);
+}
+
+/// A folder to compare that is missing is not one too many, and a path out of the code folder is none.
+#[test]
+fn a_scope_without_code_is_told_from_one_that_is_too_large() {
+    let (mut nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["review"])).unwrap();
+    assert_eq!(scope, ["page", "review"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_no_code");
+    let many =
+        (0..=MOST_FOLDERS).map(|n| json!({"slug":format!("n{n}"),"path":format!("src/{n}/a.ts")}));
+    nodes.extend(many);
+    let scope: Vec<String> = (0..=MOST_FOLDERS).map(|n| format!("n{n}")).collect();
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_limit");
 }
 
 struct Fixture {
@@ -30,6 +103,8 @@ struct Fixture {
     vault: PathBuf,
     code: PathBuf,
     basis: EvidenceBasis,
+    /// The vault granted as a vault and the code only as a source, as the app holds them.
+    _grants: crate::vault::grants::EnforcedScope,
 }
 impl Fixture {
     fn new() -> Self {
@@ -44,8 +119,8 @@ impl Fixture {
         )
         .unwrap();
         fs::write(code.join("src/a.ts"), "export const value = true;\n").unwrap();
-        let code = crate::canonical_root(code.to_str().unwrap()).unwrap();
-        let vault = crate::canonical_root(vault.to_str().unwrap()).unwrap();
+        let code = crate::verbatim::canonicalize(&code).unwrap();
+        let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let source_id = crate::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         fs::write(
@@ -53,6 +128,7 @@ impl Fixture {
             json!({"contractVersion":1,"bindings":[binding]}).to_string(),
         )
         .unwrap();
+        let grants = crate::vault::grants::EnforcedScope::as_the_app(&vault, &[&code]);
         let bound = resolve_binding(&vault, "project").unwrap();
         let basis = EvidenceBasis {
             project_slug: "project".into(),
@@ -69,6 +145,7 @@ impl Fixture {
             vault,
             code,
             basis,
+            _grants: grants,
         }
     }
     fn current(&self) -> bool {
@@ -545,5 +622,23 @@ fn a_refusal_beside_a_left_out_document_names_it() {
     assert_eq!(
         refusal["leftOut"],
         json!([{"slug":"capabilities/broken","reason":"missing-uid"}])
+    );
+}
+
+/// The answer's own shape: a list beside a count of all of them. Read as another shape it was empty
+/// for every folder, and called cut for every folder too.
+#[test]
+fn what_the_documents_call_unknown_is_read_as_the_program_sends_it() {
+    let read = |slug: &str| json!({"slug":slug,"kind":"uncertainty","statement":"not read","paths":[],"ranges":[]});
+    let growth =
+        |total: usize| json!({"summary":{"nextReads":total},"nextReads":[read("a"), read("b")]});
+    let scope = ["a".to_string()];
+    let (rows, total, is_cut) = recorded_reads(&growth(2), &scope).unwrap();
+    assert_eq!((rows, total, is_cut), (vec![read("a")], 2, false));
+    assert!(recorded_reads(&growth(3), &scope).unwrap().2);
+    let other = json!({"summary":{"nextReads":2},"nextReads":{"rows":[read("a")]}});
+    assert_eq!(
+        recorded_reads(&other, &scope).unwrap_err(),
+        "reader_unavailable"
     );
 }

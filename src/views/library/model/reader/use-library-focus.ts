@@ -31,13 +31,14 @@ function ignoreHeldKey(target: HTMLElement): void {
 }
 
 export function useLibraryFocus({
-  selected, setSelected, homeSurface, answerComparisonOpen, isWriting,
+  selected, answerThread, setSelected, homeSurface, isWriting,
   skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
 }: {
   selected: LibrarySelection;
+  /** The question the open saved answer answers: another answer to it is the same page, not an arrival. */
+  answerThread: string | null;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
   homeSurface: LibraryHomeSurface;
-  answerComparisonOpen: boolean;
   /** The editor stands in the open page's place, and Escape is its own to answer. */
   isWriting: boolean;
   skipReaderFocusRef: RefObject<boolean>;
@@ -61,7 +62,7 @@ export function useLibraryFocus({
       : selected === null
         ? "home"
         : selected.kind === "wiki"
-          ? `wiki:${selected.slug}`
+          ? `wiki:${answerThread ?? selected.slug}`
           : selected.kind === "source"
             ? `source:${selected.path}`
             : selected.kind,
@@ -104,7 +105,7 @@ export function useLibraryFocus({
   }, [indexSegment]);
 
   useScreenEscape(
-    selected !== null && !localReviewVisible && !findOpen && !answerComparisonOpen && !isWriting && homeSurface === null,
+    selected !== null && !localReviewVisible && !findOpen && !isWriting && homeSurface === null,
     () => setSelected(null),
   );
 

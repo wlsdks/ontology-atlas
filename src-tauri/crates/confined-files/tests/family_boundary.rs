@@ -83,9 +83,11 @@ const FAMILY: [(&str, &[&str]); 39] = [
             "folder-views",
             "icu_properties",
             "meaning-findings",
+            "name-match",
             "ontology-graph",
             "open-folder",
             "organization-documents",
+            "raw-source-text",
             "serde",
             "ts-rs",
             "vault-document",
@@ -1221,7 +1223,7 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 27] = [
+const RULE_EDGES: [(&str, &str); 29] = [
     // Every question a screen asks of the folder Rust holds joins that folder to the rule that
     // answers it. The app and the faked runtime of the tests both ask here, so neither joins them
     // itself.
@@ -1233,6 +1235,10 @@ const RULE_EDGES: [(&str, &str); 27] = [
     ("folder-answers", "wiki-pages"),
     // A picked folder is an organization's by the document types that crate names, not by a copy.
     ("folder-answers", "organization-documents"),
+    // A saved answer asks for a review when a source holds a word of its question: the desk's own
+    // words, looked for in the lines the source reader cites, never a second copy of either.
+    ("folder-answers", "name-match"),
+    ("folder-answers", "raw-source-text"),
     // The folder Rust holds keeps its graph, the names its searches read, its projects' source
     // paths and which organization documents are drawn by the rules the app and the MCP server
     // share, so neither has a copy of them.

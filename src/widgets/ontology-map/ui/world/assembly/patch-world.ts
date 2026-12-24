@@ -99,6 +99,8 @@ function renameInModels(models: Iterable<DialModel>, id: string, label: string):
     const concept = model.capabilityById.get(id) ?? model.domainById.get(id);
     if (concept) concept.label = label;
     if (model.projectId === id) model.projectLabel = label;
+    const project = model.projects.find((one) => one.id === id);
+    if (project) project.label = label;
   }
 }
 

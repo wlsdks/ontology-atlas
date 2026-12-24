@@ -2,7 +2,7 @@ import type { DialMarksResult } from "../dial/frame/marks";
 import { recordDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialFrameResult, DialModel } from "../dial/dial-shapes";
 import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } from "./attention";
-import { restArcs, zoomGrowth } from "./marks";
+import { restArcs, drawnGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
 import { agentPlan } from "./agent/agent-plan";
@@ -59,7 +59,7 @@ function linkProbes(model: DialModel): DialMarksResult["flows"]["links"] {
   return links;
 }
 
-let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string } | null = null;
+let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string; growth: number } | null = null;
 
 const UNSETTLED_MIX = 0.999;
 /** No walked relations: an impact without them lifts its dependants and draws no hop line. */
@@ -76,9 +76,9 @@ function wavesOf(attention: GraphAttention, layout: FlatGraphLayout): ReadonlyMa
 }
 
 /** Paints the deferred lens-context frame once the classic edges are down. */
-export function paintDeferredFlatGraph(ctx: CanvasRenderingContext2D, zoomRatio: number): void {
+export function paintDeferredFlatGraph(ctx: CanvasRenderingContext2D): void {
   if (!deferred) return;
-  paintPlan(ctx, deferred.plan, deferred.tokens, deferred.ground, deferred.warning, zoomGrowth(zoomRatio, deferred.tokens.paint));
+  paintPlan(ctx, deferred.plan, deferred.tokens, deferred.ground, deferred.warning, deferred.growth);
   deferred = null;
 }
 
@@ -101,8 +101,9 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   forgetSettledStars(input.focusedNodeId);
   const ground = input.mapTokens.canvasBgNear;
   const warning = tokens.inks.warning;
-  if (input.deferPaint) deferred = { plan: built.plan, tokens, ground, warning };
-  else paintPlan(input.ctx, built.plan, tokens, ground, warning, zoomGrowth(input.zoomRatio, tokens.paint));
+  const growth = drawnGrowth(model, layout, tokens.paint, input.zoomRatio, input.scale);
+  if (input.deferPaint) deferred = { plan: built.plan, tokens, ground, warning, growth };
+  else paintPlan(input.ctx, built.plan, tokens, ground, warning, growth);
   fillProbeMarks(built.plan, tokens, ground);
   // The resting lines' budget against every directed pair: the key says how many it leaves out.
   const directed = restArcs(model, Number.POSITIVE_INFINITY).length;

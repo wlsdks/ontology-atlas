@@ -785,7 +785,7 @@ export function useAcpSession({
     (text: string, shown?: string, author?: RequestAuthor): Promise<boolean> => sendInternal(text, undefined, shown, author),
     [sendInternal],
   );
-  const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard) => sendInternal(text, guard), [sendInternal]);
+  const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);
 
   /** Asks the agent to cancel and answers every request still waiting with `cancelled`, as the protocol requires. */
   const cancel = useCallback(() => {
