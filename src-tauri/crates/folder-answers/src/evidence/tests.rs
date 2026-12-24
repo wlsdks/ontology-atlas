@@ -996,9 +996,11 @@ fn a_file_is_cited_by_every_concept_of_any_kind_whose_path_it_is() {
     let EvidenceReply::ConceptsCiting { mut concepts } = reply else {
         panic!("concepts");
     };
-    concepts.iter_mut().for_each(|ids| ids.sort_unstable());
-    let none: [&str; 0] = [];
+    for ids in &mut concepts {
+        ids.sort_unstable();
+    }
+    let uncited: [&str; 0] = [];
     assert_eq!(concepts[0], ["capability:pay", "element:kit"]);
     assert_eq!(concepts[1], ["domain:pay"], "the folder over it");
-    assert_eq!(concepts[2..], [none, none, none]);
+    assert_eq!(concepts[2..], [uncited, uncited, uncited]);
 }

@@ -11,7 +11,7 @@
   },
   "lastWork": {
     "eyebrow": "コードを変えた最後の作業",
-    "today": "今日 {time}",
+    "today": "今日{time}",
     "commits": "コミット{count, number}件",
     "someCited": "コードファイル{total, number}件が変わり、そのうち{cited, number}件だけが地図に書かれています。",
     "allCited": "コードファイル{total, number}件が変わり、すべて地図に書かれています。",

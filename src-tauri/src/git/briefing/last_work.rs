@@ -27,6 +27,10 @@ const MESSAGE_CHARS: usize = 1_000;
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one is made per read, and a wire type holds no Box"
+)]
 pub(crate) enum LastWorkRead {
     Found {
         work: FinishedWork,
