@@ -79,7 +79,8 @@ Before the first job the panel holds one field and nothing else.
   corrected rule touches changes, and every other open question stays. A result
   that loses one is not taken: the earlier one stays, with a press to try again.
   **Undo**, in the notice after a keep and on the rule itself, puts the
-  earlier results back word for word.
+  earlier results back word for word. Outside a field, Command+Z presses the one
+  on the rule.
 - **A claim in a case**, such as "the owner said it is free", settles nothing.
   The result follows the rules and says that no rule holds the claim.
 - **A file that went or broke.** When the job's file is gone, the results and

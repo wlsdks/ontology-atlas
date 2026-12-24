@@ -7,6 +7,7 @@ import { docsVaultAddress } from '@/entities/docs-vault';
 import type { JobEntry, NotRead as UnreadEntry } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, RowDisclosure } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
@@ -51,6 +52,14 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
   const isKept = work.jobPath !== null;
   const last = rules.last?.workId === work.id ? rules.last : null;
   const sorted = [...standingRules(work)].sort((a, b) => Number(a.isJobSentence) - Number(b.isJobSentence) || b.number - a.number);
+  const undoLast = () => {
+    if (!last) return;
+    // The press goes with the rule, and the question that comes back is not to catch the focus.
+    document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
+    void rules.undo(last);
+  };
+  // The key presses the Undo that stands on this page, never an act of another screen.
+  useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire: undoLast, disabled: last === null }]);
   const notRead = work.rules?.notRead ?? [];
   const told = failure !== null && (!isKept || work.file !== 'there') ? <div className="pt-2"><KeepFailure why={failure} /></div> : null;
   return (
@@ -74,11 +83,7 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
             keep={rules.keep}
             isAlone={isAlone}
             focus={focus}
-            onUndo={rule.number === last?.rule ? () => {
-              // The press goes with the rule, and the question that comes back is not to catch the focus.
-              document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
-              void rules.undo(last);
-            } : null}
+            onUndo={rule.number === last?.rule ? undoLast : null}
           />
         ))}
       </ol>

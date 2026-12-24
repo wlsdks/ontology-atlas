@@ -28,11 +28,11 @@ const folder = {
   },
 } as unknown as TeachFolder;
 
-function show(cases: TaughtCase[], more: Partial<JobWork> = {}) {
+function show(cases: TaughtCase[], more: Partial<JobWork> = {}, rules: Partial<KeepRules> = {}) {
   work = withOneOpen({ ...newWork('a', 'Quotes', 'q.md'), cases, ...more });
   const page = () => (
     <IntlProvider locale="ko" messages={messages}>
-      <JobView folder={folder} work={work} agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} />
+      <JobView folder={folder} work={work} agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null, ...rules } as unknown as KeepRules} />
     </IntlProvider>
   );
   const { rerender } = render(page());
@@ -77,4 +77,19 @@ it('opens the case the arrow keys reach, and Enter goes to its letter', () => {
   expect(document.activeElement).toBe(rows[1]);
   fireEvent.keyDown(rows[1]!, { key: 'Enter' });
   expect(document.activeElement).toHaveAccessibleName('Tax?');
+});
+
+it('presses the Undo of the open job with the undo key, but not from a field nor for another job', () => {
+  const undo = vi.fn();
+  const last = { workId: 'a', rule: 1 } as KeepRules['last'];
+  const command = { key: 'z', code: 'KeyZ', metaKey: true };
+  show([done(1, ['Tax'])], {}, { undo, last });
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Tax?' }), command);
+  expect(undo).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, command);
+  expect(undo.mock.calls).toEqual([[last]]);
+  cleanup();
+  show([done(1)], {}, { undo, last: { ...last!, workId: 'b' } });
+  fireEvent.keyDown(document.body, command);
+  expect(undo).toHaveBeenCalledTimes(1);
 });
