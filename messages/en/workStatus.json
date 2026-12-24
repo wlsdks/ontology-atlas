@@ -173,8 +173,11 @@
       "ask": "Stop the server on :{port}?",
       "result": ":{port} stopped · {memory} came back",
       "stopped": ":{port} stopped",
-      "notStopped": "Nothing was stopped on :{port}. Try again.",
-      "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
+      "notStopped": "Nothing was stopped on :{port}.",
+      "stillRunning": "The server on :{port} is still running. Stop it in the terminal of session {number}.",
+      "portClosed": "The server closed :{port} but is still running. If it stays, stop it in the terminal of session {number}.",
+      "portClosedHolds": "The server closed :{port} but is still running, with {memory}. If it stays, stop it in the terminal of session {number}.",
+      "portHeld": "The server stopped, but another program uses :{port}.",
       "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
       "sentUnchecked": "Atlas asked the server on :{port} to stop, but could not check whether it did.",
       "memory": "About {memory} comes back.",
@@ -184,8 +187,7 @@
       "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again.",
       "bodyShort": "Session {number} keeps working."
     },
-    "cancel": "Cancel",
-    "changed": "Nothing was stopped. The server may have changed; check the list and try again."
+    "cancel": "Cancel"
   },
   "live": {
     "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
@@ -289,6 +291,8 @@
   },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
+    "files": "It wants to change {count} files in this folder",
+    "changes": "It wants to make {count, plural, one {# change} other {# changes}}",
     "answeredThere": "Already answered in its conversation. Nothing was sent.",
     "reviewThere": "Its change shows in the conversation. Answer it there.",
     "openThere": "Open there",

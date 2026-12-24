@@ -341,6 +341,14 @@
     "openOnMap": "在地图上查看"
   },
   "trouble": {
+    "mode": {
+      "title": "智能体没有切换到先询问",
+      "hint": "它可能不经询问就写入，所以没有向它发送任何内容。请点击“再试一次”，或点击下方的“新对话”重新开始。"
+    },
+    "modeInNewChat": {
+      "title": "智能体没有切换到先询问",
+      "hint": "这已经是新对话，再新建一个多半也没用。要继续使用此智能体，请在设置 › 智能体中关闭“每次写入前询问”。之后它可以不经询问就写入。"
+    },
     "limit": {
       "title": "此智能体已达使用上限",
       "hint": "问题不在应用：是该智能体自己的套餐额度用完了。如果“详情”里写明了重置时间，到时点“再试一次”；在此之前，请在下方换一个智能体继续。",
@@ -401,8 +409,8 @@
     "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
     "profileModeMovedServerGate": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
-    "modeMoved": "智能体把此对话切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",
-    "modeMovedServerGate": "智能体把此对话切换到了“{mode}”，该模式会不经询问直接接受文件编辑。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
+    "modeMoved": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",
+    "modeMovedServerGate": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
     "autoAllowed": "{detail} 已直接写入，未经询问：它符合 Wiki 页面格式。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "autoRefusedFor": "已直接拒绝，未经询问 · {detail}。{reason}。",
@@ -410,6 +418,15 @@
     "onlyDeliverables": "在此请求中，智能体只能在 deliverables 文件夹中写入以日期和种类命名的文件",
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
+    "questionWithdrawn": "智能体撤回了这个询问：{target}。没有批准任何操作。",
+    "stoppedAfterAllow": "停止前刚刚批准：{target}。可能已经写入。",
+    "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
+    "modeMovedAsking": "智能体把此对话从“{from}”切换到了“{mode}”。",
+    "modeMovedUnchecked": "智能体把此对话从“{from}”切换到了“{mode}”。Atlas 尚未确认该模式在写入前是否会询问。",
+    "modeSettingBack": "“每次写入前询问”已开启，所以 Atlas 正在要求智能体离开“{from}”。",
+    "modeSetBack": "“每次写入前询问”已开启，所以 Atlas 让智能体从“{from}”切换到了会先询问的“{mode}”。",
+    "modeStopped": "“每次写入前询问”已开启，但智能体没有离开“{from}”，所以 Atlas 让它停止了。文件可能已在未询问你的情况下被写入。",
+    "modeNotSetBack": "“每次写入前询问”已开启，但智能体没有离开“{from}”。它可能不经询问就写入。",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {

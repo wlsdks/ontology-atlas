@@ -173,8 +173,11 @@
       "ask": "要停止 :{port} 上的服务器吗？",
       "result": ":{port} 已停止 · 收回 {memory}",
       "stopped": ":{port} 已停止",
-      "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
-      "stillRunning": ":{port} 仍被占用。如果服务器还在运行，请在会话 {number} 的终端里停止它。",
+      "notStopped": "没有停止 :{port} 上的服务器。",
+      "stillRunning": ":{port} 上的服务器仍在运行。请在会话 {number} 的终端里停止它。",
+      "portClosed": "服务器已关闭 :{port}，但仍在运行。如果一直不结束，请在会话 {number} 的终端里停止它。",
+      "portClosedHolds": "服务器已关闭 :{port}，但仍在运行，占用 {memory}。如果一直不结束，请在会话 {number} 的终端里停止它。",
+      "portHeld": "服务器已停止，但另一个程序正在使用 :{port}。",
       "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
       "sentUnchecked": "已请求停止 :{port} 上的服务器，但 Atlas 未能确认它是否已停止。",
       "memory": "约可收回 {memory}。",
@@ -184,8 +187,7 @@
       "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。",
       "bodyShort": "会话 {number} 会继续工作。"
     },
-    "cancel": "取消",
-    "changed": "没有停止任何服务器。服务器可能已经变化，请查看列表后重试。"
+    "cancel": "取消"
   },
   "live": {
     "status": "工作状态页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、它在这个仓库中打开或修改的文件、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
@@ -289,6 +291,8 @@
   },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
+    "files": "它想修改这个文件夹中的 {count} 个文件",
+    "changes": "它想做 {count} 处更改",
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",

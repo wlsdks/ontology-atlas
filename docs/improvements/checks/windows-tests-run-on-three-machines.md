@@ -1,10 +1,11 @@
 ---
 title: "The Windows tests run on three machines"
 doc_type: improvement
-status: current
+status: superseded
 area: process
 date: 2026-12-19
 result: "expected: the longest part from 1,090 s to about 620 s; not measured yet"
+superseded_by: docs/improvements/checks/one-whole-run-checks-windows-and-macos.md
 ---
 
 # The Windows tests run on three machines

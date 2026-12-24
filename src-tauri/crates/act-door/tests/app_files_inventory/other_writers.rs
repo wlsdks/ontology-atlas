@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 47] = [
+pub const NO_APP_FILE: [(&str, &str); 49] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -141,6 +141,10 @@ pub const NO_APP_FILE: [(&str, &str); 47] = [
         "the person's file, back where it stood",
     ),
     (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "beside a file aside in the Git folder, gone with it",
+    ),
+    (
         "ontology_atlas::git::held_text::aside::Aside::take",
         "the person's file, moved aside for the length of one act",
     ),
@@ -167,6 +171,10 @@ pub const NO_APP_FILE: [(&str, &str); 47] = [
     (
         "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
         "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::remote::Fetched::note_again",
+        "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::Lock::becomes",
@@ -273,11 +281,16 @@ pub const NO_APP_FILE: [(&str, &str); 47] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",
         "removes another format's once unopened for 30 days",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "written",
+        "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",

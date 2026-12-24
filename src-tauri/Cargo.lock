@@ -4163,7 +4163,9 @@ dependencies = [
  "folder-answers",
  "futures-util",
  "hardened-git",
+ "icu_collator",
  "icu_normalizer",
+ "icu_provider",
  "keyring-core",
  "libc",
  "log",
@@ -6452,6 +6454,7 @@ name = "test-git-settings"
 version = "0.1.0"
 dependencies = [
  "ctor",
+ "rustix",
  "tempfile",
 ]
 

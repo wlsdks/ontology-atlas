@@ -31,7 +31,7 @@ fn as_the_page_had_it(told: &ConnectorsFile) -> Value {
             for entry in row[list].as_array_mut().expect("a list") {
                 let entry = entry.as_object_mut().expect("an object");
                 entry.retain(|key, value| {
-                    !value.is_null() && key != "isExposed" && key != "isSecretName"
+                    !value.is_null() && !["isExposed", "isSecretName"].contains(&&**key)
                 });
                 if entry.remove("hasPlainSecret") == Some(json!(true)) {
                     plain.push(format!(
@@ -115,6 +115,40 @@ fn the_names_taken_for_a_credential_are_the_ones_the_page_took() {
     }
 }
 
+/// The page kept these from the agent and a save took their value out of the file.
+#[test]
+fn a_value_that_is_no_secret_is_told_and_its_server_starts() {
+    for (name, value) in [
+        ("MAX_TOKENS", "4096"),
+        ("TOKENIZER", "o200k"),
+        ("MONKEY", "see"),
+        ("TOKEN_FILE", "/run/token"),
+        ("AUTH", "none"),
+        ("PASS", "1"),
+        ("COOKIE", "off"),
+    ] {
+        let env = json!([{ "name": name, "value": value }]);
+        let (rows, ..) = ready(&json!([server_with(&env)]));
+        let one = &rows[0].server.env[0];
+        assert!(!one.has_plain_secret && !one.is_exposed, "{name}");
+        assert_eq!(one.value.as_deref(), Some(value), "{name}");
+    }
+}
+
+/// `{"NAME": "value"}` is how other tools write it.
+#[test]
+fn variables_in_a_form_that_is_not_read_do_not_read_as_none() {
+    for list in ["env", "headers"] {
+        let mut row = server_with(&json!([]));
+        row[list] = json!({});
+        assert_eq!(ready(&json!([row])).0.len(), 1);
+        row[list] = json!({ "GH_PAT": "planted" });
+        let (rows, unread, wire) = ready(&json!([row]));
+        assert!(rows.is_empty() && unread.count == 1 && unread.has_secret);
+        assert!(!wire.contains("planted"));
+    }
+}
+
 #[test]
 fn a_token_typed_by_hand_is_in_nothing_that_is_told() {
     const PLANTED: &str = "ntn_planted_by_hand";
@@ -192,6 +226,19 @@ fn a_secret_under_a_name_newly_known_is_marked_and_its_server_keeps_it() {
             .collect::<Vec<_>>(),
         [false, true, false]
     );
+}
+
+#[test]
+fn every_place_a_row_names_is_told_also_of_one_that_does_not_read() {
+    let mut read =
+        server_with(&json!([{ "name": "A", "secretRef": "connector:c1:A" }, { "secretRef": "x" }]));
+    read["headers"] = json!([{ "name": "A", "secretRef": "connector:c1:A" }]);
+    let unread = json!({ "env": { "B": { "secretRef": "connector:c1:B" } } });
+    let text = json!({ "version": 1, "connectors": [read, unread] }).to_string();
+    let ConnectorsFile::Ready { places, .. } = self::read(text.as_bytes()) else {
+        panic!("it reads")
+    };
+    assert_eq!(places, ["connector:c1:A", "connector:c1:B", "x"]);
 }
 
 #[test]

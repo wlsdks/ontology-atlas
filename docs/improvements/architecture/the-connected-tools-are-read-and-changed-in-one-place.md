@@ -26,28 +26,34 @@ refused if the file has changed since. Unknown keys and unreadable rows stay as 
 
 ## What it saved
 
-Not measured in time. The five commits add 2,944 lines and remove 921, tests and recorded answers included.
+Not measured in time. The first five commits add 2,944 lines and remove 921, tests and recorded answers included.
 
 ## What we compared it with
 
 The page's own answers. Before anything moved, they were recorded for 65 shapes of the file, with 41
-names and 19 changes. Rust must answer the same, except in four cases:
+names and 19 changes. Rust must answer the same, except here:
 
 - A file of a newer Atlas is called newer, and was called damaged (3 of the 65).
 - Half an emoji becomes a replacement sign.
-- Bytes that are not valid text make the file damaged.
-- So does a size over 1 MB.
+- Bytes that are no text, or a size over 1 MB, make the file damaged.
 
-Waiting for [the door](only-a-change-with-no-way-back-needs-the-door.md) was the plan. It is not needed: a
-removed tool can be added again.
+It did not wait for [the door](only-a-change-with-no-way-back-needs-the-door.md): a removed tool can be added
+again.
 
 ## What it can miss, and when to go back
 
-A secret under a name the rule does not know is still told to the page. The rule is broad on purpose.
+A security review found five faults, now repaired. Three were older than this change: consent kept for the
+wrong row, a secret shown under a less usual name, and a save over a change nobody had seen.
 
-A token typed by hand stays in the file until its own tool is saved or removed.
+**Three rounds of rules lost.** The screen that asks for consent must hide secrets and show what will run.
+The first rule let secrets through. The second hid too much, the third the wrong part. One sentence took
+their place: **nothing that is hidden can be allowed.** A value that looks like a secret is hidden whole, and
+Allow waits until the person has read it.
 
-A security review was running when this was written. **Its result is not known yet.**
+A secret still in use could also be lost. Now one function deletes, and only what no row names. It does not
+see a second copy of the folder.
+
+**A last look was running** when this was written.
 
 The page still reads two files itself, both of the scheduled checks.
 
@@ -57,6 +63,7 @@ The plan's rule that [the page reads no file of a folder](one-more-file-read-is-
 
 ## Commits or pull requests
 
-`4716d93a52`, `8018ac64f6`, `dbae802771`, `97a69be119`, `1cdf938f38`, not on `main` when this was written. The
-recorded answers are in `src-tauri/crates/vault-records/src/fixtures/`; the commit that adds them says 63
-shapes, and the file holds 65. Slice S30.
+`4716d93a52`, `8018ac64f6`, `dbae802771`, `97a69be119`, `1cdf938f38`; the five faults: `5b9219283f`, `7a5ba22c38`,
+`d49abce5b4`; after them `53bddf6ea1`, `1b01b0eff3`, `1ebff5ea2f`, `d3f42974a2`; not on `main` when this
+was written. The recorded answers are in `src-tauri/crates/vault-records/src/fixtures/` (the
+commit says 63 shapes, the file holds 65). The reviews' reports are not in the repository. Slice S30.

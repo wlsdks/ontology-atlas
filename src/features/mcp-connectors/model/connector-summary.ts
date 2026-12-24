@@ -1,10 +1,10 @@
-import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import type { ConnectorRecord, ConnectorValueEntry } from '@/shared/lib/connectors/connector-record';
 import type { ServiceMarkSubject } from '@/shared/ui';
 
-/** `command arg arg` or the URL: what will actually run, in one line. */
+/** `command arg arg` or the URL: what will actually run, every character of it. */
 export function whatRuns(connector: ConnectorRecord): string {
   if (connector.transport === 'http') return (connector.url ?? '').trim();
-  return [connector.command ?? '', ...connector.args].join(' ').trim();
+  return [(connector.command ?? '').trim(), ...connector.args].join(' ');
 }
 
 /** What decides the row's service mark: only the half this connector uses. */
@@ -26,20 +26,11 @@ export function connectorDestination(connector: ConnectorRecord): string {
   }
 }
 
-/**
- * The variable names a waiting connector would pass when allowed, each as the person should read
- * it: a keychain reference by label only, a literal as `name=value`, a secret one masked, a bare name
- * as itself.
- */
-export function connectorPasses(
-  connector: ConnectorRecord,
-  keychainLabel: (name: string) => string,
-): string[] {
-  return [...connector.env, ...connector.headers].map((entry) =>
-    typeof entry.secretRef === 'string'
-      ? keychainLabel(entry.name)
-      : typeof entry.value === 'string'
-        ? `${entry.name}=${entry.exposed ? '••••' : entry.value}`
-        : entry.name,
-  );
+/** A value the screen covers until the person asks for it, for it looks like a secret. */
+export function isCovered({ exposed, value }: ConnectorValueEntry): boolean {
+  return exposed === true && value !== undefined;
+}
+
+export function coversValue({ env, headers }: ConnectorRecord): boolean {
+  return [...env, ...headers].some(isCovered);
 }

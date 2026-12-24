@@ -3,6 +3,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import type { WorkaroundsActs } from '@/shared/contract/workarounds';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { inTurn } from '@/shared/lib/git/repository/turn-wait';
 
 declare module '@/shared/lib/atlas-client/call' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
@@ -164,7 +165,7 @@ export function readWorkarounds(
 }
 
 export function startWorkaroundFix(vaultRoot: string, placeId: PlaceId, shape: WorkaroundShape): Promise<FixStarted> {
-  return call('workarounds_fix_start', { vaultRoot, placeId, shape });
+  return inTurn(vaultRoot, 'fix', () => call('workarounds_fix_start', { vaultRoot, placeId, shape }));
 }
 
 export function listWorkaroundFixes(vaultRoot: string): Promise<FixRecord[]> {

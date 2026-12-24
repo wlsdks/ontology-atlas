@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { UndoUnavailableNotice } from '@/features/agent-undo';
 
 import {
+  modeCopyKey,
   readToolCommandArgument,
   readToolFallbackTarget,
   readToolOutcome,
@@ -31,6 +32,15 @@ import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 
+const MODE_NOTICE_KEY: Readonly<Record<string, string>> = {
+  'mode-moved-asking': 'notice.modeMovedAsking',
+  'mode-moved-unchecked': 'notice.modeMovedUnchecked',
+  'mode-setting-back': 'notice.modeSettingBack',
+  'mode-set-back': 'notice.modeSetBack',
+  'mode-not-set-back': 'notice.modeNotSetBack',
+  'mode-stopped': 'notice.modeStopped',
+};
+
 /** The words of a step on a file: a wiki page and an original have their own, any other file the kind's. */
 function stepWords({ act, object }: FileStep) {
   if (object === 'page') return act === 'read' ? 'step.readPage' : act === 'write' ? 'step.writePage' : 'step.changePage';
@@ -45,6 +55,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   markdownComponents,
   noticeActions = null,
   streaming = false,
+  seen = true,
   repeat = 1,
   fold = null,
   live,
@@ -78,6 +89,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   streaming?: boolean;
 
+  /** False in a panel put away, where nothing is typed out. */
+  seen?: boolean;
+
   repeat?: number;
 
   fold?: AnswerFold | null;
@@ -89,6 +103,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   const revealedText = useTypewriterReveal(
     event.kind === 'agent' ? event.text : '',
     streaming,
+    seen,
   );
 
   if (event.kind === 'user') {
@@ -293,8 +308,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     );
   }
 
+  const modeName = (modeId = '') => {
+    const copyKey = modeCopyKey(modeId);
+    return copyKey ? t(`modeName.${copyKey}`) : modeId;
+  };
   // The write is one of Atlas's own tools or a file path; only a tool has words of its own.
   const appliedWrite = toolLabel(`mcp__${VAULT_MCP_SERVER_NAME}__${event.detail ?? ''}`, VAULT_MCP_SERVER_NAME);
+  const target = [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · ');
   return (
     <p
       data-acp-entry="notice"
@@ -307,6 +327,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           })
         : event.text === 'mode-moved'
         ? t(event.serverGate ? 'notice.modeMovedServerGate' : 'notice.modeMoved', {
+            known: event.from === undefined ? 'no' : 'yes',
+            from: modeName(event.from),
             mode: event.mode ?? '',
           })
         : event.text === 'undo-unavailable'
@@ -316,9 +338,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           : event.text === 'auto-refused'
             ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
             : event.text === 'applied-without-review'
-              ? t('notice.appliedWithoutReview', {
-                target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
-              })
+              ? t('notice.appliedWithoutReview', { target })
+              : event.text === 'question-withdrawn'
+                ? t('notice.questionWithdrawn', { target })
+              : Object.hasOwn(MODE_NOTICE_KEY, event.text)
+                ? t(MODE_NOTICE_KEY[event.text]!, { from: modeName(event.from), mode: modeName(event.mode) })
+              : event.text === 'stopped-after-allow'
+                ? t(event.may === 'run' ? 'notice.stoppedAfterAllowRun' : 'notice.stoppedAfterAllow', { target })
               : event.text === 'fix-commands-ask'
                 ? tWorkarounds('commandsAsk')
               : event.text === 'turn-stopped'

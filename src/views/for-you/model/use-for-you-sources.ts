@@ -7,6 +7,7 @@ import { cutOffActs, type CutOffActs } from '@/shared/lib/acts/cut-off-acts';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
+import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts } from '@/features/vault-ontology';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -53,6 +54,8 @@ export interface ForYouSourceReads {
   working: readonly string[] | null;
   /** Improve's decisions; `null` until Improve has read. */
   ledger: ForYouLedger | null;
+  /** What Review lists, asked only while nothing waits here: 0 until then, `null` while it is read. */
+  toReview: number | null;
   /** The open folder's concept count, as its record holds it; `null` when it holds none. */
   documents: number | null;
 }
@@ -90,6 +93,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
           cwd: wait.ask.cwd ?? null,
+          card: wait.ask.card ?? null,
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,
@@ -271,9 +275,11 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
   const refused = list.status === 'refused';
-  // A late or refused list leaves the sessions shown as they were.
-  const isLate = list.status === 'late' || refused;
-  const listRead = isLate && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
+  const answered = sessionReadOf(list.status);
+  // A late or refused list leaves the sessions shown as they were; after any other, a session whose last word stands has one.
+  const holdsRows = list.status === 'late' || refused ? list.readAtMs > 0 : list.rows.some((row) => row.state !== null);
+  const isLate = holdsRows && answered !== 'read' && answered !== 'pending';
+  const listRead = isLate ? 'read' : answered;
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
   if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || held?.status === 'unreadable' || held?.status === 'git-refused')) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
@@ -318,6 +324,18 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
   return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 
+const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
+
+/** How much Review holds, so a page with nothing waiting never reads as all done; 0 where Git cannot say. */
+function useReviewLeft(nothingWaits: boolean): number | null {
+  const { insight } = useOntologyInsight();
+  const nodes = nothingWaits ? insight?.nodes : undefined;
+  const evidence = useMapEvidenceStates({ nodes, enabled: nothingWaits });
+  const counts = useToReviewCounts(nodes, evidence);
+  if (!nothingWaits) return 0;
+  return counts === null || evidence.availability === 'reading' ? null : counts.total;
+}
+
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
 export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
@@ -331,9 +349,10 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const harness = useHarnessRows(manifest);
   const cutOff = useCutOffActs();
   const documents = manifest?.contents?.conceptCount ?? null;
+  const toReview = useReviewLeft(asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read));
   const reads = useMemo<ForYouSourceReads>(
-    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, documents }),
-    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, documents],
+    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, toReview, documents }),
+    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, toReview, documents],
   );
   return { reads, rootPath, harnessActions: harness.actions, turns: answers.turns };
 }

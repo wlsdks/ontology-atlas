@@ -46,6 +46,7 @@ mod summary_freshness;
 mod test_support;
 #[cfg(test)]
 mod tests;
+mod turn;
 mod unseen_edits;
 
 // Which repository is this?
@@ -91,14 +92,17 @@ pub(crate) use base_line::base_reference;
 
 /// One local change, with a run that was ended on the way told apart from one Git refused.
 pub(crate) use changed::{Changed, changed};
+#[cfg(test)]
+pub(crate) use repository_commit::running::wait_around;
+/// What the page is told of a change that another part of Atlas makes in a repository.
+pub(crate) use repository_commit::running::{Doing, Part, Running};
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
+/// How a quit ends the runs it cannot wait for.
+pub(crate) use runner::end_runs;
 /// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on
 /// every run: nothing in it is taken out yet.
 pub(crate) use runner::environment_before_hardening;
-/// Fetches `origin` and drops the branches it no longer has, on a person's press.
-#[cfg(not(windows))]
-pub(crate) use runner::fetch_prune_origin;
 /// Git not yet started, for a caller that reads what it prints as it comes.
 pub(crate) use runner::git_command;
 /// Reads objects by their type: a commit, the bytes of files.
@@ -109,6 +113,9 @@ pub(crate) use runner::lone_local_git_read;
 pub(crate) use runner::{LocalReadFailure, local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
 pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
+/// Fetches `origin` and drops the branches it no longer has, on a person's press.
+#[cfg(not(windows))]
+pub(crate) use turn::fetch_prune_origin;
 
 // Will Git know whose commit it is?
 

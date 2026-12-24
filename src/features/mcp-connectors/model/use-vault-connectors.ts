@@ -12,6 +12,7 @@ import {
 import {
   forgetApproval,
   forgetLineTexts,
+  listMachineApprovals,
   readMachineApprovals,
   recordApproval,
   useMachineApprovals,
@@ -20,8 +21,10 @@ import {
 import { createConnectorSetup, type ConnectorSetup } from '@/shared/lib/connectors/connector-setup';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
+import type { TokenUses } from './connector-secrets';
+
 /** The file is the source of truth: each change is made by Rust on the version it re-read (`connector-store.ts`) and its answer updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
-export interface VaultConnectorsState {
+export interface VaultConnectorsState extends TokenUses {
   /**
    * `unavailable` is no open folder. `malformed`, `newer` and `unreadable` block writing, so the
    * screen must say so rather than show an empty list; `unreadableCode` has the last one's sentence.
@@ -43,6 +46,7 @@ export interface VaultConnectorsState {
   /** Both take the row that was pressed: an id may stand on two of them. */
   allowHere: (connector: ConnectorRecord) => boolean;
   reload: () => Promise<void>;
+  isShown: (connector: ConnectorRecord) => Promise<boolean>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
   remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
@@ -219,6 +223,10 @@ export function useVaultConnectors(
     changedSinceAllowed,
     allowHere,
     reload,
+    isShown: async (connector) => (await store?.isShown(connector)) ?? false,
+    placesNamed: async () => (await store?.placesNamed()) ?? null,
+    isAllowedElsewhere: (connectorId) => listMachineApprovals()
+      .some(({ subject, folder, id }) => subject === 'connector' && folder !== vaultRoot && id === connectorId),
     setEnabled: (connector, enabled) => {
       // Before the write, so the row never reads "waiting" between the two.
       if (enabled) allowHere(connector);

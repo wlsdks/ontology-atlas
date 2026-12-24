@@ -52,16 +52,15 @@ impl Scene {
             _elsewhere_folder: elsewhere_folder,
             starts: Arc::default(),
         };
-        scene.git(&["init", "-q", "-b", "main"]);
-        scene.git(&["config", "user.email", "test@example.invalid"]);
-        scene.git(&["config", "user.name", "atlas test"]);
-        scene.git(&["config", "commit.gpgsign", "false"]);
-        // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
-        scene.git(&["config", "core.autocrlf", "false"]);
-        fs::write(scene.repo.join("a.ts"), "one\n").unwrap();
-        fs::write(scene.repo.join("b.ts"), "two\n").unwrap();
-        scene.git(&["add", "."]);
-        scene.git(&["commit", "-qm", "start"]);
+        test_git_settings::ready("", &scene.repo, |repo| {
+            // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
+            test_git_settings::repository(repo, &test_git_settings::TESTER);
+            test_git_settings::set(repo, &[("core.autocrlf", "false")]);
+            fs::write(repo.join("a.ts"), "one\n").unwrap();
+            fs::write(repo.join("b.ts"), "two\n").unwrap();
+            scene.git_in(repo, &["add", "."]);
+            scene.git_in(repo, &["commit", "-qm", "start"]);
+        });
         scene
     }
 

@@ -38,7 +38,7 @@ export const REPO_ROOT = "/Users/probe/repo";
 const SAMPLE_NOW_MS = 1_766_400_000_000;
 
 /** One full answer of a Monitor read, the same file Rust and TypeScript compare with, its times moved to `nowMs`. */
-function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports" | "stop-server", nowMs = Date.now()): T {
+function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports", nowMs = Date.now()): T {
   const file = path.join(process.cwd(), "src-tauri/src/work_status/contract_samples", `${name}.json`);
   return JSON.parse(readFileSync(file, "utf8"), (key, value: unknown) =>
     typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
@@ -52,7 +52,7 @@ export interface MonitorAnswers {
   namesOfDot: Record<number, string[]>;
   fieldNames: string[];
   lights: FieldLightsRead | null;
-  stop: ServerStop | null;
+  stop: ServerStop;
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
@@ -61,7 +61,7 @@ const monitorAnswers = (): MonitorAnswers => ({
   namesOfDot: {},
   fieldNames: sampleAnswer("field-names"),
   lights: sampleAnswer("field-lights"),
-  stop: sampleAnswer("stop-server"),
+  stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
 });
 
 export type Row = WorktreeRow;
@@ -104,6 +104,8 @@ export interface Invoked {
 export interface BridgeCalls {
   asks: number;
   forgets: number;
+  /** The pid of each server a stop was asked for, in order. */
+  stopsAsked: number[];
   pulseAsks: number;
   pulsePauses: number;
   loadSamples: number;
@@ -186,7 +188,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load };
     const calls = {
-      asks: 0, forgets: 0, pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
+      asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
       commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], hiddenFrames: 0,
     };
@@ -284,6 +286,18 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           return new Promise(() => {});
         },
       },
+      server_stop: {
+        offer: ({ pid }) => {
+          calls.stopsAsked.push(pid);
+          return { shown: null };
+        },
+        press: () => {
+          const { stop } = monitor;
+          if (stop.kind === "unknown") return [{ kind: "unknown" }];
+          if (stop.kind !== "not-stopped") return [{ kind: "done", did: structuredClone(stop) }];
+          return [{ kind: "not-done", failure: { code: stop.code as "server-changed", class: "changed", retry: { kind: "never" } } }];
+        },
+      },
     };
     const answerAct = (name: keyof ActFakes, asked: { ask?: string; input?: unknown; steps?: { onmessage: (step: unknown) => void } }): unknown => {
       const fake = acts[name] as { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
@@ -349,7 +363,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
+      if (!command.startsWith("work_status_") && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
@@ -378,7 +392,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         calls.loadOn = Boolean(args.on);
         return answer(null);
       }
-      if (command === "work_status_stop_server") return answer(structuredClone(monitor.stop));
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
     const record = (command: string, args: Args = {}) => {
@@ -511,7 +524,7 @@ export const setField = (page: Page, field: FieldRead | null, namesOfDot: Record
 export const setLights = (page: Page, lights: FieldLightsRead | null) => setMonitor(page, { lights });
 
 /** What every stop answers from now on; `null`: not now, nothing was sent. */
-export const setStop = (page: Page, stop: ServerStop | null) => setMonitor(page, { stop });
+export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */
 export const setHidden = (page: Page, on: boolean) =>

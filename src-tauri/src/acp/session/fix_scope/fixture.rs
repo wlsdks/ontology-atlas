@@ -53,10 +53,7 @@ impl FixFixture {
             std::fs::create_dir_all(folder).unwrap();
         }
         let fixes_root = dunce::canonicalize(fixes_root).unwrap();
-        git(&checkout, &["init", "-q", "-b", "main"]);
-        git(&checkout, &["config", "user.email", "test@example.invalid"]);
-        git(&checkout, &["config", "user.name", "atlas test"]);
-        git(&checkout, &["config", "commit.gpgsign", "false"]);
+        test_git_settings::repository(&checkout, &test_git_settings::TESTER);
         std::fs::write(checkout.join("app.ts"), "export const a = 1;\n").unwrap();
         git(&checkout, &["add", "app.ts"]);
         git(&checkout, &["commit", "-q", "-m", "first"]);

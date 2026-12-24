@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 import { successLine as linuxSuccessLine } from "../../../scripts/verify-linux/verify-linux-app-launch.mjs";
 
@@ -1277,15 +1279,9 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
   const all = workflows();
 
   /**
-   * The contexts `main` requires, as their job `name:` lines: `Required checks`, and the three lanes
-   * it aggregates until branch protection names it alone.
+   * The context `main` requires, as its job's `name:` line.
    */
-  const REQUIRED_CONTEXT_JOB_NAMES = [
-    "Required checks",
-    "Types · Lint · Docs",
-    "Unit · Contract",
-    "MCP",
-  ];
+  const REQUIRED_CONTEXT_JOB_NAMES = ["Required checks"];
 
   const producesRequiredContext = (source: string): boolean =>
     REQUIRED_CONTEXT_JOB_NAMES.some((name) => source.includes(`    name: ${name}\n`));
@@ -1307,19 +1303,27 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     ]);
   });
 
-  it("goes green only when the plan and every lane succeeded, never over a skipped one", () => {
+  it("goes green only when the plan and every planned machine succeeded, never over a skipped one", () => {
     const checks = all.find((w) => w.name === "checks.yml")!.source;
-    const header = jobHeader(checks, "required");
-    expect(header).toContain("    name: Required checks\n");
-    expect(header).toContain("    needs: [plan, gates, mcp-program-size, unit-required, mcp]\n");
-    const job = jobBlock(checks, "required");
-    for (const [variable, lane] of [["PLAN", "plan"], ["GATES", "gates"], ["SIZE", "mcp-program-size"], ["UNIT", "unit-required"], ["MCP", "mcp"]]) {
-      expect(job, `${lane} is not read`).toContain(`${variable}: \${{ needs.${lane}.result }}`);
-      expect(job, `${lane} is not compared`).toContain(`=$${variable}"`);
-    }
-    // "not failure" would pass a skipped or cancelled lane.
-    expect(job).toContain('if [ "${lane#*=}" != "success" ]; then');
-    expect(job).toContain('if [ "$red" -ne 0 ]; then exit 1; fi');
+    const { required } = (parse(checks) as { jobs: Record<string, { name: string; needs: string[]; steps: { env: Record<string, string>; run: string }[] }> }).jobs;
+    expect(required.name).toBe("Required checks");
+    expect(required.needs).toEqual(["plan", "checks"]);
+    const [step] = required.steps;
+    expect(step.env).toEqual({
+      PLAN: "${{ needs.plan.result }}",
+      MACHINES: "${{ needs.plan.outputs.machines }}",
+      CHECKS: "${{ needs.checks.result }}",
+    });
+    const verdict = (PLAN: string, MACHINES: string, CHECKS: string) =>
+      spawnSync("bash", ["-e", "-c", step.run], { env: { PATH: process.env.PATH, PLAN, MACHINES, CHECKS }, encoding: "utf8" }).status === 0;
+    const one = '[{"part":"1/1","rust":false}]';
+    expect(verdict("success", one, "success")).toBe(true);
+    expect(verdict("success", "[]", "skipped"), "a reused verdict plans no machine").toBe(true);
+    for (const [plan, machines, result] of [
+      ["success", one, "failure"], ["success", one, "cancelled"], ["success", one, "skipped"], ["success", one, ""],
+      ["success", "", "skipped"], ["success", "[]", "failure"],
+      ["failure", "", "skipped"], ["failure", "[]", "skipped"], ["failure", one, "success"], ["cancelled", "", "skipped"], ["skipped", "", "skipped"], ["", "", ""],
+    ]) expect(verdict(plan, machines, result), `${plan} | ${machines} | ${result}`).toBe(false);
   });
 
   /**
@@ -1367,7 +1371,9 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     for (const workflow of onPullRequest) {
       for (const job of jobNames(workflow.source)) {
         const header = jobHeader(workflow.source, job);
-        expect(header, `${workflow.name}: job ${job} runs on a draft`).toContain(DRAFT_GUARD);
+        // A job no pull request starts needs no word on drafts.
+        const guarded = header.includes(DRAFT_GUARD) || /^    if: github\.event_name != 'pull_request' && [^|]+$/m.test(header);
+        expect(guarded, `${workflow.name}: job ${job} runs on a draft`).toBe(true);
       }
     }
   });

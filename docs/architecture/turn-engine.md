@@ -108,6 +108,11 @@ person, a run), the vault and worktree it may write in, the answer rule (ask bef
 allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
 it is offered (Q25), and its ceilings.
 
+A request can come when no turn is open (2.6), and then no mandate exists. It is never allowed
+automatically: the judge answers `AskPerson`, and `Refuse` where the tool server refuses a
+write outside a turn. The ended turn's mandate is not used. So `turn_cancel` works with no turn open,
+and an update outside a turn is kept.
+
 The **judge** is one pure function:
 
 ```rust
@@ -170,6 +175,10 @@ the agent.** The conversation actor holds both the mandate and the agent's link,
 settles "did not" (an effect inside the app that never ran, [acts.md](acts.md) 4), and the request
 goes back to the judge once, which answers under the narrowed mandate. So a switch that lands
 between verify and the line lets nothing through.
+
+After that line a stop or a narrowing is too late, and the agent's status does not say whether the
+write happened (2.6). The engine then says "allowed before you stopped it; it may have been written"
+and settles by the disk or the undo store, never by `failed`.
 
 | Where a mandate is carried | What decides it | Its test |
 |---|---|---|
@@ -264,6 +273,10 @@ answer arrives first wins, and the second gets `already-so`.**
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn
 answers each open permission request with the protocol's own `cancelled`, never with a refusal: the
 protocol asks it of a client that cancels, and a refusal would tell the agent to go on without that step.
+`session/cancel` goes first, then the answers: `cancelled` alone does not stop a turn (2.6).
+
+**The agent can take its question back** (`$/cancel_request`), after the turn's own answer too. The
+card closes and says so, no answer is sent, and a later `request_answer` gets "no longer open".
 
 ### 2.5 After an interruption
 
@@ -272,7 +285,56 @@ If the app process stops under a turn, the turn ends as *interrupted*. What happ
 (what Atlas says). The engine's part: history comes from the agent's own session load, which the
 page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`).
 **R-TURN-10. A request the agent made before the interruption is answered "interrupted" unless
-its act is proven not to have started; it is never run a second time.**
+its act is proven not to have started; it is never run a second time.** The program neither asks it
+again nor ends its call (2.6), so when the load answers, each call still `pending` is closed as
+interrupted, outcome unknown.
+
+### 2.6 What the real programs do
+
+Measured 2026-12-24 with `claude-agent-acp` 0.119.2, the version Atlas pins, once each on one Mac.
+**Open for Codex: every row.** `codex-acp` 2.17.0 was not signed in, so nothing here speaks of it.
+The lines are in `turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2/`.
+
+| What it does | So | Recording |
+|---|---|---|
+| Takes back an open card when the turn is cancelled, also a card that came after the turn's answer | 2.4 | `cancel-and-card-not-answered`, `cancel-withdraws-a-background-agents-card` |
+| Asks and speaks with no turn open: a finished background agent wakes the model | R-TURN-4 | `card-with-no-turn-open` |
+| Reports a write as `failed`, "NOT written", that is on the disk: the Allow was written, the cancel on its heels. `status` and `nonExecutionKind` are the same for a refused call | R-TURN-13 | `cancel-on-the-heels-of-allow` |
+| Reads a cancel written behind half a line as one broken line, answers `-32700` with `"id":null`, and loses the cancel | a write past its deadline finishes its line or ends the process; nothing follows half a line | `cancel-glued-to-a-broken-line` |
+| Stalls the turn while Atlas does not read, and a cancel shows no end | the reader never stops reading the pipe; past the bound of Q27 a page gets a snapshot | `cancel-while-atlas-does-not-read` |
+| Writes without asking in its mode `acceptEdits`; takes `session/set_mode` in the middle of a turn, and says so only in `config_option_update` | below | `mode-narrowed-in-the-turn` |
+| Sends the whole history before the answer to `session/load`; an unfinished call comes back `pending` on one load and `failed` on the next | the answer ends the history; a replay is never matched to kept items by text or count | `loaded-after-the-kill`, `loaded-after-the-second-kill` |
+| Goes on for up to 10 s when only the adapter is killed, and writes the session meanwhile | the whole process group is ended and gone before a load | `killed-while-text-streams` |
+| Goes on with the turn when a card is answered `cancelled` without `session/cancel` | 2.4 | `cancelled-answer-without-a-cancel` |
+| Sends the account's e-mail, organisation and plan at every start (`auth/status_update`, `_auth/status_update`) and the quota (`quota/status_update`) | no raw line of these is kept, logged or sent to the page | left out of the recordings |
+
+**The program's own mode is part of Ask before every write.** The judge sees only what is asked.
+Narrowing therefore also sends `session/set_mode` to a mode that asks, and the conversation counts as
+narrowed on the program's side only when the program is known to be in it. This adapter tells a real
+change before it answers, so its answer alone confirms none, unless the mode it last told is already
+the wanted one; a refusal to change to that one is no failure. The word must name this conversation.
+Of a mode stated both in `modes` and in `configOptions`, the one that may not ask counts.
+
+A program that leaves the asking mode is set back once in a request. If it refuses, says nothing for
+5 s or leaves again, the turn is stopped by the usual stop, and the person is told that files may have
+been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
+nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
+
+Open for Codex: whether `codex-acp` tells a change of mode at all. Until it is recorded, its answer to
+`session/set_mode` counts, unless it names another mode.
+
+Read, not run (2026-12-24): [the source of `codex-acp` 2.17.0](https://github.com/agentclientprotocol/codex-acp/blob/v2.17.0/src/AgentMode.ts)
+(Apache-2.0) lists `read-only`, which asks before an edit. It leaves the mode out only where an
+organization's managed requirements refuse it; there, Codex does not run while "Ask before every write" is on.
+
+**After every `session/load` the mode is set again before a prompt goes out,** whatever the setting
+says: the mode the person last saw, or one that asks. A move the program made by itself is told to the
+person and is not kept as the mode they last saw. The adapter's maintainers saw 0.119.2 bring back
+`bypassPermissions` for a conversation loaded in a new process (agentclientprotocol/claude-agent-acp
+PR 1922). Without an answer, or with one that names another mode, nothing is sent and the person is
+told. 0.120.0 no longer brings `bypassPermissions` back, but a later switch to Manual or Plan is still
+forgotten (issue 1842, open on 2026-12-24), so the rule stays after an upgrade. This is the
+maintainers' account; the recordings here loaded only conversations in `default`.
 
 ## 3. What moves out of the page, and what stays
 

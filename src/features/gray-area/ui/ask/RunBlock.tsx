@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { RunPulse } from '@/shared/motion/status-glyphs/RunPulse';
 import { Button } from '@/shared/ui';
 
 import type { GrayAreaAgent, GrayAreaRun } from '../../model/investigation/run';
@@ -23,10 +24,7 @@ function Working({ run, label }: { run: GrayAreaRun; label: string }) {
   const elapsed = useElapsed(run.startedAt);
   return (
     <div className="flex items-center gap-1.5">
-      <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0 overflow-visible">
-        <circle cx={7} cy={7} r={4} fill="var(--color-indigo-a40)" className="motion-run-pulse" />
-        <circle cx={7} cy={7} r={3.5} fill="var(--color-indigo-accent)" />
-      </svg>
+      <RunPulse />
       <p className={cn(PRIMARY, 'min-w-0 flex-1')}>{t('running', { name: locale === 'ko' ? `${label}가` : label })}</p>
       <span className={cn(NOTE, 'shrink-0 tabular-nums')}>{elapsed}</span>
     </div>

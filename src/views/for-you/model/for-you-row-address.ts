@@ -13,6 +13,7 @@ const CUT_OFF_ADDRESS: Partial<Record<keyof Acts, AppAddress>> = {
   work_status_cleanup: DESTINATION_ADDRESS.workStatus,
   work_status_cleanup_put_back: DESTINATION_ADDRESS.workStatus,
   fix_worktree_delete: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }),
+  server_stop: DESTINATION_ADDRESS.workStatus,
 };
 
 /** Where the person can look at what became of a change without an ending; `null` where Atlas cannot say. */

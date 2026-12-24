@@ -61,6 +61,10 @@ export type ConnectorWriteResult = { connectors: ConnectorRecord[] } & (
 
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
+  /** Whether the file still holds the row the record was read from. */
+  isShown(connector: ConnectorRecord): Promise<boolean>;
+  /** Every keychain place the file names now, also in a row that does not read; null when it is not known. */
+  placesNamed(): Promise<ReadonlySet<string> | null>;
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
   /** Both change the row the record was read from, or nothing when it is another by now. */
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
@@ -235,6 +239,16 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 
   return {
     read: () => enqueue(readCurrent),
+    isShown: (connector) => enqueue(async () => {
+      const file = await told();
+      const shown = rowShown(file, connector);
+      return shown !== null && versionsOf(file, connector.id).includes(shown);
+    }),
+    placesNamed: () => enqueue(async () => {
+      const file = await told();
+      if (file.kind === 'absent') return new Set<string>();
+      return file.kind === 'ready' ? new Set(file.places) : null;
+    }),
     guardSetup: (record, expected, activate, isCurrent) =>
       enqueueChange(
         {

@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { isMappingActive, isRunActive, isScheduledActive, isTurnActive, workRuns } from '@/features/work-run';
+import { folderHolds, folderWriter } from '@/shared/lib/agent-chat/folder-holds';
 import { subscribeToOpenUndoTurns, undoTurnOpenIn } from '@/shared/lib/agent-undo';
 
 import { keptPanels } from '../kept-panels';
@@ -30,19 +31,21 @@ function runWorks(rootPath: string): boolean {
  * - a docked conversation, seated or parked: `keptPanels`, and a mapping run between its requests;
  * - one stopped on a permission card, a map investigation (which no keeper holds) included: `chatWaits`;
  * - a scheduled run, which has a session of its own and no panel: `workRuns`;
- * - the API-key conversation and a working investigation, by the undo turn each opens.
+ * - the API-key conversation and a working investigation: `folderHolds`, and the undo turn each opens.
  */
 export function folderAgents(rootPath: string | null): FolderAgents {
   if (rootPath === null) return 'free';
   for (const wait of chatWaits.read().values()) if (wait.folderRoot === rootPath) return 'stopped';
   const busy = keptPanels.read().filter((panel) => panel.busy && panel.props.vaultRoot === rootPath);
   if (busy.some((panel) => panel.waiting)) return 'stopped';
-  return busy.length > 0 || runWorks(rootPath) || undoTurnOpenIn(rootPath) ? 'working' : 'free';
+  const writer = folderWriter('', rootPath);
+  if (writer?.waiting) return 'stopped';
+  return busy.length > 0 || writer || runWorks(rootPath) || undoTurnOpenIn(rootPath) ? 'working' : 'free';
 }
 
 function subscribe(listener: () => void): () => void {
   const stops = [
-    keptPanels.subscribe(listener), chatWaits.subscribe(listener), workRuns.subscribe(listener), subscribeToOpenUndoTurns(listener),
+    keptPanels.subscribe(listener), chatWaits.subscribe(listener), workRuns.subscribe(listener), folderHolds.subscribe(listener), subscribeToOpenUndoTurns(listener),
   ];
   return () => stops.forEach((stop) => stop());
 }

@@ -231,6 +231,13 @@ count. Past five sessions a row is two lines with a count.
 - **quiet**: no sign for ten minutes (a step, its programs' CPU, or a file change
   when it is alone in its worktree), or the running command's programs gone for
   two minutes. An agent whose steps are not read is not called quiet for its age.
+  One that has not worked in the worktree for 90 seconds, whose program runs on and
+  which left files not committed, is quiet since it was last seen there.
+- **ended**: a whole list of this computer's programs no longer names it and it left
+  files not committed. The row says when it was last seen at work, also when it ended
+  while another page was open, and goes once it is opened or nothing is left to
+  commit. A list that was late or refused ends nobody. Atlas remembers who left in
+  memory, the last 64, since it started.
 - **finished**: it lists the files it left; opening the row makes it idle.
 
 No row moves, enters or grows while the pointer or focus is in the list, and for
@@ -327,16 +334,20 @@ stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
-fewer included, and else says that nothing was stopped. The row then says
-stopped, still running (anything of this account still listens on one of its
-ports), or started again, for 60 seconds. When the server ended and the system
+fewer included, and else says that nothing was stopped and why. A server that shares a
+port with another of its session has no Stop. After 5 seconds the row says one of these, for
+60 seconds, and names only the ports still held: stopped; still running; still running with its
+port closed, as a server that waits for its last visitor, with its memory; stopped while another
+program uses the port; or started again, by one that did not listen there before. Memory below
+0.1 GB is left out. When the server ended and the system
 then refused its list of processes, the row says that it ended and that Atlas
 could not check whether something it started still uses the port. When the system refused
 every such list after the signal, the row says that Atlas asked the server to stop and could
 not check whether it did, until a sample that began later lists the server or 60 seconds
 pass. When only the later ones were refused, the last one answered counts. Hiding the page
-closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
-ports, kind and result, no path or name, the last 1,000. Why:
+closes the question. Each stop is a line in `<app data>/acts.log`, written before the signal:
+time, program, up to eight ports and the result, no path. The `server-stop.log` of an older
+Atlas stays on disk unread. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
 
 ## Worktrees
@@ -372,7 +383,9 @@ Settings › Monitor has the same switches.
 
 A session list that could not be read says why there: Claude Code was not found
 in the three folders, did not answer within five seconds, ended with an error, or
-printed a form Atlas does not know. Limits: Claude Code only and macOS only; a
+printed a form Atlas does not know. Until a list is read again, each session keeps
+the last thing it said of itself, so one that waits for you still waits: for ten
+minutes at most, and no longer than until it uses a tool. Limits: Claude Code only and macOS only; a
 session missing from the list is not counted or named.
 
 ## Steps and file names

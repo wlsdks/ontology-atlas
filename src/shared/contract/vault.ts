@@ -268,6 +268,10 @@ export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready",
  */
 rows: Array<ConnectorRow>, unread: UnreadRows,
 /**
+ * Every keychain place a row names, one that does not read too: none of them may be emptied.
+ */
+places: Array<string>,
+/**
  * Which bytes these were, for a change made on them. It says nothing else of them.
  */
 version: string, } | { "kind": "newer" } | { "kind": "damaged" };

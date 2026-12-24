@@ -2,10 +2,10 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
-import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 
 import { controlClass } from '../control-class';
 import { ICON_SIZE } from '../tokens/icon-size';
+import { WorkingText } from './working-text';
 
 /** One turn's tool rows, set behind one hairline so they read as a single quiet group. */
 export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -40,7 +40,7 @@ export function ChatToolRow({
   className,
   ...props
 }: Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> & {
-  label: ReactNode;
+  label: string;
   repeat?: ReactNode;
   target?: ReactNode;
   outcome: ReactNode;
@@ -50,6 +50,11 @@ export function ChatToolRow({
   broke: boolean;
   stopped?: boolean;
 }) {
+  const outcomeClass = cn(
+    'ml-auto shrink-0 tabular-nums',
+    broke && 'font-[var(--font-weight-emphasis)]',
+    stopped && 'text-[color:var(--color-text-secondary)]',
+  );
   return (
     <p
       {...props}
@@ -62,22 +67,14 @@ export function ChatToolRow({
       )}
     >
       {running ? <RunningRing /> : null}
-      <span data-tool-label-text className={cn('min-w-0 max-w-[45%] shrink truncate', workingShimmer(working))}>
-        {label}
-      </span>
+      <WorkingText data-tool-label-text className="min-w-0 max-w-[45%] shrink truncate" working={working} words={label} />
       {repeat}
       {target}
-      <span
-        data-testid={outcomeTestId}
-        className={cn(
-          'ml-auto shrink-0 tabular-nums',
-          broke && 'font-[var(--font-weight-emphasis)]',
-          stopped && 'text-[color:var(--color-text-secondary)]',
-          workingShimmer(working),
-        )}
-      >
-        {outcome}
-      </span>
+      {typeof outcome === 'string' ? (
+        <WorkingText data-testid={outcomeTestId} className={outcomeClass} working={working} words={outcome} />
+      ) : (
+        <span data-testid={outcomeTestId} className={outcomeClass}>{outcome}</span>
+      )}
     </p>
   );
 }

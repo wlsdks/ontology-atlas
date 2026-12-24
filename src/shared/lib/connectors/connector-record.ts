@@ -32,8 +32,8 @@ export interface ConnectorValueEntry {
    */
   secretLiteral?: boolean;
   /**
-   * The file holds a secret in plain text and its server still starts. `value` is then for the agent
-   * alone: no screen shows it. Without one, a keychain place wins over what the file holds.
+   * The file holds a secret in plain text and its server still starts. `value` is then shown only to a
+   * person who asks to read it. Without one, a keychain place wins over what the file holds.
    */
   exposed?: boolean;
   /** Rust writes no new value in plain text under this name. */

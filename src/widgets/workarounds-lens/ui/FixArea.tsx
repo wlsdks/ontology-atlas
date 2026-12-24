@@ -5,6 +5,7 @@ import type { FixDeletion, FixDeletionsShown } from '@/features/workarounds-fix'
 import type { FixWorktreeLoss } from '@/shared/contract/workarounds';
 import { nativeErrorMessage, parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
+import type { TurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
 import { Button, controlClass } from '@/shared/ui';
@@ -13,6 +14,8 @@ import { type FixRunView, type FixState, verdictOf } from '../model/lens-model';
 
 export interface FixAreaActions {
   onFix: (placeId: PlaceId, shape: WorkaroundShape) => void;
+  /** The change of Atlas a pressed fix waits for before its worktree is made. */
+  fixWaitsFor: TurnWait['behind'] | null;
   onSendBack: (fixId: string, sentence: string) => void;
   /** What the deletion of each fix came to, by its id. */
   deletions: FixDeletionsShown;
@@ -212,6 +215,7 @@ function FixPress({
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
+  const git = useTranslations('atlasGit');
   if (!target) return null;
   const { shape, fixBranch } = target;
   if (!agentReady || !agent) {
@@ -231,10 +235,11 @@ function FixPress({
   return (
     <Block testId="workarounds-fix">
       <Actions>
-        <button type="button" data-testid="workarounds-fix-press" className={actionClass(true)} onClick={() => actions.onFix(placeId, shape)}>
+        <button type="button" data-testid="workarounds-fix-press" disabled={actions.fixWaitsFor !== null} className={actionClass(true)} onClick={() => actions.onFix(placeId, shape)}>
           {t('fix')}
         </button>
       </Actions>
+      {actions.fixWaitsFor !== null ? <Line live>{git('turnWait', { behind: actions.fixWaitsFor })}</Line> : null}
       <Quiet>{t('fixScope', { agent: agent.name, branch: fixBranch, provider: agent.provider })}</Quiet>
     </Block>
   );

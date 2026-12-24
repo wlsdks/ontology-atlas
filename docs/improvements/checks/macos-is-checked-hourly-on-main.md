@@ -1,10 +1,11 @@
 ---
 title: "Pull requests do not wait for macOS"
 doc_type: improvement
-status: current
+status: superseded
 area: process
 date: 2026-12-24
 result: "expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet"
+superseded_by: docs/improvements/checks/one-whole-run-checks-windows-and-macos.md
 ---
 
 # Pull requests do not wait for macOS

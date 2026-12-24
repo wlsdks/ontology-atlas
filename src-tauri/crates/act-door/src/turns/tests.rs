@@ -54,7 +54,10 @@ fn a_wait_ends_at_its_time_and_leaves_the_line() {
         let soon = Instant::now() + Duration::from_millis(20);
         let claims = repository(folder.path());
         let line = &turns;
-        let waits = scope.spawn(move || line.wait_until(claims, soon, SystemTime::now()).err());
+        let waits = scope.spawn(move || {
+            line.wait_until(claims, soon, SystemTime::now(), &|| false)
+                .err()
+        });
         waits.join().unwrap()
     });
     assert_eq!((late, turns.waiting()), (Some(DoorCode::Busy), 0));
@@ -181,11 +184,39 @@ fn a_wait_the_computer_slept_through_ends() {
     let soon = Instant::now() + LONGEST_WAIT;
     let asked = |ago| {
         let asked_at = SystemTime::now() - ago;
-        let turn = turns.wait_until(repository(folder.path()), soon, asked_at);
+        let turn = turns.wait_until(repository(folder.path()), soon, asked_at, &|| false);
         turn.err()
     };
     assert_eq!(asked(LONGEST_WAIT * 2), Some(DoorCode::Busy));
     assert_eq!(asked(LONGEST_WAIT / 2), None);
+}
+
+/// Whoever waits behind the one that was stopped is next, though the first still holds its turn.
+#[test]
+fn one_who_was_stopped_leaves_the_line_at_once() {
+    let [garden, yard] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let turns = Turns::shared_with_nobody();
+    let _held = turns.wait(repository(garden.path())).unwrap();
+    let (tell, told) = mpsc::channel();
+    let (tell_next, told_next) = mpsc::channel();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let both: Arc<[Claim]> = [garden.path(), yard.path()].map(Claim::repository).into();
+    let (line, asked) = (turns.clone(), Arc::clone(&stop));
+    thread::spawn(move || {
+        let is_stopped = || asked.load(std::sync::atomic::Ordering::Relaxed);
+        tell.send(
+            line.wait_unless(both, &is_stopped)
+                .map(|turn| turn.is_some()),
+        )
+    });
+    until_waiting(&turns, 1);
+    let (line, behind) = (turns.clone(), repository(yard.path()));
+    thread::spawn(move || tell_next.send(line.wait(behind).map(drop)));
+    until_waiting(&turns, 2);
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    turns.look_again();
+    assert_eq!(told.recv_timeout(LONGEST_WAIT / 3), Ok(Ok(false)));
+    assert_eq!(told_next.recv_timeout(LONGEST_WAIT / 3), Ok(Ok(())));
 }
 
 #[test]

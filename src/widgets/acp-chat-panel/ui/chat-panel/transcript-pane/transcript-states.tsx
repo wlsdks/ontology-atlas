@@ -1,17 +1,16 @@
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import { RotateCcw, Square, Undo2 } from 'lucide-react';
+import { RotateCcw, Undo2 } from 'lucide-react';
 
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { Chip } from '@/shared/ui';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { TurnTail } from '../../transcript/TurnTail';
-import { RETRY_CHIP_CLASS } from '../chat-panel-class-names';
 import { StartingSuggestionPreview, SuggestionRows } from './SuggestionRows';
 import type { ChatT, SessionState } from '../chat-panel-props';
 
@@ -184,24 +183,6 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
       >
         <RotateCcw size={ICON_SIZE.md} aria-hidden />
         {t('connectStopped.again')}
-      </Chip>
-    </div>
-  );
-}
-
-export function FolderBusyState({ t, waiting, onStop }: { t: ChatT; waiting: boolean; onStop: () => void }) {
-  const tCard = useTranslations('workCard');
-  return (
-    <div
-      data-testid="acp-folder-busy"
-      role="status"
-      aria-live="polite"
-      className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
-    >
-      <p className="text-body leading-prose text-[color:var(--color-text-secondary)]">{t(waiting ? 'folderWaiting' : 'folderBusy')}</p>
-      <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={onStop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
-        <Square size={ICON_SIZE.md} aria-hidden />
-        {tCard('stop')}
       </Chip>
     </div>
   );

@@ -3,6 +3,7 @@
 //! computer writes and compares it, and a stamp is `stamp of <path>`.
 
 use std::path::Path;
+use tauri::async_runtime::block_on;
 
 use super::locks::{AnotherGit, LetGo};
 use super::stopped::{press_and_stop, without_own_settings};
@@ -91,7 +92,7 @@ fn recorded() -> Vec<Value> {
         planted.hook("pre-commit", format);
         AnotherGit::after_the_commit(planted, LetGo::Never)
     });
-    let sleep = "echo $$ > .git/hook-pid; exec sleep 600";
+    let sleep = "echo $$ > .git/hook-pid; exec sleep 60";
     for (state, hook) in [
         ("stopped", "pre-commit"),
         ("stopped once it was made", "post-commit"),
@@ -200,14 +201,14 @@ fn the_recorded_commits_hold_every_state_of_the_answer() {
 fn the_recorded_stop_says_whether_a_commit_ran() {
     let planted = changed("recorded-stop");
     let call = |state: &str, answer: bool| json!({ "state": state, "args": {}, "answer": answer });
-    let idle = git_commit_stop(planted.vault()).unwrap();
-    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 600");
+    let idle = block_on(git_commit_stop(planted.vault())).unwrap();
+    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 60");
     let (ready, vault) = (planted.work.join(".git/hook-pid"), planted.vault());
     let shown = planted.shown(&CHANGED);
     let stopped = std::thread::scope(|scope| {
         let stop = scope.spawn(|| {
             super::hooks::wait_for(&ready);
-            git_commit_stop(vault).unwrap()
+            block_on(git_commit_stop(vault)).unwrap()
         });
         planted.press(shown);
         stop.join().unwrap()

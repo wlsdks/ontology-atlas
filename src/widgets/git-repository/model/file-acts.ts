@@ -42,7 +42,7 @@ export type FileSaid = Place &
     /** A side took the place of an edit, which is held. */
     | { kind: "sideTaken"; putBack: number }
     | { kind: "notSettled"; why: NotSettled }
-    | { kind: "putBack" }
+    | { kind: "putBack"; unstaged: boolean }
     | { kind: "notPutBack"; putBack: number; why: Exclude<GitPutBackAnswer, { state: "back" }> }
     | { kind: "failed"; error: unknown }
   );

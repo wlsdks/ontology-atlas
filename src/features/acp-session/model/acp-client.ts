@@ -1,5 +1,6 @@
 /**
- * Line-delimited JSON-RPC ACP client; only `session/request_permission` and `session/update` are implemented.
+ * Line-delimited JSON-RPC ACP client; of what an agent sends it reads `session/request_permission`,
+ * `$/cancel_request` and `session/update`.
  * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
  */
 
@@ -12,7 +13,7 @@ import {
 } from './permissions/mcp-tool-correlation';
 import { cancelledOutcome, autoAllowOption, permissionOutcome, selectedOutcome } from './permissions/permission-answer';
 import { toPermissionRequest, type AcpPermissionRequest } from './permissions/permission-request';
-import { readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
+import { leastAsking, modeToldBy, readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
@@ -25,6 +26,8 @@ export interface AcpTransport {
 
 /** Only the handshake and queries time out; a conversation turn (`prompt`) can take longer. */
 const CALL_TIMEOUT_MS = 45_000;
+/** A change of mode touches only the agent's own state, and writes may run unasked until it is answered. */
+const MODE_ANSWER_MS = 5_000;
 
 export interface AcpClientHandlers {
   onUpdate?: (update: Record<string, unknown>, context: { sessionId: string | null }) => void;
@@ -33,13 +36,15 @@ export interface AcpClientHandlers {
    * record their standing scope, so without this a pass can finish with a ledger that says it reached no vault tool.
    */
   onAutoAllowed?: (request: AcpPermissionRequest) => void;
+  /** The agent tells each change of mode before it answers the call for it, so its answer alone confirms none. */
+  tellsModeChanges?: boolean;
   /** The vault MCP server wired into the session: only its read tools are auto-allowed; omitted, the classification is off. */
   vaultMcpServerName?: string;
   verdict: (filePath: string | null) => Promise<AcpPermissionVerdict>;
   /** Rust's verdict on a shell command (`acp_command_verdict`); omitted, every command asks. */
   commandVerdict?: (command: string, cwd: string | null) => Promise<AcpPermissionVerdict>;
-  /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. */
-  askUser: (request: AcpPermissionRequest) => Promise<string | null>;
+  /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. `withdrawn` aborts when the agent takes the question back; no answer is sent then. */
+  askUser: (request: AcpPermissionRequest, withdrawn: AbortSignal) => Promise<string | null>;
   /**
    * True once the screen asked the agent to cancel the turn, which a stop does too. Every request arriving
    * after that, before any automatic allow, and every one still waiting for an answer gets the `cancelled`
@@ -57,6 +62,9 @@ interface PendingCall {
 
 
 const METHOD_NOT_FOUND = -32601;
+
+/** An agent's own id as it came: `7` and `"7"` are two requests. */
+const requestKey = (id: unknown) => JSON.stringify(id);
 
 /** An error the agent answered, with its JSON-RPC code; the message stays the error object as sent. */
 export class AcpRpcError extends Error {
@@ -92,7 +100,10 @@ export interface AcpClient {
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   /** Some adapters do not offer this (claude's `session/set_model` is "no such method"), so failure is swallowed and false returned. */
   setModel(sessionId: string, modelId: string): Promise<boolean>;
+  /** True once the agent is known to be in the mode; without an answer in time it is not. */
   setMode(sessionId: string, modeId: string): Promise<boolean>;
+  /** The mode the conversation is known to be in; null when the agent stated none. */
+  modeOf(sessionId: string): string | null;
   ingest(line: string): void;
   /** Restarts the deadline on every in-flight call: a first launch downloads via `npx` and nothing answers `initialize` meanwhile. */
   extendPendingDeadlines(): void;
@@ -106,6 +117,27 @@ export function createAcpClient(
   let nextId = 1;
   const pending = new Map<number, PendingCall>();
   const correlation = createMcpToolCorrelation();
+  /** The agent's questions that wait for an answer, to be aborted when it takes one back. */
+  const openQuestions = new Map<string, AbortController>();
+  /** By conversation, the mode the agent stated last, numbered so that a call sees what came during it. */
+  const knownModes = new Map<string, { modeId: string; order: number }>();
+  const offeredModes = new Map<string, AcpSessionChoices>();
+  let modeWords = 0;
+  const noteMode = (sessionId: string | null, modeId: string | null) => {
+    if (sessionId !== null && modeId !== null) knownModes.set(sessionId, { modeId, order: ++modeWords });
+  };
+  const wordSince = (sessionId: string, order: number) => {
+    const known = knownModes.get(sessionId);
+    return known && known.order > order ? known.modeId : null;
+  };
+  /** The answer that opened a conversation, with a mode it told while opening counted in. */
+  const openedAs = (sessionId: string, result: Record<string, unknown>, since: number) => {
+    const read = readSessionChoices(result);
+    const choices = { ...read, currentModeId: leastAsking(read, [read.currentModeId, wordSince(sessionId, since)]) };
+    offeredModes.set(sessionId, choices);
+    noteMode(sessionId, choices.currentModeId);
+    return { sessionId, choices };
+  };
   let disposed = false;
 
   // Failures are reported, not dropped: `void` would not catch a rejection after the adapter died.
@@ -172,6 +204,21 @@ export function createAcpClient(
     params: Record<string, unknown>,
     correlatedMcpTool: CorrelatedMcpToolContext | null = null,
   ) => {
+    const question = new AbortController();
+    openQuestions.set(requestKey(id), question);
+    try {
+      await answerQuestion(id, params, correlatedMcpTool, question.signal);
+    } finally {
+      if (openQuestions.get(requestKey(id)) === question) openQuestions.delete(requestKey(id));
+    }
+  };
+
+  const answerQuestion = async (
+    id: unknown,
+    params: Record<string, unknown>,
+    correlatedMcpTool: CorrelatedMcpToolContext | null,
+    withdrawn: AbortSignal,
+  ) => {
     const request = toPermissionRequest(params, correlatedMcpTool, id);
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
@@ -196,6 +243,7 @@ export function createAcpClient(
     } catch (error) {
       handlers.onProtocolNotice?.(`verdict-failed: ${String(error)}`);
     }
+    if (withdrawn.aborted) return;
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
       return;
@@ -214,10 +262,11 @@ export function createAcpClient(
         ...request,
         pathVerdict: verdict,
         ...(ontologyWrite ? { reviewKind: 'ontology-write' as const } : {}),
-      });
+      }, withdrawn);
     } catch {
       chosen = null; // a failure while asking is a rejection
     }
+    if (withdrawn.aborted) return;
 
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
@@ -265,7 +314,11 @@ export function createAcpClient(
         const params = asRecord(message.params);
         const update = asRecord(params.update);
         correlation.remember(textValue(params.sessionId), update);
+        const told = textValue(params.sessionId);
+        noteMode(told, modeToldBy(update, offeredModes.get(told ?? '') ?? { modes: [], unverifiedModeIds: [] }));
         handlers.onUpdate?.(update, { sessionId: textValue(params.sessionId) });
+      } else if (method === '$/cancel_request') {
+        openQuestions.get(requestKey(asRecord(message.params).requestId))?.abort();
       }
       return;
     }
@@ -333,6 +386,7 @@ export function createAcpClient(
     },
     newSession: async (params) => {
       correlation.clear();
+      const since = modeWords;
       const result = await call('session/new', {
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
@@ -340,7 +394,7 @@ export function createAcpClient(
       });
       const sessionId = typeof result.sessionId === 'string' ? result.sessionId : null;
       if (!sessionId) throw new Error('session/new response missing sessionId');
-      return { sessionId, choices: readSessionChoices(result) };
+      return openedAs(sessionId, result, since);
     },
     prompt: async (sessionId, blocks) => {
       /*
@@ -365,6 +419,7 @@ export function createAcpClient(
     },
     loadSession: async (params) => {
       correlation.clear();
+      const since = modeWords;
       const result = await call('session/load', {
         sessionId: params.sessionId,
         cwd: params.cwd,
@@ -376,7 +431,7 @@ export function createAcpClient(
       // Some adapters do not return `sessionId`, so the requested value is kept.
       const sessionId =
         typeof result.sessionId === 'string' ? result.sessionId : params.sessionId;
-      return { sessionId, choices: readSessionChoices(result) };
+      return openedAs(sessionId, result, since);
     },
     setModel: async (sessionId, modelId) => {
       try {
@@ -387,13 +442,21 @@ export function createAcpClient(
       }
     },
     setMode: async (sessionId, modeId) => {
+      const since = modeWords;
+      const wasInIt = knownModes.get(sessionId)?.modeId === modeId;
       try {
-        await call('session/set_mode', { sessionId, modeId });
-        return true;
-      } catch {
-        return false;
+        await call('session/set_mode', { sessionId, modeId }, MODE_ANSWER_MS);
+      } catch (error) {
+        // Refusing to change to the mode it is already in is no failure.
+        return error instanceof AcpRpcError && knownModes.get(sessionId)?.modeId === modeId;
       }
+      const told = wordSince(sessionId, since);
+      if (told !== null || wasInIt) return knownModes.get(sessionId)?.modeId === modeId;
+      if (handlers.tellsModeChanges) return false;
+      noteMode(sessionId, modeId);
+      return true;
     },
+    modeOf: (sessionId) => knownModes.get(sessionId)?.modeId ?? null,
     ingest,
     extendPendingDeadlines: () => {
       for (const [, waiting] of pending) waiting.extend();

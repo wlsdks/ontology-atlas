@@ -52,6 +52,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
   return (row) => {
     switch (row.kind) {
       case 'ask':
+        if (row.card && !row.card.isWhole) return t('ask.changes', { agent: row.agent, count: row.card.changes });
+        if (row.card && row.card.files.length > 1) return t('ask.files', { agent: row.agent, count: row.card.files.length });
         return t(`ask.${row.action}`, { agent: row.agent, target: row.target ?? '' });
       case 'session':
         return t(`session.${row.state}`, { worktree: row.worktree });

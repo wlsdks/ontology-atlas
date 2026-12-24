@@ -37,6 +37,9 @@
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
+    "files": "{agent} wants to change {count} files",
+    "changes": "{agent} wants to make {count, plural, one {# change} other {# changes}}",
+    "filesUnsaid": "Not every change names its file. The card shows each change.",
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
     "other": "{agent} asks before it goes on",
@@ -72,6 +75,10 @@
       "fix_worktree_delete": {
         "title": "Atlas closed before it recorded how deleting the fix {on} ended",
         "look": "Discard the fix there again: the question shows what is left."
+      },
+      "server_stop": {
+        "title": "Atlas closed before it recorded how stopping the server on {on} ended",
+        "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
       }
     },
     "about": "About",
@@ -156,6 +163,8 @@
     "harness": "{title}: add this note to Claude Code's memory?",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
+    "files": "May it change these {count} files?",
+    "changes": "May it make {count, plural, one {this change} other {these # changes}}?",
     "delete": "May it delete this?",
     "read": "May it read outside this folder?",
     "other": "May it go on?"
@@ -177,6 +186,14 @@
       "then": "{agent} does not do this.",
       "command": "{agent} does not run this command."
     },
+    "apply": {
+      "when": "Apply it",
+      "then": "Atlas writes what the card shows. {agent} has already ended its turn and does nothing more."
+    },
+    "cancel": {
+      "when": "Cancel it",
+      "then": "Nothing is written."
+    },
     "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
   },
   "document": {
@@ -189,6 +206,7 @@
     "task": "The task",
     "branch": "Branch",
     "folder": "Folder",
+    "files": "Files",
     "asks": "What it asks",
     "also": "Also changes",
     "bytes": "every session start reads {bytes} more"
@@ -202,6 +220,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "applyInCard": "Apply or cancel it on the card in the conversation",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
     "conversation": "Open the conversation",
@@ -221,6 +240,11 @@
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
   "calm": "Nothing needs you now",
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
+  "toReview": {
+    "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
+    "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
+    "open": "Open Review"
+  },
   "calmFacts": {
     "title": "What Atlas is watching",
     "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",

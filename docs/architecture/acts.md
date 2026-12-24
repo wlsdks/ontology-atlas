@@ -229,6 +229,10 @@ Invariant I2 asks a change with no way back to pass the door. Every other change
   of a scope; the turn itself never leaves its thread. A structure rule holds the first sentence
   (`act-door/tests/structure_rules/turns.rs`), and the compiler the rest.
 - **A quit** answers everyone who waits with `app-closing` and waits for whoever holds.
+- **Who waits can be stopped** (`Turns::wait_unless`, `look_again`): it leaves the line at once. A commit does.
+- **A repository has two parts to claim.** Its files, index and branch are one, `Claim::repository`; its
+  remote is the other, the config file that names it. Git's own locks keep the two apart, so a commit goes
+  through beside a fetch or a push, and only a change of the remote's address claims both.
 - **A thread that holds a turn and asks again** would wait for itself, so it is refused at once with
   `atlas-defect`, and so is one that claims nothing. A helper thread it started is not known as its own, and waits out the 30 seconds.
 - **It is memory of one process.** A second Atlas, an agent or a terminal that runs Git takes no turn; Git's own lock
@@ -243,9 +247,12 @@ caller, a bot or a run, may push, pull or restore: that act is written then, wit
 
 The door closes first, before the agents are ended, so no act begins meanwhile. Ending the agents writes
 their undo, so the writers of notes close after it. Then both are waited for until one moment, 3 s later
-(N29): an act that takes long never takes the time of a note being saved. What was cut off is in the app
-log, and a change that was cut off keeps its line without an ending, which the next start tells in Needs
-you.
+(N29): an act that takes long never takes the time of a note being saved. A Git run that is still under way then is
+ended with its process group, as a stopped commit is, and what it was part of has 6 s to clean up; if that
+hangs too, it is ended as well and no later run starts. So no hook and no merge goes on after Atlas is gone.
+The window cannot stay meanwhile and say so: the page is asked only before a quit begins, and only when it
+holds unsaved words, and that question is where a commit message not yet used is named. What was cut off
+is in the app log, and a change that was cut off keeps its line without an ending, which the next start tells in Needs you.
 
 **A gap: an update in the app on Windows.** The updater plugin ends the process itself
 (`std::process::exit(0)`, 2.14.1), so no exit event comes and none of the above runs: an act or a save in

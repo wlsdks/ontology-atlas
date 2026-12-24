@@ -1,8 +1,10 @@
+import { isWorkRow } from '@/features/acp-session';
+
 import { TEXT_ARRIVING_MS } from '../../turn-activity';
 import type { FooterStatus, SessionState } from '../chat-panel-props';
 
 type Status = SessionState['status'];
-type EventRow = Pick<SessionState['events'][number], 'id' | 'kind'>;
+type EventRow = Pick<SessionState['events'][number], 'id' | 'kind'> & { text?: string };
 
 /** The index of the person's last message, or -1. */
 export function lastUserEventIndexOf(events: readonly EventRow[]): number {
@@ -28,7 +30,7 @@ export function turnClockPhaseOf(busy: boolean, awaitingAnswer: boolean): 'await
 
 /**
  * What to say of the last turn when the person stopped it: `beforeAnswer` while nothing had come
- * back, no answer text and no tool call; `midway` once something had.
+ * back, no answer text, no tool call and no allowed write; `midway` once something had.
  */
 export function stoppedTurnOf({
   busy,
@@ -43,7 +45,7 @@ export function stoppedTurnOf({
 }): 'beforeAnswer' | 'midway' | null {
   if (busy || lastUserEventIndex < 0 || cancelledWaitTurnId === null) return null;
   if (events[lastUserEventIndex]?.id !== cancelledWaitTurnId) return null;
-  const cameBack = events.some((event, index) => index > lastUserEventIndex && (event.kind === 'tool' || event.kind === 'agent'));
+  const cameBack = events.some((event, index) => index > lastUserEventIndex && isWorkRow(event));
   return cameBack ? 'midway' : 'beforeAnswer';
 }
 

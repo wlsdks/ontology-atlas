@@ -27,22 +27,23 @@ import { useWorkaroundsLens } from "./use-workarounds-lens";
 const showConcept = vi.fn();
 const setRouteState = vi.fn();
 const leavePath = vi.fn();
+const closeConcept = vi.fn();
 const nodes: readonly KnowledgeGraphNode[] = [];
 
 const openLens = (pathShown: boolean) =>
   renderHook(
-    (props: { pathShown: boolean }) => {
+    (props: { pathShown: boolean; openConceptId?: string }) => {
       useScreenEscape(true, leavePath);
       return useWorkaroundsLens({
-        routeLens: "workarounds", pathShown: props.pathShown, showConcept, setRouteState, vaultRoot: "/shop", nodes,
+        routeLens: "workarounds", pathShown: props.pathShown, showConcept, openConceptId: props.openConceptId ?? null, closeConcept, setRouteState, vaultRoot: "/shop", nodes,
         agentLabel: null, sendToAgent: vi.fn(), openDock: vi.fn(), onFailed: vi.fn(),
         keysBlocked: { createNodeOpen: false, agentAwaitingDecision: false },
       });
     },
-    { initialProps: { pathShown } },
+    { initialProps: { pathShown } as { pathShown: boolean; openConceptId?: string } },
   );
 
-beforeEach(() => [showConcept, setRouteState, leavePath].forEach((spy) => spy.mockReset()));
+beforeEach(() => [showConcept, setRouteState, leavePath, closeConcept].forEach((spy) => spy.mockReset()));
 
 describe("a chosen workaround beside a path view", () => {
   it.each([
@@ -73,5 +74,19 @@ describe("a chosen workaround beside a path view", () => {
     lens.rerender({ pathShown: false });
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(setRouteState).toHaveBeenCalledWith({ lens: null });
+  });
+});
+
+describe("a workaround's details and a concept's card, which share one seat", () => {
+  it("closes the open card for a place chosen after it, and lets the place go for a card opened after that", () => {
+    const lens = openLens(false);
+    lens.rerender({ pathShown: false, openConceptId: "capability:other" });
+    act(() => lens.result.current.lensProps!.onSelect("folder:src/legacy"));
+    expect(closeConcept).toHaveBeenCalledTimes(1);
+    lens.rerender({ pathShown: false });
+    expect(lens.result.current.lensProps!.selectedPlaceId).toBe("folder:src/legacy");
+
+    lens.rerender({ pathShown: false, openConceptId: "capability:other" });
+    expect(lens.result.current.lensProps!.selectedPlaceId).toBeNull();
   });
 });

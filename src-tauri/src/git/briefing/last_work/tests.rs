@@ -34,15 +34,11 @@ impl Fixture {
     }
 
     fn start(&self, repository: &str) {
-        std::fs::create_dir_all(self.root.join(repository)).unwrap();
-        for args in [
-            &["init", "-q", "-b", "main"] as &[&str],
-            &["config", "user.name", "fixture"],
-            &["config", "user.email", "fixture@example.invalid"],
-            &["config", "commit.gpgsign", "false"],
-        ] {
-            self.git(repository, args);
-        }
+        let fixture = [
+            ("user.name", "fixture"),
+            ("user.email", "fixture@example.invalid"),
+        ];
+        test_git_settings::repository(&self.root.join(repository), &fixture);
     }
 
     fn git(&self, repository: &str, args: &[&str]) -> String {

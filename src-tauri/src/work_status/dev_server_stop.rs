@@ -1,196 +1,296 @@
-//! Stopping one dev server the page was offered in a port's row.
+//! Stopping one dev server Atlas did not start, as the row of its port shows it.
 
-#![cfg_attr(
-    not(target_os = "macos"),
-    allow(
-        dead_code,
-        reason = "only macOS offers a stop, so the stop is unused elsewhere"
-    )
-)]
-
-mod stop_log;
 #[cfg(test)]
+#[cfg(unix)]
 mod tests;
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-#[cfg(target_os = "macos")]
-use std::sync::Mutex;
-#[cfg(target_os = "macos")]
-use std::time::{Duration, Instant};
+use std::collections::{BTreeSet, HashSet};
 
-use machine_calls::processes::{Processes, Unlisted};
-use machine_calls::resources::Resources;
-use serde::Serialize;
+use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
+use atlas_contract::{Budget, ByteSize, Halt};
+use machine_calls::process_key::ProcessKey;
+use machine_facts::{Listing, ProcessFacts};
 
+use super::asked_repository::AskedRepository;
+use super::cleanup::grant::RepositoryRefused;
 use super::load::holder::{Holder, holder_of};
-use super::load::offers::HeldOffers;
-use super::process_signal::{SignalSender, StopTarget, look, terminate_if_unchanged};
-use stop_log::StopLog;
+use super::load::ports::{frees_its_ports, is_agents_own};
+use super::operations::{ServerStop, ServerStopFailure, ServerStopInput, ServerStopped};
+use super::process_signal::{Computer, StopTarget, Stops, look, target_now};
+use super::running::Running;
+use super::worktree_folders;
 
-/// How long one look waits for the next.
-#[cfg(target_os = "macos")]
-const LOOK_GAP: Duration = Duration::from_millis(100);
 /// Five seconds for the server to quit.
 const LOOKS_FOR_ITS_END: usize = 50;
 /// Then one second in which its session may start another.
 const LOOKS_FOR_ANOTHER: usize = 10;
+/// A line of the act log names at most this many ports.
+const PORTS_RECORDED: usize = 8;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(
-    tag = "status",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub(crate) enum ServerStop {
-    /// The server ended and nothing of this account listens on a port it held.
-    Stopped {
-        /// What the process held just before the signal.
-        memory_bytes: Option<u64>,
-    },
-    /// A port still listens: the server did not end in time, or a process outside its session
-    /// keeps one, such as a child the server left behind.
-    StillRunning,
-    /// Another process under the same session listens on a port it held.
-    Again,
-    /// The server ended, and the system refused the listing that tells who holds its ports now.
-    EndedUnchecked,
-    /// The signal was sent, and the system refused every look at whether the server still runs.
-    SentUnchecked,
-    /// The offer is gone or its process is not the same any more, so nothing was sent.
-    Changed,
+pub(crate) struct Server {
+    repository: AskedRepository,
+    key: ProcessKey,
 }
 
-/// Stops the server of offer `offer_id` and logs the signal in `log_folder` first. No process of
-/// `acp_pids` is ever signalled. `None`: not now, and nothing was sent.
-#[cfg(target_os = "macos")]
-pub(super) fn stop(
-    offers: &HeldOffers,
-    root: &Path,
-    offer_id: u64,
+/// The server, and who else of its session listened on one of its ports, by their pids.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Found {
+    server: StopTarget,
+    beside: Vec<ProcessKey>,
+}
+
+impl Running {
+    /// The server with number `pid` that `is_it` knows by its start, as it is now.
+    fn server(
+        &self,
+        repository: &AskedRepository,
+        pid: u32,
+        is_it: impl Fn(ProcessKey) -> bool,
+    ) -> Result<Found, ServerStopFailure> {
+        let root = repository
+            .opened()
+            .map_err(|why| ServerStopFailure::Repository(RepositoryRefused::of(why)))?;
+        let worktrees = worktree_folders(&root);
+        let acp_pids = self.agent_pids();
+        // The last read, so that nothing but the comparison stands between it and the signal.
+        let computer = &*self.stops.computer;
+        let listing = look(computer).map_err(|_| ServerStopFailure::ProcessesUnread)?;
+        if !listing
+            .births
+            .get(&pid)
+            .is_some_and(|birth| is_it(birth.key))
+        {
+            return Err(ServerStopFailure::Gone);
+        }
+        target_now(computer, &listing, pid, &worktrees, &acp_pids)
+            .and_then(|server| found(computer, &listing, server, &acp_pids))
+            .ok_or(ServerStopFailure::Changed)
+    }
+}
+
+impl Performs<ServerStop> for Running {
+    type Target = Server;
+    type Seen = Found;
+
+    fn offer(&self, row: ServerStopInput, _: &Budget) -> OfferOf<ServerStop, Self> {
+        let is_the_rows =
+            |key: ProcessKey| key.started().unix_seconds() == Some(i64::from(row.start_second));
+        let seen = self
+            .server(&row.repository_path, row.pid, is_the_rows)
+            .map_err(Halt::Refused)?;
+        let server = &seen.server;
+        if server.ports != row.ports.as_slice() || server.session_pid != row.session_pid {
+            return Err(Halt::Refused(ServerStopFailure::Changed));
+        }
+        let target = Server {
+            repository: row.repository_path,
+            key: server.birth.key,
+        };
+        Ok(Offered {
+            shown: (),
+            targets: vec![(target, seen)],
+        })
+    }
+
+    fn look(&self, target: &Server) -> Result<Found, ServerStopFailure> {
+        self.server(&target.repository, target.key.pid(), |key| {
+            key == target.key
+        })
+    }
+
+    fn recorded(_: &Server, Found { server, .. }: &Found) -> Record {
+        let ports = server.ports.iter().take(PORTS_RECORDED);
+        ports.fold(
+            Record::default().name("program", &server.name),
+            |record, port| record.number("port", u64::from(*port)),
+        )
+    }
+
+    fn word(did: &ServerStopped) -> &'static str {
+        match did {
+            ServerStopped::Stopped { .. } => "done",
+            ServerStopped::StillRunning { .. } => "still-running",
+            ServerStopped::PortClosed { .. } => "port-closed",
+            ServerStopped::Again { .. } => "again",
+            ServerStopped::PortHeld { .. } => "port-held",
+            ServerStopped::EndedUnchecked => "ended-unchecked",
+        }
+    }
+
+    fn perform(
+        &self,
+        cleared: Cleared<'_, Server, Found>,
+    ) -> Became<ServerStopped, ServerStopFailure> {
+        let (stops, found) = (&self.stops, cleared.seen());
+        let held = memory_of(&*stops.computer, &found.server);
+        if !stops.sender.terminate(found.server.birth.key) {
+            return Became::NotDone(ServerStopFailure::Changed);
+        }
+        let Some(has_ended) = has_ended(stops, &found.server) else {
+            return Became::Unknown;
+        };
+        let still_there = (!has_ended).then(|| still_there(&*stops.computer, found));
+        Became::Done(
+            still_there
+                .flatten()
+                .unwrap_or_else(|| after_its_end(stops, found, &self.agent_pids(), held)),
+        )
+    }
+}
+
+/// `None` for a server whose row has no Stop, since another of its session would keep a port open.
+/// O(processes × ancestor chain).
+fn found(
+    computer: &dyn Computer,
+    listing: &Listing,
+    server: StopTarget,
     acp_pids: &[u32],
-    log_folder: &Path,
-) -> Option<ServerStop> {
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _stopping = ONE_AT_A_TIME.try_lock().ok()?;
-    let offered = offers.lock().find(root, offer_id, Instant::now());
-    let Some(offered) = offered else {
-        return Some(ServerStop::Changed);
-    };
-    let (computer, mut signals) = super::process_signal::this_computer();
-    stop_offered(
-        &computer,
-        &mut signals,
-        &offered,
-        &super::agent_sessions::worktree_folders(root),
-        acp_pids,
-        &StopLog::in_folder(log_folder),
-        || std::thread::sleep(LOOK_GAP),
-    )
+) -> Option<Found> {
+    let by_pid = listing.by_pid();
+    let beside: Vec<&ProcessFacts> = of_its_session(listing, &server, acp_pids)
+        .filter(|process| process.pid != server.pid)
+        .filter(|process| !held_ports(computer, process.pid, &server.ports).is_empty())
+        .collect();
+    let servers = beside.iter().copied();
+    let servers = servers.filter(|process| !is_agents_own(process, &by_pid, acp_pids));
+    if !frees_its_ports(by_pid.get(&server.pid)?, servers, &by_pid) {
+        return None;
+    }
+    let keys = beside.iter().filter_map(|process| key_in(listing, process));
+    let mut beside: Vec<ProcessKey> = keys.collect();
+    beside.sort_by_key(|key| key.pid());
+    Some(Found { server, beside })
 }
 
-/// No server is offered on any system but macOS.
-#[cfg(not(target_os = "macos"))]
-pub(super) fn stop(
-    _offers: &HeldOffers,
-    _root: &Path,
-    _offer_id: u64,
-    _acp_pids: &[u32],
-    _log_folder: &Path,
-) -> Option<ServerStop> {
-    None
-}
-
-/// The line goes to the log before the look that ends in the signal, so nothing but the look
-/// stands between them. `None`: the line could not be written, so nothing was sent.
-fn stop_offered(
-    computer: &(impl Processes + Resources),
-    sender: &mut impl SignalSender,
-    offered: &StopTarget,
-    worktrees: &[(PathBuf, String)],
-    acp_pids: &[u32],
-    log: &StopLog,
-    wait: impl FnMut(),
-) -> Option<ServerStop> {
-    let memory_bytes = computer.usage(offered.pid).map(|usage| usage.memory_bytes);
-    let line = log.begin(&offered.ports, offered.kind).ok()?;
-    let answer = if terminate_if_unchanged(computer, sender, offered, worktrees, acp_pids) {
-        after_the_signal(computer, offered, acp_pids, memory_bytes, wait)
-    } else {
-        ServerStop::Changed
-    };
-    // The signal is out and its line is written; a result that cannot be added changes neither.
-    let _ = log.finish(line, answer);
-    Some(answer)
-}
-
-fn after_the_signal(
-    computer: &(impl Processes + Resources),
-    offered: &StopTarget,
-    acp_pids: &[u32],
-    memory_bytes: Option<u64>,
-    mut wait: impl FnMut(),
-) -> ServerStop {
-    let mut last_seen_running = None;
+/// By the last look the system answered; `None` when it refused every one.
+fn has_ended(stops: &Stops, server: &StopTarget) -> Option<bool> {
+    let mut has_ended = None;
     for _ in 0..LOOKS_FOR_ITS_END {
-        wait();
-        if let Ok(listing) = look(computer) {
-            let is_running = listing.has(offered.birth.key);
-            last_seen_running = Some(is_running);
-            if !is_running {
+        stops.sender.pause();
+        if let Ok(listing) = look(&*stops.computer) {
+            has_ended = Some(!listing.has(server.birth.key));
+            if has_ended == Some(true) {
                 break;
             }
         }
     }
-    match last_seen_running {
-        Some(false) => {}
-        Some(true) => return ServerStop::StillRunning,
-        None => return ServerStop::SentUnchecked,
-    }
-    let started_again = (0..LOOKS_FOR_ANOTHER).any(|_| {
-        wait();
-        session_listens(computer, offered, acp_pids)
-    });
-    if started_again {
-        return ServerStop::Again;
-    }
-    match any_process_listens(computer, &offered.ports) {
-        Ok(true) => ServerStop::StillRunning,
-        Ok(false) => ServerStop::Stopped { memory_bytes },
-        Err(_) => ServerStop::EndedUnchecked,
-    }
+    has_ended
 }
 
-/// Whether a process of the offer's session listens on a port the server held. O(processes × ancestor chain).
-fn session_listens(
-    computer: &(impl Processes + Resources),
-    offered: &StopTarget,
-    acp_pids: &[u32],
-) -> bool {
-    let Ok(listing) = look(computer) else {
-        return false;
-    };
-    if !listing.has(offered.session_birth.key) {
-        return false;
+/// What a server that outlived the wait does; `None` when it ended after all. Ports the system does
+/// not tell count as held: that it runs is known, and that it closed one is not.
+fn still_there(computer: &dyn Computer, found: &Found) -> Option<ServerStopped> {
+    let server = &found.server;
+    let own = computer.listening_ports(server.pid);
+    let listing = look(computer).ok();
+    if listing
+        .as_ref()
+        .is_some_and(|now| !now.has(server.birth.key))
+    {
+        return None;
     }
-    let by_pid = listing.by_pid();
-    let session = HashSet::from([offered.session_pid]);
-    listing.processes.iter().any(|process| {
-        holder_of(process, &by_pid, acp_pids, &session) == Holder::Session(offered.session_pid)
-            && computer
-                .listening_ports(process.pid)
-                .is_some_and(|ports| ports.iter().any(|port| offered.ports.contains(port)))
+    let Some(own) = own else {
+        let ports = server.ports.clone();
+        return Some(ServerStopped::StillRunning { ports });
+    };
+    let workers = found
+        .beside
+        .iter()
+        .filter(|key| listing.as_ref().is_some_and(|now| now.has(**key)))
+        .flat_map(|key| held_ports(computer, key.pid(), &server.ports));
+    let ports: BTreeSet<u16> = own
+        .into_iter()
+        .filter(|port| server.ports.contains(port))
+        .chain(workers)
+        .collect();
+    Some(if ports.is_empty() {
+        ServerStopped::PortClosed {
+            memory_bytes: memory_of(computer, server),
+        }
+    } else {
+        ServerStopped::StillRunning {
+            ports: ports.into_iter().collect(),
+        }
     })
 }
 
-fn any_process_listens(
-    computer: &(impl Processes + Resources),
-    held: &[u16],
-) -> Result<bool, Unlisted> {
-    let listing = look(computer)?;
-    Ok(listing.processes.iter().any(|process| {
-        computer
-            .listening_ports(process.pid)
-            .is_some_and(|ports| ports.iter().any(|port| held.contains(port)))
-    }))
+fn after_its_end(
+    stops: &Stops,
+    found: &Found,
+    acp_pids: &[u32],
+    memory_bytes: Option<ByteSize>,
+) -> ServerStopped {
+    let computer = &*stops.computer;
+    let started_again = (0..LOOKS_FOR_ANOTHER).find_map(|_| {
+        stops.sender.pause();
+        let ports = held_by_a_new_one(computer, found, acp_pids);
+        (!ports.is_empty()).then_some(ports)
+    });
+    if let Some(ports) = started_again {
+        return ServerStopped::Again { ports };
+    }
+    let Ok(listing) = look(computer) else {
+        return ServerStopped::EndedUnchecked;
+    };
+    let ports = held_by(computer, listing.processes.iter(), &found.server.ports);
+    if ports.is_empty() {
+        ServerStopped::Stopped { memory_bytes }
+    } else {
+        ServerStopped::PortHeld { ports }
+    }
+}
+
+/// The ports the server held on which a process of its session listens that did not when the
+/// server was found. O(processes × ancestor chain).
+fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -> Vec<u16> {
+    let Found { server, beside } = found;
+    let Ok(listing) = look(computer) else {
+        return vec![];
+    };
+    if !listing.has(server.session_birth.key) {
+        return vec![];
+    }
+    let new = of_its_session(&listing, server, acp_pids)
+        .filter(|process| key_in(&listing, process).is_some_and(|key| !beside.contains(&key)));
+    held_by(computer, new, &server.ports)
+}
+
+fn of_its_session<'a>(
+    listing: &'a Listing,
+    server: &StopTarget,
+    acp_pids: &'a [u32],
+) -> impl Iterator<Item = &'a ProcessFacts> {
+    let by_pid = listing.by_pid();
+    let session_pid = server.session_pid;
+    let session = HashSet::from([session_pid]);
+    listing.processes.iter().filter(move |process| {
+        holder_of(process, &by_pid, acp_pids, &session) == Holder::Session(session_pid)
+    })
+}
+
+fn key_in(listing: &Listing, process: &ProcessFacts) -> Option<ProcessKey> {
+    listing.births.get(&process.pid).map(|birth| birth.key)
+}
+
+fn memory_of(computer: &dyn Computer, server: &StopTarget) -> Option<ByteSize> {
+    let usage = computer.usage(server.pid)?;
+    Some(ByteSize::of(usage.memory_bytes))
+}
+
+/// Which of `ports` one of `processes` listens on, ascending.
+fn held_by<'a>(
+    computer: &dyn Computer,
+    processes: impl Iterator<Item = &'a ProcessFacts>,
+    ports: &[u16],
+) -> Vec<u16> {
+    let held: BTreeSet<u16> = processes
+        .flat_map(|process| held_ports(computer, process.pid, ports))
+        .collect();
+    held.into_iter().collect()
+}
+
+fn held_ports(computer: &dyn Computer, pid: u32, ports: &[u16]) -> Vec<u16> {
+    let mut held = computer.listening_ports(pid).unwrap_or_default();
+    held.retain(|port| ports.contains(port));
+    held
 }

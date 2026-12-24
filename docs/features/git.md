@@ -173,6 +173,22 @@ branch afterwards.
 There is no commit during a merge, rebase or the like, or with no branch checked
 out; the page says so.
 
+**One change at a time.** Atlas changes a repository, with all its worktrees, in
+turns: a Pull pressed while a commit's hooks run starts when the commit ends. A
+press that waits says so at once and names what goes first: a commit, a pull, a
+fix, a cleanup of worktrees. After 30 seconds it gives up and says that Atlas is
+still making another change; the message and the chosen files stay. *Stop* ends a
+commit while others wait for it, and one that waits itself, at once.
+
+A commit never waits for a remote. Fetch, Pull and Push take turns among
+themselves and with a change of the remote's address, and connect once per
+press. Pull receives first, then waits its turn and merges what it received; if
+the branch or its upstream was changed in between, it merges nothing and says so.
+Git's own locks keep a commit and a fetch or a push beside it apart.
+
+A quit waits three seconds for a change under way. A commit whose hook runs longer
+is stopped as *Stop* does it, and its hook with it: nothing goes on after Atlas.
+
 **Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
 that address. That line stays under whatever the last press came to while files

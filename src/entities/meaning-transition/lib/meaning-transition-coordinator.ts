@@ -307,9 +307,10 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
     let persistedDigest: Sha256 | null = null;
     let error: string | null = null;
     if (receipt.decision === 'rejected') execution = 'not_run';
-    else if (receipt.result === 'failed' || receipt.result === 'cancelled') {
+    else if (receipt.result === 'cancelled') error = 'The writer was stopped after it was allowed. It may have written.';
+    else if (receipt.result === 'failed') {
       execution = 'failed';
-      error = receipt.result === 'cancelled' ? 'Writer was cancelled.' : 'Writer failed.';
+      error = 'Writer failed.';
     } else if (receipt.result === 'completed') {
       // An agent that never states the chain leaves its permission unknown, and Rust calls that write
       // partial at most. One that states it must state the server and tool the decision was made for.

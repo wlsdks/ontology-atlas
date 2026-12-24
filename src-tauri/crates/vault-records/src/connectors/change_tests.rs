@@ -156,6 +156,25 @@ fn a_token_typed_by_hand_goes_when_its_own_server_is_saved() {
 }
 
 #[test]
+fn a_value_that_is_no_secret_stays_when_its_server_is_saved() {
+    const HELD: &str = r#"{"version":1,"connectors":[{"id":"c1","name":"n","transport":"stdio","command":"/bin/n","args":[],"env":[{"name":"MAX_TOKENS","value":"4096"},{"name":"TOKEN_FILE","value":"/run/t"}],"headers":[],"enabled":false}]}"#;
+    let [mut server] = <[Connector; 1]>::try_from(servers(HELD)).unwrap();
+    server.env.push(ConnectorVariable {
+        name: "AUTH".into(),
+        value: Some("none".into()),
+        ..server.env[0].clone()
+    });
+    let saved = after(HELD, &ConnectorChange::Save(server));
+    for kept in [
+        r#""value":"4096""#,
+        r#""value":"/run/t""#,
+        r#""value":"none""#,
+    ] {
+        assert!(saved.contains(kept), "{saved}");
+    }
+}
+
+#[test]
 fn a_file_that_does_not_read_is_not_written() {
     let change = ConnectorChange::Remove {
         id: ConnectorId("c1".into()),

@@ -7,11 +7,12 @@
 mod asked;
 mod change;
 
+use std::collections::BTreeSet;
 use std::io::{self, Read};
 
 use atlas_contract::wire;
 use confined_files::{FormatStanding, number_standing, sha256_hex};
-use secret_text::{holds_secret, is_secret_variable, names_a_credential};
+use secret_text::{holds_secret, is_secret_value, is_secret_variable, names_a_credential};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -28,6 +29,7 @@ pub const FILE_MAX_BYTES: u64 = 1024 * 1024;
 const VERSION_KEY: &str = "version";
 const VERSION: u32 = 1;
 const LIST_KEY: &str = "connectors";
+const PLACES_MAX_DEPTH: usize = 8;
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub enum ConnectorsFile {
         /// The rows that read, in their order.
         rows: Vec<ConnectorRow>,
         unread: UnreadRows,
+        /// Every keychain place a row names, one that does not read too: none of them may be emptied.
+        places: Vec<String>,
         /// Which bytes these were, for a change made on them. It says nothing else of them.
         version: String,
     },
@@ -150,7 +154,9 @@ impl VaultRecord for ConnectorsFile {
             let text = std::str::from_utf8(held).ok()?;
             let file = of_this_version(text.trim_matches(WHITE_SPACE))?;
             let (mut rows, mut unread) = (Vec::new(), UnreadRows::default());
+            let mut places = BTreeSet::new();
             for row in rows_of(&file)?.values() {
+                add_places(row, PLACES_MAX_DEPTH, &mut places);
                 match Connector::read(row) {
                     Some(server) => rows.push(ConnectorRow::of(server, row)),
                     None => unread.add(row),
@@ -159,6 +165,7 @@ impl VaultRecord for ConnectorsFile {
             Some(Self::Ready {
                 rows,
                 unread,
+                places: places.into_iter().collect(),
                 version: version_of(held),
             })
         })?;
@@ -200,6 +207,20 @@ impl UnreadRows {
     }
 }
 
+/// The keychain places an item names, by its text: a row that `serde_json` has no value for names them
+/// too. A server's own stand three levels in.
+fn add_places(item: &str, depth: usize, places: &mut BTreeSet<String>) {
+    let Some(depth) = depth.checked_sub(1) else {
+        return;
+    };
+    let object = Layout::object(item, "");
+    places.extend(object.as_ref().and_then(|entry| entry.text("secretRef")));
+    let held = object.or_else(|| Layout::list(item, ""));
+    for item in held.iter().flat_map(Layout::values) {
+        add_places(item, depth, places);
+    }
+}
+
 /// Whether any text of a row nobody can read is a secret, by itself or by the name it stands under.
 fn shows_a_secret(value: &Value) -> bool {
     match value {
@@ -210,11 +231,13 @@ fn shows_a_secret(value: &Value) -> bool {
         }
         Value::Object(entries) => {
             let text = |key: &str| entries.get(key).and_then(Value::as_str).unwrap_or_default();
-            let is_named = is_secret_variable(text("name")) && !text("value").is_empty();
+            let is_secret =
+                |name: &str, value: &str| !value.is_empty() && is_secret_value(name, value);
+            let is_named = is_secret(text("name"), text("value"));
             let is_keyed = |(key, value): (&String, &Value)| {
                 key != "secretRef"
                     && (shows_a_secret(value)
-                        || is_secret_variable(key) && value.as_str().is_some_and(|v| !v.is_empty()))
+                        || value.as_str().is_some_and(|value| is_secret(key, value)))
             };
             is_named || entries.iter().any(is_keyed)
         }
@@ -240,10 +263,15 @@ impl ConnectorTransport {
 }
 
 impl Connector {
+    /// None too when its variables stand by name in an object, as other tools write them: read as no
+    /// variables, the server would start without them.
     fn read(row: &str) -> Option<Self> {
         let row = Layout::object(row, "")?;
         let named = |key| row.text(key).filter(|text| !text.is_empty());
-        let variables = |key| variables(row.get(key));
+        let variables = |key| match row.get(key).and_then(|held| Layout::object(held, "")) {
+            Some(by_name) if by_name.values().next().is_some() => None,
+            _ => Some(variables(row.get(key))),
+        };
         Some(Self {
             id: ConnectorId(named("id")?),
             name: named("name")?,
@@ -251,8 +279,8 @@ impl Connector {
             command: row.text("command"),
             args: list_of(row.get("args"), text_of),
             url: row.text("url"),
-            env: variables("env"),
-            headers: variables("headers"),
+            env: variables("env")?,
+            headers: variables("headers")?,
             enabled: row.get("enabled") == Some("true"),
             origin: row.text("origin"),
         })
@@ -318,14 +346,17 @@ impl ConnectorVariable {
         let entry = Layout::object(entry, "")?;
         let name = trimmed(&entry.text("name")?).to_owned();
         let value = entry.text("value");
-        let has_plain_secret = value.is_some() && names_a_credential(&name);
+        let is_secret = value
+            .as_deref()
+            .is_some_and(|value| is_secret_value(&name, value));
+        let has_plain_secret = is_secret && names_a_credential(&name);
         let secret_ref = entry
             .text("secretRef")
             .filter(|place| !(has_plain_secret && place.is_empty()));
         let is_secret_name = is_secret_variable(&name);
         let is_exposed = !has_plain_secret
             && value.as_deref().is_some_and(|value| {
-                !value.is_empty() && (secret_ref.is_some() || is_secret_name || holds_secret(value))
+                !value.is_empty() && (secret_ref.is_some() || is_secret || holds_secret(value))
             });
         (!name.is_empty()).then_some(Self {
             name,

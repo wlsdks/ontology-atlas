@@ -37,6 +37,9 @@
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
+    "files": "{agent} 想修改 {count} 个文件",
+    "changes": "{agent} 想做 {count} 处更改",
+    "filesUnsaid": "有的更改没有说明涉及哪个文件。卡片上会逐条显示更改。",
     "delete": "{agent} 想删除 {target}",
     "read": "{agent} 想读取这个文件夹之外的内容",
     "other": "{agent} 在继续之前先问你",
@@ -72,6 +75,10 @@
       "fix_worktree_delete": {
         "title": "Atlas 在记录删除修复 {on} 的结果之前就关闭了",
         "look": "请在那里再次放弃这次修复：会显示还剩下什么。"
+      },
+      "server_stop": {
+        "title": "Atlas 在记录停止 {on} 上的服务器的结果之前就关闭了",
+        "look": "它可能已停止，也可能仍在运行。如果仍占用端口，会显示在工作状态的“资源”中。"
       }
     },
     "about": "对象",
@@ -156,6 +163,8 @@
     "harness": "{title}：把这条备注放进 Claude Code 的记忆吗？",
     "execute": "可以运行这条命令吗？",
     "edit": "可以修改这个文件吗？",
+    "files": "可以修改这 {count} 个文件吗？",
+    "changes": "可以做{count, plural, =1 {这处更改} other {这 # 处更改}}吗？",
     "delete": "可以删除它吗？",
     "read": "可以读取这个文件夹之外的内容吗？",
     "other": "可以继续吗？"
@@ -177,6 +186,14 @@
       "then": "{agent} 不会做这件事。",
       "command": "{agent} 不会运行这条命令。"
     },
+    "apply": {
+      "when": "应用后",
+      "then": "Atlas 会写入卡片上显示的内容。{agent} 这一轮已经结束，不会再做别的事。"
+    },
+    "cancel": {
+      "when": "取消后",
+      "then": "不会写入任何内容。"
+    },
     "workshop": "会打开工作状态页面。请在运行这个会话的终端或应用中回答。"
   },
   "document": {
@@ -189,6 +206,7 @@
     "task": "交代的工作",
     "branch": "分支",
     "folder": "文件夹",
+    "files": "文件",
     "asks": "询问内容",
     "also": "一并更改",
     "bytes": "每次开始会话时多读 {bytes}"
@@ -202,6 +220,7 @@
     "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
+  "applyInCard": "在对话中的卡片上应用或取消",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
     "conversation": "打开对话",
@@ -221,6 +240,11 @@
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
   "calm": "现在没有等你决定的事",
   "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
+  "toReview": {
+    "title": "审阅中有 {count, number} 项待看",
+    "body": "这里没有等你回答的问题。代码变更后需要核对说明的概念都在审阅里。",
+    "open": "打开审阅"
+  },
   "calmFacts": {
     "title": "正在关注的内容",
     "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",

@@ -37,6 +37,9 @@
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",
     "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
+    "files": "{agent}가 파일 {count}개를 바꾸려고 해요",
+    "changes": "{agent}가 변경 {count}개를 하려고 해요",
+    "filesUnsaid": "어떤 파일을 바꾸는지 밝히지 않은 변경이 있어요. 카드에서 변경을 하나씩 볼 수 있어요.",
     "delete": "{agent}가 {target} 파일을 지우려고 해요",
     "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
     "other": "{agent}가 계속하기 전에 묻고 있어요",
@@ -72,6 +75,10 @@
       "fix_worktree_delete": {
         "title": "고침 {on} 지우기가 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
         "look": "거기서 고침 버리기를 다시 눌러 보세요. 무엇이 남았는지 보여 줘요."
+      },
+      "server_stop": {
+        "title": "{on} 서버 끄기가 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "꺼졌을 수도, 아직 켜져 있을 수도 있어요. 포트를 아직 쓰고 있으면 작업 현황의 리소스에 보여요."
       }
     },
     "about": "대상",
@@ -156,6 +163,8 @@
     "harness": "{title}: 이 메모를 Claude Code 메모리에 넣을까요?",
     "execute": "이 명령을 실행해도 될까요?",
     "edit": "이 파일을 바꿔도 될까요?",
+    "files": "이 파일 {count}개를 바꿔도 될까요?",
+    "changes": "{count, plural, =1 {이 변경을} other {이 변경 #개를}} 해도 될까요?",
     "delete": "이 파일을 지워도 될까요?",
     "read": "이 폴더 밖을 읽어도 될까요?",
     "other": "계속해도 될까요?"
@@ -177,6 +186,14 @@
       "then": "{agent}가 이 일을 하지 않아요.",
       "command": "{agent}가 이 명령을 실행하지 않아요."
     },
+    "apply": {
+      "when": "적용하면",
+      "then": "카드에 보이는 내용을 Atlas가 써요. {agent}의 차례는 이미 끝나서 더 하는 일은 없어요."
+    },
+    "cancel": {
+      "when": "취소하면",
+      "then": "아무것도 써지지 않아요."
+    },
     "workshop": "작업 현황 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
   },
   "document": {
@@ -189,6 +206,7 @@
     "task": "맡긴 일",
     "branch": "브랜치",
     "folder": "폴더",
+    "files": "파일",
     "asks": "묻는 내용",
     "also": "함께 바뀌는 것",
     "bytes": "세션을 시작할 때마다 {bytes}를 더 읽어요"
@@ -202,6 +220,7 @@
     "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "applyInCard": "대화에 있는 카드에서 적용하거나 취소해요",
   "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {
     "conversation": "대화 열기",
@@ -221,6 +240,11 @@
   "harnessFailed": "하네스 제안을 바꾸지 못했어요. 하네스에서 다시 해 주세요.",
   "calm": "지금 내 차례인 건 없어요",
   "calmBody": "에이전트가 혼자 정하지 않고 남긴 것이 생기면 여기에 바로 나타나요.",
+  "toReview": {
+    "title": "리뷰할 것이 {count, number}개 있어요",
+    "body": "여기서 답을 기다리는 질문은 없어요. 코드가 바뀐 뒤에도 설명이 맞는지 볼 개념이 리뷰에 모여 있어요.",
+    "open": "리뷰 열기"
+  },
   "calmFacts": {
     "title": "지금 보고 있는 것",
     "working": "Claude Code <b>{running}개</b>가 일하는 중이고, 멈춘 것은 없어요",

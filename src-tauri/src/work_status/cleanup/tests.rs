@@ -10,6 +10,7 @@ use super::occupants::{Holder, HolderKind, holders_of};
 use super::plan::fetch_and_plan;
 use super::plan::{self, Census, FetchOutcome, Guard, Plan};
 use crate::work_status::operations::{FetchState, KeptReason};
+use act_door::Turns;
 use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};
 
@@ -82,23 +83,24 @@ impl Repo {
         let dir = crate::test_folder::TestFolder::canonical(&format!("cleanup-{name}"));
         let origin = dir.join("origin.git");
         let main = dir.join("main");
-        fs::create_dir_all(&main).unwrap();
-        git_in(&dir, &["init", "-q", "--bare", "-b", "main", &arg(&origin)]);
-        let repo = Self { dir, main, origin };
-        repo.git(&["init", "-q", "-b", "main"]);
-        repo.git(&["config", "user.email", "test@example.invalid"]);
-        repo.git(&["config", "user.name", "atlas test"]);
-        repo.git(&["config", "commit.gpgsign", "false"]);
-        repo.git(&["remote", "add", "origin", &arg(&repo.origin)]);
-        fs::write(
-            repo.main.join(".gitignore"),
-            ".env.local\nnotes/\ntarget/\ninner/\n",
-        )
-        .unwrap();
-        repo.git(&["add", ".gitignore"]);
-        repo.git(&["commit", "-qm", "start"]);
-        repo.push();
-        repo
+        test_git_settings::ready("", &dir, |folder| {
+            let (main, origin) = (folder.join("main"), folder.join("origin.git"));
+            test_git_settings::repository(&main, &test_git_settings::TESTER);
+            git_in(
+                folder,
+                &["init", "-q", "--bare", "-b", "main", "origin.git"],
+            );
+            git_in(&main, &["remote", "add", "origin", &arg(&origin)]);
+            let ignored = ".env.local\nnotes/\ntarget/\ninner/\n";
+            fs::write(main.join(".gitignore"), ignored).unwrap();
+            git_in(&main, &["add", ".gitignore"]);
+            git_in(&main, &["commit", "-qm", "start"]);
+            git_in(&main, &["push", "-q", "origin", "main"]);
+            git_in(&main, &["fetch", "-q", "origin"]);
+            test_git_settings::forget_addresses(&main);
+        });
+        test_git_settings::set(&main, &[("remote.origin.url", &arg(&origin))]);
+        Self { dir, main, origin }
     }
 
     fn git(&self, args: &[&str]) -> String {
@@ -533,7 +535,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         "origin",
         &arg(&repo.dir.join("unreachable.git")),
     ]);
-    let offline = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let offline = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(offline.fetch.state, FetchState::Failed);
     assert!(offline.fetch.at.is_some(), "the last fetch time is named");
     assert_eq!(
@@ -542,9 +544,37 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
     );
 
     repo.git(&["remote", "set-url", "origin", &arg(&repo.origin)]);
-    let online = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let online = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
+}
+
+#[test]
+fn an_offer_never_fetches_beside_another_run_with_the_remote() {
+    let repo = Repo::new("fetch-turn");
+    repo.git(&["push", "-q", "origin", "HEAD:refs/heads/late"]);
+    repo.git(&["update-ref", "-d", "refs/remotes/origin/late"]);
+    let late = || {
+        repo.git(&[
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/remotes/origin/late",
+        ])
+    };
+    let turns = Turns::waiting_at_most(std::time::Duration::from_millis(50));
+    let config = act_door::Claim::file(&repo.main.join(".git/config"));
+    let offer = || {
+        std::thread::scope(|scope| {
+            let offer = scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders()));
+            offer.join().unwrap().unwrap().fetch.state
+        })
+    };
+
+    let held = turns.wait([config]).unwrap();
+    assert_eq!((offer(), late()), (FetchState::Failed, String::new()));
+    drop(held);
+    let fetched = (FetchState::Fetched, "refs/remotes/origin/late".to_string());
+    assert_eq!((offer(), late()), fetched);
 }
 
 #[test]

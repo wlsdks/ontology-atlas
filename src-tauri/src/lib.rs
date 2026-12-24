@@ -701,7 +701,6 @@ pub fn run() {
             git::commands::git_recheck_causes,
             git::commands::git_diff,
             git::commands::git_commit_diff,
-            git::commands::git_passages,
             git::commands::git_repository_changes,
             git::commands::git_file_lines,
             git::commands::git_changed_file_count,
@@ -731,8 +730,6 @@ pub fn run() {
             git::commands::git_fetch,
             git::commands::git_restore_file,
             git::commands::git_document_diff,
-            git::commands::git_text_at,
-            git::commands::git_text_before,
             agent_setup::mcp_bundled_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
@@ -747,7 +744,6 @@ pub fn run() {
             work_status::work_status_set_file_pulse,
             work_status::work_status_set_load,
             app_shell::act_door::acts_cut_off_dismiss,
-            work_status::work_status_stop_server,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
@@ -811,7 +807,7 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        finish_work(door, blocking::EXIT_DRAIN_LIMIT)
+        finish_work(door, blocking::EXIT_DRAIN_LIMIT, git::end_runs())
     } else {
         CutShort::NOTHING
     }

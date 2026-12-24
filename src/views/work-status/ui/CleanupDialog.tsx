@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatSize } from '@/shared/lib/format-size';
 import type { FetchState, KeptReason } from '@/shared/contract/work-status';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
+import { RunPulse } from '@/shared/motion/status-glyphs/RunPulse';
 import { Button, Dialog } from '@/shared/ui';
 import { canPutBack, freedBytes, keptGroups, putBackCount, remainingMinutes, removedCount, type CleanupRow, type CleanupState } from '../model/cleanup-run';
 import { BranchName } from './BranchName';
@@ -53,10 +54,10 @@ export interface CleanupDialogActions {
 
 /** The mark of the item being worked on: the run-stage pulse, mounted only while it works. Reduce Motion stills it. */
 function WorkingMark({ working }: { working: boolean }) {
+  if (working) return <RunPulse />;
   return (
-    <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0 overflow-visible">
-      {working ? <circle cx={7} cy={7} r={4} fill="var(--color-indigo-a40)" className="motion-run-pulse" /> : null}
-      <circle cx={7} cy={7} r={working ? 3.5 : 3} fill={working ? 'var(--color-indigo-accent)' : 'none'} stroke={working ? 'none' : 'var(--color-overlay-3)'} strokeWidth={1.5} />
+    <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0">
+      <circle cx={7} cy={7} r={3} fill="none" stroke="var(--color-overlay-3)" strokeWidth={1.5} />
     </svg>
   );
 }

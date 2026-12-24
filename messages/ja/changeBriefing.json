@@ -52,6 +52,7 @@
     "changedBy": "{name}が確認した後に変更されました",
     "changedPlain": "一度確認された後に変更されました",
     "unverifiablePlain": "このファイルを読み取れないため、変更されたかどうかは不明です",
+    "citedAs": "ファイルが移動しました。ドキュメントには今も<code>{path}</code>と書かれています。",
     "fileGone": "ファイルなし",
     "namesGoneHeader": "なくなったファイルに触れている · {count}",
     "namesGone": "本文に{path}が出てきますが、このファイルは{date}に削除されました",

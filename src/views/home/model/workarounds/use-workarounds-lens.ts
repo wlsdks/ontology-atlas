@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
@@ -40,6 +41,9 @@ interface Options {
   pathShown: boolean;
   /** Leaves whatever view would keep a concept off the map. */
   showConcept: (nodeId: string) => void;
+  /** The concept whose card is open; the card and a place's details stand in one seat, so the last chosen has it. */
+  openConceptId: string | null;
+  closeConcept: () => void;
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
@@ -86,6 +90,8 @@ export function useWorkaroundsLens({
   routeLens,
   pathShown,
   showConcept,
+  openConceptId,
+  closeConcept,
   setRouteState,
   vaultRoot,
   nodes,
@@ -106,6 +112,11 @@ export function useWorkaroundsLens({
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
 
+  const [conceptSeen, setConceptSeen] = useState(openConceptId);
+  if (conceptSeen !== openConceptId) {
+    setConceptSeen(openConceptId);
+    if (openConceptId !== null) setSelectedPlaceId(null);
+  }
   const [pathSeen, setPathSeen] = useState(pathShown);
   /** The path was opened over the lens, so Escape leaves it first. */
   const [pathInFront, setPathInFront] = useState(false);
@@ -121,10 +132,11 @@ export function useWorkaroundsLens({
   /** A chosen place's concept is always on the map: choosing one leaves a view that hides it, and a path opened after it lets it go. */
   const selectPlace = useCallback((placeId: PlaceId | null) => {
     setSelectedPlaceId(placeId);
+    if (placeId && openConceptId !== null) closeConcept();
     const conceptId = placeId ? conceptOf(placeId) : null;
     const node = conceptId ? nodeByDocument.get(conceptId) : undefined;
     if (node) showConcept(node.id);
-  }, [nodeByDocument, showConcept]);
+  }, [closeConcept, nodeByDocument, openConceptId, showConcept]);
   if (pathSeen !== pathShown) {
     setPathSeen(pathShown);
     setPathInFront(pathShown && open);
@@ -207,6 +219,7 @@ export function useWorkaroundsLens({
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
 
+  const turnWait = useTurnWait(vaultRoot);
   const lensProps: WorkaroundsLensProps | null =
     open && vaultRoot !== null
       ? {
@@ -227,6 +240,7 @@ export function useWorkaroundsLens({
           },
           // Each of these seats a fix's conversation, and the map opens the dock on it.
           onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),
+          fixWaitsFor: turnWait?.waiting.includes('fix') ? turnWait.behind : null,
           onSendBack: fixLoop.sendBack,
           onStop: fixLoop.stop,
           onCheckAgain: fixLoop.checkAgain,
@@ -250,9 +264,10 @@ export function useWorkaroundsLens({
       const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
       setSelectedPlaceId(place.id);
+      if (openConceptId !== null) closeConcept();
       return true;
     },
-    [nodeByDocument, open, pathShown, report],
+    [closeConcept, nodeByDocument, open, openConceptId, pathShown, report],
   );
 
   const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;

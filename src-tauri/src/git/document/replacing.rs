@@ -4,6 +4,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use serde::{Deserialize, Serialize};
 
 use super::RestoreOver;
@@ -14,7 +15,7 @@ use crate::git::held_text::{
     Act, Aside, Left, Standing, Taking, Version, is_free, is_on_the_disk_of_git, move_exclusively,
     on_another_disk,
 };
-use crate::git::repository_files::{AS_SPELLED, printed, printed_by_write};
+use crate::git::repository_files::{AS_SPELLED, printed_by_write};
 
 #[cfg(test)]
 mod tests;
@@ -30,6 +31,7 @@ pub enum Unheld {
 
 /// One document and the version that takes its place.
 pub(super) struct Replacing<'a> {
+    pub(super) turn: &'a Turn,
     pub(super) repo_root: &'a Path,
     /// From the top of the repository.
     pub(super) path: &'a str,
@@ -96,7 +98,7 @@ impl Replacing<'_> {
                 Taken::InPlace
             });
         }
-        match Aside::take(self.repo_root, self.path, self.act()) {
+        match Aside::take(self.turn, self.repo_root, self.path, self.act()) {
             // Only now can nobody write it any more, so only now is it the text that was checked.
             Ok(aside) if self.seen.is_still(&aside.standing()) => Ok(Taken::Aside(aside)),
             Ok(aside) => {
@@ -149,6 +151,10 @@ impl Replacing<'_> {
                 return Err(error);
             }
         };
+        let is_still_staged = self.staged != Staged::Nothing && self.unstage().is_err();
+        if self.staged != Staged::Nothing && !is_still_staged {
+            taking.note_unstaged();
+        }
         let is_another = !self.seen.is_still(&after);
         let put_back = is_another.then(|| taking.finish(|_| after.clone()));
         let is_trashed = matches!(taken, Taken::Trashed(_));
@@ -159,8 +165,7 @@ impl Replacing<'_> {
             put_back: put_back.flatten(),
             is_trashed,
             is_another,
-            is_still_staged: (self.act() == Act::Restore || self.staged != Staged::Nothing)
-                && self.unstage().is_err(),
+            is_still_staged,
         }))
     }
 
@@ -188,70 +193,44 @@ impl Replacing<'_> {
         }
     }
 
-    /// The version of another commit is in the index for as long as the file is aside, so that a
-    /// later run of Atlas can tell it from what somebody wrote. On an error nothing has changed.
+    /// On an error nothing has changed.
     fn write(&self, taken: &Taken) -> Result<Left, String> {
-        let as_restore = |error: String| {
-            let codes = ["git-command-failed", "git-discard-failed"];
-            let detail = codes.iter().find_map(|code| error.strip_prefix(code));
-            let restore = |detail| format!("git-restore-failed{detail}");
-            detail.map(restore).unwrap_or(error)
-        };
+        let as_restore =
+            |error: String| error.replacen("git-command-failed", "git-restore-failed", 1);
         let version =
             Version::beside(self.repo_root, self.source, self.path).map_err(as_restore)?;
         let version = version.ok_or_else(|| coded("restore-source-missing", ""))?;
-        let entry = match self.act() {
-            Act::Restore => Some(self.entry().map_err(as_restore)?),
-            _ => None,
-        };
-        if entry.is_some() {
-            unstage(self.repo_root, Some(self.source), &[self.path]).map_err(as_restore)?;
-        }
         let place = self.repo_root.join(self.path);
         let placed = match taken {
             Taken::InPlace if self.seen != Left::Nothing => {
                 self.refuse_another().map(|()| version.replace(&place))
             }
-            _ => Ok(version.place(&place)),
+            Taken::Aside(aside) => Ok(version.place(&place, Some(aside))),
+            _ => Ok(version.place(&place, None)),
         };
-        let placed = placed.and_then(|placed| {
+        placed.and_then(|placed| {
             placed.map_err(|error| match error.kind() {
                 ErrorKind::AlreadyExists => coded("restore-place-taken", ""),
                 _ => coded("git-restore-failed", error),
             })
-        });
-        placed.inspect_err(|_| {
-            if let Some(entry) = entry
-                && let Err(error) = self.stage_again(&entry)
-            {
-                log::warn!("git: what was staged of a document is not again: {error}");
-            }
         })
-    }
-
-    /// What the index has of the document, as Git takes it back.
-    fn entry(&self) -> Result<Vec<u8>, String> {
-        let list = ["ls-files", "--stage", "--full-name", "-z", "--", self.path];
-        printed(self.repo_root, &[&AS_SPELLED[..], &list].concat(), b"")
-    }
-
-    fn stage_again(&self, entry: &[u8]) -> Result<(), String> {
-        let remove = ["update-index", "--force-remove", "--", self.path];
-        let give = ["update-index", "-z", "--index-info"];
-        let args = if entry.is_empty() { &remove[..] } else { &give };
-        let args = [&AS_SPELLED[..], args].concat();
-        printed_by_write(self.repo_root, &args, entry).map(|_| ())
     }
 
     /// The last commit's entry in the index again, so that the replaced text, put back, meets no
     /// third one there. A file that was new to Git stays named to it.
     fn unstage(&self) -> Result<(), String> {
-        let said = unstage(self.repo_root, Some("HEAD"), &[self.path]).and_then(|()| {
+        let said = unstage(self.turn, self.repo_root, Some("HEAD"), &[self.path]).and_then(|()| {
             if self.staged != Staged::New {
                 return Ok(());
             }
             let add = ["add", "--intent-to-add", "--force", "--", self.path];
-            printed_by_write(self.repo_root, &[&AS_SPELLED[..], &add].concat(), b"").map(|_| ())
+            printed_by_write(
+                self.turn,
+                self.repo_root,
+                &[&AS_SPELLED[..], &add].concat(),
+                b"",
+            )
+            .map(|_| ())
         });
         said.inspect_err(|error| log::warn!("git: a restored document stays staged: {error}"))
     }

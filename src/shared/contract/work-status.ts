@@ -20,7 +20,7 @@ export interface WorkStatusOperations {
   work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
   /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
   work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
-  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one. */
+  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
   /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
@@ -33,6 +33,8 @@ export interface WorkStatusOperations {
 }
 
 export interface WorkStatusActs {
+  /** Asks one development server that an agent session started to end, and says whether it did. */
+  server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
   work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   /** Makes the branches and worktrees again that one press of the cleanup removed. */
@@ -49,7 +51,11 @@ export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
  */
-worktreeId: string, pid: number, state: AgentSessionState,
+worktreeId: string, pid: number,
+/**
+ * None: the list was not read lately, and what it last said of the session no longer stands.
+ */
+state: AgentSessionState | null,
 /**
  * One line of at most 60 characters; never written, logged or sent anywhere but the page.
  * Absent while names are switched off, or when the list gives none.
@@ -147,6 +153,11 @@ export type AgentTool = "claudeCode" | "codex";
  * as an option or a path.
  */
 export type AskedBranch = string;
+
+/**
+ * The ports of one server, ascending, as the row of that server shows them.
+ */
+export type AskedPorts = Array<number>;
 
 /**
  * The repository a caller names. Its folder is reached only through its grant, which is asked
@@ -357,6 +368,18 @@ export type HandKey = { pid: number, subagent: number | null, };
  */
 export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
+export type LeftAgent = { pid: number, tool: AgentTool,
+/**
+ * Seconds since the epoch.
+ */
+startedAt: number | null,
+/**
+ * Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
+ */
+lastHereMs: number, program: LeftAgentProgram, };
+
+export type LeftAgentProgram = "running" | "ended";
+
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load
  * source, which no later ask can change.
@@ -494,9 +517,9 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * None: no Stop for this one.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it.
  */
-stop: ServerStopOffer | null, };
+stopPid: number | null, };
 
 export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };
 
@@ -512,10 +535,30 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
- * Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
- * keep their id from sample to sample; anything else about the process stays in Rust.
+ * The server as its row shows it. The offer refuses one that is no longer so.
  */
-export type ServerStopOffer = { id: number, };
+export type ServerStopInput = { repositoryPath: AskedRepository, pid: number,
+/**
+ * The second since the epoch in which it started.
+ */
+startSecond: number, ports: AskedPorts,
+/**
+ * The agent session it runs for.
+ */
+sessionPid: number, };
+
+/**
+ * What became of a server that got the signal.
+ */
+export type ServerStopped = { "kind": "stopped",
+/**
+ * What it held just before the signal.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "still-running", ports: Array<number>, } | { "kind": "port-closed",
+/**
+ * What it holds then.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "again", ports: Array<number>, } | { "kind": "port-held", ports: Array<number>, } | { "kind": "ended-unchecked" };
 
 /**
  * One session's own command tree, whichever folders it works in.
@@ -867,7 +910,12 @@ acpAgents: Array<AcpAgent>,
 /**
  * Agent programs whose own working folder lies in this worktree and in no deeper one.
  */
-agentProcesses: Array<WorktreeProcess>, };
+agentProcesses: Array<WorktreeProcess>,
+/**
+ * Agent programs that worked here and do so no more, the last to leave first. One that is at
+ * work in another folder is not told, nor one from before Atlas started.
+ */
+leftAgents?: Array<LeftAgent>, };
 
 /**
  * Where a worktree's head stands against the base branch (`main` in most repositories).

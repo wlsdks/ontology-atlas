@@ -272,7 +272,7 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
   const empty = FOR_YOU_GROUP_ORDER.every((id) => groups[id].length === 0);
 
   // A source still being read may hold rows too, so an empty page waits for it before it says anything.
-  const reading = notReadSources.length === 0 && !isLogUnread && (['cutOff', 'sessions', 'harness', 'vault'] as const).some((source) => reads[source].status === 'pending');
+  const reading = notReadSources.length === 0 && !isLogUnread && (reads.toReview === null || (['cutOff', 'sessions', 'harness', 'vault'] as const).some((source) => reads[source].status === 'pending'));
   const state = folderState === 'ready' && empty && reading ? 'reading' : folderState;
 
   // A source that could not be read may hold rows, so its line stands alone instead of the calm sentence.
@@ -309,7 +309,7 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
           meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
               {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
-              {!calm ? headLineOf(t, head, locale) : reading ? null : t(notRead ? 'head.unread' : 'head.none')}
+              {!calm ? headLineOf(t, head, locale) : reading || reads.toReview ? null : t(notRead ? 'head.unread' : 'head.none')}
             </span>
           ) : null}
         />
@@ -740,7 +740,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
                 {item.value ? (
                   <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} requests={requests} question={question} memoryPath={reads.ledger?.memoryPath ?? null} />
                 ) : (
-                  <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} />
+                  <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} toReview={reads.toReview ?? 0} notRead={notRead} />
                 )}
               </div>
             );

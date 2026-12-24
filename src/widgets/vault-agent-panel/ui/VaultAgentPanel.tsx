@@ -27,13 +27,11 @@ import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { conceptNamesOf } from '../model/concept-names';
-import { conversationResourceKey } from '../model/conversation-resource';
 import { directConnection } from '../model/direct-connection';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
 import { useBuildUnfinished } from '../model/build-unfinished';
 import { useConnectedCode } from '../model/use-connected-code';
-import { useConnectionConsent } from '../model/use-connection-consent';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
@@ -49,7 +47,7 @@ import { AgentMetaDisclosure, type AgentMetaBranch } from './composer/AgentMetaD
  * width and parts, an identity block naming who answers and where what it reads goes, then the
  * conversation. It animates width only inside `<main>`'s flex row, so the map's shrink and the
  * panel's entry share one start and one curve. Closing cuts any call in flight, unless the panel is
- * only put away for another surface.
+ * only put away for another surface; leaving the page cuts nothing (`conversation-store.ts`).
  */
 export function VaultAgentPanel({
   open,
@@ -137,10 +135,6 @@ export function VaultAgentPanel({
 
   // A restored path without its manifest is not ready to send: the audit log would land in a hidden folder.
   const readableVaultPath = manifest ? vaultPath : null;
-  // Consent names a folder and a destination; another folder or connection asks again.
-  const consentKey = provider ? conversationResourceKey({ vaultPath: readableVaultPath, provider, localEndpoint }) : null;
-  const { accepted: scopeAccepted, accept: acceptScope } = useConnectionConsent(consentKey);
-
   const agent = useVaultAgent({
     provider,
     localEndpoint,
@@ -175,11 +169,18 @@ export function VaultAgentPanel({
   // The bridge lives in the installed app; a browser has no Build from code to offer.
   const canBuildFromCode = Boolean(readableVaultPath && provider && nativeInvoke());
 
-  const { stop } = agent;
+  const { stop, leaveOpen, scopeAccepted } = agent;
   const putAwayRef = useLatestRef(putAway);
+  // Only the person's own close ends the turn: a page that comes back draws its panel shut first.
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!open && !putAwayRef.current) stop();
-  }, [open, stop, putAwayRef]);
+    if (open) leaveOpen(true);
+    else if (wasOpenRef.current && !putAwayRef.current) {
+      stop();
+      leaveOpen(false);
+    }
+    wasOpenRef.current = open;
+  }, [open, stop, leaveOpen, putAwayRef]);
 
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
   useEffect(() => {
@@ -213,7 +214,7 @@ export function VaultAgentPanel({
 
   const applying = agent.approval?.status === 'applying';
   const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
-  const canSend = canSendDraft({ stage, running: agent.running, applying, draft });
+  const canSend = canSendDraft({ stage, running: agent.running, applying, folderBusy: agent.folderBusy !== null, draft });
 
   // Computed locally, with the To-do queue's judgement; no model is called.
   const firstWordsChips = useMemo(
@@ -381,9 +382,7 @@ export function VaultAgentPanel({
                 focusInputWhenSettledRef.current = true;
               }}
               answererSelect={answererSelect}
-              onAcceptScope={() => {
-                if (consentKey) acceptScope(consentKey);
-              }}
+              onAcceptScope={agent.acceptScope}
               onOpenFolder={onOpenFolder}
               onClose={onClose}
             />

@@ -4,20 +4,19 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, OnStep, Performs, Turns};
+use act_door::{CatalogueBuilder, Claim, Door, Performs, Turns};
 use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
-use tokio::runtime::{Builder, Runtime};
-use tokio::task::JoinHandle;
+use tokio::runtime::Builder;
 
 use super::*;
 use crate::acp::session::AcpSessions;
 use crate::compositions::cut_off_acts::operations::ActsCutOff;
 use crate::compositions::cut_off_acts::reads::Reads;
-use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
+use crate::work_status::acts_in_tests::{Acts, Told};
 use crate::work_status::cleanup::removal::{Merged, MergedSeen, remove};
 use crate::work_status::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
 use crate::work_status::running::Running as Domain;
@@ -25,14 +24,11 @@ use crate::work_status::running::Running as Domain;
 const REMOVAL: &str = "work_status_cleanup";
 const PUT_BACK: &str = "work_status_cleanup_put_back";
 
-type Told = Result<Value, &'static str>;
-
 pub(super) struct Atlas {
-    catalogue: Catalogue,
+    acts: Acts,
     door: Door,
     turns: Turns,
     domain: Domain,
-    pool: Runtime,
     _app: tauri::App<MockRuntime>,
 }
 
@@ -41,7 +37,7 @@ impl Atlas {
         Self::working_on(Builder::new_multi_thread(), data)
     }
 
-    fn working_on(mut pool: Builder, data: &Path) -> Self {
+    fn working_on(pool: Builder, data: &Path) -> Self {
         let app = tauri::test::mock_app();
         app.manage(AcpSessions::default());
         let domain = Domain::of(app.handle());
@@ -51,29 +47,12 @@ impl Atlas {
         catalogue.act::<WorkStatusCleanup>(domain.clone());
         catalogue.act::<WorkStatusCleanupPutBack>(domain.clone());
         Self {
-            catalogue: catalogue.build().unwrap(),
+            acts: Acts::of(catalogue, pool),
             door,
             turns,
             domain,
-            pool: pool.enable_time().build().unwrap(),
             _app: app,
         }
-    }
-
-    fn ask(&self, name: &str, asked: &Value) -> Dispatched {
-        self.catalogue
-            .dispatch(&MINT.caller(), name, asked)
-            .unwrap()
-    }
-
-    fn offer(&self, name: &str, input: &Value) -> Told {
-        let asked = self.ask(name, &json!({ "ask": "offer", "input": input }));
-        let Dispatched::Pending(offer) = asked else {
-            panic!("an offer is read off the thread that asks")
-        };
-        let answer = self.pool.block_on(offer.run());
-        let answer = answer.map_err(|failure| failure.code())?;
-        Ok(serde_json::from_str(&answer.into_string()).unwrap())
     }
 
     pub(super) fn removal_of(&self, repo: &Repo) -> Value {
@@ -89,26 +68,17 @@ impl Atlas {
         self.offer(PUT_BACK, &json!({ "removal": removal["id"] }))
     }
 
-    fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
-        let asked = json!({ "ask": "press", "id": offer["id"] });
-        let Dispatched::Acting(press) = self.ask(offer["act"].as_str().unwrap(), &asked) else {
-            panic!("a press waits for its transport")
-        };
-        let press = press.telling(on_step);
-        self.pool.spawn(async move {
-            let answer = press.run().await.map_err(|failure| failure.code())?;
-            Ok(serde_json::from_str(&answer.into_string()).unwrap())
-        })
-    }
-
-    fn pressed(&self, offer: &Value) -> Told {
-        let press = self.press_telling(offer, Box::new(|_| {}));
-        self.pool.block_on(press).unwrap()
-    }
-
     pub(super) fn ends(&self, offer: &Value) -> Vec<String> {
         let all = self.pressed(offer).unwrap();
         all.as_array().unwrap().iter().map(end_of).collect()
+    }
+}
+
+impl std::ops::Deref for Atlas {
+    type Target = Acts;
+
+    fn deref(&self) -> &Acts {
+        &self.acts
     }
 }
 

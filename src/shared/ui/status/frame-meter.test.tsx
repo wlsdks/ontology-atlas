@@ -39,8 +39,10 @@ describe('FrameMeter', () => {
       frame = next;
       return 1;
     });
+    // The meter reads the clock as it mounts: a moving one adds the time a busy computer took to the first gap.
+    const start = 1_000;
+    vi.spyOn(performance, 'now').mockReturnValue(start);
     renderMeter();
-    const start = performance.now();
     act(() => {
       for (let at = 1; at <= 20; at += 1) frame(start + at * 20);
     });

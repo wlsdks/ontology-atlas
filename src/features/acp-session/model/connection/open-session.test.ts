@@ -35,13 +35,14 @@ describe('the model kept for a folder, applied to a new conversation', () => {
 const ref = <T,>(current: T) => ({ current });
 
 /** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
-function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string } = {}) {
+function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; asksEveryWrite?: boolean } = {}) {
   const client = {
     listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
     newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
     loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
     setMode: vi.fn(async (_session: string, mode: string) => (mode === 'read-only' ? options.gateTaken : options.modeTaken) !== false),
     setModel: vi.fn(async () => true),
+    modeOf: () => null,
   };
   const diagnostics: string[] = [];
   const opened = openSession({
@@ -52,6 +53,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     hasVaultMcp: false,
     locale: 'en',
     rememberChoices: false,
+    asksEveryWrite: () => options.asksEveryWrite === true,
     isStale: () => false,
     resumeIdRef: ref(options.resumed ? 'old' : null),
     resumeLatestRef: ref(options.first !== undefined),
@@ -116,6 +118,12 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(await opened).toMatchObject({ fixSandboxed: true, gateRemovedMode: null });
     expect(client.setMode.mock.calls).toEqual([['new', 'read-only'], ['new', 'workspace-write']]);
     expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
+  });
+
+  it('leaves Codex in read-only mode while every write must ask, since workspace-write never does', async () => {
+    const { client, opened } = open('codex-acp', { sessionMeta: null, mode: 'workspace-write' }, { asksEveryWrite: true });
+    expect(await opened).toMatchObject({ fixSandboxed: false, choices: { currentModeId: 'read-only' } });
+    expect(client.setMode.mock.calls).toEqual([['new', 'read-only']]);
   });
 
   it('reopens a resumed conversation with the same settings and sets its mode again, whatever mode it came back in', async () => {
