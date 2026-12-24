@@ -66,6 +66,7 @@ fn connected_history(
         source,
         cited: HashMap::new(),
         baselines: Some(CodeBaselines::default()),
+        is_cut_short: false,
     };
     if !code.source.reached || paths.is_empty() {
         return Ok(Some((code, None)));
@@ -98,6 +99,7 @@ fn connected_history(
         code.cited.insert(path.key.clone(), change.into());
     }
     follow_moved(kept, under.history, &repository, &places, &mut code.cited);
+    code.is_cut_short = is_cut_short(&repository);
     if let Ok(Some(head)) = repository.head() {
         // Without a baseline a moved file stays moved.
         code.baselines = CodeBaselines::read(&repository, &head, facts.documents.values())
@@ -109,6 +111,13 @@ fn connected_history(
         history: under.history,
     };
     Ok(Some((code, Some(history))))
+}
+
+/// Whether the history begins after the repository's first commit. One small file is read.
+fn is_cut_short(repository: &Repository) -> bool {
+    repository
+        .shallow_commits()
+        .is_ok_and(|commits| !commits.is_empty())
 }
 
 fn folder_history_by(
@@ -140,6 +149,7 @@ fn folder_history_by(
             let mut read = places.history(&wanted, &under, uncommitted, around);
             for code in &mut read.facts.code {
                 follow_moved(kept, under.history, &repository, &places, &mut code.cited);
+                code.is_cut_short = is_cut_short(&repository);
             }
             return Ok(Some(read));
         }
@@ -247,6 +257,7 @@ impl EvidencePlaces {
             source: around,
             cited,
             baselines: None,
+            is_cut_short: false,
         });
         FolderHistory {
             facts,

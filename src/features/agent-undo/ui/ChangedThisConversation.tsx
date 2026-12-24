@@ -83,19 +83,19 @@ export function ChangedThisConversation({
           onClick={() => choose(list, true)}
           className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'shrink-0 tracking-label' })}
         >
-          {t('reopen')}
+          {t(isAllUndone ? 'showFiles' : 'reopen')}
         </button>
       </section>
     );
   }
 
   const refusedFiles = refused.flatMap((group) => group.files);
-  const undoAll = (
+  const undoAll = standing.length === 0 && !unrecorded ? null : (
     <div className="flex justify-end">
       <button
         type="button"
         data-testid="agent-undo-all"
-        disabled={blocked || (standing.length === 0 && !unrecorded)}
+        disabled={blocked}
         onClick={() => void undo(null)}
         className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
       >

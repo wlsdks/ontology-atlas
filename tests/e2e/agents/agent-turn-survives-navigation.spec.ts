@@ -14,12 +14,14 @@ const sessionStarts = (page: Page) =>
       .filter((method) => method === 'session/new' || method === 'session/load').length,
   );
 
+/** The panel on screen: a conversation of another screen may still be parked. */
+const chatOnScreen = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
+
 async function openMapChat(page: Page) {
   const door = page.getByTestId('topology-vault-agent-toggle');
   await expect(door, 'waiting for the map agent door').toBeVisible();
   await door.click();
-  // The panel on screen: a conversation of another screen may still be parked.
-  await expect(page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)')).toBeVisible();
+  await expect(chatOnScreen(page)).toBeVisible();
 }
 
 test('an answer still being written survives a visit to another screen', async ({ page }) => {
@@ -45,10 +47,44 @@ test('an answer still being written survives a visit to another screen', async (
 
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
-  await openMapChat(page);
   await expect(chat).toContainText('Which pages went stale?');
   await expect(chat.getByText('Two pages went stale while you were away.')).toBeInViewport();
   expect(await sessionStarts(page)).toBe(1);
+});
+
+test('the conversation left open on the map is open there again, and one put away stays away with its status as its door', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  await installLibraryWorkHarness(page, {});
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+  await openMapChat(page);
+  const chat = chatOnScreen(page);
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill('Which pages went stale?');
+  await page.getByTestId('acp-chat-send').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+
+  const visitLibrary = async () => {
+    await page.getByTestId('app-nav-rail-item-library').click();
+    await expect(page).toHaveURL(/\/library\//);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+    await goToMap(page);
+  };
+  await visitLibrary();
+  await expect(chat, 'no press opened it').toContainText('Which pages went stale?');
+  await expect(chat.getByRole('textbox'), 'the person was not writing').not.toBeFocused();
+
+  await page.getByTestId('analysis-workbench-close').click();
+  await expect(chat).toBeHidden();
+  await visitLibrary();
+  const status = page.getByTestId('agent-activity-status-trigger');
+  await expect(status).toBeVisible();
+  await expect(chat, 'the person had put it away').toBeHidden();
+  await status.click();
+  await page.getByTestId('agent-activity-open-work').click();
+  await expect(chat).toContainText('Which pages went stale?');
+  await expect(page.getByTestId('agent-activity-current-work')).toBeHidden();
 });
 
 /** Folder card of a dock whose folder another conversation still holds. */
@@ -288,8 +324,7 @@ test('a conversation whose agent left a command running goes on away from its sc
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
-  await openMapChat(page);
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
   expect(await sessionStarts(page), 'the same agent, with what it left running').toBe(1);
 
   await page.getByTestId('acp-chat-new').click();

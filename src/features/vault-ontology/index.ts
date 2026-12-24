@@ -10,7 +10,8 @@ export { readReviewTime } from './model/reviewed-evidence';
 export { useReviewMark } from './model/use-review-mark';
 export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
 export { useChangedSinceReviewLine, type PastReview } from './model/use-changed-since-review-line';
-export { useToReviewCounts, type ToReviewCounts } from './model/to-review-counts';
+export { dueOf, useToReviewCounts, type ToReviewCounts } from './model/to-review-counts';
+export { useUntoldPhrase } from './model/use-untold-phrase';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
 export { useRecentNotes } from './model/use-recent-notes';
 export {
@@ -24,6 +25,7 @@ export { useGitAnswer, useOpenFolderRoot, type GitQuestion } from './model/git-a
 export { useFileConcepts } from './model/use-file-concepts';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
+export { cutHistories, HistoryCutNote } from './ui/HistoryCutNote';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {
   useOpenVaultRevisionState,

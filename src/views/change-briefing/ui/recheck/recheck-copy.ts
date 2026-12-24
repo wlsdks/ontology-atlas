@@ -1,6 +1,6 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
-import type { RecheckReading } from '../../model/use-recheck';
+import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
 
 const DAY_MS = 86_400_000;
 /** Within a week a change reads as a day count ("3 days ago"); older, as its date. */
@@ -34,10 +34,10 @@ export function checkedDay(locale: string, day: string): string {
   return shortDate(locale, new Date(`${day.slice(0, 10)}T00:00`));
 }
 
-/** The tab's name with how many rows it lists, or the name alone until they are known: never a 0 nobody counted. */
-export function useRecheckTabLabel({ unread }: Pick<RecheckReading, 'unread'>, total: number): string {
+/** The tab's name with how many rows it lists, or the name alone until they are known, and where concepts were left unjudged: never a 0 nobody counted. */
+export function useRecheckTabLabel(reading: Pick<RecheckReading, 'unread' | 'availability' | 'untold'>, total: number): string {
   const t = useTranslations('changeBriefing.tabs');
-  return unread ? t('recheckUncounted') : t('recheck', { count: total });
+  return reading.unread || (total === 0 && !isWholeReading(reading)) ? t('recheckUncounted') : t('recheck', { count: total });
 }
 
 /** A row's one plain line: where it sits on the map, when its code changed and which file, or the note a person left. */

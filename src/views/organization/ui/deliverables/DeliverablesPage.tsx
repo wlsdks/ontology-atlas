@@ -177,7 +177,7 @@ export function DeliverablesPage() {
   };
 
   const agent = useOrganizationAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.deliverables, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.deliverables, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = `deliverables:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);

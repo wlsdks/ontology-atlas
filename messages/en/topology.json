@@ -501,6 +501,7 @@
       "worktreeStays": "The worktree {path} stays: it holds work that stands nowhere else.",
       "branchKept": "The worktree is gone. Atlas could not delete the branch {branch}, so it is still there.",
       "notDeleted": "The worktree was not deleted.",
+      "changedSince": "It changed after you were asked, so nothing was deleted. This is what is there now.",
       "deletionUnknown": "Atlas could not tell whether all of this was deleted. Run git worktree list and git branch in a terminal to see whether {branch} is still there.",
       "nothingLost": "Nothing is lost: no commit is only on this branch, and no file here is uncommitted.",
       "lost": "What is lost",
@@ -544,7 +545,8 @@
     "calmHeadline": "{count, plural, =0 {None left} other {# left}}, down from {peak, number} on {date}",
     "calmWatch": "A new one shows here the week it is added.",
     "shapeGone": "{count, number} gone in the fix",
-    "showRunningFix": "Show the running fix"
+    "showRunningFix": "Show the running fix",
+    "openConversation": "Open the conversation"
   },
   "agentWork": {
     "reading": "Reading",

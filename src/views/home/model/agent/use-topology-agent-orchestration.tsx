@@ -164,12 +164,6 @@ export function useTopologyAgentOrchestration({
     openDockOn(agentChatUsesRuntime);
   }, [openDockOn, agentChatUsesRuntime]);
 
-  useReturningConversation({
-    codingAgentFolder: codingAgentReady ? gitVaultPath : null,
-    builtInFolder: directProvider ? gitVaultPath : null,
-    open: (agent) => openDockOn(agent === "coding"),
-  });
-
   /**
    * A request only the coding agent can take (it names the agent's tools) makes it the answerer;
    * with none ready the dock opens as it would anyway. While the built-in agent is at work it would
@@ -365,7 +359,7 @@ export function useTopologyAgentOrchestration({
     () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
     [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
   );
-  const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn } = useConversationStow({
+  const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn, comesBack: conversationComesBack } = useConversationStow({
     room: codeReaderRoom,
     agentDockOpen,
     doors: conversationDoors,
@@ -373,6 +367,16 @@ export function useTopologyAgentOrchestration({
     setVaultAgentOpen,
     setAcpChatOpen,
     setChatMounted,
+  });
+  useReturningConversation({
+    codingAgentFolder: codingAgentReady ? gitVaultPath : null,
+    builtInFolder: directProvider ? gitVaultPath : null,
+    // While the code reader holds its room the dock is closed, and not by the person.
+    isCodingDockOpen: codeReaderRoom.state === "held" ? undefined : acpDockFrameOpen,
+    open: (agent, because) => {
+      if (because === "leftOpen") conversationComesBack();
+      openDockOn(agent === "coding");
+    },
   });
 
   /** Expanding INDEX retires the agent, or the map squeezes between two panels. */

@@ -36,7 +36,7 @@ export function useHeldDocument({ vaultScope, address, found, documents, isRead 
     () => last !== null && last.vaultScope === vaultScope && last.address === address && (isEditorHolding(vaultScope, last.doc.slug) || wasLeftWriting(vaultScope, last.doc.slug)),
     () => false,
   );
-  /** What stood in the folder when the document that left was opened. */
+  /** What stood in the folder beside the document that left. */
   const beside = last?.beside;
   const left = last && isRead && last.vaultScope === vaultScope && last.address === address && found?.slug !== last.doc.slug ? last.doc : null;
   const movedTo = useMemo(
@@ -49,9 +49,8 @@ export function useHeldDocument({ vaultScope, address, found, documents, isRead 
   if (last && isHeld && found?.slug !== last.doc.slug) return { doc: last.doc, isGone: isRead, movedTo: null, stayBehind };
   if (found === null) {
     if (last) setLast(null);
-  } else if (last?.doc !== found || last.address !== address || last.vaultScope !== vaultScope) {
-    const isSameFile = last?.doc.slug === found.slug && last.vaultScope === vaultScope;
-    setLast({ vaultScope, address, doc: found, beside: isSameFile ? last.beside : documents });
+  } else if (last?.doc !== found || last.address !== address || last.vaultScope !== vaultScope || last.beside !== documents) {
+    setLast({ vaultScope, address, doc: found, beside: documents });
   }
   return { doc: found, isGone: false, movedTo: null, stayBehind };
 }

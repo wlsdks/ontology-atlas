@@ -13,7 +13,7 @@ interface Shown {
   folder: string | null;
   node: KnowledgeGraphNode;
   doc: VaultDoc | undefined;
-  /** What stood in the folder when this document was opened. */
+  /** What the folder held when it last held this document. */
   beside: readonly VaultDoc[];
 }
 
@@ -38,10 +38,6 @@ interface Options {
   toast: ReturnType<typeof useToast>;
   t: ReturnType<typeof useTopologyPreferences>["t"];
 }
-
-/** What `next` stood beside: as `before` has it while the same document stays open, else `documents`. */
-const besideOf = (before: Shown | null, folder: string | null, doc: VaultDoc | undefined, documents: readonly VaultDoc[]) =>
-  before && before.folder === folder && before.doc?.slug === doc?.slug ? before.beside : documents;
 
 const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocument(node).ownSlug : null);
 
@@ -71,9 +67,8 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
   if (removing !== null && !sameConcept) setRemoving(null);
   // Adjusted during render, so no frame draws a panel without the text it held.
   if (found && selectedSlug && documentOf(found) !== null) {
-    if (!sameConcept || shown.node !== found) {
-      const doc = docAt(documentOf(found));
-      setShown({ slug: selectedSlug, folder, node: found, doc, beside: besideOf(shown, folder, doc, documents) });
+    if (!sameConcept || shown.node !== found || shown.beside !== documents) {
+      setShown({ slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)), beside: documents });
     }
   } else if (shown && (!sameConcept || (lost && !typing && !pageKept))) setShown(null);
 
@@ -90,8 +85,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
   const last = useRef<Shown | null>(null);
   useEffect(() => {
     if (found && selectedSlug && documentOf(found) !== null) {
-      const doc = docAt(documentOf(found));
-      last.current = { slug: selectedSlug, folder, node: found, doc, beside: besideOf(last.current, folder, doc, documents) };
+      last.current = { slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)), beside: documents };
       return;
     }
     const before = last.current;

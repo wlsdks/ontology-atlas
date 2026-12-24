@@ -31,6 +31,8 @@ export interface FixRunView {
   verdict?: FixVerdict;
   /** Sent back, it could not be: Atlas has no task to give a new conversation (`result`). */
   isTaskLost?: boolean;
+  /** Its conversation can be opened: this app session holds one. */
+  hasConversation?: boolean;
 }
 
 /** The number of places the list and the map number. */

@@ -7,7 +7,8 @@ type Offered = Extract<Awaited<ReturnType<typeof offerToDelete>>, { kind: 'ok' }
 /** Where the deletion of one fix stands. The question holds what is lost with it. */
 export type FixDeletion =
   | { step: 'looking' }
-  | { step: 'asking'; loss: FixWorktreeLoss }
+  /** `isChanged`: the person had said yes to another state of it, so nothing was deleted. */
+  | { step: 'asking'; loss: FixWorktreeLoss; isChanged: boolean }
   | { step: 'deleting' }
   | { step: 'refused'; code: string }
   /** Atlas would have deleted it unasked, and found work in it. */
@@ -75,6 +76,19 @@ export function createFixDeletions({
     return null;
   };
 
+  const question = async (fixId: string, isChanged: boolean) => {
+    const offered = await look(fixId);
+    if (offered) {
+      offers.set(fixId, offered);
+      say(fixId, { step: 'asking', loss: offered.shown, isChanged });
+      return;
+    }
+    const answer = shown[fixId];
+    if (answer?.step !== 'refused' || answer.code !== 'fix-unknown') return;
+    onGone(fixId);
+    onLookAgain();
+  };
+
   /** How it ended; the run is forgotten only once its worktree is gone. */
   const carryOut = async (offered: Offered, fixId: string): Promise<FixDeletion> => {
     say(fixId, { step: 'deleting' });
@@ -93,23 +107,14 @@ export function createFixDeletions({
       return () => listeners.delete(listener);
     },
     async ask(fixId) {
-      if (isBusy(fixId)) return;
-      const offered = await look(fixId);
-      if (!offered) {
-        const answer = shown[fixId];
-        if (answer?.step !== 'refused' || answer.code !== 'fix-unknown') return;
-        onGone(fixId);
-        onLookAgain();
-        return;
-      }
-      offers.set(fixId, offered);
-      say(fixId, { step: 'asking', loss: offered.shown });
+      if (!isBusy(fixId)) await question(fixId, false);
     },
     async confirm(fixId) {
       const offered = offers.get(fixId);
       if (!offered) return;
       offers.delete(fixId);
       const ended = await carryOut(offered, fixId);
+      if (ended.step === 'refused' && ended.code === 'target-changed') return question(fixId, true);
       say(fixId, ended);
       if (ended.step === 'deleted' || ended.step === 'branchKept') onGone(fixId);
       onLookAgain();

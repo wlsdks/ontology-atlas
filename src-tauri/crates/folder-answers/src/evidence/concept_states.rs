@@ -8,8 +8,8 @@ use vault_validation::{
 };
 
 use super::{
-    ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts, MovedCode,
-    SourceChoice, StaleNote, kind_of, position,
+    AROUND, ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts,
+    MovedCode, SourceChoice, StaleNote, UntoldConcept, kind_of, position,
 };
 
 /// The kinds `validate_vault` counts: a recheck takes the stale notes of all three.
@@ -144,6 +144,7 @@ impl CitingNotes {
     pub fn states(&self, git: &GitFacts, unchanged: &UnchangedPairs) -> EvidenceReply {
         let mut current = Vec::new();
         let mut changed = Vec::new();
+        let mut untold = Vec::new();
         for (note, at, source, code, judged) in self.judged(git, unchanged) {
             match judged.verdict {
                 Verdict::Current => current.push(at),
@@ -156,7 +157,12 @@ impl CitingNotes {
                         code,
                     ));
                 }
-                Verdict::Unknown => {}
+                Verdict::Unknown => {
+                    untold.extend(untold_by(note, source, git).map(|by| UntoldConcept {
+                        concept: at,
+                        source: position(by),
+                    }));
+                }
             }
         }
         let is_cited = |source| {
@@ -174,6 +180,7 @@ impl CitingNotes {
         EvidenceReply::Measured {
             current,
             changed,
+            untold,
             sources: sources.collect(),
         }
     }
@@ -205,6 +212,28 @@ impl CitingNotes {
             notes: self.judged(git, unchanged).filter_map(stale).collect(),
         }
     }
+}
+
+/// The source that leaves `note` untold: its own when that is out of reach, else the one whose
+/// history is cut short before the note or its code last changed; `None` when what is missing was
+/// never committed. A note written since and not committed counts too: nothing here tells it from an
+/// old one.
+fn untold_by(note: &EvidenceConcept, source: usize, git: &GitFacts) -> Option<usize> {
+    if !git.code.get(source)?.source.reached {
+        return (!note.evidence_paths.is_empty()).then_some(source);
+    }
+    let is_undated = |change: Option<&PathChange>| {
+        change.is_some_and(|change| change.exists && change.last_commit.is_none())
+    };
+    let cut = if is_undated(git.documents.get(&note.doc_path)) {
+        AROUND
+    } else {
+        let cited = &git.code.get(source)?.cited;
+        let mut paths = note.evidence_paths.iter();
+        paths.find(|path| is_undated(cited.get(*path)))?;
+        source
+    };
+    git.code.get(cut)?.is_cut_short.then_some(cut)
 }
 
 fn earlier_names(code: &CodeFacts, cited: &str) -> Vec<String> {

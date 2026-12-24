@@ -30,6 +30,11 @@ pub enum ConnectorChange {
     Remove {
         id: ConnectorId,
     },
+    /// Gave it another name and changed nothing else: a save would drop a value the page is not told.
+    Rename {
+        id: ConnectorId,
+        name: String,
+    },
     Switch {
         id: ConnectorId,
         is_on: bool,
@@ -48,7 +53,7 @@ pub enum ConnectorsRefused {
     PlainSecret {
         variables: Vec<String>,
     },
-    /// The server saved or removed is not the one the screen showed.
+    /// The server saved, renamed or removed is not the one the screen showed.
     ServerChanged,
     /// The server a setup is about is not the one it set up, or another one took its name.
     SetupConflict,
@@ -121,6 +126,10 @@ pub(super) fn changed(
             None => return Ok(None),
             its => its,
         },
+        ConnectorChange::Rename { id, .. } => match shown_row(text, id, shown)? {
+            None => return Err(ConnectorsRefused::ServerChanged),
+            its => its,
+        },
         ConnectorChange::Switch { .. } => None,
     };
     let written = match (text, change) {
@@ -130,7 +139,12 @@ pub(super) fn changed(
             text.replacen(file, &written, 1)
         }
         (None, ConnectorChange::Save(connector)) => first_file(connector),
-        (None, ConnectorChange::Remove { .. } | ConnectorChange::Switch { .. }) => return Ok(None),
+        (
+            None,
+            ConnectorChange::Remove { .. }
+            | ConnectorChange::Rename { .. }
+            | ConnectorChange::Switch { .. },
+        ) => return Ok(None),
     };
     if written.len() as u64 > FILE_MAX_BYTES {
         return Err(ConnectorsRefused::TooLarge);
@@ -149,7 +163,7 @@ fn readable(held: &[u8]) -> Result<&str, ConnectorsRefused> {
     }
 }
 
-/// The row of the file that a save or a removal is about.
+/// The row of the file that a save, a rename or a removal is about.
 struct ItsRow {
     /// Its place among all rows, those that do not read too.
     at: usize,
@@ -235,9 +249,9 @@ fn in_file(text: &str, change: &ConnectorChange, its: Option<&ItsRow>) -> Option
         ConnectorChange::Switch { id, .. } => {
             Connector::read(row).is_some_and(|connector| connector.id == *id)
         }
-        ConnectorChange::Save(_) | ConnectorChange::Remove { .. } => {
-            its.is_some_and(|its| its.at == at)
-        }
+        ConnectorChange::Save(_)
+        | ConnectorChange::Remove { .. }
+        | ConnectorChange::Rename { .. } => its.is_some_and(|its| its.at == at),
     };
     let its_rows: Vec<bool> = rows.values().enumerate().map(is_it).collect();
     let line = rows.item_line().into_owned();
@@ -248,6 +262,11 @@ fn in_file(text: &str, change: &ConnectorChange, its: Option<&ItsRow>) -> Option
             ConnectorChange::Switch { is_on, .. } => {
                 let mut row = Layout::object(row, &line)?;
                 switch(&mut row, *is_on);
+                after.push(row.to_string());
+            }
+            ConnectorChange::Rename { name, .. } => {
+                let mut row = Layout::object(row, &line)?;
+                set_text(&mut row, "name", Some(trimmed(name)));
                 after.push(row.to_string());
             }
             ConnectorChange::Remove { .. } => {}

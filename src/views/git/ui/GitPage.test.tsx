@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 const folder = vi.hoisted(() => ({ vaultPath: "/repo/vault" as string | null, reading: "ontology" as "ontology" | "documents" | null, pickAnother: vi.fn() }));
 vi.mock("../model/use-open-folder", () => ({ useOpenFolder: () => folder }));
 vi.mock("../model/use-ontology-graph", () => ({ useOntologyGraph: () => null }));
-vi.mock("@/widgets/atlas-git-panel", async (importOriginal) => ({ ...(await importOriginal<object>()), useStaleConcepts: () => new Set() }));
+vi.mock("@/widgets/atlas-git-panel", async (importOriginal) => ({ ...(await importOriginal<object>()), useConceptCodeStates: () => new Map() }));
 const session = vi.hoisted(() => ({ changes: null as unknown }));
 vi.mock("@/features/vault-ontology", async (importOriginal) => ({
   ...(await importOriginal<object>()),

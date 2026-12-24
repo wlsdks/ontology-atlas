@@ -9,6 +9,7 @@ import {
 } from "@/entities/knowledge-graph";
 import type { RemoteAction } from "../lib/remote-state";
 import { buildConceptEgo, matchNodeId } from "../model/build-concept-ego";
+import type { ConceptCodeState } from "../model/use-concept-code-states";
 import { useFollowVaultChanges } from "../model/use-follow-vault-changes";
 import { useGitRestore } from "../model/use-git-restore";
 import { useGitWorkspace } from "../model/use-git-workspace";
@@ -36,8 +37,8 @@ export interface AtlasGitPanelProps {
    * `useOntologyInsight`, so tests of this widget need no provider.
    */
   graph?: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
-  /** Concepts whose code changed after their document, from the map's evidence walk. */
-  staleIds?: ReadonlySet<string>;
+  /** Concepts not known to match their code, from the map's evidence walk. */
+  codeStates?: ReadonlyMap<string, ConceptCodeState>;
   /** Fetch, Pull or Push while it runs from the page's bar: documents wait, one write at a time. */
   remoteBusy?: RemoteAction | null;
   /** When the followed branch was last fetched; `null` or absent when that is not known. */
@@ -51,12 +52,12 @@ export interface AtlasGitPanelProps {
   className?: string;
 }
 
-const NO_STALE: ReadonlySet<string> = new Set();
+const NO_STATES: ReadonlyMap<string, ConceptCodeState> = new Map();
 
 export function AtlasGitPanel({
   vaultPath,
   graph = null,
-  staleIds = NO_STALE,
+  codeStates = NO_STATES,
   remoteBusy = null,
   lastFetchMs = null,
   standing = "",
@@ -284,7 +285,7 @@ export function AtlasGitPanel({
           remoteBusy={remoteBusy}
           lastFetchMs={lastFetchMs}
           concepts={conceptsByHash}
-          staleIds={staleIds}
+          codeStates={codeStates}
           egoFor={egoFor}
           kindLabel={kindLabel}
           focusedConceptId={focusedConceptId}

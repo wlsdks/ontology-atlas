@@ -110,6 +110,7 @@ impl GitNow {
                     })
                     .collect(),
                 baselines: None,
+                is_cut_short: false,
             }],
             uncommitted: Some(
                 self.uncommitted

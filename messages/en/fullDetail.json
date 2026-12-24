@@ -51,6 +51,7 @@
     "goOn": "Keep writing",
     "discard": "Discard my text",
     "leftWithDraft": "Your text is kept. Open Details again to go on.",
-    "draftInDocuments": "This document has unsaved text. Go on with it in Documents."
+    "draftInDocuments": "This document has unsaved text. Go on with it in Documents.",
+    "gone": "This cannot be saved: its document is no longer in the folder, or can no longer be read as a concept. Copy your text before you close this."
   }
 }

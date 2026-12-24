@@ -27,6 +27,8 @@ import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation
 import { useRowDisclosure } from "@/shared/lib/list-rows/use-row-disclosure";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Surface, SummaryFreshnessRow, Textarea } from "@/shared/ui";
+import { controlClass } from "@/shared/ui/control-class";
+import { Link } from "@/shared/ui/routing/link";
 import { Input } from "@/shared/ui/fields/input";
 import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
@@ -66,7 +68,7 @@ export function OntologyMapDetailPanel({
   review,
   waiting = null,
   summaryStaleness = null,
-  summaryHistoryUnavailable = false,
+  untoldSummary = null,
   powered,
   groups,
   reach = null,
@@ -183,7 +185,11 @@ export function OntologyMapDetailPanel({
     ? { label: labels.actionDocument, emphasis: "open-document", address: documentAddress }
     : undefined;
   const reasonsMissing = countReasonsMissing(kind, reach, groups);
-  const summaryLine = summaryHistoryUnavailable && labels.summaryHistoryUnavailable ? (
+  const summaryLine = untoldSummary === "cut" && labels.summaryHistoryCut ? (
+    <Link to="/$locale/changes/" data-testid="summary-history-cut" className={controlClass({ shape: "link", size: "md", tone: "secondary" })}>
+      {labels.summaryHistoryCut}
+    </Link>
+  ) : untoldSummary === "unread" && labels.summaryHistoryUnavailable ? (
     <span role="status" data-testid="summary-history-unavailable" className="text-[color:var(--map-panel-text-tertiary)]">
       {labels.summaryHistoryUnavailable}
     </span>

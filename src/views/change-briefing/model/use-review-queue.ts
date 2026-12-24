@@ -15,7 +15,7 @@ export interface ReviewQueue {
   /** Its place in the heap, from 0. */
   at: number;
   cited: CitedByDocument;
-  /** The order is known, so a question does not move under the person. */
+  /** A question may be drawn: the order it was taken from is known, or it was on screen before. */
   isReady: boolean;
   choose: (key: string) => void;
   openHeap: (name: HeapName) => void;
@@ -25,8 +25,12 @@ export interface ReviewQueue {
 
 const questionsOf = (heaps: readonly Heap[]) => heaps.flatMap((heap) => heap.questions);
 
-/** Which question of the list stands on the screen; once it is answered, the one that followed it. */
-export function useReviewQueue(board: RecheckBoard): ReviewQueue {
+/**
+ * Which question of the list stands on the screen; once it is answered, the one that followed it. A
+ * visit takes its first one only when `isListRead`: the rows, what changed behind each and what the
+ * last check found new are all known, and so is the group each row sorts into. The one taken stays.
+ */
+export function useReviewQueue(board: RecheckBoard, isListRead: boolean): ReviewQueue {
   const { triage } = board;
   const rows = useMemo<RecheckRow[]>(() => [triage.first, triage.tidy].flatMap(({ groups }) => groups.flatMap((group) => group.rows)), [triage]);
   const { cited, isRead } = useCitedCounts(rows);
@@ -38,7 +42,7 @@ export function useReviewQueue(board: RecheckBoard): ReviewQueue {
   const isLeft = stood.key !== null && isAnswered(stood.key, questionsOf(stood.heaps), listed);
   const next = isLeft && (kept === undefined || kept.key === stood.key) ? questionAfter(stood.key!, stood.heaps, heaps) : undefined;
   // A chosen one that is not listed is on its way back from an undo: the one on screen stays until it is here.
-  const question = next ?? kept ?? listed.find(({ key }) => key === stood.key) ?? openingQuestion(listed) ?? null;
+  const question = next ?? kept ?? listed.find(({ key }) => key === stood.key) ?? (isRead && isListRead ? openingQuestion(listed) : undefined) ?? null;
   const nextKey = next?.key;
   useLayoutEffect(() => {
     if (nextKey !== undefined) setChosen(nextKey);
@@ -54,5 +58,5 @@ export function useReviewQueue(board: RecheckBoard): ReviewQueue {
   const move = useCallback((step: 1 | -1) => {
     if (heap) setChosen(heap.questions[(at + step + heap.questions.length) % heap.questions.length]!.key);
   }, [at, heap, setChosen]);
-  return { heaps, heap, question, at, cited, isReady: isRead, choose: setChosen, openHeap, move };
+  return { heaps, heap, question, at, cited, isReady: isRead && (question !== null || isListRead), choose: setChosen, openHeap, move };
 }

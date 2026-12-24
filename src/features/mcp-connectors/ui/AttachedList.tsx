@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { Checkbox, IconButton, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { badgeClass } from '@/shared/ui/badge-class';
+import { controlClass } from '@/shared/ui/control-class';
 import { readConnectorAddress } from '@/shared/lib/connectors/connector-address';
 import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import {
@@ -40,6 +41,7 @@ export function AttachedList({
   onToggle,
   onAllow,
   onOpenDetail,
+  onRename,
   testIdPrefix,
   countStatedAbove,
 }: {
@@ -55,6 +57,7 @@ export function AttachedList({
   onToggle: (connector: ConnectorRecord, enabled: boolean) => void;
   onAllow: (connector: ConnectorRecord) => void;
   onOpenDetail: (connector: ConnectorRecord) => void;
+  onRename: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
   countStatedAbove?: boolean;
 }) {
@@ -105,6 +108,17 @@ export function AttachedList({
         const isAllowed = allowedHere(connector);
         const mayTurnOn = problems.length === 0 && !awaitsKeychain && (isAllowed || isShown || !coversValue(connector));
         const collides = registeredNames.has(connector.name.trim());
+        const needsName = problems.some((problem) => problem === 'name-empty' || problem === 'name-not-unique');
+        const rename = (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-item-rename`}
+            className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
+            onClick={() => onRename(connector)}
+          >
+            {t('rename')}
+          </button>
+        );
         const runs = whatRuns(connector);
         const exposed = [...connector.env, ...connector.headers].filter((entry) => entry.exposed).map((entry) => entry.name);
         const on = isOnHere(connector);
@@ -190,6 +204,7 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
+                {needsName ? <> {rename}</> : null}
               </p>
             ) : null}
 
@@ -228,9 +243,10 @@ export function AttachedList({
               <p
                 role="status"
                 data-testid={`${testIdPrefix}-item-collision`}
-                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]"
               >
                 {t('collision', { name: markHidden(connector.name) })}
+                {needsName ? null : <> {rename}</>}
               </p>
             ) : null}
 

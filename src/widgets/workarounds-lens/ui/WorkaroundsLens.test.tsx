@@ -240,6 +240,20 @@ describe('WorkaroundsLens states', () => {
     expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
+  it.each([
+    { phase: 'stopped' },
+    { phase: 'result', verdict: fixedVerdict },
+    { phase: 'result', verdict: { kind: 'noCheck' } },
+    { phase: 'result', verdict: { kind: 'notRun', reason: 'noReport' } },
+  ] satisfies Partial<FixRunView>[])('a fix that is over opens its conversation, while this app session holds one: %o', (run) => {
+    const props = withFix({}, { ...run, hasConversation: true });
+    fireEvent.click(screen.getByTestId('workarounds-open-conversation'));
+    expect(props.onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    cleanup();
+    withFix({}, run);
+    expect(screen.queryByTestId('workarounds-open-conversation')).toBeNull();
+  });
+
   it.each(['working', 'checking'] as const)('a fix that is %s can be opened and stopped', (phase) => {
     const props = withFix({}, { phase });
     fireEvent.click(screen.getByText('showRunningFix'));
@@ -416,7 +430,7 @@ describe('WorkaroundsLens states', () => {
     cleanup();
 
     const asked = deleting({
-      step: 'asking',
+      step: 'asking', isChanged: false,
       loss: {
         ...nothing,
         commits: [{ sha: '1234567890', subject: 'Keep the cart' }],
@@ -443,7 +457,7 @@ describe('WorkaroundsLens states', () => {
   });
 
   it.each(['half-deleted', 'half-started', 'left-over', 'branch-only'] as const)('the question about a %s fix says what is left', (stands) => {
-    deleting({ step: 'asking', loss: { ...nothing, stands } }, { state: 'worktreeGone' });
+    deleting({ step: 'asking', isChanged: true, loss: { ...nothing, stands } }, { state: 'worktreeGone' });
     shown(`result.confirm.${stands}`);
     shown(`result.confirmYes.${stands}`);
   });
@@ -457,7 +471,7 @@ describe('WorkaroundsLens states', () => {
   });
 
   it('a question with nothing to lose says so', () => {
-    deleting({ step: 'asking', loss: nothing }, { state: 'merged' });
+    deleting({ step: 'asking', isChanged: false, loss: nothing }, { state: 'merged' });
     shown('result.nothingLost');
     expect(screen.queryByTestId('workarounds-loss')).toBeNull();
   });

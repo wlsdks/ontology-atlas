@@ -14,6 +14,7 @@
   "allUndone": "すべて元に戻しました",
   "savedCount": "ファイル{count}件を保存済み",
   "reopen": "元に戻す…",
+  "showFiles": "ファイルを表示",
   "undoAll": "すべて元に戻す",
   "undo": "元に戻す",
   "finishUndo": "最後まで元に戻す",
@@ -53,7 +54,7 @@
     "folderUnreadable": "フォルダーを読み取れないため、何が変わったか分かりません",
     "keptChanging": "コピー中にファイルが変わり続けました",
     "copyDamaged": "保存したコピーがないか、壊れています",
-    "notGranted": "このフォルダーはもうAtlasで開かれていません",
+    "notGranted": "Atlasで開いたフォルダーではないため、元に戻すための控えがありません",
     "newerStore": "新しいAtlasがこのフォルダーの元に戻す保存先を書いたため、このAtlasはそのまま残しています",
     "fileNotWritten": "フォルダーのファイルを書き込めませんでした",
     "storeUnavailable": "アプリのデータフォルダーに元に戻す保存先を書き込めませんでした"

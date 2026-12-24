@@ -17,7 +17,7 @@ pub struct ConnectorsChangeAsked {
     pub change: ConnectorChange,
     /// The version of the file it was made on; none where there was no file.
     pub seen: Option<String>,
-    /// The version of the row a save or a removal is about, as the screen showed it; none for a server
+    /// The version of the row a save, a rename or a removal is about, as the screen showed it; none for a server
     /// the screen did not have.
     pub shown: Option<String>,
     /// Asked by a guided setup, which changes only the server it set up itself.
@@ -62,6 +62,7 @@ impl ExpectedRow {
         };
         let (id, name) = match change {
             ConnectorChange::Save(server) => (&server.id, Some(&server.name)),
+            ConnectorChange::Rename { id, name } => (id, Some(name)),
             ConnectorChange::Remove { id } | ConnectorChange::Switch { id, .. } => {
                 (id, self.server.as_ref().map(|server| &server.name))
             }

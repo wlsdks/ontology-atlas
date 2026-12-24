@@ -1,4 +1,3 @@
-import type { Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { PendingPermission, permissionScope } from '@/features/acp-session';
@@ -26,7 +25,6 @@ export function PermissionDecisions({
   answer,
   answeredText,
   legendId,
-  rejectButtonRef,
   allowDisabled,
   allowOnce,
   rejectOnce,
@@ -44,7 +42,6 @@ export function PermissionDecisions({
   answer: ReturnType<typeof usePermissionAnswer>;
   answeredText: string;
   legendId: string;
-  rejectButtonRef: Ref<HTMLButtonElement>;
   allowDisabled: boolean;
   allowOnce: PermissionOption | undefined;
   rejectOnce: PermissionOption | undefined;
@@ -122,11 +119,9 @@ export function PermissionDecisions({
           className={cn('col-start-1 row-start-1 grid grid-cols-2 gap-2', settled && 'map-overlay-out')}
         >
           <Button
-            ref={rejectButtonRef}
             variant="outline"
             className="w-full"
             data-testid="acp-permission-reject"
-            data-waits-for-person=""
             onClick={() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null))}
           >
             {t('reject')}

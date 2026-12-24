@@ -36,17 +36,20 @@ describe('a fix run', () => {
     const { store, onFixesChanged, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
     expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Fix it.' } } } });
-    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+    expect(store.read()).toMatchObject({ shown: { fixId: FIX, stage: 'fixing' }, opensDock: true });
+    store.dockOpened();
 
     store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: 'Done.' });
     await settle();
     expect(run()).toMatchObject({ phase: 'checking', check: 'a.test.ts', conversations: { checking: { cwd: '/w/base', request: { text: 'Check it.' } } } });
-    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'checking' });
+    const stays = { shown: { fixId: FIX, stage: 'fixing' }, opensDock: false };
+    expect(store.read(), 'no press asked for the check').toMatchObject(stays);
 
     store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: `Ran both.\n\`${LINE}\`` });
     await settle();
     expect(bridge.judgeWorkaroundFix).toHaveBeenCalledWith(FIX, LINE);
     expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+    expect(store.read()).toMatchObject(stays);
     expect(onFixesChanged).toHaveBeenCalledTimes(2);
   });
 
@@ -235,7 +238,54 @@ describe('a fix run', () => {
     await settle();
     expect(run()).toMatchObject({ phase: 'checking', branch: FIX });
     store.forget(FIX);
-    expect(store.read()).toEqual({ runs: [], shown: null });
+    expect(store.read()).toEqual({ runs: [], shown: null, opensDock: false });
+  });
+
+  it('opens the conversation a press asks for: the fix, its check while that runs, or the only one there is', async () => {
+    const { store } = started();
+    store.checkAgain(FIX, LISTED);
+    await settle();
+    expect(store.read()).toMatchObject({ shown: { stage: 'checking' }, opensDock: true });
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    await settle();
+    store.hide();
+    store.show(FIX);
+    expect(store.read()).toMatchObject({ shown: { stage: 'checking' }, opensDock: true });
+
+    bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+    store.sendBack(FIX, 'Keep the API.', LISTED);
+    await settle();
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    store.show(FIX);
+    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'checking' });
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    await settle();
+    store.show(FIX);
+    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+  });
+
+  it('is at work again once the person writes in its conversation, and the check it left behind says nothing', async () => {
+    const { store, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnStarted(FIX, 'fixing');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    const stopCheck = vi.fn();
+    store.stopChanged(FIX, 'checking', stopCheck);
+    store.turnStarted(FIX, 'fixing');
+    expect(stopCheck).toHaveBeenCalledOnce();
+    expect(run()).toMatchObject({ phase: 'working', verdict: undefined });
+    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    expect(run().phase).toBe('working');
+
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+    await settle();
+    expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+    store.turnStarted(FIX, 'fixing');
+    expect(run()).toMatchObject({ phase: 'working', verdict: undefined });
   });
 
   describe('sent back, a fix Git listed whose conversation is gone', () => {

@@ -192,7 +192,7 @@ export type ConnectorAsked = { id: ConnectorId, name: string, transport: Connect
 /**
  * What a person did to one server.
  */
-export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
+export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "rename", id: ConnectorId, name: string, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
 
 /**
  * Stays when the server is renamed, so its keychain places do.
@@ -255,7 +255,7 @@ export type ConnectorsChangeAsked = { change: ConnectorChange,
  */
 seen?: string | null,
 /**
- * The version of the row a save or a removal is about, as the screen showed it; none for a server
+ * The version of the row a save, a rename or a removal is about, as the screen showed it; none for a server
  * the screen did not have.
  */
 shown?: string | null,
