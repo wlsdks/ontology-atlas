@@ -2,16 +2,17 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
+import type { LoadRead, MacLoad } from '@/shared/contract/work-status';
 import { LOAD_SAMPLE_MS, LOAD_SHARED_MS, useWorktreeLoad } from './use-worktree-load';
 
-const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
+const native = vi.hoisted(() => ({ readLoad: vi.fn<ReadOf<'work_status_load'>>(), setLoadRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const mac = { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 10, coreCount: 10, gpuPercent: null };
-const SAMPLE = { status: 'read', sessions: {}, mac };
-const FAILED = { status: 'failed', sessions: {}, mac: null };
+const mac: MacLoad = { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 10, coreCount: 10, gpuPercent: null, loadAverage1: null };
+const SAMPLE: LoadRead = { status: 'read', sessions: {}, mac, ports: null, outsidePrograms: null };
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
 
 let visibility: DocumentVisibilityState = 'visible';
 function setVisibility(next: DocumentVisibilityState) {
@@ -115,7 +116,10 @@ describe('useWorktreeLoad', () => {
   });
 
   it('drops the ports and outside names ten seconds after the page hides, and keeps the figures and the history', async () => {
-    const names = { ports: [{ port: 3000 }], outsidePrograms: { programs: [{ name: 'Sample' }], rest: null } };
+    const names: Pick<LoadRead, 'ports' | 'outsidePrograms'> = {
+      ports: [{ ports: [3000], holder: { kind: 'outside' }, tool: 'node', name: 'Sample', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null }],
+      outsidePrograms: { programs: [{ name: 'Sample', count: 1, cpuCores: null, memoryBytes: 1 }], rest: null },
+    };
     native.readLoad.mockResolvedValue({ ...SAMPLE, ...names });
     const { result } = renderHook(() => useWorktreeLoad('/hidden', true));
     await settle(0);
@@ -139,7 +143,7 @@ describe('useWorktreeLoad', () => {
   });
 
   it('never runs two samples together, however long one takes', async () => {
-    let answer: (value: unknown) => void = () => undefined;
+    let answer: (value: LoadRead) => void = () => undefined;
     native.readLoad.mockReturnValue(new Promise(resolve => (answer = resolve)));
     renderHook(() => useWorktreeLoad('/repo', true));
     await settle(LOAD_SAMPLE_MS * 10);

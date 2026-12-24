@@ -1,14 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
+import type { CommandLineRead } from '@/shared/contract/work-status';
 import { useCommandReads } from './use-command-reads';
 
-const native = vi.hoisted(() => ({ readCommandLine: vi.fn() }));
+const native = vi.hoisted(() => ({ readCommandLine: vi.fn<ReadOf<'work_status_command_line'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const COMMANDS = ['git push'];
-const READ = { words: ['git', 'push'], whole: true };
+const READ: CommandLineRead = { line: { words: ['git', 'push'], full: 'git push', description: null, scriptLines: null, kind: null }, push: null, whole: true };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {

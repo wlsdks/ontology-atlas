@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { type AnswerOf, invokeOf } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SentLog } from '@/shared/contract/vault';
@@ -18,7 +19,7 @@ const logTo = (to: string): SentLog => ({
   total: 1, newer: 0, damaged: 0,
 });
 const folder = (rootPath?: string) => ({ name: 'same', rootPath }) as unknown as FileSystemDirectoryHandle;
-const refused = (code: string) => ({ code, class: 'outside', retry: { kind: 'ask' } });
+const refusedWith = (code: Extract<AnswerOf<'vault_sent_log'>, { refused: unknown }>['refused']['code']): AnswerOf<'vault_sent_log'> => ({ refused: { code, class: 'outside', retry: { kind: 'ask' } } });
 const shown = (vaultHandle: FileSystemDirectoryHandle | null) =>
   renderHook((props) => useAiConnection(props), { initialProps: { vaultHandle } });
 
@@ -28,10 +29,7 @@ beforeEach(() => {
 
 describe('audit loading lifecycle', () => {
   it('reads a different same-name folder and exposes failure without inventing zero', async () => {
-    app.invoke.mockImplementation(async (_: string, { vaultPath }: { vaultPath: string }) => {
-      if (vaultPath === '/third') throw refused('sent-log-unreadable');
-      return logTo(vaultPath);
-    });
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: ({ vaultPath }) => (vaultPath === '/third' ? refusedWith('sent-log-unreadable') : logTo(vaultPath)) }));
     const { result, rerender } = shown(folder('/first'));
     await waitFor(() => expect(result.current.auditLog?.rows[0]?.to).toBe('/first'));
     expect(app.invoke).toHaveBeenCalledWith('vault_sent_log', { vaultPath: '/first' });
@@ -51,8 +49,8 @@ describe('audit loading lifecycle', () => {
     ['sent-log-unreadable', 'failed'],
     ['vault-missing', 'failed'],
     ['vault-root-not-granted', 'failed'],
-  ])('tells %s as %s', async (code, told) => {
-    app.invoke.mockRejectedValue(refused(code));
+  ] as const)('tells %s as %s', async (code, told) => {
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: () => refusedWith(code) }));
     const { result } = shown(folder('/vault'));
     await waitFor(() => expect(result.current.auditError).toBe(told));
     expect(result.current.auditLog).toBeNull();
@@ -60,7 +58,7 @@ describe('audit loading lifecycle', () => {
 
   it('shows the answer of the latest ask, whichever comes last', async () => {
     const answers: ((log: SentLog) => void)[] = [];
-    app.invoke.mockImplementation(() => new Promise((answer) => { answers.push(answer); }));
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: () => new Promise((answer) => { answers.push(answer); }) }));
     const { result, rerender } = shown(folder('/vault'));
     expect(result.current.auditLog).toBeNull();
     act(() => result.current.refreshAudit());

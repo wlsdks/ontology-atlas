@@ -10,7 +10,8 @@ import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
  * What the page writes by hand of the joint with Rust: no name of a catalogue operation outside the
- * typed `call` (T2), and no type a generated file could give it (R2). The types written by hand
+ * typed `call`, nor one a test answers outside the typed fakes (T2), and no type a generated file
+ * could give it (R2). The types written by hand
  * today are `wire-types.json`, a list that only shrinks: by name, so a type may move to another file.
  * `wire-types.mjs` says how one that crosses is told from one only the page uses.
  */
@@ -45,6 +46,45 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
   return found;
 }
 
+const FAKES = 'tests/helpers/fake-operations.ts';
+/** What answers an operation in a test, typed by its generated row. */
+const TYPED_FAKES = /\b(?:OperationFakes|invokeOf|fakeOperations)\b/;
+
+/**
+ * An operation a test answers where no compiler holds the answer: a command compared with its name,
+ * a table of answers by name that no fake type takes, the page's `call` replaced, or a `read` of the
+ * page's wrappers replaced outside `asReplies`.
+ */
+function fakedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
+  const found: string[] = [];
+  const nameOf = (node: ts.Node | undefined) => (node && (ts.isStringLiteralLike(node) || ts.isIdentifier(node)) ? node.text : '');
+  const mayFake = new RegExp(`atlas-client/call|tauri-work-status|\\b(?:${[...names].join('|')})\\b`);
+  for (const [file, text] of files) {
+    if (!mayFake.test(text)) continue;
+    const isTyped = TYPED_FAKES.test(text);
+    const tell = (what: string) => found.push(`[T2] ${what} by hand in ${file}, where an answer Rust cannot give compiles: fake it with ${FAKES}, a page test with \`fakeOperations(page, { … })\``);
+    const visitMock = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && nameOf(ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression) === 'asReplies') return;
+      if ((ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) && /^read[A-Z]/.test(nameOf(node.name))) tell(`\`${nameOf(node.name)}\` is faked`);
+      ts.forEachChild(node, visitMock);
+    };
+    const visit = (node: ts.Node) => {
+      const isCompared = ts.isStringLiteralLike(node) && names.has(node.text) && (ts.isCaseClause(node.parent) || ts.isBinaryExpression(node.parent));
+      const isKeyed = (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) && names.has(nameOf(node.name)) && !isTyped;
+      if (isCompared) tell(`\`${node.text}\` is answered or picked out`);
+      if (isKeyed) tell(`\`${nameOf(node.name)}\` is answered`);
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:mock|doMock)$/.test(node.expression.name.text)) {
+        const mocked = nameOf(node.arguments[0]);
+        if (/atlas-client\/call$/.test(mocked)) tell('`call` is faked');
+        if (/\/tauri-work-status(?:-field)?$/.test(mocked)) ts.forEachChild(node, visitMock);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(parsed(file, text));
+  }
+  return found;
+}
+
 function listOffences(committed: readonly string[], now: readonly string[]): string[] {
   const added = now.filter((line) => !committed.includes(line));
   const gone = committed.filter((line) => !now.includes(line));
@@ -61,6 +101,25 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(names.size, 'no operation read').toBeGreaterThan(0);
     expect(shippedPage.size, 'the page was not read').toBeGreaterThan(1_000);
     expect(namesTypedByHand(shippedPage, names)).toEqual([]);
+  });
+
+  it('answers an operation in a test only where the compiler holds the answer', () => {
+    const tests = [...repositoryFiles('src').filter((file) => /\.(?:test|spec)\.tsx?$/.test(file)), ...repositoryFiles('tests').filter((file) => /\.tsx?$/.test(file))];
+    expect(tests.length, 'the tests were not read').toBeGreaterThan(1_000);
+    expect(fakedByHand(new Map(tests.map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8')])), names)).toEqual([]);
+  });
+
+  it.each([
+    ['a compared command', "const invoke = (command) => (command === 'shelf_book' ? {} : null);", 1],
+    ['a case', "switch (command) { case 'shelf_book': return {}; }", 1],
+    ['a table no fake type takes', 'const answers = { shelf_book: () => ({}) };', 1],
+    ['the page\'s `call` replaced', "vi.mock('@/shared/lib/atlas-client/call', () => ({ call: async () => null }));", 1],
+    ['a wrapper replaced', "vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ readLoad: async () => null }));", 1],
+    ['a typed fake', 'invoke.mockImplementation(invokeOf({ shelf_book: () => ({}) }));', 0],
+    ['a wrapper through `asReplies`', "vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('late-read')).asReplies({ readLoad: async () => null }));", 0],
+    ['an ask it looks at', "expect(invoke).toHaveBeenCalledWith('shelf_book', {});", 0],
+  ])('tells %s', (_, text, count) => {
+    expect(fakedByHand(new Map([['src/a.test.ts', text]]), new Set(['shelf_book']))).toHaveLength(count);
   });
 
   it('writes no new type by hand of what crosses', () => {

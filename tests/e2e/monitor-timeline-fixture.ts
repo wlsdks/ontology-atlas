@@ -117,7 +117,7 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
     const activity = sample && world.activity[sample.branch.replaceAll("/", "-")];
     if (activity) activity.commits = agosS.map((agoS, index) => ({ hash: `${sample.pid}c${index}`, subject: "fix(walk): keep the first step in view", at: Math.floor(END_MS / 1000) - agoS }));
   }
-  const sessions = world.sessions.map((session, index) => ({ ...(session as object), toolUses: usesOf(index, END_MS) }));
+  const sessions = world.sessions.map((session, index) => ({ ...session, toolUses: usesOf(index, END_MS) }));
   await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
   await page.getByTestId("monitor-tab-timeline").click();

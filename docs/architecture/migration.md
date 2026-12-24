@@ -1009,3 +1009,11 @@ pass the door (S10).
   - A review before anything used the types found what the first goldens left out: the names an Allow
     without a card rests on. They are recorded now. It also found that a member said twice erased
     the object it was in, since `serde` refuses a struct for it where the page takes the last one.
+- 2026-12-24: S34, parts 4 and 5, as built. A test answers an operation through `OperationFakes`, whose
+  answers have the generated type; every fake of a catalogue operation moved, and T2 refuses a new one
+  by hand. The compiler then refused 43 lines of the Vitest files, among them boards without `loadRead`,
+  `whole` or a worktree's own fields. One stand-in stays untyped, the gateway's capture script, which is
+  JavaScript. A Vitest file runs alone because of what its text does, or because it says
+  `// @runs-alone: <why>`; the three lists of `vitest.config.ts` are gone. A Rust test that shares
+  something of the computer stands in a module `one_at_a_time_tests`. The list of `.ts` tests that need
+  a DOM, `domUnitFiles`, stays: it says what a file needs, not that it runs alone.

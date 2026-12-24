@@ -1,6 +1,8 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
+import { boardAnswer } from "../helpers/work-status-answers";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
 import { answerNameSearchCommands } from "./fake-name-search-commands";
 import type { Page } from "@playwright/test";
@@ -672,8 +674,6 @@ export async function installLibraryWorkHarness(
           emit("vault-changed", {});
           return Promise.resolve(null);
         }
-        // The folder is in no Git repository, so it has no sessions to list.
-        if (command === "work_status_read") return Promise.resolve({ status: "not-repository", root: "", repository: "", host: null, baseBranch: null, agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: [] });
         return Promise.reject(new Error(`no stub for ${command}`));
       };
       fixtureWindow.isTauri = true;
@@ -698,6 +698,8 @@ export async function installLibraryWorkHarness(
     },
     { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
+  // The folder is in no Git repository, so it has no sessions to list.
+  await fakeOperations(page, { work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }) });
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);
   await answerFlatLayouts(page);

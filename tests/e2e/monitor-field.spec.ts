@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { LARGE, SMALL, layOut, lightsOf, pathsOf, workOf, type LaidOut, type Lit } from "./monitor-field-fixture";
 import { FIVE, monitorWorld, withSample, type SampleSession } from "./monitor-sessions-fixture";
-import { bridgeCalls, failOnConsoleNoise, openWorkStatus, setField, setHidden, setLights } from "./work-status-bridge";
+import { askedOf, bridgeCalls, failOnConsoleNoise, openWorkStatus, setField, setHidden, setLights } from "./work-status-bridge";
 
 /**
  * The field of files on Monitor's Sessions tab, with the bridge stubbed: the page's half of
@@ -68,7 +68,7 @@ const near = async (page: Page, laid: LaidOut, path: string) => {
   const [ring, dot] = [await ringAt(page), await placeOf(page, laid, path)];
   return ring !== null && Math.hypot(ring.x - dot.x, ring.y - dot.y) < 1.5;
 };
-const askedNames = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_field_names").map(({ args }) => JSON.parse(args) as { generation: number; dot: number });
+const askedNames = (page: Page) => askedOf(page, "work_status_field_names");
 
 test.describe("Monitor's field of files", () => {
   failOnConsoleNoise();

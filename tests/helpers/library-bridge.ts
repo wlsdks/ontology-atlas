@@ -17,6 +17,7 @@ import {
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
+import { type AnswerOf, invokeOf } from './fake-operations';
 import { createOpenVaultBridge } from './open-vault-bridge';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
@@ -351,6 +352,20 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
+  const operation = invokeOf({
+    vault_activity_log: async () => {
+      const content = text('.ontology-atlas/activity.jsonl');
+      if (content === undefined) return { kind: 'absent' };
+      // Rust itself answers here, with the file this bridge holds.
+      const answered = await askServeProgram({ command: 'vault_activity_log', content });
+      return ('ok' in answered ? answered.ok : { refused: answered.error }) as AnswerOf<'vault_activity_log'>;
+    },
+  }, (command, args) => {
+    if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
+    if (openVault.answers(command)) return openVault.invoke(command, args);
+    return options.fallback?.(command, args as JsonRecord) ?? null;
+  });
+
   const invoke = async (command: string, args: JsonRecord = {}): Promise<unknown> => {
     calls.push({ command, args });
     switch (command) {
@@ -461,13 +476,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'vault_activity_log': {
-        const content = text('.ontology-atlas/activity.jsonl');
-        if (content === undefined) return { kind: 'absent' };
-        const answered = await askServeProgram({ command, content });
-        if ('ok' in answered) return answered.ok;
-        throw answered.error;
-      }
       case 'read_vault_binary_file': {
         const path = relative(args.relativePath);
         const body = files.get(path);
@@ -505,9 +513,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
       case 'close_source_search': openVault.closeSourceSearch(args); return null;
       default:
-        if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args);
-        if (openVault.answers(command)) return openVault.invoke(command, args);
-        return options.fallback?.(command, args) ?? null;
+        return operation(command, args);
     }
   };
 

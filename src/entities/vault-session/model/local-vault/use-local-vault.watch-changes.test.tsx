@@ -35,11 +35,14 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
   ABSENT_MAP_ANALYSIS_RECORD: { kind: 'absent' },
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
 }));
-vi.mock('@/shared/lib/atlas-client/call', () => ({
-  call: async () => {
-    opened.paths.push('.ontology-atlas/activity.jsonl');
-    return { kind: 'ok', value: { kind: 'absent' } };
-  },
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  invoke: (await import('@/tests/helpers/fake-operations')).invokeOf({
+    vault_activity_log: () => {
+      opened.paths.push('.ontology-atlas/activity.jsonl');
+      return { kind: 'absent' };
+    },
+  }),
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
