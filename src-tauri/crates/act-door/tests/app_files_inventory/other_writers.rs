@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 47] = [
+pub const NO_APP_FILE: [(&str, &str); 48] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -270,10 +270,14 @@ pub const NO_APP_FILE: [(&str, &str); 47] = [
         "ontology_atlas::vault::write::write_vault_text_file",
         "the path the page names: a note, or a file whose line a page file owns",
     ),
+    (
+        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "Git's record of where a fix's worktree is, as Atlas renames it to delete it",
+    ),
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",
@@ -303,5 +307,10 @@ pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
         "vault_index::lifecycle::delete_locked",
         "index.lock",
         "removes it",
+    ),
+    (
+        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "gitdir",
+        "says in it where the worktree is now: Git's record in the person's repository",
     ),
 ];

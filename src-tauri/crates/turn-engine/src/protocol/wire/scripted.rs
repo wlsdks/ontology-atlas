@@ -6,8 +6,8 @@ use std::fmt;
 use serde_json::value::RawValue;
 
 use super::from_agent::{
-    AgentAsk, AgentNews, AgentSaid, Answer, REQUEST_PERMISSION, SESSION_UPDATE, Unknown,
-    UpdateParams,
+    AgentAsk, AgentNews, AgentSaid, Answer, CANCEL_REQUEST, REQUEST_PERMISSION, SESSION_UPDATE,
+    Unknown, UpdateParams,
 };
 use super::from_atlas::{AtlasAnswer, AtlasCall, AtlasSaid, Outcome, SESSION_CANCEL};
 use super::ids::RequestId;
@@ -85,6 +85,10 @@ impl AgentSaid {
                 };
                 Envelope::notification(SESSION_UPDATE, &params).line()
             }
+            Self::Tells(AgentNews::Withdraws(withdrawal)) => {
+                Envelope::notification(CANCEL_REQUEST, withdrawal).line()
+            }
+            Self::CouldNotRead(error) => Envelope::error(&(), error).line(),
             Self::Tells(AgentNews::Unknown(Unknown { method, params })) => {
                 Envelope::notification(method, params).line()
             }

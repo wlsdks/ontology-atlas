@@ -1232,6 +1232,11 @@ pass the door (S10).
     `hardened-git`.
   - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
   - A turn is taken only in a command's own file and lent as `&Turn`.
+  - Its review found losses nobody named, and is answered: a stash holds no commit; hidden edits, commits
+    of the reflog and changes of the check are named; a lock keeps the worktree.
+  - The folder is renamed to `deleting-<name>` before it is deleted, and the slow part runs without the
+    turn (`Cleared::out_of_turn`). Only what was read is deleted, so a file saved meanwhile stays. The next
+    question finds that folder after a stop, or the branch alone, and offers to delete the rest.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.

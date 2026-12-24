@@ -725,7 +725,7 @@ waits = [
   "static lock: ontology_atlas::work_status::activity::COMMIT_FACTS",
   "static lock: ontology_atlas::work_status::activity::uncommitted::HELD",
   "static lock: ontology_atlas::work_status::activity::uncommitted::LEASE",
-  "static lock: ontology_atlas::work_status::agent_processes::RECENT",
+  "static lock: ontology_atlas::work_status::agent_processes::ROLL",
   "static lock: ontology_atlas::work_status::agent_sessions::READER",
   "static lock: ontology_atlas::work_status::agent_sessions::STEPS",
   "static lock: ontology_atlas::work_status::field::held::ASKING",

@@ -9,6 +9,7 @@ export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, 
 export { useAcpSession } from "./model/use-acp-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
+export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";

@@ -6,12 +6,13 @@ import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
-import { applyCurrentMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
-import { modeKeepsGate } from '../session-choices/mode-safety';
-import { rememberOfferedModels, rememberedModel } from '../session-choices/remembered-choices';
+import { applyCurrentMode, isInAskingMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
+import { askingModeOf, modeKeepsGate, modeSurelyAsks } from '../session-choices/mode-safety';
+import { lastSeenMode, rememberOfferedModels, rememberSeenMode, rememberedModel } from '../session-choices/remembered-choices';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
+import { MODE_FAILED } from '../trouble/acp-trouble';
 import { withEndedEarlyMarks } from '../turns/ended-early';
 import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
@@ -23,6 +24,8 @@ export interface SessionOpening {
   hasVaultMcp: boolean;
   locale: string;
   rememberChoices: boolean;
+  /** Ask before every write, read when the mode is judged. */
+  asksEveryWrite: () => boolean;
   isStale: () => boolean;
   resumeIdRef: RefObject<string | null>;
   resumeLatestRef: RefObject<boolean>;
@@ -61,6 +64,25 @@ export function keptModelToApply(choices: AcpSessionChoices, keptModelId: string
   return choices.models.some((model) => model.id === keptModelId) ? keptModelId : null;
 }
 
+/**
+ * The mode to set before the first prompt, or null to leave the agent where it is. An agent can bring a
+ * loaded conversation back in a mode its person had left (claude-agent-acp 0.119.2 does with
+ * `bypassPermissions`), so a loaded one is always set: the mode last seen, or one that asks.
+ */
+function modeToHold(choices: AcpSessionChoices, { runtimeId, isLoaded, seenModeId, asksEveryWrite }: {
+  runtimeId: string;
+  isLoaded: boolean;
+  seenModeId: string | null;
+  asksEveryWrite: boolean;
+}): string | null {
+  if (choices.modes.length === 0 && choices.currentModeId === null) return null;
+  const isAsking = isInAskingMode(choices);
+  if (!isLoaded) return asksEveryWrite && !isAsking ? askingModeOf(runtimeId) : null;
+  const seen = choices.modes.find((mode) => mode.id === seenModeId);
+  if (seen && (!asksEveryWrite || modeSurelyAsks(seen))) return seen.id;
+  return isAsking ? choices.currentModeId : askingModeOf(runtimeId);
+}
+
 /** The one line this start may already have put on the screen, before its conversation opened. */
 const isGateOff = (event: AcpEvent) => event.kind === 'notice' && event.text === 'gate-off';
 
@@ -79,6 +101,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     hasVaultMcp,
     locale,
     rememberChoices,
+    asksEveryWrite,
     isStale,
     resumeIdRef,
     resumeLatestRef,
@@ -107,6 +130,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
       resumeIdRef.current = (asked ?? latestSession(ordered))?.sessionId ?? null;
     }
   }
+  let isLoaded = false;
   let session: { sessionId: string; choices: AcpSessionChoices } | null = null;
   const resumeId = resumeIdRef.current;
   const replay = resumeId ? createSessionReplay(resumeId, shownSessionIdRef.current === resumeId) : null;
@@ -120,6 +144,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
         appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
         meta: fixStart?.sessionMeta ?? null,
       });
+      isLoaded = true;
     } catch {
       keepDiagnostic('resume-failed');
     }
@@ -175,24 +200,33 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
   if (isStale()) return null;
 
   // Raise the permission gate: codex is held only by session mode, applied to measured runtimes
-  // (`runtime-gate.ts`). On failure the conversation is not opened.
+  // (`runtime-gate.ts`). Another agent's mode is set where it may not be the one the person expects.
+  // Without the agent's word that it is in that mode the conversation is not opened, so no prompt goes out.
   const gatedMode = GATED_SESSION_MODE[runtimeId];
-  if (gatedMode) {
-    if (await client.setMode(session.sessionId, gatedMode)) {
-      // `session/new` answered from before the mode was applied; the dropdown would show a stale value.
-      choices = { ...choices, currentModeId: gatedMode };
-    } else {
-      const failure = `gate-mode-failed:${gatedMode}`;
+  const isUnderFixMode = fixStart !== null && (!asksEveryWrite() || modeSurelyAsks({ id: fixStart.mode }));
+  const heldMode = gatedMode ?? (isUnderFixMode ? null : modeToHold(choices, {
+    runtimeId,
+    isLoaded,
+    seenModeId: rememberChoices ? lastSeenMode(session.sessionId) : null,
+    asksEveryWrite: asksEveryWrite(),
+  }));
+  if (heldMode) {
+    const isHeld = await client.setMode(session.sessionId, heldMode);
+    if (isStale()) return null;
+    if (!isHeld) {
+      const failure = `${MODE_FAILED}${heldMode}`;
       keepDiagnostic(failure);
       throw new Error(failure);
     }
+    // The answer that opened the session is from before; the dropdown would show a stale value.
+    choices = { ...choices, currentModeId: heldMode };
   }
 
   // A fix's mode lets its sandbox run commands without a card, set on a resumed conversation too,
   // which may come back in any mode. Refused, only a gated mode already applied is known to ask;
   // otherwise the session might approve for itself, so it does not open.
   let fixSandboxed = false;
-  if (fixStart) {
+  if (fixStart && isUnderFixMode) {
     fixSandboxed = await client.setMode(session.sessionId, fixStart.mode);
     if (isStale()) return null;
     if (fixSandboxed) choices = { ...choices, currentModeId: fixStart.mode };
@@ -205,8 +239,9 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
 
   // A resumed `session/load` can start in a mode the filter hides. Runs after the gate: the
   // applied mode is where the session is. The fix's own mode is Atlas's choice, said apart.
-  const openingMode = choices.currentModeId;
+  const openingMode = client.toldMode() ?? choices.currentModeId;
   const openedWithoutGate = openingMode !== null && !modeKeepsGate(openingMode) && !fixSandboxed;
   if (openingMode !== null) choices = applyCurrentMode(choices, openingMode);
+  if (rememberChoices && openingMode !== null && modeKeepsGate(openingMode)) rememberSeenMode(session.sessionId, openingMode);
   return { choices, gateRemovedMode: openedWithoutGate ? openingMode : null, fixSandboxed };
 }
