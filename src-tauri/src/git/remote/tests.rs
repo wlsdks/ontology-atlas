@@ -23,9 +23,7 @@ fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
         scratch.work.parent().unwrap(),
         &["clone", "-q", "--branch", "main", &origin, "other"],
     );
-    run(&other, &["config", "user.email", "test@example.invalid"]);
-    run(&other, &["config", "user.name", "atlas test"]);
-    run(&other, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::set(&other, &test_git_settings::TESTER);
     std::fs::write(other.join(file), body).unwrap();
     run(&other, &["add", file]);
     run(&other, &["commit", "-qm", "from another computer"]);
@@ -208,7 +206,8 @@ fn a_pull_says_how_many_files_it_changed() {
 
     let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
         GitPullResult::Pulled { changed_files, .. } => changed_files,
-        GitPullResult::InWay { in_way, .. } => panic!("in the way: {in_way:?}"),
+        GitPullResult::InWay { in_way: files, .. }
+        | GitPullResult::Changed { changed: files, .. } => panic!("in the way: {files:?}"),
     };
     assert_eq!(changed(), Some(1), "the other side's file, not mine");
     assert_eq!(changed(), Some(0), "nothing left to bring");
@@ -453,8 +452,7 @@ fn a_pull_puts_no_unsaved_edit_through_a_filter_it_brings() {
     assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
 }
 
-/// Without a stash a pull stops where it would overwrite an unsaved edit, and the screen has words
-/// for that.
+/// Without a stash a pull stops where it would overwrite an unsaved edit, and names the file.
 #[test]
 fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
     let scratch = Scratch::new("pull-unsaved-edit");
@@ -467,9 +465,12 @@ fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
     let before = scratch.git(&["rev-parse", "HEAD"]);
     std::fs::write(scratch.work.join("note.md"), "unsaved\n").unwrap();
 
-    let stopped = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+    let stopped = serde_json::to_value(git_pull(scratch.vault()).unwrap()).unwrap();
 
-    assert!(stopped.starts_with("local-changes"), "{stopped}");
+    assert_eq!(
+        stopped,
+        serde_json::json!({ "ok": false, "changed": ["note.md"] })
+    );
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
     assert_eq!(
         std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
@@ -547,7 +548,7 @@ fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
 
     let refused = "git@git.example.invalid: Permission denied (publickey).";
     for error in ssh_says(refused) {
-        assert_eq!(error, format!("remote-auth: {refused}"));
+        assert_eq!(error, "remote-auth: … Permission denied (publickey).");
     }
     // Not a sign-in: nothing answered at that address, or nothing is kept there.
     for line in [

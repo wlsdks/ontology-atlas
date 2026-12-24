@@ -6,6 +6,7 @@ use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
 use crate::work_status::agent_processes::AgentProcess;
+use crate::work_status::switch::Switch;
 use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -1230,4 +1231,340 @@ fn the_five_second_pace_holds_for_steps_asks_only() {
         super::files_due(false, true, false, false),
         "a change reads at once"
     );
+}
+
+/// Three screens ask in the same two seconds for an hour, then Git goes on alone.
+#[test]
+fn one_read_in_ten_seconds_serves_monitor_needs_you_and_git() {
+    let start = Instant::now();
+    let sessions = [(41, Some(1))];
+    let mut reader = super::Reader::switched_on();
+    let mut reads: Vec<(u64, bool)> = vec![];
+    let mut ask = |second: u64, shows_names: bool| {
+        let now = start + Duration::from_secs(second);
+        reader.list_for_ask(now, &sessions, shows_names, |keep_names| {
+            reads.push((second, keep_names));
+            (super::ReadStatus::Read, vec![])
+        })
+    };
+    let asks = (0..3600).step_by(2);
+    let git_first = |second: u64| [false, true, true].map(|shows| (second, shows));
+    for (second, shows_names) in asks.flat_map(git_first) {
+        assert!(ask(second, shows_names).is_some());
+    }
+    for second in (3600..3660).step_by(2) {
+        assert!(ask(second, false).is_some());
+    }
+    assert_eq!(reads.len(), 366, "one read in ten seconds for all three");
+    assert!(
+        reads
+            .windows(2)
+            .all(|pair| pair[1].0 - pair[0].0 >= STEADY_GAP.as_secs())
+    );
+    // Not before any screen that shows names asked, nor ten seconds after the last one did, at 3598.
+    for (second, keeps_names) in reads {
+        assert_eq!(keeps_names, second > 0 && second < 3608, "at {second}");
+    }
+}
+
+/// Names the person switched off are off for every ask, and a screen that says they are on is
+/// heard by a Git ask that overtakes its own first one.
+#[test]
+fn a_git_ask_reads_names_only_beside_a_screen_that_shows_them() {
+    let sessions = [(41, Some(1))];
+    let names_read = |reader: &mut super::Reader, shows_names: bool| {
+        let mut kept = None;
+        reader.pace = Pace::default();
+        let asked = reader.list_for_ask(Instant::now(), &sessions, shows_names, |keep_names| {
+            kept = Some(keep_names);
+            (super::ReadStatus::Read, vec![])
+        });
+        assert_eq!(asked, Some(true));
+        kept
+    };
+    let mut reader = super::Reader::switched_on();
+    assert_eq!(names_read(&mut reader, false), Some(false));
+    reader.names_asked = Some(Instant::now());
+    assert_eq!(names_read(&mut reader, false), Some(true));
+    for unread in [Switch::Unread, Switch::Off] {
+        reader.names_switch = unread;
+        assert_eq!(names_read(&mut reader, true), Some(false), "{unread:?}");
+    }
+}
+
+#[test]
+fn a_read_switched_off_answers_git_nothing_and_reads_nothing() {
+    for unread in [Switch::Unread, Switch::Off] {
+        let mut reader = super::Reader {
+            list_switch: unread,
+            ..super::Reader::switched_on()
+        };
+        let asked = reader.list_for_ask(Instant::now(), &[(41, Some(1))], false, |_| {
+            panic!("a read whose switch is {unread:?} ran")
+        });
+        assert_eq!(asked, None);
+    }
+
+    let nowhere = std::path::Path::new("/nowhere");
+    assert_eq!(super::agents_here(nowhere, &[], nowhere, None), None);
+    super::set_reading(false);
+    assert_eq!(super::agents_here(nowhere, &[], nowhere, None), None);
+    super::set_reading(true);
+    assert!(super::agents_here(nowhere, &[], nowhere, None).is_some());
+}
+
+/// What Git's page gets, from sessions planted in a real repository with a linked worktree inside
+/// it: the rows are built on macOS alone.
+#[cfg(target_os = "macos")]
+mod for_git {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use serde_json::{Value, json};
+
+    use super::super::for_git::{cut, worktree_at};
+    use super::super::parse::parse_sessions;
+    use super::super::{ReadStatus, Reader, joined, now_ms, targets, worktree_folders};
+    use super::PLANTED;
+    use crate::test_folder::TestFolder;
+    use crate::work_status::open_worktree;
+
+    const STARTED_S: i64 = 1_700_000_000;
+
+    struct Planted {
+        base: TestFolder,
+        repo: PathBuf,
+        /// A worktree of the same repository, inside the main one as agents make them.
+        inner: PathBuf,
+        reader: Reader,
+        sessions: Vec<super::super::SeenSession>,
+    }
+
+    impl Planted {
+        fn new(label: &str) -> Self {
+            let base = TestFolder::canonical(&format!("agents-here-{label}"));
+            let repo = base.join("shop");
+            let inner = repo.join(".worktrees/fix");
+            fs::create_dir_all(repo.join("map/domains")).expect("the open folder");
+            fs::write(repo.join("map/domains/order.md"), "# Order\n").expect("a document");
+            let planted = Self {
+                base,
+                repo,
+                inner,
+                reader: Reader::switched_on(),
+                sessions: vec![],
+            };
+            planted.git(&["init", "-q", "-b", "main"]);
+            planted.git(&["add", "map"]);
+            planted.git(&["commit", "-q", "-m", "first"]);
+            planted.git(&["worktree", "add", "-q", "-b", "fix", ".worktrees/fix"]);
+            planted
+        }
+
+        fn git(&self, args: &[&str]) {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(&self.repo)
+                .env("HOME", &*self.base)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_AUTHOR_NAME", "Kim")
+                .env("GIT_AUTHOR_EMAIL", "kim@example.com")
+                .env("GIT_COMMITTER_NAME", "Kim")
+                .env("GIT_COMMITTER_EMAIL", "kim@example.com")
+                .output()
+                .expect("git runs");
+            assert!(output.status.success(), "git {args:?}");
+        }
+
+        /// The list says these sessions, each named and with an id of its own.
+        fn listed(&mut self, sessions: &[(&Path, Value)]) {
+            let mut entries = vec![];
+            self.sessions.clear();
+            for (pid, (folder, says)) in (41..).zip(sessions) {
+                let mut entry = json!({
+                    "pid": pid, "cwd": folder, "kind": "interactive", "name": PLANTED,
+                    "startedAt": STARTED_S * 1000, "sessionId": format!("{PLANTED}-{pid}"),
+                });
+                let says = says.as_object().expect("a state").clone();
+                entry.as_object_mut().expect("an entry").extend(says);
+                entries.push(entry);
+                self.sessions.push((pid, Some(STARTED_S)));
+            }
+            let listed = parse_sessions(&json!(entries).to_string(), true).expect("a list");
+            assert_eq!(listed.len(), sessions.len(), "an entry is unknown");
+            self.reader.take(ReadStatus::Read, listed);
+        }
+
+        fn answer(&mut self, top: &Path, held: Option<u64>) -> Value {
+            let worktrees = worktree_folders(top);
+            let read = self.reader.answer(&self.sessions, &worktrees, held, false);
+            let worktree = worktree_at(top, &worktrees);
+            serde_json::to_value(cut(read, worktree.as_deref())).expect("an answer")
+        }
+
+        fn states(&mut self, top: &Path) -> Value {
+            self.answer(top, None)["sessions"].clone()
+        }
+    }
+
+    fn working() -> Value {
+        json!({ "status": "busy" })
+    }
+
+    fn asking() -> Value {
+        json!({ "status": "waiting", "waitingFor": "permission prompt" })
+    }
+
+    fn replied() -> Value {
+        json!({ "status": "idle" })
+    }
+
+    /// Every shape of the answer, as the page's tests serve it. `ATLAS_WRITE_GIT_SCREEN=1`
+    /// rewrites the record.
+    #[test]
+    fn each_state_reaches_git_as_its_own_word() {
+        let mut planted = Planted::new("states");
+        let repo = planted.repo.clone();
+        let input = json!({ "status": "waiting", "waitingFor": "input needed" });
+        let failed = json!({ "state": "failed" });
+        let cases: [(&str, Vec<Value>); 7] = [
+            ("working", vec![working()]),
+            ("waiting", vec![asking()]),
+            ("waiting for an answer", vec![input]),
+            ("replied", vec![replied()]),
+            ("failed", vec![failed]),
+            ("several", vec![replied(), working(), asking()]),
+            ("ended", vec![]),
+        ];
+        let mut calls = vec![];
+        for (case, says) in cases {
+            let sessions: Vec<(&Path, Value)> = says
+                .into_iter()
+                .map(|says| (repo.as_path(), says))
+                .collect();
+            planted.listed(&sessions);
+            calls.push(json!({
+                "case": case, "args": { "readSerial": null }, "answer": planted.answer(&repo, None),
+            }));
+        }
+        let held = calls[6]["answer"]["readSerial"].as_u64();
+        calls.push(json!({
+            "case": "unchanged", "args": { "readSerial": held }, "answer": planted.answer(&repo, held),
+        }));
+        // What `None` is on the page, which `a_read_switched_off_answers_git_nothing` makes.
+        calls.push(json!({
+            "case": "switched off, or another read runs", "args": { "readSerial": null }, "answer": null,
+        }));
+        let text = serde_json::to_string_pretty(&calls).expect("the record") + "\n";
+        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/git-screen/git_agents_here.json");
+        if std::env::var_os("ATLAS_WRITE_GIT_SCREEN").is_some() {
+            fs::write(&file, &text).expect("the record is written");
+        }
+        assert!(
+            fs::read_to_string(&file).unwrap_or_default() == text,
+            "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+            file.display()
+        );
+    }
+
+    #[test]
+    fn a_session_counts_for_the_worktree_its_folder_lies_in_and_for_no_other() {
+        let mut planted = Planted::new("folders");
+        let (repo, inner) = (planted.repo.clone(), planted.inner.clone());
+        let [below, below_inner, beside] = [
+            repo.join("map/domains"),
+            inner.join("map"),
+            planted.base.join("shop-two"),
+        ];
+        fs::create_dir_all(&beside).expect("a neighbour whose name starts alike");
+        planted.listed(&[
+            (&below, working()),
+            (&below_inner, asking()),
+            (&beside, replied()),
+        ]);
+        assert_eq!(
+            planted.states(&repo),
+            json!([{ "state": "working", "worktreeId": "main" }])
+        );
+        assert_eq!(
+            planted.states(&inner),
+            json!([{ "state": "waiting", "worktreeId": "fix" }])
+        );
+        // The top of no listed worktree is told nothing of the one around it.
+        assert_eq!(planted.states(&repo.join("map")), json!([]));
+    }
+
+    #[test]
+    fn the_open_folder_leads_to_the_top_of_its_own_worktree() {
+        let planted = Planted::new("top");
+        let granted =
+            crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*planted.base));
+        let git = |folder: &Path| crate::git::find_repo_root(folder).expect("git answers");
+        for folder in [
+            planted.repo.clone(),
+            planted.repo.join("map"),
+            planted.inner.join("map/domains"),
+        ] {
+            let found = open_worktree(&folder.to_string_lossy());
+            assert!(found.is_some());
+            assert_eq!(found, git(&folder), "{}", folder.display());
+        }
+        let outside = planted.base.join("notes");
+        fs::create_dir_all(&outside).expect("a folder outside");
+        assert_eq!(open_worktree(&outside.to_string_lossy()), None);
+        drop(granted);
+        let _none = crate::vault::grants::EnforcedScope::granting(&[]);
+        assert_eq!(open_worktree(&planted.repo.to_string_lossy()), None);
+    }
+
+    /// The row holds a name, a model and a step; Git's payload is written out whole.
+    #[test]
+    fn nothing_but_a_state_and_a_worktree_reaches_git() {
+        let mut planted = Planted::new("payload");
+        let repo = planted.repo.clone();
+        planted.listed(&[(&repo, working())]);
+        let folder_name: String = repo
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let home = planted.base.join(".claude");
+        let project = home.join("projects").join(folder_name);
+        fs::create_dir_all(&project).expect("the session's folder");
+        let stamp = crate::rfc3339::Timestamp::from_unix_seconds(now_ms() / 1000)
+            .expect("a time")
+            .to_text();
+        let record = format!(
+            r#"{{"type":"assistant","cwd":{},"timestamp":"{stamp}","message":{{"model":"{PLANTED}","role":"assistant","content":[{{"type":"tool_use","id":"toolu_1","name":"Bash","input":{{"command":"echo {PLANTED}"}}}}],"usage":{{"input_tokens":3}}}}}}"#,
+            json!(repo),
+        );
+        fs::write(project.join(format!("{PLANTED}-41.jsonl")), record + "\n").expect("a session");
+        let worktrees = worktree_folders(&repo);
+        planted.reader.follower.set_steps(true);
+        let followed = joined(&planted.reader.listed, &planted.sessions, &worktrees);
+        planted
+            .reader
+            .follower
+            .read(&targets(&followed), &[home], &worktrees, now_ms());
+
+        let monitors = planted
+            .reader
+            .answer(&planted.sessions, &worktrees, None, true);
+        let row = serde_json::to_value(monitors.rows).expect("rows")[0].clone();
+        assert_eq!(row["name"], PLANTED);
+        assert_eq!(row["model"], PLANTED);
+        assert!(row["steps"].to_string().contains(PLANTED), "{row}");
+
+        let answer = planted.answer(&repo, None);
+        assert_eq!(
+            answer,
+            json!({
+                "readSerial": answer["readSerial"],
+                "sessions": [{ "state": "working", "worktreeId": "main" }],
+            })
+        );
+    }
 }

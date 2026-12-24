@@ -39,6 +39,7 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
+  'test-git-settings: TESTER': 'who commits in the plain repository that a test makes; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

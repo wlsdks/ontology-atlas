@@ -22,6 +22,7 @@ mod late_config;
 mod named_programs;
 mod nested_repositories;
 mod pre_read;
+mod program;
 mod program_keys;
 mod replaced_filters;
 mod repo_path;
@@ -31,6 +32,7 @@ mod runner;
 mod stopped_by_filter;
 mod text_files;
 mod touch_history;
+mod without_a_start;
 mod working_tree;
 
 pub use argv::{as_own_run, subcommand_of, with_diff_family_guard};

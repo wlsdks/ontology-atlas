@@ -113,7 +113,6 @@ commands = [
   "git_recheck_undo",
   "git_restore_file",
   "git_set_remote",
-  "git_snapshot",
   "git_source_briefing",
   "git_source_briefing_patch",
   "git_source_release_span",

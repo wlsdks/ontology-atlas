@@ -96,10 +96,13 @@ function FieldShell({
 
 export type InputProps = FieldCommonProps &
   FieldNameProps &
-  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "aria-label">;
+  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "aria-label"> & {
+    /** A field of the one form a page is for, such as a commit's subject: its edge stands out. */
+    leads?: boolean;
+  };
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, labelledBy, size, frame, hint, error, className, id: idProp, type, ...rest },
+  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, type, ...rest },
   ref,
 ) {
   const { id, hintId, errorId, describedBy } = useFieldWiring(idProp, hint, error);
@@ -115,7 +118,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {type === "date" ? (
         <DateInput {...wiring} size={size} frame={frame} {...rest} />
       ) : (
-        <input {...wiring} type={type} className={fieldClass({ size, frame })} {...rest} />
+        <input {...wiring} type={type} className={fieldClass({ size, frame, leads })} {...rest} />
       )}
     </FieldShell>
   );
@@ -129,11 +132,13 @@ export type TextareaProps = FieldCommonProps &
      * from `scrollHeight` on every value change.
      */
     autoGrow?: boolean;
+    /** As on `Input`; three lines high, its text in line with a leading title over it. */
+    leads?: boolean;
     maxRows?: number;
   };
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { label, labelledBy, size, frame, hint, error, className, id: idProp, autoGrow = false, maxRows, ...rest },
+  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, autoGrow = false, maxRows, ...rest },
   ref,
 ) {
   const { id, hintId, errorId, describedBy } = useFieldWiring(idProp, hint, error);
@@ -171,7 +176,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         aria-labelledby={labelledBy}
         aria-invalid={error != null ? true : undefined}
         aria-describedby={describedBy}
-        className={fieldClass({ multiline: true, size, frame })}
+        className={fieldClass({ multiline: true, size, frame, leads })}
         {...rest}
       />
     </FieldShell>

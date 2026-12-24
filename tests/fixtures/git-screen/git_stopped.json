@@ -1,0 +1,566 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "abort": "offered",
+      "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
+      "commands": [],
+      "files": [
+        {
+          "image": false,
+          "path": ".env",
+          "places": 0,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": null,
+            "theirs": null
+          },
+          "stamp": "stamp of .env"
+        },
+        {
+          "image": true,
+          "path": "cover.png",
+          "places": 0,
+          "settled": null,
+          "shape": "pickSide",
+          "sides": {
+            "ours": 5,
+            "theirs": 7
+          },
+          "stamp": "stamp of cover.png"
+        },
+        {
+          "image": false,
+          "path": "map/orders.md",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 73,
+            "theirs": 73
+          },
+          "stamp": "stamp of map/orders.md"
+        },
+        {
+          "image": false,
+          "path": "src/both.ts",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/both.ts"
+        },
+        {
+          "image": false,
+          "path": "src/ours-gone.ts",
+          "places": 0,
+          "settled": null,
+          "shape": "deletedHere",
+          "sides": {
+            "ours": null,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/ours-gone.ts"
+        },
+        {
+          "image": false,
+          "path": "src/theirs-gone.ts",
+          "places": 0,
+          "settled": null,
+          "shape": "deletedThere",
+          "sides": {
+            "ours": 15,
+            "theirs": null
+          },
+          "stamp": "stamp of src/theirs-gone.ts"
+        }
+      ],
+      "from": "side",
+      "heads": 1,
+      "onlyList": false,
+      "operation": "merge",
+      "ready": false,
+      "sides": null
+    },
+    "args": {},
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "abort": "offered",
+      "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
+      "commands": [],
+      "files": [
+        {
+          "image": false,
+          "path": ".env",
+          "places": 0,
+          "settled": "ours",
+          "shape": "marks",
+          "sides": {
+            "ours": null,
+            "theirs": null
+          },
+          "stamp": "stamp of .env"
+        },
+        {
+          "image": true,
+          "path": "cover.png",
+          "places": 0,
+          "settled": "theirs",
+          "shape": "pickSide",
+          "sides": {
+            "ours": 5,
+            "theirs": 7
+          },
+          "stamp": "stamp of cover.png"
+        },
+        {
+          "image": false,
+          "path": "map/orders.md",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 73,
+            "theirs": 73
+          },
+          "stamp": "stamp of map/orders.md"
+        },
+        {
+          "image": false,
+          "path": "src/both.ts",
+          "places": 0,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/both.ts"
+        },
+        {
+          "image": false,
+          "path": "src/ours-gone.ts",
+          "places": 0,
+          "settled": "kept",
+          "shape": "deletedHere",
+          "sides": {
+            "ours": null,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/ours-gone.ts"
+        },
+        {
+          "image": false,
+          "path": "src/theirs-gone.ts",
+          "places": 0,
+          "settled": "deleted",
+          "shape": "deletedThere",
+          "sides": {
+            "ours": 15,
+            "theirs": null
+          },
+          "stamp": "stamp of src/theirs-gone.ts"
+        }
+      ],
+      "from": "side",
+      "heads": 1,
+      "onlyList": false,
+      "operation": "merge",
+      "ready": false,
+      "sides": null
+    },
+    "args": {},
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "abort": "offered",
+      "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
+      "commands": [],
+      "files": [
+        {
+          "image": false,
+          "path": ".env",
+          "places": 0,
+          "settled": "ours",
+          "shape": "marks",
+          "sides": {
+            "ours": null,
+            "theirs": null
+          },
+          "stamp": "stamp of .env"
+        },
+        {
+          "image": true,
+          "path": "cover.png",
+          "places": 0,
+          "settled": "theirs",
+          "shape": "pickSide",
+          "sides": {
+            "ours": 5,
+            "theirs": 7
+          },
+          "stamp": "stamp of cover.png"
+        },
+        {
+          "image": false,
+          "path": "map/orders.md",
+          "places": 0,
+          "settled": "edited",
+          "shape": "marks",
+          "sides": {
+            "ours": 73,
+            "theirs": 73
+          },
+          "stamp": "stamp of map/orders.md"
+        },
+        {
+          "image": false,
+          "path": "src/both.ts",
+          "places": 0,
+          "settled": "edited",
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/both.ts"
+        },
+        {
+          "image": false,
+          "path": "src/ours-gone.ts",
+          "places": 0,
+          "settled": "kept",
+          "shape": "deletedHere",
+          "sides": {
+            "ours": null,
+            "theirs": 17
+          },
+          "stamp": "stamp of src/ours-gone.ts"
+        },
+        {
+          "image": false,
+          "path": "src/theirs-gone.ts",
+          "places": 0,
+          "settled": "deleted",
+          "shape": "deletedThere",
+          "sides": {
+            "ours": 15,
+            "theirs": null
+          },
+          "stamp": "stamp of src/theirs-gone.ts"
+        }
+      ],
+      "from": "side",
+      "heads": 1,
+      "onlyList": false,
+      "operation": "merge",
+      "ready": true,
+      "sides": null
+    },
+    "args": {},
+    "state": "all settled"
+  },
+  {
+    "answer": null,
+    "args": {},
+    "state": "nothing unfinished"
+  },
+  {
+    "answer": {
+      "abort": "gitTooOld",
+      "clean": 2,
+      "cleanPaths": [
+        "added.txt",
+        "brought.txt"
+      ],
+      "commands": [],
+      "files": [
+        {
+          "image": false,
+          "path": "a.txt",
+          "places": 0,
+          "settled": "edited",
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of a.txt"
+        }
+      ],
+      "from": "side",
+      "heads": 1,
+      "onlyList": false,
+      "operation": "merge",
+      "ready": true,
+      "sides": null
+    },
+    "args": {},
+    "state": "a Git before 2.38"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git rebase --continue",
+        "git rebase --abort"
+      ],
+      "files": [
+        {
+          "image": false,
+          "path": "shared.txt",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 17,
+            "theirs": 15
+          },
+          "stamp": "stamp of shared.txt"
+        }
+      ],
+      "from": "main",
+      "heads": 0,
+      "onlyList": false,
+      "operation": "rebase",
+      "ready": false,
+      "sides": {
+        "applied": {
+          "commit": {
+            "hash": "86f13ef",
+            "subject": "ours"
+          },
+          "name": "main",
+          "undone": false
+        },
+        "here": {
+          "already": 0,
+          "commit": {
+            "hash": "5632ce4",
+            "subject": "theirs"
+          },
+          "name": "side"
+        }
+      }
+    },
+    "args": {},
+    "state": "rebase"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git cherry-pick --continue",
+        "git cherry-pick --abort"
+      ],
+      "files": [
+        {
+          "image": false,
+          "path": "shared.txt",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of shared.txt"
+        }
+      ],
+      "from": "5632ce4 theirs",
+      "heads": 0,
+      "onlyList": false,
+      "operation": "cherry-pick",
+      "ready": false,
+      "sides": {
+        "applied": {
+          "commit": {
+            "hash": "5632ce4",
+            "subject": "theirs"
+          },
+          "name": null,
+          "undone": false
+        },
+        "here": {
+          "already": 0,
+          "commit": {
+            "hash": "86f13ef",
+            "subject": "ours"
+          },
+          "name": "main"
+        }
+      }
+    },
+    "args": {},
+    "state": "cherry-pick"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git revert --continue",
+        "git revert --abort"
+      ],
+      "files": [
+        {
+          "image": false,
+          "path": "shared.txt",
+          "places": 0,
+          "settled": null,
+          "shape": "deletedThere",
+          "sides": {
+            "ours": 15,
+            "theirs": null
+          },
+          "stamp": "stamp of shared.txt"
+        }
+      ],
+      "from": "8f16c32 common",
+      "heads": 0,
+      "onlyList": false,
+      "operation": "revert",
+      "ready": false,
+      "sides": {
+        "applied": {
+          "commit": {
+            "hash": "8f16c32",
+            "subject": "common"
+          },
+          "name": null,
+          "undone": true
+        },
+        "here": {
+          "already": 0,
+          "commit": {
+            "hash": "86f13ef",
+            "subject": "ours"
+          },
+          "name": "main"
+        }
+      }
+    },
+    "args": {},
+    "state": "revert"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git bisect reset"
+      ],
+      "files": [],
+      "from": null,
+      "heads": 0,
+      "onlyList": false,
+      "operation": "bisect",
+      "ready": false,
+      "sides": null
+    },
+    "args": {},
+    "state": "bisect"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git cherry-pick --continue",
+        "git cherry-pick --quit"
+      ],
+      "files": [],
+      "from": null,
+      "heads": 0,
+      "onlyList": true,
+      "operation": "cherry-pick",
+      "ready": false,
+      "sides": null
+    },
+    "args": {},
+    "state": "only the list is left"
+  },
+  {
+    "answer": {
+      "abort": null,
+      "clean": 0,
+      "cleanPaths": [],
+      "commands": [
+        "git am --continue",
+        "git am --abort"
+      ],
+      "files": [
+        {
+          "image": false,
+          "path": "shared.txt",
+          "places": 1,
+          "settled": null,
+          "shape": "marks",
+          "sides": {
+            "ours": 15,
+            "theirs": 17
+          },
+          "stamp": "stamp of shared.txt"
+        }
+      ],
+      "from": null,
+      "heads": 0,
+      "onlyList": false,
+      "operation": "patches",
+      "ready": false,
+      "sides": null
+    },
+    "args": {},
+    "state": "patches"
+  },
+  {
+    "answer": {
+      "abort": "severalHeads",
+      "clean": 2,
+      "cleanPaths": [
+        "first.txt",
+        "second.txt"
+      ],
+      "commands": [],
+      "files": [],
+      "from": "first, second",
+      "heads": 2,
+      "onlyList": false,
+      "operation": "merge",
+      "ready": true,
+      "sides": null
+    },
+    "args": {},
+    "state": "a merge of two branches at once"
+  }
+]

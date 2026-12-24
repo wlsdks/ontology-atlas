@@ -36,6 +36,7 @@ mod worktrees;
 
 use std::path::PathBuf;
 
+use atlas_contract::{Budget, Fetch};
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
@@ -53,6 +54,54 @@ fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
 
 fn pids_of(sessions: &[(ProcessKey, PathBuf)]) -> Vec<u32> {
     sessions.iter().map(|(key, _)| key.pid()).collect()
+}
+
+/// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's
+/// state and that worktree's id, nothing else. The read, its pace and its switch are
+/// `work_status_agent_sessions`'s; `None` while one runs, until the person's choice to read is here,
+/// while the running programs are not known and outside a repository the open folder's grant reaches.
+#[tauri::command(async)]
+pub fn git_agents_here(
+    app: AppHandle,
+    vault_path: String,
+    read_serial: Option<u64>,
+) -> Option<agent_sessions::AgentsHere> {
+    crate::blocking::in_place(|| {
+        agents_for_git(&running::Running::of(&app), &vault_path, read_serial)
+    })
+}
+
+fn agents_for_git(
+    running: &running::Running,
+    vault_path: &str,
+    read_serial: Option<u64>,
+) -> Option<agent_sessions::AgentsHere> {
+    // First of all: no process is listed either for a read the person has not switched on.
+    if !agent_sessions::list_is_on() {
+        return None;
+    }
+    let top = open_worktree(vault_path)?;
+    let budget = Budget::of(<operations::WorkStatusAgentSessions as Fetch>::DEADLINE);
+    let agents = running
+        .agents_outside(&running.agent_pids(), &budget)
+        .ok()?;
+    agent_sessions::agents_here(
+        &top,
+        &agent_processes::of_now(agents)?,
+        running.data_folder.as_deref()?,
+        read_serial,
+    )
+}
+
+/// The top of the worktree around the open folder, admitted as Git's own commands admit it. The
+/// page asks every 2 s, so this looks for `.git` on the way up and starts no Git.
+fn open_worktree(vault_path: &str) -> Option<PathBuf> {
+    let vault = crate::git::validate_vault_dir(vault_path).ok()?;
+    let top = vault
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())?
+        .to_path_buf();
+    crate::git::trusted_root(&vault, top)
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the

@@ -13,14 +13,13 @@ impl Fixture {
         let vault = root.join("vault");
         let source = root.join("source");
         fs::create_dir_all(&vault).unwrap();
-        fs::create_dir_all(&source).unwrap();
-        git(&source, &["init", "-q", "-b", "main"]);
-        git(&source, &["config", "user.name", "fixture"]);
-        git(
+        test_git_settings::repository(
             &source,
-            &["config", "user.email", "fixture@example.invalid"],
+            &[
+                ("user.name", "fixture"),
+                ("user.email", "fixture@example.invalid"),
+            ],
         );
-        git(&source, &["config", "commit.gpgsign", "false"]);
         let f = Self {
             root,
             vault: crate::verbatim::canonicalize(vault).unwrap(),

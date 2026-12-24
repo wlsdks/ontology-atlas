@@ -1,0 +1,77 @@
+[
+  {
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": null,
+      "setUpstream": false
+    },
+    "error": "push-no-upstream",
+    "state": "no remote"
+  },
+  {
+    "answer": {
+      "guidance": null,
+      "message": null,
+      "pushed": true,
+      "upstreamSet": true
+    },
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": null,
+      "setUpstream": true
+    },
+    "state": "the first push"
+  },
+  {
+    "answer": {
+      "guidance": null,
+      "message": null,
+      "pushed": true,
+      "upstreamSet": true
+    },
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": "origin/main",
+      "setUpstream": false
+    },
+    "state": "beside work under way"
+  },
+  {
+    "answer": {
+      "guidance": "git pull",
+      "message": "push-non-fast-forward",
+      "pushed": false,
+      "upstreamSet": false
+    },
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": "origin/main",
+      "setUpstream": false
+    },
+    "state": "the remote has more"
+  },
+  {
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": "origin/main",
+      "setUpstream": false
+    },
+    "error": "push-into-this-folder",
+    "state": "the remote is a folder of the repository"
+  },
+  {
+    "args": {
+      "expectedBranch": "main",
+      "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "expectedUpstream": "origin/main",
+      "setUpstream": false
+    },
+    "error": "push-multiple-destinations",
+    "state": "two destinations"
+  }
+]
