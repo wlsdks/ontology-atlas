@@ -94,7 +94,7 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
         note={cause?.of === 'memory' ? cause.words : null} />
       <div className={cn('flex gap-6', small ? 'mt-2' : 'mt-3.5')}>
         <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={size} selected={selected} focusPort={focusPort} offersStand={offersStand} dim={dim} nowMs={nowMs} />
-        <ProgramList sample={latest} sessions={sessions} size={size} selected={selected} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />
+        <ProgramList sample={latest} sessions={sessions} size={size} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />
       </div>
     </div>
   );
