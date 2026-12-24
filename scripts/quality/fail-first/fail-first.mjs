@@ -223,4 +223,4 @@ export async function main({ argv = process.argv.slice(2), cwd = process.cwd(), 
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();
+if (import.meta.main) process.exitCode = await main();

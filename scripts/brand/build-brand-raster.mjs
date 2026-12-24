@@ -200,7 +200,7 @@ export function createBrandRasterServer({
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const server = createBrandRasterServer();
   server.listen(PORT, '127.0.0.1', () => {
     console.log('[brand-raster] open http://127.0.0.1:' + PORT + '/');

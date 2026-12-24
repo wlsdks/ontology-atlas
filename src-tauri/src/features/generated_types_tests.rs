@@ -22,10 +22,7 @@ fn the_committed_typescript_matches_the_rust_types() {
     for (feature, page) in page_types(of_a_feature) {
         let folder = feature.replace('_', "-");
         let file = format!("src/features/{folder}/contract.ts");
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../src/features")
-            .join(&folder)
-            .join("contract.ts");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(&file);
         let generated = page.text(COMMAND);
         if std::env::var_os("ATLAS_WRITE_CONTRACT").is_some() {
             std::fs::write(&path, &generated).expect("the feature has its folder in the page");

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { callMcpTool } from '../../mcp/scripts/call-tool.mjs';
 
 /** The server's own list of tools that only read, from the tool surface it embeds. */
@@ -162,6 +161,6 @@ async function runCli() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   runCli().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

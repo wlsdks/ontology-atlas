@@ -80,6 +80,6 @@ export async function runDogfoodQuery(argv = process.argv.slice(2), {
   return dogfoodQueryExitCode(check, result);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = await runDogfoodQuery();
 }

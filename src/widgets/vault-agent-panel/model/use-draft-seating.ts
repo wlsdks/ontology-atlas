@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { draftWithSeated } from '@/shared/lib/agent-chat/seated-draft';
 import { snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
 
 /**
@@ -9,10 +10,12 @@ import { snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
  */
 export function useDraftSeating({
   inputRef,
+  draft,
   setDraft,
   prefillRequest,
 }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  draft: string;
   setDraft: (text: string) => void;
   /** `nonce` lets the same sentence be seated again. */
   prefillRequest?: { text: string; nonce: number } | null;
@@ -60,9 +63,11 @@ export function useDraftSeating({
   const prefillNonce = prefillRequest?.nonce ?? null;
   const prefillText = prefillRequest?.text ?? null;
   const [seenPrefillNonce, setSeenPrefillNonce] = useState<number | null>(null);
+  const [seatedRequest, setSeatedRequest] = useState<string | null>(null);
   if (prefillNonce !== null && prefillText && prefillNonce !== seenPrefillNonce) {
     setSeenPrefillNonce(prefillNonce);
-    setDraft(prefillText);
+    setDraft(draftWithSeated(draft, seatedRequest, prefillText));
+    setSeatedRequest(prefillText);
   }
   // Focus and caret are DOM operations, so they happen after render — the value is already in by then.
   useEffect(() => {

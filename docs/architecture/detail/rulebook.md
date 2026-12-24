@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-275 rows: 97 enforced, 17 ratcheted, 147 planned, 14 withdrawn
+276 rows: 98 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 13 |
 | invariant | 5 | 0 | 12 | 0 | 17 |
 | concurrency | 3 | 0 | 3 | 0 | 6 |
-| test | 14 | 0 | 10 | 0 | 24 |
+| test | 15 | 0 | 10 | 0 | 25 |
 | ratchet | 1 | 4 | 9 | 2 | 16 |
 
 ---
@@ -531,6 +531,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`act-door/tests/structure_rules/module_cycles.rs`) | all |
 | T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to register them: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, and for `reqwest` outside `llm` (`act-door/tests/structure_rules/front_doors.rs`) | all |
+| T25 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T25] nothing in `src/` names the crate `desk-lamp`: take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" | enforced (`act-door/tests/structure_rules/linked_crates.rs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
 

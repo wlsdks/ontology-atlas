@@ -206,6 +206,6 @@ export function main({ argv = process.argv.slice(2), env = process.env, gh = rea
   return 0;
 }
 
-if (process.argv[1]?.endsWith('gate-yield.mjs')) {
+if (import.meta.main) {
   process.exitCode = main();
 }

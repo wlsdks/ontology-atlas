@@ -125,7 +125,7 @@ async function main() {
   process.exitCode = answers.every((answer) => answer.ok) ? 0 : 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main().catch((error) => {
     process.stderr.write(`[persona-ask] ${error.message}\n`);
     process.exitCode = 2;

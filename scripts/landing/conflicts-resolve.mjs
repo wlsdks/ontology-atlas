@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { changedPaths, createGit, splitNul } from '../lib/landing/conflicts/git.mjs';
 import { checkKept } from '../lib/landing/conflicts/keep-check.mjs';
@@ -241,6 +240,6 @@ export function runResolve(argv, { io = console, cwd = process.cwd(), env = proc
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   process.exitCode = runResolve(process.argv.slice(2));
 }

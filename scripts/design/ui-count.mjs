@@ -7,7 +7,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 const USAGE = "usage: pnpm ui:count -- <mockup.html or URL> [...] [--scope=<selector>] [--width=1440] [--height=900]";
 
@@ -99,7 +99,7 @@ export async function countScreens({ targets, scope, width, height }) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     const options = parseCountArgs(process.argv.slice(2), { cwd: process.env.INIT_CWD ?? process.cwd() });
     for (const { target, count } of await countScreens(options)) console.log(formatCount(target, count));
