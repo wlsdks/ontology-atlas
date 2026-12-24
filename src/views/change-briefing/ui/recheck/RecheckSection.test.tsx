@@ -62,7 +62,7 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true, undated: 0 };
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
-  const queue = useReviewQueue(props.board);
+  const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses);
   return <><ReviewHeaps queue={queue} /><RecheckSection {...props} queue={queue} onOpenFolder={onOpenFolder} /></>;
 }
 const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'cutShort' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
