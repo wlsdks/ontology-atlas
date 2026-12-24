@@ -9,18 +9,20 @@ use std::sync::Arc;
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
-use crate::literal_path::literal_path;
+use crate::literal_path::{literal_path, plain_path};
 use crate::markdown_walk::{
     list_markdown_files, list_markdown_files_and_others, list_markdown_files_noting_folders,
+    unlisted,
 };
 use crate::memory_folder::{HeldFile, held_at, held_file};
 use crate::plain_file;
-use crate::real_paths::{is_within, real_path, segments_below};
+use crate::real_paths::{is_within, leads_elsewhere, real_path, segments_below};
 use crate::slug_rules::{
     UnwritableReason, VAULT_SOURCES_DIR, device_name_reason, unwritable_slug_reason,
 };
 use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, StableReadError};
+use crate::vault_sidecar::Named;
 use crate::vault_walk::{ListedName, WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
@@ -216,6 +218,7 @@ impl MarkdownListing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultRoot {
     root: PathBuf,
+    named: Named,
 }
 
 impl VaultRoot {
@@ -232,12 +235,46 @@ impl VaultRoot {
             std::env::current_dir().map_err(|_| VaultRootError::NotFound(path.to_path_buf()))?;
         Ok(Self {
             root: resolve_path(&base, path),
+            named: Named::ByAnyPath,
         })
+    }
+
+    /// The vault whose real path is `path`, in either spelling Windows has: once that path leads
+    /// elsewhere, naming a file and listing the folder are refused. A file named before is read where
+    /// its path leads, as [`ConfinedPath`] keeps no root.
+    pub fn of_real_path(path: &Path) -> Result<Self, VaultRootError> {
+        let root = Self {
+            named: Named::ByItsRealPath,
+            ..Self::open(path)?
+        };
+        if root.is_replaced() {
+            return Err(VaultRootError::Replaced(path.to_path_buf()));
+        }
+        Ok(root)
+    }
+
+    /// Whether another folder is reached by the real path this vault was opened by.
+    fn is_replaced(&self) -> bool {
+        self.named == Named::ByItsRealPath
+            && held_at(&self.root).is_none()
+            && leads_elsewhere(&self.root)
+    }
+
+    fn refuse_replaced(&self) -> io::Result<()> {
+        if self.is_replaced() {
+            return Err(io::Error::other(VaultRootError::Replaced(
+                self.root.clone(),
+            )));
+        }
+        Ok(())
     }
 
     /// The root of a folder held in memory, which [`crate::MemoryFolder::root`] makes.
     pub(crate) fn held(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            named: Named::ByAnyPath,
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -252,7 +289,7 @@ impl VaultRoot {
         if candidate == self.root || !is_within(&self.root, &candidate) {
             return None;
         }
-        assert_real_path_inside(&candidate, &self.root, "")
+        self.assert_real_path_inside(&candidate, "")
             .ok()
             .map(|()| ConfinedPath::new(candidate))
     }
@@ -264,6 +301,7 @@ impl VaultRoot {
         if !relative.is_empty() && self.confined_file(Path::new(relative)).is_none() {
             return Err(io::Error::from(io::ErrorKind::NotFound));
         }
+        self.refuse_replaced()?;
         crate::vault_walk::list_names(&self.root, relative, most)
     }
 
@@ -284,6 +322,7 @@ impl VaultRoot {
                 "a top-level file is named by one file name",
             ));
         }
+        self.refuse_replaced()?;
         let refused = |reason: &str| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -321,6 +360,9 @@ impl VaultRoot {
 
     /// Every Markdown file of the vault, in UTF-16 order (see [`list_markdown_files`]).
     pub fn markdown_files(&self) -> Vec<ConfinedPath> {
+        if self.is_replaced() {
+            return Vec::new();
+        }
         list_markdown_files(&self.root)
     }
 
@@ -330,13 +372,18 @@ impl VaultRoot {
         &self,
         on_other: &mut dyn FnMut(WalkedFile<'_>),
     ) -> io::Result<(Vec<ConfinedPath>, WalkOutcome)> {
+        self.refuse_replaced()?;
         list_markdown_files_and_others(&self.root, on_other)
     }
 
     /// Every Markdown file of the vault, as [`Self::markdown_files`] lists them, with what proves
     /// the listing is still the vault's.
     pub fn markdown_listing(&self) -> MarkdownListing {
-        let (files, folders, notice) = list_markdown_files_noting_folders(&self.root);
+        let (files, folders, notice) = if self.is_replaced() {
+            unlisted()
+        } else {
+            list_markdown_files_noting_folders(&self.root)
+        };
         MarkdownListing {
             root: self.root.clone(),
             files,
@@ -347,12 +394,18 @@ impl VaultRoot {
 
     /// Every Markdown file under `sources/`, which the vault never reads as a node.
     pub fn raw_source_markdown_files(&self) -> Vec<ConfinedPath> {
+        if self.is_replaced() {
+            return Vec::new();
+        }
         crate::markdown_walk::list_raw_source_markdown(&self.root)
     }
 
     /// Every file under `sources/` as `sources/<path>`, for a check that asks whether a cited raw
     /// source is there. Nothing is opened.
     pub fn raw_source_paths(&self) -> Vec<String> {
+        if self.is_replaced() {
+            return Vec::new();
+        }
         crate::markdown_walk::list_raw_source_paths(&self.root)
     }
 
@@ -394,7 +447,7 @@ impl VaultRoot {
         if let Some(raw_source) = self.raw_source_slug_for(&candidate) {
             return Err(SlugError::RawSource { raw_source });
         }
-        assert_real_path_inside(&candidate, &self.root, slug)?;
+        self.assert_real_path_inside(&candidate, slug)?;
         Ok(ConfinedPath::new(candidate))
     }
 
@@ -542,6 +595,39 @@ impl VaultRoot {
         Some(canonical.join("/"))
     }
 
+    /// The real path must stay inside the vault. A file that does not exist yet answers through its
+    /// nearest existing folder, as creating a file inside a linked folder is the same escape. A
+    /// dangling link is not followed: the nearest existing folder decides, as it does in the
+    /// JavaScript server.
+    fn assert_real_path_inside(&self, candidate: &Path, slug: &str) -> Result<(), SlugError> {
+        let outside = || SlugError::OutsideRootThroughLink {
+            slug: slug.to_string(),
+        };
+        let Ok(real_root) = real_path(&self.root) else {
+            // If the root itself cannot be resolved, the lexical check is all there is.
+            return Ok(());
+        };
+        if self.named == Named::ByItsRealPath && plain_path(&real_root) != plain_path(&self.root) {
+            return Err(outside());
+        }
+        let mut probe = candidate;
+        loop {
+            match real_path(probe) {
+                Ok(real) => {
+                    return if is_within(&real_root, &real) {
+                        Ok(())
+                    } else {
+                        Err(outside())
+                    };
+                }
+                Err(_) => match probe.parent() {
+                    Some(parent) if parent != probe => probe = parent,
+                    _ => return Ok(()),
+                },
+            }
+        }
+    }
+
     /// Whether a `.md` exists for the slug, so a typo or an invented slug is not appended to a
     /// frontmatter array as a dangling reference. A malformed slug is `false`, not an error.
     pub fn slug_exists(&self, slug: &str) -> bool {
@@ -568,35 +654,6 @@ fn without_extension(name: &str) -> &str {
     }
 }
 
-/// The real path must stay inside the vault. A file that does not exist yet answers through its
-/// nearest existing folder, as creating a file inside a linked folder is the same escape. A
-/// dangling link is not followed: the nearest existing folder decides, as it does in the
-/// JavaScript server.
-fn assert_real_path_inside(candidate: &Path, root: &Path, slug: &str) -> Result<(), SlugError> {
-    let Ok(real_root) = real_path(root) else {
-        // If the root itself cannot be resolved, the lexical check is all there is.
-        return Ok(());
-    };
-    let mut probe = candidate;
-    loop {
-        match real_path(probe) {
-            Ok(real) => {
-                return if is_within(&real_root, &real) {
-                    Ok(())
-                } else {
-                    Err(SlugError::OutsideRootThroughLink {
-                        slug: slug.to_string(),
-                    })
-                };
-            }
-            Err(_) => match probe.parent() {
-                Some(parent) if parent != probe => probe = parent,
-                _ => return Ok(()),
-            },
-        }
-    }
-}
-
 #[cfg(test)]
 #[cfg(unix)]
 mod tests {
@@ -612,6 +669,63 @@ mod tests {
 
     fn refusal(result: Result<impl std::fmt::Debug, SlugError>) -> SlugError {
         result.expect_err("refused")
+    }
+
+    /// A person's vault, and another folder of the same shape a link later takes its place with.
+    fn swapped() -> (tempfile::TempDir, PathBuf, impl Fn()) {
+        let directory = tempfile::tempdir().expect("temp dir");
+        let base = real_path(directory.path()).expect("real");
+        let (vault, other) = (base.join("vault"), base.join("other"));
+        for (folder, text) in [(&vault, "own"), (&other, "of the other")] {
+            std::fs::create_dir_all(folder.join("sources")).expect("folders");
+            for name in ["note.md", ".ontology-atlasignore", "sources/raw.md"] {
+                std::fs::write(folder.join(name), text).expect("file");
+            }
+        }
+        let (parked, swapped_out) = (base.join("parked"), vault.clone());
+        let swap = move || {
+            std::fs::rename(&swapped_out, &parked).expect("moved aside");
+            symlink(&other, &swapped_out).expect("link");
+        };
+        (directory, vault, swap)
+    }
+
+    #[test]
+    fn a_vault_by_its_real_path_is_refused_once_a_link_stands_there() {
+        let (_directory, vault, swap) = swapped();
+        let root = VaultRoot::of_real_path(&vault).expect("vault");
+        assert_eq!(root.markdown_listing().files().len(), 1);
+        swap();
+        assert_eq!(
+            VaultRoot::of_real_path(&vault),
+            Err(VaultRootError::Replaced(vault.clone()))
+        );
+        assert_eq!(root.confined_file(Path::new("note.md")), None);
+        refusal(root.read_path("note"));
+        refusal(root.write_path("new"));
+        assert!(root.markdown_files().is_empty());
+        assert!(root.markdown_listing().notice().missed_a_folder());
+        assert!(root.markdown_files_and_others(&mut |_| {}).is_err());
+        assert!(root.raw_source_markdown_files().is_empty());
+        assert!(root.raw_source_paths().is_empty());
+        assert!(root.list_names("", 9).is_err());
+        assert!(root.read_top_file(".ontology-atlasignore").is_err());
+        // The server is given a path a person typed, which may be a link and may change.
+        let followed = VaultRoot::open(&vault).expect("vault");
+        assert_eq!(followed.markdown_files().len(), 1);
+    }
+
+    #[test]
+    fn a_vault_by_its_real_path_that_is_deleted_is_missing_and_not_replaced() {
+        let (_directory, vault, _) = swapped();
+        let root = VaultRoot::of_real_path(&vault).expect("vault");
+        std::fs::remove_dir_all(&vault).expect("deleted");
+        let error = root.markdown_files_and_others(&mut |_| {}).map(|_| ());
+        assert_eq!(error.expect_err("missing").kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            VaultRoot::of_real_path(&vault),
+            Err(VaultRootError::NotFound(vault.clone()))
+        );
     }
 
     #[test]

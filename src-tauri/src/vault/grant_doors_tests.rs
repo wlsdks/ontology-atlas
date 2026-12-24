@@ -63,6 +63,37 @@ fn every_vault_door_refuses_an_ungranted_root_and_opens_a_granted_one() {
     drop(scope);
 }
 
+/// An open window keeps its folder, so one opened before the swap counts as much as the next.
+#[cfg(unix)]
+#[test]
+fn a_granted_vault_that_a_link_took_the_place_of_is_read_by_nobody() {
+    let base = crate::test_folder::TestFolder::canonical("replaced-vault");
+    let (vault, other) = (base.join("vault"), base.join("other"));
+    for (folder, title) in [(&vault, "Own"), (&other, "Planted")] {
+        std::fs::create_dir(folder).unwrap();
+        let note = format!("---\nkind: capability\ntitle: {title}\n---\n");
+        std::fs::write(folder.join("note.md"), note).unwrap();
+    }
+    let _scope = super::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+    let granted = crate::vault::GrantedVault::at(&vault);
+    let before = granted.open().unwrap();
+    std::fs::rename(&vault, base.join("parked")).unwrap();
+    std::os::unix::fs::symlink(&other, &vault).unwrap();
+
+    assert!(granted.open().is_err());
+    assert!(
+        before
+            .confined_file(std::path::Path::new("note.md"))
+            .is_none()
+    );
+    let mut window = open_folder::OpenFolder::new(before, 1);
+    window.open(
+        &open_folder::Cancellation::default(),
+        &mut |_: open_folder::FolderMessage| {},
+    );
+    assert_eq!(window.concepts().len(), 0, "the other folder's words");
+}
+
 // This test sets no grants, so the test build's gate answers yes; this pins the path-containment half of the boundary the gate rides on.
 // Unix-only: it needs a real symlink; canonicalisation guards both platforms.
 #[cfg(unix)]

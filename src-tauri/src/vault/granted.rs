@@ -49,13 +49,14 @@ impl GrantedVault {
         self.0
     }
 
-    /// The folder, held, for a caller that reads many of its files.
+    /// The folder, for a caller that reads many of its files. Naming one is refused once a link to
+    /// another folder stands at its real path.
     #[expect(
         clippy::disallowed_methods,
-        reason = "the one place a vault is held from, once it is granted"
+        reason = "the one place a vault is opened, once it is granted"
     )]
     pub(crate) fn open(&self) -> Result<VaultRoot, VaultRootError> {
-        VaultRoot::open(&self.0)
+        VaultRoot::of_real_path(&self.0)
     }
 
     /// The text of the file `relative`, with no link followed on the way.
@@ -107,10 +108,10 @@ impl GrantedSource {
     /// As [`GrantedVault::open`].
     #[expect(
         clippy::disallowed_methods,
-        reason = "the one place a code folder is held from, once it is granted"
+        reason = "the one place a code folder is opened, once it is granted"
     )]
     pub(crate) fn open(&self) -> Result<VaultRoot, VaultRootError> {
-        VaultRoot::open(&self.0)
+        VaultRoot::of_real_path(&self.0)
     }
 
     /// As [`GrantedVault::read_text`].
