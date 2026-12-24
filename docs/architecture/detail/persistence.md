@@ -155,6 +155,15 @@ fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The reco
 and `meaning-transitions/` are made once and never replaced; a newer one is refused as such on read.
 An artifact names no format: its name is the digest of its bytes, so other bytes there are refused.
 
+**A list asks for a page.** A fetch of a file that grows, a log or a folder of records, answers a page
+the screen names, and never the whole file or a fixed count for every caller. The rounds ledger is not
+the pattern to copy: it gives up to 500 whole lines to a runner above every screen, which needs each
+schedule's last run, and past 16 MiB it fails. Its sentence says that the file may be too large.
+
+**Half a character is still a record.** The page and other JavaScript programs can write `\ud83d`, half
+of a UTF-16 pair, which `serde_json` refuses with the whole line. A reader of such a file reads through
+the crate `whole-characters`, which gives U+FFFD for it, and the page cuts a text with `cutText`.
+
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.
 

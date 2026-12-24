@@ -499,3 +499,15 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     apart from the files of S19 and S30, so the plan can give them one.
   - No second parser is left in the tests either: they ask the `site-data serve` program, which runs the same
     readers.
+- 2026-12-24: S28f, after its review.
+  - A text the page had cut inside an emoji cost its whole line: the run left the history with its Undo, and a
+    heartbeat cut so hid the agent. Half a pair now reads as U+FFFD, in the crate `whole-characters`, which
+    took the place of the copies in `turn-engine` and `mcp-server`; the MCP server's own read of the heartbeat
+    had the fault too. The page cuts on whole characters through `cutText`. Two readers of files another
+    program writes still lose such a line, each shown by a probe: Claude Code's session records with the steps
+    read on, and Improve's reader of the same files.
+  - The history says how many lines a newer Atlas wrote and how many are damaged, lines of the folder and not
+    runs of a schedule. A schedule with no run to show says that one may be missing while either is above none.
+  - A recheck runs on no unread history. It reads once more, and stays due while that fails.
+  - A state of a hidden file goes only forward: a reading that began before the one shown is dropped.
+  - A check's result and its counts tell `isFirst`, which the map check gained on main meanwhile.
