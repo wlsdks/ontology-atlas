@@ -430,7 +430,7 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
     const { loss } = deletion;
     return (
       <Confirm
-        message={<WithPath text={t(`result.confirm.${loss.stands}`, { path: loss.worktree, branch })} path={loss.worktree} />}
+        message={<WithPath text={t(`result.confirm.${loss.stands}`, { path: loss.worktree, branch })} path={loss.worktree} shown={folderName(loss.worktree)} />}
         yes={t(`result.confirmYes.${loss.stands}`)}
         onYes={() => actions.onDelete(fixId)}
         onNo={() => actions.onKeep(fixId)}
@@ -524,10 +524,10 @@ function Loss({ loss }: { loss: FixWorktreeLoss }) {
 function Confirm({ message, yes, onYes, onNo, children }: { message: ReactNode; yes: string; onYes: () => void; onNo: () => void; children: ReactNode }) {
   const tEdit = useTranslations('conceptPanel.edit');
   return (
-    <div role="group" aria-label={yes} className="flex basis-full flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3">
+    <div role="group" aria-label={yes} className="flex min-w-0 basis-full flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3">
       <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{message}</p>
       {children}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onNo} autoFocus>
           {tEdit('cancel')}
         </Button>
@@ -540,8 +540,9 @@ function Confirm({ message, yes, onYes, onNo, children }: { message: ReactNode; 
 }
 
 /**
- * A sentence with a path in it: the path set in mono and allowed to break after each `/`, never at
- * a hyphen; `shown` writes it shorter (a folder's name) with the whole path on hover.
+ * A sentence with a path in it: the path set in mono and allowed to break after each `/`, and within
+ * a name only where that name is wider than the line; `shown` writes it shorter (a folder's name) with
+ * the whole path on hover.
  */
 function WithPath({ text, path, shown = path }: { text: string; path: string; shown?: string }) {
   const at = path ? text.indexOf(path) : -1;
@@ -558,7 +559,7 @@ function WithPath({ text, path, shown = path }: { text: string; path: string; sh
                 /<wbr />
               </>
             ) : null}
-            <span className="whitespace-nowrap">{part}</span>
+            <span className="inline-block max-w-full">{part}</span>
           </Fragment>
         ))}
       </span>

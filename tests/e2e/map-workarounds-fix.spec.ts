@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundPlace, WorkaroundReport } from "../../src/shared/lib/workarounds";
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-starter/model/first-run-starter-dismiss";
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
+import { fakeOperations, type PageFakes } from "./fake-operations";
 import { answerWorkarounds, documentOfNode, endFixTurn, type FakeFix, fakeWorkarounds, listWorkaroundFixes, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
 import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
@@ -88,10 +89,11 @@ const drawnCapabilities = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
 
 /** Opens the map with an agent ready, counts, opens the lens and selects the place a fix takes on. */
-async function openOnPlace(page: Page, verdict: FixVerdict, agentStart?: FakeFix["agentStart"], over: Partial<FakeFix> = {}) {
+async function openOnPlace(page: Page, verdict: FixVerdict, agentStart?: FakeFix["agentStart"], over: Partial<FakeFix> = {}, operations: PageFakes = {}) {
   await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
   await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
   await serveFakeWorkarounds(page, { ...fixOf(verdict, agentStart), ...over });
+  await fakeOperations(page, operations);
   await openMapOnApp(page, "/en/topology/?guides=off&e2e=1");
   await expect.poll(async () => (await drawnCapabilities(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
   // The places are the sample's first five capabilities by id; the fix takes on the second.
@@ -257,3 +259,41 @@ test("a request pressed on the map takes the dock from a fix, whose door still l
   await page.getByTestId("agent-activity-open-work").click();
   await expect(chat.getByRole("textbox"), "the status speaks of the fix at work, not of the map's own conversation").toHaveValue(FOLLOW_UP);
 });
+
+const NONE_LOST = { paths: [], more: 0 };
+const LONG_BRANCH = "atlas/fix-lintOff-capabilities-agent-session-monitor";
+
+for (const [name, folder] of [
+  ["Atlas's own folders", "/fix-lintOff-capabilities-agent-session-monitor/fix-e872f4733a9d"],
+  ["a folder name wider than the panel", "/fix-lintOff-capabilities-agent-session-monitor-and-its-permission-cards"],
+] as const) {
+  test(`the question before a fix is deleted stands inside the panel and names its folder: ${name}`, async ({ page }) => {
+    const worktree = `/Users/person/Library/Application Support/ontology-atlas/fix-worktrees/full-66fc3cda${folder}`;
+    const fix = fixOf({ kind: "noCheck" });
+    await openOnPlace(page, { kind: "noCheck" }, undefined, {
+      started: { ...fix.started, fixId: LONG_BRANCH, branch: LONG_BRANCH, worktree },
+      prepared: { ...fix.prepared, fixId: LONG_BRANCH, worktree, checkFiles: [] },
+    }, {
+      fix_worktree_delete: {
+        offer: () => ({ shown: { stands: "whole", worktree, commits: [{ sha: "862ce2b0f1", subject: `fix: ${LONG_BRANCH}` }], moreCommits: 0, unnamedCommits: 0, uncommitted: { paths: ["extra.txt"], more: 0 }, leftOut: NONE_LOST, ignored: NONE_LOST, checked: NONE_LOST, deleted: 0 } }),
+        press: () => [{ kind: "done", did: "whole" }],
+      },
+    });
+    await page.getByTestId("workarounds-fix-press").click();
+    await page.getByTestId("workarounds-discard").click();
+    const yes = page.getByTestId("workarounds-confirm-yes");
+    await expect(yes).toBeVisible();
+
+    const past = await page.getByTestId("workarounds-inspector").evaluate((panel) => {
+      const { right } = panel.getBoundingClientRect();
+      const pad = Number.parseFloat(getComputedStyle(panel.querySelector("header")!).paddingRight);
+      return [...panel.querySelectorAll("header ~ * *")]
+        .filter((element) => element.getBoundingClientRect().right > right - pad + 0.5)
+        .map((element) => element.textContent?.slice(0, 60));
+    });
+    expect(past, "nothing reaches into the panel's right margin").toEqual([]);
+    const path = page.getByTestId("workarounds-path");
+    await expect(path).toHaveText(folder.split("/").at(-1)!);
+    await expect(path).toHaveAttribute("title", worktree);
+  });
+}
