@@ -85,6 +85,17 @@ test("a red run is rerun in place, and only a workflow whose manual runs count i
   assert.match(nextStepFor({ workflow: beta, verdict: absentBeta, repo: "owner/name", ref: "v9.9.9" }), /gh workflow run windows-beta-check\.yml/);
 });
 
+test("a push run a newer push replaced while it waited is run again by its id, not waited for", () => {
+  const replaced = run(7, "2026-12-24T10:00:00Z", "completed", "cancelled");
+  const judged = (runs) => judgeWorkflowRuns({ runs, workflow: checks });
+  const verdict = judged([replaced]);
+  assert.deepEqual([verdict.ok, verdict.state, verdict.run.databaseId], [false, "absent", 7]);
+  assert.match(verdict.message, /cancelled before it gave a verdict/);
+  assert.equal(nextStepFor({ workflow: checks, verdict, repo: "owner/name", ref: "v9.9.9" }), "Rerun it with: gh run rerun 7 --repo owner/name");
+  assert.equal(judged([{ ...replaced, status: "queued", conclusion: "" }]).state, "running", "its rerun is waited for");
+  assert.equal(judged([replaced, run(6, "2026-12-24T09:00:00Z", "completed", "success")]).state, "success");
+});
+
 /** Runs the command against a stand-in `gh` that answers each workflow file with `runsByFile`. */
 function runCommand(runsByFile, jobs = everyJob) {
   const dir = mkdtempSync(join(tmpdir(), "release-ci-runs-"));

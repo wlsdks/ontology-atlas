@@ -173,7 +173,7 @@ inputs, and runs up to four lanes in parallel: the type check, lint on the
 changed files, the Node tests the change maps, and the crate-boundary
 contract (`family_boundary`) when a crate manifest, a route tree or the register
 in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row.
-It runs no Vitest: the Unit · Contract shards in Checks run the tests a change
+It runs no Vitest: Checks runs the tests a change
 reaches on every landing, and the hook's own unit lane had been 80% of local
 push time while finding at most one real failure in three days
 (`docs/records/decisions/2026-12-20-ci-owns-unit-tests-not-pre-push-fda56087-82b4-4f16-bd79-c51730405598.md`).
@@ -278,19 +278,28 @@ counts as its composed catalogue). `pnpm checks:changed` plans the same suite
 once (`pnpm test:contracts`), documents included: a contract reads the tree from
 disk as often as through an import, so no list of files can say which one judges
 a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).
-On a push to main a ratchet compares with the previous main tip. A push to
-main whose Git tree an earlier Checks run passed in every job (the
-pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`)
-skips every lane and says which run it reused; any other push (a direct push,
-or a head that was behind main) plans like a pull request against the previous
-tip. The full set, including `pnpm knip` and every unit test, runs on a
+
+The plan also says how many machines a change takes (`machinesFor` in `scripts/ci/classify-change.mjs`):
+one for up to five minutes of work, then one more while it saves 1.5 s of waiting for each second of
+preparing it. Work is the tests' measured seconds and those of the long commands (`COMMAND_SECONDS`); a
+machine with other lanes gets fewer tests (`ATLAS_SHARD_LOADS`). A machine is prepared once and runs its
+lanes beside each other: every machine a part of the tests, the first the gates, the second (or only)
+one the MCP checks, the last the measurements, alone. A change of the planner or the workflow
+runs every gate and MCP check, and the unit tests that reach it. No list may name a file the Vitest
+configuration is loaded from: `vitest related` answers it with every test.
+
+Pushes to main share one group: a run that began finishes, and of those waiting only the newest stays.
+So a push plans, and its ratchets compare, from the newest commit of main whose own push run was green,
+and without one it runs every lane. A push whose Git tree an earlier Checks run passed in every job (the
+pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and
+says which run it reused, when the commit before it was green. The full set, including `pnpm knip` and every unit test, runs on a
 manual run without `compare_to`, which every release requires on its commit, so
 a suite no plan reached turns that run red before the release ships; `pnpm pr:land` and `pnpm main:health`, which every agent
-session reads as it starts, warn while main's runs are red. The unit shards
-split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
+session reads as it starts, warn while main's runs are red. The tests
+split over machines by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
 with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
-without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
-`vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
+without a DOM; one that needs `window` or `document` joins
+`scripts/data/vitest-dom-files.json`. `unit-node` shares one module graph per worker thread, so a
 file that mocks a module or changes a global, the environment or the clock runs
 alone, in `unit-node-isolated`; `contract-node` shares one the same way, beside
 `contract-node-isolated`; a DOM test that changes the time zone runs in
@@ -307,18 +316,16 @@ likewise rebuilds a `site-data` program older than its sources first
 it, a test that asks it fails at once with the command.
 The browser workflow keeps its own policy.
 
-One job per run builds each Rust program the lanes start (`MCP program`, and `Layout
-program` for `site-data`) on a cache miss and
-hands it to them as an artifact. The lanes start after it (`needs`), so none
-holds a runner while the build waits for one. A program is cached
+The plan job makes each Rust program the tests start (the MCP program, and `site-data` for the map's
+layout) ready, building it on a cache miss, and hands both to the machines as one artifact. The machines
+start after it (`needs`), so none holds a runner while a build waits for one. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
 the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
 app's version or the app's own dependencies. A push to `main` saves the program and the Rust build
 cache every pull request reads. A pull request that changes a program keeps its own build for its
 later runs, under a key `main` never asks for and GitHub shows to no other pull request; the job
-refuses a program recorded for other sources before it hands it on. The release program's size check, which the gates lane plans, runs in
-its own job (`MCP program size`) beside the lanes, since its fat-LTO build
-outlasted every other gate; it keeps a Rust cache of its own. A `package.json` change confined to `scripts` entries runs the checks
+refuses a program recorded for other sources before it hands it on. The release program's
+size check runs in the full set alone, which every release requires; no pull request or push runs it. A `package.json` change confined to `scripts` entries runs the checks
 for the files those scripts name plus the command-table, script-reference and
 `checks:changed` tests; any other `package.json` field still runs every lane.
 An edit under `scripts/lib/check-rules/` runs the advisor's own tests rather
@@ -337,8 +344,7 @@ command, beside each other. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
-only when the impact plan, Types · Lint · Docs, MCP program size, Unit ·
-Contract and MCP each succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
+only when the impact plan and every machine it asked for succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`: every night on main, on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
@@ -394,7 +400,8 @@ While a `Checks` or `Rust Checks` run of a push to `main` is red, it merges noth
 and names the run and the failed job; it asks once more right before the merge.
 `--repairs-main` merges the repair. The red is lifted by its own green rerun, or
 by a green run of a push made after its first attempt ended: one made earlier
-may have checked only its own difference. A run cut off by a time limit is red,
+may have checked only its own difference. A later push of `Checks` that waited lifts it too, when
+its plan started after the red ended. A run cut off by a time limit is red,
 and so is one being rerun. One that only lacked a machine, or that a person
 cancelled before a job failed, does not count, and one that cannot be read is a
 warning. A red whole run (Windows, macOS, the app on Linux) holds nothing: the
@@ -459,14 +466,10 @@ shows each lane's last time and the range of its recent passes from it.
 | **pre-push, whole hook** | 90 s | 2026-12-20, 89 pushes: 4,059 s of lane time, 3,247 s of it the unit lane (p90 105 s), which left the hook that day; re-measure from `atlas-push-times.tsv` | the common failure, found before CI |
 | pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
-| **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
-| Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
-| Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
-| Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and every contract |
-| Checks · MCP | 390 s | 146 s avg / 382 s max | the MCP boundary |
-| Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, program size, unit and MCP each `success` |
-| Checks · MCP program size | 900 s | not yet measured alone; its fat-LTO release build took 105-179 s inside the gates lane (2026-12) | the release MCP program within its size ceiling |
-| Checks · MCP program | — | not yet measured; the per-lane build took 102-114 s median before it moved here | the one build of the MCP program a run's lanes start |
+| **PR CI, wall clock** | 8 min | the plan, then the slowest machine | — |
+| Checks · Check impact plan | 60 s, plus a program build | estimated from the steps it joins: 16 s to start, 2 s to plan, 23 s to fetch two stored programs; a missing layout program took 148 s to build | a missing plan is RED; the programs the machines start |
+| Checks · Planned checks i/n | 480 s | not yet measured; the lanes ran apart until 2026-12-24 (gates 143 s, MCP 83 s, one third of the tests 183 s, each after 27-66 s of start-up) | the gates, the MCP boundary, every contract, the tests a change reaches, the measurements |
+| Checks · Required checks | 10 s | 3 s | the one context `main` requires: the plan and every machine it asked for `success` |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
 | Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
@@ -621,13 +624,13 @@ What each contributor command answers, sorted by command.
 | `pnpm test:persona:ask` | The persona panel's runner reads every card and question of the committed panel and keeps the designer's intent out of the prompt |
 | `pnpm test:walk` | The hidden walk app's edits each fit the source once, no file panel, Finder or notification call is left that could reach the person's screen, and the product names no part of the driver |
 | `pnpm tests:fail-first [base] [--head=<ref>] [--limit=<seconds>] [--json]` | Whether the tests of a fix can fail: for each `fix:` commit of `base..head` (default `origin/main..HEAD`) the Vitest and `node --test` cases it adds or changes run with every other file as it was before that commit, in a temporary worktree that borrows this checkout's `node_modules` and goes away at the end, on Ctrl+C too. It reads commits, so commit first; the checkout itself is never touched. It names first a fix whose every test was judged and holds without it, then each new test that holds without its fix too (often a fair guard of what must stay), then tests that ask for a name the old code lacks (they show nothing yet, and are no proof), and what it could not judge. A failure counts only when the same test passes there with the fix in place. Rust tests and browser specs are listed with the command to run by hand; a test that starts a Rust program is judged only when that program is built from the same sources. About 10 s per fix, four workers at most; it informs and blocks nothing |
-| `pnpm tests:repeat-changed [--base=<ref>] [--shard=<i>/<n>] [--passes=<n>] [<file>...]` | Whether a changed test gives one answer: each Vitest and `node --test` file that `base..HEAD` (default `origin/main`) adds or edits runs three times at once, with no retry, and a failure in any pass is red with the test's name and the command that runs it again. A new file runs in mixed orders; an edited one keeps the order written, and a fourth pass in a mixed order only reports. The three `Unit · Contract` jobs run it on every pull request that changes such a file. At most 200 files a change and 120 s a machine; browser specs, `*.perf.test.*` and quarantined files are left out, and what is left out is named in the log and the job summary. Outside CI it takes one of the machine-wide heavy slots, so many worktrees at once wait for each other. Named files replace the change and must finish |
+| `pnpm tests:repeat-changed [--base=<ref>] [--shard=<i>/<n>] [--passes=<n>] [<file>...]` | Whether a changed test gives one answer: each Vitest and `node --test` file that `base..HEAD` (default `origin/main`) adds or edits runs three times at once, with no retry, and a failure in any pass is red with the test's name and the command that runs it again. A new file runs in mixed orders; an edited one keeps the order written, and a fourth pass in a mixed order only reports. Every machine of `Checks` runs its part of it on every pull request that changes such a file. At most 200 files a change and 120 s a machine; browser specs, `*.perf.test.*` and quarantined files are left out, and what is left out is named in the log and the job summary. Outside CI it takes one of the machine-wide heavy slots, so many worktrees at once wait for each other. Named files replace the change and must finish |
 | `pnpm typecheck` | Types across every file, the generated route tree included |
 | `pnpm ui:audit -- --url=<base> --route=<path> [--setup=<module.mjs>]` | Prepare an interactive state with an optional local module, then measure rendered facts per width: horizontal overflow, occluded or unreachable controls, small touch targets, off-ramp type/radius/shadow values, low contrast, unequal repeated sets, scroll-end reserve |
 | `pnpm ui:count -- <mockup.html or URL> [--scope=<selector>] [--width=1440]` | How much a screen shows at once: text pieces, words, pieces with a figure, type sizes, colours, type styles, and texts that stand more than once. It has no limit; the designer compares a draft with the version before it |
 | `pnpm ui:look -- --route=<path> [--vault=fixture\|sample\|<dir>] [--widths=1440] [--do=press:<key>\|type:<text>\|click:<selector>] [--audit]` | Builds and serves the static export on a free port (or uses `--url`), opens each route in a test browser that answers the app's native calls (the faked app runtime) with the vault attached, and prints one screenshot path per route and width. Each `--do` runs in the order given once the screen is ready, so a look can open a palette with a query: `--do=press:Meta+k --do=type:order` |
 | `pnpm ui:values -- <screenshot.png> [...] [--width=480] [--cuts=60,93]` | Where a screen's weight falls: each screenshot is blurred, reduced to three values (dark, middle, light) and written beside the original as `<name>-values.png`, with the centre of visual weight ringed and the largest light regions boxed; it prints the light share, the centre and those regions. It judges nothing; the designer checks that the light value holds the hero alone |
-| `pnpm unit:durations -- <timings dir>` | Rebalances the Unit · Contract shards from downloaded `vitest-timings-*` artifacts of a full run; keys a file no longer has in its project are dropped, and with no folder it only drops them |
+| `pnpm unit:durations -- <timings dir>` | Rebalances how the tests split over CI's machines from downloaded `vitest-timings-*` artifacts of a full run; keys a file no longer has in its project are dropped, and with no folder it only drops them |
 | `pnpm walk -- <build\|start\|do\|stop\|clean> …` | Uses the real macOS app out of sight, for the `usability-inspector`: `build` copies the source to its own worktree, makes the edits of `scripts/walk/harness/edits.mjs` there and builds "Atlas Walk", which shows no window, takes no focus, opens no file panel or Finder and has its own identity and an empty home per walker; `do` presses, types, takes pictures of the page and checks what a return loses (`trip:`). `idle:<seconds>` leaves the screen alone and counts what ran meanwhile: the page's calls by name, the Git programs by subcommand (for a walker started with `--count-git`), and the CPU of the app and of the page's process beside the load. `pnpm walk` alone prints the steps. The product holds none of it. A build takes minutes; macOS only |
 | `pnpm waste:scan` | What the last seven days spent that left nothing behind, beside the seven days before: decisions undone within three days, fixes that rewrote a fix already on main and the folders where that keeps happening, agent turns past their cap, red runs and reruns. Reads Git, local Claude Code transcripts and `gh run list` in about 80 seconds, and writes nothing. `/cut-waste` starts from it |
 | `pnpm who-catches-what` | For each `fix` change among the 200 merged before `bf6670e469`, whether it corrected lines an earlier change wrote, which change, how long before, and what caught the fault, by the sealed rule in `scripts/records/who-catches-what-rule.md`; then how many concepts in `docs/ontology` are checked, stale or undated by `validate_vault`'s evidence rule. Reads Git, `gh` and the vault (`docs/specs/2026-11-27-when-people-cannot-keep-up.md`, criteria 2 and 3) |

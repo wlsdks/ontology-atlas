@@ -192,6 +192,13 @@ const TIME = /\b\d+(?:\.\d+)?\s?m?s\b/g;
 /** What a test runner prints of tests that passed, of its totals and of the clock. */
 const NOT_A_FAILURE = /^(?:[✓✔▶ℹ]|(?:RUN|Test Files|Tests|Start at|Duration)\b|$)/;
 
+/** The lines of a failed run that name what failed, or its last ones when none does. */
+function namesOfFailure({ output }) {
+  const lines = output.replace(COLOR, '').split('\n').map((line) => line.trimEnd()).filter(Boolean);
+  const named = [...new Set(lines.filter((line) => /^\s*(?:FAIL\s|✖|not ok\b|\w*(?:Error|Timeout)\w*:)/.test(line)))];
+  return (named.length > 0 ? named : lines).slice(-8);
+}
+
 /** Whether two runs failed with the same words, in any order. A run that said nothing shows nothing. */
 function failedAlike(one, other) {
   const failure = ({ output }) => output.replace(COLOR, '').split('\n')
@@ -247,6 +254,7 @@ export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () 
       if (run.passed) continue;
       if (run.error) return end('error', `${name}: ${run.ended}`);
       log(`shared tests: ${name}: ${run.ended}; running it once more`);
+      for (const line of namesOfFailure(run)) log(`  ${line}`);
       run = runIn(worktree, each);
       if (run.passed) {
         log(`shared tests: ${name} passed the second time, so it is unsteady, not broken`);

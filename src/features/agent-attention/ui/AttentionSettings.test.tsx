@@ -70,16 +70,16 @@ describe('AttentionSettings', () => {
     renderSettings();
     await within(row('agentAttention.dock')).findByText('Taskbar flash');
     fireEvent.click(screen.getByTestId('app-settings-agentAttention.test-send'));
-    expect(await screen.findByTestId('app-settings-agentAttention.test-status')).toHaveTextContent(
+    await vi.waitFor(() => expect(screen.getByTestId('app-settings-agentAttention.test-status')).toHaveTextContent(
       'Sent. If no banner appeared, allow Atlas in Settings › System › Notifications.',
-    );
+    ));
   });
 
   it('sends a test and states the result in the row', async () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     fireEvent.click(screen.getByTestId('app-settings-agentAttention.test-send'));
-    expect(await screen.findByTestId('app-settings-agentAttention.test-status')).toHaveTextContent(/^Sent\./);
+    await vi.waitFor(() => expect(screen.getByTestId('app-settings-agentAttention.test-status')).toHaveTextContent(/^Sent\./));
     expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', {
       title: 'Atlas can reach you',
       body: 'This is how Atlas tells you an agent needs you.',

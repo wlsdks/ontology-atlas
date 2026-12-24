@@ -29,6 +29,8 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'checks.yml',
     events: ['push'],
     name: 'post-merge Checks run',
+    // It plans from the last green commit when it starts, which can be long after it was created.
+    planJob: 'Check impact plan',
     red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
     idle: null,
     holdsMerges: true,
@@ -90,13 +92,21 @@ function sinceLastGreen({ lastGreen, merges }) {
 /**
  * The run that says whether `main` holds merges, among push `rows`, newest first. A red run counts
  * until its own rerun passes or a push run created after its first attempt ended does: a run created
- * earlier may have planned only its own difference, and a later failed rerun undoes no repair. Red
+ * earlier may have planned only its own difference, and a later failed rerun undoes no repair. With
+ * `planJob`, the job in which a push plans from the last green commit, a later push also lifts it when
+ * that job started after the red ended, however long the run had waited. Red
  * is a job that failed on any attempt, or was cut off; not one that no runner took or that a person
  * cancelled (`cancelledByPerson`), nor one that only read others. Without a red run it is the newest
  * one with a verdict, and `null` when none has one that can be read.
  */
-export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
-  const liftedAfter = (end) => rows.some((row) => row.conclusion === 'success' && Date.parse(row.createdAt) > end);
+export function holdingRun({ rows, jobsOf, cancelledByPerson, planJob = null }) {
+  const planned = new Map();
+  const plannedAt = (row) => {
+    if (!planned.has(row)) planned.set(row, Date.parse(jobsOf(row.databaseId)?.find((job) => job.name === planJob)?.started_at));
+    return planned.get(row);
+  };
+  const liftedAfter = (end, red) => rows.some((row) => row.conclusion === 'success' && (Date.parse(row.createdAt) > end
+    || (planJob !== null && Date.parse(row.createdAt) > Date.parse(red.createdAt) && plannedAt(row) > end)));
   let verdict = null;
   let unread = null;
   for (const row of rows) {
@@ -105,13 +115,13 @@ export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
       continue;
     }
     const rerun = row.attempt > 1;
-    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt)))) continue;
+    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt), row))) continue;
     const jobs = jobsOf(row.databaseId, { everyAttempt: rerun });
     if (!jobs) {
       unread ??= row;
       continue;
     }
-    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))))) continue;
+    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))), row)) continue;
     const failed = jobs.filter((job) => job.status === 'completed' && !['success', 'skipped'].includes(job.conclusion)
       && !neverAcquiredRunner(job) && !readsOtherJobs(job) && !(job.conclusion === 'cancelled' && cancelledByPerson(job.id)));
     const ended = row.conclusion && row.conclusion !== 'cancelled';
@@ -188,7 +198,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), wholeRustRun: Boolean(check.wholeRustRun), holdsMerges: Boolean(check.holdsMerges) }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), wholeRustRun: Boolean(check.wholeRustRun), holdsMerges: Boolean(check.holdsMerges), planJob: check.planJob ?? null }) ?? null;
 }
 
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */

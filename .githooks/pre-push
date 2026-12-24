@@ -164,8 +164,8 @@ touched "$TS" "$APP" && lane typecheck 'pnpm exec tsc -b'
 # ESLint is per-file, so linting the whole tree to judge one changed file costs
 # 84.9 s to learn what a few seconds can say (measured 2026-09-12). A configuration
 # change is the exception — it can move every file's verdict — and still lints
-# everything. CI's `Types · Lint · Docs` runs the repo-wide pass on every PR either
-# way, so nothing is lost, only moved off the push.
+# everything. CI's `Checks` lints the changed files again, and
+# everything in its full set, so nothing is lost, only moved off the push.
 if touched '^eslint\.config\.mjs$'; then
   lane lint 'pnpm lint'
 elif [ -s "$TMP/lint-files" ]; then
@@ -184,7 +184,7 @@ proven() {
   [ "$proof" = yes ]
 }
 if touched "$APP"; then
-  echo '[pre-push] unit: Vitest runs in CI (Checks, Unit shards) on every landing; for feedback now, run pnpm checks:changed -- --run'
+  echo '[pre-push] unit: Vitest runs in CI (Checks) on every landing; for feedback now, run pnpm checks:changed -- --run'
 fi
 # The crate-boundary contract reads every crate manifest, the route trees and the register in
 # docs/ARCHITECTURE.md it generates. Its inputs are those of its `checks:changed` row
