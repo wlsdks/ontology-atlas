@@ -58,7 +58,7 @@ on this repository the model picked 44 to 49% rightly.
 | Id | Item | Done when | State |
 |---|---|---|---|
 | C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | doing (#5084) |
-| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | todo |
+| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | doing: the question changed and was tried by hand (Revisions); waits for the owner's marks |
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
 | C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | doing (#5085) |
 | C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | doing (#5063) |
@@ -74,7 +74,7 @@ on this repository the model picked 44 to 49% rightly.
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | dropped (not reproduced: 23 tries in the hidden app all stood at the end; see Revisions) |
 | D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | doing (#5086); search finds both by name with #5073 |
 | D6 | A question in Needs you lacks context | It says which document and why it is asked | done (#5083) |
-| D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | doing (#5074) |
+| D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | done (#5074) |
 | D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | todo; the commit title after #5050 |
 
 ## E. Not checked yet
@@ -116,3 +116,10 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   nothing to correct (13 of 24 judged works on a stranger's repository), so the plan now asks which
   sentences of the map became untrue since the last check, and whether that was meant. It is tried by
   hand before anything is drawn.
+- 2026-12-24: C2 tried by hand, with the pass marks written before the run. One read-only agent (Claude
+  Opus 5.6) compared the map with the 40 newest merges of product code and reported 14 rows; a second,
+  which had not written them, checked each against the code: 12 true, 1 partly, 1 already covered in
+  general words, none invented (86%; the mark was 80%). On 24 works of a stranger's repository: 13 rows,
+  10 true, 1 partly, 2 covered, none invented (77%), with both known wrong sentences and 2 of 4 known
+  gaps (the mark). Neither run read all the works. The third mark is the owner's: at least 2 rows that
+  were news worth having. With fewer, no screen is built and the question joins the scheduled recheck.
