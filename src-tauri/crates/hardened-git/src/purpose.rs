@@ -4,7 +4,8 @@
 use crate::HardeningError;
 use crate::argv::subcommand_at;
 
-/// Whoever may change a repository now. `act-door`'s `Turn` is the one there is outside tests
+/// Whoever may change a repository now: that a turn is held, and not that it is the one of the
+/// repository the run is for, which the caller claims. `act-door`'s `Turn` is the one there is outside tests
 /// (`source-rules/tests/structure_rules/turns.rs`), and `act-door` is above this crate.
 pub trait MayChange {}
 
@@ -51,7 +52,7 @@ pub(crate) enum Index {
 
 /// These change nothing, whatever stands behind them. `merge-tree` and `mktree` keep what they make
 /// as objects that nothing names, as a question that has to fetch one does.
-const ONLY_ASK: [&str; 23] = [
+const ONLY_ASK: [&str; 22] = [
     "blame",
     "cat-file",
     "check-attr",
@@ -61,7 +62,6 @@ const ONLY_ASK: [&str; 23] = [
     "diff-tree",
     "fmt-merge-msg",
     "for-each-ref",
-    "grep",
     "log",
     "ls-files",
     "ls-remote",
@@ -89,13 +89,19 @@ fn only_asks<S: AsRef<str>>(args: &[S], index: Index) -> bool {
     let has = |one_of: &[&str]| words.iter().any(|word| one_of.contains(word));
     match verb {
         "config" => has(&["--get", "--get-all", "--get-regexp", "--list"]),
-        "hash-object" => !has(&["-w"]),
+        // The words of a program to open what it finds in.
+        "grep" => !words
+            .iter()
+            .any(|word| has_letter(word, 'O') || word.starts_with("--op")),
+        "hash-object" => !words.iter().any(|word| has_letter(word, 'w')),
         "remote" => matches!(words.as_slice(), [] | ["get-url", ..]),
         "sparse-checkout" => words.first() == Some(&"check-rules"),
         "symbolic-ref" => {
             // The second name would be the one it is set to.
-            let names = words.iter().filter(|word| !word.starts_with('-')).count();
-            names == 1 && !has(&["-d", "--delete"])
+            let (options, names): (Vec<&str>, Vec<&str>) =
+                words.iter().partition(|word| word.starts_with('-'));
+            let only_reads = |option: &&str| ["-q", "--quiet", "--short"].contains(option);
+            names.len() == 1 && options.iter().all(only_reads)
         }
         "update-index" => index == Index::OfTheCaller,
         "worktree" => words.first() == Some(&"list"),
@@ -106,6 +112,12 @@ fn only_asks<S: AsRef<str>>(args: &[S], index: Index) -> bool {
 fn verb_of<S: AsRef<str>>(args: &[S]) -> &str {
     let at = subcommand_at(args);
     at.and_then(|at| args.get(at)).map_or("", AsRef::as_ref)
+}
+
+/// Whether `word` is a group of short options with `letter` in it. The value of one can stand in the
+/// same word, so this may say yes for a question.
+fn has_letter(word: &str, letter: char) -> bool {
+    word.starts_with('-') && !word.starts_with("--") && word.contains(letter)
 }
 
 /// `diff` and `log` write what they say into the file that `--output` names.
@@ -139,7 +151,12 @@ mod tests {
             &["config", "k", "--", "--get"],
             &["diff", "--output=/elsewhere"],
             &["fetch", "--prune", "origin"],
+            &["grep", "-Oless", "x"],
+            &["grep", "-nO", "x"],
+            &["grep", "--open-files-in-pager=less", "x"],
             &["hash-object", "-w", "--stdin"],
+            &["hash-object", "-tw", "blob", "note.md"],
+            &["hash-object", "-wt", "blob", "note.md"],
             &["init"],
             &["log", "--output", "/elsewhere"],
             &["merge", "--abort"],
@@ -153,6 +170,9 @@ mod tests {
             &["stash"],
             &["symbolic-ref", "HEAD", "refs/heads/x"],
             &["symbolic-ref", "--delete", "HEAD"],
+            &["symbolic-ref", "--delet", "HEAD"],
+            &["symbolic-ref", "-qd", "HEAD"],
+            &["symbolic-ref", "-m", "why", "HEAD"],
             &["tag", "v1"],
             &["update-index", "-z", "--index-info"],
             &["update-ref", "-d", "refs/heads/x"],
@@ -184,6 +204,7 @@ mod tests {
             ],
             &["config", "--local", "-z", "--get-regexp", "^branch"],
             &["diff", "--output-indicator-new=+", "--", "--output=note.md"],
+            &["grep", "-n", "-I", "x", "--", "-O"],
             &["hash-object", "--stdin", "--no-filters"],
             &["remote"],
             &["remote", "get-url", "--all", "origin"],
