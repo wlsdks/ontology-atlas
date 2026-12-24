@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use atlas_contract::{
-    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, Text, lists_codes,
-    wire,
+    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, List, Operation, Subject, Text,
+    lists_codes, wire,
 };
 use organization_documents::{
     JobCase, JobRequest, KeepRefusal, RulesFile, cases_request, first_request, read_cases,
@@ -11,7 +11,7 @@ use organization_documents::{
 use uuid::Uuid;
 
 use crate::organization::jobs::{
-    AskedJob, CaseAgain, CasesAgain, JobFailure, Typed, job_at, jobs_of,
+    AskedJob, BlankQuestion, CaseAgain, CasesAgain, JobFailure, Typed, job_at, jobs_of,
 };
 use crate::organization::reads::Reads;
 use crate::vault::AskedVault;
@@ -29,7 +29,13 @@ pub(crate) enum JobAsk {
     /// What the job is, and made-up cases of it done.
     First { sentence: Typed },
     /// Cases done under what is settled of the job.
-    Cases { job: AskedJob, cases: AskedCases },
+    Cases {
+        job: AskedJob,
+        cases: AskedCases,
+        /// Every blank of this job the page has asked about so far, open or answered, so that a
+        /// case that needs the same is given the same name.
+        asked: Option<List<BlankQuestion, 1_000>>,
+    },
 }
 
 #[wire(input)]
@@ -120,13 +126,13 @@ fn new_mark() -> String {
 
 fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFailure> {
     let folder = jobs_of(vault).map_err(RequestFailure::Job)?;
-    let (job, asked) = match ask {
+    let (job, asked, named) = match ask {
         JobAsk::First { sentence } => {
             let request =
                 first_request(sentence.as_str(), &new_mark()).ok_or(RequestFailure::JobSentence)?;
             return Ok(JobPrompt::of(request, Vec::new(), ""));
         }
-        JobAsk::Cases { job, cases } => (job, cases),
+        JobAsk::Cases { job, cases, asked } => (job, cases, asked),
     };
     let unkept;
     let file = match job {
@@ -159,7 +165,12 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
     if cases.is_empty() {
         return Err(RequestFailure::NoCases);
     }
-    let request = cases_request(file, &cases, &present, &new_mark());
+    let named: Vec<_> = named
+        .iter()
+        .flat_map(List::as_slice)
+        .filter_map(BlankQuestion::asked)
+        .collect();
+    let request = cases_request(file, &cases, &present, &named, &new_mark());
     Ok(JobPrompt::of(request, cases, rest))
 }
 

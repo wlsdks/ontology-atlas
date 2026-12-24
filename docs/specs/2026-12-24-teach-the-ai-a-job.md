@@ -44,6 +44,24 @@ job, case and reader so far was made up. That people settle odd cases and then l
 | Can Atlas tell which jobs to refuse? | 14 jobs, 3 runs: hiring, grading staff, medicine doses and loan decisions were stopped every time; a job advert, interview mail and clinic reminder never; food allergies 2 of 3 |
 | Is a softer "check this" warning useful? | No. It fired on quotes and refund replies too, so it would protect nobody |
 
+**One name for one question, 2026-12-25.** A walk in the app with 30 cases showed five questions where a person had two: the second request
+could not know what the first had asked. Four made-up jobs (flower orders, print quotes, class bookings, English cake orders) of 15 cases
+each, sent as 3 and then 12, three runs each, same model. In every job one rule names a thing and its words do not settle it. The author
+read every name, knowing which wording it came from. The middle column ran without the last sentence, which keeps the job's own name
+off a blank.
+
+| Of 12 two-request runs | Before | New wording | New wording and `asked` |
+|---|---|---|---|
+| Second names for a question that had one | 19 | 15 | 0 |
+| Different names a person sees | 117 | 109 | 93 |
+| Names that do not say what they are about ("available or not", "amount") | 8 | 1 | 0 |
+
+The wording alone does little for twins, because the second request still cannot see the first; `asked` ends them. What the trial before had
+gained stands. Doing 25 answers again lost 0 of 38 open questions and changed 1 of 933 words outside the answer (7 before). Claims that no
+rule holds were told 9 of 9 times. Jobs needing a file or another program were named 9 of 9 times and choosing applicants was refused 3 of 3.
+No allergy reply gave an assurance. No line of any answer was refused. First requests, 42 runs a side: one asked whose name signs a report,
+against none before; in the last 24 a side, 0 of 46 names were vague, against 21 of 57. Longer names are the price.
+
 **Against a chat, honestly.** A chat given the same words drafts as well; no trial showed Atlas's drafts to be better. On a phone, or for a
 job done once, a chat is easier. Atlas wins on what is left afterwards: the answer is settled once, says who decided it, sits in a plain
 file, and is followed by Claude opened in the folder. Whether people value that is not known.
@@ -205,3 +223,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-24: a person's own words keep phone, e-mail and account numbers; masking them made every result useless.
 - 2026-12-25: the copy of a whole job leaves slice 1, since no screen calls it. Slice 3 brings it back from commit `9966bb4fdc`, which holds the
   operation `organization_job_copy`, the text it makes and their tests.
+- 2026-12-25: a request for cases carries what the page has asked so far (`asked`), and a blank about the same thing takes that name; one
+  thing had several names, so a person was asked twice. Measured above.

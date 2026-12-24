@@ -64,7 +64,9 @@ pub use job_answer::{
     AboutJob, BlankEnd, CaseResult, JobAnswer, JobQuestion, JobStop, LineRefusal, RefusedLine,
     ResultBlank, judge_answer,
 };
-pub use job_request::{JobRequest, JobRun, PresentResult, cases_request, first_request};
+pub use job_request::{
+    AskedBlank, JobRequest, JobRun, PresentResult, cases_request, first_request,
+};
 pub use measures::{
     MeasureCaution, MeasureReading, MeasureTarget, MeasureValue, MeasureVerdict,
     MeasureVerdictKind, MeasuredGoal, OrganizationMeasure, OrganizationMeasures, TargetBound,

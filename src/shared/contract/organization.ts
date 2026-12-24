@@ -46,6 +46,15 @@ export type AskedVault = string;
 export type BlankEnd = "decide" | "fill";
 
 /**
+ * A blank and the question it has.
+ */
+export type BlankQuestion = {
+/**
+ * The blank's name.
+ */
+about: string, question: string, };
+
+/**
  * A case to do again.
  */
 export type CaseAgain = {
@@ -116,7 +125,12 @@ refusedLines: Array<RefusedLine>,
  */
 rules: Array<number>, };
 
-export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases", job: AskedJob, cases: AskedCases, };
+export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases", job: AskedJob, cases: AskedCases,
+/**
+ * Every blank of this job the page has asked about so far, open or answered, so that a
+ * case that needs the same is given the same name.
+ */
+asked?: Array<BlankQuestion> | null, };
 
 /**
  * One case, masked.
@@ -270,10 +284,8 @@ export type ResultBlank = { name: string, end: BlankEnd, };
 /**
  * A result as the page holds it, its blanks as the answer wrote them.
  */
-export type ResultNow = { text: string, questions: Array<ResultQuestion>,
+export type ResultNow = { text: string, questions: Array<BlankQuestion>,
 /**
  * The `rules` of the answer it came with.
  */
 rules: Array<number>, };
-
-export type ResultQuestion = { about: string, question: string, };

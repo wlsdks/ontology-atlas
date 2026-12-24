@@ -6,8 +6,8 @@
 use atlas_contract::{FailureClass, FailureCode, List, Text, lists_codes, wire};
 use confined_files::VaultRoot;
 use organization_documents::{
-    CASES_MAX, HandReceipt, JobCase, KeepRefusal, PresentResult, RulesDocument, RulesFolder,
-    SaidWords, Signature, ToKeep, keep_answer,
+    AskedBlank, CASES_MAX, HandReceipt, JobCase, KeepRefusal, PresentResult, RulesDocument,
+    RulesFolder, SaidWords, Signature, ToKeep, keep_answer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -106,16 +106,24 @@ pub(crate) struct CaseAgain {
 #[derive(Debug, Clone)]
 pub(crate) struct ResultNow {
     text: Text<200_000>,
-    questions: List<ResultQuestion, 1_000>,
+    questions: List<BlankQuestion, 1_000>,
     /// The `rules` of the answer it came with.
     rules: List<u32, 10_000>,
 }
 
+/// A blank and the question it has.
 #[wire(input)]
 #[derive(Debug, Clone)]
-pub(crate) struct ResultQuestion {
+pub(crate) struct BlankQuestion {
+    /// The blank's name.
     about: Typed,
     question: Typed,
+}
+
+impl BlankQuestion {
+    pub(super) fn asked(&self) -> Option<AskedBlank> {
+        AskedBlank::new(self.about.as_str(), self.question.as_str())
+    }
 }
 
 /// No more than one request takes.

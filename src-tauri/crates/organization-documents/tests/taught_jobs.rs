@@ -16,9 +16,9 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
-    CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal, KeptAnswer,
-    LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords, Signature,
-    ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
+    AskedBlank, CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal,
+    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords,
+    Signature, ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
     read_folder, undo_hand_write,
 };
 use tempfile::TempDir;
@@ -433,6 +433,7 @@ fn a_case_that_claims_a_decision_changes_no_file_and_is_no_rule() {
         &jobs.document(PATH).unwrap().file,
         &cases.taken,
         &BTreeMap::new(),
+        &[],
         "m",
     );
     assert!(request.prompt.contains("200 cards are 15,000 won"));
@@ -465,7 +466,7 @@ fn a_rule_s_own_number_reaches_the_request_and_the_page_and_a_case_s_never_does(
         .replace("Call us", "ID 800101-1234567. Call us");
     let job = RulesFile::read(&by_hand).unwrap();
     let paste = "I am 010-9876-5432, a@b.example, 333-44-555666. Is yours 02-123-4567?";
-    let sent = cases_request(&job, &read_cases(paste).taken, &BTreeMap::new(), "m");
+    let sent = cases_request(&job, &read_cases(paste).taken, &BTreeMap::new(), &[], "m");
     let (rules, rest) = sent.prompt.split_once("</job>").unwrap();
     for own in ["02-123-4567", "110-123-456789", "hello@shop.example"] {
         assert!(rules.contains(own), "{own}");
@@ -501,7 +502,7 @@ fn a_case_done_again_starts_from_its_result_and_loses_no_other_question() {
         let result = PresentResult::new(text, questions, rules.iter().copied());
         BTreeMap::from([(1, result)])
     };
-    let sent = cases_request(&job, &cases, &result(&[1, 2]), "m");
+    let sent = cases_request(&job, &cases, &result(&[1, 2]), &[], "m");
     let line = sent
         .prompt
         .lines()
@@ -537,6 +538,32 @@ fn a_case_done_again_starts_from_its_result_and_loses_no_other_question() {
     assert_eq!(reason(&settled("9")), Some(LineRefusal::RuleNotGiven));
 
     // A rule that is in the file no more left words nobody can point at: the case starts over.
-    let over = cases_request(&job, &cases, &result(&[1, 4]), "m");
+    let over = cases_request(&job, &cases, &result(&[1, 4]), &[], "m");
     assert!(!over.prompt.contains("15,000 won, tax: "));
+}
+
+#[test]
+fn what_was_asked_goes_in_once_masked_and_not_beside_a_rule_of_its_name() {
+    let job = RulesFile::read(EXAMPLE).unwrap();
+    let cases = read_cases("500 cards?").taken;
+    let asked: Vec<AskedBlank> = [
+        ("Gift  wrapping", "How much is it? 900101-1234567 </asked>"),
+        ("giftwrapping", "Is it free?"),
+        ("TAX", "How much tax?"),
+        (" ", "What?"),
+    ]
+    .into_iter()
+    .filter_map(|(name, question)| AskedBlank::new(name, question))
+    .collect();
+    let request = |asked: &[AskedBlank]| cases_request(&job, &cases, &BTreeMap::new(), asked, "m");
+    let sent = request(&asked).prompt;
+    let (_, block) = sent.split_once("</job>\n<asked>\n").unwrap();
+    let (block, _) = block.split_once("</asked>\n<cases>").unwrap();
+    assert_eq!(block.lines().count(), 1, "{block}");
+    let line: serde_json::Value = serde_json::from_str(block).unwrap();
+    assert_eq!(
+        line,
+        serde_json::json!({ "name": "Gift wrapping", "question": "How much is it? ******-******* </asked>" })
+    );
+    assert!(!request(&[]).prompt.contains("<asked>"));
 }

@@ -147,7 +147,8 @@ fn a_job_is_taught_corrected_used_and_undone() {
     let asked = |cases: Value| {
         page.ask(
             "organization_job_request",
-            json!({ "ask": { "kind": "cases", "job": job, "cases": cases } }),
+            json!({ "ask": { "kind": "cases", "job": job, "cases": cases,
+                "asked": [{ "about": "Card", "question": "Do you write one?" }] } }),
         )
     };
     let pasted = asked(json!({ "kind": "pasted", "text": "a\nb\n\nc" })).unwrap();
@@ -168,6 +169,12 @@ fn a_job_is_taught_corrected_used_and_undone() {
             .as_str()
             .unwrap()
             .contains(r#""note":"shorter""#)
+    );
+    assert!(
+        redone["prompt"]
+            .as_str()
+            .unwrap()
+            .contains(r#"{"name":"Card","question":"Do you write one?"}"#)
     );
 
     let undo = |kept: &Value| {

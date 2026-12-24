@@ -432,6 +432,7 @@ mod tests {
             &job,
             &read_cases("a\n\nb\n\nc").taken,
             &BTreeMap::new(),
+            &[],
             "m",
         )
         .run
