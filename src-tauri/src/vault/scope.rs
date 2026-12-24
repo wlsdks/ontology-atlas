@@ -278,12 +278,47 @@ pub(crate) fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<Pa
     Ok(canonical_path)
 }
 
-pub(crate) fn resolve_existing_inside(
+pub(super) fn resolve_existing_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
     let path = resolve_inside(root_path, relative_path)?;
     ensure_inside_canonical(root_path, &path)
+}
+
+/// Opens the file at `real`, a path [`resolve_existing_inside`] gave: a link put anywhere on it since
+/// then is refused, not followed.
+pub(super) fn open_real_file(real: &Path) -> Result<fs::File, String> {
+    #[cfg(unix)]
+    let file = {
+        use crate::directory_handles::{
+            FolderOpening, WalkError, open_file_at, open_folder_no_follow,
+        };
+        let (Some(folder), Some(name)) = (real.parent(), real.file_name()) else {
+            return Err("the path names no file".into());
+        };
+        let folder = open_folder_no_follow(folder, FolderOpening::PassThrough).map_err(
+            |error| match error {
+                WalkError::Root(error) | WalkError::Folder { error, .. } => error.to_string(),
+                WalkError::NotAbsolute | WalkError::UnsupportedComponent => {
+                    "the path is not a real one".into()
+                }
+            },
+        )?;
+        open_file_at(&folder, name).map_err(|(_, error)| error.to_string())?
+    };
+    #[cfg(windows)]
+    let file = confined_files::open_at_real_path(real).map_err(|error| error.to_string())?;
+    #[cfg(not(any(unix, windows)))]
+    let file = fs::File::open(real).map_err(|error| error.to_string())?;
+    if !file
+        .metadata()
+        .map_err(|error| error.to_string())?
+        .is_file()
+    {
+        return Err("not a regular file".into());
+    }
+    Ok(file)
 }
 
 #[cfg(not(unix))]

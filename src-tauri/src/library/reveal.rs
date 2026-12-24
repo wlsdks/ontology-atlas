@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::vault::{GrantedVault, resolve_existing_inside};
+use crate::vault::GrantedVault;
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 
@@ -54,7 +54,7 @@ pub(crate) fn reveal_vault_file_blocking(
 }
 
 fn vault_file(root_path: &str, relative_path: &str) -> Result<(), String> {
-    let path = resolve_existing_inside(root_path, relative_path)?;
+    let path = GrantedVault::named(root_path)?.existing(relative_path)?;
     if !path.is_file() {
         return Err("reveal target must be a file".into());
     }

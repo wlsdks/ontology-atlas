@@ -57,8 +57,6 @@ pub(crate) use scope::vault_root_rejection;
 
 /// The parts below the vault, or a refusal of a path that climbs out.
 pub(crate) use scope::normalize_relative_path;
-/// The file that is there, at its real path inside the granted vault.
-pub(crate) use scope::resolve_existing_inside;
 /// A folder of the vault held open for a write, on Windows, which has no `openat`.
 #[cfg(windows)]
 pub(crate) use scope::{create_directory_inside, held_parent, held_refusal};

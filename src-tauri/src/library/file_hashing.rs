@@ -10,7 +10,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::lower_hex::lower_hex;
-use crate::vault::resolve_existing_inside;
+use crate::vault::GrantedVault;
 
 #[expect(
     clippy::large_stack_arrays,
@@ -41,13 +41,14 @@ pub(super) fn copy_hashing(
     Ok((lower_hex(&hasher.finalize()), length))
 }
 
-fn hash_and_length(path: &Path) -> Result<(String, u64), String> {
-    let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
-    copy_hashing(&mut file, &mut std::io::sink()).map_err(|err| err.to_string())
+fn hash_file(mut file: fs::File) -> Result<String, String> {
+    copy_hashing(&mut file, &mut std::io::sink())
+        .map(|(hash, _)| hash)
+        .map_err(|err| err.to_string())
 }
 
 pub(crate) fn hash_path(path: &Path) -> Result<String, String> {
-    hash_and_length(path).map(|(hash, _)| hash)
+    hash_file(fs::File::open(path).map_err(|err| err.to_string())?)
 }
 
 /// The most files one call hashes: every byte of each is read before it answers.
@@ -74,8 +75,9 @@ pub fn hash_vault_files(
         }
         let mut hashes = Vec::with_capacity(relative_paths.len());
         for relative_path in relative_paths {
-            let sha256 = resolve_existing_inside(&root_path, &relative_path)
-                .and_then(|path| hash_path(&path))
+            let sha256 = GrantedVault::named(&root_path)
+                .and_then(|vault| vault.open_file(&relative_path))
+                .and_then(hash_file)
                 .ok();
             hashes.push(VaultFileHash {
                 relative_path,

@@ -94,6 +94,26 @@ fn a_granted_vault_that_a_link_took_the_place_of_is_read_by_nobody() {
     assert_eq!(window.concepts().len(), 0, "the other folder's words");
 }
 
+/// Between the answer that a path is inside the vault and the read, its folder may become a link.
+#[cfg(unix)]
+#[test]
+fn a_file_whose_folder_became_a_link_after_it_was_checked_is_not_opened() {
+    let base = crate::test_folder::TestFolder::canonical("swapped-between");
+    let [folder, outside] = ["vault/docs", "outside"].map(|name| base.join(name));
+    for (folder, text) in [(&folder, "own"), (&outside, "planted")] {
+        std::fs::create_dir_all(folder).unwrap();
+        std::fs::write(folder.join("note.md"), text).unwrap();
+    }
+    let vault = crate::vault::GrantedVault::at(&base.join("vault"));
+    let own = std::io::read_to_string(vault.open_file("docs/note.md").unwrap());
+    assert_eq!(own.unwrap(), "own");
+    let checked = vault.existing("docs/note.md").unwrap();
+    std::fs::rename(&folder, base.join("parked")).unwrap();
+    std::os::unix::fs::symlink(&outside, &folder).unwrap();
+    assert_eq!(std::fs::read_to_string(&checked).unwrap(), "planted");
+    assert!(super::scope::open_real_file(&checked).is_err());
+}
+
 // This test sets no grants, so the test build's gate answers yes; this pins the path-containment half of the boundary the gate rides on.
 // Unix-only: it needs a real symlink; canonicalisation guards both platforms.
 #[cfg(unix)]

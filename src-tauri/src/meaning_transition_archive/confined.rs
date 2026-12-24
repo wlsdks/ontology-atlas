@@ -308,12 +308,13 @@ pub(super) fn read_confined(
     limit: usize,
 ) -> Result<Vec<u8>, String> {
     checked_root(root_path, expected)?;
-    let target = crate::vault::resolve_existing_inside(root_path, relative)?;
-    let metadata = fs::symlink_metadata(&target).map_err(|e| e.to_string())?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit as u64 {
+    let file = crate::vault::GrantedVault::named(root_path)?.open_file(relative)?;
+    if file.metadata().map_err(|e| e.to_string())?.len() > limit as u64 {
         return Err("meaning transition member is not a bounded regular file".into());
     }
-    let bytes = fs::read(target).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit as u64 + 1), &mut bytes)
+        .map_err(|e| e.to_string())?;
     if bytes.len() > limit {
         return Err("meaning transition member exceeds byte budget".into());
     }

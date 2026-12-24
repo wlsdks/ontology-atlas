@@ -33,7 +33,7 @@ use confined_files::StoredRecord;
 
 use crate::vault::{
     GrantedVault, Over, ensure_vault_directory_blocking, normalize_relative_path,
-    resolve_existing_inside, write_vault_bytes_blocking,
+    write_vault_bytes_blocking,
 };
 
 pub(super) mod causes;
@@ -695,11 +695,14 @@ impl Vault {
     }
 
     fn read(&self, relative: &str) -> Option<String> {
-        let path = resolve_existing_inside(&self.root, relative).ok()?;
-        if std::fs::metadata(&path).ok()?.len() > DOCUMENT_MAX_BYTES {
+        let file = GrantedVault::named(&self.root)
+            .ok()?
+            .open_file(relative)
+            .ok()?;
+        if file.metadata().ok()?.len() > DOCUMENT_MAX_BYTES {
             return None;
         }
-        let text = std::fs::read_to_string(path).ok();
+        let text = std::io::read_to_string(file).ok();
         #[cfg(test)]
         crate::vault::may_change(&self.root);
         text

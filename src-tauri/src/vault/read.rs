@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use super::granted::GrantedVault;
 use super::scope::{canonical_root, resolve_existing_inside};
 use serde::Serialize;
 use std::fs;
@@ -123,8 +124,8 @@ pub(crate) fn read_vault_binary_file(
     relative_path: String,
 ) -> Result<tauri::ipc::Response, String> {
     crate::blocking::in_place(|| {
-        let path = resolve_existing_inside(&root_path, &relative_path)?;
-        read_stamped_bytes(&path).map(tauri::ipc::Response::new)
+        let file = GrantedVault::named(&root_path)?.open_file(&relative_path)?;
+        read_stamped_bytes(file).map(tauri::ipc::Response::new)
     })
 }
 
@@ -136,8 +137,7 @@ pub(crate) use ::confined_files::epoch_milliseconds as whole_milliseconds_since_
 const BINARY_MAX_BYTES: u64 = raw_source_text::SOURCE_MAX_BYTES;
 const BINARY_TOO_LARGE: &str = "vault-file-too-large";
 
-fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    let file = fs::File::open(path).map_err(|err| err.to_string())?;
+fn read_stamped_bytes(file: fs::File) -> Result<Vec<u8>, String> {
     let metadata = file.metadata().map_err(|err| err.to_string())?;
     if metadata.len() > BINARY_MAX_BYTES {
         return Err(BINARY_TOO_LARGE.to_string());
@@ -207,7 +207,7 @@ mod tests {
         let body: Vec<u8> = (0..=255).collect();
         std::fs::write(&file, &body).unwrap();
 
-        let stamped = super::read_stamped_bytes(&file).unwrap();
+        let stamped = super::read_stamped_bytes(std::fs::File::open(&file).unwrap()).unwrap();
 
         let (stamp, bytes) = stamped.split_at(8);
         assert_eq!(bytes, body.as_slice());
@@ -235,7 +235,7 @@ mod tests {
         for &size in claimed {
             sparse.set_len(size).unwrap();
             assert_eq!(
-                super::read_stamped_bytes(&file).unwrap_err(),
+                super::read_stamped_bytes(std::fs::File::open(&file).unwrap()).unwrap_err(),
                 super::BINARY_TOO_LARGE,
                 "{size}"
             );
@@ -356,7 +356,7 @@ mod tests {
         let single = super::read_vault_text_file(root.clone(), "old.md".into()).unwrap();
         assert_eq!(single.text, "# 1960");
         assert_eq!(single.last_modified, expected);
-        let stamped = super::read_stamped_bytes(&note).unwrap();
+        let stamped = super::read_stamped_bytes(std::fs::File::open(&note).unwrap()).unwrap();
         assert_eq!(
             i64::from_le_bytes(stamped[..8].try_into().unwrap()),
             expected

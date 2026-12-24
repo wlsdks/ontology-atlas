@@ -148,7 +148,7 @@ fn read_page(root: &VaultRoot, path: &str) -> Option<(FileStamp, Option<String>)
 }
 
 /// A source's units as `read_source_units` gives them; empty when it has no text.
-fn read_units(folder: &SourceFolder<'_>, path: &str) -> Option<(FileStamp, Vec<SourcePassage>)> {
+fn read_units(folder: &SourceFolder, path: &str) -> Option<(FileStamp, Vec<SourcePassage>)> {
     if !SourceFormat::of_file(path).has_reader() {
         return None;
     }

@@ -4,6 +4,7 @@
 //! The grant holds for the length of one act. A folder can be taken off the list, so a value is asked
 //! for when a command begins and never kept between two.
 
+use std::fs::File;
 use std::io::{self, Read};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -62,6 +63,17 @@ impl GrantedVault {
     /// The text of the file `relative`, with no link followed on the way.
     pub(crate) fn read_text(&self, relative: &Path) -> Result<String, String> {
         read_text_without_links(&self.0, relative)
+    }
+
+    /// The real path of what is at `relative`, by a link too as long as it leads into the vault. To
+    /// read a file there, [`Self::open_file`]: a link may take the place of a path once it is told.
+    pub(crate) fn existing(&self, relative: &str) -> Result<PathBuf, String> {
+        scope::resolve_existing_inside(&self.0.to_string_lossy(), relative)
+    }
+
+    /// The file [`Self::existing`] names, open.
+    pub(crate) fn open_file(&self, relative: &str) -> Result<File, String> {
+        scope::open_real_file(&self.existing(relative)?)
     }
 
     /// The files Atlas keeps beside its notes.

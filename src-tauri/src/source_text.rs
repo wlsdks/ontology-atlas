@@ -8,7 +8,7 @@ use raw_source_text::{
 };
 
 use crate::blocking::run_blocking;
-use crate::vault::{GrantedVault, resolve_existing_inside};
+use crate::vault::GrantedVault;
 
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
@@ -86,20 +86,17 @@ struct SourceVersion {
 }
 
 /// A granted folder whose sources are read; each file is checked against it as it is asked for.
-pub(crate) struct SourceFolder<'a> {
-    root_path: &'a str,
+pub(crate) struct SourceFolder {
+    granted: GrantedVault,
     vault: ::confined_files::VaultRoot,
 }
 
-impl<'a> SourceFolder<'a> {
+impl SourceFolder {
     /// Refuses a folder the person did not grant.
-    pub(crate) fn open(root_path: &'a str) -> Result<Self, String> {
-        Ok(Self {
-            root_path,
-            vault: GrantedVault::named(root_path)?
-                .open()
-                .map_err(|error| error.to_string())?,
-        })
+    pub(crate) fn open(root_path: &str) -> Result<Self, String> {
+        let granted = GrantedVault::named(root_path)?;
+        let vault = granted.open().map_err(|error| error.to_string())?;
+        Ok(Self { granted, vault })
     }
 
     pub(crate) fn path(&self) -> &std::path::Path {
@@ -108,7 +105,8 @@ impl<'a> SourceFolder<'a> {
 
     /// The file at `relative_path`, which no `..`, absolute path or link may lead out of the folder.
     fn file(&self, relative_path: &str) -> Result<::confined_files::ConfinedPath, String> {
-        resolve_existing_inside(self.root_path, relative_path)?
+        self.granted
+            .existing(relative_path)?
             .strip_prefix(self.vault.path())
             .ok()
             .and_then(|relative| self.vault.confined_file(relative))
