@@ -3,37 +3,46 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { folderHolder, folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { useIsScreenOnShow } from '@/shared/lib/navigation/use-is-screen-on-show';
 
-import { keptPanels } from '../model/kept-panels';
+import { folderBusyFor, heldProps, keptHolder, keptPanels, subscribeToFolderBusy } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 
-/**
- * While another conversation's turn holds this folder, this one is seated with its session off:
- * it starts and resumes nothing, and its Stop is that turn's.
- */
-export function useFolderBusy(keepKey: string, vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
-  const holder = useSyncExternalStore(folderHolds.subscribe, () => folderHolder(keepKey, vaultRoot), () => null);
-  return holder?.stop ? { stop: holder.stop, waiting: holder.waiting } : null;
+function useFolderHolders(key: string, vaultRoot: string | null) {
+  useSyncExternalStore(keptPanels.subscribe, () => keptHolder(key, vaultRoot), () => null);
+  useSyncExternalStore(folderHolds.subscribe, () => folderHolder(key, vaultRoot), () => null);
+}
+
+/** What holds this folder against a panel the keeper does not hold: its Stop is that conversation's. */
+export function useUnkeptFolderBusy(vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
+  useFolderHolders('', vaultRoot);
+  return folderBusyFor('', vaultRoot);
+}
+
+/** Whether a conversation whose key begins with `prefix` waits for another one of its folder, with a card that says why. */
+export function useIsHeldBack(prefix: string | null): boolean {
+  return useSyncExternalStore(
+    subscribeToFolderBusy,
+    () => prefix !== null && keptPanels.read().some((panel) => panel.key.startsWith(prefix) && Boolean(heldProps(panel.key, panel.props).folderBusy?.work)),
+    () => false,
+  );
 }
 
 export function KeptPanelSeat({ keepKey, props }: { keepKey: string; props: AcpChatPanelProps }) {
   const seatRef = useRef<HTMLDivElement>(null);
-  const held = useFolderBusy(keepKey, props.vaultRoot);
-  // A reading turn goes on beside the hold, and its panel gives way once it ends.
-  const atWork = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.isBusy(keepKey), () => false);
-  const folderBusy = atWork ? null : held;
-  const seated = folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props;
+  // Draws the seat again as the folder is held or let go, so `update` lets go of what ended there meanwhile.
+  useFolderHolders(keepKey, props.vaultRoot);
+  useSyncExternalStore(keptPanels.subscribe, () => keptPanels.isBusy(keepKey), () => false);
   const isScreenOnShow = useIsScreenOnShow();
-  const latest = useRef({ seated, isScreenOnShow });
+  const latest = useRef({ props, isScreenOnShow });
   useLayoutEffect(() => {
-    latest.current = { seated, isScreenOnShow };
+    latest.current = { props, isScreenOnShow };
   });
   useLayoutEffect(() => {
     // Asked through the ref: seating again moves the panel's node, which sets its scroll back to the top.
-    seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current.seated, () => latest.current.isScreenOnShow()));
+    seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current.props, () => latest.current.isScreenOnShow()));
     return () => keptPanels.leave(keepKey);
   }, [keepKey]);
   useLayoutEffect(() => {
-    keptPanels.update(keepKey, seated);
+    keptPanels.update(keepKey, props);
   });
   return <div ref={seatRef} className="contents" data-kept-agent-seat={keepKey} />;
 }

@@ -479,6 +479,22 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     expect(methods().filter((said) => said.startsWith('session/set_mode'))).toHaveLength(1);
   });
 
+  it('stops the program that left the asking mode at rest and then goes on by itself', async () => {
+    const { chat, notices } = await asking();
+    await hear(movedTo('acceptEdits'));
+    await waitFor(() => expect(notices()).toEqual(['mode-set-back']));
+    await told('mode-narrowed-in-the-turn', 62);
+    await waitFor(() => expect(chat.current.status).toBe('ready'));
+    await hear(movedTo('acceptEdits'));
+    expect(cancels()).toBe(0);
+
+    const goesOn = { type: 'system', subtype: 'session_state_changed', state: 'running' };
+    await hear(JSON.stringify({ jsonrpc: '2.0', method: '_claude/sdkMessage', params: { sessionId: chat.current.sessionId, message: goesOn } }));
+    expect(notices().at(-1)).toBe('mode-stopped');
+    expect(cancels()).toBe(1);
+    expect(chat.current.turnStopping).toBe(true);
+  });
+
   it('stops the turn when the program moves right behind its own confirmation', async () => {
     const { chat, notices } = await asking();
     program.onSetMode = (id, modeId) => {

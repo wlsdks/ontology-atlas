@@ -233,7 +233,7 @@ pub(crate) const fn source_reading() -> Reading {
     }
 }
 
-/// A table a test writes, with no key and no `login` in it.
+/// A table a test writes, with no key, no `login` and no session in it.
 #[cfg(test)]
 pub(crate) fn table_of(processes: impl Into<Vec<ProcessFacts>>) -> ProcessTable {
     ProcessTable {
@@ -242,6 +242,7 @@ pub(crate) fn table_of(processes: impl Into<Vec<ProcessFacts>>) -> ProcessTable 
             births: HashMap::new(),
         },
         logins: HashMap::new(),
+        session_leaders: std::collections::HashSet::new(),
     }
 }
 

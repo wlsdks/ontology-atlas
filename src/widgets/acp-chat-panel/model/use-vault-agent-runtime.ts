@@ -8,7 +8,6 @@ import {
   vaultSelfReadSlot,
 } from "@/features/acp-session";
 import { useVaultConnectors } from "@/features/mcp-connectors";
-import { keptAwayRuntimeId } from "./kept-panels";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
@@ -39,9 +38,8 @@ export function selectVaultAgentRuntimes(
 }
 
 /**
- * The tool a dock holds as each scan answers: the one it already holds (or a conversation kept out of
- * sight holds), else the app's default tool, else the first usable one. A folder's own last choice
- * is seated afterwards by `useRememberedTool`, which outranks both.
+ * The tool a dock holds as each scan answers: the one it already holds, else the app's default tool,
+ * else the first usable one. `useRememberedTool` then seats what the folder itself says, which outranks both.
  */
 export function scannedRuntimeId(
   usable: ReadonlyArray<{ id: string }>,
@@ -104,7 +102,7 @@ export function useVaultAgentRuntime(
       const usable = selectVaultAgentRuntimes(list);
       setRuntimes(usable);
       setRuntimeId((current) =>
-        scannedRuntimeId(usable, current ?? keptAwayRuntimeId(), readAgentDefaults().conversation.runtime),
+        scannedRuntimeId(usable, current, readAgentDefaults().conversation.runtime),
       );
     };
     void detectAcpRuntimes()

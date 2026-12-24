@@ -6,6 +6,7 @@ import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session'
 import { cutOffActs } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { seatAsker } from '@/features/workarounds-fix';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -94,6 +95,7 @@ export function ForYouPage() {
             setSettledAt(Date.now());
             return;
           }
+          if (row.kind === 'ask') seatAsker(row.door, null);
           void navigate(forYouRowAddress(row));
         },
       );

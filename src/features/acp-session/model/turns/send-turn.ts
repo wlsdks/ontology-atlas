@@ -8,7 +8,7 @@ import { withRequestLine } from '../conversation/request-line';
 import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
-import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
+import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn, PastTurn } from './acp-turn';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
 /** Who wrote a request: only the person's own goes back to their box when it fails. */
@@ -24,6 +24,8 @@ export interface TurnSendSession {
   clientRef: RefObject<AcpClient | null>;
   sessionIdRef: RefObject<string | null>;
   activeTurnRef: RefObject<ActiveTurn | null>;
+  /** The turn before, which one the agent begins by itself goes on from. */
+  lastTurnRef: RefObject<PastTurn | null>;
   statusRef: RefObject<AcpSessionStatus>;
   generationRef: RefObject<number>;
   disposedRef: RefObject<boolean>;
@@ -54,8 +56,87 @@ export interface TurnSendSession {
   modeFailure: () => string;
   /** The request is about to go to the agent. */
   onPrompted: () => void;
+  /** Resolves once the agent says that it rests; at once where it says nothing of its work. */
+  untilAtRest: () => Promise<void>;
   setStatusTracked: (next: AcpSessionStatus) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
+}
+
+/** What the turn's writes are judged against and undone to, taken as it starts; null when it takes neither. */
+function takeStartingPoint(start: AcpTurnStart, session: TurnSendSession): Promise<void> | null {
+  const takesUndo = session.undoableTurns && turnTakesUndo(start);
+  return session.captureTaskBaseline || takesUndo ? startingPoint(start, takesUndo, session) : null;
+}
+
+async function startingPoint(start: AcpTurnStart, takesUndo: boolean, session: TurnSendSession): Promise<void> {
+  const { captureTaskBaseline, activeTurnRef, keepDiagnostic, push } = session;
+  const current = () => (activeTurnRef.current?.start === start ? activeTurnRef.current : null);
+  if (captureTaskBaseline) {
+    try {
+      const baseline = await captureTaskBaseline(start);
+      const turn = current();
+      if (turn) turn.taskBaseline = baseline;
+    } catch (error) {
+      keepDiagnostic(`task-baseline: ${error instanceof Error ? error.message : String(error)}`);
+      const turn = current();
+      if (turn) turn.taskBaseline = unavailableTaskBaseline(start.startedAt, start.vaultRoot ?? '', [], ['capture_failed']);
+    }
+  }
+  if (takesUndo) {
+    const { toldWhy, turnId } = await startTurnUndo(start, () => current() !== null, push);
+    const turn = current();
+    if (turn) {
+      turn.undoTurnId = turnId;
+      // The reason already stands in the transcript, so the first write that asks does not say it again.
+      if (toldWhy) turn.undoNoticeShown = true;
+    }
+  }
+}
+
+/**
+ * The agent went on by itself, with no prompt: a command it had left in the background ended. It is a
+ * turn like any other, so everything that asks whether the agent works finds it, its writes are
+ * judged by the terms of the request it goes on with, and Stop ends it. No screen asked for it, so
+ * it needs none to go on.
+ */
+export function beginOwnTurn(session: TurnSendSession): void {
+  const { runtimeId, vaultRoot, sessionIdRef, activeTurnRef, lastTurnRef, statusRef, latestUserRequestRef, setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setLastTurnUpdateAt, setStatusTracked } = session;
+  const sessionId = sessionIdRef.current;
+  const restsAs = statusRef.current;
+  if (!sessionId || activeTurnRef.current || (restsAs !== 'ready' && restsAs !== 'error')) return;
+  const before = lastTurnRef.current?.start.sessionId === sessionId ? lastTurnRef.current : null;
+  const start: AcpTurnStart = {
+    runtimeId, sessionId, vaultRoot,
+    userEventId: before?.start.userEventId ?? '',
+    text: before?.start.text ?? latestUserRequestRef.current ?? '',
+    startedAt: new Date().toISOString(),
+  };
+  const readOnly = before?.readOnly === true;
+  activeTurnRef.current = { ...newTurn(start), own: restsAs, isPrompted: true, investigation: before?.investigation === true, readOnly, outlivesScreen: true };
+  setActiveTurnReadOnly(readOnly);
+  setActiveTurnOutlivesScreen(true);
+  setLastTurnUpdateAt(Date.now());
+  setStatusTracked('thinking');
+  void takeStartingPoint(start, session);
+  // The agent works already: one that left the asking mode while it rested is stopped.
+  void session.holdAskingMode();
+}
+
+/** The agent rests again after a turn it began by itself; any other turn ends where it was sent. */
+export function endOwnTurn({ activeTurnRef, finishTurn, setApprovedOntologyWriteTracked, setLastTurnUpdateAt, setStatusTracked }: TurnSendSession): void {
+  const restsAs = activeTurnRef.current?.own;
+  if (!restsAs) return;
+  finishTurn('completed', 'end_turn');
+  setApprovedOntologyWriteTracked(null);
+  setLastTurnUpdateAt(null);
+  setStatusTracked(restsAs);
+}
+
+function newTurn(start: AcpTurnStart): ActiveTurn {
+  return {
+    start, own: null, observer: null, cancelRequested: false, taskBaseline: null, investigation: false, readOnly: false, outlivesScreen: false,
+    isPrompted: false, stopping: false, removedConcepts: [], removalsAllowed: false, undoNoticeShown: false, undoTurnId: null,
+  };
 }
 
 /**
@@ -75,8 +156,6 @@ export async function sendTurn(
     runtimeId,
     vaultRoot,
     onTurnStarted,
-    captureTaskBaseline,
-    undoableTurns,
     clientRef,
     sessionIdRef,
     activeTurnRef,
@@ -105,6 +184,7 @@ export async function sendTurn(
     isAskingNow,
     modeFailure,
     onPrompted,
+    untilAtRest,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
   } = session;
@@ -125,10 +205,7 @@ export async function sendTurn(
   }
   const readOnly = turnReadOnlyRef.current?.(start) === true;
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
-  activeTurnRef.current = {
-    start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, isPrompted: false, stopping: false,
-    removedConcepts: [], removalsAllowed: false, undoNoticeShown: false, undoTurnId: null,
-  };
+  activeTurnRef.current = { ...newTurn(start), observer, investigation: Boolean(guard), readOnly, outlivesScreen };
   setActiveTurnReadOnly(readOnly);
   setActiveTurnOutlivesScreen(outlivesScreen);
   setReportedPlan(null);
@@ -143,27 +220,9 @@ export async function sendTurn(
   });
   setLastTurnUpdateAt(Date.now());
   setStatusTracked('thinking');
-  if (captureTaskBaseline) {
-    try {
-      const baseline = await captureTaskBaseline(start);
-      if (activeTurnRef.current?.start === start) activeTurnRef.current.taskBaseline = baseline;
-    } catch (error) {
-      keepDiagnostic(`task-baseline: ${error instanceof Error ? error.message : String(error)}`);
-      if (activeTurnRef.current?.start === start) {
-        activeTurnRef.current.taskBaseline = unavailableTaskBaseline(
-          start.startedAt, start.vaultRoot ?? '', [], ['capture_failed'],
-        );
-      }
-    }
-  }
-  if (undoableTurns && turnTakesUndo(start)) {
-    const { toldWhy, turnId } = await startTurnUndo(start, () => activeTurnRef.current?.start === start, push);
-    if (activeTurnRef.current?.start === start) {
-      activeTurnRef.current.undoTurnId = turnId;
-      // The reason already stands in the transcript, so the first write that asks does not say it again.
-      if (toldWhy) activeTurnRef.current.undoNoticeShown = true;
-    }
-  }
+  // With nothing to take, the prompt leaves in the press itself.
+  const taken = takeStartingPoint(start, session);
+  if (taken) await taken;
   const held = holdAskingMode();
   const isAskingHeld = held === true || await held;
   const active = activeTurnRef.current;
@@ -200,7 +259,9 @@ export async function sendTurn(
   onPrompted();
   try {
     const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }]);
-    if (generationRef.current !== generation) return true;
+    // An answered prompt is not the end: where a command ended meanwhile, the agent goes straight on.
+    await untilAtRest();
+    if (generationRef.current !== generation || activeTurnRef.current?.start !== start) return true;
     const outcome = result.stopReason === 'cancelled' ? 'cancelled'
       : result.stopReason && result.stopReason !== 'end_turn' ? 'failed' : 'completed';
     finishTurn(outcome, result.stopReason ?? null);

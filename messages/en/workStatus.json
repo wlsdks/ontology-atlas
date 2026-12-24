@@ -299,6 +299,7 @@
     "answeredThere": "Already answered in its conversation. Nothing was sent.",
     "reviewThere": "Its change shows in the conversation. Answer it there.",
     "openThere": "Open there",
+    "openFolder": "Open this folder in Atlas to answer",
     "answerIn": "Answer in {tool} in {terminal}",
     "answerWhere": "Answer in {tool}",
     "pushConsequence": "Only the {commits, plural, one {# commit goes} other {# commits go}} up. {files, plural, one {# uncommitted file stays} other {# uncommitted files stay}}."

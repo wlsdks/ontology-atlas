@@ -175,17 +175,65 @@ order (the coding agent, Add an API key, Use a local model) and no box.
 
 #### A turn the app ends is named (2026-12-23, desktop app only)
 On every screen with a coding agent, a turn can end before its answer without
-the person pressing Stop: another agent is picked or seated in the dock, a
-conversation of another screen starts in the same folder, or the conversation
-closes with its screen. A pressed request goes once to the agent the person
-picked while it ran. Anything else, typed questions included, is named in a
-message that says which of the three ended it. A turn that only reads, or that
-holds the folder, goes on instead. While the Library is on screen, a refresh of
+the person pressing Stop: another agent is picked or seated in the dock, or the
+conversation closes with its screen. A pressed request goes once to the agent
+the person picked while it ran. Anything else, typed questions included, is
+named in a message that says which of the two ended it. A turn that only reads,
+that holds the folder, or that goes on out of sight is not ended by a
+conversation of another screen. While the Library is on screen, a refresh of
 a saved answer reports its own end there, so a switch adds no second message.
 On the map, a conversation whose agent reads another folder is not kept, and a
 switch there names a pressed request instead of handing it over. The rule is in
 `src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
 asking.
+
+#### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
+Leaving a screen with its conversation at rest ends the agent at once, unless a
+command the agent started, such as a dev server, still runs. Then the
+conversation goes on out of sight, comes back as it was, and is asked about
+again every ten minutes. **New chat**, a past chat and a request of a
+mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
+works, waits for an answer or left a command running; so does picking another
+agent while the conversation rests. An open question follows that work: once
+the answer has come and nothing runs, it says that leaving stops nothing. The
+open chat is listed with the past ones, and picking it only closes the list.
+
+When such a command ends, Claude Code goes on by itself and reports. That is a
+turn like any other, from the end of the command until the agent rests: the
+chat says that it answers, Stop stops it, a write it wants waits on its card,
+and nothing else ends it. Codex tells Atlas nothing of a turn it starts
+itself, so there Atlas knows only whether the command runs.
+
+A chat at rest whose agent left a command running says so above its buttons,
+with the command and **Stop**, which ends the command and keeps the
+conversation. The question above names the command too. Commands are named by
+the agent's own calls in that conversation; one that no call matches is only
+said to run.
+
+A folder has one agent. When a dock of another screen opens while a
+conversation of the same folder still writes its answer out of sight, or rests
+with a command running, the dock starts nothing. A card says what goes on, on
+which screen and with which command, and offers **Stop**; the dock starts by
+itself once that ends. Its box takes requests meanwhile: one that was sent
+stands in the conversation with **Edit** and the words that it goes when the
+other conversation finishes, and goes then by itself. New chat and Try again
+wait the same way. Needs you holds an answer for the same reason, keeps its
+text, and has the same **Stop**; a question asked in the map's panel of open
+findings says that it waits. While one of these is on screen, Atlas looks
+every five seconds whether the command still runs, and the chat that left it
+looks as each answer ends and then as often while it does. The two
+docks do not share one live conversation: each starts its agent with its own
+instructions, tools and write rules, which a running session cannot change.
+
+Where Atlas cannot tell what runs, on Windows always and elsewhere when a read
+fails, that matters only for an agent that called a tool able to start a
+command. Such an agent ends after ten minutes out of sight, or is asked about
+again if Atlas could tell before; New chat and the card use words that claim
+neither that something runs nor that nothing does; and an ending nobody was
+asked about says what may have stopped.
+
+A dock opens with the tool of the conversation its own folder keeps out of
+sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
 One picker in the composer's seat lists everyone who can answer in either

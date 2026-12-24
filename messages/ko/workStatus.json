@@ -299,6 +299,7 @@
     "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
     "reviewThere": "바뀌는 내용은 대화에서 보여요. 거기서 답해요.",
     "openThere": "거기서 열기",
+    "openFolder": "Atlas에서 이 폴더를 열고 답해요",
     "answerIn": "{terminal}의 {tool}에서 답해요",
     "answerWhere": "{tool}에서 답해요",
     "pushConsequence": "커밋 {commits}개만 올라가요. 커밋 안 한 파일 {files}개는 남아요"

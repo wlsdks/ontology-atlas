@@ -291,12 +291,12 @@ describe('VaultAgentPanel', () => {
     act(() => folderHolds.tell('kept-panels', [hold]));
     fireEvent.change(input, { target: { value: 'Tighten the payment note.' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.acpChat.folderBusy);
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderBusy);
     expect(input).toHaveValue('Tighten the payment note.');
     fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
     expect(stop).toHaveBeenCalledTimes(1);
     act(() => folderHolds.tell('kept-panels', [{ ...hold, waiting: true }]));
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.acpChat.folderWaiting);
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderWaiting);
     expect(runAgentTurn).not.toHaveBeenCalled();
 
     act(() => folderHolds.tell('kept-panels', []));

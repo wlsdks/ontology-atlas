@@ -126,7 +126,7 @@ export function AgentStageBody({
             {buildAgain ? <BuildFromCode build={buildAgain} /> : null}
             </>
           )}
-          {agent.folderBusy ? <FolderBusyState waiting={agent.folderBusy.waiting} onStop={agent.folderBusy.stop} /> : null}
+          {agent.folderBusy ? <FolderBusyState says={t(agent.folderBusy.waiting ? 'folderWaiting' : 'folderBusy')} onStop={agent.folderBusy.stop} /> : null}
           {agent.approval ? (
             <AgentToolApprovalCard
               approval={agent.approval}

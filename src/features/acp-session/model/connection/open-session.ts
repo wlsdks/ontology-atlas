@@ -14,6 +14,7 @@ import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
 import { MODE_FAILED, NEW_CHAT_MODE_FAILED } from '../trouble/acp-trouble';
 import { withEndedEarlyMarks } from '../turns/ended-early';
+import { withToldWork } from '../turns/told-work';
 import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
 export interface SessionOpening {
@@ -146,7 +147,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
         cwd: vaultRoot,
         mcpServers,
         appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
-        meta: fixStart?.sessionMeta ?? null,
+        meta: withToldWork(runtimeId, fixStart?.sessionMeta ?? null),
       });
       isLoaded = true;
     } catch {
@@ -167,7 +168,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
       cwd: vaultRoot,
       mcpServers,
       appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
-      meta: fixStart?.sessionMeta ?? null,
+      meta: withToldWork(runtimeId, fixStart?.sessionMeta ?? null),
     });
   } catch (error) {
     // Nothing opened, so the refusal says nothing of that conversation: the next start asks for it again.

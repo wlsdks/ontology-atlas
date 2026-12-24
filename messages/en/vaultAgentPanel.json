@@ -1,4 +1,6 @@
 {
+  "folderBusy": "Another conversation is working in this folder. You can ask here when it finishes. Press Stop to end it now.",
+  "folderWaiting": "Another conversation in this folder is waiting for your answer. You can ask here when it finishes. Press Stop to end it now.",
   "title": "Chat",
   "close": "Close panel",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",

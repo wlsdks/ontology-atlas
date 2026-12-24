@@ -91,6 +91,27 @@ impl Running {
     }
 }
 
+impl Running {
+    /// Whether a command the agent program `agent_pid` of an Atlas conversation started still runs;
+    /// `None` where the processes cannot be told now. The caller's thread waits, so it is a blocking
+    /// one.
+    pub(super) fn left_running(
+        &self,
+        agent_pid: u32,
+        budget: &Budget,
+    ) -> Result<Option<bool>, Late> {
+        let hosted = self.hosted_agents();
+        let Some(agent) = hosted.iter().find(|agent| agent.key.pid() == agent_pid) else {
+            return Ok(Some(false));
+        };
+        match tauri::async_runtime::block_on(self.machine.processes(budget.left()?)) {
+            Known::Yes(table) => Ok(Some(table.runs_a_command_of(agent.key))),
+            Known::AsOf(_, Why::Late) | Known::Unknown(Why::Late) => Err(Late),
+            Known::AsOf(..) | Known::Unknown(_) => Ok(None),
+        }
+    }
+}
+
 /// What the page sends with an ask for load.
 pub(super) struct Shown {
     pub(super) session_pids: Vec<u32>,

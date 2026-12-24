@@ -8,7 +8,7 @@ export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
-export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
+export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
 export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";

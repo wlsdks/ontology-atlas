@@ -4,9 +4,10 @@ import { useTranslations } from 'use-intl';
 
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
-import { awayProps, keptPanels, onScreen } from '../model/kept-panels';
-import { useSayNotSent } from '../model/say-not-sent';
+import { awayProps, heldProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
+import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 
 type ChatPanelBody = typeof import('./AcpChatPanel').AcpChatPanelBody;
 type BodyLoad = { body: ChatPanelBody } | { failure: unknown };
@@ -56,10 +57,13 @@ function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) 
 
 export function AcpChatPanelKeeper() {
   const panels = useSyncExternalStore(keptPanels.subscribe, keptPanels.read, keptPanels.readNone);
+  // A turn outside the keeper takes or leaves the folder: `heldProps` reads it at each draw.
+  useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
   const load = usePanelBody(panels.length > 0);
   const t = useTranslations('topology.widgetError');
   const parkingRef = useRef<HTMLDivElement>(null);
   const sayNotSent = useSayNotSent();
+  const sayWorkEnded = useSayWorkEnded();
   useLayoutEffect(() => {
     keptPanels.sayThrough(sayNotSent);
   });
@@ -98,7 +102,10 @@ export function AcpChatPanelKeeper() {
               {load && (
                 <PanelBody
                   load={load}
-                  {...(panel.seated ? panel.props : awayProps(panel.props))}
+                  {...(panel.seated ? heldProps(panel.key, panel.props) : awayProps(panel.props))}
+                  leftAtRest={leftAtRest(panel)}
+                  onWorkEnded={sayWorkEnded}
+                  onAgentUpChange={keptPanels.agentReporter(panel.key)}
                   onTurnStarted={keptPanels.turnReporter(panel.key)}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}

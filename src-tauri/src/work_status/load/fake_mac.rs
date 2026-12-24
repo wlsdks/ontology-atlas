@@ -1,7 +1,7 @@
 //! A machine described by hand. It becomes one reading of load or a scripted computer, whose reads it
 //! counts.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -81,6 +81,7 @@ impl FakeMac {
                 births: self.births.clone(),
             },
             logins: HashMap::new(),
+            session_leaders: HashSet::new(),
         })
     }
 

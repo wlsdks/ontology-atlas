@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { sameDoor } from '@/shared/lib/agent-chat/open-where-waiting';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { FixRecord, PlaceId, WorkaroundShape } from '@/shared/lib/workarounds';
@@ -144,6 +147,20 @@ function handlers(fixId: string, stage: FixStage) {
     handlersOf.set(key, held);
   }
   return held;
+}
+
+/**
+ * Before `door` opens to a request: the map's dock seats the fix `fixId`, or with null no fix, so it
+ * shows the conversation that asks and never another one's card. False when that fix is gone.
+ */
+export function seatAsker(door: AppAddress, fixId: string | null): boolean {
+  if (!sameDoor(door, DESTINATION_ADDRESS.map)) return true;
+  if (fixId === null) {
+    fixRuns.hide();
+    return true;
+  }
+  fixRuns.show(fixId);
+  return fixRuns.read().shown?.fixId === fixId;
 }
 
 export function useShownFixConversation(): ShownFixConversation | null {

@@ -22,6 +22,8 @@ export interface WorkStatusOperations {
   work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
   /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+  /** Whether a command started by the agent of an Atlas conversation still runs, or null where the running programs cannot be told. */
+  work_status_left_running: { kind: 'fetch'; input: WorkStatusLeftRunningInput; output: boolean | null; code: never };
   /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
   /** Whether anything changed in the worktree the open folder stands in, without reading it. */
@@ -764,6 +766,8 @@ export type WorkStatusFieldNamesInput = { repositoryPath: AskedRepository, gener
 export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusLeftRunningInput = { agentPid: number, };
 
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**

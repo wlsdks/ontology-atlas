@@ -13,12 +13,13 @@ export interface FolderHold {
 }
 
 const told = new Map<string, readonly FolderHold[]>();
+let all: readonly FolderHold[] = [];
 const listeners = new Set<() => void>();
 
 const isSame = (one: FolderHold, other: FolderHold) => one.key === other.key && one.folder === other.folder
   && one.waiting === other.waiting && one.stop === other.stop && one.yields === other.yields;
 
-const find = (fits: (hold: FolderHold) => boolean) => [...told.values()].flat().find(fits) ?? null;
+const find = (fits: (hold: FolderHold) => boolean) => all.find(fits) ?? null;
 
 /** Another conversation's turn that holds the folder: a coding agent's conversation starts nothing until it ends. */
 export function folderHolder(key: string, folder: string | null): FolderHold | null {
@@ -35,6 +36,7 @@ export const folderHolds = {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
   },
+  read: () => all,
   /** All that `teller` holds now. A hold that did not change stays the same object, and nobody is told. */
   tell(teller: string, holds: readonly FolderHold[]): void {
     const before = told.get(teller) ?? [];
@@ -42,6 +44,7 @@ export const folderHolds = {
     if (next.length === before.length && next.every((hold, at) => hold === before[at])) return;
     if (next.length === 0) told.delete(teller);
     else told.set(teller, next);
+    all = [...told.values()].flat();
     for (const listener of listeners) listener();
   },
 };

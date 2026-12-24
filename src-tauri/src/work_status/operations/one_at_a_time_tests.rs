@@ -5,7 +5,8 @@
 use std::path::Path;
 use std::process::Command;
 #[cfg(target_os = "macos")]
-use std::{process::Stdio, time::Duration};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use machine_calls::process_key::ProcessKey;
@@ -241,6 +242,96 @@ fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
     sessions.end_stand_in("acp-1").expect("ends");
     assert_eq!(row(), (json!([]), json!([])));
     assert_eq!(computer.listings(), 1, "the second ask shared the table");
+}
+
+/// The trees Claude Code and Codex make under Atlas, as `ps` shows them: a command leads a session
+/// of its own right under the agent program, and an MCP server's own helper does so under that server.
+#[test]
+fn an_agent_left_something_running_only_while_a_command_it_started_runs() {
+    let work = Path::new("/work");
+    let claude = |command: bool| {
+        let mut tree = vec![
+            process(77, 30, "node", work),
+            process(78, 77, "claude", work),
+            process(81, 78, "node", work),
+            process(82, 81, "node", work),
+            process(83, 78, "caffeinate", work),
+        ];
+        if command {
+            tree.extend([process(79, 78, "zsh", work), process(80, 79, "node", work)]);
+        }
+        let computer = ScriptedProcesses::running(PERSON, tree);
+        for leader in [79, 82] {
+            computer.starts_a_session(leader);
+        }
+        computer
+    };
+    let codex = {
+        let tree = vec![
+            process(77, 30, "node", work),
+            process(78, 77, "codex", work),
+            process(79, 78, "python3", work),
+        ];
+        let computer = ScriptedProcesses::running(PERSON, tree);
+        computer.starts_a_session(79);
+        computer
+    };
+    let left = |computer: ScriptedProcesses, agent_pid: u32| {
+        let reads = Reads::open_on(computer);
+        let sessions = reads.app.state::<AcpSessions>();
+        sessions
+            .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
+            .expect("registers");
+        let input = json!({ "agentPid": agent_pid });
+        reads.answer("work_status_left_running", &input)
+    };
+    assert_eq!(left(claude(true), 77), json!(true));
+    assert_eq!(left(codex, 77), json!(true));
+    assert_eq!(
+        left(claude(false), 77),
+        json!(false),
+        "its MCP servers are no command"
+    );
+    assert_eq!(
+        left(claude(true), 78),
+        json!(false),
+        "no conversation here has this pid"
+    );
+    let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
+    assert_eq!(left(refusing, 77), Value::Null);
+}
+
+/// The page holds the agent's end for this answer, while the next agent may already work in the folder.
+#[test]
+fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
+    let work = Path::new("/work");
+    let computer = ScriptedProcesses::running(PERSON, vec![process(77, 30, "node", work)]);
+    let (ends, held) = std::sync::mpsc::channel::<()>();
+    computer.before_each_listing(move |_, _| {
+        let _ended = held.recv();
+    });
+    let reads = Reads::open_on(computer);
+    let sessions = reads.app.state::<AcpSessions>();
+    sessions
+        .insert("acp-1".into(), 77, work.to_path_buf(), std::io::sink())
+        .expect("registers");
+    let asked_at = Instant::now();
+    let asked = reads.catalogue.dispatch(
+        &MINT.caller(),
+        "work_status_left_running",
+        &json!({ "agentPid": 77 }),
+    );
+    let Ok(Dispatched::Pending(fetch)) = asked else {
+        panic!("it is a fetch");
+    };
+    let answer = reads.pool.block_on(fetch.run());
+    let waited = asked_at.elapsed();
+    drop(ends);
+    assert!(answer.is_err(), "nothing was read, so nothing is told");
+    assert!(
+        waited < Duration::from_millis(1_800),
+        "it waited {waited:?}"
+    );
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing

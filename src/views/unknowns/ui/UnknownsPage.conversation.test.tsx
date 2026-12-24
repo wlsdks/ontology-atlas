@@ -152,7 +152,7 @@ beforeEach(() => {
     row('capabilities/rounding', 7, UNREAD, 'unread'),
   ];
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   toast.dismiss();
   answerTurns.reset();
@@ -160,7 +160,7 @@ afterEach(() => {
   keptPanels.reset();
   chatWaits.reset();
   workRuns.reset();
-  resetPanelHarness();
+  await resetPanelHarness();
 });
 
 it('carries a Needs you turn from connecting to its result, and sends it once', async () => {

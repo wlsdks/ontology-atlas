@@ -299,6 +299,7 @@
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",
+    "openFolder": "在 Atlas 中打开这个文件夹后回答",
     "answerIn": "在 {terminal} 的 {tool} 中回答",
     "answerWhere": "在 {tool} 中回答",
     "pushConsequence": "只上传 {commits} 个提交。未提交的 {files} 个文件会留下"

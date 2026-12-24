@@ -206,7 +206,10 @@ question. An Atlas conversation's request is answered there with **Allow once**
 and **Deny**, the two options its own card offers, sent through that card; a
 request that needs its card (a change to review) offers **Open there**, and so
 does a command or path the card cannot show to its end, so Allow never approves
-words the person cannot see. Focus moves to Deny only when the card first
+words the person cannot see. **Open there** opens the conversation that asks, a
+workarounds fix's own included. A request from another folder than the open one
+has no such button, since that screen would show the open folder's conversation:
+its card says to open that folder in Atlas, and names it. Focus moves to Deny only when the card first
 appears and nothing else holds focus. An answer button ignores presses, and a
 held key, for 500 ms after it appeared, moved or changed its request. A plain
 `git push` of the worktree's own commits asks **Push 2 commits to origin?**
