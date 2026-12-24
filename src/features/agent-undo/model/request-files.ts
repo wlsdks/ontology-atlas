@@ -37,13 +37,24 @@ export function splitRequests(groups: readonly UndoChangedGroup[], start: Reques
   };
 }
 
+type WrittenChange = UndoChangedGroup['files'][number]['change'];
+
 export interface RequestFile {
   path: string;
-  change: UndoChangedGroup['files'][number]['change'];
+  /** `madeAndRemoved`: these writes made the file and took it away again, so its removal is no loss of an older one. */
+  change: WrittenChange | 'madeAndRemoved';
   /** Every write of it is back. */
   undone: boolean;
   /** Why its newest standing write cannot go back; a later write of the same request is no reason. */
   heldBack: UndoHeldBack | null;
+}
+
+function changeAfter(before: RequestFile['change'] | null, change: WrittenChange): RequestFile['change'] {
+  if (before === 'created') return change === 'deleted' ? 'madeAndRemoved' : 'created';
+  if (before === 'madeAndRemoved') return change === 'deleted' ? 'madeAndRemoved' : 'created';
+  // A file that stood before and was written anew is a changed one.
+  if (before === 'deleted' && change === 'created') return 'modified';
+  return change;
 }
 
 /** One line per file, in the order the request first wrote them. O(files of the groups). */
@@ -52,15 +63,9 @@ export function filesOfRequest(groups: readonly UndoChangedGroup[]): RequestFile
   for (const group of groups) {
     for (const file of group.files) {
       const before = files.get(file.path);
-      // The request made the file and took it away again, so the person never had it.
-      if (before?.change === 'created' && file.change === 'deleted' && before.undone === group.undone && file.heldBack === null) {
-        files.delete(file.path);
-        continue;
-      }
-      const change = before?.change === 'created' && file.change === 'modified' ? 'created' : file.change;
       files.set(file.path, {
         path: file.path,
-        change,
+        change: changeAfter(before?.change ?? null, file.change),
         undone: group.undone && (before?.undone ?? true),
         // Groups run oldest first, so the newest standing write has the last word.
         heldBack: group.undone ? before?.heldBack ?? null : file.heldBack,
