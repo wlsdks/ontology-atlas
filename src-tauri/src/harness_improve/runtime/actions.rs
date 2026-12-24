@@ -134,7 +134,7 @@ pub(crate) fn keep(
         .ok_or(WriteError::Held)?;
     let mut folders = state.memory_folders.clone();
     if folders.is_empty() {
-        return Err(WriteError::WriteFailed);
+        return Err(WriteError::NoMemoryFolder);
     }
     // With several memory folders, a proposal waits for the person's choice.
     let folder = chosen_folder(&mut folders, state.chosen_folder.as_deref())

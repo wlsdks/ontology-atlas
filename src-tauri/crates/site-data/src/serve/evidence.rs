@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use folder_answers::evidence::{
     self, AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, DocDatesQuestion, DocDatesReply,
-    EvidenceQuestion, EvidenceReply, EvidenceRows, FileConcepts, GitFacts, SourceChoice, cited_by,
+    EvidenceQuestion, EvidenceReply, EvidenceRows, FileConcepts, GitFacts, SourceChoice,
 };
 use serde::Deserialize;
 use vault_validation::{PathChange, is_same_code};
@@ -140,19 +140,17 @@ pub(super) fn evidence_states(
     question: &EvidenceQuestion,
 ) -> EvidenceReply {
     let citing = match question {
-        EvidenceQuestion::CitedBy { paths, project } => {
-            return cited_by(rows, &[], paths, project.as_deref());
-        }
-        EvidenceQuestion::ConceptsCiting { paths } => {
-            let concepts = FileConcepts::of(rows, &SourceChoice::default());
-            return concepts.citing(&code_folders(), &[], paths);
-        }
-        EvidenceQuestion::ConceptsOf { paths, from } => {
-            let folders = code_folders();
+        EvidenceQuestion::ConceptsOf {
+            paths,
+            from,
+            project,
+        } => {
             return FileConcepts::of(rows, &SourceChoice::default()).answer(
-                &folders,
+                &code_folders(),
+                &[],
                 paths,
                 from.as_deref(),
+                project.as_deref(),
             );
         }
         EvidenceQuestion::States | EvidenceQuestion::MovedCode => {

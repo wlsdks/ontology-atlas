@@ -79,6 +79,9 @@ pub struct WorkaroundFinding {
 pub struct ShapeCount {
     pub shape: ShapeId,
     pub count: u32,
+    /// The one rule every `lintOff` line here turns off; absent when they differ or name none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
     pub example: WorkaroundFinding,
     /// The branch a fix of this shape here starts on, `atlas/fix-<shape>-<place-slug>`, before any
     /// `-2` a taken name adds. The app names it with the rule its fix start uses, so the page shows

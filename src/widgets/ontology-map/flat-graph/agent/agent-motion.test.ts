@@ -174,18 +174,17 @@ describe("what an agent leaves on the map", () => {
     m.tell(marks(ringOn("c0", "1")));
     m.run(100);
     expect(m.motion.wideningFrames(performance.now())).toHaveLength(0);
-    m.tell(marks(ringOn("c0", "2"), { changed: new Map([["c1", "itself"], ["c2", "inside"], ["c3", "itself"], ["c4", "itself"], ["c5", "itself"]]) }));
+    m.tell(marks(ringOn("c0", "2"), { changed: new Set(["c1", "c2", "c3", "c4", "c5"]) }));
     m.run(100);
     expect(m.motion.wideningFrames(performance.now()).map((circle) => circle.concept)).toEqual(["c3", "c4", "c5"]);
     m.run(700);
     expect(m.ink("c1")).toMatchObject({ core: 1, rim: 1 });
-    expect(m.ink("c2")).toMatchObject({ core: 0, rim: 1 });
     expect(m.motion.wideningFrames(performance.now())).toHaveLength(0);
   });
 
   it("shows marks it finds at rest, moving nothing", () => {
     const m = map();
-    m.motion.rest(marks(ringOn("c3", "1", { state: "finished" }), { changed: new Map([["c1", "itself"]]) }));
+    m.motion.rest(marks(ringOn("c3", "1", { state: "finished" }), { changed: new Set(["c1"]) }));
     m.run(17);
     expect(m.ring()).toMatchObject({ concept: "c3", px: 1, alpha: 0.7, trip: null, share: 1 });
     expect(m.ink("c1").rim).toBe(1);
@@ -215,7 +214,7 @@ describe("the frames an agent costs", () => {
     m.tell(marks(ringOn("c0", "1")));
     m.run(1000);
     m.frames.length = 0;
-    m.tell(marks(ringOn("c5", "2"), { changed: new Map([["c1", "itself"]]) }));
+    m.tell(marks(ringOn("c5", "2"), { changed: new Set(["c1"]) }));
     const told = performance.now();
     m.run(17);
     expect(m.ring()).toMatchObject({ concept: "c5", trip: null, share: 1, px: 2 });
@@ -235,7 +234,7 @@ describe("the frames an agent costs", () => {
       m.run(1000);
     }
     expect(m.motion.stepsDropped).toBe(4);
-    m.tell(marks(ringOn("c9", "last"), { changed: new Map([["c9", "itself"]]) }));
+    m.tell(marks(ringOn("c9", "last"), { changed: new Set(["c9"]) }));
     m.run(500);
     expect(m.motion.wideningFrames(performance.now())).toHaveLength(0);
     expect(m.ring()).toMatchObject({ concept: "c9", px: 2 });

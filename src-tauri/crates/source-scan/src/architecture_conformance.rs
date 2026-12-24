@@ -107,6 +107,8 @@ pub struct Violation {
 #[serde(rename_all = "camelCase")]
 pub struct UnknownTally {
     pub coverage_incomplete: bool,
+    /// What the import scan left unread, a sentence each, as `infer_imports` says it.
+    pub coverage_gaps: Vec<String>,
     pub unmapped_edges: usize,
     pub unruled_edges: usize,
     pub unknown_import_usages: usize,
@@ -309,7 +311,7 @@ pub fn evaluate_architecture_conformance(
         .filter(|role| role.matched_files.is_empty())
         .map(|role| role.id.clone())
         .collect();
-    let coverage_incomplete = !scan.coverage.all_detected_languages_supported;
+    let coverage_incomplete = !scan.coverage.is_whole();
     let has_unknown = coverage_incomplete
         || unmapped > 0
         || unruled > 0
@@ -341,6 +343,7 @@ pub fn evaluate_architecture_conformance(
         violations_limited: violation_count > VIOLATION_SAMPLE_LIMIT,
         unknown: UnknownTally {
             coverage_incomplete,
+            coverage_gaps: scan.coverage.gaps.clone(),
             unmapped_edges: unmapped,
             unruled_edges: unruled,
             unknown_import_usages: unknown_usages,
@@ -569,8 +572,11 @@ mod tests {
     }
 
     fn scan(edges: &[(&str, &str, ImportUsage)], languages_all_supported: bool) -> ImportScan {
-        let mut coverage = ImportCoverage::new(!languages_all_supported, false, 0);
-        coverage.all_detected_languages_supported = languages_all_supported;
+        let coverage = ImportCoverage::new(
+            !languages_all_supported,
+            false,
+            &crate::source_walk::LeftUnread::default(),
+        );
         ImportScan {
             root_path: "/repo".to_string(),
             files_scanned: edges.len(),

@@ -392,21 +392,30 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
     );
 }
 
-/// `id fit` for each path as the app answers it, or an empty text.
+/// `id Reason` for each path as the app answers it, or an empty text.
 fn holders(held: &HeldFileConcepts, paths: &[&Path]) -> Vec<String> {
+    holders_after(held, None, paths)
+}
+
+/// As [`holders`], with what `read` says commits moved.
+fn holders_after(held: &HeldFileConcepts, read: Option<&GitRead>, paths: &[&Path]) -> Vec<String> {
     let paths: Vec<String> = paths
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    let EvidenceReply::ConceptsOf { concepts } = held.answer(&paths, None) else {
+    let EvidenceReply::ConceptsOf { files } = held.answer(code_facts(read), &paths, None, None)
+    else {
         panic!("concepts");
     };
-    let told = |found: Option<folder_answers::evidence::FileConcept>| {
-        found.map_or_else(String::new, |found| {
-            format!("{} {:?}", found.concept, found.fit)
-        })
+    let told = |answer: FileAnswer| match answer {
+        FileAnswer::Touches { marks } => {
+            let marks = marks.iter();
+            let one = marks.map(|mark| format!("{} {:?}", mark.concept, mark.reason));
+            one.collect::<Vec<_>>().join(", ")
+        }
+        FileAnswer::NoConcept | FileAnswer::NotLookedAt { .. } => String::new(),
     };
-    concepts.into_iter().map(told).collect()
+    files.into_iter().map(told).collect()
 }
 
 fn held_file_concepts(vault: &Path) -> HeldFileConcepts {
@@ -437,16 +446,39 @@ fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktre
         &*root.join("other/src/pay.ts"),
         &*beside.join("map/capabilities/pay.md"),
     ];
-    let pay = "capability:pay Exact";
+    let (pay, note) = ("capability:pay Path", "capability:pay Document");
     assert_eq!(holders(&held, &asked), [pay, "", "", "", ""]);
 
     for (branch, folder) in [("one", ".trees/one"), ("two", "../two")] {
         git(&repo, 2, &["worktree", "add", "-q", "-b", branch, folder]);
     }
-    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", note]);
 
     git(&repo, 3, &["worktree", "remove", "--force", "../two"]);
-    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", note]);
+}
+
+#[test]
+fn a_file_a_commit_moved_is_cited_by_the_name_its_concept_still_has() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-renamed");
+    let repo = root.join("repo");
+    plant_shop(&repo);
+    commit(&repo, 2, &[("lib/other.ts", "other(1)\n")]);
+    git(&repo, 3, &["mv", "src/pay.ts", "lib/pay.ts"]);
+    git(&repo, 3, &["commit", "-qm", "move"]);
+    let vault = repo.join("map");
+    let held = held_file_concepts(&vault);
+    let read = read(&KeptDates::default(), &vault);
+    let paths = [
+        &*repo.join("lib/pay.ts"),
+        &*repo.join("src/pay.ts"),
+        &*repo.join("lib/other.ts"),
+    ];
+    assert_eq!(
+        holders_after(&held, Some(&read), &paths),
+        [PAY_HELD, PAY_HELD, ""]
+    );
+    assert_eq!(holders(&held, &paths), ["", PAY_HELD, ""]);
 }
 
 #[test]
@@ -457,7 +489,7 @@ fn a_folder_in_no_repository_is_its_own_code_folder() {
     let held = held_file_concepts(&root);
     assert_eq!(
         holders(&held, &[&root.join("src/pay.ts"), Path::new("src/pay.ts")]),
-        ["capability:pay Exact", "capability:pay Exact"]
+        ["capability:pay Path", "capability:pay Path"]
     );
 }
 
@@ -472,7 +504,7 @@ fn plant_shop(repo: &Path) {
     );
 }
 
-const PAY_HELD: &str = "capability:pay Exact";
+const PAY_HELD: &str = "capability:pay Path";
 
 /// Git makes a worktree's record, then writes in it where the worktree lies.
 #[test]

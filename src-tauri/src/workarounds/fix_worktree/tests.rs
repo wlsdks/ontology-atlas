@@ -344,6 +344,7 @@ fn the_report_names_a_fix_branch_as_a_start_makes_it() {
         shapes: vec![workaround_count::ShapeCount {
             shape: SHAPE.to_string(),
             count: 1,
+            rule: None,
             example: finding,
             fix_branch: String::new(),
         }],

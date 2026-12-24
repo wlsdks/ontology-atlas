@@ -84,6 +84,7 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
         held={held}
         scrolled={scrolled}
         activity={activityOf(row)}
+        worktreePath={monitor.worktrees.find(worktree => worktree.id === row.agent.worktreeId)?.path ?? null}
         trail={trail}
         pointing={pointing}
         map={monitor.map}

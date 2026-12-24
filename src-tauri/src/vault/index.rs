@@ -744,13 +744,14 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// Who keeps the Harness Improve history. The root names it: its module stands above the vault.
-pub(crate) struct ImproveHistory {
-    pub forget: fn(&Path) -> std::io::Result<()>,
+/// Who else keeps something of a folder. The root names them: their modules stand above the vault.
+pub(crate) struct KeptOfFolders {
+    pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
+    pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
 }
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
-/// undo store and the Harness Improve history of the repositories at it are deleted at once,
+/// undo store, its workaround weeks and the Harness Improve history of the repositories at it are deleted at once,
 /// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
 /// this build's file. The grants go that `vault_removals_told` said. Of a folder no list grants only
 /// the undo store goes (`folder-permission-not-found`). When a staying path is the same folder,
@@ -761,11 +762,19 @@ pub(crate) struct ImproveHistory {
 /// goes that a record holds, a row or none, and every undo store.
 #[tauri::command]
 pub(crate) async fn vault_index_forget(
-    history: tauri::State<'_, ImproveHistory>,
+    app: tauri::AppHandle,
+    kept: tauri::State<'_, KeptOfFolders>,
     root_path: Option<String>,
     staying_root_paths: Vec<String>,
 ) -> Result<(), String> {
-    let forget_history = history.forget;
+    let KeptOfFolders {
+        forget_improve_history,
+        forget_workaround_weeks,
+    } = *kept;
+    let forget_history = move |root: &Path| {
+        forget_workaround_weeks(&app, &crate::verbatim::as_once_canonical(root));
+        forget_improve_history(root)
+    };
     run_blocking(move || match root_path {
         Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
         None => forget_every_grant(),

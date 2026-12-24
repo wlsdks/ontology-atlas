@@ -255,3 +255,19 @@ fn a_held_kind_neither_shows_nor_keeps() {
         Err(WriteError::Held)
     );
 }
+
+#[test]
+fn a_repository_with_no_memory_folder_says_so_and_writes_nothing() {
+    let world = World::new("memory-none");
+    for n in 1..=4 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+        Err(WriteError::NoMemoryFolder)
+    );
+    assert!(world.parts.kept_over.lock().unwrap().is_empty());
+}

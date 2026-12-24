@@ -1,6 +1,6 @@
 //! The concepts' paths, read from the open folder's documents: a capability's own `path` and the
-//! `path` of each element it lists under `elements:` count for the capability; any other concept
-//! with a `path` (an element no capability lists) counts for itself.
+//! `path` of each element it alone lists under `elements:` count for the capability; any other
+//! concept with a `path` (an element no capability lists, or several share) counts for itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,24 +85,33 @@ fn element_slug(entry: &str) -> String {
 
 fn paths_of(concepts: &BTreeMap<String, Concept>) -> Vec<ConceptPath> {
     let mut paths = Vec::new();
-    let mut listed: BTreeSet<String> = BTreeSet::new();
+    let mut listed_by: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for (slug, concept) in concepts.iter().filter(|(_, c)| c.kind == "capability") {
+        for entry in &concept.elements {
+            listed_by
+                .entry(element_slug(entry))
+                .or_default()
+                .insert(slug);
+        }
+    }
+    let belongs_to_one =
+        |element: &str| listed_by.get(element).is_some_and(|slugs| slugs.len() == 1);
     for (slug, concept) in concepts {
         if concept.kind != "capability" {
             continue;
         }
         let elements = concept.elements.iter().map(|entry| element_slug(entry));
-        for element in elements {
+        for element in elements.filter(|element| belongs_to_one(element)) {
             if let Some(path) = concepts.get(&element).and_then(|found| found.path.clone()) {
                 paths.push(ConceptPath {
                     concept_id: slug.clone(),
                     path,
                 });
             }
-            listed.insert(element);
         }
     }
     for (slug, concept) in concepts {
-        let counts_for_itself = concept.kind == "capability" || !listed.contains(slug);
+        let counts_for_itself = concept.kind == "capability" || !belongs_to_one(slug);
         if let (true, Some(path)) = (counts_for_itself, &concept.path) {
             paths.push(ConceptPath {
                 concept_id: slug.clone(),
@@ -181,6 +190,29 @@ mod tests {
                 named("elements/alone", "src/widgets/alone/ui/A.tsx"),
             ]
         );
+    }
+
+    #[test]
+    fn an_element_two_capabilities_share_counts_for_itself() {
+        let concepts = BTreeMap::from([
+            (
+                "capabilities/a".to_string(),
+                concept("capability", None, &["client"]),
+            ),
+            (
+                "capabilities/b".to_string(),
+                concept("capability", None, &["client"]),
+            ),
+            (
+                "elements/client".to_string(),
+                concept("element", Some("web/src/connect.ts"), &[]),
+            ),
+        ]);
+        let owners: Vec<String> = paths_of(&concepts)
+            .into_iter()
+            .map(|path| path.concept_id)
+            .collect();
+        assert_eq!(owners, ["elements/client"]);
     }
 
     #[test]

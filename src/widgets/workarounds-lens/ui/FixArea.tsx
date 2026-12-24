@@ -597,10 +597,9 @@ export function FilePath({ path, base, line, className }: { path: string; base: 
   );
 }
 
-/** A shape's name; a lint rule turned off names its rule. */
 export function useShapeLabel(): (shape: WorkaroundShape, rule?: string) => string {
   const t = useTranslations('topology.workarounds');
-  return (shape, rule) => (shape === 'lintOff' ? t('shape.lintOff', { rule: rule ?? '' }) : t(`shape.${shape}`));
+  return (shape, rule) => (rule ? t('shape.lintRuleOff', { rule }) : t(`shape.${shape}`));
 }
 
 function Block({ testId, kind, children }: { testId: string; kind?: string; children: ReactNode }) {

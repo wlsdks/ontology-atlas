@@ -20,9 +20,9 @@ mod validation_page;
 
 pub use code_baselines::CodeBaselines;
 pub use evidence_drift::{
-    Changes, CitedPaths, EvidenceConcept, EvidenceCounts, EvidenceDrift, EvidenceHistory,
-    evidence_concepts, evidence_drift, evidence_drift_root_missing, is_same_code, judge_concept,
-    moved_pairs,
+    CONCEPT_KINDS, Changes, CitedPaths, EvidenceConcept, EvidenceCounts, EvidenceDrift,
+    EvidenceHistory, evidence_concepts, evidence_drift, evidence_drift_root_missing, is_same_code,
+    judge_concept, moved_pairs,
 };
 pub use evidence_verdict::{
     CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,

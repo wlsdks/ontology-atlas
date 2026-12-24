@@ -30,9 +30,9 @@
   "reading": "Reading the tags of this repository…",
   "counting": "Counting the changes in older releases…",
   "concepts": {
-    "title": "Recorded concepts whose files changed",
+    "title": "Concepts whose code changed",
     "chip": "{concept}: {count, plural, one {# change} other {# changes}}",
-    "none": "No recorded concept names a file that changed in this release.",
+    "none": "No concept cites a file that changed in this release.",
     "more": "Show {count, plural, one {# more concept} other {# more concepts}}"
   },
   "nothingUnreleased": "Nothing was merged into {branch} after {release}.",

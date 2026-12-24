@@ -140,7 +140,6 @@ async function agentAnswers(folder: string) {
 }
 const press = (testId: string) => act(async () => { fireEvent.click(await screen.findByTestId(testId)); });
 const pressNamed = (name: string) => act(async () => { fireEvent.click(await screen.findByRole('button', { name })); });
-const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 beforeEach(() => {
   listed = [];
@@ -187,7 +186,7 @@ it('ends by Stop before the agent took the brief, which it then never reads, and
   await pressNamed('run.stop');
   expect(screen.getByTestId('workarounds-run-stopped')).toBeInTheDocument();
   await agentAnswers(`/fixes/${fixes}/worktree`);
-  await settled();
+  await screen.findByText('status.ready');
   expect(prompts()).toEqual([]);
   await press('workarounds-discard');
   expect(asked).toContain('fix_worktree_delete');
