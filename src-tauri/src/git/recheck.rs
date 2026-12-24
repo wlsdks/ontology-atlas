@@ -273,9 +273,12 @@ struct CodeRoots {
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
         let vault_dir = validate_vault_dir(vault_path)?;
-        let around = super::repo::require_repo_root(&vault_dir)?;
-        let sources = CodeSources::beside(&vault_dir, &around);
-        Ok(Self { around, sources })
+        let top = super::repo::required_top(&vault_dir)?;
+        let sources = CodeSources::beside(&vault_dir, &top);
+        Ok(Self {
+            around: top.into_path(),
+            sources,
+        })
     }
 
     /// `None` for a folder that is not connected to this vault, or cannot be read now.

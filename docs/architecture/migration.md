@@ -971,10 +971,13 @@ pass the door (S10).
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
   another module no longer compiles. `vault` and `llm` are still open.
-  - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 26
+  - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 27
     now, so it is no shorter; what changed is that none is a part. Four answers replace what callers
     put together: the repository of a folder with a search that can be stopped, a vault's code folders
     with the repository around it, the dates of a few paths, and the environment Git starts in.
+  - Its review found two plain values that could be swapped, and a swapped grant had hidden all newer
+    code from "Find what the ontology misses". The dates are now two questions, a vault's notes and a
+    `BoundSource`'s files, and a repository's top is a type that only the trust check makes.
   - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
     macros of Tauri's, so it takes whole files, and the shapes of the answers come with them. The
     compiler lets every module name one, so T24 refuses it; `vault` and `llm` join its list.
