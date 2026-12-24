@@ -841,6 +841,62 @@ fn a_paused_claude_code_comes_back_when_the_shell_beside_it_is_left() {
     }
 }
 
+/// Presses Ctrl+Z as a person does, again and again, wherever in the line Claude Code runs.
+#[test]
+fn claude_code_can_be_paused_each_time_whichever_way_it_was_started() {
+    let mut wrong = Vec::new();
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (way, start) in [
+            ("first", first_of("M")),
+            ("resumed", continued(Uuid::nil(), "M")),
+            ("begun anew", continued(Uuid::nil(), "M")),
+        ] {
+            let desk = Desk::with(shell);
+            let refuses = if way == "begun anew" { "exit 1" } else { ":" };
+            desk.program(
+                "claude",
+                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {refuses}\necho \"$1\" >> starts\nn=0\ntrap 'n=$((n+1)); echo back $n' CONT\necho at work\nwhile [ $n -lt 3 ]; do sleep 0.05; done\nexit 7\n"),
+            );
+            let id = desk.open(Program::Claude(start));
+            let screen = desk.watch(&id);
+            screen.wait_for("at work");
+            for time in 1..=3 {
+                thread::sleep(Duration::from_millis(200));
+                desk.terminals.write(&id, "\u{1a}").unwrap();
+                let agent = || desk.listed(&id).agent;
+                let limit = Instant::now() + Duration::from_secs(3);
+                while agent() != Some(Agent::Paused) && Instant::now() < limit {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                if agent() != Some(Agent::Paused) {
+                    let state = desk.state(&id);
+                    wrong.push(format!(
+                        "{shell} {way}, pause {time}: {:?} {state:?}",
+                        agent()
+                    ));
+                    break;
+                }
+                until(
+                    "a prompt",
+                    || screen.text().matches("ready> ").count() >= time,
+                    || screen.text(),
+                );
+                desk.run(&id, "exit");
+                screen.wait_for(&format!("back {time}\r\n"));
+                if time == 3 {
+                    until(
+                        "its end",
+                        || agent() == Some(Agent::Left(7)),
+                        || screen.text(),
+                    );
+                }
+            }
+            assert_eq!(starts(&desk).len(), 1, "{shell} {way}");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_missing_claude_code_leaves_its_reason_and_a_shell() {
     for shell in ["/bin/zsh", "/bin/bash"] {
