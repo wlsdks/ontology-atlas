@@ -173,7 +173,7 @@ fn picker_list(url: &str, list: String) -> String {
     }
 }
 
-/// Sender injected for tests. Order is the contract: reserve, send only on success, finalize.
+/// Sender injected for tests. Order is the contract: reserve, send only on success, record the end.
 fn verify_with<S>(
     provider: &str,
     vault_dir: &Path,
@@ -208,7 +208,7 @@ where
         download: None,
     };
     // No transmission if recording fails.
-    let reservation = llm_audit::reserve(vault_dir, draft)
+    let reservation = llm_audit::reserve(vault_dir, draft, llm_audit::START_WAIT)
         .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
 
     let started = Instant::now();
@@ -241,8 +241,8 @@ where
         Err(err) => ("error", false, false, None, 0, Some(err), None),
     };
 
-    // A failed finalize keeps the reservation line but must not report success.
-    llm_audit::finalize(
+    // An end that cannot be written leaves the request's line but must not report success.
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
             outcome: outcome.to_string(),
@@ -250,6 +250,7 @@ where
             response_chars,
             duration_ms,
         },
+        llm_audit::END_WAIT,
     )?;
 
     Ok(LlmVerifyResult {

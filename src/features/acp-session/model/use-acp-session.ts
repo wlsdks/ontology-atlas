@@ -47,6 +47,7 @@ import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
+import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import { sendTurn, type RequestAuthor } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -282,10 +283,18 @@ export function useAcpSession({
     updateEvents((previous) => appendEvent(previous, event));
   }, [updateEvents]);
 
+  const markEndedEarly = useCallback((sessionId: string) => {
+    updateEvents((previous) => withEndedEarlyMarks(sessionId, previous));
+  }, [updateEvents]);
+
   const finishTurn = useCallback((outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => {
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
+    const cutShort = active.cancelRequested || stopReason === 'session_closed';
+    if (cutShort || outcome === 'failed') {
+      noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, cutShort ? 'stopped' : 'failed');
+    }
     if (outcome === 'completed') setRetriedError(null);
     finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
     // A card of the turn that just ended must not stay answerable: its write would be allowed after the turn is over.
@@ -764,11 +773,12 @@ export function useAcpSession({
       failTurn,
       keepDiagnostic,
       push,
+      markEndedEarly,
       finishTurn,
       setStatusTracked,
       setApprovedOntologyWriteTracked,
     }, shown, author),
-    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
+    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
   /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
   const send = useCallback(

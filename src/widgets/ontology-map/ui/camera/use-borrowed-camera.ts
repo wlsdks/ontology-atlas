@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 
-import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { letBorrowsGo, settleBorrows, type BorrowedPlace, type CameraBorrow, type CameraBorrower } from "../../model/camera/borrowed-camera";
 import type { CameraTweenEase } from "../../model/camera/camera-easing";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -35,7 +35,9 @@ interface Dependencies {
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: CameraTweenEase) => void;
   cameraTokens: (tokens: OntologyMapTokens) => OntologyMapTokens;
+  cameraRef: RefObject<CameraAxes>;
   cameraTargetRef: RefObject<CameraTarget>;
+  reducedMotionRef: RefObject<boolean>;
   userDrivenCameraRef: RefObject<boolean>;
   cameraGestureRevisionRef: RefObject<number>;
   dampingRef: RefObject<number>;
@@ -59,7 +61,7 @@ interface Dependencies {
  */
 export function useBorrowedCamera({
   mapLensKind, constellationFocusId, lensOpen, focusedSlug, inspecting, onSideInsetsChangeRef, dataSourceKey, relayoutToken, fitViewToken, roomFitToken, indexExpanded,
-  initialFitTokensRef, runOverviewFit, runSpotlightFitRef, beginCameraTween, cameraTokens, cameraTargetRef, userDrivenCameraRef,
+  initialFitTokensRef, runOverviewFit, runSpotlightFitRef, beginCameraTween, cameraTokens, cameraRef, cameraTargetRef, reducedMotionRef, userDrivenCameraRef,
   cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusLeashPxRef, selectionCameraRef, domeRuntimeRef,
   realmTransitionRef, worldRef, viewportRef, overviewFitRef, expandedParentsRef, clusteredIdsRef,
 }: Dependencies) {
@@ -118,9 +120,11 @@ export function useBorrowedCamera({
       cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
       lastActiveMsRef.current = performance.now();
       returnedRef.current = { camera: place.camera, indexExpanded: takenWithIndexRef.current };
+      // The frame leaves a camera the person set to its spring, so without motion it is put there here.
+      if (reducedMotionRef.current) cameraRef.current = axesAt(place.camera);
       beginCameraTween(place.camera);
     }
-  }, [beginCameraTween, cameraAngularFreqRef, cameraGestureRevisionRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, dataSourceKey, domeRuntimeRef, expandedParentsRef, focusLeashPxRef, focusedSlug, indexExpanded, lastActiveMsRef, mapLensKind, open, overviewFitRef, realmTransitionRef, runOverviewFit, selectionCameraRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [beginCameraTween, cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, dataSourceKey, domeRuntimeRef, expandedParentsRef, focusLeashPxRef, focusedSlug, indexExpanded, lastActiveMsRef, mapLensKind, open, overviewFitRef, realmTransitionRef, reducedMotionRef, runOverviewFit, selectionCameraRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   useEffect(() => {
     // Skipped while both tokens still equal their mount-time values: the initial snap already framed the map.

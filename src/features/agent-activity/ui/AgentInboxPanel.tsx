@@ -58,7 +58,9 @@ export function AgentInboxPanel({
     ? t('activityLogUnreadable')
     : feed.newerWorkLines > 0
       ? t('newerWorkLines', { count: feed.newerWorkLines })
-      : null;
+      : feed.newerHeartbeat
+        ? t('newerHeartbeat')
+        : null;
   // With nothing listed anywhere, open where the sentence is: the to-do tab does not stand on the log.
   const [tab, setTab] = useState<BellTab>(() =>
     missingWork && BELL_TABS.every((key) => counts[key] === 0) ? 'results' : openingTab(counts, readStoredTab()),

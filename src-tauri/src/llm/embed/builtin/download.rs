@@ -302,7 +302,12 @@ impl Downloader<'_> {
                     &download_line(&open.run, self.files, None, Some(RunEnd::Failed)),
                     0,
                     &open.hosts,
-                )?;
+                )
+                .map_err(|error| match error {
+                    // Of this download nothing has left yet.
+                    EmbedError::EndUnrecorded(detail) => EmbedError::AuditBlocked(detail),
+                    other => other,
+                })?;
                 remove_if_present(&marker)?;
             }
         }

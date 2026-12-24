@@ -445,3 +445,69 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - Failures: `sent-log-changed`, `sent-log-unreadable`, and those of the vault. The three sentences of the
     page are as they were.
   - The path constant is in `src/shared/lib/llm-connection/sent-log.ts`, as the chat names the file too.
+- 2026-12-24: S28e, as built. Where this and the text above differ, this holds.
+  - The format is as designed. The two lines of a run keep their `run` and get no `id`; the end of a run is
+    written whole, in one append, where it was a line and then its outcome.
+  - The end line also names the `host`. An end whose request is in no line above is a request of its own in
+    the count and the rows: its host, its time and its outcome are told, and its purpose and amount are
+    `unknown`, which the page says as not recorded. An end whose row is no longer kept adds nothing, and of
+    two ends of one request the first holds. A request's line below its end, as a merge can leave it, fills the
+    row the end made. To tell these apart the fold keeps a hash and a state for each
+    request with an id, a few bytes each, where it kept the ids of open runs.
+  - An end that cannot be written has a code of its own, `audit-end-failed`, since the sentences of the
+    other log codes say that nothing was sent. The key and address checks, Jev and the briefing do not show
+    such a result and say why, and so does an agent turn or a Compile whose model check ended so; one whose
+    question was answered says `answer-unrecorded`; a download is
+    `auditEndFailed`. A search by meaning shows its answer: the request is in the log since before it left,
+    and that search has no place to say more. The failure goes to the app log.
+  - The lock is asked for until a time is up, with a growing pause: two seconds before a send, fifteen for
+    an end. A question's end waits at most two, inside the ten seconds a question may take in all. On
+    Windows the open is asked again too, while a scanner or a sync client lets nobody write. The older 13 ms was for a
+    lock held through a send. Release 2.17.13 still holds it so, and an end can wait for that build's request.
+    The app's own list of reserved logs is gone: the file's lock excludes two writers of one process too.
+    That list also hid that macOS can answer one of two callers creating the log at once that there is no
+    such file, so the first two requests of a folder could lose one; the open is now tried again.
+  - A part of a line that a full disk let in is taken back, the one cut the writer makes, of its own bytes
+    under its own lock: release 2.17.13 appends to whatever the file ends with. A power cut in the middle of
+    an append still leaves such a part, and that release would lose its next line to it, as it did before.
+  - `tests/contract/security/sent-log-older-reader.contract.test.ts` reads the shared fixture with that
+    release's own reader, kept word for word.
+  - A build of S28d without S28e counts every end as a damaged line. No release has S28d yet, so the two
+    ship together.
+  - One agent turn at a time still sends on a folder (`VaultSend` in `llm/agent_turn/outbound.rs`). The log
+    no longer needs that.
+- 2026-12-24: S28f, as built. Where this and the text above differ, this holds.
+  - Three fetches: `vault_rounds_ledger`, `vault_finished_check` and `vault_agent_heartbeat`. The ledger is a
+    log, so its newer and its damaged lines are counted; the other two are one object and answer `absent`,
+    `newer` or `damaged`. A newer file is told as newer past the size this build reads, too. The ledger's
+    answer is the last 500 lines, the most the page keeps; the counts are of the whole file.
+  - The ledger is as lenient as the page was: a word this build does not know costs its own field, and an item
+    its own place in a list. The check result stays strict: anything unexpected makes the whole file damaged.
+  - The guard reads the format of `map-check-result.json` at the rename and at the removal, not when the write
+    begins, so a newer Atlas that writes in between keeps its file too. A blank, cut or damaged file is replaced
+    as before. The heartbeat is scratch, so a newer one is replaced.
+  - A screen says so: the run history how many runs a newer Atlas wrote, To recheck and the check's own run
+    that the result was kept, and the bell that an agent at work may be missing. The check that was refused
+    ends `failedRecord` with the code in `detail`, which an older build shows as any record not saved.
+  - The page still writes the three files, with the same bytes. A line the page adds pushes the oldest out at
+    500, and a newer line can be that one: the page may not parse it, and S19 takes the writing.
+  - The wire holds words in kebab-case and the files hold them in camelCase, so the page has one table for the
+    ends of a check and one for its rules, each `satisfies Record` of the generated type.
+  - `tests/contract/vault-data/page-parses-no-vault-file.contract.test.ts` finds each module that reads a
+    vault file and parses it, or hands it to one that does. Three of them wait for no slice: `analyses/`,
+    `library-collections.json` and `acp-work.jsonl`, which S29 taught to keep a newer file. They are listed
+    apart from the files of S19 and S30, so the plan can give them one.
+  - No second parser is left in the tests either: they ask the `site-data serve` program, which runs the same
+    readers.
+- 2026-12-24: S28f, after its review.
+  - A text the page had cut inside an emoji cost its whole line: the run left the history with its Undo, and a
+    heartbeat cut so hid the agent. Half a pair now reads as U+FFFD, in the crate `whole-characters`, which
+    took the place of the copies in `turn-engine` and `mcp-server`; the MCP server's own read of the heartbeat
+    had the fault too. The page cuts on whole characters through `cutText`. Two readers of files another
+    program writes still lose such a line, each shown by a probe: Claude Code's session records with the steps
+    read on, and Improve's reader of the same files.
+  - The history says how many lines a newer Atlas wrote and how many are damaged, lines of the folder and not
+    runs of a schedule. A schedule with no run to show says that one may be missing while either is above none.
+  - A recheck runs on no unread history. It reads once more, and stays due while that fails.
+  - A state of a hidden file goes only forward: a reading that began before the one shown is dropped.
+  - A check's result and its counts tell `isFirst`, which the map check gained on main meanwhile.

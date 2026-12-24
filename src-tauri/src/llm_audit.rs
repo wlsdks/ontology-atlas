@@ -1,26 +1,31 @@
 // LLM call audit log in the vault's `.ontology-atlas/llm-audit.jsonl`. Log before
-// send: if `reserve()` cannot sync a line, the caller sends nothing. `finalize` adds
-// the outcome to that tail line under a lock; response bodies are never recorded.
+// send: if `reserve()` cannot sync a line, the caller sends nothing. The log is only
+// added to: `record_end` writes how the request ended as a line of its own that names
+// the request's `id`. Response bodies are never recorded.
 // Rust writes it because Rust sends, or a front-end bug could send without a record.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::coded_error::coded;
 
 mod log_file;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
-use log_file::{LockedLog, canonical_vault_dir, ensure_reservation_path, open_audit_file};
+use log_file::{LockedLog, canonical_vault_dir, ensure_open_log_is_at, open_audit_file};
 
 const SIDECAR_DIR: &str = ".ontology-atlas";
 const AUDIT_FILE: &str = "llm-audit.jsonl";
+
+/// How long a request waits for the log before it is refused, unsent. A writer of this build holds it
+/// for one synced line; one up to 2.17.13 holds it until its own request is answered.
+pub(crate) const START_WAIT: Duration = Duration::from_secs(2);
+/// How long the end of a request waits, where nobody was promised an answer sooner.
+pub(crate) const END_WAIT: Duration = Duration::from_secs(15);
 
 /// What left the vault and how much; connection checks are all 0.
 #[derive(Debug, Serialize)]
@@ -50,7 +55,7 @@ pub struct AuditToolReply {
     pub sha256: String,
 }
 
-/// Committed before transmission; this is the whole reservation line.
+/// Committed before transmission; this and an `id` are the whole line of a request.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditDraft {
@@ -128,7 +133,7 @@ pub struct AuditEmbedRun {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditOutcome {
-    /// Absent on reservation lines.
+    /// Absent until the request ended.
     pub outcome: String,
     pub http_status: Option<u16>,
     pub response_chars: usize,
@@ -140,37 +145,55 @@ pub(crate) fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
+/// A request whose line is on disk, so it may be sent. Nothing is held while it is under way.
 #[derive(Debug)]
 pub struct AuditReservation {
-    path: PathBuf,
-    file: LockedLog,
-    offset: u64,
-    reserved_line: Vec<u8>,
-    draft: AuditDraft,
-    /// Declared last: fields drop in order, so the `flock` is released before the path is
-    /// handed to the next reservation.
-    _claim: ReservedPath,
+    /// The real path of the folder the line is in.
+    vault: PathBuf,
+    id: String,
+    host: String,
+    payload_sha256: String,
 }
 
 impl AuditReservation {
     /// The SHA-256 of the request this line records, as written to disk before the send.
     pub fn payload_sha256(&self) -> &str {
-        &self.draft.payload_sha256
+        &self.payload_sha256
     }
 
     /// The host this line says the request goes to.
     pub fn host(&self) -> &str {
-        &self.draft.host
+        &self.host
     }
 }
 
 /// `flatten` keeps declaration order, which is the human reading order.
 #[derive(Debug, Serialize)]
-struct AuditLine<'a> {
+struct RequestLine<'a> {
+    #[serde(flatten)]
+    draft: &'a AuditDraft,
+    id: &'a str,
+}
+
+/// The host again, so an end whose request's line was taken away still says where that went. No
+/// `provider`: a build up to 2.17.13 passes over a line without one, so it shows the request once.
+#[derive(Debug, Serialize)]
+struct EndLine<'a> {
+    v: u8,
+    at: String,
+    closes: &'a str,
+    host: &'a str,
+    #[serde(flatten)]
+    outcome: &'a AuditOutcome,
+}
+
+/// One end of a run of many requests, which its own `run` ties to the other.
+#[derive(Debug, Serialize)]
+struct RunLine<'a> {
     #[serde(flatten)]
     draft: &'a AuditDraft,
     #[serde(flatten)]
-    outcome: &'a AuditOutcome,
+    outcome: Option<&'a AuditOutcome>,
 }
 
 pub fn audit_log_path(vault_dir: &Path) -> PathBuf {
@@ -187,175 +210,140 @@ pub fn now_iso() -> String {
     crate::rfc3339::now_millis_text()
 }
 
-/// Refuses a second in-process reservation before any syscall, because `flock`
-/// cannot tell it from a child holding an inherited lock; `flock` then answers
-/// only for another Atlas process.
-static RESERVED_AUDIT_PATHS: LazyLock<Mutex<HashSet<PathBuf>>> =
-    LazyLock::new(|| Mutex::new(HashSet::new()));
-
-fn reserved_audit_paths() -> MutexGuard<'static, HashSet<PathBuf>> {
-    // Nothing guarded can panic, so a poisoned set is still correct.
-    RESERVED_AUDIT_PATHS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+/// On failure the caller must send nothing.
+/// Call only from `(async)` commands: the fsync and the wait must stay off the macOS main thread.
+pub fn reserve(
+    vault_dir: &Path,
+    draft: AuditDraft,
+    wait: Duration,
+) -> Result<AuditReservation, String> {
+    let vault = canonical_vault_dir(vault_dir)?;
+    let id = uuid::Uuid::new_v4().to_string();
+    append(
+        &vault,
+        &RequestLine {
+            draft: &draft,
+            id: &id,
+        },
+        wait,
+    )?;
+    Ok(AuditReservation {
+        vault,
+        id,
+        host: draft.host,
+        payload_sha256: draft.payload_sha256,
+    })
 }
 
-/// Released by `Drop`, so every exit path hands the path back.
-#[derive(Debug)]
-struct ReservedPath {
-    path: PathBuf,
-}
+/// The end of a request that was sent is not in the log. The codes of a log that cannot be written say
+/// that nothing was sent, so this one has its own, and theirs is its detail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndNotRecorded(String);
 
-impl ReservedPath {
-    /// Two spellings of one vault are one audit log.
-    fn claim(path: &Path) -> Result<Self, String> {
-        if !reserved_audit_paths().insert(path.to_path_buf()) {
-            return Err(coded("audit-log-busy", ""));
-        }
-        Ok(Self {
-            path: path.to_path_buf(),
-        })
+impl EndNotRecorded {
+    /// The code of what the log refused.
+    pub fn why(&self) -> &str {
+        self.0.split(':').next().unwrap_or_default()
     }
 }
 
-impl Drop for ReservedPath {
-    fn drop(&mut self) {
-        reserved_audit_paths().remove(&self.path);
+impl std::fmt::Display for EndNotRecorded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&coded("audit-end-failed", &self.0))
     }
 }
 
-/// A full disk or a crash can leave the last line without its end. The next request must not
-/// become part of it.
-fn end_a_cut_line(file: &mut std::fs::File) -> std::io::Result<()> {
+impl From<EndNotRecorded> for String {
+    fn from(failure: EndNotRecorded) -> Self {
+        failure.to_string()
+    }
+}
+
+/// Writes how a sent request ended. Until then, and for good if this fails, the request is listed
+/// without an outcome.
+pub fn record_end(
+    reservation: AuditReservation,
+    outcome: &AuditOutcome,
+    wait: Duration,
+) -> Result<(), EndNotRecorded> {
+    let AuditReservation {
+        vault, id, host, ..
+    } = reservation;
+    let line = EndLine {
+        v: 1,
+        at: now_iso(),
+        closes: &id,
+        host: &host,
+        outcome,
+    };
+    append(&vault, &line, wait).map_err(EndNotRecorded)
+}
+
+/// Writes the start of a run. On failure the caller must send nothing.
+pub fn record_run_start(
+    vault_dir: &Path,
+    draft: &AuditDraft,
+    wait: Duration,
+) -> Result<(), String> {
+    let line = RunLine {
+        draft,
+        outcome: None,
+    };
+    append(&canonical_vault_dir(vault_dir)?, &line, wait)
+}
+
+/// Writes how a run ended.
+pub fn record_run_end(
+    vault_dir: &Path,
+    draft: &AuditDraft,
+    outcome: &AuditOutcome,
+    wait: Duration,
+) -> Result<(), EndNotRecorded> {
+    let line = RunLine {
+        draft,
+        outcome: Some(outcome),
+    };
+    canonical_vault_dir(vault_dir)
+        .and_then(|vault| append(&vault, &line, wait))
+        .map_err(EndNotRecorded)
+}
+
+/// Adds one whole line and syncs it, so what it records holds across a crash.
+fn append(vault: &Path, line: &impl Serialize, wait: Duration) -> Result<(), String> {
+    let failed = |err: std::io::Error| coded("audit-log-write-failed", err);
+    let mut line = serde_json::to_vec(line).map_err(|err| coded("audit-log-write-failed", err))?;
+    line.push(b'\n');
+    let (path, file) = open_audit_file(vault, wait)?;
+    let mut file = LockedLog(file);
+    ensure_open_log_is_at(&path, &file)?;
+    if ends_mid_line(&mut file).map_err(failed)? {
+        line.insert(0, b'\n');
+    }
+    add_or_leave(&mut file, |file| file.write_all(&line)).map_err(failed)?;
+    file.sync_all().map_err(failed)?;
+    ensure_open_log_is_at(&path, &file)
+}
+
+/// A crash can leave the last line without its end. The next line must not become part of it.
+fn ends_mid_line(file: &mut std::fs::File) -> std::io::Result<bool> {
     if file.metadata()?.len() == 0 {
-        return Ok(());
+        return Ok(false);
     }
     let mut last = [0];
     file.seek(SeekFrom::End(-1))?;
     file.read_exact(&mut last)?;
-    if last != *b"\n" {
-        file.write_all(b"\n")?;
-    }
-    Ok(())
+    Ok(last != *b"\n")
 }
 
-/// On failure the caller must send nothing.
-/// Call only from `(async)` commands: the fsync and 13 ms lock budget must stay off the macOS main thread.
-pub fn reserve(vault_dir: &Path, draft: AuditDraft) -> Result<AuditReservation, String> {
-    // Claim first, so a second reservation is refused here rather than by `flock`.
-    let canonical_vault = canonical_vault_dir(vault_dir)?;
-    let claim = ReservedPath::claim(&audit_log_path(&canonical_vault))?;
-    let (path, file) = open_audit_file(&canonical_vault)?;
-    let mut file = LockedLog(file);
-    ensure_reservation_path(&path, &file)?;
-    let mut reserved_line =
-        serde_json::to_string(&draft).map_err(|err| coded("audit-log-write-failed", err))?;
-    reserved_line.push('\n');
-    let reserved_line = reserved_line.into_bytes();
-    end_a_cut_line(&mut file).map_err(|err| coded("audit-log-write-failed", err))?;
-    let offset = file
-        .metadata()
-        .map_err(|err| coded("audit-log-write-failed", err))?
-        .len();
-    file.write_all(&reserved_line)
-        .map_err(|err| coded("audit-log-write-failed", err))?;
-    // The sync keeps "recorded before sending" true across a crash.
-    file.sync_all()
-        .map_err(|err| coded("audit-log-write-failed", err))?;
-    ensure_reservation_path(&path, &file)?;
-
-    Ok(AuditReservation {
-        path,
-        file,
-        offset,
-        reserved_line,
-        draft,
-        _claim: claim,
+/// Takes back what a full disk let in of a line: a build up to 2.17.13 adds its next request to
+/// whatever the file ends with, and would lose it to a part of one.
+fn add_or_leave(
+    file: &mut std::fs::File,
+    add: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let before = file.metadata()?.len();
+    add(file).inspect_err(|_| {
+        // One that fails too leaves a cut line, which the next line of this build ends.
+        let _ = file.set_len(before).and_then(|()| file.sync_all());
     })
-}
-
-/// Adds the outcome to the reserved tail line; the lock and a tail-byte recheck keep
-/// another writer's line from being cut. Only the closing brace is taken off, so a read
-/// or a crash before the rest is written meets a line without its end, never a log
-/// without the request. A write that fails puts the brace back: the request stays listed
-/// without its outcome, and an older Atlas, which does not end a cut line, may append.
-pub fn finalize(reservation: AuditReservation, outcome: &AuditOutcome) -> Result<(), String> {
-    finalize_with(reservation, outcome, |mut log, rest| log.write_all(rest))
-}
-
-/// `append` stands where a full disk or a crash can leave the line cut.
-pub(crate) fn finalize_with(
-    mut reservation: AuditReservation,
-    outcome: &AuditOutcome,
-    append: impl FnOnce(&std::fs::File, &[u8]) -> std::io::Result<()>,
-) -> Result<(), String> {
-    let mut line = serde_json::to_string(&AuditLine {
-        draft: &reservation.draft,
-        outcome,
-    })
-    .map_err(|err| coded("audit-log-write-failed", err))?;
-    line.push('\n');
-    let (kept, rest) = reservation
-        .reserved_line
-        .strip_suffix(b"}\n")
-        .and_then(|kept| Some((kept, line.as_bytes().strip_prefix(kept)?)))
-        .filter(|(_, rest)| rest.starts_with(b","))
-        .ok_or_else(|| {
-            coded(
-                "audit-log-write-failed",
-                "the outcome does not only add to the reserved line; it was kept as it is",
-            )
-        })?;
-
-    ensure_reservation_path(&reservation.path, &reservation.file)?;
-    let expected_len = reservation.offset + reservation.reserved_line.len() as u64;
-    let actual_len = reservation
-        .file
-        .metadata()
-        .map_err(|err| coded("audit-log-tampered", err))?
-        .len();
-    if actual_len != expected_len {
-        return Err(coded(
-            "audit-log-tampered",
-            "the file changed length after the line was reserved; \
-             the existing records were kept",
-        ));
-    }
-    reservation
-        .file
-        .seek(SeekFrom::Start(reservation.offset))
-        .map_err(|err| coded("audit-log-tampered", err))?;
-    let mut actual_reserved_line = vec![0; reservation.reserved_line.len()];
-    reservation
-        .file
-        .read_exact(&mut actual_reserved_line)
-        .map_err(|err| coded("audit-log-tampered", err))?;
-    if actual_reserved_line != reservation.reserved_line {
-        return Err(coded(
-            "audit-log-tampered",
-            "the reserved line changed; the existing records were kept",
-        ));
-    }
-    let kept_len = reservation.offset + kept.len() as u64;
-    let mut log: &std::fs::File = &reservation.file;
-    log.set_len(kept_len)
-        .map_err(|err| coded("audit-log-write-failed", err))?;
-    let written = log
-        .seek(SeekFrom::End(0))
-        .and_then(|_| append(log, rest))
-        .map_err(|err| coded("audit-log-write-failed", err));
-    if written.is_err() {
-        // One that fails too leaves a cut line, which the next reservation ends.
-        let _ = end_the_reserved_line(log, kept_len);
-    }
-    written?;
-    log.sync_all()
-        .map_err(|err| coded("audit-log-write-failed", err))
-}
-
-fn end_the_reserved_line(mut log: &std::fs::File, kept_len: u64) -> std::io::Result<()> {
-    log.set_len(kept_len)?;
-    log.seek(SeekFrom::End(0))?;
-    log.write_all(b"}\n")?;
-    log.sync_all()
 }

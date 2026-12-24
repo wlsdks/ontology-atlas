@@ -107,6 +107,14 @@ export const TEXT_COMMANDS = [
   "recorded_unknowns_in_texts",
 ];
 
+/** The file of an open folder each of these commands reads; without it the answer is `{ kind: "absent" }`. */
+export const RECORD_FILES = {
+  vault_activity_log: ".ontology-atlas/activity.jsonl",
+  vault_agent_heartbeat: ".ontology-atlas/agent-activity.json",
+  vault_finished_check: ".ontology-atlas/map-check-result.json",
+  vault_rounds_ledger: ".ontology-atlas/rounds-ledger.jsonl",
+};
+
 let program = null;
 
 /**
@@ -141,6 +149,18 @@ export async function documentAnswersIn(files, slug) {
   if (text === null) return null;
   const answered = await askServeProgram({ command: "document_answers_in_text", text });
   if ("error" in answered) throw new Error(answered.error);
+  return answered.ok;
+}
+
+/**
+ * What the app answers `command` of `RECORD_FILES` for a file of this text, or none.
+ * @param {keyof typeof RECORD_FILES} command
+ * @param {string | undefined | null} content
+ */
+export async function recordAnswer(command, content) {
+  if (content === undefined || content === null) return { kind: "absent" };
+  const answered = await askServeProgram({ command, content });
+  if ("error" in answered) throw answered.error;
   return answered.ok;
 }
 

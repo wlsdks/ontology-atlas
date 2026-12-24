@@ -285,6 +285,32 @@ fn serve_answers_the_sent_log_as_the_app_tells_it() {
 }
 
 #[test]
+fn serve_answers_the_three_records_the_page_writes_as_the_app_tells_them() {
+    let newer = STANDARD.encode(b"{\"v\":2}\n");
+    let asked: String = [
+        "vault_rounds_ledger",
+        "vault_finished_check",
+        "vault_agent_heartbeat",
+    ]
+    .map(|command| json!({ "command": command, "bytes": newer }).to_string() + "\n")
+    .concat();
+    let output = run(&["serve"], asked.as_bytes());
+    let answers: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        answers,
+        [
+            json!({ "ok": { "kind": "read", "passes": [], "mapChecks": [], "newer": 1, "damaged": 0 } }),
+            json!({ "ok": { "kind": "newer" } }),
+            json!({ "ok": { "kind": "newer" } }),
+        ]
+    );
+}
+
+#[test]
 fn serve_answers_the_harness_scan_with_the_reply_the_app_sends() {
     let settings = json!({ "env": { "TOKEN": "sk-secret" }, "hooks": { "Stop": [{ "hooks": [{ "command": "bash .claude/hooks/a.sh" }] }] } });
     let ask = json!({

@@ -69,6 +69,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm_audit::AuditOutcome"),
     ("outbound.rs", "crate::llm_audit::AuditReservation"),
     ("outbound.rs", "crate::llm_audit::AuditToolRef"),
+    ("outbound.rs", "crate::llm_audit::EndNotRecorded"),
     ("outbound.rs", "crate::secrets::read_secret"),
     ("protocol.rs", "crate::llm::local_endpoint::LOCAL_PROVIDER"),
     ("server_tools.rs", "crate::coded_error::coded"),

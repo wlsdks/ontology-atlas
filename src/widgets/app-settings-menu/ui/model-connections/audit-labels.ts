@@ -17,6 +17,8 @@ export function auditPurposeLabel(purpose: SentPurpose, t: AuditTranslate): stri
       return t('auditPurposeModelDownload');
     case 'ask':
       return t('auditPurposeAsk');
+    case 'unknown':
+      return t('auditPurposeUnknown');
   }
 }
 
@@ -32,6 +34,8 @@ export function auditScopeLabel(what: SentWhat, t: AuditTranslate): string {
       return t('auditScopePasted', { chars: what.chars });
     case 'vault':
       return t('auditScope', { chars: what.chars });
+    case 'unknown':
+      return t('auditScopeUnknown');
   }
 }
 

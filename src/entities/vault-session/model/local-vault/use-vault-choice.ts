@@ -24,7 +24,7 @@ import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { isPickerAbort } from '@/shared/lib/failures/picker-abort';
 import { forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
-import { emptyAgentActivityStatus } from '../agent-activity-status';
+import { NO_AGENT_ACTIVITY } from '../agent-activity-status';
 import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import {
   resolveVaultHandle,
@@ -390,7 +390,7 @@ export function useVaultChoice({
               handle: storedHandle,
               manifest: null,
               agentConfigStatus: null,
-              agentActivityStatus: emptyAgentActivityStatus(),
+              agentActivityStatus: NO_AGENT_ACTIVITY,
               agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
               acpWork: NO_ACP_WORK,
               mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
@@ -438,7 +438,7 @@ export function useVaultChoice({
           handle: storedHandle,
           manifest: null,
           agentConfigStatus: null,
-          agentActivityStatus: emptyAgentActivityStatus(),
+          agentActivityStatus: NO_AGENT_ACTIVITY,
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
           acpWork: NO_ACP_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
@@ -466,7 +466,7 @@ export function useVaultChoice({
           handle: null,
           manifest: null,
           agentConfigStatus: null,
-          agentActivityStatus: emptyAgentActivityStatus(),
+          agentActivityStatus: NO_AGENT_ACTIVITY,
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
           acpWork: NO_ACP_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,

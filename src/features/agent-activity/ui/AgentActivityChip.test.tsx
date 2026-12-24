@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { AgentActivityChip } from './AgentActivityChip';
 
-const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, newerLines: 0 }));
+const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, newerLines: 0, heartbeat: 'absent' }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: null, acpWork: { receipts: [], newerLines: session.newerLines }, manifest: null, status: 'idle' }),
+  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: { kind: session.heartbeat }, acpWork: { receipts: [], newerLines: session.newerLines }, manifest: null, status: 'idle' }),
+  freshHeartbeat: () => null,
   useVaultIdentityScope: () => 'test',
   heldFolderOf: () => null,
 }));
@@ -42,5 +43,13 @@ describe('the bell over an activity log', () => {
     fireEvent.click(screen.getByTestId('agent-activity-bell'));
     expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent('3 lines of .ontology-atlas/acp-work.jsonl were written by a newer Atlas');
     session.newerLines = 0;
+  });
+
+  it('is drawn for a heartbeat of a newer Atlas, and opens on who may be missing', () => {
+    session.heartbeat = 'newer';
+    render(chip());
+    fireEvent.click(screen.getByTestId('agent-activity-bell'));
+    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.newerHeartbeat);
+    session.heartbeat = 'absent';
   });
 });

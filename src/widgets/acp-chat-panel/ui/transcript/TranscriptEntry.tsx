@@ -321,6 +321,12 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               })
               : event.text === 'fix-commands-ask'
                 ? tWorkarounds('commandsAsk')
+              : event.text === 'turn-stopped'
+                ? t('stoppedMidway')
+              : event.text === 'turn-stopped-before-answer'
+                ? t('stoppedBeforeAnswer')
+              : event.text === 'turn-failed'
+                ? t('notice.turnFailed')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
               : event.text === 'replay-cut-short'

@@ -21,17 +21,12 @@ import {
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
-import {
-  AGENT_ACTIVITY_RELATIVE_PATH,
-  parseAgentActivityStatus,
-  type AgentActivityStatus,
-} from '../agent-activity-status';
+import { NO_AGENT_ACTIVITY, agentActivityStatusOf, type AgentActivityStatus } from '../agent-activity-status';
 import {
   ACP_WORK_RECEIPT_PATH,
   CODEX_CONFIG_PATH,
   MCP_CONFIG_EXAMPLE_PATH,
   MCP_CONFIG_PATH,
-  VAULT_SIDECARS,
   type VaultSidecar,
 } from './sidecar-paths';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
@@ -184,15 +179,13 @@ async function readAgentConfigStatus(
   };
 }
 
-async function readAgentActivityStatus(
-  handle: FileSystemDirectoryHandle,
-): Promise<AgentActivityStatus> {
-  return parseAgentActivityStatus(await readTextFileIfPresent(handle, AGENT_ACTIVITY_RELATIVE_PATH));
-}
-
-/** Blanks the volatile age before a no-change compare. `stale` still participates; nothing on screen reads `ageMs` directly. */
-export function comparableAgentActivityStatus(status: AgentActivityStatus): AgentActivityStatus {
-  return status.ageMs === null ? status : { ...status, ageMs: null };
+/** Not read, it is not known whether an agent is at work: that is no idle vault. */
+async function readAgentActivityStatus(handle: FileSystemDirectoryHandle): Promise<AgentActivityStatus> {
+  const vaultPath = getTauriVaultRootPath(handle);
+  if (!vaultPath) return NO_AGENT_ACTIVITY;
+  const reply = await call('vault_agent_heartbeat', { vaultPath });
+  if (reply.kind === 'ok') return agentActivityStatusOf(reply.value);
+  return reply.failure.code === 'vault-missing' ? NO_AGENT_ACTIVITY : { kind: 'unreadable' };
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */
@@ -241,8 +234,14 @@ export async function readVaultSidecars(
   return Object.fromEntries(read) as Partial<VaultSidecarStatuses>;
 }
 
-export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle): Promise<VaultSidecarStatuses> {
-  return (await readVaultSidecars(handle, VAULT_SIDECARS)) as VaultSidecarStatuses;
+/** Whether a screen that shows `shown` would show the same with the states `read` holds in place of its own. */
+export function sameSidecarStatuses(shown: { [Sidecar in VaultSidecar]: VaultSidecarStatuses[Sidecar] | null }, read: Partial<VaultSidecarStatuses>): boolean {
+  return (Object.keys(read) as VaultSidecar[]).every((sidecar) =>
+    structurallyEqualStatus(comparable(shown[sidecar]), comparable(read[sidecar])));
+}
+
+function comparable(status: VaultSidecarStatuses[VaultSidecar] | null | undefined) {
+  return status && 'kind' in status && status.kind === 'read' && 'readAtMs' in status ? comparableMapAnalysisRecord(status) : status;
 }
 
 /**

@@ -17,8 +17,10 @@ pub(super) enum During {
 
 pub(super) fn failure_of(error: &EmbedError, during: During) -> VectorFailure {
     use EmbedError as E;
-    if let E::AuditBlocked(_) = error {
-        return VectorFailure::AuditBlocked;
+    match error {
+        E::AuditBlocked(_) => return VectorFailure::AuditBlocked,
+        E::EndUnrecorded(_) => return VectorFailure::AuditEndFailed,
+        _ => {}
     }
     match during {
         During::ModelPrepare => match error {
@@ -192,6 +194,11 @@ mod tests {
                 E::AuditBlocked("x".into()),
                 runner,
                 VectorFailure::AuditBlocked,
+            ),
+            (
+                E::EndUnrecorded("x".into()),
+                prepare,
+                VectorFailure::AuditEndFailed,
             ),
             (E::ModelNotReady, builtin, VectorFailure::ModelGone),
             (E::WorkerExited, builtin, VectorFailure::ModelFailed),

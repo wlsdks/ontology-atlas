@@ -10,6 +10,11 @@ fn the_embed_and_download_lines_match_the_shared_reader_fixture() {
         if line.get("durationMs").is_some() {
             line["durationMs"] = 1.into();
         }
+        for key in ["id", "closes"] {
+            if line.get(key).is_some() {
+                line[key] = "00000000-0000-4000-8000-000000000001".into();
+            }
+        }
         for key in ["embed", "download"] {
             if line.get(key).is_some() {
                 line[key]["run"] = "00000000-0000-4000-8000-000000000000".into();
@@ -58,17 +63,22 @@ fn the_embed_and_download_lines_match_the_shared_reader_fixture() {
         .pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {})
         .unwrap();
 
-    let written: Vec<_> = audit_lines(&vault).into_iter().map(stable).collect();
+    let written: Vec<_> = std::fs::read_to_string(crate::llm_audit::audit_log_path(&vault))
+        .unwrap()
+        .lines()
+        .map(|line| stable(serde_json::from_str(line).unwrap()))
+        .collect();
     let fixture: Vec<serde_json::Value> =
         include_str!("../../../../../tests/fixtures/llm-audit-log.sample.jsonl")
             .lines()
             .filter(|line| !line.trim().is_empty())
             .map(|line| serde_json::from_str(line).unwrap())
-            .filter(|line: &serde_json::Value| {
-                line["purpose"]
-                    .as_str()
-                    .is_some_and(|p| p.starts_with("embed-") || p == "model-download")
+            .filter(|line: &serde_json::Value| match line["purpose"].as_str() {
+                Some("embed-query") => line.get("id").is_some(),
+                Some(purpose) => purpose == "embed-build" || purpose == "model-download",
+                None => line["closes"] == "00000000-0000-4000-8000-000000000001",
             })
+            .map(stable)
             .collect();
     let mut expected = fixture;
     // The pull stub listens on a random port; the fixture names the default one.

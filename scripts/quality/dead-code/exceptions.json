@@ -74,14 +74,8 @@
       "witness": "resetStaticVaultSourcesForTests"
     },
     {
-      "key": "frontend:runtime:exports:src/entities/library-round/model/round-ledger.ts:createMemoryRoundLedger",
-      "reason": "The rounds tests run the ledger over memory; it needs the module-private createRoundLedger, and the rounds runner's tests import it through the slice index; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/entities/library-round/model/round-ledger.test.ts",
-      "witness": "createMemoryRoundLedger"
-    },
-    {
       "key": "frontend:runtime:exports:src/entities/library-round/model/round-store.ts:createMemoryRoundStore",
-      "reason": "The rounds tests run the store over memory, and the rounds runner's tests import it through the slice index, so it stays beside the ledger's twin; test files are not runtime entries, so the lane cannot see this consumer.",
+      "reason": "The rounds tests run the store over memory, and the rounds runner's tests import it through the slice index; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/entities/library-round/model/round-store.test.ts",
       "witness": "createMemoryRoundStore"
     },

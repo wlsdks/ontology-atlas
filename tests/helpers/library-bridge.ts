@@ -17,8 +17,9 @@ import {
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
-import { type AnswerOf, invokeOf } from './fake-operations';
+import { invokeOf } from './fake-operations';
 import { createOpenVaultBridge } from './open-vault-bridge';
+import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
 
@@ -352,15 +353,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
-  const operation = invokeOf({
-    vault_activity_log: async () => {
-      const content = text('.ontology-atlas/activity.jsonl');
-      if (content === undefined) return { kind: 'absent' };
-      // Rust itself answers here, with the file this bridge holds.
-      const answered = await askServeProgram({ command: 'vault_activity_log', content });
-      return ('ok' in answered ? answered.ok : { refused: answered.error }) as AnswerOf<'vault_activity_log'>;
-    },
-  }, (command, args) => {
+  const operation = invokeOf(recordFakes(text), (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
     return options.fallback?.(command, args as JsonRecord) ?? null;

@@ -50,12 +50,13 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 39] = [
+const FAMILY: [(&str, &[&str]); 41] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "ts-rs", "wire-shape"],
     ),
     ("iso-time", &[]),
+    ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
     ("actor-kit", &["atlas-contract", "tokio"]),
     (
@@ -73,6 +74,8 @@ const FAMILY: [(&str, &[&str]); 39] = [
         "machine-facts",
         &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
     ),
+    // Reads and writes lines: the pipe they cross is not its own.
+    ("turn-engine", &["serde", "serde_json", "whole-characters"]),
     ("analysis-archive-format", &[]),
     (
         "folder-answers",
@@ -370,6 +373,7 @@ const FAMILY: [(&str, &[&str]); 39] = [
             "document-absorption",
             "wiki-pages",
             "confined-files",
+            "whole-characters",
             "hardened-git",
             "vault-document",
             "ontology-graph",
@@ -419,6 +423,7 @@ const FAMILY: [(&str, &[&str]); 39] = [
             "memchr",
             "serde",
             "serde_json",
+            "whole-characters",
         ],
     ),
     (

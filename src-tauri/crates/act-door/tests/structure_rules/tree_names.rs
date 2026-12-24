@@ -19,6 +19,7 @@ use syn::Item;
 use crate::marks::{self, Call, Marks};
 use crate::service_crates;
 use crate::shipped_source::Module;
+use crate::words;
 
 const KINDS: [&str; 9] = [
     "util", "utils", "helper", "helpers", "common", "misc", "types", "manager", "managers",
@@ -38,6 +39,7 @@ const ANNOUNCES: [(&str, usize); 5] = [
 pub struct File {
     pub place: String,
     pub marks: Marks,
+    pub paths: Vec<Vec<String>>,
 }
 
 /// Something a rule refuses unless `line` is on the list `list` of `shrinking-lists.toml`.
@@ -66,6 +68,7 @@ pub fn planted_file(place: &str, text: &str) -> File {
     File {
         place: place.to_string(),
         marks: marks::of(&parsed),
+        paths: words::paths_of(&parsed),
     }
 }
 

@@ -10,6 +10,9 @@ use raw_source_text::{
 };
 use serde::{Deserialize, Serialize};
 use vault_records::activity::{ActivityLog, ENTRIES_SHOWN};
+use vault_records::finished_check::FinishedCheckRead;
+use vault_records::heartbeat::HeartbeatRead;
+use vault_records::ledger::{LINES_TOLD, RoundsLedger};
 use vault_records::log::Pass;
 use vault_records::sent::{ROWS_SHOWN, SentLog};
 
@@ -94,6 +97,25 @@ pub(super) fn answer_sent_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
             Pass::OutOfTime => Pass::OutOfTime,
         })
     })
+}
+
+/// The run history as the app's `vault_rounds_ledger` tells it for a file of these bytes.
+pub(super) fn answer_rounds_ledger(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |ledger| {
+        RoundsLedger::read(ledger, LINES_TOLD, || false)
+    })
+}
+
+/// The check as the app's `vault_finished_check` tells it for a file of these bytes.
+pub(super) fn answer_finished_check(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |file| {
+        FinishedCheckRead::read(file).map(Pass::ToTheEnd)
+    })
+}
+
+/// The heartbeat as the app's `vault_agent_heartbeat` tells it for a file of these bytes.
+pub(super) fn answer_heartbeat(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |file| HeartbeatRead::read(file).map(Pass::ToTheEnd))
 }
 
 fn answer_log<Log: Serialize>(

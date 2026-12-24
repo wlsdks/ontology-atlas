@@ -5,7 +5,7 @@ import type { RoundPassEntry } from '@/entities/library-round';
 import { runsNewestFirst } from './run-order';
 
 function run(id: string, endedAt: string): RoundPassEntry {
-  return { v: 1, id, roundId: 'r', roundName: 'Review', kind: 'ontology', startedAt: endedAt, endedAt, outcome: 'held',
+  return { id, roundId: 'r', roundName: 'Review', kind: 'ontology', startedAt: endedAt, endedAt, outcome: 'held',
     checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock' };
 }
 

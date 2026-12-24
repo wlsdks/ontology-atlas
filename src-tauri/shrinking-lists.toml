@@ -692,7 +692,6 @@ waits = [
   "static lock: ontology_atlas::llm::embed::builtin::BUSY",
   "static lock: ontology_atlas::llm::embed::turn_wait::RUNG",
   "static lock: ontology_atlas::llm::requests::REGISTRY",
-  "static lock: ontology_atlas::llm_audit::RESERVED_AUDIT_PATHS",
   "static lock: ontology_atlas::open_vault::evidence::CODE_FOLDERS",
   "static lock: ontology_atlas::open_vault::evidence::DATES",
   "static lock: ontology_atlas::open_vault::evidence::FILE_CONCEPTS",

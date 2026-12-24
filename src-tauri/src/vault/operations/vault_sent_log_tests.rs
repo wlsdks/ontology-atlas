@@ -5,7 +5,10 @@ use serde_json::json;
 
 use super::super::asked_page_tests::{Page, with_record};
 use super::*;
-use crate::llm_audit::{AuditDraft, AuditOutcome, AuditScope, finalize, finalize_with, reserve};
+use crate::llm_audit::{
+    AuditDraft, AuditOutcome, AuditReservation, AuditScope, START_WAIT, audit_log_path, record_end,
+    reserve,
+};
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
 use crate::vault::reads::Reads;
@@ -29,7 +32,7 @@ fn a_vault_that_sent_nothing_says_so_and_one_with_a_log_tells_its_requests() {
     );
     with_record(&vault, FILE, FIXTURE);
     let told = page.answer_of(LOG, &vault).unwrap();
-    assert_eq!(told["total"], 8);
+    assert_eq!(told["total"], 11);
     assert_eq!(told["rows"].as_array().map(Vec::len), Some(5));
 }
 
@@ -42,7 +45,7 @@ fn a_newer_sent_log_is_kept_as_it_is() {
     let told = Page::granting(&vault).answer_of(LOG, &vault).unwrap();
     assert_eq!(
         (&told["total"], &told["newer"], &told["damaged"]),
-        (&json!(8), &json!(1), &json!(1)),
+        (&json!(11), &json!(1), &json!(1)),
         "[T22] a line of a newer format is counted, never left out in silence"
     );
     assert_eq!(
@@ -109,52 +112,41 @@ fn answered() -> AuditOutcome {
     }
 }
 
-/// The app holds the log locked and open from before the send until the answer, and the list is read
-/// all the while.
-#[test]
-fn a_request_on_its_way_is_in_the_list_and_its_end_takes_no_second_row() {
-    let vault = TestFolder::canonical("sent-log-on-its-way");
-    let page = Page::granting(&vault);
-    let on_its_way = reserve(&vault, question()).unwrap();
-    let ended =
-        |told: &serde_json::Value| (told["total"].clone(), told["rows"][0]["ended"].clone());
-    let told = page.answer_of(LOG, &vault).unwrap();
-    assert_eq!(ended(&told), (json!(1), json!("unknown")));
-
-    finalize(on_its_way, &answered()).unwrap();
-    let told = page.answer_of(LOG, &vault).unwrap();
-    assert_eq!(ended(&told), (json!(1), json!("ok")));
+fn send(vault: &Path) -> AuditReservation {
+    reserve(vault, question(), START_WAIT).unwrap()
 }
 
-/// The outcome is written into a line already on disk. Between the cut and the rest of the line a
-/// request that left is told as a line that does not read, and as a request again once a full disk has
-/// refused the rest: never as nothing.
 #[test]
-fn a_request_whose_line_is_cut_is_never_missing_without_a_word() {
-    for before in [0, 1] {
-        let vault = TestFolder::canonical("sent-log-cut");
-        let page = Page::granting(&vault);
-        for _ in 0..before {
-            finalize(reserve(&vault, question()).unwrap(), &answered()).unwrap();
-        }
-        let counts = || {
-            let told = page.answer_of(LOG, &vault).unwrap();
-            (told["total"].clone(), told["damaged"].clone())
-        };
-        let mut in_the_gap = None;
-        let on_its_way = reserve(&vault, question()).unwrap();
-        finalize_with(on_its_way, &answered(), |_, _| {
-            in_the_gap = Some(counts());
-            Err(std::io::ErrorKind::StorageFull.into())
-        })
-        .unwrap_err();
-        let cut = (json!(before), json!(1));
-        assert_eq!(in_the_gap, Some(cut), "after {before} requests");
-        assert_eq!(counts(), (json!(before + 1), json!(0)));
+fn requests_on_their_way_are_in_the_list_and_their_ends_take_no_row() {
+    let vault = TestFolder::canonical("sent-log-on-its-way");
+    let page = Page::granting(&vault);
+    let told = || {
+        let told = page.answer_of(LOG, &vault).unwrap();
+        let ended = |row: &serde_json::Value| row["ended"].as_str().unwrap().to_string();
+        let rows: Vec<_> = told["rows"].as_array().unwrap().iter().map(ended).collect();
+        (told["total"].clone(), told["damaged"].clone(), rows)
+    };
+    let (first, second) = (send(&vault), send(&vault));
+    let on_their_way = vec!["unknown".to_string(); 2];
+    assert_eq!(told(), (json!(2), json!(0), on_their_way));
+    record_end(second, &answered(), START_WAIT).unwrap();
+    let one_ended = vec!["unknown".to_string(), "ok".to_string()];
+    assert_eq!(told(), (json!(2), json!(0), one_ended));
+    record_end(first, &answered(), START_WAIT).unwrap();
+    assert_eq!(told(), (json!(2), json!(0), vec!["ok".to_string(); 2]));
+}
 
-        finalize(reserve(&vault, question()).unwrap(), &answered()).unwrap();
-        assert_eq!(counts(), (json!(before + 2), json!(0)));
-    }
+/// A checkout of another branch, or a person, can take the log away while a request is under way.
+#[test]
+fn a_request_whose_log_was_taken_away_is_never_nothing_sent() {
+    let vault = TestFolder::canonical("sent-log-gone");
+    let page = Page::granting(&vault);
+    let on_its_way = send(&vault);
+    std::fs::remove_file(audit_log_path(&vault)).unwrap();
+    record_end(on_its_way, &answered(), START_WAIT).unwrap();
+    let told = page.answer_of(LOG, &vault).unwrap();
+    assert_eq!((&told["total"], &told["damaged"]), (&json!(1), &json!(0)));
+    assert_eq!(told["rows"][0]["to"], "127.0.0.1:11434");
 }
 
 #[test]

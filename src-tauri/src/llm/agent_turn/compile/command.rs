@@ -1,7 +1,7 @@
 //! The Compile turn in the app. `compile_turn` runs one turn on the blocking pool, streams its
 //! progress over a channel and answers with how it ended. Its ticket is one `llm_chat_prepare`
 //! made, so Stop, a reloaded or closed window and quitting end it as they end the panel's turn
-//! (`super::super::command`): the send in flight is dropped and its line finalized, and nothing
+//! (`super::super::command`): the send in flight is dropped and its end recorded, and nothing
 //! more is read or sent.
 
 use std::sync::Arc;

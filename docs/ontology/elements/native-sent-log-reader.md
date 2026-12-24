@@ -10,7 +10,7 @@ created_by: "agent:codex-mcp-client"
 
 Reads the granted vault's `.ontology-atlas/llm-audit.jsonl` in one pass and tells the Models screen what left the computer: the five newest requests, the count of all of them, and how many lines are in neither.
 
-A line of a newer format is counted as newer; a line that does not read, lacks an amount, or is still cut after a second read is counted as damaged. The screen says both numbers. A read that changed under it, failed or ran out of time is a failure with Retry, never a partial count.
+A request's end is a line of its own and is put into the request's row; lines of older builds hold both. An end whose request's line is gone is a row that says where it went and that the rest is not recorded. A line of a newer format is counted as newer; a line that does not read, lacks an amount, or is still cut after a second read is counted as damaged. The screen says both numbers. A read that changed under it, failed or ran out of time is a failure with Retry, never a partial count.
 
 ## Includes
 
@@ -19,7 +19,7 @@ A line of a newer format is counted as newer; a line that does not read, lacks a
 
 ## Excludes
 
-- Writing the log and approving a transfer. The writer (`src-tauri/src/llm_audit.rs`) only adds to a request's line, so a read meanwhile meets a line without its end, never a log without the request.
+- Writing the log and approving a transfer. The writer (`src-tauri/src/llm_audit.rs`) only appends: a request's line before the send, and its end as a line that names the request's `id`.
 
 ## Uncertainty
 

@@ -4,7 +4,7 @@
 //! A turn belongs to the window that started it. Its ticket is one `llm_chat_prepare` made, so
 //! Stop (`llm_chat_cancel`), a reloaded or closed window and quitting reach it the way they reach
 //! every other model request (`end_window`). Stopped, a turn sends nothing more: a send in flight
-//! is dropped and its line finalized, a waiting gate answers nothing, and a tool call in flight
+//! is dropped and its end recorded, a waiting gate answers nothing, and a tool call in flight
 //! finishes and its reply goes nowhere.
 #![expect(
     clippy::needless_pass_by_value,

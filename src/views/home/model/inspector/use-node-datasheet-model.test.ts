@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
-import type { AgentActivityStatus } from "@/entities/vault-session";
+import { NO_HEARTBEAT } from "@/tests/helpers/agent-heartbeat";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import {
@@ -41,14 +41,6 @@ function node(
   };
 }
 
-const AGENT_ACTIVITY = {
-  exists: false,
-  valid: false,
-  stale: false,
-  ageMs: null,
-  heartbeat: null,
-} as unknown as AgentActivityStatus;
-
 function renderModel(
   selected: KnowledgeGraphNode,
   nodes: KnowledgeGraphNode[],
@@ -67,7 +59,7 @@ function renderModel(
       editBaselineScopeKey: "sample:test",
       updatedAgoNowMs: Date.parse("2026-07-26T00:00:00.000Z"),
       formatUpdatedLabel: (key) => key,
-      agentActivityStatus: AGENT_ACTIVITY,
+      agentActivityStatus: NO_HEARTBEAT,
       agentFocusNodeId: null,
       selfEditTimestamps: new Map(),
       formatEditAgeLabel: (key) => key,
@@ -177,7 +169,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
@@ -239,7 +231,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: sessionStartedAt,
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps: selfEdits,
         formatEditAgeLabel: (key) => key,
@@ -278,7 +270,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
@@ -320,7 +312,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps,
         formatEditAgeLabel: (key) => key,
@@ -374,7 +366,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
@@ -442,7 +434,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
-        agentActivityStatus: AGENT_ACTIVITY,
+        agentActivityStatus: NO_HEARTBEAT,
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,

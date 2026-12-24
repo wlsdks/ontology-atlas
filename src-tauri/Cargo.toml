@@ -57,9 +57,11 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/test-git-settings",
+  "crates/turn-engine",
 ]
 
 [workspace.package]

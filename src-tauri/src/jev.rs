@@ -247,6 +247,7 @@ where
             embed: None,
             download: None,
         },
+        llm_audit::START_WAIT,
     )
     .map_err(|err| format!("audit-blocked:{err}"))?;
     let headers = [
@@ -268,7 +269,7 @@ where
     } else {
         None
     };
-    llm_audit::finalize(
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
             outcome: if parsed.as_ref().is_some_and(Result::is_ok) {
@@ -283,6 +284,7 @@ where
             response_chars: body.chars().count(),
             duration_ms,
         },
+        llm_audit::END_WAIT,
     )?;
     let (status, _) = echo?;
     if !(200..300).contains(&status) {
@@ -457,8 +459,8 @@ mod tests {
         .unwrap();
         assert!(sent.get());
         assert_eq!(judgment.choice, "contradicted");
-        let line = fs::read_to_string(&audit_path).unwrap();
-        assert_eq!(line.lines().count(), 1);
+        let log = fs::read_to_string(&audit_path).unwrap();
+        let line = crate::llm_audit::tests::only_request(&log).to_string();
         assert!(line.contains("\"host\":\"api.typesafe.ai\""));
         assert!(line.contains("\"purpose\":\"judgment\""));
         assert!(line.contains("\"outcome\":\"ok\""));
@@ -487,6 +489,18 @@ mod tests {
         let line = fs::read_to_string(crate::llm_audit::audit_log_path(&vault)).unwrap();
         assert!(line.contains("\"outcome\":\"denied\""));
         fs::remove_dir_all(&vault).ok();
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_sent_judgment_whose_end_is_not_recorded_is_not_called_unsent() {
+        let vault = temp_vault("end-lost");
+        let result = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |_| {
+            crate::llm_audit::tests::block_the_end(&vault);
+            Ok((200, OK_ANSWER.into()))
+        });
+        let failure = result.unwrap_err();
+        assert!(failure.starts_with("audit-end-failed: "), "{failure}");
     }
 
     #[test]

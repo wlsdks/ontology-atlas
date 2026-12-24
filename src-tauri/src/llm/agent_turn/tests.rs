@@ -471,10 +471,10 @@ fn the_door_scan_reads_the_paths_the_files_name() {
     );
 }
 
-/// The product budget for Stop (criterion 7): the line finalized within 200 ms of the press.
+/// The product budget for Stop (criterion 7): the end recorded within 200 ms of the press.
 const STOP_BUDGET: std::time::Duration = std::time::Duration::from_millis(200);
 
-fn last_line_is_final(folder: &std::path::Path) -> bool {
+fn last_line_is_an_end(folder: &std::path::Path) -> bool {
     let text =
         std::fs::read_to_string(crate::llm_audit::audit_log_path(folder)).unwrap_or_default();
     text.ends_with('\n')
@@ -482,11 +482,11 @@ fn last_line_is_final(folder: &std::path::Path) -> bool {
             .lines()
             .last()
             .and_then(|line| serde_json::from_str::<Value>(line).ok())
-            .is_some_and(|line| line.get("outcome").is_some())
+            .is_some_and(|line| line.get("closes").is_some())
 }
 
 #[test]
-fn stop_during_a_send_finalizes_the_line_within_200_ms() {
+fn stop_during_a_send_records_its_end_within_200_ms() {
     let folder = vault("stop-send");
     let provider = FakeProvider::start(vec![Reply::Hold]);
     let mut run = start(
@@ -505,10 +505,10 @@ fn stop_during_a_send_finalizes_the_line_within_200_ms() {
     });
     let pressed = std::time::Instant::now();
     run.stop();
-    wait_until("the line is finalized", || last_line_is_final(&folder));
-    let finalized = pressed.elapsed();
-    println!("Stop to a finalized line: {finalized:?}");
-    assert!(finalized < STOP_BUDGET, "{finalized:?}");
+    wait_until("the end is recorded", || last_line_is_an_end(&folder));
+    let recorded = pressed.elapsed();
+    println!("Stop to a recorded end: {recorded:?}");
+    assert!(recorded < STOP_BUDGET, "{recorded:?}");
     assert_eq!(run.ends_with()["kind"], "cancelled");
     let lines = audit_lines(&folder);
     let agent = lines.last().unwrap();
@@ -615,7 +615,7 @@ fn a_closed_window_sends_nothing_more() {
     });
     super::command::end_window(Some("closed-window"));
     assert_eq!(run.ends_with()["kind"], "cancelled");
-    assert!(last_line_is_final(&folder));
+    assert!(last_line_is_an_end(&folder));
     wait_until("the provider saw the hang-up", || {
         !provider.hung_up().is_empty()
     });
@@ -1141,8 +1141,12 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     let rewritten = r#"{"model":"qwen3:8b","messages":[{"role":"user","content":"more"}]}"#;
     let transport = CountingTransport(std::sync::atomic::AtomicUsize::default());
     for (body, posts) in [(rewritten, 0), (logged, 1)] {
-        let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(url, logged))
-            .unwrap();
+        let line = crate::llm_audit::reserve(
+            &folder,
+            crate::llm::chat::verify_draft(url, logged),
+            crate::llm_audit::START_WAIT,
+        )
+        .unwrap();
         let call = crate::llm::http::Call::post(url, body.as_bytes());
         let sent = super::outbound::SEND_LOGGED(
             line,
@@ -1170,7 +1174,7 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     let lines = audit_lines(&folder);
     assert_eq!(lines.len(), 2);
     assert!(lines.iter().all(|line| line["outcome"] == "error"));
-    assert!(last_line_is_final(&folder));
+    assert!(last_line_is_an_end(&folder));
 }
 
 #[expect(
@@ -1438,8 +1442,12 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
         ("http://127.0.0.1:11435/api/chat", 0),
         ("http://127.0.0.1:11434/v1/other", 1),
     ] {
-        let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(logged, body))
-            .unwrap();
+        let line = crate::llm_audit::reserve(
+            &folder,
+            crate::llm::chat::verify_draft(logged, body),
+            crate::llm_audit::START_WAIT,
+        )
+        .unwrap();
         let call = crate::llm::http::Call::post(url, body.as_bytes());
         let sent = super::outbound::SEND_LOGGED(
             line,

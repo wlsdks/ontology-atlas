@@ -147,6 +147,8 @@
   "restoreButton": "恢复",
   "restoreRunning": "正在恢复…",
   "restoreDone": "已将 {path} 恢复为此提交的内容，现在是未提交的更改。",
+  "restoreDoneCommitted": "已将 {path} 恢复为此提交的内容。它与最后一次提交的内容相同，没有需要提交的更改。",
+  "restoreSame": "{path} 的内容已与此提交相同，没有任何更改。",
   "restoreDoneOthers": "此提交更改的其他 {count} 个文档保持不变。",
   "restoreFailedSafe": "文档未被更改。",
   "restoreAbsentDeleted": "此提交删除了该文档，可恢复的内容在下方更早的提交中",

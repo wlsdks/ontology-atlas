@@ -147,6 +147,8 @@
   "restoreButton": "戻す",
   "restoreRunning": "戻しています…",
   "restoreDone": "{path}をこのコミットの内容に戻しました。現在は未コミットの変更です。",
+  "restoreDoneCommitted": "{path}をこのコミットの内容に戻しました。最後にコミットした内容と同じなので、コミットするものはありません。",
+  "restoreSame": "{path}はすでにこのコミットの内容と同じです。変更はありません。",
   "restoreDoneOthers": "このコミットで変更されたほかの文書{count}件はそのままです。",
   "restoreFailedSafe": "文書は変更されていません。",
   "restoreAbsentDeleted": "このコミットで文書が削除されたため、戻す内容は下のコミットにあります",

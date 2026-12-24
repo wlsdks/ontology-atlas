@@ -76,7 +76,8 @@ when they do, `pnpm conflicts:resolve` writes the list again.
 
 From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
-story. Each says where it stands: on 2026-12-24 the pull requests #5032 and #5056 were not merged.
+story. Each says where it stands: on 2026-12-24 pull request #5056, which contains the closed #5032,
+was not merged, and the slices built after it had none yet.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -106,16 +107,28 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 
 12. [A newer file is left alone](architecture/a-newer-file-is-left-alone.md): a failed read is not an absent file.
 13. [A log says what it cannot show](architecture/a-log-says-what-it-cannot-show.md): a short list that admits it.
-14. [A folder off the list stays off](architecture/a-folder-off-the-list-stays-off.md): what only the running app showed.
+14. [A request and its end are two lines](architecture/a-request-and-its-end-are-two-lines.md): nothing written is changed.
+15. [A folder off the list stays off](architecture/a-folder-off-the-list-stays-off.md): what only the running app showed.
 
 **The knot:**
 
-15. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
-16. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
+16. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
+17. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
+18. [Git is asked in one place](architecture/the-app-asks-git-in-one-place.md): a clean-up that found an old fault.
 
 **What the trial changed:**
 
-17. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
+19. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
+20. [A failure without a sentence is refused](architecture/a-failure-without-a-sentence-is-refused.md): the silence it found.
+21. [An operation is one shared line](architecture/an-operation-is-registered-by-one-line.md): two branches stop colliding.
+
+**Towards the conversation in Rust:**
+
+22. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+
+**On the way:**
+
+23. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

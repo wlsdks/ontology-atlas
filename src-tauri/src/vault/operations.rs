@@ -4,9 +4,14 @@ use super::reads::Reads;
 mod asked_page_tests;
 #[cfg(test)]
 mod generated_types_tests;
+#[cfg(test)]
+mod vault_records_tests;
 
 act_door::operations! {
     pub(crate) register for Reads;
     fetch vault_activity_log::VaultActivityLog;
+    fetch vault_agent_heartbeat::VaultAgentHeartbeat;
+    fetch vault_finished_check::VaultFinishedCheck;
+    fetch vault_rounds_ledger::VaultRoundsLedger;
     fetch vault_sent_log::VaultSentLog;
 }
