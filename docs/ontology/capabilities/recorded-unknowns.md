@@ -15,7 +15,7 @@ relation_notes: { capabilities/gray-area-discovery: "Both read the Uncertainty s
 
 Gathers what the folder's concept documents record under Uncertainty into the Unverified tab of the Review screen, lets the person's coding agent settle lines by reading code, and records a person's answer to a question. The old `/unknowns` address redirects to that tab.
 
-An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not checked yet (`src-tauri/crates/vault-document/src/uncertainty_items.rs:L144-L159`).
+An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not checked yet (`unknown_of`, `src-tauri/crates/vault-document/src/uncertainty_items.rs:L127-L147`).
 
 ## Includes
 - Three figures that select the list: not checked yet, needs a run, for a person.
