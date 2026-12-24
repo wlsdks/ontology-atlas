@@ -353,6 +353,17 @@ fn a_file_that_git_writes_with_other_line_ends_can_still_be_put_back() {
 }
 
 #[test]
+fn putting_a_staged_text_back_says_that_it_is_unstaged() {
+    let planted = repository(&[("a.txt", "one\n")]);
+    planted.write("a.txt", "mine\n");
+    planted.git(&["add", "a.txt"]);
+    let number = planted.discarded("a.txt");
+    let back = json!({ "state": "back", "unstaged": true });
+    assert_eq!(planted.put_back(number), back);
+    assert_eq!(planted.text("a.txt"), "mine\n");
+}
+
+#[test]
 fn a_binary_file_is_not_counted_and_comes_back_byte_for_byte() {
     let planted = Planted::unborn("discard-binary");
     planted.write("a.bin", b"\0one\xff");

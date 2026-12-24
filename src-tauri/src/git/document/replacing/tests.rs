@@ -4,7 +4,7 @@ use super::super::{GitRestoreResult, git_restore_file};
 use super::*;
 use crate::app_shell::trash::stand_in::{StandIn, install};
 use crate::git::changes::file_time;
-use crate::git::held_text::{GitPutBackAnswer, MOST_HELD, git_held_texts, git_put_back};
+use crate::git::held_text::{BACK, GitPutBackAnswer, MOST_HELD, git_held_texts, git_put_back};
 use crate::git::repository_files::test_support::Planted;
 
 const FILE: &str = "orders.md";
@@ -78,7 +78,7 @@ fn an_uncommitted_text_comes_back_byte_for_byte_and_again_after_a_second_restore
         for _ in 0..2 {
             let held = number(over_shown(&planted, source)).expect("the text is held");
             assert_eq!(bytes(&planted), text.as_bytes());
-            assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back);
+            assert_eq!(put_back(&planted, held), BACK);
             assert_eq!(bytes(&planted), MINE.as_bytes());
             assert_eq!(planted.git(&["diff", "--cached", "--name-only"]), "");
             assert_eq!(put_back(&planted, held), GitPutBackAnswer::Gone);
@@ -97,7 +97,7 @@ fn a_text_comes_back_over_a_version_from_before_line_ends_were_set() {
     planted.write(FILE, MINE);
     let held = number(over_shown(&planted, &first)).expect("the text is held");
     assert_eq!(bytes(&planted), b"first\r\nold\r\n");
-    assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back);
+    assert_eq!(put_back(&planted, held), BACK);
     assert_eq!(bytes(&planted), MINE.as_bytes());
 }
 
@@ -107,7 +107,7 @@ fn a_deleted_document_that_was_restored_can_be_deleted_again() {
     planted.remove(FILE);
     let held = number(restore(&planted, "HEAD", RestoreOver::Deleted)).expect("it is held");
     assert_eq!(bytes(&planted), b"second\n");
-    assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back);
+    assert_eq!(put_back(&planted, held), BACK);
     assert!(!planted.work.join(FILE).exists());
 }
 
@@ -191,15 +191,21 @@ fn a_restore_deletes_nothing_that_stands_in_its_place() {
     assert_eq!(fs::read(kept).unwrap(), b"kept\n");
 }
 
+/// Git answers every question about the version and then cannot print it.
+#[cfg(unix)]
 #[test]
 fn a_restore_that_git_refuses_leaves_the_text_and_holds_nothing() {
-    let (planted, first) = two_versions("restore-refused");
-    planted.write(FILE, MINE);
-    planted.write(".git/index.lock", "");
-    let refused = over_shown(&planted, &first).unwrap_err();
+    let scratch = crate::git::test_support::Scratch::new("restore-refused");
+    scratch.commit(FILE, "first\n");
+    let file = scratch.work.join(FILE);
+    fs::write(&file, MINE).unwrap();
+    let _git = scratch.with_git("case \"$*\" in *'cat-file --filters'*) exit 128;; esac");
+    let over = RestoreOver::ReadAt(file_time(&file).unwrap());
+    let refused = git_restore_file(scratch.vault(), FILE.into(), "HEAD".into(), over).unwrap_err();
     assert!(refused.starts_with("git-restore-failed"), "{refused}");
-    assert_eq!(bytes(&planted), MINE.as_bytes());
-    assert_eq!(held_count(&planted), 0);
+    assert_eq!(fs::read(&file).unwrap(), MINE.as_bytes());
+    let held = git_held_texts(scratch.vault()).unwrap().unwrap();
+    assert!(held.is_empty());
 }
 
 /// Words that Git fills in, and line ends it would now write otherwise, are what it wrote.
@@ -216,13 +222,13 @@ fn a_text_comes_back_over_a_version_that_git_does_not_write_as_it_stores_it() {
         planted.commit_all("second");
         planted.write(FILE, MINE);
         let held = number(over_shown(&planted, &first)).expect("the text is held");
-        assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back, "{rule}");
+        assert_eq!(put_back(&planted, held), BACK, "{rule}");
         assert_eq!(bytes(&planted), MINE.as_bytes());
     }
 }
 
 #[test]
-fn a_document_staged_as_new_stays_named_to_git_and_the_answer_says_it_was_staged() {
+fn a_document_staged_as_new_stays_named_to_git_and_put_back_says_it_is_unstaged() {
     let (planted, first) = two_versions("restore-staged-new");
     planted.git(&["rm", "-q", FILE]);
     planted.commit_all("gone");
@@ -230,7 +236,6 @@ fn a_document_staged_as_new_stays_named_to_git_and_the_answer_says_it_was_staged
     planted.git(&["add", FILE]);
     let answer = over_shown(&planted, &first).unwrap();
     let GitRestoreResult::Done {
-        was_staged: true,
         still_staged: false,
         put_back: Some(held),
         ..
@@ -239,7 +244,8 @@ fn a_document_staged_as_new_stays_named_to_git_and_the_answer_says_it_was_staged
         panic!("{answer:?}");
     };
     assert_eq!(planted.git(&["status", "--porcelain"]), format!("A {FILE}"));
-    assert_eq!(put_back(&planted, held), GitPutBackAnswer::Back);
+    let back = GitPutBackAnswer::Back { unstaged: true };
+    assert_eq!(put_back(&planted, held), back);
     assert_eq!(bytes(&planted), MINE.as_bytes());
     assert_eq!(planted.git(&["ls-files", FILE]), FILE);
 }
@@ -304,13 +310,13 @@ fn a_version_never_takes_the_place_of_a_file_that_appeared_meanwhile() {
         .unwrap()
         .unwrap();
     planted.write(FILE, MINE);
-    let refused = version.place(&planted.work.join(FILE)).unwrap_err();
+    let refused = version.place(&planted.work.join(FILE), None).unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
     assert_eq!(bytes(&planted), MINE.as_bytes());
     assert_eq!(fs::read_dir(&planted.work).unwrap().count(), 2);
 }
 
-/// Git's index is free for the version and held by another Git from then on.
+/// Another Git takes the index once Atlas is about to take the text out of it.
 #[cfg(unix)]
 #[test]
 fn an_index_that_another_git_holds_at_the_end_is_told() {
@@ -318,20 +324,24 @@ fn an_index_that_another_git_holds_at_the_end_is_told() {
     scratch.commit(FILE, "first\n");
     let first = scratch.git(&["rev-parse", "HEAD"]);
     scratch.commit(FILE, "second\n");
+    fs::write(scratch.work.join(FILE), MINE).unwrap();
+    scratch.git(&["add", FILE]);
     let lock = scratch.work.join(".git/index.lock");
     let _git = scratch.with_git(&format!(
         "case \"$*\" in *--source=HEAD*) : > '{}';; esac",
         lock.display()
     ));
-    let over = RestoreOver::Unchanged;
+    let over = RestoreOver::ReadAt(file_time(&scratch.work.join(FILE)).unwrap());
     let answer = git_restore_file(scratch.vault(), FILE.into(), first, over).unwrap();
-    assert!(matches!(
-        answer,
-        GitRestoreResult::Done {
-            still_staged: true,
-            ..
-        }
-    ));
+    let GitRestoreResult::Done {
+        still_staged: true,
+        put_back: Some(held),
+        ..
+    } = answer
+    else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(git_put_back(scratch.vault(), held), Ok(Some(BACK)));
 }
 
 #[test]
@@ -343,7 +353,6 @@ fn a_version_whose_filter_does_not_run_here_is_never_written_as_it_is_stored() {
     assert!(refused.starts_with("git-repository-filter"), "{refused}");
 }
 
-/// The document's place is taken when the index has the version already.
 #[test]
 fn a_restore_that_cannot_place_the_version_leaves_what_was_staged() {
     let (planted, first) = two_versions("restore-refused-staged");

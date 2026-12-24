@@ -26,7 +26,7 @@ export function FileSentence({ vaultPath, said, presses }: { vaultPath: string; 
     case "discarded":
       return <Discarded said={said} presses={presses} />;
     case "putBack":
-      return <FormSentence>{t("held.back", { name })}</FormSentence>;
+      return <FormSentence>{t(said.unstaged ? "held.backUnstaged" : "held.back", { name })}</FormSentence>;
     case "failed":
       return <FormSentence ink="warning">{gitErrorMessage(said.error, lookup)}</FormSentence>;
     case "notPutBack":

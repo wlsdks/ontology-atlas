@@ -149,7 +149,10 @@ fn an_abort_that_ends_after_git_did_it_holds_the_edits_too() {
     assert_eq!(text(&planted, "brought.txt").as_deref(), Some("old\n"));
     for act in listed.as_array().unwrap() {
         assert_eq!(act["act"], "abort");
-        assert_eq!(put_back(&planted, act), json!({"state": "back"}));
+        assert_eq!(
+            put_back(&planted, act),
+            json!({"state": "back", "unstaged": false})
+        );
     }
     assert_eq!(text(&planted, "brought.txt").as_deref(), Some("edited\n"));
     assert_eq!(text(&planted, "a.txt").as_deref(), Some("edited again\n"));
@@ -176,7 +179,10 @@ fn a_settle_that_ends_with_the_file_aside_is_undone_by_the_next_read() {
         assert_eq!(Whole::of(&planted).texts(), before.texts());
         assert_eq!(settled(&planted, "a.png"), Value::Null);
         let answer = choose(&planted, "a.png", Choice::Theirs);
-        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(
+            put_back(&planted, &answer),
+            json!({"state": "back", "unstaged": false})
+        );
         assert_eq!(Whole::of(&planted).texts(), before.texts());
     }
 }
@@ -196,7 +202,10 @@ fn a_settle_that_ends_after_the_side_was_written_holds_the_edit_as_a_side() {
     assert_eq!(asides(&planted), 0);
     assert_eq!(listed[0]["act"], "side");
     assert_eq!(settled(&planted, "a.png"), "theirs");
-    assert_eq!(put_back(&planted, &listed[0]), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &listed[0]),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(text(&planted, "a.png").as_deref(), Some("by hand"));
 }
 

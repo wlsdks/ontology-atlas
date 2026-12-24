@@ -41,7 +41,8 @@ export type GitDiscardAnswer =
 
 /** Rust `GitPutBackAnswer`. `changedSince` wrote nothing, and `withheld` text is in no answer. */
 export type GitPutBackAnswer =
-  | { state: "back" }
+  /** `unstaged`: it had been staged, and is so no longer. */
+  | { state: "back"; unstaged: boolean }
   | { state: "gone" }
   | { state: "changedSince"; paths: string[]; withheld: boolean; canCopy: boolean };
 

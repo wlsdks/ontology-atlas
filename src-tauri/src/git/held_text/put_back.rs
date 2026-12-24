@@ -15,6 +15,7 @@ struct Wanted {
     left: Left,
     is_withheld: bool,
     can_copy: bool,
+    is_unstaged: bool,
 }
 
 impl Wanted {
@@ -26,6 +27,7 @@ impl Wanted {
             left: file.left.clone(),
             is_withheld: file.is_withheld,
             can_copy: file.text().is_some(),
+            is_unstaged: file.is_unstaged,
         }
     }
 }
@@ -45,6 +47,7 @@ pub(super) fn put_back(repo_root: &Path, number: u32) -> Result<GitPutBackAnswer
     if wanted.is_empty() {
         return Ok(GitPutBackAnswer::Gone);
     }
+    let unstaged = wanted.iter().any(|file| file.is_unstaged);
     let mut changed = Vec::new();
     for file in wanted {
         if write(repo_root, &file)? {
@@ -54,7 +57,7 @@ pub(super) fn put_back(repo_root: &Path, number: u32) -> Result<GitPutBackAnswer
         }
     }
     if changed.is_empty() {
-        return Ok(GitPutBackAnswer::Back);
+        return Ok(GitPutBackAnswer::Back { unstaged });
     }
     Ok(GitPutBackAnswer::ChangedSince {
         withheld: changed.iter().any(|file| file.is_withheld),

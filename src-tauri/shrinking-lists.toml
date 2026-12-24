@@ -639,6 +639,7 @@ unowned_reads = [
   "git status: hardened_git::replaced_filters",
   "git status: hardened_git::repository",
   "git status: ontology_atlas::git::changes",
+  "git status: ontology_atlas::git::discard::last_commit",
   "git status: ontology_atlas::git::recheck",
   "git status: ontology_atlas::git::repository_files::listing",
   "git status: ontology_atlas::project_source::continuity",

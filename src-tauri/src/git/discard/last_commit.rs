@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
-use crate::git::held_text::{Act, Aside, Left, Version, text_as_written};
+use crate::git::held_text::{Act, Aside, Left, Version};
 use crate::git::repository_files::{AS_SPELLED, printed};
 use crate::git::runner::{run_git, run_git_write};
 
@@ -25,11 +25,17 @@ pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
 }
 
 /// Writes the version of the commit `head` at `path`, where nothing stands, and says what it left.
-pub(super) fn write(repo_root: &Path, head: &str, path: &str) -> Result<Left, String> {
+/// `aside` is the file that stood there.
+pub(super) fn write(
+    repo_root: &Path,
+    head: &str,
+    path: &str,
+    aside: Option<&Aside>,
+) -> Result<Left, String> {
     let version = Version::beside(repo_root, head, path)
         .map_err(|error| error.replacen("git-command-failed", "git-discard-failed", 1))?;
     if let Some(version) = version {
-        let placed = version.place(&repo_root.join(path));
+        let placed = version.place(&repo_root.join(path), aside);
         return placed.map_err(|error| coded("git-discard-failed", error));
     }
     let source = format!("--source={head}");
@@ -76,42 +82,40 @@ fn failed(said: &str) -> String {
     coded("git-discard-failed", said.unwrap_or_default())
 }
 
-/// What stands at `path` when it is the version of `head`, or of the index for `:0`, and
-/// [`Left::Unknown`] when it is not or somebody writes it meanwhile.
+/// What stands at `path` when it is the version of `head`, or of the index for `:0`, and [`Left::Unknown`] when it is not or
+/// somebody writes it meanwhile.
 pub(in super::super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
     let before = Left::read(repo_root, path);
-    let is_as_written = || {
-        let text = text_as_written(repo_root, head, path);
-        text.is_ok_and(|text| before.has_text(&text))
-    };
-    let is_committed = || is_as_git_stores_it(repo_root, head, path) || is_as_written();
-    if before != Left::Nothing && is_committed() && before.is_still(&Left::read(repo_root, path)) {
+    if before == Left::Nothing || !is_committed(repo_root, head, path) {
+        return Left::Unknown;
+    }
+    if before.is_still(&Left::read(repo_root, path)) {
         before
     } else {
         Left::Unknown
     }
 }
 
-/// A file whose line ends Git would now store otherwise, or with words that Git fills in, is not.
-fn is_as_git_stores_it(repo_root: &Path, head: &str, path: &str) -> bool {
-    let version = format!("{head}:{path}");
-    let args = [
-        "diff",
-        "--numstat",
-        "-z",
-        "--no-color",
-        &version,
-        "--",
-        path,
-    ];
-    let said = printed(repo_root, &[&AS_SPELLED[..], &args].concat(), b"");
-    said.is_ok_and(|said| said.is_empty())
+/// Asked by content, and where a file's own line ends keep that from being equal, of the index,
+/// which knows the file by the time Git wrote it.
+fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
+    let says_nothing = |args: &[&str]| {
+        let args = [&AS_SPELLED, args, &["--", path]].concat();
+        printed(repo_root, &args, b"").is_ok_and(|said| said.is_empty())
+    };
+    let committed = format!("{head}:{path}");
+    says_nothing(&["diff", "--numstat", "-z", "--no-color", &committed])
+        || says_nothing(&["status", "--porcelain=v2", "-z"])
 }
 
 /// Takes the version of `head` away from `path` again; anything else there stands.
 pub(in super::super) fn clear(repo_root: &Path, head: &str, path: &str) {
-    let written = left(repo_root, head, path);
-    if written == Left::Unknown {
+    take_away(repo_root, path, &left(repo_root, head, path));
+}
+
+/// Takes away what Atlas `written` at `path`; anything else there stands.
+pub(super) fn take_away(repo_root: &Path, path: &str, written: &Left) {
+    if *written == Left::Unknown {
         return;
     }
     let Ok(aside) = Aside::take(repo_root, path, Act::Discard) else {

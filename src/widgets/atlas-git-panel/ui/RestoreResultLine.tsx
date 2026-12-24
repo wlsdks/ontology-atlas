@@ -75,7 +75,7 @@ function wordsOf(said: RestoreSaid, t: Translator, sentenceOf: (error: unknown) 
       return LEFT_ELSEWHERE.has(failureCodeOf(said.error) ?? "") ? sentence : `${sentence} ${t("restoreFailedSafe")}`;
     }
     case "back":
-      return t(said.wasStaged ? "held.backUnstaged" : "held.back", { name: nameOf(said.path) });
+      return t(said.unstaged ? "held.backUnstaged" : "held.back", { name: nameOf(said.path) });
     case "notBack": {
       const name = nameOf(said.path);
       if (said.why.state === "gone") return t("held.gone");
