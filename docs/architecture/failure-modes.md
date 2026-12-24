@@ -22,6 +22,13 @@ rules produce every answer.
 The words a person sees are given here in plain form to fix their meaning; the final copy belongs to
 the screens. Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
+**What runs today.** Each entry gives the target. Built are the deadline of every Git read (5.1), the door
+with its log and what a cut-off act leaves (2.1, 2.2: Needs you tells each line without an ending, and the
+person closes it; no owner is asked and no receipt is made again), a list that did not come (5.3), the end of
+idle agents at a reload (3.1) and signals by process key (4.2). The engine, the keeper, the leases, the hub and
+the runs are not, nor are the fixtures and suites named under *Proved by*, but for the door's own. The State
+of a rule in [detail/rulebook.md](detail/rulebook.md) says which check exists.
+
 ## 1. Index
 
 | # | Failure | Rule | Held by | Proved in |
@@ -114,9 +121,9 @@ disk once. What is not measured is Windows and Linux, stated in
 | Stage | The system | The person |
 |---|---|---|
 | Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:697`) | nothing warns them |
-| Engine in the app | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
-| Attempts resume | a run's attempts are cut and resume after the start; a conversation offers Resume through the agent's own session load | "Interrupted by the update. Resume" |
-| Keeper | hosted agents run on. Each keeper keeps the code it was born with and serves until its agent ends; the new app reads every released wire number. No keeper is replaced or handed over | the rows are simply there; a transcript in the middle of a turn carries "Atlas restarted here" |
+| Engine in the app (S16) | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
+| Attempts resume (S22) | a run's attempts are cut and resume after the start; a conversation offers Resume through the agent's own session load | "Interrupted by the update. Resume" |
+| Keeper (S20, S21) | hosted agents run on. Each keeper keeps the code it was born with and serves until its agent ends; the new app reads every released wire number. No keeper is replaced or handed over | the rows are simply there; a transcript in the middle of a turn carries "Atlas restarted here" |
 
 - A keeper on a wire the new app no longer speaks (only by a recorded break) is listed as "running on
   an older Atlas" and can be ended, not typed to.
@@ -139,9 +146,9 @@ disk once. What is not measured is Windows and Linux, stated in
 | **Held by** | I16 (the card is a level in the engine), I8 (the judge is not in the page) |
 | **Proved by** | *reload under a card*: the page link is dropped while a card is open and an act is settling; a new link sees the same card, answers it, and the scripted agent receives exactly one answer; the act's receipt is returned to the new link |
 
-Today a reload ends the API runner's turns and leaves protocol agents running with nobody to answer
-them (VERIFIED `lib.rs:282-301`). Slice S02 ends them at the reload; the engine's move makes them
-survive it.
+On 2026-12-21 a reload ended the API runner's turns and left protocol agents running with nobody to answer
+them. Since S02 the reload ends the idle and
+the waiting ones; the engine's move (S16) makes them survive it.
 
 ### 3.2 The page hangs or is slow
 
@@ -239,8 +246,8 @@ negative step.
 Today every local Git run has a deadline (`LocalRun` and `local_git_read` in `git/runner.rs`), and
 the flag that lets one activity read run at a time is cleared when that read is dropped
 (`work_status/activity.rs`). A part of a fetch that is late is unknown in that row and read again at the
-next ask, and the other rows are answered ([concurrency.md](concurrency.md), 2.3). The lanes and their
-back-off are not built.
+next ask, and the other rows are answered ([concurrency.md](concurrency.md), 2.3). A Git lane, which
+would rest after a miss, is not built (S07).
 
 ### 5.2 A session file is 100 MB
 

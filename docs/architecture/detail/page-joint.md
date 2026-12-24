@@ -25,11 +25,16 @@ number this file adds has an id that starts with `pj-` and is listed in section 
 
 ---
 
-## 1. What is wrong today
+**What runs today.** Of the client, `call`, `offer` and `press` (`src/shared/lib/atlas-client/`), the generated
+types, one sentence table for failures, and the fake that the compiler checks. `useFact`, `useAct`,
+`openStream`, `whenKnown`, `FactView` and `treatmentOf` do not exist. The rules marked *Withdrawn with S08*
+are the plan for the day the first signal is built; streams come with S16.
+
+## 1. What was wrong on 2026-12-21
 
 Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 
-| # | Today | Where |
+| # | Then | Where |
 |---|---|---|
 | 1 | The page calls Rust from 270 places in 69 files, and declares 348 types by hand in 61 bridge files (N4, N5). A bridge says so itself: "Mirrors `src-tauri/src/work_status/`, which owns the contract." | `src/shared/lib/work-status/tauri-work-status.ts:3` |
 | 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:39-40`, `:65`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:132-134` |
@@ -47,7 +52,7 @@ Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 | 14 | A reload forgets what the page was waiting for: an open permission card lives only in the page's memory, and the agent waits for ever. | `src-tauri/src/lib.rs:282-300` ends other families' work and leaves `AcpSessions`; `src/features/acp-session/model/use-acp-session.ts:173`, `:219` |
 | 15 | The one place that already holds an answer correctly does three things the rest does not: it keeps the last answer until the next arrives, drops a reply for an older input, and names a wait after 400 ms and a failure after 10 s. | `use-held-answer.ts:8-11`, `:60-64`; `src/shared/lib/open-vault/reply-is-current.ts:8-10` |
 
-Line 15 is the pattern this file makes general. Lines 1 to 14 are what it removes.
+Line 15 is the pattern this file makes general. Lines 1 to 14 are what it is to remove.
 
 ---
 
@@ -109,8 +114,9 @@ the only form in which the rules of sections 4 to 10 are written once.
 **Held by.** ESLint `no-restricted-imports` on `@tauri-apps/api/core` and `@tauri-apps/api/event`,
 with an allow-list of the client folder and the named shell bridges. Message: "`invoke` is imported
 outside the client: call the operation with `call`, `useFact` or `useAct` from
-`@/shared/lib/atlas-client`". Old call sites are a ratchet (pj-5: 270 sites in 69 files today, N5),
-so no file has to change on the day the client lands.
+`@/shared/lib/atlas-client`". It is held by T2's test on the page's side
+(`page-bridges.contract.test.ts`), which lists the bridges that are older than the client (pj-5 counted 270
+sites in 69 files), so no file had to change on the day the client landed.
 
 **Across the joints.** The request id rides in a header of the call, not in its arguments, so the
 argument JSON of a command does not change when its family moves behind the dispatcher (VERIFIED
@@ -224,8 +230,9 @@ switch (reply.kind) {
 
 **Today** `Reply<Value>` alone holds the shared codes; one of an operation with codes of its own is
 `Reply<Value, Code>`, so a wrapper cannot lose them. A read's rejection holds `code`, `class` and `retry`, and `call` returns `ok` or `failed`;
-`details`, `requestId` and the arms of an act arrive with S10. A `Reply` holds a type parameter, which
-no wire type may, so the page writes that one type by hand around the generated failure. Until S10,
+`details`, `requestId` and the arms of an act come with the request id (S10's last part) and the first
+failure whose sentence needs a value. A `Reply` holds a type parameter, which
+no wire type may, so the page writes that one type by hand around the generated failure. Until then,
 `bridge-broken` below stands in `call.ts`, the only code the page makes.
 
 **Switch condition.** None foreseen: B is strictly weaker under TypeScript's typing of `catch`.
@@ -256,9 +263,8 @@ value in a form field is not a failure at all; it is the field's own state.
 failures altogether (the three above have no Rust to come from). A closed list of three keeps the
 exception visible.
 
-**Held by.** An architecture test: "`codedFailure('x', …)` builds a failure outside the page list:
-return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class".
-Today 40 files name `codedFailure` (pj-1); that is the ratchet's start.
+**Held by.** Review. `page-failures.ts` was not built: the client makes its one, `bridge-broken`, in `call.ts`, and the
+bridges older than it still make their own with `codedFailure` (40 files on 2026-12-21, pj-1).
 
 ---
 
@@ -304,13 +310,16 @@ table; the table does not split.
 **Held by.** `coded-failure-sentences.contract.test.ts`, over the generated files: "code
 `worktree-busy` has no sentence in ko: add `failures.worktree-busy` to messages/ko/failures.json", and
 "`failures.y` is the code of no failure: delete it". A word in quotes anywhere in the shipped source
-counts as a use. With S10, when a code has details: "sentence `x` names `{count}`, which is
-not a detail of `x`: use one of `agent`, `worktree`". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
-`failure-code.ts:50-72` are deleted). The page already holds its sentences in one `failures`
+counts as a use. Once a code has details: "sentence `x` names `{count}`, which is
+not a detail of `x`: use one of `agent`, `worktree`". The four lists that derive a code from text
+(`failure-code.ts`, pj-1) go with the last command that answers a text. The page already holds its sentences in one `failures`
 catalogue of 122 (VERIFIED at `abd83933b4`, commit `3c4068b626`), so what remains is keying it by
 generated codes.
 
-### R-PAGE-7. A screen treats a failure by its failure class, through one function
+### R-PAGE-7. Withdrawn: a screen treats a failure by its failure class, through one function
+
+No screen reads the class today, so there is nothing to gather in one place, and `treatmentOf` was not built.
+The table is kept for the screen that first needs it.
 
 **Rule.** `treatmentOf(failure)` is the only code that reads `class` and `retry`. A screen never
 chooses silence, a banner or a retry by looking at a code.
@@ -344,7 +353,7 @@ alternatives are a treatment per code (every new code needs page code; two scree
 treatment per screen (today's: the same failure is a banner here and silence there). Both fail the
 "one way" seam test.
 
-**Held by.** ESLint `no-restricted-syntax`: a `switch` or comparison on `.class` or `.retry`
+**Would be held by.** ESLint `no-restricted-syntax`: a `switch` or comparison on `.class` or `.retry`
 outside `failure-treatment.ts` fails with "the failure class is read in one place: use
 `treatmentOf(failure)` or `FailureLine`". A comparison of `.code` to a string literal outside a
 `repairs` table fails with "a screen does not branch on a code: declare a repair, or ask for a
@@ -368,15 +377,14 @@ alternatives, a retry loop per hook (today's: each with its own count and delay)
 repeat at all (a person presses "Try again" on a wait of one second), fail "one way" and "no
 visible joint" in turn.
 
-**Held by.** The client's own tests on the fake's clock. An architecture test over `src/`: a
-`setTimeout`, `setInterval` or recursion around `call(` outside the client fails with "a screen does
-not repeat a call: `retry` in the failure decides, and the client does it".
+**Held by.** Review, because a second call after a failure is written like any other. The client repeats
+nothing yet: a failure's `retry` reaches the screen, which offers "Try again".
 
 ---
 
 ## 6. Unknown values
 
-### R-PAGE-9. Unknown is read through one helper and drawn as unknown
+### R-PAGE-9. Withdrawn with S08: Unknown is read through one helper and drawn as unknown
 
 **Rule.** A value Rust cannot always tell is a `Known<T>` on the wire:
 `{ kind: 'known', value } | { kind: 'as-of', value, sinceAt, basis } | { kind: 'unknown', why }`
@@ -418,7 +426,7 @@ Each says what will end the unknown, because each reason names that.
 sheet carries one `unknown` per source and marks each value by reference; the page's helper keeps
 its shape.
 
-**Held by.** ESLint `no-restricted-syntax`: reading `.kind`, `.value` or `.why` of a `Known`
+**Would be held by.** ESLint `no-restricted-syntax`: reading `.kind`, `.value` or `.why` of a `Known`
 outside `known.ts` fails with "a `Known` value is read with `whenKnown` or `KnownValue`, so the
 unknown arm cannot be skipped". The generator refuses a `Known` nested in anything but
 `Known<Option<T>>` (wire rule 5, [validation-and-config.md](validation-and-config.md)). A component
@@ -463,16 +471,15 @@ computed on the page would not exist for them, and a second copy in Rust would d
 alternatives are to keep the page's derivations (a run cannot see them) and to compute in both
 places (two copies of a rule, which `AGENTS.md` forbids: "Add no new TypeScript copy").
 
-**Held by.** Ratchet pj-6: files under `src/shared/lib/work-status/signals/` (9 today), to 0, each
-moving with its fact sheet. Review holds the general rule, because no lint can tell arithmetic that
-formats from arithmetic that decides; the fleet gate's page spec is the backstop: it compares each
-headline and verdict on screen with the sheet's field.
+**Held by.** Review, because no lint can tell arithmetic that formats from arithmetic that decides. The files
+under `src/shared/lib/work-status/signals/` still compute (9 on 2026-12-21, pj-6); each is to move with its
+fact sheet.
 
 ---
 
 ## 7. Holding a fact
 
-### R-PAGE-12. A fact on screen is held in one form, by one hook
+### R-PAGE-12. Withdrawn with S08: A fact on screen is held in one form, by one hook
 
 **Rule.** A component that draws a query's answer uses `useFact`. It returns:
 
@@ -512,11 +519,11 @@ return (
 **Switch condition.** If three or more screens need paged or endless lists with their own cache
 rules, B is looked at again for fetches only; queries stay on C.
 
-**Held by.** The lint of R-PAGE-1 (a component cannot ask another way). An architecture test:
+**Would be held by.** The lint of R-PAGE-1 (a component cannot ask another way). An architecture test:
 "`useEffect` in `x.tsx` calls `call(` for a query: use `useFact`, which also listens for the
 signal".
 
-### R-PAGE-13. A signal says when to ask; the page never polls and never trusts a push for content
+### R-PAGE-13. Withdrawn with S08: A signal says when to ask; the page never polls and never trusts a push for content
 
 **Rule.** The client opens one signal stream for the window. A frame is a list of
 `(topic, revision)` (Q8). Every reply to a query carries `from`, the revisions it was built from
@@ -544,7 +551,7 @@ replaces it, because the page no longer asks when nothing changed.
 **Why.** [events.md](../events.md), section 11.1, decided signals over levels against a content
 bus and an event log. This rule is the page's half: the consumer re-reads the level.
 
-**Held by.** Two tests, one style on each side. The client's property test on the fake: for any
+**Would be held by.** Two tests, one style on each side. The client's property test on the fake: for any
 order of frames and replies, the value shown is never built from a lower revision than one already
 shown, and after the last frame the page shows the last revision. Step 4 has a test of its own,
 because it carries the rule: in a replay of 20,000 steps with replies out of order, about as many
@@ -553,10 +560,10 @@ older replies arrived as frames, and without the compare the page ended on a sta
 asserts that 41 stays. And committed frames: the Rust
 side's signal frames, with their acknowledgements and one restart, are recorded once by a Rust test
 and replayed in the page's tests, so the joint is tested from both sides against one file (the
-method is [testing.md](testing.md)'s). Ratchet R3: page timers that ask for facts, 18 to 1. The
+method is [testing.md](testing.md)'s). The page timers that ask for facts go, 18 to 1. The
 lint of R-PAGE-1 forbids `listen` outside the client (13 listeners today, N5).
 
-### R-PAGE-14. The page has one timer that asks and one ticker that draws
+### R-PAGE-14. Withdrawn with S08: The page has one timer that asks and one ticker that draws
 
 **Rule.**
 
@@ -581,11 +588,11 @@ of which keeps ticking while hidden: line 11 of section 1) and no clock on the p
 would raise a revision every second to keep "3 s ago" true, which spends the signal budget on
 wording).
 
-**Held by.** Ratchet pj-4: files that read `visibilitychange` or `document.visibilityState`
+**Would be held by.** A count, pj-4: files that read `visibilitychange` or `document.visibilityState`
 (27 today), to the client's one. Lint: `setInterval` outside `use-now.ts` and the client fails with
 "a screen keeps no timer: ask with `useFact`, word an age with `useNow`".
 
-### R-PAGE-15. Nothing unconfirmed stays drawn as current
+### R-PAGE-15. Withdrawn with S08: Nothing unconfirmed stays drawn as current
 
 **Rule.** The page shows a value as current only while all four hold. When one fails, the value
 changes as the table says. This is what "the page shows nothing stale" means.
@@ -618,14 +625,14 @@ for search, with their source in the code (`use-held-answer.ts:8-11`).
 on a very large repository), its owner answers unknown, "not read yet", at once and signals when
 it has read; the bound is not raised per screen.
 
-**Held by.** The client's tests on the fake's clock for the four rows. The fleet gate's page spec:
+**Would be held by.** The client's tests on the fake's clock for the four rows. The fleet gate's page spec:
 after the stream is cut for longer than pj-7, no row of the old sheet is in the document.
 
 ---
 
 ## 8. What a first ask, an empty answer, an unknown and a failure look like
 
-### R-PAGE-21. The four states that are not a value have one component each
+### R-PAGE-21. Withdrawn with S08: The four states that are not a value have one component each
 
 **Rule.** A screen composes `FactView`. It does not draw its own wait, empty line, unknown mark
 or failure line.
@@ -642,7 +649,7 @@ glance, the same way on every screen; a second look for one of them is a visible
 alternatives are a look per screen (today's) and one shared "nothing here" state for all four,
 which is the confusion of line 8 of section 1 drawn on screen.
 
-**Held by.** Review, and the design system's screen-pattern layer, because whether a component is
+**Would be held by.** Review, and the design system's screen-pattern layer, because whether a component is
 "a wait" cannot be told by a lint. A ratchet counts imports of the generic spinner primitive
 outside `fact-state/` (pj-11; counted when the slice starts).
 
@@ -699,7 +706,7 @@ joint": a person learns one confirmation.
 the example offer of every act in the catalogue: "`<act>`'s example offer does not render: an offer
 has one shape (acts.md 4)".
 
-### R-PAGE-18. An act's result is drawn from the fact it changed, never guessed
+### R-PAGE-18. Withdrawn with S08: An act's result is drawn from the fact it changed, never guessed
 
 **Rule.** The page never edits a held fact. After an act is done, the changed fact arrives by
 signal like any other change. The door settles an act from its fact owner's level, so the receipt
@@ -724,7 +731,7 @@ is never newer than the row beside it.
 **Switch condition.** If a person can feel the wait on the fleet fixture (the walk of the slice
 judges it), the answer is a faster targeted read by the owner after the act; never B.
 
-**Held by.** The type: a held fact has no setter, so there is nothing to call. The hook's tests on
+**Would be held by.** The type: a held fact has no setter, so there is nothing to call. The hook's tests on
 the fake prove the order.
 
 ### R-PAGE-19. "Cannot tell" is its own state, with its own words and its own action

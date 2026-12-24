@@ -15,7 +15,14 @@ one, and later an allowed run may. Owners keep the present, number it and publis
 consumer asks the owner with a query. The page keeps two timers, both [detail/page-joint.md](detail/page-joint.md) R-PAGE-14's: the lease renewal, and the ticker that redraws ages.
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
-## 1. What is wrong today
+**What runs today.** `machine-facts` owns the process table and load, each on one lane, and a lane reads when
+it is asked. Everything here on leases, the hub, topics, revisions and fact sheets waits with S08,
+`repository-state` and the Git lane with S07, and both are refused until a number reopens them; `agent-facts`
+and its resolver were not needed by S09, which keeps the last word of each source instead (`work_status/agent_sessions/` and
+`agent_roll.rs` in the app crate). A rule marked *Withdrawn with* is the plan for
+that day, and holds nothing now.
+
+## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence |
 |---|---|
@@ -25,10 +32,14 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
 | A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
 | One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `work_status/activity.rs:47,137,170` |
-| The page joins the facts and decides the state | audit finding 4; ratchet R7 |
-| The lease exists, but only by accident | the file watcher stops when the page stops asking: VERIFIED `file_pulse.rs:35` (`ASK_LAPSE_MS`) |
+| The page joins the facts and decides the state | audit finding 4 |
+| The lease existed, but only by accident | the file watcher stops when the page stops asking: VERIFIED `file_pulse.rs:35` (`ASK_LAPSE_MS`) |
 
-What is already right and is kept: bounded reads of session files (N16), tail cursors with file
+Repaired since: one lane lists the processes for all who ask (S05c), every Git read has a deadline and the
+flag is cleared however its read ends (S01), and a worktree nothing changed in is not read (S06). The page's
+timers and its joins stand.
+
+What was already right and is kept: bounded reads of session files (N16), tail cursors with file
 identity (`tail.rs:13-21`), "an ask that finds a read in flight answers at once"
 (`agent_sessions.rs:131-133`), one masking rule in Rust, and reads only on a person's screen.
 
@@ -73,7 +84,7 @@ owners, as the Running board does, a composition in the app crate joins two quer
 agent's command tree and the `login` above each agent, all from one listing. The board, the session list
 and the fingerprint ask it (`src-tauri/crates/machine-facts/src/process_table.rs`). Stop, Cleanup and the
 Windows job keep a listing of their own: that is verification just before an act (R-FACT-5), not a
-second owner. `agent-facts` comes in S09. Nothing in the crate can be printed or serialized, because
+second owner. There is no `agent-facts`: S09 landed without it. Nothing in the crate can be printed or serialized, because
 a table names folders.
 
 **As built in S05d.** Load is the crate's second lane (`src-tauri/crates/machine-facts/src/load.rs`). A
@@ -127,9 +138,9 @@ batch, with a bound on Git processes at once across the app, and at most once pe
 short window (Q4, Q7). Each Git process has its own deadline, so a hung worktree costs one slot for
 that long and nothing else. One repository's lane never waits on another's.
 
-**R-FACT-4. Git is never read on a timer: a file notice marks a worktree dirty, the repository's
+**R-FACT-4. Withdrawn with S07: Git is never read on a timer: a file notice marks a worktree dirty, the repository's
 lane reads its dirty worktrees as one batch, and one repository's lane never waits on another's.**
-*Held by.* A suite on the 50-worktree fixture (Q4).
+*Would be held by.* A suite on the 50-worktree fixture (Q4).
 
 ### 2.3 Leases
 
@@ -151,9 +162,9 @@ changed; the door gets that revision back. So the door, the page and an agent ne
 answers to one fact: the fresh read is one more reading by the one owner (invariant I1), and the
 receipt names the revision every consumer will see.
 
-**R-FACT-5. A fresh read is not a lease: verify and settle call the owner's own read function for
+**R-FACT-5. Withdrawn with S08: A fresh read is not a lease: verify and settle call the owner's own read function for
 one target, the owner folds the result into its present, and the door gets the revision back.**
-*Held by.* The door suite with counting sources.
+*Would be held by.* The door suite with counting sources.
 
 **How this fits "read only while visible".** While only screens hold leases, the behaviour those
 three records promise is kept exactly, and it gains the test it lacked: counting sources see no read
@@ -179,7 +190,7 @@ engine pushes their observations, hidden or not.
 
 **Exit notices end with the lease.** A registered exit notice for an outside agent is a standing
 subscription in the kernel. Kept while Running is hidden, it would tell Atlas of an outside agent's
-end while hidden, which record `236a2b21` rules out. **R-FACT-8. Exit notices for outside agents are dropped with the lease.** *Held by.* A suite:
+end while hidden, which record `236a2b21` rules out. **R-FACT-8. Withdrawn with S08: Exit notices for outside agents are dropped with the lease.** *Would be held by.* A suite:
 after the last lease ends, zero watchers (Q6). On
 return the full read and one probe per tracked process key settle each
 ([state-and-recovery.md](state-and-recovery.md), section 5.1).
@@ -194,18 +205,18 @@ return the full read and one probe per tracked process key settle each
 - The same query serves the page, a run and, where the authority table allows, an agent in a turn.
   No caller has its own copy ([acts.md](acts.md), section 2).
 
-**R-FACT-9. A reply older than what the consumer has seen is dropped.** *Held by.* The client's
+**R-FACT-9. Withdrawn with S08: A reply older than what the consumer has seen is dropped.** *Would be held by.* The client's
 suite.
-**R-FACT-10. A fact sheet has a ceiling in bytes; what grows without one is a stream or a fetch.**
-*Held by.* A count on the fleet fixture (Q9).
+**R-FACT-10. Withdrawn with S08: A fact sheet has a ceiling in bytes; what grows without one is a stream or a fetch.**
+*Would be held by.* A count on the fleet fixture (Q9).
 
 ### 2.5 Keys
 
 Every tower topic is keyed by `RepositoryId`, which Consent mints when a checkout is granted (core
-spec 3.6). Until that id exists (S07 adds it), owners key by the canonical granted root, which Rust
+spec 3.6). That id does not exist, since S07 was to add it and is refused; owners key by the canonical granted root, which Rust
 already proves on every call (`work_status/mod.rs:62`). The key is never "the current repository":
-Rust has no such thing. **R-FACT-11. A tower topic is keyed by `RepositoryId`, the canonical
-granted root until S07, never by "the current repository".** *Held by.* The type.
+Rust has no such thing. **R-FACT-11. Withdrawn with S07: A tower topic is keyed by `RepositoryId`, the canonical
+granted root until S07, never by "the current repository".** *Would be held by.* The type.
 
 ## 3. Why
 
@@ -216,7 +227,7 @@ process and joined in the page, so a second repository, a second consumer or a b
 |---|---|---|---|---|---|
 | **A. Keep today's**: commands read on the page's timers | − a hung Git read hangs a command and can silence a kind of fact for good; the wrong repository's sample can be answered | − 102 calls an idle minute; three listings an ask | ++ nothing changes | − needs a page to drive it | −− a new read touches 9 to about 20 files (N15) |
 | **B. One store in the page**: a TypeScript cache with one timer | − still no owner in Rust; a bot cannot use it | 0 fewer calls, the same reads | + page only | − page tests only | − the rule stays in TypeScript, against `AGENTS.md` |
-| **C. Owners in Rust, lanes that pace themselves on one grid, leases** (chosen) | ++ one reader per source; a deadline each; a gap and unknown on failure | ++ one listing a round (2.4 ms, M1); zero with no lease | 0 five slices, each ships alone (S05 to S09) | ++ counting sources and a test clock, no window | ++ a new read is a fold and one operation file |
+| **C. Owners in Rust, lanes that pace themselves on one grid, leases** (chosen) | ++ one reader per source; a deadline each; a gap and unknown on failure | ++ one listing a round (2.4 ms, M1); zero with no lease | 0 five slices, each ships alone (S05 to S09; S07 and S08 are refused since) | ++ counting sources and a test clock, no window | ++ a new read is a fold and one operation file |
 | **D. An always-on sampler**: read in the background, no leases | + simple | −− reads while nobody looks, which three records forbid | + | + | + |
 | **E. One loop that reads every source in turn** | − process facts wait behind a 10 s read | + | 0 | + | + |
 
@@ -246,14 +257,14 @@ one renewal timer.
 
 ## 5. What moves
 
-| Today | Becomes | Slice |
+| On 2026-12-21 | Becomes | Slice |
 |---|---|---|
 | `work_status/agent_processes.rs`, `load.rs`; the system calls, in `machine-calls` since S05b | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
 | the page's timers as the thing that keeps a watcher alive | leases | S08, refused for now |
-| `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07 |
-| fourteen `work_status_*` commands (and four cleanup commands) | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |
-| the page's five timers and its joins (`running-board.ts`, `work-tracks.ts`, `use-for-you-sources.ts`) | the lease renewal, the page's store of fact sheets, and the resolver in Rust | S08, S09 |
-| `work_status/agent_sessions/` | the two session lanes and `agent-facts`; the reads stay under the fifth written exception, unchanged | S09 |
+| `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07, refused for now |
+| fourteen `work_status_*` commands (and four cleanup commands) | operations in the catalogue: fetches and three acts today, queries with S08 | S04, S05, S10; S08, refused for now |
+| the page's five timers and its joins (`running-board.ts`, `work-tracks.ts`, `use-for-you-sources.ts`) | the lease renewal, the page's store of fact sheets, and the resolver in Rust | S08, refused for now |
+| `work_status/agent_sessions/` | the last word of each source is held and told as of when (built); the two session lanes and `agent-facts` | S09; the rest with S08 |
 
 Every feature Running has today is kept through each slice: the same fields reach the page, first
 from the same commands answered out of the owners, then from the queries.

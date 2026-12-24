@@ -433,7 +433,11 @@ fn a_newer_settings_file_is_kept_as_it_is() {
     assert!(actions::set_interval(&runtime, CheckInterval::H24).is_err());
     assert!(actions::set_retention(&runtime, Retention::D30).is_err());
     assert!(actions::set_enabled(&runtime, true).is_err());
-    assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SETTINGS);
+    assert_eq!(
+        std::fs::read(&path).expect("kept"),
+        NEWER_SETTINGS,
+        "[R-CFG-7] a settings file of a newer build was rewritten"
+    );
     assert_eq!(world.state().status.kind, Status::Off);
     assert_eq!(
         world.state().status.off_reason,

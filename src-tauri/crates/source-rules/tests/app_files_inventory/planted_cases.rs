@@ -380,7 +380,7 @@ fn the_allowance_only_shrinks() {
     let left = newer_cases::NO_CASE_YET.map(|(slice, paths)| (slice, paths.len()));
     assert_eq!(
         left,
-        [("S19", 2)],
+        [("S16", 2)],
         "[T22] NO_CASE_YET may only shrink: write the case of a new file, and lower the count here \
          in the change that removes an entry"
     );
@@ -465,4 +465,27 @@ fn a_program_no_review_named_has_no_format_here() {
             &["OTHER_FORMATS", "newer_case"],
         );
     }
+}
+
+#[test]
+fn a_log_says_its_cap() {
+    let log = |rest: &str| {
+        file_list::parsed(&format!(
+            "{}{rest}",
+            LISTED.replace("\"record\"", "\"log\"")
+        ))
+    };
+    assert_one(
+        &line_claims::uncapped(&log(""), &[]),
+        &["[R-PERS-10] `places.json` grows with no cap"],
+    );
+    assert_eq!(
+        line_claims::uncapped(&log("cap = \"1 MiB\""), &[]),
+        nothing()
+    );
+    assert_eq!(line_claims::uncapped(&log(""), &["places.json"]), nothing());
+    assert_one(
+        &line_claims::uncapped(&log("cap = \"1 MiB\""), &["places.json"]),
+        &["no log without a cap"],
+    );
 }

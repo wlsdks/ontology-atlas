@@ -68,7 +68,7 @@ process the same thing.
 - **A cue is an operation, and not an act.** It is a small effect on the person's own screen that keeps
   nothing and that nothing depends on, as a notification: there is no target to offer, nothing to verify and
   nothing to settle. It is answered at once, as a query is. What changes a file, a program, a repository
-  or another computer is an act. Until S10 only the page calls the dispatcher; S10 gives the cue its row
+  or another computer is an act. Until S16 only the page calls the dispatcher; the slice that adds a second kind of caller gives the cue its row
   in the table of section 5, and `dispatch` does not compile with a second kind of caller before that is
   decided.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -130,7 +130,7 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
 
 **Not built.** The rest of this section is the plan for later slices. An act of S10 has no authority
 class, no ports of a class and no `settled`. The authority table comes with the second kind of caller
-(S16, S17 or S19), `settled` and revisions with S08 and S19, and each as an addition: an act that is
+(S16, S17 or S22), revisions with S08 if it is opened again, `settled` with S10's last part or S22, and each as an addition: an act that is
 already written does not change.
 
 The domain crate writes *what would this touch*, *do it to a verified target*, and *how to tell
@@ -147,7 +147,7 @@ names a revision no owner raised and fails.
 
 ## 4. The door, step by step
 
-**Built by S10, slice A** (`act-door/src/door.rs` and `door/`), with no act listed yet:
+**Built by S10, slice A** (`act-door/src/door.rs` and `door/`):
 
 ```
  OFFER   offer(input)   → what a person is shown, and an id that stands for ten minutes (Q14)
@@ -560,7 +560,7 @@ The plan, for what is not said above:
 - **The act log** is one append-only file in app data. A line holds the time, the act's name, the
   request id, the caller kind, the targets by id and name, the step and a code. It never holds what
   an agent or a person said, a command's output or an environment value. It replaces
-  `workshop-cleanup.log` (Q13, ratchet R10).
+  `workshop-cleanup.log` (Q13).
 - The two logs in the vault, `llm-audit.jsonl` and `activity.jsonl`, are public vault contracts and
   stay. They gain one optional key naming the act, so one act can be followed across all three.
 - **A "will do" line is synced before its effect**, as a vault write is
@@ -647,14 +647,14 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 
 ## 9. What moves
 
-| Today | Becomes | Slice |
+| On 2026-12-21 | Becomes | Slice |
 |---|---|---|
-| the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
-| `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10 |
+| the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list goes to the shell commands (R1) | S04 onward |
+| `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10, built |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
-| stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11 |
+| stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11, built |
 | `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |
-| Git's commands that change a repository | the same commands, each holding a turn | S36 |
+| Git's commands that change a repository | the same commands, each holding a turn | S36, built |
 | `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |
 
 Each slice keeps every feature: the same press does the same thing, now through the door.
