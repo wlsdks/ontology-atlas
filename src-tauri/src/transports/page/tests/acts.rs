@@ -3,9 +3,11 @@
 use std::convert::Infallible;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use act_door::{Became, CatalogueBuilder, Cleared, Door, OfferOf, Offered, Performs, Record};
+use act_door::{
+    Became, CatalogueBuilder, Cleared, Door, Drained, OfferOf, Offered, Performs, Record,
+};
 use atlas_contract::{Act, Budget, Operation, Text, wire};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeResponse, InvokeResponseBody};
@@ -202,6 +204,26 @@ fn a_press_that_names_no_channel_for_its_steps_changes_nothing_and_its_offer_sta
         (&json!("invalid-input"), 0)
     );
     assert!(page.press(&offered).reply().is_ok());
+}
+
+#[test]
+fn a_change_goes_on_to_its_ending_when_its_window_goes_away() {
+    let data = tempfile::tempdir().unwrap();
+    let door = Door::with_log_in(data.path().to_path_buf());
+    let page = Acting::through(&door);
+    let labels = page.labels();
+    labels.hold(true);
+    let offered = page.offer("Emma", Some("Silas Marner"));
+    let press = json!({ "ask": "press", "id": offered["id"], "steps": "__CHANNEL__:7" });
+    let nobody_hears = page.press_with(&press);
+    labels.until_one_waits();
+    page.0.window.destroy().unwrap();
+    drop(nobody_hears);
+    labels.hold(false);
+    assert_eq!(door.drain(Instant::now() + HANG_DETECTOR), Drained::All);
+    assert_eq!(labels.stuck(), 2);
+    let log = std::fs::read_to_string(data.path().join("acts.log")).unwrap();
+    assert_eq!(log.matches(r#""became":"done""#).count(), 2, "{log}");
 }
 
 /// The disk's answer reaches the app log by its kind and number; its text may name a path.
