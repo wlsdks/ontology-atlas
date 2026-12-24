@@ -1,3 +1,4 @@
+use super::without_secrets;
 use crate::branch_name::{folder_name, kept_words, proposed};
 
 const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
@@ -48,21 +49,41 @@ fn a_token_broken_anywhere_leaves_no_end_behind() {
 }
 
 #[test]
-fn what_follows_a_label_for_a_secret_goes_with_what_may_be_its_end() {
+fn what_looks_like_a_secret_after_its_label_goes_with_what_may_be_its_end() {
     for (message, kept, branch) in [
         ("password: hunter2x fix it", "password: ••••", "password"),
+        ("password: hunter", "password: ••••", "password"),
         (
             "the Password is hunter2x",
             "the Password is ••••",
             "the-Password-is",
         ),
+        (
+            "the password is: hunter",
+            "the password is: ••••",
+            "the-password-is",
+        ),
         ("pwd hunter2x and more", "pwd ••••", "pwd"),
-        ("api key = hunter2x", "api key = ••••", "api-key"),
+        ("password - hunter2x", "password - ••••", "password"),
+        ("the secret $ecret", "the secret ••••", "the-secret"),
+        ("passwd hunt!er", "passwd ••••", "passwd"),
+        ("token hunterX", "token ••••", "token"),
+        ("api key = hunter", "api key = ••••", "api-key"),
         ("pass\u{200b}word=hunter2x fix", "password=••••", "password"),
         (
             "비밀번호: hunter2x 로 로그인 고쳐줘",
             "비밀번호: •••• 로 로그인 고쳐줘",
             "비밀번호-로-로그인-고쳐줘",
+        ),
+        (
+            "비밀번호：가나다 로 로그인",
+            "비밀번호：•••• 로 로그인",
+            "비밀번호-로-로그인",
+        ),
+        (
+            "비밀번호 hunter2x로 고쳐줘",
+            "비밀번호 •••• 고쳐줘",
+            "비밀번호-고쳐줘",
         ),
         ("암호는 hunter2x 야", "암호는 •••• 야", "암호는-야"),
         ("토큰은hunter2x", "토큰은••••", "토큰은"),
@@ -71,36 +92,72 @@ fn what_follows_a_label_for_a_secret_goes_with_what_may_be_its_end() {
             "パスワードは••••",
             "パスワードは",
         ),
+        ("密码是hunter2x，然后修复", "密码是••••", "密码是"),
         (
-            "密码：hunter2x 修复登录",
+            "密码：hunter 修复登录",
             "密码：•••• 修复登录",
             "密码-修复登录",
         ),
         ("password:\nhunter2x\nfix it", "password:", "password"),
-        // The price of it: an ordinary word after the label goes as well.
+        // Not to be told apart from a secret.
         (
-            "fix the token refresh bug",
+            "fix the token v2 migration",
             "fix the token ••••",
             "fix-the-token",
         ),
         (
-            "비밀번호를 잊은 사람",
-            "비밀번호를 잊은 사람",
-            "비밀번호를-잊은-사람",
-        ),
-        (
-            "fix the tokenizer",
-            "fix the tokenizer",
-            "fix-the-tokenizer",
+            "add the token OAuth flow",
+            "add the token ••••",
+            "add-the-token",
         ),
     ] {
-        assert_eq!(
-            (kept_words(message), proposed(message)),
-            (kept.into(), branch.into()),
-            "{message:?}"
-        );
-        let apart = confined_files::decomposed_name(message).into_owned();
+        let found = (kept_words(message), proposed(message));
+        assert_eq!(found, (kept.into(), branch.into()), "{message:?}");
+        let apart = confined_files::decomposed_name(message);
         assert_eq!(kept_words(&apart), kept, "decomposed {message:?}");
+    }
+}
+
+#[test]
+fn what_people_write_about_tokens_and_passwords_comes_through_whole() {
+    for message in [
+        "fix the token refresh bug",
+        "password reset v2",
+        "the token is expired, log in again",
+        "rename accessToken to sessionToken",
+        "API_KEY is missing from the README",
+        "Move API_KEY out of config.ts",
+        "store the secret in the keychain",
+        "token + cookie login",
+        "the password field's label is cut",
+        "rotate the api key once/twice a year",
+        "Token Refresh fails on Windows",
+        "why is the \"token\" expired?",
+        "비밀번호 찾기 화면 고쳐 줘",
+        "비밀번호 찾기·재설정 화면 정리",
+        "토큰 갱신 오류",
+        "토큰 갱신(refresh) 오류",
+        "토큰 'refresh'를 고쳐 줘",
+        "토큰은 언제 만료돼?",
+        "암호는 저장하지 마",
+        "API 키 이름을 바꿔 줘",
+        "accessToken 만료 처리",
+        "トークンの更新エラーを直して",
+        "パスワード 再設定の画面",
+        "パスワードは保存しない",
+        "APIキー の名前を変える",
+        "修复令牌刷新错误",
+        "密码 重置页面，返回404",
+        "密码是否正确",
+        "密钥 轮换",
+    ] {
+        assert_eq!(without_secrets(message), message);
+    }
+    for (message, branch) in [
+        ("fix the token refresh bug", "fix-the-token-refresh"),
+        ("비밀번호 찾기 화면 고쳐 줘", "비밀번호-찾기-화면-고쳐-줘"),
+    ] {
+        assert_eq!(proposed(message), branch);
     }
 }
 
