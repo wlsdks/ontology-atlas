@@ -455,12 +455,16 @@
       "confirm": {
         "whole": "이 고침의 워크트리와 브랜치를 지울까요? 워크트리 {path} · 브랜치 {branch}. 지금 체크아웃은 건드리지 않아요.",
         "half-deleted": "Atlas가 이 워크트리를 지우다가 도중에 멈췄어요. 나머지와 브랜치를 지울까요? 워크트리 {path} · 브랜치 {branch}.",
-        "branch-only": "워크트리가 원래 자리에 없어요: {path}. 브랜치 {branch}를 지울까요? 워크트리를 직접 옮겼다면 그 폴더는 건드리지 않아요."
+        "branch-only": "워크트리가 원래 자리에 없어요: {path}. 브랜치 {branch}를 지울까요? 워크트리를 직접 옮겼다면 그 폴더는 건드리지 않아요.",
+        "half-started": "Atlas가 이 고침을 시작하다가 도중에 멈춰서 에이전트가 작업하지 않았어요. 지울까요? 워크트리 {path} · 브랜치 {branch}.",
+        "left-over": "워크트리는 없어졌는데 그 폴더에 다시 파일이 있어요. 파일과 브랜치를 지울까요? 폴더 {path} · 브랜치 {branch}."
       },
       "confirmYes": {
         "whole": "워크트리와 브랜치 지우기",
         "half-deleted": "나머지와 브랜치 지우기",
-        "branch-only": "브랜치 지우기"
+        "branch-only": "브랜치 지우기",
+        "half-started": "워크트리와 브랜치 지우기",
+        "left-over": "파일과 브랜치 지우기"
       },
       "removeWorktree": "워크트리와 브랜치 지우기",
       "deleteRest": "남은 것 지우기",
@@ -485,6 +489,7 @@
       "startFailed": "Atlas가 이 고침의 워크트리를 만들지 못해서 {agent}가 시작하지 않았어요.",
       "openAgents": "에이전트 설정 열기",
       "worktreeGone": "워크트리가 없어져서 이 고침을 확인할 수 없어요: {path}. 브랜치 {branch}는 직접 지울 때까지 남아 있어요.",
+      "startStopped": "Atlas가 이 고침을 시작하다가 도중에 멈춰서 에이전트가 작업하지 않았어요. 브랜치 {branch}와 그때까지 쓴 파일은 직접 지울 때까지 남아 있어요.",
       "agentExited": "{agent}가 일을 받기 전에 끝났어요.",
       "looking": "사라질 것을 확인하는 중…",
       "deleting": "Atlas가 워크트리와 브랜치를 지우고 있어요.",

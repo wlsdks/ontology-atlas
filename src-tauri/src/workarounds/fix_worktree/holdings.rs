@@ -10,9 +10,11 @@ use hardened_git::{
 
 use super::files::{Files, names_in};
 use super::repository::{
-    CHECK_PLACE, FIX_PLACE, Fix, common_dir, fix_folder, git_ok, is_being_deleted, places,
-    read_fix, record_of, recorded_worktrees, worktree_in_place,
+    CHECK_PLACE, FIX_PLACE, Fix, common_dir, fix_folder, git_ok, is_being_deleted, links_in,
+    places, read_fix, record_of, recorded_worktrees, worktree_in_place,
 };
+use workaround_count::FixState;
+
 use crate::git::LocalRun;
 use crate::workarounds::fix_check::{
     Uncommitted, changed_by_the_check, commits_of_no_branch, uncommitted,
@@ -33,8 +35,10 @@ pub(crate) struct Holdings {
     pub(super) changes: Uncommitted,
     /// What the check changed in a worktree of its own.
     pub(super) checked: Vec<String>,
-    /// The worktree, then those of its check.
+    /// Those of the worktree, then those of its check.
     pub(super) folders: Vec<Folder>,
+    /// Links under the name of such a folder.
+    pub(super) links: Vec<PathBuf>,
 }
 
 /// A folder that goes.
@@ -60,7 +64,7 @@ impl Holdings {
         let found = standing(&fix, group)?;
         let commits = commits_only_on(&fix)?;
         let mut folders = Vec::new();
-        for (path, record) in &found.folders {
+        for (path, record) in found.places.iter().chain(&found.checks) {
             folders.push(Folder {
                 path: path.clone(),
                 record: record.clone(),
@@ -73,20 +77,26 @@ impl Holdings {
             .collect();
         let unnamed_commits = commits_of_no_branch(repo_root, &records).map_err(unread)?;
         let (mut changes, mut checked) = (Uncommitted::default(), Vec::new());
-        for (n, folder) in folders.iter().enumerate() {
-            let is_the_worktree = n == 0 && found.stands != FixStands::BranchOnly;
-            match (is_the_worktree, &folder.record) {
-                (true, Some(record)) => {
-                    changes = uncommitted(repo_root, record, &folder.path).map_err(unread)?;
-                }
-                (true, None) => changes.kept = names_in(&folder.path).map_err(unread)?,
-                (false, Some(record)) => {
-                    let by_the_check =
-                        changed_by_the_check(repo_root, record, &folder.path, &fix.tip);
-                    checked.extend(by_the_check.map_err(unread)?);
-                }
-                (false, None) => checked.extend(names_in(&folder.path).map_err(unread)?),
+        let (places, checks) = folders.split_at(found.places.len());
+        for Folder { path, record, .. } in places {
+            let mut held = match record {
+                Some(record) => uncommitted(repo_root, record, path).map_err(unread)?,
+                None => Uncommitted {
+                    kept: names_in(path).map_err(unread)?,
+                    ..Uncommitted::default()
+                },
+            };
+            if places.len() > 1 {
+                held.name_its_folder(path);
             }
+            changes.extend(held);
+        }
+        for Folder { path, record, .. } in checks {
+            let of_the_check = match record {
+                Some(record) => changed_by_the_check(repo_root, record, path, &fix.tip),
+                None => names_in(path).map_err(|error| error.to_string()),
+            };
+            checked.extend(of_the_check.map_err(unread)?);
         }
         for folder in &folders {
             if files_of(&folder.path)? != folder.files {
@@ -105,12 +115,14 @@ impl Holdings {
             changes,
             checked,
             folders,
+            links: found.links,
         })
     }
 
     /// Whether the branch would take with it what it did as `self` was read.
     pub(super) fn has_the_branch_of(&self, seen: &Self) -> bool {
         self.stands == FixStands::BranchOnly
+            && self.folders.is_empty()
             && (&self.tip, &self.commits) == (&seen.tip, &seen.commits)
     }
 }
@@ -131,8 +143,11 @@ fn files_of(folder: &Path) -> Result<Files, FixDeleteFailure> {
 struct Standing {
     stands: FixStands,
     worktree: PathBuf,
-    /// Each with the repository's record of it.
-    folders: Vec<(PathBuf, Option<PathBuf>)>,
+    /// Every folder that is or was the fix's worktree, each with the repository's record of it.
+    places: Vec<(PathBuf, Option<PathBuf>)>,
+    /// Those of its check.
+    checks: Vec<(PathBuf, Option<PathBuf>)>,
+    links: Vec<PathBuf>,
 }
 
 /// The folders of the fix, once nothing in them is half done and its branch is wanted nowhere else.
@@ -140,17 +155,35 @@ fn standing(fix: &Fix, group: &Path) -> Result<Standing, FixDeleteFailure> {
     let listed = recorded_worktrees(&fix.repo_root).map_err(unread)?;
     let common = common_dir(&fix.repo_root).map_err(unread)?;
     let folder = fix_folder(group, &fix.branch);
-    let worktree = places(&folder, FIX_PLACE).map_err(unread)?.pop();
-    let stands = match &worktree {
-        None => FixStands::BranchOnly,
-        Some(place) if is_being_deleted(place) => FixStands::HalfDeleted,
-        Some(place) if worktree_in_place(place, Some(place)) => FixStands::Whole,
-        Some(_) => return Err(FixDeleteFailure::Unreadable),
+    let with_records = |prefix| {
+        let places = places(&folder, prefix).map_err(unread)?;
+        let with_record = |place: PathBuf| {
+            let record = record_of(&common, &place);
+            (place, record)
+        };
+        Ok(places.into_iter().map(with_record).collect::<Vec<_>>())
     };
-    let checks = places(&folder, CHECK_PLACE).map_err(unread)?;
-    let with_record = |place: &PathBuf| (place.clone(), record_of(&common, place));
-    let folders: Vec<_> = worktree.iter().chain(&checks).map(with_record).collect();
-    for (place, record) in &folders {
+    let (places, checks) = (with_records(FIX_PLACE)?, with_records(CHECK_PLACE)?);
+    let is_whole = |(place, record): &&(PathBuf, Option<PathBuf>)| {
+        record.is_some() && !is_being_deleted(place) && worktree_in_place(place, Some(place))
+    };
+    let whole = places.iter().find(is_whole);
+    let half_deleted = places.iter().find(|(place, _)| is_being_deleted(place));
+    let (stands, worktree) = match (whole, half_deleted, places.first()) {
+        (Some(whole), _, _) if fix.state == FixState::StartStopped => {
+            (FixStands::HalfStarted, Some(whole))
+        }
+        (Some(whole), _, _) => (FixStands::Whole, Some(whole)),
+        (None, Some(half), _) => (FixStands::HalfDeleted, Some(half)),
+        (None, None, Some(left)) => (FixStands::LeftOver, Some(left)),
+        (None, None, None) => (FixStands::BranchOnly, None),
+    };
+    let worktree = worktree.map(|(place, _)| place.clone());
+    for (place, record) in places.iter().chain(&checks) {
+        // Git's own folder in place of its file: a repository that somebody made here.
+        if place.join(".git").is_dir() {
+            return Err(FixDeleteFailure::HoldsRepository);
+        }
         if let Some(record) = record {
             // A rebase leaves the worktree on no branch, and may hold back changes no file shows.
             if OperationInProgress::in_git_dir(record).is_some() {
@@ -172,7 +205,7 @@ fn standing(fix: &Fix, group: &Path) -> Result<Standing, FixDeleteFailure> {
             Err(_) => return Err(FixDeleteFailure::Unreadable),
         }
     }
-    if let (FixStands::Whole, Some(place)) = (stands, &worktree) {
+    if let (FixStands::Whole | FixStands::HalfStarted, Some(place)) = (stands, &worktree) {
         let own = listed.iter().find(|entry| entry.path == *place);
         match own.ok_or(FixDeleteFailure::Unreadable)? {
             entry if entry.branch.as_ref() == Some(&fix.branch) => {}
@@ -182,7 +215,7 @@ fn standing(fix: &Fix, group: &Path) -> Result<Standing, FixDeleteFailure> {
     // One whose folder is gone is no checkout any more. A rebase elsewhere comes back to the branch,
     // which `git worktree list` then does not say.
     let is_a_checkout_of_it =
-        |path: &Path| path.exists() && folders.iter().all(|(place, _)| place != path);
+        |path: &Path| path.exists() && places.iter().all(|(place, _)| place != path);
     let mut on_it = listed
         .iter()
         .filter(|it| it.branch.as_ref() == Some(&fix.branch));
@@ -196,7 +229,9 @@ fn standing(fix: &Fix, group: &Path) -> Result<Standing, FixDeleteFailure> {
     Ok(Standing {
         stands,
         worktree: worktree.unwrap_or_else(|| fix.worktree.clone()),
-        folders,
+        places,
+        checks,
+        links: links_in(&folder).map_err(unread)?,
     })
 }
 

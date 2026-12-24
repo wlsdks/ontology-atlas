@@ -195,6 +195,8 @@ fn a_repository_whose_own_filter_covers_a_file_starts_no_fix_and_leaves_nothing(
     assert_eq!(refused.as_deref(), Some("git-repository-filter: a.key"));
     assert_eq!(scene.git(&["branch", "--list", "atlas/*"]), "");
     assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
+    let settings = scene.git(&["config", "--local", "--list"]);
+    assert!(!settings.contains("atlas-fix"), "{settings}");
 }
 
 /// What such a setting names would be read for the new worktree alone, where nobody looked.
@@ -393,7 +395,7 @@ fn a_start_that_cannot_write_its_files_is_taken_back() {
     );
     assert_eq!(scene.git_in(&made.worktree, &["status", "--porcelain"]), "");
 
-    super::take_back_in(&turn, starts, &made);
+    made.take_back(&turn);
     assert!(!made.worktree.exists() && !scene.has_branch(&made.branch));
     assert!(starts.known_repository_of(&made.branch).is_err());
 }

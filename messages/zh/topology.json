@@ -455,12 +455,16 @@
       "confirm": {
         "whole": "删除工作树 {path} 和分支 {branch}？你当前的检出不受影响。",
         "half-deleted": "Atlas 开始删除这个工作树，但中途停止了。删除 {path} 的剩余部分和分支 {branch}？",
-        "branch-only": "工作树已不在 {path}。删除分支 {branch}？如果是你移动了工作树，Atlas 不会动它。"
+        "branch-only": "工作树已不在 {path}。删除分支 {branch}？如果是你移动了工作树，Atlas 不会动它。",
+        "half-started": "Atlas 在开始这次修复时中途停止了，所以没有智能体处理过它。删除 {path} 和分支 {branch}？",
+        "left-over": "工作树已不存在，但它的文件夹里又有了文件。删除 {path} 和分支 {branch}？"
       },
       "confirmYes": {
         "whole": "删除工作树和分支",
         "half-deleted": "删除剩余部分和分支",
-        "branch-only": "删除分支"
+        "branch-only": "删除分支",
+        "half-started": "删除工作树和分支",
+        "left-over": "删除文件和分支"
       },
       "removeWorktree": "删除工作树和分支",
       "deleteRest": "删除剩余部分",
@@ -485,6 +489,7 @@
       "startFailed": "Atlas 未能为这次修复创建工作树，因此 {agent} 没有启动。",
       "openAgents": "打开智能体设置",
       "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。分支 {branch} 会一直保留，直到你删除它。",
+      "startStopped": "Atlas 在开始这次修复时中途停止了，所以没有智能体处理过它。分支 {branch} 和已写入的文件会一直保留，直到你删除它们。",
       "agentExited": "{agent} 在接到任务之前就结束了。",
       "looking": "正在查看会丢失什么…",
       "deleting": "Atlas 正在删除工作树和分支。",

@@ -112,7 +112,7 @@ export interface FixRecord {
   worktree: string;
   placeId: PlaceId;
   shape: WorkaroundShape;
-  state: 'open' | 'merged' | 'worktreeGone';
+  state: 'open' | 'merged' | 'worktreeGone' | 'startStopped';
   /** Null until judged in this run of the app. */
   verdict: FixVerdict | null;
 }

@@ -95,12 +95,14 @@ be lost, that it cannot be undone, and then each by name. It counts commits on n
 other branch (a stash is no branch), commits made there that are on no branch any
 more, files not committed (new ones first, and those Git was told not to look
 at), what Atlas left out of the fix, what Git ignores, and what the check of the
-fix changed. Files already gone that Git still has are counted apart. Atlas then
+fix changed. Files already gone that a commit still has are counted apart. Atlas then
 ends the fix's conversations, looks once more, and deletes the worktree and last
 its branch. If anything changed since the question it deletes nothing; what is
 saved while it deletes stays, with the branch, and is said. It keeps a worktree
 that is locked, that holds another repository or an unfinished Git operation, or
-whose branch is in use elsewhere, and says why.
+whose branch is in use elsewhere, and says why. If Atlas closed while it was
+starting a fix, the place says that no agent worked on it, and offers to delete what
+was written so far; the place can be fixed again meanwhile.
 The worktree of an agent that ended before it took the brief goes unasked, and
 only while it holds nothing. Results live only
 while Atlas runs: after a restart a fix is found again from Git and reads "Not

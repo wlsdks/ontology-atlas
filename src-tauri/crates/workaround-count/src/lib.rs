@@ -192,6 +192,8 @@ pub enum FixState {
     /// The branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout.
     Merged,
     WorktreeGone,
+    /// Atlas stopped while it wrote the worktree's files: nobody worked in it.
+    StartStopped,
 }
 
 /// A fix Atlas started in this repository.
