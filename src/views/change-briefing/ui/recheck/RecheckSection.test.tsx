@@ -236,6 +236,7 @@ describe('Recheck', () => {
     const recheck = goneList();
     const board = boardFor(recheck);
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('It does not commit.');
     fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as still right' }));
     expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Marked as still right. It stays listed until its file is found.');
 
@@ -384,6 +385,8 @@ describe('Recheck', () => {
     const recheck = stalePage();
     const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('and commits it.');
+    expect(screen.getByTestId('recheck-tier-tidy')).toHaveTextContent('“All still right” commits them.');
     fireEvent.click(screen.getByTestId('recheck-pane-still-true'));
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still right' }));
@@ -392,7 +395,7 @@ describe('Recheck', () => {
     const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 settled');
-    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right.', 'Marked 1 as still right.']);
+    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right and committed them.', 'Marked 1 as still right and committed it.']);
     expect(screen.getByTestId('recheck-notice')).toHaveTextContent('relations changed while Atlas was committing');
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');

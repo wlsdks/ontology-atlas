@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -89,6 +89,15 @@ export function useReviewMark() {
     }
   }, [toast, t]);
 
+  /** The notices made here, which leave with the screen they speak of: the next one has rows of its own under them. */
+  const offers = useRef(new Set<string>());
+  const dismiss = useRef(toast.dismiss);
+  useEffect(() => {
+    const made = offers.current;
+    const close = dismiss.current;
+    return () => made.forEach((offer) => close(offer));
+  }, []);
+
   const undo = useCallback(async (slug: string) => {
     const mark = written.current[slug];
     if (!mark) return;
@@ -121,8 +130,10 @@ export function useReviewMark() {
     });
     if (!mark) return;
     keep({ ...written.current, [doc.slug]: mark });
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name });
-  }, [fileHandles, keep, saveDoc, saving, t, toast, undo]);
+    const offer = `review:${identity}:${doc.slug}`;
+    offers.current.add(offer);
+    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name, offer });
+  }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */
   const confirm = useCallback(async (doc: ReviewedDocument, { waited, message, name }: { waited: boolean; message?: string; name?: string }) => {

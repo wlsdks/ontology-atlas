@@ -2,6 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -10,6 +11,7 @@ import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../mod
 import { rowKey, staleParts, toDecide, type RecheckTriage } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { NOTICE_ROOM } from '../notice-room';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
@@ -70,7 +72,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     <h2 id={headingId} className="sr-only">{t('title')}</h2>
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;
-  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="space-y-6 pt-6">
+  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('space-y-6 pt-6', NOTICE_ROOM)}>
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">

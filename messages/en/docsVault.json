@@ -415,7 +415,7 @@
     "changedUndated": "This document changed after you said it was right",
     "changedByUndated": "This document changed after {name} said it was right",
     "stillRight": "Still right",
-    "stillRightEffect": "Press it if the text is right as it stands now. It leaves Review.",
+    "stillRightEffect": "Press it if the text is right as it stands now. It leaves Review. It does not commit.",
     "fault": {
       "noKeyValue": "Line {line} is not written as “name: value”, so the document’s head cannot be read",
       "itemWithoutKey": "Line {line} is a list item with no list name above it, so the document’s head cannot be read",
@@ -450,7 +450,7 @@
     "read": {
       "label": "After reading it",
       "stillRight": "Still right",
-      "effect": "Records that a person checked this document.",
+      "effect": "Records that a person checked this document. It does not commit.",
       "rightOn": "Marked as still right on {date}",
       "rightOnBy": "{name} said it was still right on {date}"
     }

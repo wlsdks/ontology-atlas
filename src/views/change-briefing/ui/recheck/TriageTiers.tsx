@@ -37,26 +37,33 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
   const headingId = useId();
   const groupMeta = useGroupMeta();
   const titleOf = useGroupTitle();
-  const shownKeys = new Set(tier.groups.map((group) => group.key));
   const presses = Object.entries(board.presses);
+  const isCard = (group: TriageGroup) => group.rows.length !== 1 || presses.some(([, press]) => press.place.groupKey === group.key);
+  const shownKeys = new Set(tier.groups.map((group) => group.key));
   const settledOnly = presses.filter(([, press]) => press.place.tier === tier.tier && !shownKeys.has(press.place.groupKey));
   if (tier.groups.length === 0 && settledOnly.length === 0) return null;
   const [firstLeft] = tier.groups.filter((group) => group.rows.length > 0);
+  const hasBulk = tier.groups.some((group) => isCard(group) && bulkOf(tier.tier, group, board).length > 0);
   const firstChange = tier.groups.find((group) => group.kind === 'change' && group.rows.length > 0)?.key;
   return <section aria-labelledby={headingId} data-testid={`recheck-tier-${tier.tier}`} className="space-y-2">
     <div className="space-y-1">
       <h3 id={headingId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
         {t(tier.tier === 'first' ? 'firstHeader' : 'tidyHeader')}
       </h3>
-      <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}</p>
+      <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}{hasBulk ? ` ${t('bulkNote')}` : ''}</p>
     </div>
     <div className="space-y-2">
-      {tier.groups.map((group) => group.rows.length === 1 && !presses.some(([, press]) => press.place.groupKey === group.key) ? <LoneRow key={group.key} tier={tier.tier} group={group} board={board}
+      {tier.groups.map((group) => !isCard(group) ? <LoneRow key={group.key} tier={tier.tier} group={group} board={board}
         selectedKey={selectedKey} onSelect={onSelect} title={titleOf(group)} meta={groupMeta(group)} /> : <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
         title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group === firstLeft)} />)}
       {[...new Set(settledOnly.map(([, press]) => press.scope))].map((scope) => <SettledCard key={scope} presses={settledOnly.filter(([, press]) => press.scope === scope)} board={board} />)}
     </div>
   </section>;
+}
+
+/** The rows a group's one press marks and commits together: only code that was tidied is answered in one press. */
+function bulkOf(tier: TierName, group: TriageGroup, board: RecheckBoard): RecheckRow[] {
+  return tier === 'tidy' && board.canWrite && board.hold === null ? group.rows.filter(canMarkStillTrue) : [];
 }
 
 type Presses = readonly (readonly [string, ScopedPress])[];
@@ -152,8 +159,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     writeArrivalMemory<KeptFold>(memory, { open, showAll });
   }, [memory, open, openByDefault, showAll]);
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
-  const markable = group.rows.filter(canMarkStillTrue);
-  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite && board.hold === null;
+  const bulk = bulkOf(tier, group, board);
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
@@ -178,8 +184,8 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
         </span>
         <span className="flex-none font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{group.rows.length}</span>
       </button>
-      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
-        onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
+      {bulk.length > 0 ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
+        onClick={() => board.settle(group.key, bulk, place)}>{t('allStillTrue', { count: bulk.length })}</Chip> : null}
     </div>
     <DoneLines presses={presses} board={board} under={title} />
     <PressNotices presses={presses} board={board} also={group.key} />
