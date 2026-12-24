@@ -14,6 +14,7 @@ use crate::tasks::Settings;
 
 const REMOTE_BRANCHES: &str = "refs/remotes/";
 const LOCAL_BRANCHES: &str = "refs/heads/";
+const TAGS: &str = "refs/tags/";
 /// How long a look for ignored files may keep the person waiting.
 const LOOK_FOR_IGNORED: Duration = Duration::from_secs(2);
 
@@ -27,6 +28,9 @@ pub(crate) struct Project {
     pub(crate) from: StartingPoint,
     /// Every branch, here and on a remote, by its plain name.
     branches: Vec<String>,
+    /// Tags, and the branches of remotes with the remote's name before them. A branch of the same
+    /// name can be made, and Git then calls it ambiguous.
+    namesakes: Vec<String>,
     /// The folder of every worktree Git knows, also of one that is gone from the disk.
     folders: Vec<ListedFolder>,
 }
@@ -113,13 +117,14 @@ impl Project {
             return Err(Refusal::InsideAnother { repository });
         }
         let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
-        let branches = branches(&git).ok_or(Refusal::NoRepository)?;
+        let (branches, namesakes) = names(&git).ok_or(Refusal::NoRepository)?;
         Ok(Self {
             top,
             shared,
             beside,
             from,
             branches,
+            namesakes,
             folders,
         })
     }
@@ -135,7 +140,9 @@ impl Project {
         let same_folder = |other: &Path| {
             folded_name(&other.to_string_lossy()) == folded_name(&folder.to_string_lossy())
         };
+        let same_name = |other: &String| folded_name(other) == folded_name(branch);
         self.branches.iter().any(|one| collide(one, branch))
+            || self.namesakes.iter().any(same_name)
             || reserved
                 .iter()
                 .any(|one| collide(one, branch) || same_folder(&self.folder_of(one)))
@@ -202,18 +209,27 @@ pub(crate) fn is_something_at(path: &Path) -> bool {
     matches!(above.facts(&name.to_string_lossy()), Ok(Some(_)))
 }
 
-fn branches(git: &Git) -> Option<Vec<String>> {
+/// The plain names of the branches, and the namesakes of a branch.
+fn names(git: &Git) -> Option<(Vec<String>, Vec<String>)> {
     let listing = git.text(&[
         "for-each-ref",
         "--format=%(refname)",
         LOCAL_BRANCHES,
         REMOTE_BRANCHES,
+        TAGS,
     ])?;
-    let plain = |name: &str| match name.strip_prefix(REMOTE_BRANCHES) {
-        Some(name) => name.split_once('/').map(|(_, branch)| branch.to_string()),
-        None => name.strip_prefix(LOCAL_BRANCHES).map(str::to_string),
-    };
-    Some(listing.lines().filter_map(plain).collect())
+    let (mut branches, mut namesakes) = (Vec::new(), Vec::new());
+    for name in listing.lines() {
+        if let Some(name) = name.strip_prefix(LOCAL_BRANCHES) {
+            branches.push(name.to_string());
+        } else if let Some(name) = name.strip_prefix(REMOTE_BRANCHES) {
+            namesakes.push(name.to_string());
+            branches.extend(name.split_once('/').map(|(_, branch)| branch.to_string()));
+        } else if let Some(name) = name.strip_prefix(TAGS) {
+            namesakes.push(name.to_string());
+        }
+    }
+    Some((branches, namesakes))
 }
 
 /// `None` in a repository without a commit.

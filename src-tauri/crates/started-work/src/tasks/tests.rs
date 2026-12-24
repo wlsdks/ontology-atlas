@@ -357,6 +357,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
     let apart = confined_files::decomposed_name("검색 창").replace(' ', "-");
     git(&shop, &["branch", &apart]);
     fs::create_dir_all(desk.at("shop-worktrees/only-a-folder")).unwrap();
+    git(&shop, &["tag", "v1.0"]);
+    git(&shop, &["tag", "release/1.0"]);
     let tips = git(&shop, &["for-each-ref"]);
 
     for (message, branch) in [
@@ -365,6 +367,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         ("feat", "feat-2"),
         ("검색 창", "검색-창-2"),
         ("only a folder", "only-a-folder-2"),
+        ("v1.0", "v1.0-2"),
+        ("release", "release"),
         ("fix login", "fix-login-3"),
     ] {
         assert_eq!(desk.started(message).branch, branch);
@@ -374,6 +378,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         ("검색 창", "검색-창-3"),
         ("feat/a/b", "feat-a-b"),
         ("only-a-folder", "only-a-folder-3"),
+        ("V1.0", "V1.0-3"),
+        ("origin/on-remote", "origin/on-remote-2"),
     ] {
         let why = Refusal::NameTaken { free: free.into() };
         assert_eq!(desk.start_as(typed), StartAnswer::Refused { why });
