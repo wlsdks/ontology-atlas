@@ -218,11 +218,18 @@ Invariant I2 asks a change with no way back to pass the door. Every other change
 - **All claims or none, first come first served.** Whoever waits holds nothing, so two that wait cannot
   lock each other, and nobody passes one who waits for the same thing. A turn is given back as it is dropped, a
   panic included.
-- **`wait` waits 30 seconds at most** (Q32), then answers `act-busy`; an act's offer still stands. `now`
-  answers `act-busy` at once, for what may run only while nothing else does.
+- **`wait` waits 30 seconds at most** (Q32), then answers `act-busy`; an act's offer still stands, however
+  long the wait took, and a second press of it meanwhile hears the answer of the first. `now` answers
+  `act-busy` at once, for what may run only while nothing else does. A wait that a sleeping computer
+  stretched ends with `act-busy` as well, once it goes on after waking.
+- **Only a command takes a turn**, in its own file and inside `run_blocking`, since the wait stops its
+  thread; the app's door takes one for each press. Whatever changes something is lent `&Turn`, by the
+  command or by `Cleared::turn`, so an act and a command share one function. It can be lent to the threads
+  of a scope; the turn itself never leaves its thread. A structure rule holds the first sentence
+  (`act-door/tests/structure_rules/turns.rs`), and the compiler the rest.
 - **A quit** answers everyone who waits with `app-closing` and waits for whoever holds.
 - **A thread that holds a turn and asks again** would wait for itself, so it is refused at once with
-  `atlas-defect`. A helper thread it started is not known as its own, and waits out the 30 seconds.
+  `atlas-defect`, and so is one that claims nothing. A helper thread it started is not known as its own, and waits out the 30 seconds.
 - **It is memory of one process.** A second Atlas, an agent or a terminal that runs Git takes no turn; Git's own lock
   and the second look are what hold there.
 

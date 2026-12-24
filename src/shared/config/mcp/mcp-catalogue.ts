@@ -118,7 +118,7 @@ export function searchCatalogue(
  * A chosen entry, as a connector draft the by-hand form can hold.
  *
  * No value is ever carried: a required credential becomes an empty keychain `secretRef`, so the
- * form asks for it and `serializeConnectorState` is never handed a literal to refuse. `origin`
+ * form asks for it and Rust is never handed a literal to refuse. `origin`
  * records which catalogue entry and capture produced the row, or `connectors.json` cannot tell a
  * curated suggestion from something the person typed.
  */

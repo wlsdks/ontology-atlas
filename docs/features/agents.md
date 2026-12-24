@@ -453,4 +453,4 @@ and Escape. The record is in `docs/DECISIONS.md` (one list).
 
 **What is native**: finding what is already registered, resolving a runtime path, and keeping
 a token are the app's own (Rust). Adding, editing and removing connectors only change the
-list in the folder, and the catalogue and the by-hand form work from it.
+list in the folder, which Rust reads and writes, and the catalogue and the by-hand form work from it.

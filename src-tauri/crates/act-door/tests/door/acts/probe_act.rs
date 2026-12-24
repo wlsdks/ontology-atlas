@@ -155,7 +155,7 @@ impl Performs<ProbeAct> for World {
             Does::CannotTell => return Became::Unknown,
             _ => {}
         }
-        self.add();
+        self.add(cleared.turn());
         Became::Done(cleared.target().n)
     }
 

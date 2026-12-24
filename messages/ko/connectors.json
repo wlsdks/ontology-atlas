@@ -53,7 +53,9 @@
   "waitingFromKeychain": "{name}(키체인에서)",
   "allowHere": "이 컴퓨터에서 허용",
   "malformed": "{path}를 읽지 못해 여기서 아무것도 저장할 수 없어요. 그 파일을 열어 고치거나 지워 주세요.",
-  "plaintext": "{path}에 토큰이 그대로 적혀 있어요({keys}). 아래에 입력하시면 이 컴퓨터의 키체인으로 옮기고, 다음 저장 때 평문은 지워져요.",
+  "newer": "{path}은 더 새 버전의 Atlas가 쓴 파일이에요. 이 Atlas는 읽을 수 없어서 그대로 두었어요. Atlas를 업데이트하면 MCP 서버를 보고 바꿀 수 있어요.",
+  "unreadable": "{path}을 읽지 못해서 이 폴더의 MCP 서버를 보여 줄 수 없어요.",
+  "plaintext": "{path}에 토큰이 그대로 적혀 있어요({keys}). 아래에 입력하시면 이 컴퓨터의 키체인으로 옮겨요. 적혀 있던 토큰은 그 MCP 서버를 저장할 때 지워지고, 다른 서버를 저장하면 그대로 남아요.",
   "foundNone": "이 앱이 읽을 수 있는 설정 파일 어디에도 MCP 서버가 등록돼 있지 않아요.",
   "sourceLabel": "찾은 곳",
   "source": {
@@ -81,6 +83,7 @@
   "addFailReason": {
     "noFolder": "열려 있는 폴더가 없어요",
     "malformed": "그 폴더의 MCP 서버 설정 파일을 읽을 수 없어요",
+    "newer": "그 폴더의 MCP 서버 설정 파일은 더 새 버전의 Atlas가 쓴 것이라 이 Atlas는 그대로 두었어요",
     "writeFailed": "폴더가 쓰기를 거부했어요",
     "secret": "토큰이 평문으로 적힐 뻔했어요"
   },

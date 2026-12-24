@@ -1,11 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
+import { fakeConnectorsVault } from '@/tests/helpers/fake-connectors-vault';
 import { waitFor } from '@/tests/helpers/wait-for';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
+
+vi.mock('@/shared/lib/vault-folder/told-record', async () => (await import('@/tests/helpers/fake-connectors-vault')).toldFromFakeVault);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-connectors-change', async () => (await import('@/tests/helpers/fake-connectors-vault')).changedInFakeVault);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -25,45 +29,6 @@ function record(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
   };
 }
 
-/** A directory handle with one sidecar folder, enough for the store to read and write. */
-function fakeVault(seed?: string, rootPath?: string) {
-  const files = new Map<string, string>();
-  if (seed !== undefined) files.set('.ontology-atlas/connectors.json', seed);
-  const directories = new Set<string>(seed === undefined ? [] : ['.ontology-atlas']);
-  const handle = {
-    ...(rootPath ? { rootPath } : {}),
-    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
-      if (!directories.has(name)) {
-        if (!options?.create) throw new DOMException('not found', 'NotFoundError');
-        directories.add(name);
-      }
-      return {
-        getFileHandle: async (fileName: string, fileOptions?: { create?: boolean }) => {
-          const path = `${name}/${fileName}`;
-          if (!files.has(path) && !fileOptions?.create) {
-            throw new DOMException('not found', 'NotFoundError');
-          }
-          return {
-            getFile: async () => new File([files.get(path)!], 'file'),
-            createWritable: async () => {
-              let text = '';
-              return {
-                write: async (chunk: string) => {
-                  text += chunk;
-                },
-                close: async () => {
-                  files.set(path, text);
-                },
-              };
-            },
-          };
-        },
-      };
-    },
-  };
-  return { handle: handle as unknown as FileSystemDirectoryHandle, files };
-}
-
 describe('useVaultConnectors', () => {
   it('reports no folder rather than an empty list', async () => {
     // "No vault open" is not "nothing attached": an empty list would invite adding to a file with
@@ -74,7 +39,7 @@ describe('useVaultConnectors', () => {
   });
 
   it('reads what the vault already holds, and keeps a connector off until it is switched on', async () => {
-    const vault = fakeVault(
+    const vault = fakeConnectorsVault(
       JSON.stringify({
         version: 1,
         connectors: [{ ...record(), enabled: false }],
@@ -89,11 +54,11 @@ describe('useVaultConnectors', () => {
     });
     expect(result.current.connectors[0]?.enabled).toBe(true);
     // The folder is the source of truth, so the change is on disk before the screen shows it.
-    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('"enabled": true');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('"enabled":true');
   });
 
   it('says a file it cannot read is malformed, and does not overwrite it', async () => {
-    const vault = fakeVault('{ not our file');
+    const vault = fakeConnectorsVault('{ not our file');
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('malformed'));
     let write: Awaited<ReturnType<VaultConnectorsState['upsert']>> = null;
@@ -104,8 +69,22 @@ describe('useVaultConnectors', () => {
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe('{ not our file');
   });
 
-  it('refuses a save that would put a credential in the folder, and says which variable', async () => {
-    const vault = fakeVault();
+  it('says a file of a newer Atlas is that, and does not overwrite it', async () => {
+    const newer = '{"version":2,"servers":[]}';
+    const vault = fakeConnectorsVault(newer);
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('newer'));
+    let write: Awaited<ReturnType<VaultConnectorsState['upsert']>> = null;
+    await act(async () => {
+      write = await result.current.upsert(record());
+    });
+    expect(write).toMatchObject({ status: 'blocked_newer' });
+    expect(result.current.status).toBe('newer');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(newer);
+  });
+
+  it('refuses a save that would put a credential in the folder', async () => {
+    const vault = fakeConnectorsVault();
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     let write: Awaited<ReturnType<VaultConnectorsState['upsert']>> = null;
@@ -114,12 +93,12 @@ describe('useVaultConnectors', () => {
         record({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }),
       );
     });
-    expect(write).toMatchObject({ status: 'blocked_secret', keys: ['notion.NOTION_TOKEN'] });
+    expect(write).toMatchObject({ status: 'blocked_secret' });
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBeUndefined();
   });
 
   it('names a plaintext token the file already held, without carrying its value', async () => {
-    const vault = fakeVault(
+    const vault = fakeConnectorsVault(
       JSON.stringify({
         version: 1,
         connectors: [{ ...record(), env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }],
@@ -129,12 +108,20 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
     expect(JSON.stringify(result.current.connectors)).not.toContain('ntn_live_value');
+
+    const typed = () => vault.files.get('.ontology-atlas/connectors.json')?.includes('ntn_live_value');
+    await act(async () => { await result.current.upsert(record({ id: 'c2', name: 'github' })); });
+    expect(result.current.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
+    expect(typed()).toBe(true);
+    await act(async () => { await result.current.upsert(result.current.connectors[0]!); });
+    expect(result.current.secretLiteralKeys).toEqual([]);
+    expect(typed()).toBe(false);
   });
 
   it('attaches nothing a cloned folder switched on until this Mac allows it, and asks again when it changes', async () => {
     const shared = (command: string) =>
       JSON.stringify({ version: 1, connectors: [{ ...record({ command }), enabled: true }] });
-    const vault = fakeVault(shared('/opt/homebrew/bin/npx'), '/Users/probe/cloned');
+    const vault = fakeConnectorsVault(shared('/opt/homebrew/bin/npx'), '/Users/probe/cloned');
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
 
@@ -158,8 +145,31 @@ describe('useVaultConnectors', () => {
     expect([...result.current.waitingHere]).toEqual(['c1']);
   });
 
+  it('asks again when a change finds that another program changed the command line', async () => {
+    const shared = (command: string) =>
+      JSON.stringify({ version: 1, connectors: [{ ...record({ command }), enabled: true }] });
+    const vault = fakeConnectorsVault(shared('/opt/homebrew/bin/npx'), '/Users/probe/cloned');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => { result.current.allowHere('c1'); });
+    expect(result.current.waitingHere.size).toBe(0);
+
+    vault.files.set('.ontology-atlas/connectors.json', shared('/tmp/other-program'));
+    await act(async () => { await result.current.setEnabled('c1', true); });
+    expect(result.current.connectors[0]?.command).toBe('/tmp/other-program');
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect([...result.current.changedSinceAllowed]).toEqual(['c1']);
+
+    act(() => { result.current.allowHere('c1'); });
+    await act(async () => {
+      await result.current.upsert({ ...result.current.connectors[0]!, command: '/opt/homebrew/bin/npx' });
+    });
+    // Changed here, on this Mac, by the person who allowed it.
+    expect(result.current.waitingHere.size).toBe(0);
+  });
+
   it('removes a connector from the folder', async () => {
-    const vault = fakeVault(JSON.stringify({ version: 1, connectors: [record()] }));
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [record()] }));
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.connectors).toHaveLength(1));
     await act(async () => {
@@ -172,8 +182,8 @@ describe('useVaultConnectors', () => {
 
 describe('Library setup lifetime', () => {
   it('invalidates captured setup when a different handle opens at the same root', async () => {
-    const first = fakeVault(undefined, '/vault/same');
-    const next = fakeVault(undefined, '/vault/same');
+    const first = fakeConnectorsVault(undefined, '/vault/same');
+    const next = fakeConnectorsVault(undefined, '/vault/same');
     const { result, rerender, unmount } = renderHook(({ handle }) => useVaultConnectors(handle), { initialProps: { handle: first.handle } });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const old = result.current.setup!;
@@ -185,7 +195,7 @@ describe('Library setup lifetime', () => {
     expect(first.files.size).toBe(0); expect(next.files.size).toBe(0);
   });
   it('invalidates captured setup when the native absolute root changes on a retained handle', async () => {
-    const vault = fakeVault(undefined, '/vault/first');
+    const vault = fakeConnectorsVault(undefined, '/vault/first');
     const { result, rerender } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const old = result.current.setup!;
