@@ -11,7 +11,8 @@ use std::path::Path;
 
 use atlas_contract::page_types::PageTypes;
 use atlas_contract::{
-    DoorCode, FailureClass, FailureCode, Operation, OperationFailure, Query, Reading, lists_codes,
+    Act, DoorCode, FailureClass, FailureCode, Operation, OperationFailure, Query, Reading,
+    lists_codes,
 };
 use ts_rs::TS;
 
@@ -149,4 +150,35 @@ fn an_operation_names_its_own_codes_and_those_of_what_its_failure_holds() {
         text.contains("output: string; code: 'book-gone' | 'door-shut' };"),
         "{text}"
     );
+}
+
+#[test]
+fn acts_reach_the_page_in_a_map_of_their_own() {
+    struct ShelfTidy;
+
+    impl Operation for ShelfTidy {
+        const NAME: &'static str = "shelf_tidy";
+        const SUMMARY: &'static str = "Puts each book back.";
+    }
+
+    impl Act for ShelfTidy {
+        type Input = Option<bool>;
+        type Shown = String;
+        type Did = ();
+        type Failure = Infallible;
+    }
+
+    let row = "shelf_tidy: { kind: 'act'; input: boolean | null; shown: string; did: null; code: never };";
+    let own = PageTypes::new("ShelfOperations").act::<ShelfTidy>();
+    assert_eq!(own.names(), ["shelf_tidy"]);
+    let own = own.text(COMMAND);
+    assert!(own.contains("export interface ShelfActs {\n"), "{own}");
+    assert!(own.contains(row), "{own}");
+    assert!(!own.contains("ShelfOperations"), "{own}");
+    let joined = PageTypes::joining("@/client", "Operations")
+        .act::<ShelfTidy>()
+        .text(COMMAND);
+    let module =
+        "declare module '@/client' {\n  interface Acts {\n    /** Puts each book back. */\n";
+    assert!(joined.contains(module), "{joined}");
 }

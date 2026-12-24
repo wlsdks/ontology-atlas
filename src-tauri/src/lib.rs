@@ -80,6 +80,7 @@ mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
+use app_shell::act_door::{CutShort, finish_work};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
 use app_shell::app_log::{QuietStderr, install_panic_logger};
@@ -743,6 +744,8 @@ pub fn run() {
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
+    // Before the event loop opens the window, whose page may ask at once.
+    app.manage(app_shell::act_door::of(app.handle()));
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
     #[cfg(target_os = "macos")]
@@ -750,7 +753,8 @@ pub fn run() {
         app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
     }
     app.run(|app_handle, event| {
-        let unfinished = shut_down(shutdown_for(&event), || {
+        let door = app_handle.state::<act_door::Door>();
+        let cut_short = shut_down(shutdown_for(&event), &door, || {
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::launch::stop_all_on_exit();
@@ -768,9 +772,7 @@ pub fn run() {
             // After the agents, so the last scan sees what they left.
             agent_undo::end_open_turns_on_exit();
         });
-        if unfinished > 0 {
-            log::warn!("exit cut {unfinished} file or keychain operation(s) short");
-        }
+        cut_short.log();
         on_run_event(app_handle, event);
     });
 }
@@ -793,16 +795,17 @@ fn shutdown_for(event: &RunEvent) -> Shutdown {
     }
 }
 
-/// Returns how many blocking operations were still running when the exit wait ended.
-fn shut_down(step: Shutdown, stop_agents: impl FnOnce()) -> usize {
+fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
     if step == Shutdown::None {
-        return 0;
+        return CutShort::NOTHING;
     }
+    // Nothing turns back from here, and stopping the agents takes its time: no act begins meanwhile.
+    door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        blocking::drain(blocking::EXIT_DRAIN_LIMIT)
+        finish_work(door, blocking::EXIT_DRAIN_LIMIT)
     } else {
-        0
+        CutShort::NOTHING
     }
 }
 
@@ -884,7 +887,8 @@ mod log_tests {
 
 #[cfg(test)]
 mod shutdown_tests {
-    use super::{Shutdown, shut_down, shutdown_for};
+    use super::{CutShort, Shutdown, shut_down, shutdown_for};
+    use act_door::Door;
     use tauri::RunEvent;
 
     #[test]
@@ -897,8 +901,10 @@ mod shutdown_tests {
         let mut stopped = false;
         assert!(!crate::blocking::is_closing());
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Exit), || stopped = true),
-            0
+            shut_down(shutdown_for(&RunEvent::Exit), &Door::default(), || {
+                stopped = true;
+            }),
+            CutShort::NOTHING
         );
         assert!(stopped);
         assert!(
@@ -911,8 +917,10 @@ mod shutdown_tests {
     fn a_non_exit_event_leaves_work_running() {
         let mut stopped = false;
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Ready), || stopped = true),
-            0
+            shut_down(shutdown_for(&RunEvent::Ready), &Door::default(), || {
+                stopped = true;
+            }),
+            CutShort::NOTHING
         );
         assert!(!stopped);
         assert!(!crate::blocking::is_closing());
@@ -961,9 +969,11 @@ mod shutdown_tests {
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
         let code: String = code.split_whitespace().collect();
-        let call = ["shut_down(", "shutdown_for(&event),"].concat();
+        let the_apps_door =
+            ".run(|app_handle,event|{letdoor=app_handle.state::<act_door::Door>();letcut_short=";
+        let call = ["shut_down(", "shutdown_for(&event),&door,"].concat();
         assert!(
-            code.contains(&[".run(|app_handle,event|{letunfinished=", &call].concat()),
+            code.contains(&[the_apps_door, &call].concat()),
             "the event loop no longer hands each event to the shutdown step"
         );
         let step = ["automations::map_check::", "stop_all_on_exit();"].concat();

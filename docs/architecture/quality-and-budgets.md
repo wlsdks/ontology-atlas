@@ -86,7 +86,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N21** | the largest single line an agent may send | 16 MiB | `acp/session/agent_process.rs:56` |
 | **N22** | Rust in the app crate, outside tests | 3.53 MB; largest folders `llm/` 544 KB, `vault/` 412 KB, `acp/` 330 KB, `harness_improve/` 316 KB, `git/` 303 KB, `work_status/` 260 KB | bytes per folder under `src-tauri/src` |
 | **N28** | lines that may wait for one agent's input | 16 | `acp/session.rs:30` |
-| **N29** | time work in flight gets when the person quits | 3 s | `blocking.rs:12`, `lib.rs:741` |
+| **N29** | time work in flight gets when the person quits | 3 s | `EXIT_DRAIN_LIMIT` in `blocking.rs`, shared by acts and saves |
 | **N30** | page files of the conversation code that name an agent program | 21 outside tests: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`, 3 in `runtime-wiring/`, 2 in `session-updates/`, the rest at the folder's top | `src/features/acp-session/model/` |
 | **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:24` |
 | **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:131-139`) | |

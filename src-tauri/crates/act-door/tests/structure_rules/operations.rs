@@ -362,7 +362,8 @@ pub fn naming_fault(name: &str) -> Option<String> {
 /// T8: a query or a cue whose file names what can wait. What its reader does is not seen,
 /// but in a feature, whose whole folder `feature_folders.rs` reads.
 fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
-    let is_answered_at_once = |one: &&Operation| one.kinds.iter().any(|kind| *kind != "fetch");
+    let is_answered_at_once =
+        |one: &&Operation| one.kinds.iter().any(|kind| ["query", "cue"].contains(kind));
     let mut offences = Vec::new();
     for operation in operations.iter().filter(is_answered_at_once) {
         if operation.never_waits.as_deref() == Some(UNSAID) {
