@@ -89,6 +89,8 @@ pub(crate) enum KeptReason {
         paths: Vec<String>,
         more: u32,
     },
+    /// A rebase, merge, pick, revert, `am` or bisect is not finished in it, or holds the branch.
+    InProgress,
     /// Its ignored folders hold more than Atlas looks through, or one could not be read.
     Unchecked,
     /// Only the repository's own config names the filter that writes these, so Put back could not

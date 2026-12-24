@@ -11,7 +11,9 @@ use super::super::worktrees::{
 };
 use crate::git::lone_local_git_read;
 use crate::work_status::operations::{FetchState, KeptReason};
-use hardened_git::{ENTRIES_LOOKED_AT, Unfinished, repositories_inside};
+use hardened_git::{
+    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held, repositories_inside,
+};
 use machine_facts::ProcessFacts;
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -126,6 +128,8 @@ pub(super) struct Census {
     entries: Vec<(PorcelainEntry, Option<String>)>,
     branches: Vec<(String, String, Option<i64>)>,
     origin: HashMap<String, String>,
+    /// Held by an unfinished operation, whose worktree Git lists without a branch.
+    held: HashSet<String>,
     holders: Option<Vec<Holder>>,
     off: HashSet<Guard>,
 }
@@ -202,6 +206,19 @@ pub(super) fn last_fetch_at(root: &Path) -> Option<u64> {
         .modified()
         .ok()?;
     u64::try_from(::confined_files::epoch_milliseconds(modified)).ok()
+}
+
+/// The branches that operations in any worktree hold; `None` when one could not be read.
+fn held_by_operations(common_dir: &Path) -> Option<HashSet<String>> {
+    let mut held = branches_held(common_dir).ok()?;
+    let own = match std::fs::read_dir(common_dir.join("worktrees")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(held),
+        found => found.ok()?,
+    };
+    for git_dir in own {
+        held.extend(branches_held(&git_dir.ok()?.path()).ok()?);
+    }
+    Some(held)
 }
 
 impl Census {
@@ -292,6 +309,7 @@ impl Census {
             ))
         })
         .collect();
+        let held = held_by_operations(&common_dir).ok_or("unreadable")?;
         Ok(Self {
             main,
             common_dir,
@@ -301,6 +319,7 @@ impl Census {
             entries,
             branches,
             origin,
+            held,
             holders,
             off: HashSet::new(),
         })
@@ -415,6 +434,9 @@ impl Census {
     }
 
     fn judge(&self, item: &Item, entry: Option<&PorcelainEntry>) -> Verdict {
+        if self.is_in_operation(item) {
+            return Verdict::Keep(KeptReason::InProgress);
+        }
         let root = &self.main;
         let ahead = read(
             root,
@@ -485,6 +507,16 @@ impl Census {
             }
         }
         Verdict::Remove
+    }
+
+    fn is_in_operation(&self, item: &Item) -> bool {
+        let branch = item.branch.as_ref();
+        let own = item.worktree.as_ref();
+        branch.is_some_and(|name| self.held.contains(name))
+            || own.is_some_and(|worktree| {
+                let git_dir = self.common_dir.join("worktrees").join(&worktree.id);
+                OperationInProgress::in_git_dir(&git_dir).is_some()
+            })
     }
 
     /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.

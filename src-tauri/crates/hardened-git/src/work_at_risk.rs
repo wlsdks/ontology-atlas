@@ -1,6 +1,10 @@
 //! What a deleted worktree would take with it where `git status` does not look.
 
+use std::collections::HashSet;
+use std::io;
 use std::path::{Path, PathBuf};
+
+use crate::direct_read::read_whole;
 
 /// Several times what the builds and packages of a large repository hold.
 pub const ENTRIES_LOOKED_AT: usize = 1_000_000;
@@ -34,6 +38,33 @@ pub fn repositories_inside(
         }
     }
     Ok(found)
+}
+
+/// Where Git writes which branches a rebase or a bisect gives back when it ends. The worktree itself
+/// is on no branch until then.
+const HELD_IN: [&str; 4] = [
+    "rebase-merge/head-name",
+    "rebase-merge/update-refs",
+    "rebase-apply/head-name",
+    "BISECT_START",
+];
+const MOST_NAMES: u64 = 1024 * 1024;
+
+/// The branches that an unfinished operation in `git_dir`, a worktree's own Git folder, holds
+/// without `git worktree list` naming them. A commit id may stand among them.
+pub fn branches_held(git_dir: &Path) -> io::Result<HashSet<String>> {
+    let mut held = HashSet::new();
+    for name in HELD_IN {
+        let names = read_whole(&git_dir.join(name), MOST_NAMES)
+            .ok_or_else(|| io::Error::other("a file of an unfinished operation was not read"))?;
+        let names = String::from_utf8_lossy(&names);
+        held.extend(
+            names
+                .lines()
+                .map(|line| line.strip_prefix("refs/heads/").unwrap_or(line).to_string()),
+        );
+    }
+    Ok(held)
 }
 
 #[cfg(test)]
@@ -71,6 +102,35 @@ mod tests {
         let found = repositories_inside(folder.path(), 9);
         fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
         assert_eq!(found, Err(Unfinished));
+    }
+
+    #[test]
+    fn an_operation_says_which_branches_it_holds() {
+        let folder = tempfile::tempdir().unwrap();
+        let git_dir = folder.path();
+        assert!(branches_held(git_dir).unwrap().is_empty());
+        fs::create_dir(git_dir.join("rebase-merge")).unwrap();
+        fs::write(
+            git_dir.join("rebase-merge/head-name"),
+            "refs/heads/feat/a\n",
+        )
+        .unwrap();
+        fs::write(
+            git_dir.join("rebase-merge/update-refs"),
+            "refs/heads/feat/b\n1111\n2222\n",
+        )
+        .unwrap();
+        fs::write(git_dir.join("BISECT_START"), "feat/c\n").unwrap();
+        let held = branches_held(git_dir).unwrap();
+        assert!(
+            ["feat/a", "feat/b", "feat/c"]
+                .iter()
+                .all(|name| held.contains(*name))
+        );
+
+        fs::remove_file(git_dir.join("BISECT_START")).unwrap();
+        fs::create_dir(git_dir.join("BISECT_START")).unwrap();
+        assert!(branches_held(git_dir).is_err(), "it cannot be read");
     }
 
     #[cfg(unix)]

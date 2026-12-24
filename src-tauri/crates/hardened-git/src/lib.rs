@@ -56,7 +56,7 @@ pub use runner::{
 };
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
-pub use work_at_risk::{ENTRIES_LOOKED_AT, Unfinished, repositories_inside};
+pub use work_at_risk::{ENTRIES_LOOKED_AT, Unfinished, branches_held, repositories_inside};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 
 /// Why a hardened command could not be built or run.

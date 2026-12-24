@@ -26,6 +26,7 @@ const KEPT_WORDS = {
   filtered: 'filtered',
   'holds-worktree': 'holdsWorktree',
   unchecked: 'unchecked',
+  'in-progress': 'inProgress',
   settings: 'settings',
   'origin-ahead': 'originAhead',
   outside: 'outside',

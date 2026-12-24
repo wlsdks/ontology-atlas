@@ -60,3 +60,50 @@ fn a_repository_deep_in_an_ignored_folder_keeps_its_worktree() {
         assert_eq!(reason_of(&repo, "branch:feat/one"), Some(holds));
     }
 }
+
+#[test]
+fn a_worktree_stopped_in_an_operation_stays_with_its_branch() {
+    let repo = Repo::new("in-operation");
+    let commit_beside = |cwd: &Path, text: &str| {
+        fs::write(cwd.join("both.md"), text).unwrap();
+        git_in(cwd, &["add", "both.md"]);
+        git_in(cwd, &["commit", "-qm", text]);
+    };
+    commit_beside(&repo.main, "base");
+    let path = repo.worktree("feat/one");
+    commit_beside(&path, "mine");
+    repo.merge("feat/one");
+    commit_beside(&repo.main, "later");
+    repo.push();
+    let other = repo.dir.join("side");
+    repo.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "side",
+        &arg(&other),
+        "main~2",
+    ]);
+    commit_beside(&other, "side");
+    fs::write(path.join("feat-one.md"), "unsaved").unwrap();
+    let stopped = Command::new("git")
+        .args(["rebase", "--autostash", "side"])
+        .current_dir(&path)
+        .output()
+        .unwrap();
+    assert!(!stopped.status.success(), "the rebase stops at a conflict");
+    // As a person half way leaves it: nothing shows as changed.
+    git_in(&path, &["reset", "-q", "--hard"]);
+
+    assert_eq!(
+        reason_of(&repo, "branch:feat/one"),
+        Some(KeptReason::InProgress)
+    );
+    assert_eq!(
+        reason_of(&repo, "worktree:feat-one"),
+        Some(KeptReason::InProgress)
+    );
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    assert!(plan.remove.is_empty(), "{:?}", plan.remove);
+}
