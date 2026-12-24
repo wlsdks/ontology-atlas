@@ -12,12 +12,25 @@ checksum = "415ed64958754dbe991900f3940677e6a7eefb4d7367afd70d642677b0c7d19d"
 name = "act-door"
 version = "0.1.0"
 dependencies = [
+ "actor-kit",
  "atlas-contract",
+ "proc-macro2",
+ "quote",
  "serde",
  "serde_json",
  "syn 2.0.119",
  "thiserror 2.0.21",
+ "tokio",
  "toml",
+ "ts-rs",
+]
+
+[[package]]
+name = "actor-kit"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "tokio",
 ]
 
 [[package]]
@@ -157,6 +170,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_provider",
+ "iso-time",
  "ryu-js",
  "serde",
  "serde_json",
@@ -351,8 +365,12 @@ name = "atlas-contract"
 version = "0.1.0"
 dependencies = [
  "act-door",
+ "atlas-contract",
+ "iso-time",
  "serde",
  "serde_json",
+ "ts-rs",
+ "wire-shape",
 ]
 
 [[package]]
@@ -1025,6 +1043,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
+ "toml",
  "windows-sys 0.101.0",
 ]
 
@@ -2968,6 +2987,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "iso-time"
+version = "0.1.0"
+
+[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3304,6 +3327,28 @@ dependencies = [
  "objc2-foundation",
  "time",
  "uuid",
+]
+
+[[package]]
+name = "machine-calls"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "machine-calls",
+ "rustix",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "machine-facts"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "machine-calls",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -4102,6 +4147,8 @@ dependencies = [
  "keyring-core",
  "libc",
  "log",
+ "machine-calls",
+ "machine-facts",
  "map-analysis-record",
  "map-layout",
  "map-model",
@@ -7910,6 +7957,15 @@ checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "wire-shape"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

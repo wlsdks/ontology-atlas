@@ -190,6 +190,17 @@ describe('what a stop answered', () => {
   });
 });
 
+describe('a stop whose port could not be checked', () => {
+  it('says the server ended and what is not known, and offers no second stop', async () => {
+    render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    await answers({ status: 'endedUnchecked' });
+    expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.endedUnchecked.replace('{port}', '3000'));
+    expect(buttons()).toHaveLength(1);
+  });
+});
+
 describe('a question left', () => {
   it('by Cancel gives the keyboard back to its Stop button', () => {
     render(list());

@@ -58,9 +58,9 @@ a timer asks whether or not anything changed, and "could not read" looks like "n
 | 10 | On Windows the owner answers `Unknown(NoSource)`, and Running says once that it does not read running programs there | R-STATE-6 |
 
 **What leaves the code.** The 2 s timer and `readSerial` (S08), the status rules of
-`running-board.ts` (S09), the lists' own pace (S05: the lane paces itself), the empty-list fallback
-(S26). **Slices.** S04 declares the read as a fetch over today's reader; S05 makes the owner and
-turns it into a query; S06 adds the lease; S08 the signal; S09 the resolver; S26 the Windows
+`running-board.ts` (S09), the lists' own pace (S08: the lane paces itself), the empty-list fallback
+(S26). **Slices.** S04 declares the read as a fetch over today's reader; S05 makes the owner; S06
+adds the lease; S08 turns it into a query with its signal; S09 the resolver; S26 the Windows
 answer.
 
 ---

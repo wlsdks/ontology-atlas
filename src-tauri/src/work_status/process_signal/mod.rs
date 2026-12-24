@@ -15,14 +15,12 @@ mod tests;
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
-use super::agent_processes::{Birth, ProcessFacts, self_and_ancestors};
 use super::load::attribute::{ToolGroup, deepest_worktree, group_for, is_gradle_daemon_folder};
 use super::load::source::LoadSource;
+use machine_calls::process_key::ProcessKey;
 #[cfg(target_os = "macos")]
-use crate::child_process::process_key::ProcessKey;
-use crate::child_process::process_key::StartTime;
-#[cfg(target_os = "macos")]
-use crate::child_process::signal::Signal;
+use machine_calls::signal::Signal;
+use machine_facts::{Birth, ProcessFacts, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;
@@ -106,8 +104,8 @@ impl Surroundings<'_> {
 }
 
 pub(crate) trait SignalSender {
-    /// One `SIGTERM` to the process `pid` that started at `started`; false when it reached none.
-    fn terminate(&mut self, pid: u32, started: StartTime) -> bool;
+    /// One `SIGTERM` to `server`; false when it reached none.
+    fn terminate(&mut self, server: ProcessKey) -> bool;
 }
 
 /// Sends one `SIGTERM` to `offered` when one fresh listing still shows it as it was offered. False:
@@ -121,7 +119,7 @@ pub(crate) fn terminate_if_unchanged(
     worktrees: &[(PathBuf, String)],
     acp_pids: &[u32],
 ) -> bool {
-    let Some(listing) = source.processes() else {
+    let Ok(listing) = source.processes() else {
         return false;
     };
     let surroundings = Surroundings {
@@ -131,7 +129,7 @@ pub(crate) fn terminate_if_unchanged(
         acp_pids,
     };
     let now = surroundings.stop_target(source, offered.pid);
-    now.as_ref() == Some(offered) && sender.terminate(offered.pid, offered.birth.started)
+    now.as_ref() == Some(offered) && sender.terminate(offered.birth.key)
 }
 
 #[cfg(target_os = "macos")]
@@ -139,9 +137,7 @@ pub(crate) struct KernelSignals;
 
 #[cfg(target_os = "macos")]
 impl SignalSender for KernelSignals {
-    fn terminate(&mut self, pid: u32, started: StartTime) -> bool {
-        ProcessKey::of_offered(pid, started)
-            .signal(Signal::TERM)
-            .is_ok()
+    fn terminate(&mut self, server: ProcessKey) -> bool {
+        server.signal(Signal::TERM).is_ok()
     }
 }

@@ -291,6 +291,22 @@ pub(crate) fn remove_file_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> 
     rustix::fs::unlinkat(parent, name, AtFlags::empty()).map_err(io::Error::from)
 }
 
+/// Removes the folder `name` from `parent` with all it holds. Each step goes from an open folder and
+/// a link is removed itself, so nothing outside `parent` is reached.
+pub(crate) fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
+    let folder =
+        open_folder_at(parent, name, FolderOpening::Listable).map_err(|(_, error)| error)?;
+    let names = entry_names(&folder)?.collect::<io::Result<Vec<_>>>()?;
+    for name in names {
+        if entry_facts_at(&folder, name.as_c_str())?.kind == FileType::Directory {
+            remove_folder_at(&folder, &name)?;
+        } else {
+            remove_file_at(&folder, &name)?;
+        }
+    }
+    rustix::fs::unlinkat(parent, name, AtFlags::REMOVEDIR).map_err(io::Error::from)
+}
+
 /// Gives `from`'s file the second name `to` in the same folder; never replaces an entry.
 pub(crate) fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
     rustix::fs::linkat(parent, from, parent, to, AtFlags::empty()).map_err(io::Error::from)
@@ -431,6 +447,23 @@ mod tests {
             Err(WalkError::UnsupportedComponent)
         ));
         let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_removed_folder_takes_its_links_and_nothing_they_lead_to() {
+        let base = scratch("remove-folder");
+        std::fs::create_dir_all(base.join("gone/inner/deeper")).unwrap();
+        std::fs::create_dir(base.join("outside")).unwrap();
+        for file in ["gone/inner/deeper/a", "gone/b", "outside/mine"] {
+            std::fs::write(base.join(file), "x").unwrap();
+        }
+        symlink(base.join("outside"), base.join("gone/inner/link")).unwrap();
+        symlink(base.join("outside"), base.join("linked")).unwrap();
+        let parent = File::open(base.as_path()).unwrap();
+        assert!(remove_folder_at(&parent, c"linked").is_err());
+        remove_folder_at(&parent, c"gone").unwrap();
+        assert!(!base.join("gone").exists());
+        assert!(base.join("outside/mine").exists());
     }
 
     #[test]

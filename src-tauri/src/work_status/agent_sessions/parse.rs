@@ -55,6 +55,7 @@ impl SessionKey {
 
 /// What a session says of itself, as far as a room shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionState"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum SessionState {
     WaitingApproval,

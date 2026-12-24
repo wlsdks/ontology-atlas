@@ -19,6 +19,8 @@ mod plan;
 #[cfg(not(windows))]
 mod tests;
 
+#[cfg(not(windows))]
+use machine_calls::processes::KernelProcesses;
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -39,6 +41,8 @@ use serde::Serialize;
 #[cfg(not(windows))]
 use tauri::{AppHandle, Manager};
 
+#[cfg(not(windows))]
+use super::asked_repository::AskedRepository;
 #[cfg(not(windows))]
 use act::{CleanupEvent, Removal, RunInputs};
 #[cfg(not(windows))]
@@ -131,7 +135,8 @@ fn held() -> std::sync::MutexGuard<'static, Held> {
 
 #[cfg(not(windows))]
 fn holders(acp_pids: &[u32]) -> Option<Vec<Holder>> {
-    crate::work_status::agent_processes::processes_with_folders()
+    machine_facts::with_folders(&KernelProcesses)
+        .ok()
         .map(|facts| plan::holders_of(&facts, acp_pids))
 }
 
@@ -176,14 +181,16 @@ fn fetch_and_plan(
 #[tauri::command(async)]
 pub fn work_status_cleanup_plan(
     sessions: State<'_, AcpSessions>,
-    repository_path: String,
+    repository_path: AskedRepository,
 ) -> Result<PlanView, String> {
     crate::blocking::in_place(|| {
-        let chosen = super::granted_root(&repository_path).map_err(str::to_string)?;
+        let chosen = repository_path
+            .granted()
+            .map_err(|why| why.code().to_string())?;
         if held().running {
             return Err("cleanup-running".into());
         }
-        let toplevel = super::git_read::git_read(&chosen, &["rev-parse", "--show-toplevel"])
+        let toplevel = crate::git::lone_local_git_read(&chosen, &["rev-parse", "--show-toplevel"])
             .map_err(|_| "unreadable".to_string())?;
         let root =
             crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;

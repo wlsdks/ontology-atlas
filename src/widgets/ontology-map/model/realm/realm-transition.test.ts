@@ -142,6 +142,7 @@ describe("realmOutsidePosition (gravity fling)", () => {
 describe("realmWardingDrawProgress", () => {
   it("ramps 0→1 over the draw duration and clamps", () => {
     expect(realmWardingDrawProgress(0)).toBe(0);
+    expect(realmWardingDrawProgress(75, 300)).toBeCloseTo(0.25);
     expect(realmWardingDrawProgress(9999)).toBe(1);
     expect(realmWardingDrawProgress(-5)).toBe(0);
   });
@@ -215,6 +216,7 @@ describe("realmExitFlipDelayFor (exit in reverse depth order, deepest first)", (
 describe("realmWardingEraseProgress (reverse erase of the ward)", () => {
   it("plays back from 1 to 0, clamped", () => {
     expect(realmWardingEraseProgress(0)).toBe(1);
+    expect(realmWardingEraseProgress(REALM_EXIT_WARDING_ERASE_MS / 2)).toBeCloseTo(0.5);
     expect(realmWardingEraseProgress(REALM_EXIT_WARDING_ERASE_MS)).toBe(0);
     expect(realmWardingEraseProgress(9999)).toBe(0);
     expect(realmWardingEraseProgress(-5)).toBe(1);
@@ -301,8 +303,8 @@ describe("realmOutsideReturnPosition (fling played in reverse)", () => {
   });
 
   it("returns a node on the centre along the fallback angle (no NaN)", () => {
-    const p = realmOutsideReturnPosition({ x: 0, y: 0 }, { x: 0, y: 0 }, 10, { fallbackAngle: Math.PI / 2 });
-    expect(Number.isNaN(p.x)).toBe(false);
-    expect(Number.isNaN(p.y)).toBe(false);
+    const p = realmOutsideReturnPosition({ x: 0, y: 0 }, { x: 0, y: 0 }, 10, { curl: 0, fallbackAngle: Math.PI / 2 });
+    expect(p.x).toBeCloseTo(0);
+    expect(p.y).toBeGreaterThan(0);
   });
 });

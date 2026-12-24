@@ -1,0 +1,27 @@
+[package]
+name = "wire-shape"
+version = "0.1.0"
+description = "The attribute that spells a type for the wire and refuses a shape the page could misread"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+proc-macro = true
+# Its refusals are doc-tests of `atlas-contract`, which has the traits its output names.
+doctest = false
+
+[dependencies]
+# Read the type and write it back. The app's build already compiles all three, for serde and tauri;
+# MIT OR Apache-2.0. None is linked into what ships.
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2.0.119", features = ["full"] }
+
+[lints]
+workspace = true

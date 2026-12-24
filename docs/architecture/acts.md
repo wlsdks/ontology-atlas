@@ -21,7 +21,7 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 | Fault | Evidence |
 |---|---|
 | One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:51`, `:53`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
-| A process is signalled by its id alone | VERIFIED `child_process/signal.rs:20-22`: `signal_process(raw: u32, …)`; 61 sites signal or end a program (N11) |
+| A process is signalled by its id alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`); 61 sites signal or end a program (N11) |
 | Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
 | The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
 | "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:24`, `:211-219`. The page is told it failed; the agent may get it; a retry sends it twice |
@@ -58,6 +58,10 @@ process the same thing.
   (`src/ipc/mod.rs:554`, `:572`) and answers through the resolver (`:408`). The fakes of the browser
   tests answer by name in JavaScript before Rust is reached (VERIFIED at
   `abd83933b4`, `tests/e2e/work-status-bridge.ts:233-321`).
+- **A read's reply is its bare value.** The call resolves with the value as today's command sends it
+  and rejects with the failure. The page's one `call` makes both a `Reply`
+  ([detail/page-joint.md](detail/page-joint.md), R-PAGE-4), so a screen reads one form while the
+  wire, and every fake of it, stays as it is.
 - **A shell command is not an operation.** A command that needs the window, the tray or the app
   itself stays an ordinary Tauri command on a named list. Only the page can call it.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -481,7 +485,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 |---|---|---|
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
 | `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
-| `child_process/signal.rs` | `machine-calls::signal(Verified<ProcessKey>, Logged)`; the bare-id function is deleted | S03, S11 |
+| `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal(Verified<ProcessKey>, Logged)`; the bare-id function is gone since S05b | S03, S11 |
 | stop leftovers, stop a dev server (decided in `ed30a160`, `80f8a6cb`, not built) | acts, built once on the door | S11 |
 | `workarounds/fix_worktree.rs` removal, worktree removal (ninth exception) | acts with a worktree target | S12 |
 | switches the page sets today (`work_status_set_*`) | Consent acts | S13 |

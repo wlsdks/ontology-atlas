@@ -906,6 +906,35 @@ fn undo_without_atlass_line_changes_nothing() {
 }
 
 #[test]
+fn a_newer_saved_version_is_kept_as_it_is() {
+    let root = scratch("prune-newer");
+    let versions = root.join("versions");
+    fs::create_dir_all(&versions).unwrap();
+    let day = 24 * 60 * 60 * 1000_u64;
+    let now = 20_000 * day;
+    let old = now - 91 * day;
+    let mut newer = vec![
+        format!("2-{old}-0-MEMORY.md"),
+        format!("{old}-0-MEMORY.md.zst"),
+        format!("{old}-0-rules-MEMORY.md"),
+        format!("{old}-MEMORY.md"),
+        format!("{old}-4f2a-MEMORY.md"),
+        format!("{old}-900-MEMORY.md"),
+        format!("{old}-0-atlas-a-kind-of-the-future.md"),
+    ];
+    let own = [
+        format!("{old}-0-MEMORY.md"),
+        format!("{old}-3-atlas-long-session.md"),
+    ];
+    for name in newer.iter().chain(&own) {
+        fs::write(versions.join(name), "x").unwrap();
+    }
+    writes::prune_versions(&versions, now);
+    newer.sort();
+    assert_eq!(file_names(&versions), newer);
+}
+
+#[test]
 fn versions_older_than_ninety_days_are_pruned() {
     let root = scratch("prune");
     let versions = root.join("versions");

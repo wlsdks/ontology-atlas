@@ -2,12 +2,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use super::{PortHolder, PortRow};
-use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::load::attribute::ToolGroup;
 use crate::work_status::load::fake_mac::{EPOCH_SECONDS, FakeMac, HOME, MIB};
 use crate::work_status::load::offers::Offers;
 use crate::work_status::load::{Asked, LoadRead, sample};
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "atlas-planted-7f3c";
 

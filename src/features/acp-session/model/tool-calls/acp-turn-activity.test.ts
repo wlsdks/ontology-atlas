@@ -4,6 +4,19 @@ import type { AcpEvent, PendingPermission } from '../use-acp-session';
 import { deriveAcpTurnActivity, deriveAcpTurnToolActivity } from './acp-turn-activity';
 
 const known = new Set(['capabilities/reviewed-ontology-writing']);
+const waitingRelation: PendingPermission = {
+  request: {
+    title: null,
+    toolCallId: 'tool-relation',
+    toolName: 'mcp__atlas-vault__add_relation',
+    toolKind: 'write',
+    filePath: null,
+    rawInput: { from: 'capabilities/reviewed-ontology-writing' },
+    reviewKind: 'ontology-write',
+    options: [],
+  },
+  resolve: () => undefined,
+};
 
 describe('deriveAcpTurnActivity', () => {
   it('extracts the goal and target from a waiting verification tool', () => {
@@ -27,24 +40,11 @@ describe('deriveAcpTurnActivity', () => {
   });
 
   it('says blocked when waiting for permission from a person', () => {
-    const pending = {
-      request: {
-        title: null,
-        toolCallId: 'tool-relation',
-        toolName: 'mcp__atlas-vault__add_relation',
-        toolKind: 'write',
-        filePath: null,
-        rawInput: { from: 'capabilities/reviewed-ontology-writing' },
-        reviewKind: 'ontology-write',
-        options: [],
-      },
-      resolve: () => undefined,
-    } satisfies PendingPermission;
     expect(
       deriveAcpTurnActivity(
         'thinking',
         [{ kind: 'user', id: 'u1', text: '관계를 추가해줘' }],
-        pending,
+        waitingRelation,
         known,
       ),
     ).toMatchObject({ state: 'blocked', summary: '관계를 추가해줘' });
@@ -71,6 +71,13 @@ describe('deriveAcpTurnActivity', () => {
       pendingPermission: false,
     });
     expect(deriveAcpTurnToolActivity('ready', pendingTool, null)).toBeNull();
+    expect(deriveAcpTurnToolActivity('thinking', pendingTool, waitingRelation)).toEqual({
+      id: 'tool-relation',
+      toolKind: 'write',
+      status: 'waiting-permission',
+      rawInput: { from: 'capabilities/reviewed-ontology-writing' },
+      pendingPermission: true,
+    });
   });
 
   it('does not revive a cancelled tool of the previous turn after a new person turn', () => {
