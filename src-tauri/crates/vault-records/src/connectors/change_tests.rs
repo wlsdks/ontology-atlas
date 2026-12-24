@@ -168,9 +168,16 @@ fn a_rename_changes_the_name_of_the_row_shown_and_nothing_else() {
     let text = format!(r#"{{"version":1,"connectors":[{row}]}}"#);
     let renamed = after(&text, &rename("c1", " notes "));
     assert_eq!(renamed, text.replace("\"gh\"", "\"notes\""));
-    assert_eq!(changed(Some(text.as_bytes()), &rename("c1", "gh")), Ok(None));
+    assert_eq!(
+        changed(Some(text.as_bytes()), &rename("c1", "gh")),
+        Ok(None)
+    );
 
-    let gone = super::changed(Some(text.as_bytes()), &rename("c1", "notes"), Some("another"));
+    let gone = super::changed(
+        Some(text.as_bytes()),
+        &rename("c1", "notes"),
+        Some("another"),
+    );
     assert_eq!(gone, Err(ConnectorsRefused::ServerChanged));
     let unknown = changed(Some(text.as_bytes()), &rename("c9", "notes"));
     assert_eq!(unknown, Err(ConnectorsRefused::ServerChanged));

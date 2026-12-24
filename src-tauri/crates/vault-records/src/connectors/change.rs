@@ -251,9 +251,7 @@ fn in_file(text: &str, change: &ConnectorChange, its: Option<&ItsRow>) -> Option
         }
         ConnectorChange::Save(_)
         | ConnectorChange::Remove { .. }
-        | ConnectorChange::Rename { .. } => {
-            its.is_some_and(|its| its.at == at)
-        }
+        | ConnectorChange::Rename { .. } => its.is_some_and(|its| its.at == at),
     };
     let its_rows: Vec<bool> = rows.values().enumerate().map(is_it).collect();
     let line = rows.item_line().into_owned();
