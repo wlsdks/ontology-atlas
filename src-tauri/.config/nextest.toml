@@ -1,5 +1,5 @@
 # cargo-nextest runs the workspace's Rust tests, locally (`pnpm rust:test`, `pnpm test:desktop:bridge`)
-# and in the test jobs of `.github/workflows/windows-beta-check.yml` and `linux-check.yml`: every
+# and in the test jobs of `.github/workflows/windows-beta-check.yml`: every
 # test in a process of its own, across all test binaries: eight at once here, one per core in CI.
 # `cargo test` runs one binary after another, so the app's library and each slow integration file
 # waited for the one before. Doc-tests are not nextest's, and the workspace
