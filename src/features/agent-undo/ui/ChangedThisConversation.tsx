@@ -137,7 +137,7 @@ export function ChangedThisConversation({
             ) : null}
             {unrecorded ? <Notice testId="agent-undo-unrecorded">{t('unrecorded')}</Notice> : null}
             {REASONS.map((reason) => {
-              const paths = refusedFiles.filter((file) => file.reason === reason).map((file) => file.path);
+              const paths = [...new Set(refusedFiles.filter((file) => file.reason === reason).map((file) => file.path))];
               if (paths.length === 0) return null;
               return <Notice key={reason} testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
             })}
