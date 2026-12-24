@@ -729,7 +729,7 @@ fn a_start_that_stopped_on_the_way_is_said_so_and_its_own_files_are_no_loss() {
     let shown = &offer["shown"];
     assert_eq!(shown["stands"], "half-started");
     assert_eq!(shown["worktree"], json!(worktree));
-    assert_eq!(shown["uncommitted"]["paths"], json!(["b.ts", "unsaved.ts"]));
+    assert_eq!(shown["uncommitted"]["paths"], json!(["unsaved.ts"]));
     assert_eq!(
         (&shown["deleted"], &shown["commits"]),
         (&json!(0), &json!([]))

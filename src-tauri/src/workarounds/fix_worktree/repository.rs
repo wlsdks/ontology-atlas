@@ -37,6 +37,8 @@ pub(crate) struct Fix {
     /// Where Git records the worktree: `fix-<id>` in the fix's own folder (`fix_folder`). Atlas
     /// acts on no other path.
     pub(crate) worktree: PathBuf,
+    /// Its files were never all written, so nobody worked in it, whatever became of its worktree.
+    pub(crate) is_starting: bool,
     /// As Git records it: a start under way reads as one that stopped (`FixStarts::state_of`).
     pub(crate) state: FixState,
 }
@@ -216,6 +218,84 @@ pub(super) fn forget_gone(_: &Turn, repo_root: &Path, folder: &Path) -> Result<(
     Ok(())
 }
 
+/// What a start that was cut off before it had a branch left: nothing names it, and it holds no file.
+#[derive(Default)]
+pub(super) struct Litter {
+    /// Branches with the settings of a start, and no branch.
+    unmade: Vec<String>,
+    folders: Vec<PathBuf>,
+}
+
+impl Litter {
+    pub(super) fn of(repo_root: &Path, group: &Path) -> Result<Self, String> {
+        let branches = atlas_branches(repo_root)?;
+        let is_there = |folder: &Path| {
+            branches
+                .keys()
+                .any(|name| fix_folder(group, name) == folder)
+        };
+        let entries = fs::read_dir(group).map_or_default(|entries| entries.flatten().collect());
+        let entries: Vec<fs::DirEntry> = entries;
+        let folders: Vec<PathBuf> = entries
+            .iter()
+            .map(fs::DirEntry::path)
+            .filter(|folder| !is_there(folder) && holds_no_file(folder))
+            .collect();
+        let unmade = fix_settings(repo_root)?
+            .into_iter()
+            .filter(|(branch, values)| {
+                let folder = fix_folder(group, branch);
+                is_fix_branch(branch)
+                    && values.contains_key(STARTING_KEY)
+                    && !branches.contains_key(branch)
+                    && (folders.contains(&folder) || fs::symlink_metadata(&folder).is_err())
+            })
+            .map(|(branch, _)| branch)
+            .collect();
+        Ok(Self { unmade, folders })
+    }
+
+    pub(super) fn is_none(&self) -> bool {
+        self.unmade.is_empty() && self.folders.is_empty()
+    }
+
+    /// The turn keeps every start of this Atlas out, whose settings stand before its branch.
+    pub(super) fn clear(&self, _: &Turn, repo_root: &Path) {
+        for branch in &self.unmade {
+            unmark(repo_root, branch);
+        }
+        self.folders.iter().for_each(|folder| remove_empty(folder));
+    }
+}
+
+/// Whether `folder` is a real one with at most empty places in it.
+fn holds_no_file(folder: &Path) -> bool {
+    let is_folder = |path: &Path| fs::symlink_metadata(path).is_ok_and(|facts| facts.is_dir());
+    let is_empty = |path: &Path| fs::read_dir(path).is_ok_and(|mut inside| inside.next().is_none());
+    let is_empty_place = |entry: io::Result<fs::DirEntry>| {
+        entry.is_ok_and(|entry| is_folder(&entry.path()) && is_empty(&entry.path()))
+    };
+    is_folder(folder) && fs::read_dir(folder).is_ok_and(|mut inside| inside.all(is_empty_place))
+}
+
+/// Removes a fix's own folder and its places, each only while it is empty, and then the group's.
+pub(super) fn remove_empty(folder: &Path) {
+    for place in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let _ = fs::remove_dir(place.path());
+    }
+    let _ = fs::remove_dir(folder);
+    if let Some(group) = folder.parent() {
+        let _ = fs::remove_dir(group);
+    }
+}
+
+/// A branch that was not made leaves none of its settings.
+pub(super) fn unmark(repo_root: &Path, branch: &str) {
+    let section = format!("branch.{branch}");
+    let removal = ["config", "--local", "--remove-section", &section];
+    let _ = git(repo_root, LocalRun::Write, &removal);
+}
+
 /// What a `git` run printed and whether it succeeded.
 pub(super) struct Run {
     pub(super) ok: bool,
@@ -335,9 +415,10 @@ fn read_fixes_where(
         let worktree = recorded.cloned().unwrap_or_else(|| folder.clone());
         // A branch whose tip is still the commit it was made from has nothing to merge.
         let base_commit = values.get(BASE_KEY).map_or_default(String::as_str);
+        let is_starting = values.contains_key(STARTING_KEY);
         let state = if !worktree_in_place(&worktree, recorded) {
             FixState::WorktreeGone
-        } else if values.contains_key(STARTING_KEY) {
+        } else if is_starting {
             FixState::StartStopped
         } else if tip != base_commit
             && head.is_some()
@@ -360,6 +441,7 @@ fn read_fixes_where(
             shape: shape.clone(),
             base_commit: base_commit.to_string(),
             worktree,
+            is_starting,
             state,
         });
     }

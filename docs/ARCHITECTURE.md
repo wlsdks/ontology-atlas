@@ -715,7 +715,8 @@ which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
 `atlas-fix-base` in the repository's `.git/config`. `atlas-fix-starting` stands
 beside them until every file is written, so a start that Atlas stopped in is
 listed as `startStopped`: nothing checks or commits it, and the page offers to
-delete it. Each check makes a
+delete it. What one left before it had a branch, settings and empty folders, is
+cleared when fixes are next listed or started. Each check makes a
 new worktree `check-<id>` beside it, detached at the base commit. Every place
 is a name never used before, made empty by Atlas, so a job a conversation
 left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is

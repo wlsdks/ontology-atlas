@@ -148,8 +148,9 @@ export type FixState =
 export function fixStateOf(placeId: PlaceId, fixes: readonly FixRecord[], runs: readonly FixRunView[]): FixState {
   const run = runs.find((candidate) => candidate.placeId === placeId) ?? null;
   const ofThePlace = fixes.filter((candidate) => candidate.placeId === placeId);
-  // One that stopped or lost its worktree never hides the fix that is under way.
-  const fix = ofThePlace.find(({ state }) => state === 'open') ?? ofThePlace[0] ?? null;
+  const ofState = (wanted: FixRecord['state']) => ofThePlace.find(({ state }) => state === wanted);
+  // One that stopped or lost its worktree never hides a fix that is under way or merged.
+  const fix = ofState('open') ?? ofState('merged') ?? ofThePlace[0] ?? null;
   if (run) return { kind: 'run', run, fix: fix && fix.branch === run.branch ? fix : null };
   if (fix) return { kind: 'record', fix };
   return { kind: 'none' };

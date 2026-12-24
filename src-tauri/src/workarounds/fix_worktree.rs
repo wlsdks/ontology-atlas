@@ -31,8 +31,8 @@ use crate::git::LocalRun;
 
 pub(crate) use names::fix_branch;
 use repository::{
-    BASE_KEY, PLACE_KEY, SHAPE_KEY, STARTING_KEY, fix_folder, git, git_ok, head_commit,
-    new_fix_place, own_folder, read_fix, read_fixes,
+    BASE_KEY, Litter, PLACE_KEY, SHAPE_KEY, STARTING_KEY, fix_folder, git, git_ok, head_commit,
+    new_fix_place, own_folder, read_fix, read_fixes, remove_empty, unmark,
 };
 pub(crate) use repository::{
     Fix, check_worktree, common_dir, new_check_place, pinned_args, pinned_to,
@@ -190,6 +190,9 @@ impl Made<'_> {
         let _ = git(&self.repo_root, LocalRun::Write, &removal);
         let deletion = ["branch", "-D", &self.branch];
         let _ = git(&self.repo_root, LocalRun::Write, &deletion);
+        if let Some(folder) = self.worktree.parent() {
+            remove_empty(folder);
+        }
         self.under_way.starts.forget(&self.branch);
     }
 }
@@ -210,6 +213,18 @@ pub(crate) fn make<'app>(
         place_id,
         shape,
     )
+}
+
+/// Whether a start that was cut off left something that no list names.
+pub(crate) fn has_litter(app: &AppHandle, repo_root: &Path) -> Result<bool, String> {
+    let group = group_of(&fixes_root(app)?, repo_root);
+    Litter::of(repo_root, &group).map(|litter| !litter.is_none())
+}
+
+/// Read again under the turn: a start may have been under way.
+pub(crate) fn clear_litter(app: &AppHandle, turn: &Turn, repo_root: &Path) -> Result<(), String> {
+    let group = group_of(&fixes_root(app)?, repo_root);
+    Litter::of(repo_root, &group).map(|litter| litter.clear(turn, repo_root))
 }
 
 pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, String> {
@@ -248,7 +263,7 @@ fn group_of(fixes_root: &Path, repo_root: &Path) -> PathBuf {
 }
 
 pub(crate) fn make_in<'starts>(
-    _: &Turn,
+    turn: &Turn,
     starts: &'starts FixStarts,
     fixes_root: &Path,
     repo_root: &Path,
@@ -258,6 +273,7 @@ pub(crate) fn make_in<'starts>(
     let wanted = names::fix_branch(shape, place_id)?;
     let _starting = starts.starting.lock().map_err(|_| failed("busy"))?;
     let group = group_of(fixes_root, repo_root);
+    Litter::of(repo_root, &group)?.clear(turn, repo_root);
     let fixes = read_fixes(repo_root, &group)?;
     if fixes
         .iter()
@@ -297,7 +313,9 @@ pub(crate) fn make_in<'starts>(
     mark(repo_root, &made.branch, place_id, shape, &made.base_commit)
         .and_then(|()| git_ok(repo_root, LocalRun::Write, &add, "add"))
         .inspect_err(|_| {
-            let _ = fs::remove_dir(&made.worktree);
+            if let Some(folder) = made.worktree.parent() {
+                remove_empty(folder);
+            }
             unmark(repo_root, &made.branch);
         })?;
     starts.remember(&made.branch, repo_root);
@@ -371,13 +389,6 @@ fn mark(
         )?;
     }
     Ok(())
-}
-
-/// A branch that was not made leaves none of its settings.
-fn unmark(repo_root: &Path, branch: &str) {
-    let section = format!("branch.{branch}");
-    let removal = ["config", "--local", "--remove-section", &section];
-    let _ = git(repo_root, LocalRun::Write, &removal);
 }
 
 pub(super) fn list_in(

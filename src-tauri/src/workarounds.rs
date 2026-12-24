@@ -81,7 +81,16 @@ pub(crate) async fn workarounds_fix_list(
     app: AppHandle,
     vault_root: String,
 ) -> Result<Vec<FixRecord>, String> {
-    run_blocking(move || fix_worktree::list(&app, &vault_root)).await
+    run_blocking(move || {
+        let repo_root = fix_worktree::repository_of_vault(&vault_root)?;
+        if fix_worktree::has_litter(&app, &repo_root)?
+            && let Ok(turn) = Turns::of_the_app().now([Claim::repository(&repo_root)])
+        {
+            fix_worktree::clear_litter(&app, &turn, &repo_root)?;
+        }
+        fix_worktree::list(&app, &vault_root)
+    })
+    .await
 }
 
 /// Readies the checking conversation's ground: a worktree of the base commit holding the fix's

@@ -397,6 +397,76 @@ fn a_start_that_cannot_write_its_files_is_taken_back() {
     assert_eq!(scene.git_in(&made.worktree, &["status", "--porcelain"]), "");
 
     made.take_back(&turn);
+    assert_eq!(fs::read_dir(fixes).unwrap().count(), 0);
     assert!(!made.worktree.exists() && !scene.has_branch(&made.branch));
     assert!(starts.known_repository_of(&made.branch).is_err());
+}
+
+/// Git writes CR LF on Windows, which no commit holds.
+#[test]
+fn a_start_cut_off_where_git_changes_line_ends_loses_no_file_of_the_commit() {
+    let scene = Scene::new();
+    scene.git(&["config", "core.autocrlf", "true"]);
+    let turn = turn_in(&scene.repo);
+    let (starts, fixes) = (&scene.starts, &scene.fixes);
+    let made = super::make_in(&turn, starts, fixes, &scene.repo, FOLDER, SHAPE).unwrap();
+    fs::write(made.worktree.join("a.ts"), "one\r\n").unwrap();
+    fs::write(made.worktree.join("b.ts"), "tw").unwrap();
+    fs::write(made.worktree.join("unsaved.ts"), "mine\n").unwrap();
+    let branch = made.branch.clone();
+    drop(made);
+    let group = super::group_of(fixes, &scene.repo);
+    let held = super::holdings::Holdings::read(&scene.repo, &group, &branch).unwrap();
+    assert_eq!(held.changes.kept, ["unsaved.ts"]);
+}
+
+#[test]
+fn what_a_start_left_before_it_had_a_branch_is_cleared_and_nothing_else() {
+    let scene = Scene::new();
+    let kept = scene.start(FOLDER, SHAPE).unwrap();
+    let group = super::group_of(&scene.fixes, &scene.repo);
+    let settings = || scene.git(&["config", "--local", "--list"]);
+    let mark = |name: &str, key: &str| {
+        let setting = format!("branch.atlas/{name}.{key}");
+        scene.git(&["config", "--local", &setting, "true"]);
+    };
+    for name in ["fix-cut", "fix-holds", "fix-by-hand"] {
+        fs::create_dir_all(group.join(name).join("fix-1")).unwrap();
+    }
+    mark("fix-cut", "atlas-fix-starting");
+    mark("fix-no-folder", "atlas-fix-starting");
+    mark("fix-holds", "atlas-fix-starting");
+    mark("fix-by-hand", "description");
+    let note = group.join("fix-holds/fix-1/note.md");
+    fs::write(&note, "mine\n").unwrap();
+    // A fix whose worktree went by hand still has its branch.
+    let gone = scene.start("folder:src/widgets", SHAPE).unwrap();
+    fs::remove_dir_all(&gone.worktree).unwrap();
+
+    super::start_in(
+        &turn_in(&scene.repo),
+        &scene.starts,
+        &scene.fixes,
+        &scene.repo,
+        "folder:src/other",
+        SHAPE,
+    )
+    .unwrap();
+    let left = settings();
+    assert!(
+        !left.contains("fix-cut") && !left.contains("fix-no-folder"),
+        "{left}"
+    );
+    assert!(
+        left.contains("fix-holds") && left.contains("fix-by-hand"),
+        "{left}"
+    );
+    assert!(
+        left.contains(&kept.branch) && left.contains(&gone.branch),
+        "{left}"
+    );
+    assert!(!group.join("fix-cut").exists() && !group.join("fix-by-hand").exists());
+    assert!(note.is_file());
+    assert_eq!(scene.state_of(&kept.fix_id), FixState::Open);
+    assert_eq!(scene.state_of(&gone.fix_id), FixState::WorktreeGone);
 }
