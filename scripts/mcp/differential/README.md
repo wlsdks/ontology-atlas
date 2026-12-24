@@ -167,8 +167,8 @@ earlier answer, path from the response root, so a client sends back what the ser
 
 `pnpm checks:changed` names, and the MCP lane of `checks.yml` runs, the build, the planted-difference
 test and the comparison when the Rust program (a crate under `src-tauri/crates`, `src-tauri/Cargo.toml` or
-`Cargo.lock`), the harness, its corpus, its vaults or its goldens change, and every push to `main`
-runs them in full (`scripts/lib/check-rules/mcp.mjs`).
+`Cargo.lock`), the harness, its corpus, its vaults or its goldens change. `main`'s
+hourly run decides the same way for all that changed since its last green one (`scripts/lib/check-rules/mcp.mjs`).
 
 ## The planted-difference test
 

@@ -129,8 +129,8 @@ export const rules = [
   {
     order: 330,
     command: 'pnpm acp:registry:check',
-    // It compares with a registry others publish to, so it judges the day, not a change: every push to
-    // main asks it (`acp-registry.yml`) and so does a release. A change asks only when it is the refresh.
+    // It compares with a registry others publish to, so it judges the day, not a change: main's
+    // checks ask it (`acp-registry.yml`) and so does a release. A change asks only when it is the refresh.
     reason: 'the bundled ACP registry or its generator changed',
     matches: [
       /^scripts\/registry-snapshots\/build-acp-registry\.(?:mjs|test\.mjs)$/,

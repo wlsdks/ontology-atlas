@@ -24,7 +24,8 @@ This produces an `out/` directory with HTML/JS/CSS only. No server runtime.
 
 `.github/workflows/deploy-pages.yml` is the only web-deploy workflow. It:
 
-- triggers on push to `main`, on `release: published`, and on manual
+- runs with `main`'s checks, at most once an hour (`main-checks.yml`), and at once on
+  `release: published`, after a landing of a release's download facts, and on manual
   `workflow_dispatch`
 - builds the root-path static export, disables Jekyll, and uploads/deploys the
   Pages artifact

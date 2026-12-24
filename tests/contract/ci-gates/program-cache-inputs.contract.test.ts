@@ -32,7 +32,7 @@ const PROGRAMS = [
 type Program = (typeof PROGRAMS)[number]["id"];
 
 /** `held`: which programs a cache answers with; `rust`: whether main holds the Rust cache's exact key. */
-type Case = { event: "pull_request" | "push" | "workflow_dispatch"; used?: boolean; main?: Program[]; own?: Program[]; rust?: boolean };
+type Case = { event: "pull_request" | "repository_dispatch" | "workflow_dispatch"; used?: boolean; main?: Program[]; own?: Program[]; rust?: boolean };
 
 const plan = checks.jobs.plan;
 const BUILD = "Build the missing programs";
@@ -95,13 +95,13 @@ describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, path: program 
     expect(planned({ event: "pull_request" }).built).toEqual(PROGRAMS.map((each) => each.id));
   });
 
-  it("is saved for everyone by a push to main alone, which never asks for what a pull request kept", () => {
+  it("is saved for everyone by main's own run alone, which never asks for what a pull request kept", () => {
     for (const used of [true, false]) {
-      const { ran, built } = planned({ event: "push", used, main: other });
+      const { ran, built } = planned({ event: "repository_dispatch", used, main: other });
       expect(built).toEqual([id]);
       expect(ran).toContain(save);
       expect(ran.filter((name) => /pull request/.test(name))).toEqual([]);
-      expect(planned({ event: "push", used, main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(BUILD);
+      expect(planned({ event: "repository_dispatch", used, main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(BUILD);
     }
     for (const event of ["pull_request", "workflow_dispatch"] as const) expect(planned({ event }).ran, event).not.toContain(save);
     expect(planned({ event: "workflow_dispatch" }).ran.filter((name) => /pull request/.test(name))).toEqual([]);
@@ -124,8 +124,8 @@ describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, path: program 
 
 it("builds the MCP program again for main's Rust cache, and hands no machine a program when none is planned", () => {
   const all = PROGRAMS.map((each) => each.id);
-  expect(planned({ event: "push", main: all, rust: false }).built).toEqual(["mcp-program"]);
-  expect(planned({ event: "push", used: false, main: all }).ran.filter((name) => HAND.includes(name))).toEqual([]);
+  expect(planned({ event: "repository_dispatch", main: all, rust: false }).built).toEqual(["mcp-program"]);
+  expect(planned({ event: "repository_dispatch", used: false, main: all }).ran.filter((name) => HAND.includes(name))).toEqual([]);
 });
 
 describe("every workflow that takes a cached program", () => {
