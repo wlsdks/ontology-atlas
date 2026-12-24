@@ -322,6 +322,20 @@ impl CodeSince {
         }
     }
 
+    /// Whether the change from `commit` holds a file of this name; `true` when it cannot be told.
+    fn holds(&mut self, commit: &str, name: &str) -> bool {
+        let Self {
+            root,
+            head,
+            changes,
+            ..
+        } = self;
+        let change = changes
+            .entry(commit.to_string())
+            .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
+        change.as_ref().is_none_or(|change| change.holds(name))
+    }
+
     /// Whether the diff of the cited path would print a file that is secret by name or holds what
     /// one held, or that cannot be told. The secret files' lines are read meanwhile: most diffs are
     /// shown, and then need them.
@@ -385,7 +399,7 @@ fn cited_diff(
     request: RecheckDiffRequest,
     max_lines: usize,
 ) -> RecheckDiff {
-    let names: Vec<String> = request
+    let mut names: Vec<String> = request
         .earlier_names
         .into_iter()
         .chain(std::iter::once(request.path.clone()))
@@ -409,6 +423,7 @@ fn cited_diff(
     let since = read
         .entry(repo_root.clone())
         .or_insert_with(|| CodeSince::of(repo_root.clone()));
+    names.retain(|name| *name == answer.path || since.holds(&answer.commit, name));
     if names
         .iter()
         .any(|name| since.may_hold_secret(&answer.commit, name))
