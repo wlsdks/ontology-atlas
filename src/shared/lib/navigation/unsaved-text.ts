@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 
 import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
 import { countRunningAgain, runsSomething, subscribeRunning } from './running-things';
@@ -68,17 +68,6 @@ export function useTypedWords(typed: boolean): void {
     holdWords(key, typed);
     return () => holdWords(key, false);
   }, [key, typed]);
-}
-
-/**
- * `useTypedWords` for a chat field, where the app also seats sentences of its own: the draft counts once
- * the person has typed in it, until it is empty again. Call the returned function on every keystroke.
- */
-export function useTypedDraft(draft: string, restored = false): () => void {
-  const [typed, setTyped] = useState(restored);
-  if (typed && draft === '') setTyped(false);
-  useTypedWords(typed && draft.trim() !== '');
-  return useCallback(() => setTyped(true), []);
 }
 
 /** The two ways the app ends from inside it: for good, or to start again on a new version. */

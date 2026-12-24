@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import type { RoundRecord } from '@/entities/library-round';
-import type { ServiceList } from '@/features/library-rounds';
+import type { ServiceList } from '../model/usable-services';
 
 import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
 

@@ -11,11 +11,12 @@ const toldOf = (text: string | null | undefined) => recordAnswer('vault_connecto
 
 /** The connectors file as a text a test holds, `null` for none, told by the app's own Rust code. */
 export const connectorsText = (read: () => string | null, write: (text: string) => Promise<void> | void): ConnectorsMedium => ({
+  folder: () => null,
   told: () => toldOf(read()),
   change: (asked) => changeAnswer(asked, read, write),
 });
 
-const heldBy = new WeakMap<object, { files: Map<string, string>; writes: string[] }>();
+const heldBy = new WeakMap<object, { files: Map<string, string>; writes: string[]; turn: Promise<void> }>();
 
 /** `told-record` for a folder of `fakeConnectorsVault`, which has no path to ask the app with. */
 export const toldFromFakeVault = {
@@ -25,8 +26,9 @@ export const toldFromFakeVault = {
 /** `tauri-connectors-change` for the same folder. */
 export const changedInFakeVault = {
   CONNECTORS_RELATIVE_PATH: CONNECTORS,
-  changeTauriConnectors: ((handle, asked) => {
-    const { files, writes } = heldBy.get(handle)!;
+  changeTauriConnectors: (async (handle, asked) => {
+    const { files, writes, turn } = heldBy.get(handle)!;
+    await turn;
     return changeAnswer(asked, () => files.get(CONNECTORS) ?? null, (text) => {
       files.set(CONNECTORS, text);
       writes.push(text);
@@ -40,6 +42,13 @@ export function fakeConnectorsVault(seed?: string, rootPath?: string) {
   /** Every text the connectors file was given, in order. */
   const writes: string[] = [];
   const handle = { ...(rootPath ? { rootPath } : {}) } as unknown as FileSystemDirectoryHandle;
-  heldBy.set(handle, { files, writes });
-  return { handle, files, writes };
+  const held = { files, writes, turn: Promise.resolve() };
+  heldBy.set(handle, held);
+  /** Changes asked from now on wait until the returned function is called. */
+  const hold = () => {
+    let go!: () => void;
+    held.turn = new Promise((resolve) => { go = resolve; });
+    return () => go();
+  };
+  return { handle, files, writes, hold };
 }

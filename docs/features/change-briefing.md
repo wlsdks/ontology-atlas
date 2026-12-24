@@ -111,7 +111,8 @@ the questions that can be told are still asked.
 - Under both: the cited lines as they were when the document was last checked beside what they are now
   (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
   marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
-  the cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are
+  the cited lines changed. This box keeps at least 20rem however much stands above it, the Git name's
+  fields or a long list of commits, and the page scrolls. A place that is withheld or unread says so in one line; one whose file or lines are
   gone has nothing on the right and says why.
 
 Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when

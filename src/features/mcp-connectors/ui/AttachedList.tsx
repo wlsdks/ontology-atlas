@@ -16,6 +16,7 @@ import {
 } from '@/shared/lib/connectors/connector-record';
 
 import { connectorPlace } from '../model/connector-place';
+import { lineOf, lineProblem } from '../model/connector-line';
 import { ownRefs } from '../model/connector-secrets';
 import { coversValue, markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
@@ -42,6 +43,7 @@ export function AttachedList({
   onAllow,
   onOpenDetail,
   onRename,
+  onChangeLine,
   testIdPrefix,
   countStatedAbove,
 }: {
@@ -58,6 +60,7 @@ export function AttachedList({
   onAllow: (connector: ConnectorRecord) => void;
   onOpenDetail: (connector: ConnectorRecord) => void;
   onRename: (connector: ConnectorRecord) => void;
+  onChangeLine: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
   countStatedAbove?: boolean;
 }) {
@@ -117,6 +120,16 @@ export function AttachedList({
             onClick={() => onRename(connector)}
           >
             {t('rename')}
+          </button>
+        );
+        const changeLine = lineProblem(connector, lineOf(connector)) === null ? null : (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-item-change-line`}
+            className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
+            onClick={() => onChangeLine(connector)}
+          >
+            {t(connector.transport === 'stdio' ? 'changeCommand' : 'changeUrl')}
           </button>
         );
         const runs = whatRuns(connector);
@@ -205,6 +218,7 @@ export function AttachedList({
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
                 {needsName ? <> {rename}</> : null}
+                {changeLine ? <> {changeLine}</> : null}
               </p>
             ) : null}
 
@@ -236,6 +250,15 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {t('addressReallyGoesTo', { host: address.host })}
+              </p>
+            ) : null}
+
+            {address?.unencrypted ? (
+              <p
+                data-testid={`${testIdPrefix}-item-unencrypted`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('addressUnencrypted', { host: address.host })}
               </p>
             ) : null}
 

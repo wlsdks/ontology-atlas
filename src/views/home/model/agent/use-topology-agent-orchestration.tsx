@@ -260,6 +260,13 @@ export function useTopologyAgentOrchestration({
     openVaultAgent();
   }, [selectedOntologyNode, vaultConceptGapsRef, setVaultAgentPrefill, firstWordsLabels, openVaultAgent]);
 
+  // Written for the folder it was asked in, so it goes with that folder.
+  const [askedFolder, setAskedFolder] = useState(gitVaultPath);
+  if (askedFolder !== gitVaultPath) {
+    setAskedFolder(gitVaultPath);
+    if (askedFolder !== null) setVaultAgentPrefill(null);
+  }
+
   const askAgentAboutMissingName = useCallback((name: string) => {
     setVaultAgentPrefill({ text: tAgent("firstWords.notOnMap", { query: name }), nonce: Date.now() });
     openVaultAgent();

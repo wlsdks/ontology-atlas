@@ -67,6 +67,14 @@ describe('AgentToolApprovalCard', () => {
     expect(screen.getByTestId('agent-tool-approval-reason')).toHaveTextContent('policy');
   });
 
+  it('does not answer the second press of the double click that answered the card before it', () => {
+    const onApply = vi.fn();
+    const next = approval();
+    render(<AgentToolApprovalCard approval={next} outcome={outcomeOf(next)} labels={LABELS} onApply={onApply} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('agent-tool-approval-apply'), { detail: 2 });
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it('applies or cancels on the person\'s press only, and once settled shows the outcome instead of the wait', () => {
     const onApply = vi.fn();
     const onCancel = vi.fn();

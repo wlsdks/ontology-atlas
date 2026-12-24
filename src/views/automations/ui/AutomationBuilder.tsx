@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEven
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord, turnsPerDay } from '@/entities/library-round';
-import { RECHECK_MAX_SENT_BYTES, type AgentReadiness, type ServiceList } from '@/features/library-rounds';
+import { RECHECK_MAX_SENT_BYTES, type AgentReadiness } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -36,7 +36,7 @@ import {
 import { formatRecheckSize } from '../model/recheck-size';
 import { firstServiceDraft } from '../model/round-draft';
 import { capitalize, serviceLabel, unusedRoundName } from '../model/round-presentation';
-import { usableServices, type UsableServices } from '../model/usable-services';
+import { usableServices, type ServiceList, type UsableServices } from '../model/usable-services';
 import { AutomationBlockInset, type InsetView } from './AutomationBlockInset';
 import { AutomationChain } from './AutomationChain';
 import { holdsSavedAnswers, useFolderLabel } from './use-folder-label';

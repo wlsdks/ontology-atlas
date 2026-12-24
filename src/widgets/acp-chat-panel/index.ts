@@ -25,6 +25,7 @@ export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
 export { ConversationDoor } from './ui/ConversationDoor';
+export { turnDoing } from './model/turn-doing';
 export { DOCK_SETTLE_FALLBACK_MS, dockReflowRunning } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';

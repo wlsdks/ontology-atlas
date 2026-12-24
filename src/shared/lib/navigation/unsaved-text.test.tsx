@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { writeArrivalMemory } from './route-arrival-memory-store';
-import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endAsking, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useTypedDraft, useUnsavedText } from './unsaved-text';
+import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endAsking, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
@@ -109,25 +109,5 @@ describe('ending the app', () => {
     act(() => answerAskedClose(true));
     expect(end).toHaveBeenCalledTimes(1);
     expect(hasUnsavedText()).toBe(true);
-  });
-
-  it('counts a chat message once the person typed in it, not a sentence the app seated', () => {
-    let typed: () => void = () => undefined;
-    function Chat({ draft }: { draft: string }) {
-      const markTyped = useTypedDraft(draft);
-      return <button type="button" ref={() => void (typed = markTyped)}>Chat</button>;
-    }
-    const { rerender, unmount } = render(<Chat draft="Explain this map" />);
-    expect(endingLosesWords()).toBe(false);
-    act(() => typed());
-    rerender(<Chat draft="Explain this map, slowly" />);
-    expect(endingLosesWords()).toBe(true);
-    rerender(<Chat draft="" />);
-    rerender(<Chat draft="Next step" />);
-    expect(endingLosesWords()).toBe(false);
-    act(() => typed());
-    expect(endingLosesWords()).toBe(true);
-    unmount();
-    expect(endingLosesWords()).toBe(false);
   });
 });

@@ -34,6 +34,7 @@ import listStyles from "./automation-list-frame.module.css";
 import { AutomationBuilder } from "./AutomationBuilder";
 import { chainNeedsAgent, chainStartingWith, LANE_DO_BLOCKS, MAP_CHECK_CHAIN, startingChange, type AutomationChain, type AutomationLane, type DoBlock } from "../model/automation-chain";
 import { useAutomationLane } from "../model/use-automation-lane";
+import { useFolderServices } from "../model/use-folder-services";
 import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -131,6 +132,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const add = () => openBuilder(null);
   const building = ready && builder !== null;
   const folders = useVaultFolders(building, locale);
+  const services = useFolderServices();
 
   const empty = !ready || rounds.length === 0;
   const stage = usePanelPresence(empty);
@@ -217,7 +219,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
               allowedHere={builder.round ? !runner.notAllowedHere.has(builder.round.id) : true}
               agent={runner.agent} inRepository={runner.inRepository}
-              services={runner.services} folders={folders}
+              services={services} folders={folders}
               existingNames={allSchedules.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
               running={builder.round !== null && runner.running?.roundId === builder.round.id}
               anyRunning={runner.running !== null}
