@@ -5,8 +5,9 @@ document under `organization/` must carry (`docs/specs/2026-12-04-organization-s
 each quote is in its source, what a script says about the folder (standing answers, accounts that
 differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
 may land, what each line of a deliverable under `deliverables/` rests on
-(`docs/specs/2026-12-04-organization-deliverables.md`), and the one write a person makes: ruling a
-claim out, and its Undo. It reads files
+(`docs/specs/2026-12-04-organization-deliverables.md`), the rules a shop settles from real customer
+inquiries (`docs/specs/2026-12-24-rules-from-real-cases.md`), and the writes a person makes, each
+with its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
 through the vault's own write path. The clock is never read here: `today` is passed in as a
 `Day` (`src/shape.rs`), which only a calendar day written `YYYY-MM-DD` makes, so a day sent
@@ -36,6 +37,9 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
+| `src/rules_file.rs` | `organization/rules/<kind>.md`: read strictly, append one entry and read it back, the standing entries, and all of them as text to copy. No document of the folder's |
+| `src/inquiries.rs` | A paste of inquiries split and counted, phone numbers and e-mail addresses masked |
+| `src/reply_lines.rs` | The request for replies, and each line of the answer kept or refused whole against what was sent |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/frontmatter_lines.rs` | The frontmatter's lines and their byte places for a ruling and a hand-written claim, a line past them refused, and the read-back both make: only the claims changed |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |

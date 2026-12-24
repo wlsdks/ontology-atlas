@@ -330,6 +330,8 @@ const FAMILY: [(&str, &[&str]); 41] = [
             "saphyr",
             "saphyr-parser",
             "serde",
+            // The request for replies and its answer's lines (`reply_lines.rs`).
+            "serde_json",
             "vault-document",
         ],
     ),

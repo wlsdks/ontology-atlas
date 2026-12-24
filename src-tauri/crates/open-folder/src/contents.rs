@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use organization_documents::DocumentType;
+use organization_documents::{DocumentType, is_organization_document};
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
 
 use crate::graph::kind_of;
@@ -72,9 +72,9 @@ fn is_organization_note(note: &DocumentRow) -> bool {
         })
 }
 
-/// One of the seven types, and not the folder's furniture: `_template.md`, `_log.md`.
+/// One of the seven types, and not the folder's furniture (`_template.md`, `_log.md`) or a rules file.
 fn is_drawn_organization_document(note: &DocumentRow) -> bool {
-    !tail(&note.slug).starts_with('_')
+    is_organization_document(&note.slug)
         && note
             .frontmatter
             .text("type")
@@ -113,7 +113,7 @@ mod tests {
             organization_documents: true,
             ..organization
         };
-        let cases: [(&str, &str, FolderShape); 14] = [
+        let cases: [(&str, &str, FolderShape); 16] = [
             ("project.md", "kind: project", map),
             ("notes/a.md", "kind: invented", map),
             ("notes/a.md", "title: A", none),
@@ -127,6 +127,8 @@ mod tests {
             ("organization/roles/lead.md", "type: Role", organization),
             ("organization/roles/lead.md", "type: role", drawn),
             ("organization/roles/lead.md", "kind: domain", organization),
+            ("organization/rules/refunds.md", "type: rules", organization),
+            ("organization/rules/lead.md", "type: role", organization),
             ("organization/team.md", "title: Our team", none),
         ];
         for (path, frontmatter, shape) in cases {
