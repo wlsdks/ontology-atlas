@@ -20,7 +20,7 @@ import {
 } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
   parseAcpWorkReceipts,
-  type AcpWorkReceipt,
+  type StoredAcpWorkReceipt,
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
@@ -223,7 +223,7 @@ export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWorkReceipts: AcpWorkReceipt[];
+  acpWorkReceipts: StoredAcpWorkReceipt[];
   mapAnalysisRecord: MapAnalysisRecordState;
 }
 
@@ -291,7 +291,7 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<AcpWorkReceipt[]> {
+async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<StoredAcpWorkReceipt[]> {
   const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
   return raw ? parseAcpWorkReceipts(raw) : [];
 }

@@ -86,9 +86,14 @@ describe('ACP work receipts', () => {
     expect(encoded).not.toContain('taskBaseline');
     expect(encoded).not.toContain('rawInput');
     expect(encoded).not.toContain('codeVerification');
-    const parsed = parseAcpWorkReceipts(encoded)[0]!;
-    (value.origin as { vaultId: string }).vaultId = '/mutated';
-    expect(parsed.origin?.vaultId).toBe('/vault');
+  });
+
+  it('reads an origin with or without the folder, never carries it on, and refuses a malformed one', () => {
+    const origin = { sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' };
+    const read = (value: object) => parseAcpWorkReceipts(JSON.stringify({ ...receipt(), origin: value }));
+    expect(read(origin)[0]?.origin).toEqual(origin);
+    expect(read({ vaultId: '/vault', ...origin })[0]?.origin).toEqual(origin);
+    for (const vaultId of ['', ' ', null, 7]) expect(read({ vaultId, ...origin })).toEqual([]);
   });
 
   it('does not merge the same derived id across explicit session identities', () => {
