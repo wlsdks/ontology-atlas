@@ -116,7 +116,9 @@ pub use source_snapshot::{
 pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
-pub use stored_format::{FormatStanding, format_standing, reads_as_newer, written_by_newer_atlas};
+pub use stored_format::{
+    FormatStanding, format_standing, number_standing, reads_as_newer, written_by_newer_atlas,
+};
 pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,

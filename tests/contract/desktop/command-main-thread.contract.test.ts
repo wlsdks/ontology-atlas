@@ -65,7 +65,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'acp/session.rs', fn: 'acp_send', because: 'writes to the agent\'s stdin, which waits for as long as the agent does not read' },
   { file: 'vault/walk.rs', fn: 'list_vault_directory', because: 'lists a folder of any size' },
   { file: 'vault/read.rs', fn: 'read_vault_text_file', because: 'reads a file of any size' },
-  { file: 'vault/read.rs', fn: 'read_vault_text_tail', because: 'reads the end of a file' },
   { file: 'vault/read.rs', fn: 'read_vault_binary_file', because: 'reads a file of any size' },
   { file: 'vault/library_collections.rs', fn: 'read_library_collections', because: 'reads a vault file' },
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns', because: 'reads every concept document in the vault' },

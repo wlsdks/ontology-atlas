@@ -872,13 +872,17 @@ impl Vault {
     }
 
     /// Keeps `text` under `.ontology-atlas/undone/<pass>/<path>`; answers the folder.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the vault was granted where its command began"
+    )]
     fn keep_undone(&self, pass_id: &str, relative: &str, text: &str) -> Option<String> {
         let folder = format!("{UNDONE_FOLDER}/{pass_id}");
         let target = format!("{folder}/{relative}");
         let parent = Path::new(&target)
             .parent()
             .map(|parent| parent.to_string_lossy().replace('\\', "/"))?;
-        ::confined_files::VaultSidecar::new(PathBuf::from(&self.root))
+        ::confined_files::VaultSidecar::of_real_path(PathBuf::from(&self.root))
             .create_folder()
             .ok()?;
         ensure_vault_directory_blocking(&self.root.clone(), &parent).ok()?;
