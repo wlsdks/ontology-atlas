@@ -216,7 +216,11 @@ static REPOSITORY_OF: OnceLock<RepositoryOf> = OnceLock::new();
 /// The repo root a granted vault lives in, for the source allowlist. Runs a hardened
 /// git command, so it stays off the registry lock.
 fn repo_root_of(path: &Path) -> Option<PathBuf> {
-    REPOSITORY_OF.get().and_then(|find| find(path))
+    let Some(find) = REPOSITORY_OF.get() else {
+        log::error!("a vault is granted without its repository: the lookup is not set");
+        return None;
+    };
+    find(path)
 }
 
 /// What a launch grants again: each vault with the repository it lives in, and each

@@ -1036,24 +1036,44 @@ mod graphics_tests {
 
 #[cfg(test)]
 mod startup_tests {
+    /// The code above the tests, without its spaces.
+    fn shipped_code() -> String {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod log_tests {")
+            .expect("the tests follow the code they pin");
+        code.split_whitespace().collect()
+    }
+
     /// `run` needs a live event loop, so its first step is pinned in the code above the tests:
     /// the open-file limit rises before any file or FSEvents stream opens. `open_file_limit`'s
     /// own test proves what the raise does.
     #[test]
     fn the_app_raises_the_open_file_limit_before_anything_else() {
-        let file = include_str!("lib.rs");
-        let (code, _) = file
-            .split_once("mod log_tests {")
-            .expect("the tests follow the code they pin");
-        let code: String = code.split_whitespace().collect();
         let first = [
             "pubfnrun(){",
             "#[cfg(target_os=\"macos\")]",
             "raise_open_file_limit();",
         ];
         assert!(
-            code.contains(&first.concat()),
+            shipped_code().contains(&first.concat()),
             "`run` no longer raises the open-file limit first"
         );
+    }
+
+    /// A hook wired to nothing still compiles and fails no other test, while a history is kept
+    /// after it was forgotten or an agent writes on in a discarded fix.
+    #[test]
+    fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
+        let code = shipped_code();
+        let hooks = [
+            "VaultWatcherState::telling(|app,root,batch|{\
+             app.state::<open_vault::session::HeldFolders>().folder_changed(root,batch);}))",
+            "vault::index::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "workarounds::fix_worktree::FixConversations{\
+             end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
+            "|folder|git::find_repo_root(folder).ok().flatten(),);",
+        ];
+        let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
+        assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
     }
 }
