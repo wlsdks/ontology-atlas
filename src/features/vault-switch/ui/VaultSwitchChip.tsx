@@ -19,6 +19,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { menuRow, menuRowNote, menuRule, menuSurface, type MenuGround } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
+import { useForgetFolders } from '../model/use-forget-folders';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
 import { MissingFolderReviewDialog } from './MissingFolderGroup';
@@ -219,12 +220,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
     },
     [setOpen, openRecent],
   );
-  const handleForget = useCallback(
-    (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => {
-      void forgetRecent(target);
-    },
-    [forgetRecent],
-  );
+  const handleForget = useForgetFolders(forgetRecent);
   const handlePick = useCallback(() => {
     switchingRef.current = true;
     setOpen(false);

@@ -185,10 +185,12 @@ describe("drawBoard at pitch 0", () => {
     }
   });
 
-  it("draws no route at rest", () => {
-    const { calls, stats } = paint();
-    expect(stats.routes).toBe(0);
-    expect(calls.filter((c) => c.op === "stroke" && (c.strokeStyle === T.accent || c.strokeStyle === T.usedBy))).toHaveLength(0);
+  it("draws no route at rest, though the frame is handed some", () => {
+    const routes = [route(caps[0]!.id, caps[5]!.id, "need"), route(caps[1]!.id, caps[5]!.id, "need-inside"), route(caps[6]!.id, caps[0]!.id, "use")];
+    const routeInk = (over: Partial<HexDrawState>) =>
+      paint({ routes, ...over }).calls.filter((c) => c.op === "stroke" && (c.strokeStyle === T.accent || c.strokeStyle === T.usedBy) && c.globalAlpha > 0);
+    expect(routeInk({})).toHaveLength(0);
+    expect(routeInk({ selectedId: caps[0]!.id, dimT: 1 }).length, "the same routes once their concept is selected").toBeGreaterThanOrEqual(routes.length);
   });
 
   it("rims changed tiles in amber, the numbered ones fully, and numbers them over the tiles", () => {

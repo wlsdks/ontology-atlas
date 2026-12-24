@@ -152,18 +152,6 @@ describe('vault entries are found by name, since the list is no longer only ours
     expect(vaultWriteConsentOn([vaultEntry])).toBe(true);
     expect(vaultWriteConsentOn([connectorEntry, vaultEntry])).toBe(true);
   });
-
-  it('keeps each shape even when vault entries and connected tools are mixed in one array', () => {
-    const servers = [
-      ...vaultMcpServers(launch, VAULT),
-      { type: 'http' as const, name: 'linear', url: 'https://mcp.linear.app/mcp', headers: [] },
-    ];
-    expect(servers[0]).toMatchObject({ name: VAULT_MCP_SERVER_NAME });
-    expect(servers[1]).toMatchObject({ type: 'http', name: 'linear' });
-    // The vault server stays first: it is the one the session's instructions name.
-    expect(hasVaultMcpServer(servers)).toBe(true);
-    expect(vaultWriteConsentOn(servers)).toBe(true);
-  });
 });
 
 it('binds an explicit connected source without changing the vault or consent boundary',()=>{

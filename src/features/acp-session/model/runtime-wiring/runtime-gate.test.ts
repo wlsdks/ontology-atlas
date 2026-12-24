@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { McpServerLaunch } from '@/shared/config';
@@ -70,6 +73,7 @@ describe('who holds the write checkpoint', () => {
     expect(isolated.length, 'the Rust isolation table must not be empty').toBeGreaterThan(0);
     const agents = registry.agents.map((agent) => agent.id);
     expect(agents).toEqual(expect.arrayContaining(isolated));
+    expect(agents.filter(runtimeOwnsWriteGate).length, 'no runtime of the registry owns the gate').toBeGreaterThan(0);
     for (const id of [...agents, 'unknown-agent']) {
       if (runtimeOwnsWriteGate(id) || runtimeCarriesConnectors(id)) {
         expect(isolated, `${id} is trusted to ask, but Rust does not isolate it`).toContain(id);

@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * A `#[tauri::command]` without `(async)` runs on the main thread and stops the event loop, which
  * also delivers emitted progress events. Commands that wait on network, subprocess or filesystem
@@ -9,6 +11,8 @@ import { describe, expect, it } from 'vitest';
  * Every command that stays sync is named below with its reason, so a new one is a decision.
  * A command that is `(async)` on a plain `fn` runs on a worker of the async runtime instead, and
  * hands that worker on before it waits.
+ * An operation of the catalogue names no thread: a query is answered on the main thread and a fetch
+ * on the blocking pool, so a read that waits must be declared a fetch.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -112,6 +116,9 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan, behind a lock no holder keeps across a wait' },
 ];
 
+/** Operations answered on the main thread, each with why it never waits. Any other read is a `Fetch`. */
+const QUERIES: { operation: string; because: string }[] = [];
+
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
 const LAUNCH_STEPS: { file: string; fn: string }[] = [{ file: 'app_shell/tray.rs', fn: 'install_native_tray' }];
 
@@ -125,6 +132,12 @@ function rustFiles(dir: string): string[] {
     if (entry.isDirectory()) return rustFiles(path);
     return entry.name.endsWith('.rs') ? [path] : [];
   });
+}
+
+/** The operations `body` declares, by kind; its tests declare their own. */
+function readsOf(body: string): { queries: string[]; fetches: string[] } {
+  const declared = (kind: string) => [...codeOnly(body).matchAll(new RegExp(`^[ \\t]*impl(?:<[^\\n]*>)? (?:\\w+::)*${kind} for (\\w+)`, 'gm'))].map((match) => match[1]!);
+  return { queries: declared('Query'), fetches: declared('Fetch') };
 }
 
 const COMMAND_ATTRIBUTE = /^[ \t]*#\[tauri::command\b/gm;

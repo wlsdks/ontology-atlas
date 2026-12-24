@@ -1,40 +1,42 @@
-use std::sync::{Arc, LazyLock, Mutex};
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread;
+use std::time::Duration;
 
-use act_door::{Catalogue, CatalogueBuilder, Failure, PageMint};
-use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
-use serde::Deserialize;
+use act_door::{Catalogue, CatalogueBuilder, PageMint};
+use atlas_contract::{
+    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, wire,
+};
 use serde_json::{Value, json};
-use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponseBody};
+use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
-use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{PageTransport, app_catalogue};
+use super::{PageTransport, catalogue_of};
+use crate::acp::session::AcpSessions;
 
-/// The process has one page mint, so every test here asks one catalogue.
-static PAGE: LazyLock<Arc<PageTransport>> = LazyLock::new(|| {
-    let mut builder = CatalogueBuilder::default();
-    builder.query::<ShelfBook>(Shelf);
-    builder.query::<NamedTwice>(Shelf);
-    builder.fetch::<ReaderThread>(Shelf);
-    Arc::new(PageTransport {
-        mint: PageMint::take().expect("no test installs the app's own handler"),
-        catalogue: builder.build().expect("three names, none twice"),
-    })
-});
+/// The process has one page mint, so every transport here shares it.
+pub(crate) static MINT: LazyLock<Arc<PageMint>> =
+    LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
 
-/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
-const IN_BOTH: [&str; 0] = [];
+fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) {
+    catalogue.query::<ShelfBook>(Shelf);
+    catalogue.query::<NamedTwice>(Shelf);
+    catalogue.fetch::<ReaderThread>(Shelf);
+    catalogue.fetch::<BrokenThread>(Shelf);
+    catalogue.fetch::<ShelfOnADeadMount>(Shelf);
+}
 
 struct Shelf;
 
-#[derive(Deserialize)]
+#[wire(input)]
 struct NoInput {}
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 struct ShelfBookInput {
-    shelf_position: usize,
+    shelf_position: u8,
 }
 
 struct NoBookThere;
@@ -43,25 +45,30 @@ impl FailureCode for NoBookThere {
     fn code(&self) -> &'static str {
         "no-book-there"
     }
+
+    fn class(&self) -> FailureClass {
+        FailureClass::Changed
+    }
 }
 
 struct ShelfBook;
 
 impl Operation for ShelfBook {
     const NAME: &'static str = "shelf_book";
+    const SUMMARY: &'static str = "The title at one place of the shelf.";
 }
 
 impl Query for ShelfBook {
     type Input = ShelfBookInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<ShelfBook> for Shelf {
-    fn answer(&self, input: ShelfBookInput) -> Result<&'static str, NoBookThere> {
+    fn answer(&self, input: ShelfBookInput) -> Result<String, NoBookThere> {
         ["Silas Marner", "Emma"]
-            .get(input.shelf_position)
-            .copied()
+            .get(usize::from(input.shelf_position))
+            .map(ToString::to_string)
             .ok_or(NoBookThere)
     }
 }
@@ -70,17 +77,18 @@ struct NamedTwice;
 
 impl Operation for NamedTwice {
     const NAME: &'static str = "named_twice";
+    const SUMMARY: &'static str = "Who answered.";
 }
 
 impl Query for NamedTwice {
     type Input = NoInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<NamedTwice> for Shelf {
-    fn answer(&self, _: NoInput) -> Result<&'static str, NoBookThere> {
-        Ok("the catalogue")
+    fn answer(&self, _: NoInput) -> Result<String, NoBookThere> {
+        Ok("the catalogue".to_string())
     }
 }
 
@@ -88,17 +96,71 @@ struct ReaderThread;
 
 impl Operation for ReaderThread {
     const NAME: &'static str = "reader_thread";
+    const SUMMARY: &'static str = "The thread a fetch reads on.";
 }
 
 impl Fetch for ReaderThread {
+    const DEADLINE: Duration = Duration::from_mins(1);
     type Input = NoInput;
     type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Fetches<ReaderThread> for Shelf {
-    fn fetch(&self, _: NoInput) -> Result<String, NoBookThere> {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<String, Halt<NoBookThere>> {
         Ok(this_thread())
+    }
+}
+
+struct BrokenThread;
+
+impl Operation for BrokenThread {
+    const NAME: &'static str = "broken_thread";
+    const SUMMARY: &'static str = "Nothing: it panics.";
+}
+
+impl Fetch for BrokenThread {
+    const DEADLINE: Duration = Duration::from_mins(1);
+    type Input = NoInput;
+    type Output = String;
+    type Failure = NoBookThere;
+}
+
+impl Fetches<BrokenThread> for Shelf {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<String, Halt<NoBookThere>> {
+        panic!("the reader stopped")
+    }
+}
+
+/// A folder on a mount that answers nobody until the test opens it.
+struct ShelfOnADeadMount;
+
+static MOUNT_OPENS: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+static HELD_BY_THE_MOUNT: AtomicUsize = AtomicUsize::new(0);
+
+fn open_the_mount() {
+    *MOUNT_OPENS.0.lock().unwrap() = true;
+    MOUNT_OPENS.1.notify_all();
+}
+
+impl Operation for ShelfOnADeadMount {
+    const NAME: &'static str = "shelf_on_a_dead_mount";
+    const SUMMARY: &'static str = "Nothing until the mount answers.";
+}
+
+impl Fetch for ShelfOnADeadMount {
+    const DEADLINE: Duration = Duration::from_millis(50);
+    type Input = NoInput;
+    type Output = bool;
+    type Failure = NoBookThere;
+}
+
+impl Fetches<ShelfOnADeadMount> for Shelf {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<NoBookThere>> {
+        HELD_BY_THE_MOUNT.fetch_add(1, SeqCst);
+        let closed = MOUNT_OPENS.0.lock().unwrap();
+        drop(MOUNT_OPENS.1.wait_while(closed, |open| !*open).unwrap());
+        Ok(true)
     }
 }
 
@@ -154,7 +216,7 @@ impl From<InvokeResponseBody> for Body {
 struct Page {
     window: WebviewWindow<MockRuntime>,
     channel: Arc<Mutex<Vec<(CallbackFn, usize, Body)>>>,
-    _app: tauri::App<MockRuntime>,
+    app: tauri::App<MockRuntime>,
 }
 
 impl Page {
@@ -169,6 +231,7 @@ impl Page {
                 true
             })
             .invoke_handler(handler)
+            .manage(AcpSessions::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
@@ -177,13 +240,25 @@ impl Page {
         Self {
             window,
             channel,
-            _app: app,
+            app,
         }
     }
 
     fn invoke(&self, name: &str, body: impl Into<InvokeBody>) -> Received {
-        let reply = tauri::test::get_ipc_response(
-            &self.window,
+        let reply = self.send(name, body).recv().expect("the call was answered");
+        Received {
+            reply: match reply {
+                InvokeResponse::Ok(body) => Ok(body.into()),
+                InvokeResponse::Err(refusal) => Err(refusal.0),
+            },
+            channel: std::mem::take(&mut *self.channel.lock().unwrap()),
+        }
+    }
+
+    /// Sends the call and leaves its reply to come.
+    fn send(&self, name: &str, body: impl Into<InvokeBody>) -> Receiver<InvokeResponse> {
+        let (reply, replied) = mpsc::sync_channel(1);
+        self.window.as_ref().clone().on_message(
             tauri::webview::InvokeRequest {
                 cmd: name.into(),
                 callback: CallbackFn(0),
@@ -199,16 +274,17 @@ impl Page {
                 headers: reqwest::header::HeaderMap::default(),
                 invoke_key: tauri::test::INVOKE_KEY.to_string(),
             },
+            Box::new(move |_, _, answer, _, _| {
+                let _ = reply.send(answer);
+            }),
         );
-        Received {
-            reply: reply.map(Body::from),
-            channel: std::mem::take(&mut *self.channel.lock().unwrap()),
-        }
+        replied
     }
 }
 
 fn composed() -> Page {
-    Page::answered_by(Arc::clone(&PAGE).before(command_list()))
+    let transport = PageTransport::new(Arc::clone(&MINT), register_shelf);
+    Page::answered_by(transport.before(command_list()))
 }
 
 fn json_text(text: &str) -> Body {
@@ -300,15 +376,30 @@ fn listed_commands() -> Vec<&'static str> {
         .collect()
 }
 
-/// Asked with null, which no input struct decodes from, so a held operation refuses unread.
-fn held_by<'a>(catalogue: &Catalogue, names: &[&'a str]) -> Vec<&'a str> {
-    let is_held = |name: &&str| {
-        !matches!(
-            catalogue.dispatch(&PAGE.mint.caller(), name, &Value::Null),
-            Err(Failure::UnknownOperation)
-        )
-    };
-    names.iter().copied().filter(is_held).collect()
+fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
+    let mut names: Vec<_> = catalogue.names().collect();
+    names.sort_unstable();
+    names
+}
+
+/// The names of the generated maps, by which the page may call. Nothing stands behind one the
+/// catalogue lost: the page would read `Command … not found`.
+fn names_the_page_may_call() -> Vec<String> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/shared/contract");
+    let mut names: Vec<_> = std::fs::read_dir(&folder)
+        .expect("the generated contract")
+        .map(|entry| entry.expect("a generated file").path())
+        .filter(|file| file.extension().is_some_and(|ending| ending == "ts"))
+        .flat_map(|file| {
+            let text = std::fs::read_to_string(&file).expect("a generated file is text");
+            text.lines()
+                .filter_map(|line| line.strip_prefix("  ")?.split_once(": { kind: '"))
+                .map(|(name, _)| name.to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    names.sort_unstable();
+    names
 }
 
 #[test]
@@ -316,15 +407,31 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let commands = listed_commands();
     assert!(commands.contains(&"read_vault_binary_file"));
     assert!(commands.len() > 250, "only {} read", commands.len());
-    let catalogue = app_catalogue().expect("every operation has a name of its own");
+    let page = composed();
+    let catalogue = catalogue_of(page.app.handle(), crate::register_operations)
+        .expect("every operation has a name of its own");
+    let operations = names_of(&catalogue);
+    let callable = names_the_page_may_call();
+    assert!(!callable.is_empty(), "no name read from the contract");
     assert_eq!(
-        held_by(&catalogue, &commands),
-        IN_BOTH,
-        "one name, two answers: take the command off the list, or name it in IN_BOTH"
+        operations, callable,
+        "the app's catalogue and src/shared/contract/ differ: call the domain's `register` in lib.rs"
     );
+    let in_both: Vec<_> = commands
+        .iter()
+        .filter(|name| operations.contains(name))
+        .collect();
+    assert!(in_both.is_empty(), "take {in_both:?} off the command list");
+    let shelf = catalogue_of(page.app.handle(), register_shelf).expect("no name twice");
     assert_eq!(
-        held_by(&PAGE.catalogue, &["named_twice", "no_such_command"]),
-        ["named_twice"]
+        names_of(&shelf),
+        [
+            "broken_thread",
+            "named_twice",
+            "reader_thread",
+            "shelf_book",
+            "shelf_on_a_dead_mount",
+        ]
     );
 }
 
@@ -355,13 +462,24 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
     );
     assert_eq!(
         ask(json!({ "shelfPosition": 9 }).into()),
-        Err(json!("no-book-there"))
+        Err(json!({ "code": "no-book-there", "class": "changed", "retry": { "kind": "never" } }))
     );
     for wrong in [
         InvokeBody::Json(json!({ "shelfPosition": 1, "shelfColour": "green" })),
+        InvokeBody::Json(json!({ "shelfPosition": "a secret" })),
+        InvokeBody::Json(json!({})),
+        InvokeBody::Json(json!(null)),
         InvokeBody::Raw(b"{\"shelfPosition\":1}".to_vec()),
+        InvokeBody::Raw(b"{\"shelfPosition\":".to_vec()),
     ] {
-        assert_eq!(ask(wrong), Err(json!("invalid-input")));
+        let refused = ask(wrong);
+        assert_eq!(
+            refused,
+            Err(
+                json!({ "code": "invalid-input", "class": "invalid", "retry": { "kind": "never" } })
+            ),
+            "[R-VAL-1] a transport hands every input on as it came"
+        );
     }
 }
 
@@ -372,4 +490,87 @@ fn a_fetch_reads_off_the_thread_that_took_the_call() {
         panic!("the fetch answers: {reply:?}");
     };
     assert_ne!(reader, serde_json::to_string(&this_thread()).unwrap());
+}
+
+#[test]
+fn a_read_that_never_returns_fails_on_time_and_every_other_read_still_answers() {
+    let page = composed();
+    let asks: Vec<_> = (0..40)
+        .map(|_| page.send("shelf_on_a_dead_mount", json!({})))
+        .collect();
+    for ask in asks {
+        let Ok(InvokeResponse::Err(refusal)) = ask.recv_timeout(Duration::from_secs(5)) else {
+            panic!("[C5] the page was left waiting for a read that never returns");
+        };
+        assert_eq!(
+            refusal.0,
+            json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 60_000 } })
+        );
+    }
+    assert_eq!(HELD_BY_THE_MOUNT.load(SeqCst), 2);
+    assert!(page.invoke("reader_thread", json!({})).reply.is_ok());
+    open_the_mount();
+}
+
+/// The app's log lines of this test program.
+struct AppLog(Mutex<Vec<String>>);
+
+static APP_LOG: AppLog = AppLog(Mutex::new(Vec::new()));
+
+impl log::Log for AppLog {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        let line = format!("{} {}", record.level(), record.args());
+        self.0.lock().unwrap().push(line);
+    }
+
+    fn flush(&self) {}
+}
+
+/// A failure streak is one line until the operation answers again, and a development build is told
+/// how long each fetch took.
+#[test]
+fn the_log_names_an_operation_with_its_code_or_its_time_and_never_what_was_sent() {
+    log::set_logger(&APP_LOG).expect("no other test keeps a log");
+    log::set_max_level(log::LevelFilter::Debug);
+    let page = composed();
+    for (name, input) in [
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("shelf_book", json!({ "shelfPosition": "a secret" })),
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("broken_thread", json!({})),
+        ("broken_thread", json!({})),
+        ("shelf_book", json!({ "shelfPosition": 1 })),
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("no_such_command", json!({})),
+    ] {
+        let _ = page.invoke(name, input);
+    }
+    let lines = std::mem::take(&mut *APP_LOG.0.lock().unwrap());
+    let of = |word: &str| -> Vec<_> { lines.iter().filter(|line| line.contains(word)).collect() };
+    assert_eq!(
+        of(" failed: "),
+        [
+            "WARN operation shelf_book failed: no-book-there",
+            "WARN operation shelf_book failed: invalid-input",
+            "ERROR operation broken_thread failed: atlas-defect",
+            "WARN operation shelf_book failed: no-book-there",
+        ]
+    );
+    let timed = of("operation broken_thread took ");
+    assert_eq!(timed.len(), 2, "{lines:?}");
+    for line in timed {
+        let took_ms = line
+            .strip_prefix("DEBUG operation broken_thread took ")
+            .and_then(|rest| rest.strip_suffix(" ms"));
+        assert!(
+            took_ms.is_some_and(|ms| ms.parse::<u64>().is_ok()),
+            "{line}"
+        );
+    }
+    assert!(of("a secret").is_empty(), "{lines:?}");
 }

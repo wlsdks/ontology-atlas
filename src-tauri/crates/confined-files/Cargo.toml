@@ -55,6 +55,8 @@ confined-files = { path = ".", features = ["test-hooks"] }
 proptest = "1"
 insta = { version = "1", features = ["json"] }
 tempfile = "3"
+# Reads each crate's manifest in the boundary test; `act-door`'s tests already bring it.
+toml = "1.2.3"
 
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }

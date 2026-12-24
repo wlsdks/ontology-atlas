@@ -110,10 +110,7 @@ async fn capture(
     #[cfg(unix)]
     if let Some(pid) = child.id() {
         // wait is polled only after EOF, so an inherited pipe cannot release this group's PID early.
-        let _ = crate::child_process::signal::signal_group(
-            pid,
-            crate::child_process::signal::Signal::KILL,
-        );
+        machine_calls::signal::kill_group_of_own_child(pid);
     }
     let _ = child.start_kill();
     let _ = child.wait().await;

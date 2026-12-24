@@ -9,13 +9,16 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use confined_files::fault_points::{Operation, perform};
+use confined_files::{StoredRecord, read_stored, replace_stored, set_aside};
 use serde::{Deserialize, Serialize};
 
 use crate::conversation_record::{ConversationRecord, GroupFile};
-use crate::durable_write::write_durably;
+use crate::undo_error::UndoError;
 use crate::vault_scan::VaultScan;
 
 const MARK_FILE: &str = "open-turn.json";
+/// The mark's format; one that names none is of it.
+const MARK_FORMAT: u32 = 1;
 
 /// What a conversation's record keeps of a turn cut short, and the app is told.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +32,8 @@ pub struct CutShortTurn {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OpenTurnMark {
+    #[serde(default)]
+    format: u32,
     pub(crate) conversation_id: String,
     pub(crate) turn: u32,
 }
@@ -38,21 +43,36 @@ fn mark_path(store: &Path) -> PathBuf {
 }
 
 impl OpenTurnMark {
-    pub(crate) fn write(&self, store: &Path) -> io::Result<()> {
-        write_durably(&mark_path(store), &serde_json::to_vec(self)?)
+    pub(crate) fn new(conversation_id: &str, turn: u32) -> Self {
+        Self {
+            format: MARK_FORMAT,
+            conversation_id: conversation_id.to_string(),
+            turn,
+        }
     }
 
-    /// The mark an earlier launch left; one that cannot be read names no conversation to tell.
-    pub(crate) fn left_in(store: &Path) -> Option<Self> {
-        serde_json::from_slice(&fs::read(mark_path(store)).ok()?).ok()
+    /// The mark an earlier launch left, or this one's.
+    pub(crate) fn read(store: &Path) -> io::Result<StoredRecord<Self>> {
+        read_stored(&mark_path(store), "format", MARK_FORMAT, |bytes| {
+            serde_json::from_slice(bytes)
+        })
     }
 
+    pub(crate) fn write(self, store: &Path) -> Result<(), UndoError> {
+        let bytes = serde_json::to_vec(&self)?;
+        let mut mark = Self::read(store)?.with(self)?;
+        let _best_effort = replace_stored(&mark_path(store), &mut mark, &bytes)?;
+        Ok(())
+    }
+
+    /// Removes this build's mark; a newer Atlas's stays.
     pub(crate) fn remove(store: &Path) -> io::Result<()> {
         let path = mark_path(store);
-        perform(Operation::Remove, &path, || match fs::remove_file(&path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        })
+        match Self::read(store)? {
+            StoredRecord::Absent | StoredRecord::Newer => Ok(()),
+            StoredRecord::Own(_) => perform(Operation::Remove, &path, || fs::remove_file(&path)),
+            StoredRecord::Damaged(_) => set_aside(&path).map(drop),
+        }
     }
 }
 

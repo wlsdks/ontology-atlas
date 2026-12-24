@@ -2,11 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StepTrailRead } from '@/shared/lib/work-status/tauri-work-status';
+import { lateAfter } from '@/tests/helpers/late-read';
 import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS, useStepTrail } from './use-step-trail';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readStepTrail: vi.fn(), isWorkStatusAvailable: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const trail = (serial: number, pid = 41): StepTrailRead => ({
@@ -139,5 +140,16 @@ describe('useStepTrail', () => {
     await settle(TRAIL_ASK_MS);
     expect(result.current.status).toBe('unsupported');
     expect(native.readStepTrail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the steps through a late answer and goes on from the serial held', async () => {
+    const { result } = open();
+    await settle(0);
+    const held = result.current;
+    native.readStepTrail.mockImplementationOnce(lateAfter(5000));
+    await settle(TRAIL_ASK_MS + 5000);
+    expect(result.current).toBe(held);
+    await settle(TRAIL_ASK_MS);
+    expect(native.readStepTrail).toHaveBeenLastCalledWith('/repo', 7);
   });
 });

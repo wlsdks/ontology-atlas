@@ -16,7 +16,7 @@ import { PortSocket } from './PortSocket';
 import { gigabytes, RESOURCE_FORM, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 import { SMALL_BUTTON_CLASS } from './small-button';
-import { askToStop, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
+import { askToStop, hasEnded, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
 import { StopQuestion } from './StopQuestion';
 import { useOpenFor } from './use-open-for';
 
@@ -204,12 +204,12 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
     const before = lastStopping.current;
     lastStopping.current = stoppingKey;
     if (stoppingKey !== null && before === null) rowOf(stoppingKey)?.focus({ preventScroll: true });
-    if (before === null || stoppingKey !== null || answered?.question.line.key !== before || answered.outcome.status !== 'stopped') return;
+    if (before === null || stoppingKey !== null || answered?.question.line.key !== before || !hasEnded(answered.outcome)) return;
     const row = rowOf(before);
     if (document.activeElement !== row && document.activeElement !== document.body) return;
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
     const place = row ? rows.indexOf(row) : -1;
-    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector('[data-status="stopped"]'));
+    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector('[data-status="stopped"], [data-status="endedUnchecked"]'));
     (next ?? list.current?.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
   });
   const takesFocus = useCallback(() => {
@@ -229,7 +229,7 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
           const { session } = line;
           const outcome = standing.get(line.key) ?? null;
           const stopping = run.stopping?.line.key === line.key;
-          const ended = outcome?.outcome.status === 'stopped';
+          const ended = outcome !== null && hasEnded(outcome.outcome);
           const now = present.get(line.key);
           const offer = ended ? null : (now?.offer ?? null);
           const asked = run.asked?.line.key === line.key ? run.asked : null;

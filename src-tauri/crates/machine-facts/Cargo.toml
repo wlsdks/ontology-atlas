@@ -1,0 +1,33 @@
+[package]
+name = "machine-facts"
+version = "0.1.0"
+description = "What Atlas holds of this computer: the one table of the person's processes, read once for everyone who asks"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "service"
+domain = "machine"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The lane that reads the table.
+actor-kit = { path = "../actor-kit" }
+# Why the table is unknown, in the one list the page also reads.
+atlas-contract = { path = "../atlas-contract" }
+# The kernel's answers.
+machine-calls = { path = "../machine-calls" }
+# The runtime the lane runs on.
+tokio = { version = "1.53.3", features = ["rt"] }
+
+[dev-dependencies]
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+tempfile = "3"
+tokio = { version = "1.53.3", features = ["test-util", "time"] }
+
+[lints]
+workspace = true

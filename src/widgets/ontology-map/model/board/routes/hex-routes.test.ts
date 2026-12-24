@@ -214,18 +214,26 @@ describe("hex board router", () => {
   it("routes into one region share a trunk", () => {
     const { nodes, edges } = dogfoodGraph();
     const { layout, lattice } = layOutHexBoard(nodes, edges);
-    // Two sources in one region, one target region: with bundling the second route reuses edges.
-    const region = layout.regions.find((r) => r.capabilityIds.length >= 4)!;
-    const target = layout.regions.find((r) => r.domainId !== region.domainId)!;
-    const shared = (bundleB: string) => {
+    // Two sources in one region, one target region: a second route of the same bundle runs along the first.
+    const shared = (from: readonly string[], target: string, bundleB: string) => {
       const router = new HexRouter(lattice);
-      const a = router.route([region.capabilityIds[0]!], [target.domainId], "T")!;
-      const b = router.route([region.capabilityIds[3]!], [target.domainId], bundleB)!;
+      const a = router.route([from[0]!], [target], "T")!;
+      const b = router.route([from[3]!], [target], bundleB)!;
       const edgesOf = (r: typeof a) => new Set(r.nodes.slice(0, -1).map((n, i) => `${Math.min(n, r.nodes[i + 1]!)}-${Math.max(n, r.nodes[i + 1]!)}`));
       const ea = edgesOf(a);
       return [...edgesOf(b)].filter((e) => ea.has(e)).length;
     };
-    expect(shared("T")).toBeGreaterThanOrEqual(shared("other"));
+    let bundled = 0;
+    let apart = 0;
+    for (const region of layout.regions.filter((r) => r.capabilityIds.length >= 4)) {
+      for (const target of layout.regions.filter((r) => r.domainId !== region.domainId)) {
+        const [same, other] = ["T", "other"].map((bundle) => shared(region.capabilityIds, target.domainId, bundle)) as [number, number];
+        expect(same, `${region.domainId} into ${target.domainId}`).toBeGreaterThanOrEqual(other);
+        bundled += same;
+        apart += other;
+      }
+    }
+    expect(bundled).toBeGreaterThan(apart);
   });
 
   it("never enters a closed node: with the strip above the board closed, routes stay under it", () => {
