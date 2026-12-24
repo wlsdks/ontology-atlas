@@ -417,9 +417,8 @@ impl Beside<'_> {
                 let r = (reach + tokens.cap_spacing / 2.0).max(clear);
                 let ground = layout.clusters.get(n).map_or(0.0, |c| c.footprint) + 2.0 * r;
                 let clear_of = |names| drawn.nearest_clear(own, from, r, names, grounds.stop);
-                let inside = |by: &Point| {
-                    hypot(from.x + by.x - own.x, from.y + by.y - own.y) <= ground
-                };
+                let inside =
+                    |by: &Point| hypot(from.x + by.x - own.x, from.y + by.y - own.y) <= ground;
                 let by = clear_of(&drawn.names)
                     .filter(inside)
                     .or_else(|| clear_of(&[]))

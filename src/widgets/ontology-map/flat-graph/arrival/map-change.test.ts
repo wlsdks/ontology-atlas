@@ -8,7 +8,7 @@ const MARK: DrawnMark = { x: 3, y: 4, r: 5, name: [] };
 
 function world(ids: readonly string[], relations: readonly [string, string][] = []) {
   const nodes = ids.map((id) => ({ id, kind: id.split(":")[0]!, x: 0, y: 0 }));
-  const contains = ids.flatMap((id) => (id.startsWith("capability:") ? [["domain:d", id] as const] : id.startsWith("element:") ? [["capability:a", id] as const] : []));
+  const contains = ids.flatMap((id): [string, string][] => (id.startsWith("capability:") ? [["domain:d", id]] : id.startsWith("element:") ? [["capability:a", id]] : []));
   return {
     nodes, nodeById: new Map(nodes.map((node) => [node.id, node])),
     edges: [

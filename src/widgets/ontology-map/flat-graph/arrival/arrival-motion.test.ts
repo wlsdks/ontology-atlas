@@ -10,7 +10,7 @@ const related = (count: number) => Array.from({ length: count }, (_, i) => ({ ke
 const gone = (id: string) => ({ id, x: 0, y: 0, r: 8, name: [] });
 
 /** A map that paints while the motion asks it to and sleeps otherwise. */
-function map({ reducedMotion = false, agentChanged = (_: string) => false, frameMs = FRAME } = {}) {
+function map({ reducedMotion = false, agentChanged = (): boolean => false, frameMs = FRAME } = {}) {
   let requested = false;
   let frames = 0;
   const motion = new ArrivalMotion(() => { requested = true; });
