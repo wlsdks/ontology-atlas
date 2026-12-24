@@ -360,7 +360,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null;
       },
       work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
-      acts_cut_off: () => [],
     };
 
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
