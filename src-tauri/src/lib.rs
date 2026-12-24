@@ -123,6 +123,7 @@ fn register_operations<R: tauri::Runtime>(
     git::operations::register(catalogue, &git::reads::Reads);
     vault::operations::register(catalogue, &vault::reads::Reads);
     features::register(app, catalogue);
+    organization::operations::register(catalogue, &organization::reads::Reads);
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -593,6 +594,7 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
+            organization::jobs::organization_keep_job_answer,
             vault::write::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,

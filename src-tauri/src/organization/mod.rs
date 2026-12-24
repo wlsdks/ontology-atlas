@@ -1,6 +1,6 @@
 //! The organization folder's commands: the Organization screen's one read, the brief before a
 //! meeting, the org chart, the report, the map (`map.rs`) and what a person makes by hand on it
-//! (`hand.rs`), the measures (`measures.rs`), each process's flow (`flow.rs`), Today and how sure
+//! (`hand.rs`), the jobs a person taught the AI (`jobs.rs`, read by `operations/`), the measures (`measures.rs`), each process's flow (`flow.rs`), Today and how sure
 //! each answer is (`today.rs`), the deliverables and each one judged line by line, the judge of an
 //! agent's write, a person's ruling and its Undo, and the read log. The rules
 //! are `organization_documents`; questions run on the read pool, what a
@@ -9,8 +9,11 @@
 
 pub(crate) mod flow;
 pub(crate) mod hand;
+pub(crate) mod jobs;
 pub(crate) mod map;
 pub(crate) mod measures;
+pub(crate) mod operations;
+pub(crate) mod reads;
 pub(crate) mod today;
 
 use std::collections::BTreeSet;

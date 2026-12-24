@@ -1,5 +1,6 @@
-//! A shop's settled rules (`docs/specs/2026-12-24-teach-the-ai-a-job.md`, "Storage and run"):
-//! `organization/rules/<kind>.md`, one append-only file per kind of inquiry and the only copy.
+//! The jobs a person taught the AI (`docs/specs/2026-12-24-teach-the-ai-a-job.md`, "What is kept"):
+//! `organization/rules/<job>.md`, one append-only file per job and the only copy. Every entry is
+//! somebody's words; the first is the sentence the job was named with.
 //!
 //! The reader is strict: a section holding any line it does not know is reported whole as not
 //! read, because half a rule can mean the opposite of the rule. An append changes no earlier byte
@@ -8,14 +9,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
+use atlas_contract::{Count, wire};
 use confined_files::VaultRoot;
 use icu_normalizer::ComposingNormalizerBorrowed;
-use serde::Serialize;
 use vault_document::Document;
 
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
+use crate::masking::mask;
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
@@ -24,28 +26,17 @@ use crate::source_text::composed_path;
 pub const RULES_DIR: &str = "organization/rules";
 /// The `type:` of a rules file.
 const RULES_TYPE: &str = "rules";
-/// The file name of a kind whose title has no letter or digit.
-const UNNAMED_KIND: &str = "rules";
-/// The most names read from the folder; a shop has tens of kinds.
+/// The file name of a job whose name has no letter or digit.
+const UNNAMED_JOB: &str = "job";
+/// The most names read from the folder; a person has tens of jobs.
 const RULES_NAMES_MAX: usize = 10_000;
 
 const QUESTION: &str = "question";
-const ANSWER: &str = "answer";
-const WHERE: &str = "where";
-const LOOKED_AT: &str = "replies looked at";
 const DECIDED_BY: &str = "decided by";
 const TYPED_BY: &str = "typed by";
 const DAY: &str = "day";
 const REPLACES: &str = "replaces";
-const FIELDS: [&str; 8] = [
-    QUESTION, ANSWER, WHERE, LOOKED_AT, DECIDED_BY, TYPED_BY, DAY, REPLACES,
-];
-
-/// The `answer:` of each kind of entry that is not the person's own words.
-pub(crate) const FILLED_IN: &str = "filled in each time";
-pub(crate) const PERSON_WRITES: &str = "a person writes the reply";
-const AI_DRAFTS: &str = "the AI drafts";
-const PERSON_REPLIES: &str = "a person replies";
+const FIELDS: [&str; 5] = [QUESTION, DECIDED_BY, TYPED_BY, DAY, REPLACES];
 
 /// Whether the vault path `path` names a rules file: `organization/rules/<name>.md`, one segment,
 /// the name not starting with `_` (the folder's furniture) or `.`.
@@ -58,57 +49,31 @@ pub fn is_rules_path(path: &str) -> bool {
         })
 }
 
-/// How a person settled a blank.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "is", rename_all = "camelCase")]
-pub enum SettledAnswer {
-    /// The rule, in the person's own words.
-    Words { words: String },
-    /// The value differs per order: the reply leaves it blank, and where to find it, when they said.
-    FilledIn { place: Option<String> },
-    /// A person writes the whole reply to this question; the AI writes none.
-    PersonWrites,
-}
-
-/// What an entry of a rules file says.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(untagged)]
-pub enum EntryAnswer {
-    Settled(SettledAnswer),
-    HandOver(HandOver),
-}
-
-/// Who answers the whole kind. Read here; nothing writes one yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum HandOver {
-    AiDrafts { replies_looked_at: u32 },
-    PersonReplies,
-}
-
-/// One entry of a rules file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RuleEntry {
+/// One entry of a job's file.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobEntry {
     pub number: u32,
-    /// The blank it settles, in a few words.
-    pub blank: String,
+    /// What it is about, in a few words: the blank it settles, or the job's name for the sentence
+    /// the job was named with.
+    pub about: String,
     pub question: Option<String>,
-    pub answer: EntryAnswer,
+    pub words: String,
     pub decided_by: String,
     pub typed_by: String,
-    pub day: Day,
+    /// `YYYY-MM-DD`.
+    pub day: String,
     /// The earlier entry this one retires.
     pub replaces: Option<u32>,
 }
 
 /// Why a section is not read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotReadReason {
     /// Text above the first section, other than the file's own heading.
     OutsideSection,
-    /// The heading is not `<number>. <blank>`.
+    /// The heading is not `<number>. <about>`.
     NoNumber,
     /// An earlier section has the same number; that one still counts.
     NumberUsedTwice,
@@ -116,78 +81,78 @@ pub enum NotReadReason {
     UnknownLine,
     FieldTwice,
     FieldMissing,
-    /// Both words and an `answer:`, neither, an unknown `answer:`, or a field of another answer.
-    Answer,
+    /// Nothing is quoted.
+    NoWords,
     Day,
     /// `replaces:` names no earlier section.
     Replaces,
 }
 
-/// A part of a rules file that is kept in it and counts as no rule.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// A part of a job's file that is kept in it and counts as no rule.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotRead {
-    /// The 1-based line of the file it starts on.
-    pub line: usize,
+    /// The line of the file it starts on, from 1.
+    pub line: Count,
     /// That line, without `## `.
     pub heading: String,
     pub reason: NotReadReason,
 }
 
-/// Why a whole file is not read as a rules file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RulesFileProblem {
-    /// Its text or its frontmatter cannot be read: why.
-    Unreadable(String),
+/// Why a whole file is not read as a job.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobFileProblem {
+    /// Its text or its frontmatter cannot be read.
+    Unreadable,
     /// Its `type:` is not `rules`.
     NotRules,
     NoTitle,
 }
 
-impl RulesFileProblem {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Unreadable(_) => "unreadable",
-            Self::NotRules => "not-rules",
-            Self::NoTitle => "no-title",
-        }
-    }
-}
-
-/// A rules file, read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// A job's file, read.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RulesFile {
-    /// The kind of inquiry.
+    /// The job's name.
     pub title: String,
-    pub entries: Vec<RuleEntry>,
+    pub entries: Vec<JobEntry>,
     pub not_read: Vec<NotRead>,
     /// The highest number any section carries, read or not.
-    #[serde(skip)]
     highest: u32,
 }
 
-impl RuleEntry {
-    /// The person's answer, `None` when the entry is about who answers the whole kind.
-    pub fn settled(&self) -> Option<&SettledAnswer> {
-        match &self.answer {
-            EntryAnswer::Settled(answer) => Some(answer),
-            EntryAnswer::HandOver(_) => None,
-        }
-    }
-}
-
 impl RulesFile {
+    /// A job nothing is kept of yet, as its file would say it: the sentence is its one entry.
+    pub fn of_sentence(name: &str, sentence: &str) -> Result<Self, KeepRefusal> {
+        let title = name_of(name).ok_or(KeepRefusal::Name)?;
+        let words = words_to_keep(sentence).ok_or(KeepRefusal::Sentence)?;
+        Ok(Self {
+            entries: vec![JobEntry {
+                number: 1,
+                about: title.clone(),
+                question: None,
+                words,
+                decided_by: String::new(),
+                typed_by: String::new(),
+                day: String::new(),
+                replaces: None,
+            }],
+            title,
+            not_read: Vec::new(),
+            highest: 1,
+        })
+    }
+
     /// Reads a rules file. Linear in its length but for the ordered set of numbers.
-    pub fn read(text: &str) -> Result<Self, RulesFileProblem> {
-        let frontmatter = OrganizationDocument::read(text)
-            .map_err(|reason| RulesFileProblem::Unreadable(reason.to_string()))?;
+    pub fn read(text: &str) -> Result<Self, JobFileProblem> {
+        let frontmatter =
+            OrganizationDocument::read(text).map_err(|_| JobFileProblem::Unreadable)?;
         if frontmatter.text("type") != Some(RULES_TYPE) {
-            return Err(RulesFileProblem::NotRules);
+            return Err(JobFileProblem::NotRules);
         }
         let title = visible_text(frontmatter.text("title").unwrap_or_default());
         if title.is_empty() {
-            return Err(RulesFileProblem::NoTitle);
+            return Err(JobFileProblem::NoTitle);
         }
         let mut file = Self {
             title,
@@ -213,7 +178,7 @@ impl RulesFile {
                 headed = true;
             } else if !line.trim().is_empty() {
                 self.not_read.push(NotRead {
-                    line: first_line + at,
+                    line: line_count(first_line + at),
                     heading: line.trim().to_string(),
                     reason: NotReadReason::OutsideSection,
                 });
@@ -223,18 +188,18 @@ impl RulesFile {
         for (line, heading, lines) in sections {
             let numbered = heading
                 .split_once(". ")
-                .and_then(|(number, blank)| Some((written_number(number)?, blank.trim())));
+                .and_then(|(number, about)| Some((written_number(number)?, about.trim())));
             let read = match numbered {
                 None => Err(NotReadReason::NoNumber),
                 Some((number, _)) if seen.contains(&number) => Err(NotReadReason::NumberUsedTwice),
-                Some((number, blank)) => read_section(number, blank, &lines, &seen),
+                Some((number, about)) => read_section(number, about, &lines, &seen),
             };
             // A number counts as used even when the rest of its section is not read.
             seen.extend(numbered.map(|(number, _)| number));
             match read {
                 Ok(entry) => self.entries.push(entry),
                 Err(reason) => self.not_read.push(NotRead {
-                    line,
+                    line: line_count(line),
                     heading: heading.to_string(),
                     reason,
                 }),
@@ -243,8 +208,18 @@ impl RulesFile {
         self.highest = seen.last().copied().unwrap_or_default();
     }
 
+    /// Every standing entry with who decided and who typed it, in the words of the file, for the
+    /// clipboard. The fields are called what `names` says, in the reader's language.
+    pub fn copy_text(&self, names: &FieldNames<'_>) -> String {
+        let sections: Vec<String> = self
+            .standing()
+            .map(|entry| section_text(entry, names))
+            .collect();
+        format!("# {}\n\n{}", self.title, sections.join("\n"))
+    }
+
     /// The entries no later one replaces, in file order. Two that differ both stand.
-    pub fn standing(&self) -> impl Iterator<Item = &RuleEntry> {
+    pub fn standing(&self) -> impl Iterator<Item = &JobEntry> {
         let retired: BTreeSet<u32> = self
             .entries
             .iter()
@@ -256,6 +231,10 @@ impl RulesFile {
     }
 }
 
+fn line_count(line: usize) -> Count {
+    Count::of(u64::try_from(line).unwrap_or(u64::MAX))
+}
+
 /// `text` as a number written the one way Atlas writes it: no sign, no leading zero.
 fn written_number(text: &str) -> Option<u32> {
     let number: u32 = text.parse().ok()?;
@@ -265,32 +244,13 @@ fn written_number(text: &str) -> Option<u32> {
 /// The section `number`, under the numbers of the sections `above` it.
 fn read_section(
     number: u32,
-    blank: &str,
+    about: &str,
     lines: &[&str],
     above: &BTreeSet<u32>,
-) -> Result<RuleEntry, NotReadReason> {
+) -> Result<JobEntry, NotReadReason> {
     let SectionLines { words, fields } = SectionLines::read(lines)?;
     let field = |name: &str| fields.get(name).cloned();
     let needed = |name: &str| field(name).ok_or(NotReadReason::FieldMissing);
-    let answer = match (words, fields.get(ANSWER).map(String::as_str)) {
-        (Some(words), None) => EntryAnswer::Settled(SettledAnswer::Words { words }),
-        (None, Some(FILLED_IN)) => EntryAnswer::Settled(SettledAnswer::FilledIn {
-            place: field(WHERE),
-        }),
-        (None, Some(PERSON_WRITES)) => EntryAnswer::Settled(SettledAnswer::PersonWrites),
-        (None, Some(AI_DRAFTS)) => EntryAnswer::HandOver(HandOver::AiDrafts {
-            replies_looked_at: written_number(&needed(LOOKED_AT)?).ok_or(NotReadReason::Answer)?,
-        }),
-        (None, Some(PERSON_REPLIES)) => EntryAnswer::HandOver(HandOver::PersonReplies),
-        _ => return Err(NotReadReason::Answer),
-    };
-    let takes_place = matches!(answer, EntryAnswer::Settled(SettledAnswer::FilledIn { .. }));
-    let takes_count = matches!(answer, EntryAnswer::HandOver(HandOver::AiDrafts { .. }));
-    if (fields.contains_key(WHERE) && !takes_place)
-        || (fields.contains_key(LOOKED_AT) && !takes_count)
-    {
-        return Err(NotReadReason::Answer);
-    }
     let replaces = match fields.get(REPLACES) {
         None => None,
         Some(replaced) => Some(
@@ -299,14 +259,17 @@ fn read_section(
                 .ok_or(NotReadReason::Replaces)?,
         ),
     };
-    Ok(RuleEntry {
+    Ok(JobEntry {
         number,
-        blank: visible_text(blank),
+        about: visible_text(about),
         question: field(QUESTION),
-        answer,
+        words: words.ok_or(NotReadReason::NoWords)?,
         decided_by: needed(DECIDED_BY)?,
         typed_by: needed(TYPED_BY)?,
-        day: Day::parse(&needed(DAY)?).ok_or(NotReadReason::Day)?,
+        day: Day::parse(&needed(DAY)?)
+            .ok_or(NotReadReason::Day)?
+            .as_str()
+            .to_string(),
         replaces,
     })
 }
@@ -355,46 +318,47 @@ impl<'a> SectionLines<'a> {
     }
 }
 
-/// The section of `entry`, as the file holds it.
-fn section_text(entry: &RuleEntry) -> String {
-    let mut text = format!("## {}. {}\n\n", entry.number, entry.blank);
-    if let EntryAnswer::Settled(SettledAnswer::Words { words }) = &entry.answer {
-        for line in words_of(words).lines() {
-            text.push_str(if line.is_empty() { ">" } else { "> " });
-            text.push_str(line);
-            text.push('\n');
-        }
+/// What the fields of an entry are called where it is written.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldNames<'a> {
+    pub question: &'a str,
+    pub decided_by: &'a str,
+    pub typed_by: &'a str,
+    pub day: &'a str,
+}
+
+/// As the file has them.
+const FILE_NAMES: FieldNames<'static> = FieldNames {
+    question: QUESTION,
+    decided_by: DECIDED_BY,
+    typed_by: TYPED_BY,
+    day: DAY,
+};
+
+/// The section of `entry`, without the entry it replaces.
+fn section_text(entry: &JobEntry, names: &FieldNames<'_>) -> String {
+    let mut text = format!("## {}. {}\n\n", entry.number, entry.about);
+    for line in entry.words.lines() {
+        text.push_str(if line.is_empty() { ">" } else { "> " });
+        text.push_str(line);
         text.push('\n');
     }
-    let mut field = |name: &str, value: &str| text.push_str(&format!("- {name}: {value}\n"));
-    if let Some(question) = &entry.question {
-        field(QUESTION, question);
-    }
-    match &entry.answer {
-        EntryAnswer::Settled(SettledAnswer::Words { .. }) => {}
-        EntryAnswer::Settled(SettledAnswer::FilledIn { place }) => {
-            field(ANSWER, FILLED_IN);
-            if let Some(place) = place {
-                field(WHERE, place);
-            }
+    text.push('\n');
+    let fields = [
+        (names.question, entry.question.as_deref()),
+        (names.decided_by, Some(&*entry.decided_by)),
+        (names.typed_by, Some(&*entry.typed_by)),
+        (names.day, Some(&*entry.day)),
+    ];
+    for (name, value) in fields {
+        if let Some(value) = value {
+            text.push_str(&format!("- {name}: {value}\n"));
         }
-        EntryAnswer::Settled(SettledAnswer::PersonWrites) => field(ANSWER, PERSON_WRITES),
-        EntryAnswer::HandOver(HandOver::AiDrafts { replies_looked_at }) => {
-            field(ANSWER, AI_DRAFTS);
-            field(LOOKED_AT, &replies_looked_at.to_string());
-        }
-        EntryAnswer::HandOver(HandOver::PersonReplies) => field(ANSWER, PERSON_REPLIES),
-    }
-    field(DECIDED_BY, &entry.decided_by);
-    field(TYPED_BY, &entry.typed_by);
-    field(DAY, entry.day.as_str());
-    if let Some(replaced) = entry.replaces {
-        field(REPLACES, &replaced.to_string());
     }
     text
 }
 
-/// A rules file and its place.
+/// A job's file and its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RulesDocument {
     pub path: String,
@@ -402,21 +366,21 @@ pub struct RulesDocument {
     pub file: RulesFile,
 }
 
-/// Every rules file of a folder, in path order.
+/// Every job of a folder, in path order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RulesFolder {
     pub documents: Vec<RulesDocument>,
     /// The path of each file that is not read, and why.
-    pub not_read: Vec<(String, RulesFileProblem)>,
+    pub not_read: Vec<(String, JobFileProblem)>,
 }
 
 impl RulesFolder {
-    /// `files`: each path with its text, or why it cannot be read as text.
-    pub fn of(files: impl IntoIterator<Item = (String, Result<String, String>)>) -> Self {
+    /// `files`: each path with its text, `None` when it cannot be read as text.
+    pub fn of(files: impl IntoIterator<Item = (String, Option<String>)>) -> Self {
         let mut folder = Self::default();
         for (path, text) in files {
             let read = text
-                .map_err(RulesFileProblem::Unreadable)
+                .ok_or(JobFileProblem::Unreadable)
                 .and_then(|text| RulesFile::read(&text).map(|file| (text, file)));
             match read {
                 Ok((text, file)) => folder.documents.push(RulesDocument { path, text, file }),
@@ -430,7 +394,20 @@ impl RulesFolder {
         folder
     }
 
-    /// The rules files of `root`; none when the folder is not there.
+    /// The job at `path`.
+    pub fn document(&self, path: &str) -> Result<&RulesDocument, KeepRefusal> {
+        let composed = composed_path(path);
+        let is_path = |held: &str| composed_path(held) == composed;
+        match self.documents.iter().find(|held| is_path(&held.path)) {
+            Some(held) => Ok(held),
+            None if self.not_read.iter().any(|(held, _)| is_path(held)) => {
+                Err(KeepRefusal::NotReadable)
+            }
+            None => Err(KeepRefusal::NoJob),
+        }
+    }
+
+    /// The jobs of `root`; none when the folder is not there.
     pub fn read(root: &VaultRoot) -> io::Result<Self> {
         let names = match root.list_names(RULES_DIR, RULES_NAMES_MAX) {
             Ok(names) => names,
@@ -449,122 +426,126 @@ impl RulesFolder {
                 }),
         ))
     }
-
-    /// Every standing entry with who decided and who typed it, in the words of the files, for the
-    /// clipboard. Empty when nothing stands.
-    pub fn copy_text(&self) -> String {
-        let mut kinds = Vec::new();
-        for RulesDocument { file, .. } in &self.documents {
-            let sections: Vec<String> = file
-                .standing()
-                .map(|entry| {
-                    // The entry it replaced is not in the copy.
-                    section_text(&RuleEntry {
-                        replaces: None,
-                        ..entry.clone()
-                    })
-                })
-                .collect();
-            if !sections.is_empty() {
-                kinds.push(format!("# {}\n\n{}", file.title, sections.join("\n")));
-            }
-        }
-        kinds.join("\n")
-    }
 }
 
-fn read_text(root: &VaultRoot, path: &str) -> Result<String, String> {
+fn read_text(root: &VaultRoot, path: &str) -> Option<String> {
     let slug = path.strip_suffix(".md").unwrap_or(path);
-    let file = root.read_path(slug).map_err(|error| error.to_string())?;
-    let snapshot = file
-        .read_snapshot()
-        .map_err(|error| error.to_string())?
-        .ok_or("the file is gone")?;
-    String::from_utf8(snapshot.bytes).map_err(|_| "the file is not UTF-8 text".to_string())
+    let snapshot = root.read_path(slug).ok()?.read_snapshot().ok()??;
+    String::from_utf8(snapshot.bytes).ok()
 }
 
-/// A person's answer to one blank of the kind `kind`.
+/// The job an answer belongs to.
 #[derive(Debug, Clone, Copy)]
-pub struct RuleRequest<'a> {
-    pub kind: &'a str,
-    pub blank: &'a str,
+pub enum TaughtJob<'a> {
+    /// One with a file: its path.
+    Kept(&'a str),
+    /// One nothing is kept of yet: its name and the sentence the person said it in.
+    New { name: &'a str, sentence: &'a str },
+}
+
+/// A person's answer about one job.
+#[derive(Debug, Clone, Copy)]
+pub struct AnswerToKeep<'a> {
+    pub job: TaughtJob<'a>,
+    /// The name of the blank it settles, or what it corrects.
+    pub about: &'a str,
     pub question: Option<&'a str>,
-    pub answer: &'a SettledAnswer,
+    pub words: &'a str,
     pub decided_by: &'a str,
     pub typed_by: &'a str,
     pub today: &'a Day,
-    /// The standing entry of the same kind this one retires.
-    pub replaces: Option<u32>,
 }
 
-/// Why a rule was not kept.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RuleRefusal {
-    /// The kind's title is empty or longer than [`HAND_TITLE_MAX_CHARS`].
-    Kind,
-    /// The blank's name is empty, too long, or holds the `[[` or `]]` that marks a blank.
-    Blank,
-    /// The rule has no words.
+/// Why an answer was not kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeepRefusal {
+    /// The job's name is empty or longer than [`HAND_TITLE_MAX_CHARS`].
+    Name,
+    /// The job's sentence has no words.
+    Sentence,
+    /// What the answer is about is empty, too long, or holds the `[[` or `]]` that marks a blank.
+    About,
+    /// The answer has no words.
     Words,
     DecidedBy,
     TypedBy,
-    /// The entry to retire does not stand in this kind's file.
-    Replaces(u32),
-    /// The file this kind would be written beside cannot be read: its path.
-    NotReadable(String),
+    /// No file is at the job's path.
+    NoJob,
+    /// The job's file cannot be read as one.
+    NotReadable,
     /// Every numbered name up to [`NAME_NUMBER_LIMIT`] is taken, or the file's last number is used.
-    NoFreeName(String),
-    /// The file would not read back as it was with this one entry more: its path.
-    ReadBack(String),
+    NoFreeName,
+    /// The file would not read back as it was with this one answer more.
+    ReadBack,
 }
 
-impl RuleRefusal {
-    pub fn code(&self) -> &'static str {
+impl KeepRefusal {
+    pub fn code(self) -> &'static str {
         match self {
-            Self::Kind => "kind",
-            Self::Blank => "blank",
+            Self::Name => "name",
+            Self::Sentence => "sentence",
+            Self::About => "about",
             Self::Words => "words",
             Self::DecidedBy => "decided-by",
             Self::TypedBy => "typed-by",
-            Self::Replaces(_) => "replaces",
-            Self::NotReadable(_) => "not-readable",
-            Self::NoFreeName(_) => "no-free-name",
-            Self::ReadBack(_) => "read-back",
+            Self::NoJob => "no-job",
+            Self::NotReadable => "not-readable",
+            Self::NoFreeName => "no-free-name",
+            Self::ReadBack => "read-back",
         }
     }
 }
 
-/// A rule ready to be written; its write's receipt is what Undo takes.
+/// An answer ready to be written; its write's receipt is what Undo takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewRule {
+pub struct KeptAnswer {
     pub path: String,
+    /// The job's name as its file has it: numbered when another job already had the name asked for.
+    pub name: String,
     pub number: u32,
     pub write: HandWrite,
 }
 
-/// Appends the person's answer to its kind's file, which is made when the kind has none. `taken`
-/// says whether anything on disk already has a path.
-pub fn new_rule(
+/// Appends the person's answer to its job's file. A new job's file is made with the job's sentence
+/// as its first entry. Phone numbers and the like are masked in every typed text ([`mask`]).
+/// `taken` says whether anything on disk already has a path.
+pub fn keep_answer(
     folder: &RulesFolder,
-    request: &RuleRequest<'_>,
+    answer: &AnswerToKeep<'_>,
     taken: impl Fn(&str) -> bool,
-) -> Result<NewRule, RuleRefusal> {
-    let kind = name_of(request.kind).ok_or(RuleRefusal::Kind)?;
-    let key = fact_name_key(&kind);
-    let held = folder
-        .documents
-        .iter()
-        .find(|document| fact_name_key(&document.file.title) == key);
-    let (path, before) = match held {
-        Some(document) => (document.path.clone(), Some(document.text.as_str())),
-        None => (free_path(folder, &kind, taken)?, None),
+) -> Result<KeptAnswer, KeepRefusal> {
+    let (path, name, before, text) = match answer.job {
+        TaughtJob::Kept(path) => {
+            let held = folder.document(path)?;
+            let text = held.text.as_str();
+            (
+                held.path.clone(),
+                held.file.title.clone(),
+                Some(text),
+                text.to_string(),
+            )
+        }
+        TaughtJob::New { name, sentence } => {
+            let name = free_title(folder, &name_of(name).ok_or(KeepRefusal::Name)?)?;
+            let path = free_path(folder, &name, taken)?;
+            let first = AnswerToKeep {
+                about: &name,
+                question: None,
+                words: sentence,
+                ..*answer
+            };
+            let (_, text) =
+                append(&empty_file(&name), &first).map_err(|refusal| match refusal {
+                    KeepRefusal::Words => KeepRefusal::Sentence,
+                    other => other,
+                })?;
+            (path, name, None, text)
+        }
     };
-    let (number, after) = match before {
-        Some(text) => append(&path, text, request)?,
-        None => append(&path, &empty_file(&kind), request)?,
-    };
-    Ok(NewRule {
+    let (number, after) = append(&text, answer)?;
+    Ok(KeptAnswer {
         number,
+        name,
         write: HandWrite {
             files: vec![FileWrite {
                 path: path.clone(),
@@ -576,47 +557,53 @@ pub fn new_rule(
     })
 }
 
-/// A typed name on one line, `None` when it is empty or too long.
+/// A typed name on one line, masked; `None` when it is empty or too long.
 fn name_of(typed: &str) -> Option<String> {
-    let name = visible_text(typed);
+    let name = mask(&visible_text(typed));
     (1..=HAND_TITLE_MAX_CHARS)
         .contains(&name.chars().count())
         .then_some(name)
 }
 
-fn empty_file(kind: &str) -> String {
+fn empty_file(name: &str) -> String {
     format!(
-        "---\ntype: {RULES_TYPE}\ntitle: {}\n---\n\n# {kind}\n",
-        double_quoted(kind)
+        "---\ntype: {RULES_TYPE}\ntitle: {}\n---\n\n# {name}\n",
+        double_quoted(name)
     )
 }
 
-/// The path of a new kind's file. Two titles can make one slug (`3%` and `3`), so a slug another file has takes a number.
+/// `name`, or its first numbered form no job of the folder has: an agent names a job, so two can
+/// come with one name, and neither may swallow the other's rules.
+fn free_title(folder: &RulesFolder, name: &str) -> Result<String, KeepRefusal> {
+    let used: BTreeSet<String> = folder
+        .documents
+        .iter()
+        .map(|document| fact_name_key(&document.file.title))
+        .collect();
+    std::iter::once(name.to_string())
+        .chain((2..=NAME_NUMBER_LIMIT).map(|number| format!("{name} {number}")))
+        .find(|title| !used.contains(&fact_name_key(title)))
+        .ok_or(KeepRefusal::NoFreeName)
+}
+
+/// The path of a new job's file. Two names can make one slug (`3%` and `3`), so a slug another file
+/// has takes a number.
 fn free_path(
     folder: &RulesFolder,
-    kind: &str,
+    name: &str,
     taken: impl Fn(&str) -> bool,
-) -> Result<String, RuleRefusal> {
-    let base = slug_of_title(kind).unwrap_or_else(|| UNNAMED_KIND.to_string());
-    let first = format!("{RULES_DIR}/{base}.md");
-    // The file that cannot be read may be this kind's own; a second one would split its rules.
-    if let Some((path, _)) = folder
-        .not_read
-        .iter()
-        .find(|(path, _)| *composed_path(path) == *first)
-    {
-        return Err(RuleRefusal::NotReadable(path.clone()));
-    }
+) -> Result<String, KeepRefusal> {
+    let base = slug_of_title(name).unwrap_or_else(|| UNNAMED_JOB.to_string());
     let used = |path: &str| {
         let is_path = |held: &str| *composed_path(held) == *path;
         taken(path)
             || folder.documents.iter().any(|held| is_path(&held.path))
             || folder.not_read.iter().any(|(held, _)| is_path(held))
     };
-    std::iter::once(first)
+    std::iter::once(format!("{RULES_DIR}/{base}.md"))
         .chain((2..=NAME_NUMBER_LIMIT).map(|number| format!("{RULES_DIR}/{base}-{number}.md")))
         .find(|path| !used(path))
-        .ok_or(RuleRefusal::NoFreeName(base))
+        .ok_or(KeepRefusal::NoFreeName)
 }
 
 /// The person's words with every kind of line break one `\n`, composed (NFC), without control
@@ -640,41 +627,27 @@ fn words_of(typed: &str) -> String {
     lines.join("\n").trim_matches('\n').to_string()
 }
 
-/// `text` with the entry `request` makes after it, and that entry's number. Every byte of `text`
-/// stays, and the result is read back.
-fn append(path: &str, text: &str, request: &RuleRequest<'_>) -> Result<(u32, String), RuleRefusal> {
-    let was = RulesFile::read(text).map_err(|_| RuleRefusal::NotReadable(path.to_string()))?;
-    if let Some(replaced) = request.replaces
-        && !was.standing().any(|entry| entry.number == replaced)
-    {
-        return Err(RuleRefusal::Replaces(replaced));
-    }
-    let optional = |typed: Option<&str>| typed.map(visible_text).filter(|typed| !typed.is_empty());
-    let answer = match request.answer {
-        SettledAnswer::Words { words } => SettledAnswer::Words {
-            words: Some(words_of(words))
-                .filter(|words| !visible_text(words).is_empty())
-                .ok_or(RuleRefusal::Words)?,
-        },
-        SettledAnswer::FilledIn { place } => SettledAnswer::FilledIn {
-            place: optional(place.as_deref()),
-        },
-        SettledAnswer::PersonWrites => SettledAnswer::PersonWrites,
-    };
-    let entry = RuleEntry {
-        number: was
-            .highest
-            .checked_add(1)
-            .ok_or_else(|| RuleRefusal::NoFreeName(path.to_string()))?,
-        blank: name_of(request.blank)
+/// [`words_of`] what was typed, masked; `None` when it says nothing.
+fn words_to_keep(typed: &str) -> Option<String> {
+    Some(mask(&words_of(typed))).filter(|words| !visible_text(words).is_empty())
+}
+
+/// `text` with `answer` as an entry after it, and that entry's number. Every byte of `text` stays,
+/// and the result is read back.
+fn append(text: &str, answer: &AnswerToKeep<'_>) -> Result<(u32, String), KeepRefusal> {
+    let was = RulesFile::read(text).map_err(|_| KeepRefusal::NotReadable)?;
+    let line_of = |typed: &str| Some(mask(&visible_text(typed))).filter(|typed| !typed.is_empty());
+    let entry = JobEntry {
+        number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
+        about: name_of(answer.about)
             .filter(|name| !name.contains("[[") && !name.contains("]]"))
-            .ok_or(RuleRefusal::Blank)?,
-        question: optional(request.question),
-        answer: EntryAnswer::Settled(answer),
-        decided_by: optional(Some(request.decided_by)).ok_or(RuleRefusal::DecidedBy)?,
-        typed_by: optional(Some(request.typed_by)).ok_or(RuleRefusal::TypedBy)?,
-        day: request.today.clone(),
-        replaces: request.replaces,
+            .ok_or(KeepRefusal::About)?,
+        question: answer.question.and_then(line_of),
+        words: words_to_keep(answer.words).ok_or(KeepRefusal::Words)?,
+        decided_by: line_of(answer.decided_by).ok_or(KeepRefusal::DecidedBy)?,
+        typed_by: line_of(answer.typed_by).ok_or(KeepRefusal::TypedBy)?,
+        day: answer.today.as_str().to_string(),
+        replaces: None,
     };
     let line_ending = Document::from_text(text).line_ending();
     let mut after = text.to_string();
@@ -682,7 +655,7 @@ fn append(path: &str, text: &str, request: &RuleRequest<'_>) -> Result<(u32, Str
         after.push_str(line_ending);
     }
     after.push_str(line_ending);
-    after.push_str(&section_text(&entry).replace('\n', line_ending));
+    after.push_str(&section_text(&entry, &FILE_NAMES).replace('\n', line_ending));
     let number = entry.number;
     let mut expected = was;
     expected.entries.push(entry);
@@ -690,6 +663,6 @@ fn append(path: &str, text: &str, request: &RuleRequest<'_>) -> Result<(u32, Str
     if RulesFile::read(&after).as_ref() == Ok(&expected) {
         Ok((number, after))
     } else {
-        Err(RuleRefusal::ReadBack(path.to_string()))
+        Err(KeepRefusal::ReadBack)
     }
 }
