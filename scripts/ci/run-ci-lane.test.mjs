@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, commandLoads, encodeLanePlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
+import { buildImpactPlan, commandLoads, decide, decodePlan, encodeLanePlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCiLane, runCommands, runMachine } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
@@ -68,6 +68,18 @@ test('a related sweep with a quoted source after plain ones is planned at once a
     const joined = commands.filter((command) => command.includes("'src/app/routes/$locale/_app/changes.tsx'"));
     assert.equal(joined.length, 1, shard);
     assert.ok(joined[0].includes('vitest-related-changed') && joined[0].endsWith(`--shard=${shard}`), joined[0]);
+  }
+});
+
+test('a pull request runs the near tests, and only main tries a failed test again', () => {
+  const files = ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'];
+  const unit = (eventName, plan) => commandsForLane({ lane: 'unit', plan, base: 'abc123', eventName }).filter((command) => / --project=/.test(command));
+  const decided = (eventName) => decide({ base: 'abc123', head: 'def456', files, eventName });
+  for (const [eventName, near, again] of [['pull_request', true, false], ['repository_dispatch', false, true]]) {
+    const commands = unit(eventName, decodePlan(encodeLanePlan(decided(eventName))));
+    assert.equal(commands.length, 2, eventName);
+    assert.equal(commands[0].includes(' --near -- '), near, commands[0]);
+    assert.ok(commands.every((command) => command.includes(' --retry=1') === again), eventName);
   }
 });
 

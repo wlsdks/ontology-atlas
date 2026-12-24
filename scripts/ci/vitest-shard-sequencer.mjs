@@ -84,6 +84,10 @@ export class VitestTimingsReporter {
 
   onTestModuleEnd(testModule) {
     if (!this.file) return;
+    // Only main's run tries a failed test again, and nobody opens a green run to look for one.
+    for (const test of testModule.children.allTests()) {
+      if (test.diagnostic()?.flaky) console.log(`::warning title=A test failed, then passed::${testModule.moduleId.slice(this.root.length + 1)} > ${test.fullName}`);
+    }
     const d = testModule.diagnostic();
     const ms = d.environmentSetupDuration + d.prepareDuration + d.collectDuration + d.setupDuration + d.duration;
     try {

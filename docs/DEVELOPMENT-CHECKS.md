@@ -277,7 +277,9 @@ MCP program against its size ceiling.
 Before merge, a pull request's Checks run every contract test, whatever
 changed, and beside them what the change can affect: changed-file lint, the
 typecheck, and the unit suites whose import graph reaches it (a message part
-counts as its composed catalogue). `pnpm checks:changed` plans the same suite
+counts as its composed catalogue). A pull request runs those within two imports, the quick ones and the
+nearest of every changed file (`scripts/ci/near-tests.mjs`); main's hourly run starts every one, and there a
+failed test is tried once more, because a red main holds every merge. `pnpm checks:changed` plans the same suite
 once (`pnpm test:contracts`), documents included: a contract reads the tree from
 disk as often as through an import, so no list of files can say which one judges
 a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).
@@ -316,9 +318,10 @@ run yet:
 
 The runs of `Checks` on main share one group: a run that began finishes, and of those waiting only the
 newest stays. Such a run plans, and its ratchets compare, from the newest commit of main whose own run
-was green, and without one it runs every lane. One whose Git tree an earlier Checks run passed in every job (the
-pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and
-says which run it reused, when the commit before it was green. The full set, including `pnpm knip` and every unit test, runs on a
+was green, and without one it runs every lane. One whose Git tree an earlier run of main or the full
+set passed in every job (`scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and says which
+run it reused, when the commit before it was green; a pull request's pass never counts, because it leaves
+its far tests to main. The full set, including `pnpm knip` and every unit test, runs on a
 manual run without `compare_to`, which every release requires on its commit, so
 a suite no plan reached turns that run red before the release ships; `pnpm pr:land` and `pnpm main:health`, which every agent
 session reads as it starts, warn while main's runs are red. The tests
