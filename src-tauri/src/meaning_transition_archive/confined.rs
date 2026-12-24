@@ -1,4 +1,5 @@
 use super::{MeaningTransitionRootIdentity, checked_root};
+#[cfg(unix)]
 use std::fs;
 #[cfg(unix)]
 use std::io::{Read, Write};

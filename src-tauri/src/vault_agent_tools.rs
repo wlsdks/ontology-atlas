@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use crate::coded_error::coded;
 use crate::llm::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
-use crate::vault::{plainly_spelled, project_root};
+use crate::vault::project_root;
 
 mod agent_folder;
 mod bound_folders;
@@ -183,6 +183,11 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 fn stands_in_refused_repository(vault: &Path) -> bool {
     vault.ancestors().any(|folder| folder.join(".git").exists())
         && !matches!(crate::git::find_repo_root(vault), Ok(Some(_)))
+}
+
+/// Without the `\\?\` Windows may put before a real path.
+fn plainly_spelled(folder: PathBuf) -> PathBuf {
+    confined_files::real_path(&folder).unwrap_or(folder)
 }
 
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.

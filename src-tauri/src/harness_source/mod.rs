@@ -9,9 +9,7 @@ mod tests;
 
 pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::vault::{
-    bound_inside_a_hidden_folder, normalize_relative_path, resolve_binding_metadata,
-};
+use crate::vault::{normalize_relative_path, resolve_binding_metadata};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -52,14 +50,15 @@ pub(crate) fn authorized_source_root(
             "unsupported_platform" => "harness-unsupported-platform",
             _ => "harness-binding-unreadable",
         })?;
-    if let Some(reason) = crate::vault::vault_root_rejection(&binding.root) {
+    if let Some(reason) = binding.rejection() {
         return Err(format!("source-root-rejected: {reason}"));
     }
-    let root = crate::vault::GrantedSource::named(&binding.root.to_string_lossy())?;
-    if bound_inside_a_hidden_folder(&root) {
+    if binding.is_hidden_below_its_grant() {
         return Err("harness-source-root-hidden".into());
     }
-    Ok(root.into_path())
+    binding
+        .granted()
+        .map(crate::vault::GrantedSource::into_path)
 }
 
 /// `class` is the link target's class, not the request's.

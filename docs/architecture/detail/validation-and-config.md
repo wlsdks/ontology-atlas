@@ -158,8 +158,9 @@ part with no-follow), and a query, which has no port, cannot touch a path at all
 `verbatim`, and a `VaultRoot` or a `VaultSidecar` opened outside `GrantedVault` and `GrantedSource`, and the family lint file sends every open
 to `confined-files`. The grant is asked before the disk: a relative path, or a share or a device outside
 every grant, is refused unlooked-at (`may_look_at` in `src-tauri/src/vault/scope.rs`), as asking about a
-share signs the person in to its host. A granted vault is held by its real path
-(`VaultSidecar::of_real_path`), so a link put in its place since is refused. `RelativePath` lands with the first operation that takes one.
+share signs the person in to its host. A granted folder is kept by its real path
+(`VaultSidecar::of_real_path`, `VaultRoot::of_real_path`), so its records, a listing and a file named in
+it are refused once a link has taken its place. A file already listed is read without asking again. `RelativePath` lands with the first operation that takes one.
 
 **R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** The older
 commands answer "not granted" until then. A launch that cannot name its data folder has read them too,

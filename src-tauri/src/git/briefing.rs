@@ -227,14 +227,16 @@ fn merged_line_tip(root: &Path) -> Result<(String, Option<String>), String> {
 pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refusal> {
     let vault = GrantedVault::named_or_code(vault_path).map_err(|_| "unreadable")?;
     let binding = resolve_binding_metadata(&vault, project).map_err(|_| "no-source")?;
-    crate::vault::GrantedSource::named(&binding.root.to_string_lossy())
-        .map_err(|refusal| Refusal::of_source(refusal, &binding.root))?;
+    let root = binding
+        .granted()
+        .map_err(|refusal| Refusal::of_source(refusal, Path::new(&binding.path_text())))?
+        .into_path();
     verify_identity(&binding).map_err(|_| "stale")?;
     if binding.kind != "git" {
         return Err("not-repository".into());
     }
-    let (head, line) = merged_line_tip(&binding.root)?;
-    let metadata = fs::metadata(&binding.root).map_err(|_| "unreadable")?;
+    let (head, line) = merged_line_tip(&root)?;
+    let metadata = fs::metadata(&root).map_err(|_| "unreadable")?;
     let vault_metadata = fs::metadata(&vault).map_err(|_| "unreadable")?;
     #[cfg(unix)]
     let object = {
@@ -263,7 +265,7 @@ pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refu
             source_id: binding.source_id,
             vault_object,
         },
-        root: binding.root,
+        root,
         head,
         line,
         object,

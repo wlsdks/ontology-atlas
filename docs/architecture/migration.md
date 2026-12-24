@@ -1100,22 +1100,30 @@ pass the door (S10).
     Its commands and `http` also stand on Tauri: the window, its state and the one runtime.
 - 2026-12-24: S33 part 3, `vault` and `open_vault`, as built. Two modules, a door each: `git` stands
   between them, so one module would tie the cycle S31 untied. Their inner modules are private, and T24
-  leaves `commands`, `operations` and `reads` to `lib.rs`.
+  leaves `commands`, `launch`, `operations` and `reads` to `lib.rs`, and lets no file take a door under
+  another name.
   - Before, others used 65 shipped names of `vault`, all past its top through 14 inner modules, and six
-    of `scope` had a second name at the crate's root, which no rule saw. The top has 52 now, five of
-    them for Windows, and ten for tests. `open_vault` has seven: a pool, what the log leaves out, and
+    of `scope` had a second name at the crate's root, which no rule saw. The top has 36 now, and
+    twelve for tests. `open_vault` has seven: a pool, what the log leaves out, and
     three answers that replace the four states `lib.rs` put together.
   - A `GrantedVault` or a `GrantedSource` is what the check of a grant answers with, and a caller reads
-    from it: a text, the held folder, the records. The old reader without links took any path and asked
+    from it: a text, an open file, the folder, the records. The old reader without links took any path and asked
     no grant; seven callers outside `vault` used it. A `VaultRoot` opened from a bare path is refused by
     Clippy, as a `VaultSidecar` was, and seven places say why they may: four of Git's, for the repository around the vault,
     one of `llm`, which stands below the grants, and two of `vault` itself.
+  - The folder is kept as a path. A `VaultRoot` made by its real path refuses to name or list a file
+    once that path leads elsewhere, for a window opened before too. A file already listed is read
+    without asking again, so a folder replaced during one listing can still be read until it ends.
+  - What grants a folder is not on the door: the two pickers are commands of `vault`, and the grant of
+    a verified launch stands in `launch`.
+  - A `BoundSource` keeps its folder to itself until its grant is asked, which refuses one that is
+    hidden below the grant. Only Harness asked that before; Gray area and Merged now ask for a pick.
   - A write still takes the text of the path, and asks the grant itself at each call, so none passes it.
     Taking a `GrantedVault` there would hold a grant across a chain of saves, while a folder can be taken
     off the list between two.
   - `std::fs` on a path a module put together still compiles, as a granted folder lends its path to Git
     and to the walks. Closing that is the family lint file of R-VAL-5, one family at a time.
-  - One launch, `vault::initialize`, reads the grants, the last places and the undo stores; `lib.rs`
+  - One launch, `vault::launch::initialize`, reads the grants, the last places and the undo stores; `lib.rs`
     names no file of the app's data for them.
 - 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
   now on, not from S10: a trial that day found that a new code passed every check without a sentence.

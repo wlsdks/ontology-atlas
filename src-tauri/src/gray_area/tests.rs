@@ -585,12 +585,7 @@ impl PickedNotes {
             _scope: scope,
             _folder: folder,
             vault,
-            shop: BoundSource {
-                root: shop,
-                source_id: String::new(),
-                kind: "git".into(),
-                binding_digest: String::new(),
-            },
+            shop: BoundSource::at(&shop),
             documents: vec![json!({"slug":"pay","path":"src/pay.ts"})],
         }
     }
@@ -625,24 +620,18 @@ fn code_newer_than_its_note_is_found_for_a_person_who_picked_only_the_notes() {
 fn dates_that_cannot_be_read_fail_the_check() {
     let mut picked = PickedNotes::new();
     let not_granted = tempfile::tempdir().unwrap();
-    let shop = std::mem::replace(&mut picked.shop.root, not_granted.path().to_path_buf());
+    let shop = std::mem::replace(&mut picked.shop, BoundSource::at(not_granted.path()));
     assert_eq!(picked.drift(), Err("source-root-not-granted".into()));
 
-    fs::write(shop.join(".git/config"), "[core\n").unwrap();
+    fs::write(Path::new(&shop.path_text()).join(".git/config"), "[core\n").unwrap();
     assert_eq!(picked.drift(), Err("vault_unavailable".into()));
-    let refused = crate::git::code_dates(
-        &BoundSource {
-            root: shop,
-            ..picked.shop
-        },
-        &[],
-    );
+    let refused = crate::git::code_dates(&shop, &[]);
     assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
 }
 
 #[test]
 fn a_folder_without_git_has_no_dates_and_fails_nothing() {
     let picked = PickedNotes::new();
-    fs::remove_dir_all(picked.shop.root.join(".git")).unwrap();
+    fs::remove_dir_all(Path::new(&picked.shop.path_text()).join(".git")).unwrap();
     assert_eq!(picked.drift(), Ok(Vec::new()));
 }

@@ -269,7 +269,7 @@ fn device_inode(path: &Path) -> Option<(u64, u64)> {
     fs::metadata(path).ok().map(|meta| (meta.dev(), meta.ino()))
 }
 
-pub(crate) fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, String> {
+fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, String> {
     let root = canonical_root(root_path)?;
     let canonical_path = crate::verbatim::canonicalize(path).map_err(|err| err.to_string())?;
     if !canonical_path.starts_with(&root) {
@@ -322,7 +322,7 @@ pub(super) fn open_real_file(real: &Path) -> Result<fs::File, String> {
 }
 
 #[cfg(not(unix))]
-pub(crate) fn resolve_write_target_inside(
+pub(super) fn resolve_write_target_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
@@ -379,7 +379,7 @@ fn create_folders_below(
 
 /// A held folder's refusal as the words every vault write answers with.
 #[cfg(windows)]
-pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
+fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
     match error {
         ::confined_files::HeldFolderError::Elsewhere { .. } => {
             "resolved path must stay inside the selected vault".to_string()
@@ -393,7 +393,7 @@ pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
 /// goes through it, so a junction swapped in after the path was resolved is refused and no file
 /// is created by its path.
 #[cfg(windows)]
-pub(crate) fn held_parent(
+pub(super) fn held_parent(
     target: &Path,
 ) -> Result<(::confined_files::HeldFolder, &std::ffi::OsStr), String> {
     let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
@@ -411,7 +411,7 @@ fn create_folders_below(_: &Path, _: &Path, folder: &Path) -> Result<(), String>
 /// Every missing folder of `path`, a resolved target inside the vault of `root_path`, made as
 /// [`create_folders_below`] makes them, and then the whole of `path` checked inside the vault.
 #[cfg(windows)]
-pub(crate) fn create_directory_inside(root_path: &str, path: &Path) -> Result<(), String> {
+pub(super) fn create_directory_inside(root_path: &str, path: &Path) -> Result<(), String> {
     let root = canonical_root(root_path)?;
     let mut ancestor = path;
     while !ancestor.exists() {
@@ -427,7 +427,7 @@ pub(crate) fn create_directory_inside(root_path: &str, path: &Path) -> Result<()
     ensure_inside_canonical(root_path, path).map(|_| ())
 }
 
-pub(crate) fn resolve_directory_target_inside(
+pub(super) fn resolve_directory_target_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {

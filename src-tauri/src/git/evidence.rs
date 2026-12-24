@@ -14,7 +14,7 @@ pub(super) mod text;
 use super::repo::{find_repo_root_or_refusal, require_repo_root};
 use super::runner::hardened_repository;
 use crate::coded_error::coded;
-use crate::vault::{BoundSource, GrantedSource, GrantedVault};
+use crate::vault::{BoundSource, GrantedVault};
 
 #[cfg(test)]
 mod tests;
@@ -159,7 +159,7 @@ pub(crate) fn code_dates(
     connected: &BoundSource,
     files: &[String],
 ) -> Result<HashMap<String, String>, String> {
-    let folder = GrantedSource::named(&connected.root.to_string_lossy())?.into_path();
+    let folder = connected.granted()?.into_path();
     match find_repo_root_or_refusal(&folder)? {
         Some(top) if top == folder => code_changes(top, files).map(dates_of),
         _ => Ok(HashMap::new()),

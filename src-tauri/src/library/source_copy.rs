@@ -67,10 +67,8 @@ fn copy_source_into_after_check(
     source: &mut Watched<'_, impl Read>,
     after_check: impl FnOnce(),
 ) -> Result<Option<(String, u64, String)>, String> {
-    let probe =
-        crate::vault::resolve_write_target_inside(root_path, &format!("{folder_relative}/name"))?;
-    after_check();
-    let (folder, _) = crate::vault::held_parent(&probe)?;
+    let (folder, _) =
+        crate::vault::GrantedVault::named(root_path)?.hold_folder(folder_relative, after_check)?;
     create_copy(&folder, names, source)
 }
 
@@ -217,12 +215,14 @@ pub(super) fn place_source_at(
     use std::os::windows::fs::MetadataExt;
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
 
-    let folder_path = crate::vault::resolve_directory_target_inside(root_path, folder_relative)?;
-    if !folder_path.is_dir() {
+    let vault = crate::vault::GrantedVault::named(root_path)?;
+    if !vault
+        .existing(folder_relative)
+        .is_ok_and(|folder| folder.is_dir())
+    {
         return Err("import-destination-not-a-folder".into());
     }
-    let folder =
-        ::confined_files::HeldFolder::open(&folder_path).map_err(crate::vault::held_refusal)?;
+    let (folder, folder_path) = vault.hold_folder(folder_relative, || {})?;
     let target = folder_path.join(name);
     match fs::symlink_metadata(&target) {
         Err(error) if error.kind() == ErrorKind::NotFound => {

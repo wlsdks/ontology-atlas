@@ -262,7 +262,9 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
             &crate::vault::GrantedVault::at(Path::new(&vault)),
             "shop",
         );
-        bound.map(|bound| bound.root)
+        bound
+            .and_then(|bound| bound.granted())
+            .map(crate::vault::GrantedSource::into_path)
     };
     let running = || json!(read_project_source_bindings(vault.clone()));
     let map = json!(read_project_source(vault.clone(), "shop".into(), scope()));

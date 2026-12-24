@@ -76,6 +76,22 @@ impl GrantedVault {
         scope::open_real_file(&self.existing(relative)?)
     }
 
+    /// The folder `relative`, made when it is missing, held open for writes into it, and its real
+    /// path. Windows has no `openat`: a junction swapped in after the path was resolved, which is when
+    /// `after_check` runs, is refused by the handle.
+    #[cfg(windows)]
+    pub(crate) fn hold_folder(
+        &self,
+        relative: &str,
+        after_check: impl FnOnce(),
+    ) -> Result<(confined_files::HeldFolder, PathBuf), String> {
+        let inside = format!("{relative}/name");
+        let target = scope::resolve_write_target_inside(&self.0.to_string_lossy(), &inside)?;
+        after_check();
+        let (folder, _) = scope::held_parent(&target)?;
+        Ok((folder, target.parent().unwrap_or(&target).to_path_buf()))
+    }
+
     /// The files Atlas keeps beside its notes.
     #[expect(
         clippy::disallowed_methods,

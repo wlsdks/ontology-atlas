@@ -447,7 +447,7 @@ pub fn preview_gray_area_scope(
     crate::blocking::in_place(|| {
         let vault = crate::vault::GrantedVault::named(&vault_path).map_err(Value::String)?;
         let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
-        if let Some(reason) = crate::vault::vault_root_rejection(&binding.root) {
+        if let Some(reason) = binding.rejection() {
             return Err(json!(format!("vault-root-rejected:{reason}")));
         }
         if selected_source_path.is_some() != expected_binding_digest.is_some()
@@ -458,7 +458,7 @@ pub fn preview_gray_area_scope(
             return Err(json!("binding_changed"));
         }
         if let Some(selected) = selected_source_path
-            && crate::verbatim::canonicalize(selected).ok().as_ref() != Some(&binding.root)
+            && !binding.is_at(&selected)
         {
             return Err(json!("source_selection_mismatch"));
         }
@@ -473,12 +473,12 @@ pub fn preview_gray_area_scope(
                     (code, Some(detail))
                 });
             return Err(
-                json!({"code":code,"detail":detail,"sourcePath":binding.root.to_string_lossy(),"bindingDigest":binding.binding_digest}),
+                json!({"code":code,"detail":detail,"sourcePath":binding.path_text(),"bindingDigest":binding.binding_digest}),
             );
         }
         verify_identity(&binding).map_err(Value::String)?;
         Ok(
-            json!({"projectSlug":project_slug,"sourcePath":binding.root.to_string_lossy(),"sourceId":binding.source_id,"bindingDigest":binding.binding_digest,"maxFiles":MAX_FILES}),
+            json!({"projectSlug":project_slug,"sourcePath":binding.path_text(),"sourceId":binding.source_id,"bindingDigest":binding.binding_digest,"maxFiles":MAX_FILES}),
         )
     })
 }

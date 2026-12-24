@@ -9,19 +9,59 @@ use confined_files::sha256_hex;
 use serde_json::Value;
 
 use super::granted::{GrantedSource, GrantedVault};
-use super::scope::may_look_at;
+use super::opened_project::bound_inside_a_hidden_folder;
+use super::scope::{may_look_at, vault_root_rejection};
 
+/// The folder is no caller's to read until [`Self::granted`] says so: the page and an agent can write
+/// its path.
 pub(crate) struct BoundSource {
-    pub root: PathBuf,
+    root: PathBuf,
     pub source_id: String,
     pub kind: String,
     pub binding_digest: String,
 }
 
 impl BoundSource {
-    /// The grant of the connected folder, asked now, for the reads of its files.
+    /// The grant of the connected folder, asked now, for the reads of its files. One that lies hidden
+    /// below its grant has none of its own, as a person picks such a folder by itself.
     pub(crate) fn granted(&self) -> Result<GrantedSource, String> {
-        GrantedSource::named(&self.root.to_string_lossy())
+        let folder = GrantedSource::named(&self.path_text())?;
+        if bound_inside_a_hidden_folder(&folder) {
+            return Err("source-root-not-granted".into());
+        }
+        Ok(folder)
+    }
+
+    /// Whether only that stands in the way of [`Self::granted`].
+    pub(crate) fn is_hidden_below_its_grant(&self) -> bool {
+        bound_inside_a_hidden_folder(&self.root)
+    }
+
+    /// Why the folder is never code, whoever granted it.
+    pub(crate) fn rejection(&self) -> Option<&'static str> {
+        vault_root_rejection(&self.root)
+    }
+
+    /// The path to show a person who is asked about the folder.
+    pub(crate) fn path_text(&self) -> String {
+        self.root.to_string_lossy().into_owned()
+    }
+
+    /// Whether the folder a person just picked is this one.
+    pub(crate) fn is_at(&self, picked: &str) -> bool {
+        may_look_at(Path::new(picked))
+            && crate::verbatim::canonicalize(picked).is_ok_and(|real| real == self.root)
+    }
+
+    #[cfg(test)]
+    #[cfg(unix)]
+    pub(crate) fn at(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            source_id: String::new(),
+            kind: "git".into(),
+            binding_digest: String::new(),
+        }
     }
 }
 
@@ -130,6 +170,23 @@ mod tests {
             bound.unwrap().granted().unwrap_err(),
             "source-root-not-granted"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_hidden_below_its_grant_is_granted_only_once_it_is_picked() {
+        let base = crate::test_folder::TestFolder::canonical("bound-hidden");
+        let hidden = base.join("shop/.private");
+        std::fs::create_dir_all(&hidden).unwrap();
+        let _scope = crate::vault::EnforcedScope::granting(&[]);
+        crate::vault::grant_source_root(&base.join("shop"));
+        assert!(BoundSource::at(&base.join("shop")).granted().is_ok());
+        assert_eq!(
+            BoundSource::at(&hidden).granted().unwrap_err(),
+            "source-root-not-granted"
+        );
+        crate::vault::grant_source_root(&hidden);
+        assert!(BoundSource::at(&hidden).granted().is_ok());
     }
 
     #[test]

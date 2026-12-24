@@ -57,20 +57,11 @@ pub(crate) use scope::vault_root_rejection;
 
 /// The parts below the vault, or a refusal of a path that climbs out.
 pub(crate) use scope::normalize_relative_path;
-/// A folder of the vault held open for a write, on Windows, which has no `openat`.
-#[cfg(windows)]
-pub(crate) use scope::{create_directory_inside, held_parent, held_refusal};
-#[cfg(not(unix))]
-pub(crate) use scope::{resolve_directory_target_inside, resolve_write_target_inside};
 
 // Which code belongs to a vault?
 
 /// The folder the app makes its own vaults in.
 pub(crate) use location::just_start_container;
-/// Whether a connected folder lies in a hidden or secret-named one below its grant.
-pub(crate) use opened_project::bound_inside_a_hidden_folder;
-/// Folders told apart by where they lead, and spelled as another program takes them.
-pub(crate) use opened_project::{is_same_folder, plainly_spelled, real_folder};
 /// The project whose `atlas` folder the vault is, by its real path or as the page spells it.
 pub(crate) use opened_project::{opened_project, project_root};
 /// The code folder the vault's own record connects to a project, with its grant asked or not yet.
