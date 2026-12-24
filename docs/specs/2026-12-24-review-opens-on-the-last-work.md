@@ -4,7 +4,7 @@ doc_type: spec
 status: current
 area: git
 date: 2026-12-24
-decisions: [11505f44-d4b1-4ec4-9c19-c22cd1567629]
+decisions: [11505f44-d4b1-4ec4-9c19-c22cd1567629, c2e90f5d-6088-4d70-888e-233512a8dd1a]
 ---
 
 # Review opens on the last work
