@@ -64,8 +64,10 @@ for an hour; the next build starts over. Longest quiet first. A folder that woul
 
 A folder goes only if all of this is true just before it goes:
 1. It is `target` beside a `Cargo.toml`, in a worktree Git lists, and no link. Git ignores it and tracks nothing in it.
-2. The profile folder holds Cargo's lock file, and was quiet for its step's time. It counts from the newest of the
-   profile folder, `build`, `incremental` and the folders directly inside `incremental`.
+2. The profile folder holds Cargo's lock file, and nothing was compiled in it for its step's time. That is read from the
+   newest time of the profile folder, `build`, `deps`, `incremental`, the folders directly inside `incremental` and
+   `.fingerprint`, and each `build/*/*/fingerprint`. A run that compiles nothing leaves no trace, so "unused" and "quiet"
+   mean "not compiled in" everywhere here.
 3. Atlas holds Cargo's locks until the delete is done. It opens the lock files and never makes or deletes one.
 4. No program runs from inside the folder, and no `cargo` or `cargo-nextest` works in that worktree.
 5. Only `incremental`, `build`, `deps` and `.fingerprint` go. Cargo's own notes go first, so a delete that is cut off
@@ -202,3 +204,5 @@ None.
   test takes no new top-level module of the app. **Stop** is an operation of its own, `build_output_stop`. On a disk that
   is not APFS the read answers that clearing is not offered, because nothing there says what a file holds alone. When
   step two would return 1 GB or more before any press and step one would not, the button offers step two at once.
+- 2026-12-25: the security review ran builds that moved only `deps` (Cargo 1.95) or a piece's `fingerprint` (1.100), so a
+  folder built seconds ago counted as unused for three hours. Rule 2 now counts every folder a build writes in.

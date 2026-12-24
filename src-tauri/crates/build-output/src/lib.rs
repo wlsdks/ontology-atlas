@@ -102,8 +102,9 @@ impl KeepFree {
 pub struct Candidate {
     pub tool: Tool,
     pub profile: PathBuf,
-    /// The newest time of the profile folder, `build`, `incremental` and each folder directly in
-    /// `incremental`.
+    /// When Cargo last compiled in it: the newest time of the profile folder, `build`, `deps`,
+    /// `incremental`, each folder directly in `incremental` and in `.fingerprint`, and each
+    /// `build/*/*/fingerprint`. A run that compiles nothing leaves no trace.
     pub last_used: SystemTime,
     /// Bytes the disk gains when `incremental` goes.
     pub incremental: u64,

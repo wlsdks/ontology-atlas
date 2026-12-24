@@ -71,7 +71,7 @@ impl Surroundings {
         self.worktrees.iter().map(|(folder, _)| folder.as_path())
     }
 
-    /// Every check that needs no lock, and when the folder was last used. A link in the profile's place is
+    /// Every check that needs no lock, and when Cargo last compiled in the folder. A link in the profile's place is
     /// not found, and `confined_files::HeldProfile` refuses one put there since.
     pub(super) fn check(
         &self,
@@ -221,18 +221,27 @@ fn folders_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The newest time of the profile folder, `build`, `incremental` and each folder directly in it.
+/// When Cargo last compiled here: the newest time of the profile folder and of the folders it writes in.
+/// Some builds move one of them alone: with no `incremental`, Cargo 1.95 moves `deps` and 1.100 the
+/// `fingerprint` of the piece it compiled. A run that compiles nothing moves none.
 fn last_used(profile: &Path) -> Option<SystemTime> {
-    let incremental = profile.join("incremental");
-    let mut newest = time_of(profile)?;
-    let sessions = folders_in(&incremental);
-    for folder in sessions
-        .iter()
-        .chain([&incremental, &profile.join("build")])
-    {
-        newest = newest.max(time_of(folder).unwrap_or(newest));
-    }
-    Some(newest)
+    let [incremental, fingerprints, build, deps] =
+        ["incremental", ".fingerprint", "build", "deps"].map(|part| profile.join(part));
+    let pieces = folders_in(&build)
+        .into_iter()
+        .flat_map(|package| folders_in(&package));
+    let notes = pieces.map(|piece| piece.join("fingerprint"));
+    let written = folders_in(&incremental)
+        .into_iter()
+        .chain(folders_in(&fingerprints))
+        .chain(notes)
+        .chain([incremental, build, deps]);
+    let newest = time_of(profile)?;
+    Some(
+        written
+            .filter_map(|folder| time_of(&folder))
+            .fold(newest, SystemTime::max),
+    )
 }
 
 fn time_of(path: &Path) -> Option<SystemTime> {

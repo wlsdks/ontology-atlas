@@ -549,6 +549,71 @@ fn a_folder_that_became_another_since_it_was_seen_stays() {
     }
 }
 
+/// Each is all that some build moved: `deps` with Cargo 1.95 and the piece's `fingerprint` with 1.100,
+/// after an edit and without `incremental`.
+#[test]
+fn a_folder_compiled_in_just_now_stays_whichever_folder_tells() {
+    for written in [
+        "deps",
+        ".fingerprint/app-1",
+        "build/app/1/fingerprint",
+        "build",
+        "incremental",
+        "incremental/app-1",
+    ] {
+        let desk = desk();
+        let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+        fs::create_dir_all(profile.join(written)).unwrap();
+        age(&profile, 3 * HOUR);
+        let folder = File::open(profile.join(written)).unwrap();
+        folder.set_modified(SystemTime::now()).unwrap();
+        let refused = desk.offer("whole-profile").unwrap_err();
+        assert_eq!(
+            refused["code"], "build-output-nothing-to-clear",
+            "{written}"
+        );
+        let figure = &desk.at_rest(true)["figure"];
+        assert_eq!(figure["wholeProfileBytes"], 0, "{written}");
+    }
+}
+
+/// The Cargo of this computer, asked the way that moves the least.
+#[test]
+fn a_real_build_after_an_edit_is_seen() {
+    let desk = desk();
+    let main = desk.main();
+    let manifest = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    fs::write(main.join("Cargo.toml"), manifest).unwrap();
+    fs::create_dir(main.join("src")).unwrap();
+    let check = |source: &str| {
+        fs::write(main.join("src/lib.rs"), source).unwrap();
+        let ran = Command::new("cargo")
+            .args(["check", "--offline", "--quiet"])
+            .env("CARGO_INCREMENTAL", "0")
+            .env_remove("CARGO_TARGET_DIR")
+            .current_dir(&main)
+            .output()
+            .unwrap();
+        assert!(
+            ran.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+    };
+    check("pub fn one() {}");
+    let profile = main.join("target/debug");
+    age(&profile, 3 * HOUR);
+    assert_eq!(
+        desk.offer("whole-profile").unwrap()["act"],
+        "build_output_clear"
+    );
+    check("pub fn two() -> u8 { 2 }");
+    assert!(
+        desk.offer("whole-profile").is_err(),
+        "it was built in just now"
+    );
+}
+
 #[test]
 fn the_longest_unused_goes_first_and_each_step_waits_its_own_time() {
     let desk = desk();
