@@ -21,6 +21,7 @@ vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) =
   runAgentTurn: ({ signal, onEvent }: { signal: AbortSignal; onEvent: AgentTurnEventHandler }) =>
     new Promise((resolve) => { app.turns.push({ signal, onEvent, finish: () => resolve('ended') }); }),
 }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => ({ useIsScreenOnShow: () => () => true }));
 vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
   applyHeldWrite: ({ heldId }: { heldId: string }) => new Promise((resolve) => {
     app.applied.push(heldId);
