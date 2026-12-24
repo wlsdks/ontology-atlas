@@ -31,6 +31,10 @@ export const rules = [
       /^\.agents\/.+/,
       /^\.codex\/.+/,
       /^\.mcp\.json$/,
+      // What the skills' scripts import from a checkout named at run time, so no import shows it.
+      /^scripts\/design\/look\/(?:folder-files|open-folder-program)\.mjs$/,
+      /^scripts\/lib\/benchmark\/construction-prompts\.mjs$/,
+      /^mcp\/scripts\/call-tool\.mjs$/,
     ],
   },
 ];
