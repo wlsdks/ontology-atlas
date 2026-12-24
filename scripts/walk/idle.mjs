@@ -8,8 +8,8 @@ import { setTimeout as wait } from "node:timers/promises";
 export const GIT_LOG = "git.log";
 const REAL_GIT = "/usr/bin/git";
 
-/** A `git` that writes down its arguments, one per line and an empty line at the end, and is then the real one. */
-export const countedGit = (log) => `#!/bin/sh\n{ printf '%s\\n' "$@"; echo; } >> '${log}'\nexec ${REAL_GIT} "$@"\n`;
+/** A `git` that writes down its arguments and is then the real one. One write a run, as the app runs several at once. */
+export const countedGit = (log) => `#!/bin/sh\nIFS='\t'\nprintf '%s\\n' "$*" >> '${log}'\nexec ${REAL_GIT} "$@"\n`;
 
 /** The subcommand of one run: what follows the options Git takes before it. */
 export function subcommandOf(args) {
@@ -19,8 +19,8 @@ export function subcommandOf(args) {
 }
 
 export function countRuns(log) {
-  const runs = log.split("\n\n").filter((run) => run.trim());
-  return tally(runs.map((run) => subcommandOf(run.split("\n").filter(Boolean))));
+  const runs = log.split("\n").filter(Boolean);
+  return tally(runs.map((run) => subcommandOf(run.split("\t"))));
 }
 
 export function tally(names) {

@@ -48,7 +48,7 @@ test("the hidden app has its own identity and a window that never shows or takes
 });
 
 test("one line of Git's log is counted by its subcommand, whatever options stand before it", () => {
-  const log = ["-c\ncore.fsmonitor=false\n--no-optional-locks\nstatus\n-z\n", "-C\n/repo\nrev-parse\nHEAD\n", "status\n"].join("\n");
+  const log = "-c\tcore.fsmonitor=false\t--no-optional-locks\tstatus\t-z\n-C\t/repo\trev-parse\tHEAD\nstatus\n";
   assert.deepEqual(countRuns(log), { status: 2, "rev-parse": 1 });
 });
 
