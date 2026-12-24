@@ -22,12 +22,12 @@ test("only a nightly run and a manual run titled as the full set count", () => {
   assert.equal(isFullSetRun(run(1, "", "completed", "success", "schedule")), true);
   assert.equal(isFullSetRun(run(2, "", "completed", "success", "workflow_dispatch", FULL_CHECKS_TITLE)), true);
   assert.equal(isFullSetRun(run(3, "", "completed", "success", "workflow_dispatch", "Checks")), false, "a dispatch compared with a branch");
-  assert.equal(isFullSetRun(run(4, "", "completed", "success", "push")), false, "a push reuses or plans an affected set");
+  assert.equal(isFullSetRun(run(4, "", "completed", "success", "repository_dispatch")), false, "a run of main reuses or plans an affected set");
   assert.equal(isFullSetRun(run(5, "", "completed", "success", "pull_request", FULL_CHECKS_TITLE)), false);
 });
 
-test("a green push run alone is refused, with the dispatch that starts a full run", () => {
-  const verdict = judgeFullChecksRuns({ runs: [run(1, "2026-12-11T10:00:00Z", "completed", "success", "push")] });
+test("a green run of main alone is refused, with the dispatch that starts a full run", () => {
+  const verdict = judgeFullChecksRuns({ runs: [run(1, "2026-12-11T10:00:00Z", "completed", "success", "repository_dispatch")] });
   assert.deepEqual([verdict.ok, verdict.state], [false, "absent"]);
   assert.equal(
     nextStepFor({ verdict, repo: "owner/name", ref: "v9.9.9" }),
@@ -48,14 +48,14 @@ test("the newest finished full run decides, and a newer full run still going is 
   assert.equal(judgeFullChecksRuns({ runs: [green, cancelled] }).ok, true, "a cancelled run carries no verdict");
 });
 
-test("the command refuses a commit with only a push run and prints the dispatch", () => {
+test("the command refuses a commit with only a run of main and prints the dispatch", () => {
   const dir = mkdtempSync(join(tmpdir(), "release-full-checks-"));
   try {
     const gh = join(dir, "gh");
     writeFileSync(
       gh,
       `#!/usr/bin/env node
-process.stdout.write(JSON.stringify([{ databaseId: 1, status: "completed", conclusion: "success", createdAt: "2026-12-11T10:00:00Z", event: "push", displayTitle: "x" }]));
+process.stdout.write(JSON.stringify([{ databaseId: 1, status: "completed", conclusion: "success", createdAt: "2026-12-11T10:00:00Z", event: "repository_dispatch", displayTitle: "x" }]));
 `,
     );
     chmodSync(gh, 0o755);

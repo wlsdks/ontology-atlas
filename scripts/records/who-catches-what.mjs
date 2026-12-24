@@ -78,6 +78,7 @@ function stableReleaseTimes() {
     .map(([, time]) => Number(time));
 }
 
+/** The window ended while every push to main ran Checks, so its verdicts are runs of `push`; main's hourly runs came later. */
 function checksConclusionOnMain() {
   const runs = gh(['run', 'list', '--workflow', 'Checks', '--branch', 'main', '--event', 'push', '--limit', '1000', '--json', 'headSha,conclusion']);
   const bySha = new Map();

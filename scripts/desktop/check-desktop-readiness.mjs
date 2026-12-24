@@ -569,7 +569,7 @@ if (
 
 if (
   /release:\s*\n\s+types:\s*\[published\]/.test(pagesDeployWorkflow) &&
-  /push:\s*\n\s+branches:\s*\[main\]/.test(pagesDeployWorkflow) &&
+  /repository_dispatch:\s*\n\s+types:\s*\[check-main\]/.test(pagesDeployWorkflow) &&
   /workflow_dispatch:/.test(pagesDeployWorkflow) &&
   /PAGES_BASE_URL:\s*https:\/\/ontologyatlas\.com/.test(pagesDeployWorkflow) &&
   /uses:\s*actions\/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38\b/.test(pagesDeployWorkflow) &&
@@ -585,10 +585,10 @@ if (
   /pnpm desktop:verify-download -- --tag="\$PUBLISHED_RELEASE_TAG"/.test(pagesDeployWorkflow) &&
   !/FIREBASE|firebase-tools|deploy --only hosting/.test(pagesDeployWorkflow)
 ) {
-  pass("GitHub Pages workflow builds the custom-domain root export, deploys the sole hosted download site on push/release, and verifies the hosted download route");
+  pass("GitHub Pages workflow builds the custom-domain root export, deploys the sole hosted download site with main's checks and on release, and verifies the hosted download route");
 } else {
   fail(
-    `.github/workflows/deploy-pages.yml must deploy GitHub Pages on push to main / release publication / manual dispatch, build at the ontologyatlas.com root without the retired /ontology-atlas base path, use Node 24 with Corepack ${pinnedPnpm} without pnpm/action-setup, upload+deploy the Pages artifact, verify the hosted download route at the canonical URL, verify published release assets on release, and never depend on Firebase`,
+    `.github/workflows/deploy-pages.yml must deploy GitHub Pages with main's checks / release publication / manual dispatch, build at the ontologyatlas.com root without the retired /ontology-atlas base path, use Node 24 with Corepack ${pinnedPnpm} without pnpm/action-setup, upload+deploy the Pages artifact, verify the hosted download route at the canonical URL, verify published release assets on release, and never depend on Firebase`,
   );
 }
 

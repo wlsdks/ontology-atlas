@@ -276,6 +276,14 @@ describe('Changed this conversation', () => {
     expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
   });
 
+  it('leaves the room to a running request, and says the app closed once it ends', async () => {
+    tauri.invoke.mockResolvedValue({ ...rename, cutShort: { changed: [] } });
+    const view = show(true);
+    expect(await screen.findByTestId('agent-undo-saved-line')).toBeInTheDocument();
+    view.rerender(box(false));
+    expect(await screen.findByTestId('agent-undo-cut-short')).toBeInTheDocument();
+  });
+
   it('says what holds a write back, and never calls a later write or a letter case the person\'s edit', async () => {
     const [first, second] = rename.groups;
     const groups = [

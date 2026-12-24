@@ -2,8 +2,8 @@
 /**
  * What main's own runs say about its health, the lines `pnpm pr:land` prints as warnings: a red or
  * stale whole browser run with its failing specs, a red post-merge ACP registry check, a red
- * post-merge Checks or Rust run, and a red or missing whole Rust run with what merged since the last
- * green one. Those lines reached only a landing log, so a red whole run went unread until a release
+ * post-merge Checks or Rust run, a red audit or website deploy, a head without its checks two hours
+ * after the newest start, and a red or missing whole Rust run with what merged since the last green one. Those lines reached only a landing log, so a red whole run went unread until a release
  * needed a green one.
  *
  * `pnpm main:health` prints them. `--session-start` is the SessionStart hooks' form: the answer is

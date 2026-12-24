@@ -1,6 +1,6 @@
 name: Dependency Audit
 
-# An advisory can land without a commit, so every merge to main rechecks the advisories, not only a
+# An advisory can land without a commit, so main's checks (`main-checks.yml`) reread the advisories, not only after a
 # merge that changed a manifest or lockfile; a pull request runs it only for those files. pnpm reads
 # the lockfiles; no dependency is installed.
 on:
@@ -10,9 +10,9 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/dependency-audit.yml"
-  push:
-    branches:
-      - main
+  # One start for every merge of the last hour (`main-checks.yml`).
+  repository_dispatch:
+    types: [check-main]
   workflow_dispatch:
 
 permissions:

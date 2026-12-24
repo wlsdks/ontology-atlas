@@ -356,15 +356,15 @@ test("a beta cut starts the browser suite, never refreshes /download, and prints
 });
 
 const GATE_WORKFLOWS = ["checks.yml", "windows-beta-check.yml"];
-const pushRun = { databaseId: 7, status: "completed", conclusion: "success", createdAt: "2026-01-01T00:00:00Z", event: "push", displayTitle: "a merge" };
-const gateRun = (overrides = {}) => ({ ...pushRun, databaseId: 8, event: "workflow_dispatch", displayTitle: "Checks: full set", ...overrides });
+const hourlyRun = { databaseId: 7, status: "completed", conclusion: "success", createdAt: "2026-01-01T00:00:00Z", event: "repository_dispatch", displayTitle: "check-main" };
+const gateRun = (overrides = {}) => ({ ...hourlyRun, databaseId: 8, event: "workflow_dispatch", displayTitle: "Checks: full set", ...overrides });
 
 function startedGateRuns(calls) {
   return GATE_WORKFLOWS.filter((file) => calls.some((call) => call.startsWith(`workflow run ${file} `)));
 }
 
-test("a cut starts each CI run its gate needs before the release, when the commit has only push runs", () => {
-  withFakeGh({ gateRuns: { "checks.yml": [pushRun], "windows-beta-check.yml": [pushRun] } }, (standIns, calls) => {
+test("a cut starts each CI run its gate needs before the release, when the commit has only main's own runs", () => {
+  withFakeGh({ gateRuns: { "checks.yml": [hourlyRun], "windows-beta-check.yml": [hourlyRun] } }, (standIns, calls) => {
     const result = runReleaseRun(standIns);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(startedGateRuns(calls()), GATE_WORKFLOWS, calls().join("\n"));

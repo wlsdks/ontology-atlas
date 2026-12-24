@@ -172,10 +172,10 @@ export function useTranscriptFollow({
     };
     const observer = new ResizeObserver(() => {
       const box = read();
-      lastScrollHeight = box.scrollHeight;
       // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
       // away again: from then on the same move would read as the person's.
-      look(box);
+      look(box, box.scrollHeight - lastScrollHeight);
+      lastScrollHeight = box.scrollHeight;
       if (box.clientHeight !== lastClientHeight) {
         // Squeezed from below by a card: keep the tail in view at once.
         if (box.clientHeight < lastClientHeight) restoreRef.current = true;

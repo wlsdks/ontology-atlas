@@ -65,6 +65,11 @@
     "changeGoesOn": "変更内容は下に続きます。最後までスクロールして読んでください。",
     "changeUntold": "ファイルの何を変えるのか、エージェントは伝えていません。",
     "changeWholeFile": "ファイル全体を下の内容で書き込みます。",
+    "changeWholeFileAgainst": "ファイル全体を書き直します。下は、エージェントが伝えた現在の内容と異なる行です。",
+    "changeEmptiesFile": "ファイルの内容をすべて消し、空のファイルにします。",
+    "changeEverywhere": "ファイル内でこの文字列が現れるすべての箇所を置き換えます。",
+    "changeSaysMore": "この依頼には、ここに表示できない変更がほかにもあります。",
+    "changeSameText": "表示される文字は変わりません。改行は変わる場合があります。",
     "changeRemovedLine": "削除する行：",
     "changeAddedLine": "追加する行：",
     "shown": {

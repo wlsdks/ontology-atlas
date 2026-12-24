@@ -5,7 +5,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
-import type { SelectedConcept } from '../request-parts';
+import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
 
 import type {
   AcpAutoDecision,

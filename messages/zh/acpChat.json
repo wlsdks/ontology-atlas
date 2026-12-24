@@ -65,6 +65,11 @@
     "changeGoesOn": "修改内容在下方继续。请滚动到底部读完。",
     "changeUntold": "智能体没有说明要修改文件中的什么内容。",
     "changeWholeFile": "用下面的内容写入整个文件。",
+    "changeWholeFileAgainst": "将重写整个文件。下面是与智能体所说的当前内容不同的行。",
+    "changeEmptiesFile": "会清空文件的全部内容，只留下空文件。",
+    "changeEverywhere": "会替换文件中出现这段文字的所有位置。",
+    "changeSaysMore": "该请求还包含无法在此显示的修改。",
+    "changeSameText": "可见文字没有变化，换行可能会变。",
     "changeRemovedLine": "删除的行：",
     "changeAddedLine": "新增的行：",
     "shown": {

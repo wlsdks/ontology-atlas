@@ -65,6 +65,11 @@
     "changeGoesOn": "The change goes on below. Scroll down to read all of it.",
     "changeUntold": "The agent did not say what it would change in the file.",
     "changeWholeFile": "This replaces the whole file with the text below.",
+    "changeWholeFileAgainst": "This writes the whole file. Below are the lines that differ from what the agent says is there now.",
+    "changeEmptiesFile": "This leaves the file empty.",
+    "changeEverywhere": "This replaces the text everywhere it appears in the file.",
+    "changeSaysMore": "The request holds another edit that Atlas cannot show here.",
+    "changeSameText": "No visible text changes. Line breaks may.",
     "changeRemovedLine": "Removed line:",
     "changeAddedLine": "Added line:",
     "shown": {

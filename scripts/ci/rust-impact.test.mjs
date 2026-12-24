@@ -20,6 +20,7 @@ import {
   withDependents,
   withSourceReads,
   workspaceGraph,
+  mayReuse,
 } from './rust-impact.mjs';
 import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
@@ -315,11 +316,11 @@ test('a .gitattributes pattern selects the crates under or reading its folder', 
   assert.ok(gitattributesSelection(diff('*.rs text eol=lf'), GRAPH).every);
 });
 
-test('this workspace: every file that selects a portable crate starts the Rust workflow, on a pull request and on a push', () => {
+test('this workspace: every file that selects a portable crate starts the Rust workflow on a pull request', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   const filters = [...workflow.matchAll(/^    paths:\n((?: {6}[-#] .+\n)+)/gm)].map(([, list]) => [...list.matchAll(/^ +- "(.+)"$/gm)].map(([, glob]) => glob));
-  assert.equal(filters.length, 2);
+  assert.equal(filters.length, 1);
   const graph = rustReadGraph();
   const { portable } = rustTestCrates(path.join(process.cwd(), 'src-tauri'));
   // GitHub's `**` takes a dot file, where Node's does not.
@@ -327,7 +328,7 @@ test('this workspace: every file that selects a portable crate starts the Rust w
   const starts = (globs, file) => globs.reduce((started, glob) => (glob.startsWith('!') ? started && !matches(file, glob.slice(1)) : started || matches(file, glob)), false);
   const selecting = tracked.filter((file) => planOutputs(planChanges([{ path: file, versionOnly: false }], graph), portable).portable);
   assert.ok(selecting.includes('tests/fixtures/map-wire-cases.json'));
-  for (const globs of filters) assert.deepEqual(selecting.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to both `paths:` lists of windows-beta-check.yml');
+  for (const globs of filters) assert.deepEqual(selecting.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to the `paths:` list of windows-beta-check.yml');
 });
 
 test('this workspace: literals and member folders the crates read are found', () => {
@@ -351,7 +352,7 @@ function workflowJobs(workflow) {
   return jobs;
 }
 
-test('a pull request and a push start only Linux jobs, and the whole run starts every other one', () => {
+test('a pull request and the hourly run start only Linux jobs, and the whole run starts every other one', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].map(([id, block]) => ({
     id, name: /\n {4}name: (.+)\n/.exec(block)[1], starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
@@ -376,4 +377,17 @@ test('the workflow starts a whole run every four hours, never cancels it, and gi
 test('a run that reuses another names it in a step, where `whole-rust-run.mjs` reads it', () => {
   const plan = workflowJobs(readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8')).get('plan');
   assert.match(plan, /\n {6}- name: Reuse run \$\{\{ steps\.impact\.outputs\.run \}\}\n {8}if: steps\.impact\.outputs\.run != ''\n/);
+});
+
+test('the hourly run of main plans from its last green commit, and reuses a verdict only right above one', () => {
+  const at = (rev) => execFileSync('git', ['rev-parse', rev], { encoding: 'utf8' }).trim();
+  const [head, before, older] = ['HEAD', 'HEAD^', 'HEAD~2'].map(at);
+  const hourly = (...green) => ({ event: 'repository_dispatch', head: 'HEAD', green: green.join(' ') });
+  assert.match(planFor(hourly(), GRAPH).reason, /no earlier commit to compare with/);
+  assert.match(planFor(hourly(head), GRAPH).reason, /no earlier commit/, 'a second look at one commit is no comparison with itself');
+  assert.doesNotMatch(planFor(hourly(before, older), GRAPH).reason, /no earlier commit/);
+  assert.equal(mayReuse(hourly(before, older)), true);
+  assert.equal(mayReuse(hourly(older)), false, "a pull request's run judged its own change alone, and the merge under it was never green");
+  assert.equal(mayReuse(hourly()), false);
+  assert.deepEqual(['schedule', 'workflow_dispatch', 'pull_request'].map((event) => mayReuse({ event })), [true, true, false]);
 });

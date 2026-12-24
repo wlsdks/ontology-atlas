@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { selectedConceptLine } from '@/shared/lib/agent-request/selected-concept';
 import type { AcpEvent, PendingPermission } from '../use-acp-session';
 import { deriveAcpTurnActivity, deriveAcpTurnToolActivity } from './acp-turn-activity';
 
@@ -19,6 +20,11 @@ const waitingRelation: PendingPermission = {
 };
 
 describe('deriveAcpTurnActivity', () => {
+  it('names the request by the person\'s own words, without the selected concept told after them', () => {
+    const text = `What does it do?\n\n${selectedConceptLine({ slug: 'capabilities/pay', label: 'Pay' })}`;
+    expect(deriveAcpTurnActivity('thinking', [{ kind: 'user', id: 'u1', text }], null, known)?.summary).toBe('What does it do?');
+  });
+
   it('extracts the goal and target from a waiting verification tool', () => {
     const events: AcpEvent[] = [
       { kind: 'user', id: 'u1', text: '관계 편집 흐름을 확인해줘' },

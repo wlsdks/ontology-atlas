@@ -37,7 +37,7 @@ export function changedTestFiles({ git, root, base, head = 'HEAD' }) {
     const runner = change.status === 'D' || change.sameContent ? null : runnerOf(change.path);
     if (!runner || SAMPLE.test(change.path)) continue;
     const why = LEFT_OUT.find(([pattern]) => pattern.test(change.path))?.[1]
-      ?? (quarantined.has(change.path) ? 'quarantined: it runs after each merge without failing the run' : null);
+      ?? (quarantined.has(change.path) ? 'quarantined: it runs after the merge, on main, without failing the run' : null);
     if (why) {
       leftOut.push({ path: change.path, why });
       continue;
