@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use act_door::Turns;
 use workaround_count::FixStarted;
 
-use super::briefs::{self, FixBrief};
+use super::briefs::{self, FixBrief, Install};
 use super::count::{self, Concepts, CountCache};
 use super::fix_check::FixVerdicts;
 use super::fix_worktree::{self, FixStarts};
@@ -127,6 +127,7 @@ impl Task<'_> {
             findings: &place.findings,
             worktree: &worktree.to_string_lossy(),
             branch,
+            install: Install::of(worktree),
         }))
     }
 }

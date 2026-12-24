@@ -174,8 +174,9 @@ function cargoWorkspace({ root, spawn = spawnSync }) {
   const metadata = answer(spawn, root, 'cargo', ['metadata', '--no-deps', '--offline', '--format-version', '1', '--manifest-path', MANIFEST]);
   if (metadata === null) return null;
   const graph = workspaceGraph(JSON.parse(metadata), root);
-  const named = new Map(withSourceReads(graph, rustSources(root)).packages.map((pkg) => [pkg.name, pkg.deps]));
-  return { packages: graph.packages.map((pkg) => ({ ...pkg, named: named.get(pkg.name) })) };
+  const everyKind = ({ deps, testDeps }) => [...deps, ...testDeps];
+  const named = new Map(withSourceReads(graph, rustSources(root)).packages.map((pkg) => [pkg.name, everyKind(pkg)]));
+  return { packages: graph.packages.map((pkg) => ({ ...pkg, deps: everyKind(pkg), named: named.get(pkg.name) })) };
 }
 
 function personalCargoConfig(env) {

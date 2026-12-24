@@ -1087,6 +1087,18 @@ describe('commit-msg language gate', () => {
     assert.deepEqual(refused, [], `the gate refuses subjects this repository writes:\n${refused.join('\n')}`);
   });
 
+  it('refuses a link to an agent session, and says to delete the line', async () => {
+    const session = 'https://claude.ai/code/session_01TESTtestTESTtest';
+    for (const line of [`Claude-Session: ${session}`, `See ${session}`]) {
+      const { status, stderr } = await runGitHook(`fix(map): keep the seat\n\nWhy.\n\n${line}\n`);
+      assert.equal(status, 1, line);
+      assert.match(stderr, /leave the agent session link out/);
+      assert.ok(stderr.includes(line));
+    }
+    const kept = await runGitHook('fix(map): keep the seat\n\nA session link is refused now.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n');
+    assert.equal(kept.status, 0);
+  });
+
   it('leaves generated subjects alone — merge, revert, fixup', async () => {
     assert.equal(judged("Merge branch 'x' into main\n").status, 0);
     assert.equal(judged('Revert "feat: 관문 모션 셋"\n').status, 0);
