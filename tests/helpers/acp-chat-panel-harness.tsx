@@ -107,6 +107,9 @@ vi.mock('use-intl', () => ({
   }),
 }));
 
+vi.mock('@/shared/lib/atlas-client/call', async (importOriginal) =>
+  (await import('@/tests/helpers/write-rule-stand-in')).withWriteRule(await importOriginal()));
+
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 // The real turn hooks, with readiness set by each case and no app runtime to snapshot in.

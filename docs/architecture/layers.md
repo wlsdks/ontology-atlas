@@ -98,6 +98,7 @@ One request, top to bottom:
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
+| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
 | `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |

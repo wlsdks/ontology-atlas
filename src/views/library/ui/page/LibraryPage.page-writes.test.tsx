@@ -1,4 +1,5 @@
 import { openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
+import { HOLDS } from '@/tests/helpers/write-rule-stand-in';
 import { writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,9 @@ const FILES = {
   'project.md': '---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Knowledge review\nslug: knowledge-review\n---\n# Knowledge review\n',
   [SOURCE]: 'Keep records for 24 days.\n',
 };
+
+/** Rust's rule holds these; `src-tauri/crates/agent-writes` tests that it does. */
+const ruleHolds = async () => HOLDS();
 
 type Page = Awaited<ReturnType<typeof openLibrary>>;
 
@@ -99,8 +103,8 @@ describe('an agent write where the app applies a Markdown edit without a card', 
     ['"Ask before every write" is on', 'wiki/storage.md', { asksForAll: true }],
     ['a link takes it out of the folder', 'wiki/storage.md', { place: 'ask' }],
     ['the turn has no restore point', 'wiki/storage.md', { answers: { agent_undo_begin_turn: () => Promise.reject('undo-store-unavailable') } }],
-    ['undo does not copy the file', 'wiki/storage.md', { answers: { agent_undo_tracks: async () => [false] } }],
-    ['agents read the file as instructions', 'wiki/CLAUDE.md', {}],
+    ['undo does not copy the file', 'wiki/storage.md', { answers: { vault_agent_write: ruleHolds } }],
+    ['agents read the file as instructions', 'wiki/CLAUDE.md', { answers: { vault_agent_write: ruleHolds } }],
     ['it lies in a hidden folder', 'wiki/.claude/commands/x.md', { place: 'allow-inside-vault-hidden' }],
     ['the wiki is spelled Wiki and "Ask before every write" is on', 'Wiki/storage.md', { foldsCase: true, asksForAll: true }],
     ['the wiki is spelled Wiki and a link takes it out of the folder', 'Wiki/storage.md', { foldsCase: true, place: 'ask' }],

@@ -6,7 +6,7 @@
  * product's own `invoke`, `Channel` and `listen` reach it unchanged. Source text is read by the app's
  * Rust code (`site-data serve`), as in the browser fake.
  */
-import type { ConnectorsChangeAsked } from '@/shared/contract/vault';
+import type { ConnectorsChangeAsked, VaultAgentWriteInput } from '@/shared/contract/vault';
 import {
   OFF_VECTOR_STATUS,
   type VectorFailure,
@@ -25,6 +25,7 @@ import { createOpenVaultBridge } from './open-vault-bridge';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
+import { letsOrdinaryWritesThrough } from './write-rule-stand-in';
 
 const CONNECTORS = '.ontology-atlas/connectors.json';
 
@@ -410,6 +411,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;
       case 'agent_undo_end_turn': return null;
+      case 'vault_agent_write': return letsOrdinaryWritesThrough(args as unknown as VaultAgentWriteInput);
       case 'agent_undo_tracks': return (args.paths as unknown[]).map(() => true);
       case 'agent_undo_changes': return { conversationId: args.conversationId, groups: [], unrecorded: false };
       case 'vault_vectors_probe': return probe;

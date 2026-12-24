@@ -1,6 +1,7 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
 import { boardAnswer } from "../helpers/work-status-answers";
+import { letsOrdinaryWritesThrough } from "../helpers/write-rule-stand-in";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
@@ -16,6 +17,7 @@ import {
   type VectorProbe,
   type VectorStatus,
 } from "../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
+import type { VaultAgentWriteInput } from "../../src/shared/contract/vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
@@ -350,6 +352,7 @@ export async function installLibraryWorkHarness(
   // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
   const modes = options.modes ?? [{ id: "default", name: "Default" }, ...(runtimes.some((row) => row.id === "codex-acp") ? [{ id: "read-only", name: "Read only" }] : [])];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
+  await page.addInitScript(`window.__writeRule = ${letsOrdinaryWritesThrough.toString()};`);
   await page.addInitScript(
     ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, pathVerdict, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, tellsLeftRunning, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
@@ -601,6 +604,7 @@ export async function installLibraryWorkHarness(
         if (command === "agent_undo_begin_turn") return Promise.resolve({ turnId: "1", cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 });
         if (command === "agent_undo_close_group") return Promise.resolve(0);
         if (command === "agent_undo_end_turn") return Promise.resolve(null);
+        if (command === "vault_agent_write") return Promise.resolve((window as unknown as { __writeRule: typeof letsOrdinaryWritesThrough }).__writeRule(args as unknown as VaultAgentWriteInput));
         if (command === "agent_undo_tracks") return Promise.resolve((args.paths as unknown[]).map(() => true));
         if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
         if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
