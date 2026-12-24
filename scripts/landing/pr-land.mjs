@@ -59,7 +59,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
     const pr = deps.gh.readPr(number);
     const needsComments = pr.state !== 'OPEN' || !hasQueueLabel(pr);
     const outcome = waiterOutcome({ pr, comments: needsComments ? deps.gh.readPrComments(number) : [], sinceIso });
-    if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps, args });
+    if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps });
 
     const lock = readLockState(deps);
     if (lock.state === 'free' || lock.state === 'stale' || lock.state === 'unreadable') {
@@ -88,7 +88,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
   return 1;
 }
 
-function reportOutcome({ number, outcome, deps, args }) {
+function reportOutcome({ number, outcome, deps }) {
   if (outcome.state === 'merged' || outcome.state === 'landed') {
     deps.log(`PR #${number} ${outcome.state === 'merged' ? 'is merged' : 'landed through a train'}`);
     startWholeRunIfDue(deps);
@@ -129,7 +129,7 @@ function landOne({ args, deps }) {
   let current = pr;
   if (args.fast) {
     const direct = () => {
-      const code = reportOutcome({ number, outcome: { state: 'merged' }, deps, args });
+      const code = reportOutcome({ number, outcome: { state: 'merged' }, deps });
       // A direct merge leaves no queue behind: whatever waits with nobody conducting is conducted
       // now. This pull request is merged either way, so a failure here is a warning.
       try {
