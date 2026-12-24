@@ -868,8 +868,9 @@ fn is_spelled_plainly(root: &Path) -> bool {
 /// answered alike, on the disk or not, so the page learns nothing of it.
 fn is_granted_now(root: &Path) -> bool {
     (is_spelled_plainly(root) && super::grants::is_vault_granted(root))
-        || crate::verbatim::canonicalize(root)
-            .is_ok_and(|real| super::grants::is_vault_granted(&real))
+        || (super::scope::may_look_at(root)
+            && crate::verbatim::canonicalize(root)
+                .is_ok_and(|real| super::grants::is_vault_granted(&real)))
 }
 
 /// Settings' Delete: the open folder's index, or every folder's when none is open. It stays
@@ -892,6 +893,23 @@ mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
     use ::confined_files::fault_points::{Fault, FaultRun};
+
+    /// A relative name is one the disk is not asked about, as a share nobody chose a folder on is.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_the_disk_may_not_be_asked_about_is_not_followed() {
+        let base = crate::test_folder::TestFolder::canonical("named-by-a-link");
+        let vault = base.join("vault");
+        std::fs::create_dir(&vault).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let linked = base.join("linked");
+        std::os::unix::fs::symlink(&vault, &linked).unwrap();
+        assert!(is_granted_now(&linked));
+        let up = std::env::current_dir().unwrap().components().count() - 1;
+        let relative = PathBuf::from("../".repeat(up)).join(vault.strip_prefix("/").unwrap());
+        assert!(relative.is_dir());
+        assert!(!is_granted_now(&relative));
+    }
 
     fn forget_folder(root_path: &str, staying: Vec<String>) -> Result<(), String> {
         super::forget_folder(root_path, staying, |_| Ok(()))

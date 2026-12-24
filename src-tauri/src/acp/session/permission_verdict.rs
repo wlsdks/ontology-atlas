@@ -1,5 +1,6 @@
 use super::{AcpSessions, fix_scope};
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use crate::vault::GrantedVault;
 
@@ -27,6 +28,9 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     };
     // A root replaced by a link after start is refused: the boundary never moves mid-session.
     if root != vault_root || !root.is_dir() || root.parent().is_none() {
+        return PermissionVerdict::Ask;
+    }
+    if is_on_another_computer(raw, [root.as_path()]) {
         return PermissionVerdict::Ask;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -64,6 +68,9 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir))
     {
+        return false;
+    }
+    if is_on_another_computer(raw, [source_root]) {
         return false;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -199,6 +206,30 @@ pub(super) fn secret_word_in_file_name(name: &str) -> bool {
             .split(['.', '-', '_', ' '])
             .any(|word| WORDS.contains(&word))
     })
+}
+
+/// Whether `path` is on a network share of a computer that none of `roots` is on, so in none of them.
+/// Asked before the disk is: looking there signs the person in to a computer the agent named.
+pub(super) fn is_on_another_computer<'a>(
+    path: &Path,
+    roots: impl IntoIterator<Item = &'a Path>,
+) -> bool {
+    share_host(path).is_some_and(|host| {
+        !roots
+            .into_iter()
+            .filter_map(share_host)
+            .any(|root| root.eq_ignore_ascii_case(host))
+    })
+}
+
+fn share_host(path: &Path) -> Option<&OsStr> {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return None;
+    };
+    match prefix.kind() {
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => Some(host),
+        _ => None,
+    }
 }
 
 /// Canonicalizes the deepest existing ancestor and re-appends the rest: a new file

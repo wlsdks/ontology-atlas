@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
 use super::permission_verdict::{
-    comparable_name, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
+    comparable_name, is_on_another_computer, ordinary_name, resolve_for_comparison,
+    secret_word_in_file_name,
 };
 use crate::workarounds::fix_worktree::{
     FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
@@ -272,6 +273,9 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     }
     let raw = Path::new(text);
     if !raw.is_absolute() || raw.components().any(|part| part == Component::ParentDir) {
+        return false;
+    }
+    if is_on_another_computer(raw, roots.iter().map(PathBuf::as_path)) {
         return false;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {

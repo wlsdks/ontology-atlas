@@ -9,6 +9,7 @@ use confined_files::sha256_hex;
 use serde_json::Value;
 
 use super::granted::{GrantedSource, GrantedVault};
+use super::scope::may_look_at;
 
 pub(crate) struct BoundSource {
     pub root: PathBuf,
@@ -78,13 +79,19 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
     {
         return Err("binding_invalid".into());
     }
-    let root = crate::verbatim::canonicalize(root).map_err(|_| "source_unavailable")?;
-    if !root.is_dir() {
-        return Err("source_unavailable".into());
-    }
-    if source_digest(&[kind.as_bytes(), root.to_string_lossy().as_bytes()]) != source_id {
-        return Err("binding_identity_changed".into());
-    }
+    let root = if may_look_at(Path::new(root)) {
+        let real = crate::verbatim::canonicalize(root).map_err(|_| "source_unavailable")?;
+        if !real.is_dir() {
+            return Err("source_unavailable".into());
+        }
+        if source_digest(&[kind.as_bytes(), real.to_string_lossy().as_bytes()]) != source_id {
+            return Err("binding_identity_changed".into());
+        }
+        real
+    } else {
+        // No grant is on that computer, so every ask for the folder is refused before the disk is.
+        PathBuf::from(root)
+    };
     Ok(BoundSource {
         root,
         source_id: source_id.into(),
@@ -104,6 +111,26 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// It used to be resolved first, which signs the person in to the computer the file names.
+    #[cfg(windows)]
+    #[test]
+    fn a_share_nobody_opened_is_refused_by_its_grant_and_not_looked_for() {
+        let _scope = crate::vault::EnforcedScope::granting(&[]);
+        let binding = json!({
+            "projectSlug": "project", "sourceId": "any", "kind": "folder",
+            "rootPath": r"\\localhost\atlas-no-such-share\code", "boundAt": "2026-12-24T00:00:00.000Z",
+            "receipt": { "projectSlug": "project", "sourceId": "any", "sourceKind": "folder" },
+        });
+        let bound = binding_from_value(
+            &json!({"contractVersion":1,"bindings":[binding]}),
+            "project",
+        );
+        assert_eq!(
+            bound.unwrap().granted().unwrap_err(),
+            "source-root-not-granted"
+        );
+    }
 
     #[test]
     fn duplicate_bindings_are_refused_before_a_root_is_used() {
