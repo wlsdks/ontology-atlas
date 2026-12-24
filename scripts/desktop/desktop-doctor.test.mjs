@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { tempFolder } from "../lib/temp-folder.mjs";
 import { evaluateDesktopDoctor } from "./desktop-doctor.mjs";
 
 function makeDoctorRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "omo-desktop-doctor-"));
+  const root = tempFolder("omo-desktop-doctor-");
   fs.mkdirSync(path.join(root, "docs", "ontology"), { recursive: true });
   fs.writeFileSync(path.join(root, "docs", "ontology", "README.md"), "# Vault\n");
   fs.writeFileSync(path.join(root, "docs", "DESKTOP-MACOS.md"), "# Desktop\n");
@@ -160,7 +160,7 @@ test("desktop doctor skips Xcode command line tools outside macOS", () => {
 });
 
 test("desktop doctor blocks when local ontology handoff files are missing", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "omo-desktop-doctor-empty-"));
+  const root = tempFolder("omo-desktop-doctor-empty-");
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: {} }));
 
   const report = evaluateDesktopDoctor({

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { tempFolder } from '../lib/temp-folder.mjs';
 import { createRecord, safeSlug } from './new-record.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 function ledgerRepo() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'new-record-repo-'));
+  const root = tempFolder('new-record-repo-');
   mkdirSync(path.join(root, 'docs/records/decisions'), { recursive: true });
   mkdirSync(path.join(root, 'docs/records/changes'), { recursive: true });
   mkdirSync(path.join(root, 'docs/records/releases'), { recursive: true });
@@ -22,7 +22,7 @@ function ledgerRepo() {
 
 describe('new record writer', () => {
   it('creates a unique file exclusively', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'new-record-'));
+    const root = tempFolder('new-record-');
     const id = '12345678-1234-4123-8123-123456789abc';
     const result = createRecord({ kind: 'change', date: '2026-09-13', slug: 'Fix Sync', body: 'Sync is correct.', category: 'Fixed', id, root });
     assert.equal(result.path, `docs/records/changes/2026-09-13-fix-sync-${id}.md`);
@@ -31,7 +31,7 @@ describe('new record writer', () => {
   });
   it('rejects unsafe empty slugs', () => assert.throws(() => safeSlug('한글'), /ASCII/));
   it('writes a release marker exclusively with explicit change ids', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'new-release-'));
+    const root = tempFolder('new-release-');
     const changes = ['12345678-1234-4123-8123-123456789abc', 'abcdefab-cdef-4abc-8def-abcdefabcdef'];
     const result = createRecord({ kind: 'release', date: '2026-09-13', version: 'v2.0.0', title: 'two facts', changes, root });
     assert.equal(result.path, 'docs/records/releases/v2.0.0.md');
@@ -39,21 +39,21 @@ describe('new record writer', () => {
     assert.throws(() => createRecord({ kind: 'release', date: '2026-09-13', version: 'v2.0.0', title: 'again', changes, root }), /EEXIST/);
   });
   it('rejects invalid input before creating a directory or partial file', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'new-invalid-'));
+    const root = tempFolder('new-invalid-');
     assert.throws(() => createRecord({ kind: 'release', date: '2026-02-30', version: 'v1.0.0', title: 'bad', changes: [], root }), /calendar/);
     assert.equal(existsSync(path.join(root, 'docs')), false);
     assert.throws(() => createRecord({ kind: 'change', date: '2026-09-13', slug: 'bad', category: 'Added', body: 'line one\nline two', root }), /one 900-byte line/);
     assert.equal(existsSync(path.join(root, 'docs')), false);
   });
   it('rejects a legacy release version before creating a marker', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'new-release-legacy-'));
+    const root = tempFolder('new-release-legacy-');
     mkdirSync(path.join(root, 'docs'), { recursive: true });
     writeFileSync(path.join(root, 'docs/CHANGELOG.md'), '# CHANGELOG\n\n## 2026-09-01 · v1.0.0: shipped\n\n**Added**: A.\n');
     assert.throws(() => createRecord({ kind: 'release', date: '2026-09-13', version: 'v1.0.0', title: 'again', changes: ['12345678-1234-4123-8123-123456789abc'], root }), /already exists/);
     assert.equal(existsSync(path.join(root, 'docs/records/releases/v1.0.0.md')), false);
   });
   it('rejects a pre-release version before creating a marker', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'new-release-rc-'));
+    const root = tempFolder('new-release-rc-');
     assert.throws(() => createRecord({ kind: 'release', date: '2026-09-13', version: 'v1.4.0-rc.1', title: 'candidate', changes: ['12345678-1234-4123-8123-123456789abc'], root }), /release version must be vX\.Y\.Z/);
     assert.equal(existsSync(path.join(root, 'docs')), false);
   });
