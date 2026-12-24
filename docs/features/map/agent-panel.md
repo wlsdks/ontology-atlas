@@ -124,7 +124,12 @@ turn goes on when the person leaves the map, and the map opens its panel again
 on return while a turn runs, a card waits or the panel was left open. Consent
 stays with the conversation. A card that appears meanwhile waits: Needs you,
 Monitor and the notification tell of it as of a coding agent's, and it is
-answered only in the panel. The turn, its tool server and its consent end, on
+answered only in the panel. Its turn has ended by then, so Needs you says what
+Apply and Cancel do instead of Allow and Deny, and names every file of the card,
+or counts its changes when one names no file. While the turn runs, Monitor lists
+it beside the coding agents, with how long it has run and Stop, when the folder
+lies in the repository Monitor shows (`src/shared/lib/agent-chat/running-turns.ts`).
+The turn, its tool server and its consent end, on
 whatever screen it happens, when another folder is opened or the folder closed,
 the folder or every folder leaves the list, the key is cleared, the local
 address or model is removed or changed, or the person chooses another answerer

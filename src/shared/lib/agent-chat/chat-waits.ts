@@ -9,6 +9,15 @@ export interface ChatWaitAsk {
   target: string | null;
   /** The folder the agent says a command runs in; absent or `null` when it does not say. */
   cwd?: string | null;
+  /** What the card holds, for a card whose turn has already ended; `target` then names every file known. */
+  card?: ChatWaitCard;
+}
+
+export interface ChatWaitCard {
+  changes: number;
+  files: readonly string[];
+  /** Every change names its files. */
+  isWhole: boolean;
 }
 
 /**

@@ -51,6 +51,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it.each([
+  [{ changes: 1, files: ['a.md'], isWhole: true }, 'It wants to change a file in this folder'],
+  [{ changes: 1, files: ['a.md', 'b.md'], isWhole: true }, 'It wants to change 2 files in this folder'],
+  [{ changes: 3, files: ['a.md'], isWhole: false }, 'It wants to make 3 changes'],
+])('counts what a card holds: %o', (held, question) => {
+  render(card(askOf({ question: { kind: 'card', action: 'edit', target: held.files.join(', '), card: held }, command: null, line: null, choices: [], openThere: true })));
+  expect(screen.getByTestId('running-ask-question').textContent).toBe(question);
+  expect(screen.getByTestId('running-ask-command').textContent).toBe(held.files.join(', '));
+});
+
 describe('a press answers only what the person can have seen', () => {
   it('is ignored under 500 ms after the card appeared, and answers the drawn request once after it', () => {
     render(card(askOf()));
