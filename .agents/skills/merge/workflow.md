@@ -64,7 +64,8 @@ integration branch, at once (`/integrate`); do not hold slices for the end.
 
 ## 3. Merge
 
-**One branch** (a single task), from its worktree:
+**One branch** (a single task). Start the landing from the main checkout: a
+worktree with a process in it, `pr:land` included, is not cleared.
 
     pnpm conflicts:scan -- --head=<branch>
     pnpm pr:land <number>    # in the background; exit 0 merged, 1 red or closed
@@ -100,8 +101,12 @@ each other go into one integration branch, at most four (`/integrate`).
 
 ## 4. Clean up after the proof
 
-Only after it merged, when the waiting `pnpm pr:land <number>` exited 0, from
-the main checkout:
+`pnpm pr:land` ends by removing the local branch it landed and its worktree, or
+names why it kept them. The lead then runs `pnpm worktrees:clean -- --apply`, which
+clears every other finished worktree, branch and idle build folder.
+
+For a branch it kept, or one left on origin, only after it merged and from the
+main checkout:
 
     pnpm bundle:prune -- <branch>            # dry run: the merging commit, or why it keeps
     pnpm bundle:prune -- <branch> --apply
