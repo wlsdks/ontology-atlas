@@ -1,53 +1,27 @@
-# Contributing to ontology-atlas
+# Contributing to Ontology Atlas
 
-Welcome. We aim to keep contributing as low-friction as possible. This
-project is built around the idea that *humans and AI agents are equal
-contributors to a shared mental model*. That belief shapes how we run
-the repo too — both humans and AI tools (Claude Code, Cursor, Aider,
-Copilot, ...) read [`AGENTS.md`](AGENTS.md) for canonical contributor
-guidance.
+Thank you for helping. Reports, questions and pull requests are welcome in
+English or Korean, from people and from people working with an AI agent.
 
-## TL;DR
+## Where to start
 
-```bash
-git clone https://github.com/wlsdks/ontology-atlas
-cd ontology-atlas
-pnpm install
-pnpm desktop:dev                  # the app, on a real folder; needs Rust (docs/DESKTOP-MACOS.md)
-pnpm dev                          # http://localhost:3000: the website's pages only; app addresses show the app-only page
+| You have | Do this |
+|---|---|
+| A question or an open idea | [Discussions](https://github.com/wlsdks/ontology-atlas/discussions) |
+| Something broken, or a step where you got stuck | [An issue](https://github.com/wlsdks/ontology-atlas/issues/new/choose) |
+| A security problem | [Report it privately](SECURITY.md), never in an issue |
+| A typo, a broken link or a translation fix | A pull request, no issue needed |
+| Any other change | An issue first, then a pull request that names it |
 
-# Before opening a PR
-pnpm typecheck
-pnpm test:run
-pnpm lint
-pnpm build                        # static export
-```
+The issue comes first so that nobody spends a weekend on a change Atlas cannot
+take. Wait for a reply on it before you build anything large. Some directions are
+closed: a login, a server or telemetry, for example. The
+[product direction](docs/PRODUCT-DIRECTION.md) says what Atlas is for.
 
-> Contributor-facing repository guidance is canonical in English. Localized
-> product data remains in its locale-specific fields and templates.
+The report we learn most from: install the app, press **Build a map from my
+code**, pick your own repository, and tell us where you got stuck.
 
-## Ways to contribute (no code required)
-
-The most valuable contributions today:
-
-1. **Build a first map and tell us what's confusing** — in the installed
-   app, press **Build ontology from code** on the start card and pick your
-   own repository. File an issue with what you tried and where you got
-   stuck.
-2. **Bring your own vault** — point the workbench `/docs` picker at a
-   real codebase ontology you maintain. Tell us what missing tools or
-   visualizations would change your day.
-3. **Audit `docs/ontology/`** — our dogfood vault. Open a PR that
-   improves a domain's frontmatter, or rewrites a confusing capability
-   description.
-
-Non-code issues: use [GitHub Issues](https://github.com/wlsdks/ontology-atlas/issues)
-with the `frontmatter-ergonomics` / `mcp-tools` / `view-perf` /
-`onboarding` labels (suggest one in your issue title if no label fits).
-
-## Code contributions
-
-### Fork first — this is a security boundary, not a formality
+## Fork first: this is a security boundary
 
 **Open pull requests from a fork**, not from a branch in this repository.
 
@@ -75,6 +49,50 @@ depends on (no `pull_request_target`, no secrets in pull-request workflows, no
 untrusted strings in shell commands). See [`SECURITY.md`](SECURITY.md) for the
 full picture and for how to report a vulnerability.
 
+## Make the change
+
+```bash
+pnpm install
+pnpm desktop:dev     # the app on a real folder; needs Rust, see docs/DESKTOP-MACOS.md
+pnpm dev             # http://localhost:3000, the website's pages only
+```
+
+- One pull request, one topic. A small one is read sooner.
+- Name the branch `feat/...`, `fix/...`, `docs/...`, `refactor/...` or `chore/...`.
+- Write commits in English, as `fix(map): keep the label inside the card`. The
+  body says why; the diff says what.
+- Say in the pull request why any new dependency is needed.
+- Copy no code, names or artwork from another product.
+- Imports go one way: `app → views → widgets → features → entities → shared`.
+  The lint refuses the reverse.
+
+[`AGENTS.md`](AGENTS.md) and `.claude/rules/` hold the full rules. An AI agent
+reads them first; a person can start without them.
+
+## Check it
+
+```bash
+pnpm checks:changed -- --run     # picks the checks your change needs and runs them
+```
+
+The push runs its own checks too, so do not skip the hooks with `--no-verify`.
+You need not run the whole test suite: GitHub does. If a check fails and you
+cannot see why, open the pull request and say so.
+
+Then use the change as a person would. For a change on screen, attach a picture
+from before and one from after, showing sample data and nothing private.
+
+## Open the pull request
+
+Fill in every part of the form. `None` is a fine answer when it is true.
+
+- **Linked issue:** `Fixes #<number>`, unless the change is small.
+- **Test plan:** what you ran, on which system, and what you did not try.
+- **AI used:** the tool and the model. Using one is welcome; you answer for the
+  result, so read it before you send it.
+
+There is one maintainer, so a first reply takes days rather than hours.
+
 ### Reviewing a fork pull request
 
 For maintainers. In a clone where `pnpm install` has run, Git's hooks path is the
@@ -93,49 +111,7 @@ Review one without running it:
 
 Then land it by hand.
 
-### Branch & commit
-
-- Branch: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `docs/...`.
-  Don't push to `main`.
-- Commits: conventional English prefix and English body. Explain the *why* —
-  the diff explains the *what*. Do not invent custom prefixes.
-- Don't bypass git hooks (`--no-verify`).
-
-### Verification before PR
-
-```bash
-pnpm typecheck          # 0 errors
-pnpm lint                       # 0 errors (warnings OK to keep)
-pnpm test:run                   # all unit + component tests pass
-pnpm exec playwright test       # if you touched user-facing flows
-pnpm build                      # static export must succeed
-```
-
-### PR body template
-
-A short PR is fine. We expect:
-
-- **Summary** (2-3 lines or a short bullet list)
-- **Test plan** (how you verified — paste command output if relevant)
-
-For design changes, attach before/after screenshots in both light and
-dark modes (the design system is dark-first but light-mode tokens exist).
-
-### Architecture rules (enforced)
-
-We use [Feature-Sliced Design](https://feature-sliced.design/) with
-ESLint boundaries. Import direction: `app → views → widgets → features →
-entities → shared`. Reverse direction is blocked at lint time.
-
-**`@/entities/<x>` barrel must not re-export server / cloud API
-functions.** R10b removed all `entities/<x>/api/` folders (cloud Firestore
-clients), but the lint rule remains as a precaution — if a future
-cloud-collab phase reintroduces server APIs, the barrel must stay clean
-so first-paint chunks of local-first routes don't pull them in. See
-[`.claude/rules/architecture.md`](.claude/rules/architecture.md) for the
-full rule.
-
-### Releases
+## Releases
 
 Maintainers cut desktop releases; the commands are in
 [`docs/engineering/deployment.md`](docs/engineering/deployment.md#desktop-release-paths).
@@ -147,39 +123,8 @@ Maintainers cut desktop releases; the commands are in
 - **Hard rule**: a beta never writes the updater feed (`latest.json`) or the
   download page, so no installed app is offered it.
 
-## Mission v3 alignment
+## Code of conduct and license
 
-If a feature/route/widget would conflict with mission v3 — **"one
-codebase, one ontology, that the developer and their AI agent grow
-together"** (R12, 2026-05) — please flag it in your PR. We've spent
-significant effort cleaning up v1 LLM extraction / TBox / cloud-only
-patterns; we want to avoid quietly re-introducing them. Earlier mission
-v2 wording ("vault frontmatter = graph, MCP partner, local-first") still
-holds — v3 sharpens *who* the partner is (developer + their AI agent;
-PM/designer surface is bonus, not target).
-
-The 1-line gate question:
-*"Does X contradict the spine (vault frontmatter), partner (developer +
-AI agent via MCP), or self-approval (no review queue) flow?"* — if yes,
-please open a discussion before code.
-
-## Working with AI agents in this repo
-
-This repo is designed to be safely worked on by AI coding agents. If
-you're an AI agent reading this:
-
-- Read `AGENTS.md` first.
-- All `.claude/rules/*.md` are your contributor rules. They auto-load in
-  Claude Code.
-- The dogfood vault at `docs/ontology/` is your context map for the
-  project — read it as you would explore a codebase.
-
-## Code of conduct
-
-Be kind. Assume good intent. Disagree on code, not on people.
-Korean and English are both first-class languages here.
-
-## License
-
-By contributing, you agree your work is licensed under MIT (the project's
-license).
+Be kind and assume good intent: see the [code of conduct](CODE_OF_CONDUCT.md).
+By contributing, you agree that your work is licensed under the project's
+[MIT license](LICENSE).
