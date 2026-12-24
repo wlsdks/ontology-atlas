@@ -677,6 +677,7 @@ start at once.
 |---|---|
 | Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed 30 days after the first start without it. The features after it follow when they are next changed; none is moved for its own sake |
 | Built | parts 1 to 3, the page: the borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, and the background notices are the first on it. How to add and remove one is [layers.md](layers.md) 5.1 |
+| Accepted | a clock set 30 days ahead clears a retired feature's keys early; an older build does not know a moved key and shows the default. Two builds of one version number that list different features count as the same build |
 | Left | part 4, the message files in the folder; part 5, the Rust side: the four window commands become operations, and a contract refuses the feature's name outside its folder |
 | Needs | S31 and S34 for part 5; nothing for the rest |
 | Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone 30 days after the first start without it, and a revert brings it back whole after unrelated work |
@@ -978,6 +979,14 @@ pass the door (S10).
     starts at the first start without the feature: a month away from Atlas takes nothing.
   - The keys start with `atlas.feature.<id>.` (R-CFG-9). The notices' five choices moved to them once.
   - An older build does not know the moved keys: opened again, it shows the notices' defaults.
+- 2026-12-24: S35, closed before a second feature joins.
+  - A feature that threw took the whole app down at every start. Each part has its own boundary now.
+  - A feature's row says that its value was changed, which it could not. A plain switch is one line, and the
+    notices' 84 lines of reading and writing five of them are gone.
+  - The list merges by `merge=union` under a T1 of the page's own, since T1 reads Rust alone. In a scratch
+    clone, two branches that each added a feature met in `list.ts` before and not after.
+  - A build older than the newest that has started neither counts nor clears: it may never have known the
+    feature. The types a declaration needs stand in `shared`, and `runs` is an interface there.
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
   another module no longer compiles. `vault` and `llm` are still open.
