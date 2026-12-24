@@ -704,7 +704,6 @@ fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
     }
 }
 
-/// The plan: every candidate, those to remove oldest last commit first.
 /// Fetches, then judges. The fetch only ever adds to what `origin/<base>` holds, so a failed
 /// one keeps more, never less.
 pub(super) fn fetch_and_plan(
@@ -731,6 +730,7 @@ pub(super) fn fetch_and_plan(
     Ok(plan(root, &census, fetch))
 }
 
+/// The plan: every candidate, those to remove oldest last commit first.
 pub(super) fn plan(root: &Path, census: &Census, fetch: FetchOutcome) -> Plan {
     let mut remove = Vec::new();
     let mut kept = Vec::new();

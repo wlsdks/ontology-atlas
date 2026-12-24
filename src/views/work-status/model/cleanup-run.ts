@@ -4,8 +4,11 @@ import { offer, press, type Became, type Offer, type Step } from '@/shared/lib/a
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 import '@/shared/lib/work-status/tauri-cleanup';
 
-const REMOVAL = 'work_status_cleanup';
-const PUT_BACK = 'work_status_cleanup_put_back';
+const offerRemoval = (repositoryPath: string) => offer('work_status_cleanup', { repositoryPath });
+const offerPutBack = (removal: string) => offer('work_status_cleanup_put_back', { removal });
+type NameOf<Asked extends (input: string) => Promise<unknown>> = Extract<Awaited<ReturnType<Asked>>, { kind: 'ok' }> extends { value: Offer<infer Name> } ? Name : never;
+type Removal = NameOf<typeof offerRemoval>;
+type PutBack = NameOf<typeof offerPutBack>;
 
 export type CleanupPhase = 'idle' | 'fetching' | 'confirm' | 'removing' | 'done' | 'nothing' | 'failed';
 /** `unknown`: Atlas cannot tell whether it was removed. `leftUnknown`: whether it was put back. */
@@ -53,7 +56,7 @@ function withRow(state: CleanupState, key: string | undefined, change: Partial<C
 }
 
 /** One step of the removal, applied to what the dialog shows. */
-export function applyRemoval(state: CleanupState, { n, became }: Step<typeof REMOVAL>, nowMs: number): CleanupState {
+export function applyRemoval(state: CleanupState, { n, became }: Step<Removal>, nowMs: number): CleanupState {
   const key = state.rows[n]?.item.key;
   if (became === null) return withRow(state, key, { status: 'removing', startedAtMs: nowMs });
   const ends = (status: CleanupRowStatus, code: string | null = null) => withRow(state, key, { status, code, endedAtMs: nowMs });
@@ -72,7 +75,7 @@ export function applyRemoval(state: CleanupState, { n, became }: Step<typeof REM
 }
 
 /** One step of Put back, whose targets are `keys`. */
-export function applyPutBack(state: CleanupState, keys: readonly string[], { n, became }: Step<typeof PUT_BACK>): CleanupState {
+export function applyPutBack(state: CleanupState, keys: readonly string[], { n, became }: Step<PutBack>): CleanupState {
   const ends = (status: CleanupRowStatus, code: string | null = null) => withRow(state, keys[n], { status, code });
   if (became === null) return ends('puttingBack');
   if (became.kind === 'unknown') return ends('leftUnknown');
@@ -88,19 +91,19 @@ export function applyPutBack(state: CleanupState, keys: readonly string[], { n, 
 }
 
 /** The answer holds every ending; a target it does not name, or all of a lost one, is unknown. */
-function everyEnding<Name extends typeof REMOVAL | typeof PUT_BACK>(count: number, told: readonly Became<Name>[]): Step<Name>[] {
+function everyEnding<Name extends Removal | PutBack>(count: number, told: readonly Became<Name>[]): Step<Name>[] {
   return Array.from({ length: count }, (_, n) => ({ n, became: told[n] ?? { kind: 'unknown' } }));
 }
 
 /** The removal is over: a row a step already ended stays as it was told. */
-export function endRemoval(state: CleanupState, told: readonly Became<typeof REMOVAL>[], nowMs: number): CleanupState {
+export function endRemoval(state: CleanupState, told: readonly Became<Removal>[], nowMs: number): CleanupState {
   const isOpen = (n: number) => ['waiting', 'removing'].includes(state.rows[n]!.status);
   const missed = everyEnding(state.rows.length, told).filter(({ n }) => isOpen(n));
   return { ...missed.reduce((now, step) => applyRemoval(now, step, nowMs), state), phase: 'done' };
 }
 
 /** Put back is over; `ended` holds the targets whose ending a step already told. */
-export function endPutBack(state: CleanupState, keys: readonly string[], told: readonly Became<typeof PUT_BACK>[], ended: ReadonlySet<number>): CleanupState {
+export function endPutBack(state: CleanupState, keys: readonly string[], told: readonly Became<PutBack>[], ended: ReadonlySet<number>): CleanupState {
   const missed = everyEnding(keys.length, told).filter(({ n }) => !ended.has(n));
   return { ...missed.reduce((now, step) => applyPutBack(now, keys, step), state), putBack: 'done' };
 }
@@ -158,7 +161,7 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
 
 let state: CleanupState = IDLE_CLEANUP;
 /** The offer behind the state's plan, which Put back names too. */
-let held: Offer<typeof REMOVAL> | null = null;
+let held: Offer<Removal> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: CleanupState) {
@@ -176,7 +179,7 @@ export function useCleanup(): CleanupState {
   return useSyncExternalStore(subscribe, () => state, () => IDLE_CLEANUP);
 }
 
-async function startRun(offered: Offer<typeof REMOVAL>): Promise<void> {
+async function startRun(offered: Offer<Removal>): Promise<void> {
   cleanupPlanSeen.write('seen');
   set({ ...state, phase: 'removing', open: true, plan: offered.shown, rows: rowsOf(offered.shown) });
   const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
@@ -195,7 +198,7 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
   }
   held = null;
   set({ ...IDLE_CLEANUP, phase: 'fetching', open: true, root: repositoryPath });
-  const answer = await offer(REMOVAL, { repositoryPath });
+  const answer = await offerRemoval(repositoryPath);
   if (answer.kind === 'failed') {
     set({ ...state, phase: 'failed', failure: answer.failure.code });
     return;
@@ -222,7 +225,7 @@ export function hideCleanup() {
 export async function putBackRemoved(): Promise<void> {
   if (!canPutBack(state) || !held) return;
   set({ ...state, putBack: 'running', failure: null });
-  const answer = await offer(PUT_BACK, { removal: held.id });
+  const answer = await offerPutBack(held.id);
   if (answer.kind === 'failed') {
     set({ ...state, putBack: 'done', failure: answer.failure.code });
     return;

@@ -351,7 +351,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
       if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
-      if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args));
+      if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
       if (command === "pick_source_directory") return answer(root);
       if (command === "work_status_set_agent_sessions_read") {

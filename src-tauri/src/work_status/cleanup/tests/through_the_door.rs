@@ -290,7 +290,10 @@ fn a_folder_no_longer_granted_is_not_read_again() {
     let Err(CleanupFailure::Repository(refused)) = read else {
         panic!("it was read")
     };
-    assert_eq!(atlas_contract::FailureCode::code(&refused), "ungranted");
+    assert_eq!(
+        atlas_contract::FailureCode::code(&refused),
+        "repository-ungranted"
+    );
 }
 
 #[test]

@@ -34,9 +34,9 @@ export interface WorkStatusOperations {
 
 export interface WorkStatusActs {
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
-  work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'ungranted' | 'ungranted-newer' | 'unreadable' };
+  work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   /** Makes the branches and worktrees again that one press of the cleanup removed. */
-  work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'ungranted' | 'ungranted-newer' | 'unreadable' };
+  work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
 }
 
 export type AcpAgent = { pid: number,

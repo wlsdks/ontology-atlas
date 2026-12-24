@@ -207,8 +207,8 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
                     <span className="shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{group.items.length}</span>
                   </h4>
                   <ul className="mt-1 flex flex-col">
-                    {group.items.map(item => (
-                      <li key={item.key} className="flex h-7 items-center gap-3 pl-4"><ItemName branch={BY_FOLDER.has(item.reason.kind) ? null : item.branch} worktree={item.worktree} /></li>
+                    {group.items.map(({ item, reason }) => (
+                      <li key={item.key} className="flex h-7 items-center gap-3 pl-4"><ItemName branch={BY_FOLDER.has(reason.kind) ? null : item.branch} worktree={item.worktree} /></li>
                     ))}
                   </ul>
                 </div>

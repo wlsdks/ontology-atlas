@@ -650,6 +650,7 @@ unowned_reads = [
   "git status: project_source::git_state",
   "git status: worktree_conflicts::worktrees",
   "process listing: ontology_atlas::acp::install::node::older",
+  "process listing: ontology_atlas::work_status::cleanup",
   "process listing: ontology_atlas::work_status::process_signal",
   "session files: ontology_atlas::harness_improve::memory::folders",
   "session files: ontology_atlas::harness_improve::runtime::check",

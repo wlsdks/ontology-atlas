@@ -12,7 +12,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
   invoke: native.invoke,
   Channel: class {
-    constructor(readonly onmessage: (step: unknown) => void) {}
+    onmessage: (step: unknown) => void;
+    constructor(onmessage: (step: unknown) => void) {
+      this.onmessage = onmessage;
+    }
   },
 }));
 
