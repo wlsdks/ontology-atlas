@@ -148,6 +148,11 @@ export function TopologyAgentDock({
   const checkedSubject = investigationLabel ?? preparedContext ?? null;
   const composerSubject = checkedSubject ?? (edgePanelModel ? null : selectedName);
   const subjectRef = selectedOntologyNode ? resolveNodeAgentTarget(selectedOntologyNode).ref ?? selectedOntologyNode.id : null;
+  // A question about a checked gap names its own subject, so the selected concept is not told beside it.
+  const selectedConcept = useMemo(
+    () => checkedSubject === null && composerSubject && subjectRef && selectedName ? { slug: subjectRef, label: selectedName } : null,
+    [checkedSubject, composerSubject, selectedName, subjectRef],
+  );
   const dockSuggestions = useMemo(
     // The slug sent is the selected concept's, so the name shown is too, whatever a check asks about.
     () => composerSubject && subjectRef && selectedName ? subjectSuggestions({ slug: subjectRef, label: selectedName }) : chatSuggestions,
@@ -216,6 +221,7 @@ export function TopologyAgentDock({
     onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);grayAreaAsk?.refuse(nonce);if(checkKey)sayNotSent(investigationBasis?.label);}}
     suggestions={dockSuggestions}
     composerSubject={composerSubject}
+    selectedConcept={selectedConcept}
     onDraftPresenceChange={handleDraftPresence}
     onSuggestionAction={handleChatSuggestionAction}
     knownSlugs={chatKnownSlugs}

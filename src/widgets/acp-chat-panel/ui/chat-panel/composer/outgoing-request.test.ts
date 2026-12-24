@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { splitAppRequest } from '../../request-parts';
 import type { HeldRequest, SeatedDetail } from '../chat-panel-props';
 import { heldRequestStillMeant, planSubmit, seatedRequestText } from './outgoing-request';
 
@@ -34,6 +35,19 @@ describe('planSubmit', () => {
     expect(planSubmit({ ...ready, draft: '   ' })).toBeNull();
     expect(planSubmit({ ...ready, status: 'thinking' })).toBeNull();
     expect(planSubmit({ ...ready, status: 'starting', connecting: false })).toBeNull();
+  });
+
+  it('tells the agent the concept the box names, in a part the bubble folds, and keeps the lead as typed', () => {
+    const selected = { slug: 'capabilities/refund', label: 'Refund a payment' };
+    const plan = planSubmit({ ...ready, selected })!;
+    expect(plan.lead).toBe('hello');
+    expect(splitAppRequest(plan.text)).toEqual({ lead: 'hello', detail: 'Selected on the map: `Refund a payment` (`capabilities/refund`)' });
+  });
+
+  it('adds no selected concept to a request the app wrote or to an agent command', () => {
+    const selected = { slug: 'a', label: 'A' };
+    expect(planSubmit({ ...ready, draft: 'Check refunds', seatedDetail: seated, selected })?.text).toBe(seated.full);
+    expect(planSubmit({ ...ready, draft: '/compact', selected })?.text).toBe('/compact');
   });
 
   it('sends the seated request as a whole', () => {

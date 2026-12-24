@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { commandShownOf, permissionScope, permissionShapeOf, spelledOut, titleIsCommand } from '@/features/acp-session';
+import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -13,6 +13,7 @@ import { cn } from '@/shared/lib/cn';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import type { WriteCheck } from './chat-panel/chat-panel-props';
+import { PermissionChange } from './chat-panel/permission/PermissionChange';
 import { PermissionCommand } from './chat-panel/permission/PermissionCommand';
 import { PermissionDecisions } from './chat-panel/permission/PermissionDecisions';
 import { PermissionHeader } from './chat-panel/permission/PermissionHeader';
@@ -78,6 +79,7 @@ export function AcpPermissionCard({
   const { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
   const commandShown = ontologyWrite ? null : commandShownOf(request);
+  const edit = ontologyWrite ? null : proposedEditOf(request);
   const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
   const shownTitle = commandShown && request.title !== null ? spelledOut(request.title) : request.title;
   const scope = permissionScope(request.options);
@@ -123,7 +125,7 @@ export function AcpPermissionCard({
           ? { field: headlineFieldKey ? tChange(headlineFieldKey) : headline.fieldKey }
           : {}),
       })
-    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command, unstatedFiles }));
+    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, intent, statedOnly, command, unstatedFiles }));
   const bodyText = t(
     permissionBodyKey({
       ontologyWrite,
@@ -265,6 +267,7 @@ export function AcpPermissionCard({
                     {spelledOut(path)}
                   </p>
                 ))}
+                {intent === 'edit' && edit && !unstatedFiles ? <PermissionChange edit={edit} namedAbove={targetPaths.length === 1 ? targetPaths[0]! : null} /> : null}
               </div>
             )}
 
@@ -299,12 +302,12 @@ export function AcpPermissionCard({
         </div>
 
         {/* Keeps its line once everything is read, so scrolling to the end moves no answer. */}
-        {commandShown && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
+        {(commandShown || (edit && edit.changes.length > 0)) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
           <p
             data-testid="acp-permission-command-goes-on"
             className={cn('shrink-0 text-label leading-label text-[color:var(--color-status-warning)]', !edge.bottom && !questionEdge.bottom && 'invisible')}
           >
-            {t('commandGoesOn')}
+            {t(commandShown ? 'commandGoesOn' : 'changeGoesOn')}
           </p>
         ) : null}
 

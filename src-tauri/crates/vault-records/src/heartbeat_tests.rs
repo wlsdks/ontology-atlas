@@ -27,13 +27,15 @@ fn a_heartbeat_tells_what_the_agent_does_and_until_when_that_says_anything() {
     let told = json!({ "kind": "written", "heartbeat": {
         "agent": "codex", "state": "editing", "summary": "Write the reader",
         "concept": "capabilities/agent", "files": ["src/a.ts"], "nextStep": "Write it",
-        "lastTool": "patch_concept", "updatedAt": "2026-07-13T00:00:00.000Z",
+        "lastTool": "patch_concept", "byAtlas": false, "updatedAt": "2026-07-13T00:00:00.000Z",
         "staleAt": "2026-07-13T00:05:00.000Z",
     } });
     assert_eq!(read(&heartbeat().to_string()), told);
     let mut named = heartbeat();
     named["v"] = json!(1);
     assert_eq!(read(&named.to_string()), told);
+    named["byAtlas"] = json!(true);
+    assert_eq!(read(&named.to_string())["heartbeat"]["byAtlas"], true);
 }
 
 #[test]

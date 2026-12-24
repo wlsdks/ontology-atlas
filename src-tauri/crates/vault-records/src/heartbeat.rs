@@ -47,6 +47,8 @@ pub struct Heartbeat {
     pub next_step: Option<String>,
     /// The last of the map's tools it called.
     pub last_tool: Option<String>,
+    /// Atlas wrote it for a turn of its own, which ends with the app.
+    pub by_atlas: bool,
     pub updated_at: Moment,
     /// From then on it says nothing of now.
     pub stale_at: Moment,
@@ -112,6 +114,7 @@ fn parse(mut file: Fields) -> Option<Heartbeat> {
         last_tool: file
             .record("evidence")
             .and_then(|mut evidence| said(evidence.texts("mcp")).pop()),
+        by_atlas: file.is_true("byAtlas"),
         updated_at,
         stale_at: updated_at.after(Millis::of(STALE_AFTER_MS))?,
     })
