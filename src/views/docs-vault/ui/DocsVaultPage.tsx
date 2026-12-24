@@ -25,7 +25,7 @@ import {
 } from '@/shared/ui';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
-import { DocsVaultUnifiedPalette } from '@/widgets/docs-vault';
+import { DocsVaultUnifiedPalette, useFollowMovedDocument } from '@/widgets/docs-vault';
 import { useDocAccess } from '../model/use-doc-access';
 import { useDocCollection } from '../model/use-doc-collection';
 import { useDocOutline } from '../model/use-doc-outline';
@@ -163,6 +163,17 @@ function DocsVaultContent({
     address,
     vault,
     src,
+  });
+  useFollowMovedDocument({
+    vaultScope: draftScope,
+    shown: shownSlug,
+    movedTo: vault.selectedMovedTo,
+    follow: (from, to) => {
+      if (appTouchedSlugsRef.current.has(from)) return false;
+      src.replaceInLists(from, to);
+      address.writeAddress({ slug: to });
+      return true;
+    },
   });
   const selectedDocDisplayTitle = selectedDoc
     ? resolveLocaleDisplayName(selectedDoc.frontmatter, locale, selectedDoc.title)

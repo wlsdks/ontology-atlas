@@ -110,6 +110,17 @@ export async function moveEditorDraft(
   clearEditorDraft(vaultScope, fromSlug);
 }
 
+/** Takes a document's draft along to the name another program gave its file, whose text that left as it was. The newer of two drafts stays. */
+export function carryEditorDraft(vaultScope: string, fromSlug: string, toSlug: string): void {
+  const draft = readEditorDraft(vaultScope, fromSlug);
+  if (!draft) return;
+  const there = readEditorDraft(vaultScope, toSlug);
+  if (there && there.updatedAt > draft.updatedAt) return;
+  writeEditorDraft(vaultScope, { ...draft, slug: toSlug });
+  // A full storage refuses the second copy without a word; the first is then the only one.
+  if (readEditorDraft(vaultScope, toSlug)?.content === draft.content) clearEditorDraft(vaultScope, fromSlug);
+}
+
 export interface LoadedEditorContent {
   /** In line feeds, as the text field holds it. */
   content: string;

@@ -24,6 +24,7 @@ export { carryOldDrafts, oldDraftsCarried } from './lib/old-drafts';
 export {
   clearEditorDraft,
   draftAfterSave,
+  carryEditorDraft,
   moveEditorDraft,
   readEditorDraft,
   resolveLoadedContent,

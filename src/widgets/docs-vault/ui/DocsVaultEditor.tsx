@@ -24,7 +24,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
-import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
+import { keepEditorPlace, keptEditorPlace, registerEditorFlush } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   firstEmptySectionOffset,
@@ -393,13 +393,29 @@ export function DocsVaultEditor({
     }
   }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, isGone, legacyDraftConflict, onSave, onSaveAsNew, saving, showWritten, t, vaultScope]);
 
+  /** Puts another text of the same document on screen, at the place the two part when that is out of sight. */
+  const showOtherText = useCallback((shown: string, next: string) => {
+    const scrollTop = taRef.current?.scrollTop ?? 0;
+    const parts = firstDifference(shown, next);
+    setContent(next);
+    placeCaret(parts, parts);
+    intent.step(() => {
+      const ta = taRef.current;
+      if (!ta) return false;
+      ta.scrollTop = scrollTop;
+      const { top, lineHeight } = caretPoint(ta, parts);
+      if (top < 0 || top + lineHeight > ta.clientHeight) scrollToOffset(ta, parts, 'middle');
+      return true;
+    });
+  }, [intent, placeCaret]);
+
   const showFileText = useCallback(async () => {
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
       if (mine !== null && dirty) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
       const shown = inLineFeeds(text);
-      setContent(shown);
+      showOtherText(mine ?? '', shown);
       setSavedContent(shown);
       baseTextRef.current = text;
       setLegacyDraftConflict(false);
@@ -408,13 +424,13 @@ export function DocsVaultEditor({
     } catch (caughtError) {
       setError(failureSentence(caughtError, t('loadFailed')));
     }
-  }, [content, dirty, doc.slug, failureSentence, getDocContent, t]);
+  }, [content, dirty, doc.slug, failureSentence, getDocContent, showOtherText, t]);
   // Made from the text on screen until now, so it saves over that and nothing newer. Words typed over
   // that text take the place of the one that comes back.
   const showAside = () => {
     const [back, ...rest] = aside;
     if (back === undefined || content === null) return;
-    setContent(back);
+    showOtherText(content, back);
     setAside(dirty ? [...rest, content] : rest);
   };
   const discardAside = () => {
@@ -522,11 +538,13 @@ export function DocsVaultEditor({
 
   // Leaving for another Library tab keeps the last keystroke before the draft debounce elapses;
   // disk writes still need Save.
-  useEffect(() => () => {
+  const writePendingDraft = useCallback(() => {
     const pending = pendingDraftRef.current;
     if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
     pendingDraftRef.current = null;
   }, []);
+  useEffect(() => writePendingDraft, [writePendingDraft]);
+  useEffect(() => registerEditorFlush(vaultScope, doc.slug, writePendingDraft), [doc.slug, vaultScope, writePendingDraft]);
 
   useEffect(() => {
     if (content === null || savedContent === null || loadedSlug !== doc.slug) return;

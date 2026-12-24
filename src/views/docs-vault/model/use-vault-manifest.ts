@@ -31,13 +31,14 @@ export function useVaultManifest({
     [manifest.docs],
   );
   const { status } = useLocalVaultState('status');
-  const { doc: selectedDoc, isGone: selectedIsGone } = useHeldDocument({
+  const { doc: selectedDoc, isGone: selectedIsGone, movedTo: selectedMovedTo } = useHeldDocument({
     vaultScope: useDocumentDraftScope(),
     address: querySlug,
     found: normalizedQuerySlug ? (docsBySlug.get(normalizedQuerySlug) ?? null) : null,
+    documents: manifest.docs,
     isRead: status === 'loaded',
   });
-  const selectedSlug = selectedIsGone && selectedDoc ? selectedDoc.slug : normalizedQuerySlug;
+  const selectedSlug = (selectedIsGone || selectedMovedTo !== null) && selectedDoc ? selectedDoc.slug : normalizedQuerySlug;
   // A folder of plain notes, or of an organization, has no concept document to list, so it lists every one it has.
   const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0 || isOrganizationFolder(manifest);
   // A document saved since the lists were made is not judged yet, so it stays where it was opened.
@@ -98,6 +99,8 @@ export function useVaultManifest({
     selectedDoc,
     /** The document's file left the folder, and it is shown only for the words its editor holds. */
     selectedIsGone,
+    /** Where the document's file stands now, once another program renamed it. */
+    selectedMovedTo,
     ontologyDerivation,
     mapCensus,
     docsBySlug,

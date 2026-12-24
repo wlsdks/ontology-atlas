@@ -13,7 +13,7 @@ export function useQuerySlugVerdict({
   src: ReturnType<typeof useDocsVaultFolder>;
 }) {
   const { writeAddress } = address;
-  const { normalizedQuerySlug, docsBySlug } = vault;
+  const { normalizedQuerySlug, docsBySlug, selectedMovedTo } = vault;
   const { recentKey, vaultScopeSettled } = src;
   const [missingQuerySlug, setMissingQuerySlug] = useState<string | null>(null);
   /**
@@ -22,7 +22,7 @@ export function useQuerySlugVerdict({
    */
   const appTouchedSlugsRef = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!normalizedQuerySlug || docsBySlug.size === 0) return;
+    if (!normalizedQuerySlug || docsBySlug.size === 0 || selectedMovedTo !== null) return;
     const touched = appTouchedSlugsRef.current;
     if (touched.size > 0 && !touched.has(normalizedQuerySlug)) {
       appTouchedSlugsRef.current = new Set();
@@ -36,7 +36,7 @@ export function useQuerySlugVerdict({
     }
     if (!vaultScopeSettled) return;
     setMissingQuerySlug((previousValue) => previousValue ?? normalizedQuerySlug);
-  }, [normalizedQuerySlug, docsBySlug, vaultScopeSettled]);
+  }, [normalizedQuerySlug, docsBySlug, selectedMovedTo, vaultScopeSettled]);
 
   /** `?slug=` means something only inside one vault, so a vault switch clears it. */
   const vaultScope = recentKey;

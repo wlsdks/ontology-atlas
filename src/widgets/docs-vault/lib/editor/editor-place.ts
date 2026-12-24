@@ -1,4 +1,4 @@
-import { draftStorageKey, readEditorDraft } from '@/entities/docs-vault';
+import { carryEditorDraft, draftStorageKey, readEditorDraft } from '@/entities/docs-vault';
 
 
 /** Where the editor of a document stood when it was left. */
@@ -11,6 +11,27 @@ export interface EditorPlace {
 /* Held while the app runs, like the place of a page's scroll: after a restart a document opens to read. */
 const places = new Map<string, EditorPlace>();
 const editing = new Set<string>();
+/** By document, what writes the words its open editor has not put in a draft yet. */
+const flushes = new Map<string, () => void>();
+
+export function registerEditorFlush(vaultScope: string, slug: string, flush: () => void): () => void {
+  const key = draftStorageKey(vaultScope, slug);
+  flushes.set(key, flush);
+  return () => {
+    if (flushes.get(key) === flush) flushes.delete(key);
+  };
+}
+
+/** Another program renamed the document's file: its words, its caret and its open editor go to the new name. */
+export function carryEditor(vaultScope: string, fromSlug: string, toSlug: string): void {
+  const [from, to] = [draftStorageKey(vaultScope, fromSlug), draftStorageKey(vaultScope, toSlug)];
+  flushes.get(from)?.();
+  carryEditorDraft(vaultScope, fromSlug, toSlug);
+  if (editing.delete(from)) editing.add(to);
+  const place = places.get(from);
+  if (place) places.set(to, place);
+  places.delete(from);
+}
 
 export function keepEditorPlace(vaultScope: string, slug: string, place: EditorPlace): void {
   places.set(draftStorageKey(vaultScope, slug), place);
