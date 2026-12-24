@@ -5,7 +5,7 @@
 //! [`CountCache`] while the app runs, keyed by the text, so a recount and each week read again only
 //! what changed. The count reads files and Git and sends nothing anywhere.
 
-mod classified;
+pub(super) mod classified;
 mod concepts;
 pub(super) mod git;
 pub(super) mod kept_weeks;
@@ -23,6 +23,7 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
+use classified::FileState;
 use kept_weeks::{KeptWeeks, PerFile};
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
@@ -218,9 +219,21 @@ fn working_tree(
         let mut texts = Vec::new();
         let mut bytes = 0;
         for path in paths.by_ref() {
+            let file = repo_root.join(&path);
+            let before = FileState::settled(&file);
+            if let Some(found) =
+                before.and_then(|now| cache.findings_on_disk(repo_root, &path, now))
+            {
+                files = files.saturating_add(1);
+                findings.extend(found.iter().cloned());
+                continue;
+            }
             match disk.read_text(Path::new(&path)) {
                 Ok(text) => {
                     bytes += text.len();
+                    if let Some(state) = before {
+                        cache.read_on_disk(file, state, &text);
+                    }
                     texts.push((path, text.into_owned()));
                 }
                 Err(SourceReadError::Absent) => {}

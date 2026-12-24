@@ -23,6 +23,14 @@ interface Held {
   failed: string | null;
 }
 
+/**
+ * The last finished count. A screen that is opened again shows it at once and counts behind it, and
+ * draws again only when the new count differs.
+ */
+let finished: Held | null = null;
+
+const isSameReport = (a: WorkaroundReport | null, b: WorkaroundReport) => JSON.stringify(a) === JSON.stringify(b);
+
 /** The week arrives with its own place in the strip; the strip reads oldest first. */
 export function withWeek(report: WorkaroundReport, week: WorkaroundWeek): WorkaroundReport {
   const weeks = [...report.weeks.filter((held) => held.weekStart !== week.weekStart), week].sort((a, b) =>
@@ -52,7 +60,7 @@ const codeOf = (error: unknown): string =>
  */
 export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount {
   const usable = vaultRoot !== null && isTauri();
-  const [held, setHeld] = useState<Held | null>(null);
+  const [held, setHeld] = useState<Held | null>(() => (finished?.root === vaultRoot ? finished : null));
   const [round, setRound] = useState(0);
   const latest = useRef(0);
 
@@ -60,18 +68,23 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
     if (!usable || vaultRoot === null) return undefined;
     const run = ++latest.current;
     const current = () => run === latest.current;
+    const shown = finished?.root === vaultRoot ? finished.report : null;
     readWorkarounds(vaultRoot, (progress) => {
-      if (!current()) return;
+      if (!current() || shown) return;
       setHeld((was) => {
         const base = was?.root === vaultRoot ? was : { root: vaultRoot, report: null, progress: null, failed: null };
         return { ...base, report: applyProgress(base.report, progress), progress, failed: null };
       });
     }).then(
       (report) => {
-        if (current()) setHeld({ root: vaultRoot, report, progress: null, failed: null });
+        if (!current()) return;
+        if (!shown || !isSameReport(shown, report)) finished = { root: vaultRoot, report, progress: null, failed: null };
+        setHeld(finished);
       },
       (error: unknown) => {
-        if (current()) setHeld({ root: vaultRoot, report: null, progress: null, failed: codeOf(error) });
+        if (!current()) return;
+        finished = null;
+        setHeld({ root: vaultRoot, report: null, progress: null, failed: codeOf(error) });
       },
     );
     return () => {

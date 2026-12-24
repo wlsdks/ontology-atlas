@@ -7,7 +7,9 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use rayon::prelude::*;
 use workaround_count::WorkaroundFinding;
@@ -31,6 +33,58 @@ struct Kept {
     findings: HashMap<(String, TextKey), Found>,
     /// A blob id's text, once read.
     blob_texts: HashMap<String, TextKey>,
+    /// By path in the working tree: the file as it was when its text was read.
+    disk_texts: HashMap<PathBuf, (FileState, TextKey)>,
+}
+
+/// What a write to a file moves; two equal states are one text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::workarounds) struct FileState {
+    bytes: u64,
+    modified: SystemTime,
+    changed: SystemTime,
+    file: u64,
+}
+
+/// A file system's clock may stand still this long, so a state younger than it proves nothing.
+const SETTLED_AFTER: Duration = Duration::from_secs(2);
+
+impl FileState {
+    /// `None` for anything but a regular file whose last change is over.
+    pub(in crate::workarounds) fn settled(path: &Path) -> Option<Self> {
+        let found = std::fs::symlink_metadata(path)
+            .ok()
+            .filter(std::fs::Metadata::is_file)?;
+        let (changed, file) = change_of(&found)?;
+        let state = Self {
+            bytes: found.len(),
+            modified: found.modified().ok()?,
+            changed,
+            file,
+        };
+        let last = state.modified.max(state.changed);
+        last.elapsed()
+            .is_ok_and(|age| age > SETTLED_AFTER)
+            .then_some(state)
+    }
+}
+
+/// When anything of the file last changed, which no program can set back, and its number.
+#[cfg(unix)]
+fn change_of(found: &std::fs::Metadata) -> Option<(SystemTime, u64)> {
+    use std::os::unix::fs::MetadataExt;
+
+    let since = Duration::new(
+        u64::try_from(found.ctime()).ok()?,
+        u32::try_from(found.ctime_nsec()).ok()?,
+    );
+    Some((SystemTime::UNIX_EPOCH + since, found.ino()))
+}
+
+/// Windows tells a change time only through an open file, so its files are read each time.
+#[cfg(not(unix))]
+fn change_of(_: &std::fs::Metadata) -> Option<(SystemTime, u64)> {
+    None
 }
 
 /// What counting keeps between reads while the app runs.
@@ -70,6 +124,25 @@ impl CountCache {
         let kept = self.kept();
         let key = kept.blob_texts.get(blob)?;
         kept.findings.get(&(path.to_string(), *key)).cloned()
+    }
+
+    /// The findings of the working tree's file at `path`, when it is as it was when last read.
+    pub(in crate::workarounds) fn findings_on_disk(
+        &self,
+        root: &Path,
+        path: &str,
+        now: FileState,
+    ) -> Option<Found> {
+        let kept = self.kept();
+        let (then, key) = kept.disk_texts.get(&root.join(path))?;
+        (*then == now)
+            .then(|| kept.findings.get(&(path.to_string(), *key)).cloned())
+            .flatten()
+    }
+
+    /// The working tree's file at `file` held `text` while it was in `state`.
+    pub(in crate::workarounds) fn read_on_disk(&self, file: PathBuf, state: FileState, text: &str) {
+        self.kept().disk_texts.insert(file, (state, text_key(text)));
     }
 
     /// Each path's findings, in the order given, classifying the versions not yet kept on the
