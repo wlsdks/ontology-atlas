@@ -428,6 +428,10 @@ describe('Recheck', () => {
     expect(screen.getByTestId('recheck-notice')).toHaveTextContent('relations changed while Atlas was committing');
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');
+    expect(screen.getByTestId('recheck-last-press'), 'the newest press alone stands beside the pane').toHaveTextContent('schema, relationsMarked 1 as still right and committed it.');
+    vi.mocked(board.undo).mockClear();
+    fireEvent.click(screen.getByTestId('recheck-last-undo'));
+    expect(board.undo).toHaveBeenCalledWith('press-2');
   });
 
   it('tells a part by the behaviour change under a later tidy-up, with the file that change touched', () => {

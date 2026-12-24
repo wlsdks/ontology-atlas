@@ -17,7 +17,8 @@ import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
 import { listedRows, usePlaceOf, type Listed } from './listed-rows';
-import { TriageTierSection } from './TriageTiers';
+import { LastPress, TriageTierSection } from './TriageTiers';
+import { usePressedRowInSight } from './use-pressed-row-in-sight';
 
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
@@ -56,7 +57,11 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     setChosen(key);
   }, [setChosen]);
   const selection = useSelection(board, chosen, moveOnTo);
-  const select = (row: RecheckRow) => setChosen(rowKey(row));
+  const keepInSight = usePressedRowInSight(list);
+  const select = (row: RecheckRow) => {
+    setChosen(rowKey(row));
+    keepInSight();
+  };
   const { gone, moved } = staleParts(triage);
   const decide = toDecide(triage);
   const lede = decide === 0 ? t('ledeRecheck', { count: remaining }) : decide === remaining ? t('ledeDecide', { count: decide }) : t('ledeBoth', { recheck: remaining - decide, decide });
@@ -105,9 +110,12 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={select} />
         <TriageTierSection tier={triage.tidy} board={board} selectedKey={selection.key} onSelect={select} />
       </div>
-      <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)]">
-        <RecheckDetailPane row={selection.row} place={selection.place} board={board} />
-      </aside>
+      <div className="sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)] space-y-2">
+        <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
+          <RecheckDetailPane row={selection.row} place={selection.place} board={board} />
+        </aside>
+        <LastPress board={board} />
+      </div>
     </div> : <>
       <TriageTierSection tier={triage.first} board={board} selectedKey={null} onSelect={() => undefined} />
       <TriageTierSection tier={triage.tidy} board={board} selectedKey={null} onSelect={() => undefined} />

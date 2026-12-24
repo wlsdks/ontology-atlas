@@ -245,13 +245,33 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
 export function DoneLine({ id, press, board, title, meta }: { id: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
   const t = useTranslations('changeBriefing.recheck');
   return <div data-testid="recheck-settled" className="flex min-h-10 items-center gap-2.5 border-t border-[color:var(--color-border-soft)] px-3 first:border-t-0">
-    <span aria-hidden className="flex size-3.5 flex-none items-center justify-center rounded-full bg-[color:var(--color-status-success)] text-[color:var(--color-text-on-accent)]">
-      <Check size={ICON_SIZE.sm - 2} strokeWidth={3} />
-    </span>
+    <DoneMark />
     {title ? <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span> : null}
     {meta ? <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{meta}</span> : null}
     <span className={cn('min-w-0 flex-1 truncate text-label text-[color:var(--color-text-tertiary)]', title && 'text-right')} role="status">{t('settled', { count: press.rows.length })}</span>
     <Chip size="sm" data-testid="recheck-undo" disabled={board.busy.has(id)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(id)}>{t('undo')}</Chip>
+  </div>;
+}
+
+function DoneMark() {
+  return <span aria-hidden className="flex size-3.5 flex-none items-center justify-center rounded-full bg-[color:var(--color-status-success)] text-[color:var(--color-text-on-accent)]">
+    <Check size={ICON_SIZE.sm - 2} strokeWidth={3} />
+  </span>;
+}
+
+/** The newest press that still stands, beside the next row to judge: its own line may be out of sight in the list. */
+export function LastPress({ board }: { board: RecheckBoard }) {
+  const t = useTranslations('changeBriefing.recheck');
+  const last = Object.entries(board.presses).at(-1);
+  if (!last) return null;
+  const [id, press] = last;
+  return <div data-testid="recheck-last-press" className={cn(CARD, 'flex items-center gap-2.5 px-3 py-2.5')}>
+    <DoneMark />
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-body text-[color:var(--color-text-primary)]">{press.names.join(', ')}</span>
+      <span className="block text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('settled', { count: press.rows.length })}</span>
+    </span>
+    <Chip size="sm" data-testid="recheck-last-undo" disabled={board.busy.has(id)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(id)}>{t('undo')}</Chip>
   </div>;
 }
 
