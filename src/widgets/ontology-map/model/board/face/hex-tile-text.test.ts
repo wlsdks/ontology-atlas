@@ -32,6 +32,7 @@ describe("hex board labels", () => {
 
   for (const [name, graph, room] of [
     ["dogfood", dogfoodGraph(), { width: 1330, height: 820 }],
+    ["33 capabilities", syntheticGraph(33, 4), { width: 1330, height: 820 }],
     ["50 capabilities", syntheticGraph(50, 5), { width: 1330, height: 820 }],
     ["300 capabilities", syntheticGraph(300, 18), { width: 1330, height: 820 }],
   ] as const) {
@@ -67,8 +68,8 @@ describe("hex board labels", () => {
           }
         expect(hits, `R=${R}`).toEqual([]);
       }
-      if (name === "dogfood") {
-        // At 1512 px the real vault opens with names on (R = 55) and every title carries counts.
+      if (name === "33 capabilities") {
+        // At 1512 px a map of this size opens with names on and every title carries its counts.
         const R = fitHexRadius(layout.bounds, room);
         expect(R).toBeGreaterThanOrEqual(from!);
         for (const d of layout.domains) expect(hexLineSpills(hexTileLines(d, R, measure, extrasFor(layout)(d)), R, measure), d.id).toEqual([]);

@@ -525,6 +525,11 @@ fn clock_ms() -> i64 {
     i64::try_from(since.as_millis()).unwrap()
 }
 
+/// Now, as the page tells it: a disk's clock may stand up to 16 ms behind (`CLOCK_STEP_MS`).
+fn tool_start_ms() -> i64 {
+    clock_ms() - 20
+}
+
 /// The window of a reading that begins now, with no tool at work: later than every write before it.
 fn quiet() -> AgentWindow {
     std::thread::sleep(Duration::from_millis(5));
@@ -551,7 +556,7 @@ fn another_editor_s_save_between_the_agent_s_writes_survives_the_undo() {
     write(&fixture.vault, "mine.md", "mine by the person\n");
     let closed = store.close_group("editor", &turn, false, quiet());
     assert_eq!(closed.unwrap(), 0);
-    let began = clock_ms();
+    let began = tool_start_ms();
     write(&fixture.vault, "a.md", "a by the agent\n");
     store
         .end_turn("editor", &turn, false, AgentWindow::Since(began))
@@ -571,7 +576,7 @@ fn a_file_changed_before_the_agent_s_tool_began_is_not_the_agent_s() {
     let turn = store.begin_turn("clock", false).unwrap().turn_id;
     write(&fixture.vault, "mine.md", "mine by the person\n");
     std::thread::sleep(Duration::from_millis(50));
-    let began = clock_ms();
+    let began = tool_start_ms();
     write(&fixture.vault, "a.md", "a by the agent\n");
     store
         .end_turn("clock", &turn, false, AgentWindow::Since(began))
@@ -589,7 +594,7 @@ fn a_folder_the_agent_renamed_goes_back_whole() {
     let store = fixture.store();
     let turn = store.begin_turn("move", false).unwrap().turn_id;
     std::thread::sleep(Duration::from_millis(50));
-    let began = clock_ms();
+    let began = tool_start_ms();
     fs::rename(fixture.vault.join("notes"), fixture.vault.join("archive")).unwrap();
     store
         .end_turn("move", &turn, false, AgentWindow::Since(began))
@@ -607,14 +612,14 @@ fn a_folder_replaced_by_one_the_agent_prepared_gives_the_person_s_back() {
     let fixture = Fixture::new(&[("docs/index.md", "by the person\n")]);
     let store = fixture.store();
     let turn = store.begin_turn("swap", false).unwrap().turn_id;
-    let began = clock_ms();
+    let began = tool_start_ms();
     write(&fixture.vault, "draft/index.md", "by the agent\n");
     std::thread::sleep(Duration::from_millis(20));
     store
         .close_group("swap", &turn, false, AgentWindow::Since(began))
         .unwrap();
     std::thread::sleep(Duration::from_millis(20));
-    let began = clock_ms();
+    let began = tool_start_ms();
     fs::remove_dir_all(fixture.vault.join("docs")).unwrap();
     fs::rename(fixture.vault.join("draft"), fixture.vault.join("docs")).unwrap();
     store
@@ -639,7 +644,7 @@ fn a_write_that_began_during_a_quiet_reading_is_the_agent_s() {
     write(&fixture.vault, "mine.md", "mine by the person\n");
     fs::remove_file(fixture.vault.join("gone.md")).unwrap();
     std::thread::sleep(Duration::from_millis(50));
-    let reading = clock_ms();
+    let reading = tool_start_ms();
     write(&fixture.vault, "a.md", "a by the agent\n");
     store
         .end_turn("quiet", &turn, false, AgentWindow::QuietUntil(reading))
@@ -674,7 +679,7 @@ fn a_joined_group_goes_back_to_the_words_saved_between_its_two_writes() {
     let store = fixture.store();
     let turn = store.begin_turn("joined", false).unwrap().turn_id;
     let agent = |text| {
-        let began = clock_ms();
+        let began = tool_start_ms();
         write(&fixture.vault, "a.md", text);
         store
             .close_group("joined", &turn, true, AgentWindow::Since(began))
