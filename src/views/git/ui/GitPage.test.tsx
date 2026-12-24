@@ -144,6 +144,25 @@ describe("the bar over both tabs", () => {
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
 
+  it("lets the time since the last fetch go on while nothing is read", async () => {
+    const start = Date.parse("2026-12-25T00:00:00Z");
+    vi.useFakeTimers({ now: start, toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_incoming: { lastCheck: start - 4_000 } });
+      await openPage("/ko/git/?tab=ontology");
+      expect(await facts()).toContain("마지막 페치 방금");
+      fireEvent.click(await screen.findByTestId("atlas-git-behind-row"));
+      expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 방금");
+      const reads = called("git_status").length;
+      act(() => vi.advanceTimersByTime(3 * 60_000));
+      expect(await facts()).toContain("마지막 페치 3분 전");
+      expect(screen.getByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 3분 전");
+      expect(called("git_status").length).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says that Push skips a pre-push hook only where Push can act", async () => {
     const hooks = { git_repository_changes: { ...CHANGES, hooks: { commit: false, prePush: true } } };
     answerWith({ ...hooks, git_status: { ...TRACKING, ahead: 1 } });

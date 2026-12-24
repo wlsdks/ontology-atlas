@@ -206,6 +206,7 @@
     "toPull": "풀할 커밋 {count, number}개",
     "toPush": "푸시 안 한 커밋 {count, number}개",
     "lastFetch": "마지막 페치 {when}",
+    "lastFetchJustNow": "마지막 페치 방금",
     "noFetch": "페치 기록 없음",
     "noRemote": "커밋은 이 컴퓨터에 쌓여요",
     "noBranch": "브랜치 없음",

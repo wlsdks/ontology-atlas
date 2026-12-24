@@ -39,7 +39,8 @@ computer and the remote, and Fetch, Pull and Push.
   checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Commits to pull, unpushed commits, the last fetch, an
   unfinished merge or rebase, or that commits stay on this computer. The counts
-  are from the last fetch, so the remote may have moved since.
+  are from the last fetch, so the remote may have moved since; how long ago it
+  was goes on while the page is open.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.

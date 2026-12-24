@@ -206,6 +206,7 @@
     "toPull": "{count, plural, one {# commit} other {# commits}} to pull",
     "toPush": "{count, plural, one {# unpushed commit} other {# unpushed commits}}",
     "lastFetch": "Last fetch {when}",
+    "lastFetchJustNow": "Last fetch just now",
     "noFetch": "No fetch recorded",
     "noRemote": "Commits stay on this computer",
     "noBranch": "No branch",

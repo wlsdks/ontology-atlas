@@ -108,7 +108,7 @@ export interface GitWorkbenchProps {
   /** The bar's Fetch, Pull or Push that runs now: documents wait, one write at a time. */
   remoteBusy: null | RemoteAction;
   /** When the remote was last read, in the reader's words; `null` when that is not known. */
-  lastFetch: string | null;
+  lastFetchMs: number | null;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
   /** Concepts whose code changed after their document (the map's verdict). */
   staleIds: ReadonlySet<string>;
@@ -386,7 +386,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               upstream={upstream ?? ""}
               behind={behind ?? 0}
               pulling={remoteBusy === "pull"}
-              lastFetch={props.lastFetch}
+              lastFetchMs={props.lastFetchMs}
               folderLabel={folderLabel}
               outsideFolder={inSubfolder}
               documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
