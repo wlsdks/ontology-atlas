@@ -25,10 +25,11 @@ use vault_validation::{
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 use crate::git::code_sources::CodeSources;
-use crate::git::{hardened_repository, trusted_root, validate_vault_dir};
+use crate::git::{hardened_repository, trusted_root};
 use crate::harness_improve::contract::CheckInterval;
 use crate::harness_improve::runtime::env::Gauge;
 use crate::harness_improve::runtime::{installed, schedule};
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod largest_vault;

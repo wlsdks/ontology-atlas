@@ -19,29 +19,6 @@ use crate::coded_error::coded;
 #[cfg(test)]
 mod tests;
 
-// The path comes from the WebView; canonicalized as git's cwd so relative
-// pathspecs cannot reach outside the vault.
-pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
-    if vault_path.trim().is_empty() {
-        return Err(coded("vault-path-empty", ""));
-    }
-    let path = PathBuf::from(vault_path);
-    if !crate::vault::scope::may_look_at(&path) && !crate::vault::grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !crate::vault::grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
-}
-
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {

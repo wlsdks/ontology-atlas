@@ -17,10 +17,11 @@ use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 use super::super::changes::get_folder_changes;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
 use super::super::repo::{require_repo_root, vault_pathspec};
-use super::super::runner::{hardened_repository, validate_vault_dir};
+use super::super::runner::hardened_repository;
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod kept_reads_tests;

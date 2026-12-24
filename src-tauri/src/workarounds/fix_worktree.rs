@@ -139,8 +139,8 @@ pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// The top of the repository that holds a granted vault.
 fn repository_of_vault(vault_root: &str) -> Result<PathBuf, String> {
-    let vault = crate::git::validate_vault_dir(vault_root)?;
-    crate::git::find_repo_root(&vault)?.ok_or_else(|| NO_REPOSITORY.to_string())
+    let (_, repository) = crate::git::vault_and_repository(vault_root)?;
+    repository.ok_or_else(|| NO_REPOSITORY.to_string())
 }
 
 /// The folder that holds this repository's fixes.

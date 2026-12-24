@@ -20,12 +20,12 @@ use super::document::withheld::{GuardedChange, SecretLines};
 use super::kept_dates::KeptDates;
 use super::repo::{find_repo_root, find_repo_root_or_refusal, get_head_hash, vault_pathspec};
 use super::runner::{
-    filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
-    run_git_with_deadline, validate_vault_dir,
+    filtered_files, hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
 };
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
+use crate::vault::scope::validate_vault_dir;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 use confined_files::StoredRecord;

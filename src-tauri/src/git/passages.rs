@@ -18,8 +18,9 @@ use super::commits::{LOG_WITH_FILES, log_records};
 use super::document::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 use super::document::{NamedCommit, is_inside, staged_text_differs, validate_restore_source};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod blocks;
 pub(super) mod document_change;

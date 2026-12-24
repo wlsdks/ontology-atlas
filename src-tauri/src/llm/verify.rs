@@ -272,7 +272,7 @@ pub fn secret_verify(
     base_url: Option<String>,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
+        let vault_dir = crate::vault::scope::validate_vault_dir(&vault_path)?;
         if provider == LOCAL_PROVIDER {
             let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
             return verify_with(

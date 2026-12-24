@@ -7,6 +7,7 @@ use super::classify::first_nonempty_line;
 use super::runner::{GitRun, run_git};
 use crate::coded_error::coded;
 use crate::vault::project_binding::BoundSource;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;
@@ -17,7 +18,15 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
     Ok(printed_root(vault_dir, &ask_root(vault_dir)?))
 }
 
-/// The same, where a repository Git refuses (dubious ownership, a config damaged since the last
+/// The granted vault the page names, resolved, and the repository that holds it, by the rule of
+/// [`find_repo_root`].
+pub(crate) fn vault_and_repository(vault_path: &str) -> Result<(PathBuf, Option<PathBuf>), String> {
+    let vault = validate_vault_dir(vault_path)?;
+    let repository = find_repo_root(&vault)?;
+    Ok((vault, repository))
+}
+
+/// [`find_repo_root`], where a repository Git refuses (dubious ownership, a config damaged since the last
 /// read) is an error with Git's reason after the code. `Ok(None)` then says that no repository Atlas
 /// reads is there, so a caller may take it as an answer. A top Atlas never reads, such as a home
 /// folder kept in Git, is that too: every plain folder below it answers so.

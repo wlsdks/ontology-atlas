@@ -18,9 +18,10 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::repo::verify_identity;
-use super::runner::{self, git_command, validate_vault_dir};
+use super::runner::{self, git_command};
 use crate::vault::grants::SourceRefusal;
 use crate::vault::project_binding::resolve_binding_metadata;
+use crate::vault::scope::validate_vault_dir;
 
 pub(crate) mod prs;
 

@@ -71,14 +71,14 @@ mod vault_scope_tests {
             Over::Bytes(b"fixture, not a key"),
         ));
         refused(list_vault_directory(home_path.clone(), String::new(), None, None).map(|_| ()));
-        refused(crate::git::validate_vault_dir(&home_path).map(|_| ()));
+        refused(crate::vault::scope::validate_vault_dir(&home_path).map(|_| ()));
         refused(canonical_root(&base.to_string_lossy()).map(|_| ()));
         assert!(!home.join("planted.md").exists());
         assert!(home.join(".ssh/id_rsa").exists());
 
         assert!(read_vault_text_file(vault_path.clone(), "note.md".into()).is_ok());
         assert!(canonical_root(&vault.join("nested").to_string_lossy()).is_ok());
-        assert!(crate::git::validate_vault_dir(&vault_path).is_ok());
+        assert!(crate::vault::scope::validate_vault_dir(&vault_path).is_ok());
 
         let judged = crate::jev::jev_judge(home_path.clone(), "{}".into()).unwrap_err();
         assert!(judged.contains("not-granted"), "{judged}");

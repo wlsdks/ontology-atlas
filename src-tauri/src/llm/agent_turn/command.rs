@@ -404,7 +404,7 @@ fn run_in_app(
     deps: &Deps,
     progress: &Mutex<Progress>,
 ) -> Result<(), String> {
-    let vault = crate::git::validate_vault_dir(&turn.vault_path)?;
+    let vault = crate::vault::scope::validate_vault_dir(&turn.vault_path)?;
     let _running = begin(control)?;
     let conversations = vault_agent_tools::conversations();
     // An unanswered card of the last turn is cancelled when the next one starts.

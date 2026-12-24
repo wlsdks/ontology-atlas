@@ -12,11 +12,12 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::repo::{find_repo_root, has_no_git_entry};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
 use crate::vault::grants::is_source_granted;
 use crate::vault::location::just_start_container;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

@@ -26,7 +26,7 @@ const NETWORK_NAMES: [&str; 11] = [
 /// here is a reviewed change; `crate::llm::http` and the key store belong to `outbound.rs` alone.
 const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("command.rs", "crate::coded_error::coded"),
-    ("command.rs", "crate::git::validate_vault_dir"),
+    ("command.rs", "crate::vault::scope::validate_vault_dir"),
     (
         "command.rs",
         "crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL",
@@ -37,7 +37,10 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("command.rs", "crate::vault_agent_tools::Conversations"),
     ("command.rs", "crate::vault_agent_tools::Program"),
     ("compile/command.rs", "crate::coded_error::coded"),
-    ("compile/command.rs", "crate::git::validate_vault_dir"),
+    (
+        "compile/command.rs",
+        "crate::vault::scope::validate_vault_dir",
+    ),
     ("compile/command.rs", "crate::llm::requests"),
     (
         "compile/folder.rs",

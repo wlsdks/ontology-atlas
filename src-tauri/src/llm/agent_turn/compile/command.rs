@@ -73,7 +73,7 @@ fn run_in_app(
     events: &Channel<AgentTurnEvent>,
     transport: &dyn Transport,
 ) -> Result<CompileTurnEnd, String> {
-    let vault = crate::git::validate_vault_dir(&turn.vault_path)?;
+    let vault = crate::vault::scope::validate_vault_dir(&turn.vault_path)?;
     let mut folder = VaultFolder::open(&vault, &turn.pages, control)?;
     let mut outbound = LoggedOutbound::new(
         &vault,
