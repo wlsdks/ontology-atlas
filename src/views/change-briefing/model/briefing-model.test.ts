@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { FileAnswer, FileReason } from '@/shared/lib/open-vault/evidence-protocol';
 import { briefingRange, changedPaths, groupBriefing, groupSourceAreas, localDate, movePeriod, periodLabel } from './briefing-model';
 
 describe('calendar source briefing', () => {
@@ -52,16 +53,32 @@ describe('calendar source briefing', () => {
 function doc(slug: string): VaultDoc {
   return { slug, title: slug, frontmatter: { kind: 'capability', display_ko: '검색' } } as unknown as VaultDoc;
 }
-describe('capability evidence grouping', () => {
+const touching = (...marks: [string, FileReason['kind']][]): FileAnswer => ({
+  kind: 'touches', marks: marks.map(([note, kind]) => ({ concept: note, note, reason: kind === 'near' ? { kind, folder: 'src' } : { kind } })),
+});
+describe('concept evidence grouping', () => {
   const docs = [doc('capabilities/search'), doc('capabilities/browse')];
-  // As Rust answers `cited-by`: the slugs per changed path, none for a path no capability cites.
-  const capabilitiesOf = new Map([
-    ['src/search.ts', ['capabilities/search']],
-    ['src/shared/query.ts', ['capabilities/search', 'capabilities/browse']],
+  const answers = new Map([
+    ['src/search.ts', touching(['capabilities/search', 'path'])],
+    ['src/shared/query.ts', touching(['capabilities/search', 'path'], ['capabilities/browse', 'path'])],
+    ['src/near.ts', touching(['capabilities/browse', 'near'])],
+    ['src/named.ts', touching(['capabilities/browse', 'text'])],
+    ['docs/map/capabilities/search.md', touching(['capabilities/search', 'document'])],
   ]);
+  /** The answers, with no concept for each other file. */
+  const withNone = (commits: { paths: string[] }[]) => new Map<string, FileAnswer>([...commits.flatMap(({ paths }) => paths).map(path => [path, { kind: 'no-concept' }] as const), ...answers]);
+  it('groups a file by the concepts that cite it by path, never by a text, a folder nearby or a document of its own', () => {
+    const paths = [...answers.keys()];
+    const result = groupBriefing([{ hash: 'a', subject: '', paths }], docs, 'en', answers);
+    expect(result.groups.map(({ id, paths: held }) => [id, held])).toEqual([
+      ['capabilities/search', ['src/search.ts', 'src/shared/query.ts']],
+      ['capabilities/browse', ['src/shared/query.ts']],
+      ['unmapped', ['src/near.ts', 'src/named.ts', 'docs/map/capabilities/search.md']],
+    ]);
+  });
   it('preserves multiple memberships, deleted paths, Hangul and unmapped files without additive totals', () => {
     const commits = [{ hash: 'one', subject: 'claim: everything is safe', paths: ['src/search.ts', 'src/shared/query.ts', 'src/sharedly/no.ts', '한글/삭제.ts'] }, { hash: 'two', subject: 'revert', paths: ['src/shared/query.ts'] }];
-    const result = groupBriefing(commits, docs, 'ko', capabilitiesOf);
+    const result = groupBriefing(commits, docs, 'ko', withNone(commits));
     expect(result).toMatchObject({ files: 4, mapped: 2, unmapped: 2 });
     expect(result.groups.find(group => group.id === 'capabilities/search')).toMatchObject({ title: '검색', paths: ['src/search.ts', 'src/shared/query.ts'] });
     expect(result.groups.find(group => group.id === 'capabilities/browse')?.commits).toHaveLength(2);
@@ -71,10 +88,21 @@ describe('capability evidence grouping', () => {
   it('asks once about a path several commits changed, in the order first changed', () => {
     expect(changedPaths([{ hash: 'a', subject: '', paths: ['b.ts', 'a.ts'] }, { hash: 'b', subject: '', paths: ['a.ts', 'c.ts'] }])).toEqual(['b.ts', 'a.ts', 'c.ts']);
   });
-  it('keeps all evidence when no capability cites a path, including duplicate paths', () => {
-    expect(groupBriefing([], docs, 'en', capabilitiesOf).files).toBe(0);
+  it('keeps all evidence when no concept cites a path, including duplicate paths', () => {
+    expect(groupBriefing([], docs, 'en', answers).files).toBe(0);
     const result = groupBriefing([{ hash: 'x', subject: '', paths: ['gone.ts', 'gone.ts'] }], [], 'en', new Map());
     expect(result.groups).toMatchObject([{ id: 'unmapped', paths: ['gone.ts'] }]);
+  });
+  it('keeps the files that were not looked for apart from those no concept cites', () => {
+    const paths = ['src/search.ts', 'src/none.ts', 'src/two.ts', 'src/unanswered.ts'];
+    const said = new Map<string, FileAnswer>([...answers, ['src/none.ts', { kind: 'no-concept' }], ['src/two.ts', { kind: 'not-looked-at', why: 'several-folders' }]]);
+    const result = groupBriefing([{ hash: 'a', subject: '', paths }], docs, 'en', said);
+    expect(result).toMatchObject({ files: 4, mapped: 1, unmapped: 1, notLookedAt: 2 });
+    expect(result.groups.map(({ id, paths: held }) => [id, held])).toEqual([
+      ['capabilities/search', ['src/search.ts']],
+      ['not-looked-at', ['src/two.ts', 'src/unanswered.ts']],
+      ['unmapped', ['src/none.ts']],
+    ]);
   });
   it('keeps a commit with no changed paths inspectable', () => {
     const result = groupBriefing([{ hash: 'empty', subject: 'empty integration commit', paths: [] }], docs, 'en', new Map());
@@ -91,7 +119,7 @@ describe('capability evidence grouping', () => {
   });
   it('groups a two-thousand-commit read without counting a shared file repeatedly', () => {
     const commits = Array.from({ length: 2000 }, (_, index) => ({ hash: String(index), subject: 'change', paths: ['src/search.ts', `unmapped/${index}.ts`] }));
-    const result = groupBriefing(commits, docs, 'en', capabilitiesOf);
+    const result = groupBriefing(commits, docs, 'en', withNone(commits));
     expect(result).toMatchObject({ files: 2001, mapped: 1, unmapped: 2000 });
     expect(result.groups.find(group => group.id === 'capabilities/search')?.commits).toHaveLength(2000);
   });

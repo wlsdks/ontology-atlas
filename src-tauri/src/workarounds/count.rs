@@ -8,10 +8,10 @@
 mod classified;
 mod concepts;
 pub(super) mod git;
+pub(super) mod kept_weeks;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError};
@@ -23,9 +23,13 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
+use kept_weeks::{KeptWeeks, PerFile};
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
 pub(super) const MAX_FILE_BYTES: usize = 1024 * 1024;
+/// How much text is held at once: a repository's source is tens of megabytes, and what a count holds
+/// at its height the app keeps from the system for long after.
+pub(super) const BATCH_BYTES: usize = 8 * 1024 * 1024;
 
 /// What one version of the source holds: the findings in path and line order, how many files were
 /// classified and how many were left out.
@@ -34,14 +38,16 @@ pub(super) struct Counted {
     pub(super) findings: Vec<WorkaroundFinding>,
     pub(super) files: u32,
     pub(super) unreadable: u32,
+    /// How many of the unreadable another count may find: not in this clone, or not given by Git.
+    pub(super) missing: u32,
 }
 
 impl Counted {
     /// Each file's count, for the week strip.
-    pub(super) fn per_file(&self) -> HashMap<&str, u32> {
-        let mut files = HashMap::new();
+    pub(super) fn per_file(&self) -> PerFile {
+        let mut files = PerFile::new();
         for finding in &self.findings {
-            *files.entry(finding.file.as_str()).or_insert(0) += 1;
+            *files.entry(finding.file.clone()).or_insert(0) += 1;
         }
         files
     }
@@ -78,14 +84,28 @@ pub(crate) fn read(
         concepts::concept_paths(&vault)?
     };
     let today = super::history::today(&repo_root);
+    let listed = Path::new(vault_root);
+    let kept = app.path().app_cache_dir();
+    let kept = kept.map_or_else(
+        |_| KeptWeeks::default(),
+        |at| KeptWeeks::of_folder(&at, listed),
+    );
     count_repository(
         &repo_root,
         &Attribution::new(&concepts),
         &cache,
+        kept,
         classify,
         today,
         progress,
     )
+}
+
+/// The listed folder `root` was taken off the list.
+pub(crate) fn forget(app: &AppHandle, root: &Path) {
+    if let Ok(cache) = app.path().app_cache_dir() {
+        kept_weeks::forget(&cache, root);
+    }
 }
 
 /// The report of the repository at `repo_root`: the working tree first, sent on `progress`, then
@@ -94,6 +114,7 @@ pub(super) fn count_repository(
     repo_root: &Path,
     attribution: &Attribution,
     cache: &CountCache,
+    kept: KeptWeeks,
     classify: &Classify,
     today: time::Date,
     progress: &dyn Fn(WorkaroundProgress),
@@ -131,7 +152,15 @@ pub(super) fn count_repository(
     if head.is_empty() {
         return Ok(report);
     }
-    let history = super::history::weeks(repo_root, attribution, cache, classify, today, progress)?;
+    let history = super::history::weeks(
+        repo_root,
+        attribution,
+        cache,
+        kept,
+        classify,
+        today,
+        progress,
+    )?;
     if let Some(eight_weeks_ago) = &history.eight_weeks_ago {
         for place in &mut report.places {
             place.count_eight_weeks_ago =
@@ -181,26 +210,37 @@ fn working_tree(
         return Ok(None);
     }
     let disk = source_disk(repo_root)?;
-    let mut texts = Vec::with_capacity(paths.len());
     let mut unreadable = 0u32;
-    for path in paths {
-        match disk.read_text(Path::new(&path)) {
-            Ok(text) => texts.push((path, text.into_owned())),
-            Err(SourceReadError::Absent) => {}
-            Err(SourceReadError::Refused(_)) => unreadable += 1,
+    let mut files = 0u32;
+    let mut findings: Vec<WorkaroundFinding> = Vec::new();
+    let mut paths = paths.into_iter().peekable();
+    while paths.peek().is_some() {
+        let mut texts = Vec::new();
+        let mut bytes = 0;
+        for path in paths.by_ref() {
+            match disk.read_text(Path::new(&path)) {
+                Ok(text) => {
+                    bytes += text.len();
+                    texts.push((path, text.into_owned()));
+                }
+                Err(SourceReadError::Absent) => {}
+                Err(SourceReadError::Refused(_)) => unreadable += 1,
+            }
+            if bytes >= BATCH_BYTES {
+                break;
+            }
+        }
+        files = files.saturating_add(u32::try_from(texts.len()).unwrap_or(u32::MAX));
+        for (_, found) in cache.findings_of_texts(texts, classify) {
+            findings.extend(found.iter().cloned());
         }
     }
-    let files = u32::try_from(texts.len()).unwrap_or(u32::MAX);
-    let mut findings: Vec<WorkaroundFinding> = cache
-        .findings_of_texts(texts, classify)
-        .into_iter()
-        .flat_map(|(_, found)| found.iter().cloned().collect::<Vec<_>>())
-        .collect();
     sort_findings(&mut findings);
     Ok(Some(Counted {
         findings,
         files,
         unreadable,
+        missing: 0,
     }))
 }
 

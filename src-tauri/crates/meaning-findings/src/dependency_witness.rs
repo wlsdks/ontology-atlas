@@ -11,17 +11,16 @@
 //! never writes the file's name. Silent whenever an input would be a
 //! guess: no `path:` on either end, a path outside the repository, a source that cannot be read.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use answer_format::whitespace::{is_whitespace, trim};
 use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError};
-use vault_document::LoadedDocument;
 use vault_document::frontmatter::{Frontmatter, Scalar};
+use vault_document::{LoadedDocument, files_told_from};
 
 use crate::finding::Finding;
 use crate::module_specifiers::module_specifiers;
-use crate::note_paths::path_tokens_in;
 use crate::repository_path::{RepositoryPath, inside_repository};
 use crate::rust_reach::{RustReachCache, includes, reaches};
 
@@ -344,12 +343,14 @@ pub fn dependency_witness_findings(
         };
         let names = witness_names_for(&target_path.written);
         let mut reads: Vec<usize> = vec![0];
-        for token in path_tokens_in(relation_note_text(frontmatter, target)) {
-            let at = *candidates.entry(token.clone()).or_insert_with(|| {
+        let told = files_told_from(relation_note_text(frontmatter, target));
+        let tokens: BTreeSet<&str> = told.collect();
+        for token in tokens {
+            let at = *candidates.entry(token.to_string()).or_insert_with(|| {
                 let tries = std::iter::once(String::new()).chain(ancestors.iter().cloned());
                 for base in tries {
                     let joined = if base.is_empty() {
-                        token.clone()
+                        token.to_string()
                     } else {
                         format!("{base}/{token}")
                     };
@@ -413,6 +414,9 @@ pub fn dependency_witness_findings(
 
 #[cfg(test)]
 mod tests {
+    use confined_files::{DiskSource, ScanRoots, VaultRoot};
+    use vault_document::{DocumentCache, LoadedVault};
+
     use super::*;
 
     #[test]
@@ -427,5 +431,78 @@ mod tests {
             words_of_specifier("crate::order::{place, cancel}").contains(&"cancel".to_string())
         );
         assert_eq!(words_of_specifier("a.b.c"), ["a", "b"]);
+    }
+
+    /// The dependencies of `app/src/screen.ts` on `app/src/pay.ts` that nothing witnesses, with
+    /// `why` as the note of the relation. The file that wires them is `app/wiring/w.ts`, and one
+    /// outside the repository wires them too.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test plants the repository the notes are about"
+    )]
+    fn unwitnessed(why: &str) -> Vec<&'static str> {
+        let base = tempfile::tempdir().expect("temp dir");
+        let real = base.path().canonicalize().expect("real path");
+        let write = |name: &str, text: &str| {
+            let file = real.join(name);
+            std::fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
+            std::fs::write(file, text).expect("write");
+        };
+        let wiring = "import { pay } from '../src/pay';\n";
+        write("outside.ts", wiring);
+        write("repository/app/src/screen.ts", "export const screen = 1;\n");
+        write("repository/app/src/pay.ts", "export const pay = 1;\n");
+        write("repository/app/wiring/w.ts", wiring);
+        write(
+            "repository/map/screen.md",
+            &format!(
+                "---\nkind: capability\npath: app/src/screen.ts\ndepends_on: [pay]\nrelation_notes:\n  pay: \"{why}\"\n---\n"
+            ),
+        );
+        write(
+            "repository/map/pay.md",
+            "---\nkind: capability\npath: app/src/pay.ts\n---\n",
+        );
+        let repository = real.join("repository");
+        let root = ScanRoots::new(repository.clone(), repository.clone())
+            .expect("roots")
+            .allow(&repository, "rootPath")
+            .expect("allowed");
+        let map = VaultRoot::open(&repository.join("map")).expect("map");
+        let vault = LoadedVault::load(&map, &DocumentCache::new()).expect("vault");
+        let cited = CitedPaths::of(vault.documents());
+        let screen = vault
+            .documents()
+            .iter()
+            .find(|document| document.slug() == "screen")
+            .expect("the screen's note");
+        dependency_witness_findings(
+            screen,
+            &DiskSource::new(&root, 1024 * 1024),
+            &cited,
+            &mut ImportedNames::default(),
+        )
+        .iter()
+        .map(|finding| finding.code)
+        .collect()
+    }
+
+    #[test]
+    fn a_note_may_name_the_wiring_from_the_folder_of_the_file_and_never_one_outside_the_repository()
+    {
+        assert_eq!(
+            unwitnessed("The screen charges."),
+            ["dependency-unwitnessed"]
+        );
+        for why in [
+            "Wired by ../wiring/w.ts.",
+            "Wired by `../../app/wiring/w.ts:1`",
+            "Wired by app/src/../wiring/w.ts",
+        ] {
+            assert_eq!(unwitnessed(why), [""; 0], "{why}");
+        }
+        for why in ["Wired by ../../../outside.ts.", "Wired by ../outside.ts."] {
+            assert_eq!(unwitnessed(why), ["dependency-unwitnessed"], "{why}");
+        }
     }
 }

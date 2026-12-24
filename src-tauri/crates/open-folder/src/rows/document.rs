@@ -58,6 +58,11 @@ pub struct DocumentRow {
     pub not_mapped_areas: Option<NotMappedAreas>,
     /// The slugs the body links to, in the order it names them.
     pub links_out: Vec<Arc<str>>,
+    /// The files a concept's text names, each once, in one Unicode form: what a changed file is looked
+    /// up in (`folder-answers`, `file_concepts.rs`). Empty for a note of no kind. The page reads none.
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript", ts(skip))]
+    pub files_named: Vec<Arc<str>>,
     /// Whole milliseconds since 1970, of the version the row was read from; a save passes it back
     /// to notice an edit made elsewhere. `updatedAt` is this time written as ISO.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
@@ -89,6 +94,7 @@ impl DocumentRow {
             cites_read_lines,
             not_mapped_areas,
             links_out,
+            files_named,
             mtime: _,
             review,
         } = self;
@@ -107,6 +113,7 @@ impl DocumentRow {
             && *cites_read_lines == other.cites_read_lines
             && *not_mapped_areas == other.not_mapped_areas
             && *links_out == other.links_out
+            && *files_named == other.files_named
             && *review == other.review
     }
 }

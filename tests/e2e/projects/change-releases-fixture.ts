@@ -49,7 +49,7 @@ export async function installReleasesRuntime(page: Page, history: ReleaseHistory
       if (!/^git_(change|source)_release/.test(command)) return previous(command, args);
       probe.calls.push({ command, args });
       const snapshot = `releases-${history.commits}-${tags.length}`;
-      const base = { sourceRoot: '/source/storefront', head: HEAD, line: 'main' };
+      const base = { sourceRoot: '/repository', head: HEAD, line: 'main' };
       if (command.endsWith('_releases')) return { ...base, status: 'measured', snapshot, tags, unreadableNames: 0, partialReasons: [], walkStep: 20_000, walkLimit: 100_000 };
       if (parseKey(args) !== snapshot) return { status: 'stale' };
       if (command.endsWith('_walk')) {
