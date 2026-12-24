@@ -350,11 +350,13 @@ describe('an answer', () => {
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     const stood = work().cases.map(({ result }) => result);
-    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, { decidedBy: 'Owner', typedBy: 'Clerk' });
     const again = await turn(1);
     again.say({ cases: [result(1, 'Included')], rules: [1, 2] });
     await waitFor(() => expect(work().cases[0]!.result?.text).toBe('Included'));
+    expect(work()).toMatchObject({ drafts: {}, deciders: {} });
     await folder.undo(write!);
+    expect(work()).toMatchObject({ drafts: { 'ask:tax': 'yes' }, deciders: { 'ask:tax': 'Owner' } });
     expect(again.signal.aborted).toBe(true);
     expect(work().cases.map(({ result }) => result)).toEqual(stood);
     expect(work()).toMatchObject({ run: null, left: [], failed: false, settled: {} });

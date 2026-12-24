@@ -11,7 +11,7 @@ import { Button, controlClass, RowDisclosure } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { draftKey, type JobWork } from '../model/job-work';
+import { draftKey, withDecider, type JobWork } from '../model/job-work';
 import { blankLabel } from '../model/result-text';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel, type Signing } from './AnswerPanel';
@@ -161,6 +161,8 @@ function Rule({ rule, work, signing, change, keep, isAlone, focus, onUndo }: {
           words={work.drafts[key] ?? rule.words}
           onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }))}
           standing={{ words: rule.words, decidedBy: rule.decidedBy }}
+          named={work.deciders[key] ?? null}
+          onNamed={(name) => change((now) => withDecider(now, key, name))}
           signing={signing}
           onKeep={(words, by) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, by)}
           onDiffers={rule.question === null ? undefined : (words, by, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, by)}

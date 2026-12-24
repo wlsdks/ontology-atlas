@@ -9,7 +9,7 @@ import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPr
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, without, withResult,
+  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withDecider, withOneOpen, without, withoutDraft, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -84,8 +84,8 @@ export interface KeptWrite {
   sentence: string;
   /** The name it was the first to sign with; `null` when one signed already. */
   signed: string | null;
-  /** What was typed, and the panel it was typed in. */
-  typed: { key: string; words: string } | null;
+  /** What was typed, the panel it was typed in, and who decided it when somebody else did. */
+  typed: { key: string; words: string; decider: string | null } | null;
 }
 
 /** What a person keeps, and what it is said about. */
@@ -625,7 +625,7 @@ export class TeachFolder {
       };
       if (said.kind === 'sentence') return next;
       if (said.kind === 'answer' && asked) {
-        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: without(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
+        return changesResults ? withAnswer(next, asked.key, said.settled) : withoutDraft(next, draftKey({ kind: 'ask', key: asked.key }));
       }
       if (!changesResults) return closed(next);
       const clean = closed({ ...next, cases: next.cases.map((one) => (work.jobPath === null && isSentence ? underNewSentence(one) : { ...one, was: null })) });
@@ -648,7 +648,7 @@ export class TeachFolder {
       rule: kept.number,
       sentence: work.sentence,
       signed: isFirstName ? by.typedBy : null,
-      typed: typedWords(work, said),
+      typed: typedWords(work, said, by),
     };
   }
 
@@ -709,7 +709,7 @@ export class TeachFolder {
       const kept: JobWork = write.madeFile ? { ...stands, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : stands;
       const { typed } = write;
       // The words go back where they were typed, unless others stand there since.
-      const back = typed && !kept.drafts[typed.key]?.trim() ? { ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } } : kept;
+      const back = typed && !kept.drafts[typed.key]?.trim() ? withDecider({ ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } }, typed.key, typed.decider) : kept;
       return before ? asBefore(back, before) : back;
     });
     await this.reread(true);
@@ -736,16 +736,16 @@ const holdsTyped = (work: JobWork) =>
 
 /** Without what was typed about a rule taken back: the next rule kept takes its number. */
 const withoutRule = (work: JobWork, rule: number): JobWork => ({
-  ...work,
+  ...withoutDraft(work, draftKey({ kind: 'correct', rule })),
   panel: work.panel?.kind === 'correct' && work.panel.rule === rule ? null : work.panel,
-  drafts: without(work.drafts, draftKey({ kind: 'correct', rule })),
 });
 
-function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
+function typedWords(work: JobWork, said: ToKeep, by: SaidBy): KeptWrite['typed'] {
+  const decider = by.decidedBy === by.typedBy ? null : by.decidedBy;
   switch (said.kind) {
-    case 'answer': return work.asked && { key: draftKey({ kind: 'ask', key: work.asked.key }), words: said.typed };
-    case 'wrong': return { key: draftKey({ kind: 'wrong', caseId: said.caseId }), words: said.words };
-    case 'correct': return { key: draftKey({ kind: 'correct', rule: said.rule.number }), words: said.typed };
+    case 'answer': return work.asked && { key: draftKey({ kind: 'ask', key: work.asked.key }), words: said.typed, decider };
+    case 'wrong': return { key: draftKey({ kind: 'wrong', caseId: said.caseId }), words: said.words, decider };
+    case 'correct': return { key: draftKey({ kind: 'correct', rule: said.rule.number }), words: said.typed, decider };
     case 'sentence': return null;
   }
 }
@@ -760,7 +760,7 @@ const underNewSentence = (one: TaughtCase): TaughtCase =>
 
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {
-  return work.panel === null ? work : { ...work, panel: null, drafts: without(work.drafts, draftKey(work.panel)) };
+  return work.panel === null ? work : { ...withoutDraft(work, draftKey(work.panel)), panel: null };
 }
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {

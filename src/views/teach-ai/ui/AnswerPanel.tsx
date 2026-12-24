@@ -36,6 +36,9 @@ export interface AnswerPanelProps {
   placeholder: string;
   words: string;
   onWords: (words: string) => void;
+  /** Who decided this answer, when it was not the person; it goes and comes back with the words. */
+  named: string | null;
+  onNamed: (name: string | null) => void;
   signing: Signing;
   /** `null` once it was kept, else why not. */
   onKeep: (words: string, by: SaidBy) => Promise<string | null>;
@@ -54,7 +57,7 @@ const NAME_FIELD = 'w-48 min-w-20 shrink';
 
 /** Where a person writes a rule, in its place on the page: a question's answer, a correction. */
 export function AnswerPanel({
-  subject, takesFocus = false, refused, leads, title, isTitled = true, placeholder, words, onWords, signing, onKeep, onDiffers, standing, onCancel, children, more,
+  subject, takesFocus = false, refused, leads, title, isTitled = true, placeholder, words, onWords, named, onNamed, signing, onKeep, onDiffers, standing, onCancel, children, more,
 }: AnswerPanelProps) {
   const t = useTranslations('teachAi');
   const { signs, who, onWho, onSign } = signing;
@@ -64,9 +67,6 @@ export function AnswerPanel({
   const decider = useRef<HTMLInputElement>(null);
   const [isKeeping, setIsKeeping] = useState(false);
   const [failure, setFailure] = useState<{ subject: string; why: string } | null>(null);
-  // Who decided this answer alone, when it was not the person. It ends with the panel, so the usual name stands under the next.
-  const [other, setOther] = useState<{ subject: string; name: string } | null>(null);
-  const named = other?.subject === subject ? other.name : null;
   const change = useRef<HTMLButtonElement>(null);
   const typedBy = (signs ?? who).trim();
   const decidedBy = (named ?? typedBy).trim();
@@ -78,8 +78,12 @@ export function AnswerPanel({
     onSign(decidedBy);
     keepName();
   };
+  const nameOther = (first: string) => {
+    onNamed(first);
+    focus.focus(decider);
+  };
   const keepName = () => {
-    setOther(null);
+    onNamed(null);
     focus.focus(change, { preventScroll: true });
   };
 
@@ -141,12 +145,11 @@ export function AnswerPanel({
       <span aria-hidden className={cn(TERTIARY, 'flex-none')}>{t('ask.who')}</span>
       <Input
         ref={decider}
-        autoFocus
         aria-label={t('ask.who')}
         placeholder={t('ask.whoExample')}
         value={named}
         onFocus={(event) => event.target.select()}
-        onChange={(event) => setOther({ subject, name: event.target.value })}
+        onChange={(event) => onNamed(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || isImeComposing(event)) return;
           event.preventDefault();
@@ -169,7 +172,7 @@ export function AnswerPanel({
           <span aria-hidden className={cn(TERTIARY, 'flex-none')}>{t('ask.sign')}</span>
           <Input ref={name} aria-label={t('ask.sign')} placeholder={t('ask.signExample')} value={who} onChange={(event) => onWho(event.target.value)} className={NAME_FIELD} />
           {deciderField}
-          <button ref={change} type="button" onClick={() => (named === null ? setOther({ subject, name: '' }) : keepName())} className={cn(link, 'flex-none')} data-testid="teach-someone-else">
+          <button ref={change} type="button" onClick={() => (named === null ? nameOther('') : keepName())} className={cn(link, 'flex-none')} data-testid="teach-someone-else">
             {t(named === null ? 'ask.someoneElse' : 'ask.mine')}
           </button>
         </div>
@@ -190,7 +193,7 @@ export function AnswerPanel({
         {signs !== null && named === null ? (
           <p className={cn(TERTIARY, 'flex min-w-0 items-center gap-2', isTitled && 'ml-auto')}>
             <span className="min-w-0 truncate">{t('ask.decidedBy', { name: signs })}</span>
-            <button ref={change} type="button" onClick={() => setOther({ subject, name: signs })} className={cn(link, 'flex-none')} data-testid="teach-change-name">{t('ask.change')}</button>
+            <button ref={change} type="button" onClick={() => nameOther(signs)} className={cn(link, 'flex-none')} data-testid="teach-change-name">{t('ask.change')}</button>
           </p>
         ) : null}
       </div>

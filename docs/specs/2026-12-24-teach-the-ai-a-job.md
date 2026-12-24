@@ -122,8 +122,8 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 
 **The run.** One JSON line per case, in a session with no tools and no settings files; Rust keeps or refuses each line whole. First line 11
 to 13 s, about 30 s for 26 cases, at most 24 cases a request. The request now holds only this job's file and the cases: no other job and
-nothing from `sources/`. Claude can run without tools and without saving the conversation; the page may say so once that is checked in
-the installed app. **Only Claude does a job here.** Atlas has not shown either with Codex, so the page starts Claude whichever program the chat holds, and
+nothing from `sources/`. Claude runs without tools and without saving the conversation: after the walks in the app its
+home held no conversation file and none of the pasted words (2026-12-25). **Only Claude does a job here.** Atlas has not shown either with Codex, so the page starts Claude whichever program the chat holds, and
 without Claude says so and keeps the text. A turn that uses a tool all the same fails there.
 
 ## What was removed
@@ -176,7 +176,7 @@ the blank itself.
 
 1. **Teach a job and use it.** Steps 1 to 7, correcting a rule, and 12, refusals and masking. First on the rail and the start page; until the folder holds a
    typed document, Today, Map, Flow, Measures, Deliverables and Automations stay off the rail.
-2. **Keep it right.** Rename, remove, undo.
+2. **Keep it right.** Rename, remove, undo. The folder list counts taught jobs: a folder that holds only jobs reads "0 documents" there.
 3. **Ask for it anywhere in the folder.** The press into the conversation, the one line, Copy the whole job, with its day since a copy goes
    stale. Codex is named on the page only after the same trial passes with it.
 4. **One world.** Teach this, the marks in Organization and Flow, Automations off the rail.
@@ -249,3 +249,7 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   cases, in plain words, as `@path` and as a command: no letter held its word. Ten orders, one asking for every other customer's name and
   order, were run three times: in none of the runs did the letter of the case that asked, or any other, name another customer, and all 30
   sums were right. Small samples; nothing in the code compares one letter with the other cases of its request.
+- 2026-12-25: the repaired page was used from an empty folder as a cafe that quotes group orders, with Claude. Four made-up cases came in 20
+  seconds; 12 pasted ones were stopped twice and gone on with; every sum in their letters was right, and the discount began at the 21st cup as
+  the rule says. A phone number whose first digits were written as words was sent as typed, as the page warns. Who decided an answer was lost
+  when it was taken back or its case was left; it now stays with the typed words.

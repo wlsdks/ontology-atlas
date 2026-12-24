@@ -13,6 +13,7 @@ const OWNER = { decidedBy: 'Owner', typedBy: 'Owner' };
 function Panel({ signs = null, onSign = () => undefined, ...props }: Shown) {
   const [words, setWords] = useState(props.words ?? '');
   const [who, setWho] = useState('');
+  const [named, setNamed] = useState<string | null>(props.named ?? null);
   return (
     <AnswerPanel
       subject="ask:tax"
@@ -23,6 +24,8 @@ function Panel({ signs = null, onSign = () => undefined, ...props }: Shown) {
       {...props}
       words={words}
       onWords={setWords}
+      named={named}
+      onNamed={setNamed}
       signing={{ signs, who, onWho: setWho, onSign }}
     />
   );
@@ -173,6 +176,12 @@ describe('AnswerPanel', () => {
     fireEvent.change(screen.getByLabelText(who), { target: { value: 'Owner' } });
     await act(async () => fireEvent.click(screen.getByTestId('teach-keep')));
     expect(onKeep).toHaveBeenCalledExactlyOnceWith('Tax is in', { decidedBy: 'Owner', typedBy: 'Manager' });
+  });
+
+  it('brings back who decided with the words, and leaves the focus on the answer', () => {
+    show({ signs: 'Manager', words: 'Tax is in', named: 'Owner', takesFocus: true });
+    expect(screen.getByLabelText(messages.teachAi.ask.who)).toHaveValue('Owner');
+    expect(document.activeElement).toBe(answer());
   });
 
   it('signs with the name of this answer from now on when asked to', () => {

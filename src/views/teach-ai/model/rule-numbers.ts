@@ -5,14 +5,14 @@ import { blankKey } from './result-text';
 
 /** What was typed about a rule and what rests on it, under the rule's number in a file written again. */
 export function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
-  const drafts = Object.fromEntries(Object.entries(work.drafts).map(([key, words]) => {
+  const underNew = (typed: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(typed).map(([key, words]) => {
     const [, before, rule] = /^(correct:)(\d+)$/u.exec(key) ?? [];
     return [before ? `${before}${numbers.get(Number(rule)) ?? rule}` : key, words];
   }));
   const { panel } = work;
   const renumbered = (rules: readonly number[]) => rules.flatMap((rule) => numbers.get(rule) ?? []);
   const cases = work.cases.map((one) => ({ ...one, result: one.result && { ...one.result, used: renumbered(one.result.used), rules: renumbered(one.result.rules) } }));
-  return { ...work, resigned: {}, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
+  return { ...work, resigned: {}, cases, drafts: underNew(work.drafts), deciders: underNew(work.deciders), panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
 }
 
 /** Two rules that say the same of the same thing are one, whoever signed it and whatever its number. */

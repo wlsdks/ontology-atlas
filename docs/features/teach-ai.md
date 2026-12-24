@@ -104,7 +104,8 @@ Before the first job the panel holds one field and nothing else.
   field ready. Opening another folder stops what was going on here; until Atlas
   quits, every typed word, case and result waits for the return, with a press that
   does the cases left. Quitting asks first while typed words or a job that was
-  never saved would go.
+  never saved would go; the Dock's Quit ends the app without that question,
+  because macOS does not tell it.
 
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.

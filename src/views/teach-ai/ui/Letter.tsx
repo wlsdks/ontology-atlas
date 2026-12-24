@@ -10,7 +10,7 @@ import type { FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { caseState, draftKey, hasOpenBlank, isCopied, nextCase, textToCopy, unsettledBy, waitsForRedo, withCopied, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
+import { caseState, draftKey, hasOpenBlank, isCopied, nextCase, textToCopy, unsettledBy, waitsForRedo, withCopied, withDecider, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
 import { blankLabel } from '../model/result-text';
 import type { KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel, type Signing } from './AnswerPanel';
@@ -159,6 +159,8 @@ function Foot({ work, one, signing, change, keep, leads, onRedo, onRedoWaiting, 
           placeholder={t('wrong.placeholder')}
           words={work.drafts[key] ?? ''}
           onWords={(words) => setDraft(key, words)}
+          named={work.deciders[key] ?? null}
+          onNamed={(name) => change((now) => withDecider(now, key, name))}
           signing={signing}
           onKeep={(words, by) => keep(work.id, { kind: 'wrong', caseId: one.id, about: t('wrong.about'), words }, by)}
           onCancel={() => {
@@ -189,6 +191,8 @@ function Foot({ work, one, signing, change, keep, leads, onRedo, onRedoWaiting, 
           standing={unsettled ?? undefined}
           refused={unsettled?.words}
           onWords={(words) => setDraft(key, words)}
+          named={work.deciders[key] ?? null}
+          onNamed={(name) => change((now) => withDecider(now, key, name))}
           signing={signing}
           onKeep={(words, by) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, by)}
           onDiffers={(words, by, typed) => keep(work.id, { kind: 'answer', words, settled: 'differs', typed }, by)}

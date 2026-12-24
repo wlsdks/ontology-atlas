@@ -112,6 +112,8 @@ export interface JobWork {
   panel: OpenPanel | null;
   /** Half-typed words, by `draftKey`. */
   drafts: Readonly<Record<string, string>>;
+  /** Who decided one of those answers, when it was not the person who types, by the same key. */
+  deciders: Readonly<Record<string, string>>;
   field: string;
   /** A text with blank lines is cut there into cases; else it is one. */
   split: boolean;
@@ -123,7 +125,7 @@ export interface JobWork {
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
   id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null,
-  opened: null, asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, earlierOpen: false,
+  opened: null, asked: null, panel: null, drafts: {}, deciders: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
 
 /** The job's file as the rest of the app names a document. */
@@ -377,8 +379,7 @@ export function withAnswer(work: JobWork, key: string, settled: Settled): JobWor
   const cases = work.cases.map((one) => ({
     ...one, was: null, given: settled !== 'differs' && isTouched(one, { blank: key }) ? { ...one.given, [key]: settled.words } : one.given,
   }));
-  const drafts = without(work.drafts, draftKey({ kind: 'ask', key }));
-  return { ...work, cases, drafts, settled: { ...work.settled, [key]: settled } };
+  return { ...withoutDraft(work, draftKey({ kind: 'ask', key })), cases, settled: { ...work.settled, [key]: settled } };
 }
 
 /** What a kept answer may change on screen. */
@@ -404,6 +405,13 @@ export function without<Value>(from: Readonly<Record<string, Value>>, key: strin
   const { [key]: _gone, ...rest } = from;
   return rest;
 }
+
+/** Without what was half-typed under `key`, and whose word it was. */
+export const withoutDraft = (work: JobWork, key: string): JobWork => ({ ...work, drafts: without(work.drafts, key), deciders: without(work.deciders, key) });
+
+/** `name` decided the answer under `key`; `null` gives it back to the person who types. */
+export const withDecider = (work: JobWork, key: string, name: string | null): JobWork =>
+  ({ ...work, deciders: name === null ? without(work.deciders, key) : { ...work.deciders, [key]: name } });
 
 /** Results on screen, nothing running, nothing left over and nothing to ask. */
 export const nothingLeftToAsk = (work: JobWork) =>
