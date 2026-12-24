@@ -57,6 +57,18 @@ impl TestFolder {
         folder._index = Some(TestIndexRoot::hold());
         folder
     }
+
+    /// The folder's path alone, for a helper whose callers keep only paths inside it: the folder
+    /// goes when the test's thread ends. Its callers are tests of macOS code.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn until_the_test_ends(self) -> PathBuf {
+        thread_local! {
+            static HELD: std::cell::RefCell<Vec<TestFolder>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        let path = self.path.clone();
+        HELD.with_borrow_mut(|held| held.push(self));
+        path
+    }
 }
 
 impl Deref for TestFolder {

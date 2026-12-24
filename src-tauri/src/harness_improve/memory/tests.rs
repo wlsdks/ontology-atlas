@@ -9,23 +9,15 @@ use super::index::{self, Hold, MEMORY_INDEX};
 use super::instructions;
 use super::writes::{self, Pause};
 use super::{normal_form, note};
+use crate::test_folder::TestFolder;
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A fresh real-path folder; `/var` on macOS is a link, and the writes refuse links.
 fn scratch(name: &str) -> PathBuf {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "oa-improve-memory-{name}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = fs::remove_dir_all(&path);
-    fs::create_dir_all(&path).unwrap();
-    crate::verbatim::canonicalize(&path).unwrap()
+    TestFolder::canonical(name).until_the_test_ends()
 }
 
 fn sha(path: &Path) -> String {

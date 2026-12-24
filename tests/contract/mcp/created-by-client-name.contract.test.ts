@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { callServerTool } from '../server-session/call-server-tool';
 
@@ -14,6 +14,7 @@ const addConcept = (vault: string, args: Record<string, unknown>) =>
 
 function makeVault(): string {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-created-by-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(
     join(dir, 'project.md'),
     '---\nuid: 11111111-1111-4111-8111-111111111111\nslug: project\nkind: project\ntitle: Probe\ncontains: [domains/works]\n---\n\nProbe project.\n',
