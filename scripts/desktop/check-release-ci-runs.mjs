@@ -33,6 +33,8 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
     // An hourly run tests only portable crates. A green run counts only when every job of a whole run passed.
     events: new Set(WHOLE_RUN_EVENTS),
     counts: countsAsWhole,
+    // A branch has to ask for a whole run (`scripts/ci/rust-impact.mjs`).
+    inputs: Object.freeze(["systems=all"]),
   }),
 ]);
 
@@ -41,7 +43,8 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
  * @returns {{ ok: boolean, state: 'success' | 'running' | 'red' | 'absent', run: object | null, message: string }}
  */
 export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
-  const { finished, running } = newestCountedRuns(runs, (run) => workflow.events.has(run?.event) && (workflow.counts?.(run, jobsOf) ?? true));
+  const counts = (run) => workflow.events.has(run?.event) && (workflow.counts?.(run, jobsOf) ?? true);
+  const { finished, running } = newestCountedRuns(runs, counts);
   if (!finished) {
     if (running) {
       return {
@@ -52,7 +55,7 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
       };
     }
     // GitHub keeps one waiting run of a group: a newer one ends it before it started a job.
-    const replaced = runs.filter((run) => workflow.events.has(run?.event) && run.conclusion === "cancelled")
+    const replaced = runs.filter((run) => run?.conclusion === "cancelled" && counts(run))
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
     const why = replaced ? `the ${workflow.label} run on this commit was cancelled before it gave a verdict (${replaced.url ?? replaced.databaseId})` : `no finished ${workflow.label} run exists on this commit`;
     return { ok: false, state: "absent", run: replaced, message: `${why}.` };
@@ -69,6 +72,9 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
   return { ok: true, state: "success", run: finished, message: `${workflow.label} passed on this commit${where}.` };
 }
 
+/** The `-f` flags of a dispatch, as a person types them. */
+export const inputFlags = (inputs = []) => inputs.map((input) => ` -f ${input}`).join("");
+
 /**
  * The command that can turn a refused verdict green. A red run is rerun in place, which keeps the event
  * that made it count, and so is one a newer run replaced while it waited.
@@ -79,7 +85,7 @@ export function nextStepFor({ workflow, verdict, repo, ref }) {
   const step = rerunOrWaitStep({ verdict, repo });
   if (step) return step;
   if (verdict.run?.databaseId) return `Rerun it with: gh run rerun ${verdict.run.databaseId} --repo ${repo}`;
-  return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
+  return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}${inputFlags(workflow.inputs)}`;
 }
 
 const fail = failUnder("release-ci-runs");

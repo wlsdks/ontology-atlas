@@ -4,6 +4,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { systemsByHand } from "../../ci/rust-impact.mjs";
 import { fileURLToPath } from "node:url";
 
 import { parse } from "yaml";
@@ -431,6 +432,10 @@ test("preparing starts every run the branch's tree lacks, the release files firs
     started.calls.filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]),
     ["build-release-files.yml", "checks.yml", "windows-beta-check.yml", "e2e.yml"],
   );
+  // The version branch is no `main`, so its whole run has to be asked for, and `rust-impact.mjs` takes these words.
+  const [rust] = started.calls.filter((line) => line.startsWith("workflow run windows-beta-check.yml"));
+  assert.match(rust, / --ref release\/v9\.8\.7 -f systems=all$/);
+  assert.equal(systemsByHand({ systems: "all", ref: "refs/heads/release/v9.8.7" }).length, 3);
   const going = command("prepare-release.mjs", ["--ref=release/v9.8.7"], {
     "build-release-files.yml/runs": { workflow_runs: [runOf({ status: "in_progress", conclusion: null })] },
     ...answers,

@@ -94,9 +94,9 @@ type WorkflowStep = { if?: string; env?: Record<string, string>; run?: string };
 
 type WorkflowJob = { if?: string; steps?: WorkflowStep[] };
 
-/** The plan output that starts the job testing each crate: portable ones on a change, the rest in the whole run. */
+/** The plan output that starts the job testing each crate: portable ones on a change, the rest on macOS in the whole run. */
 const portable = new Set((rustTestCrates(WORKSPACE) as Record<string, string[]>).portable);
-const startedBy = (crate: string) => `needs.plan.outputs.${portable.has(crate) ? "portable" : "whole"} == 'true'`;
+const startedBy = (crate: string) => `needs.plan.outputs.${portable.has(crate) ? "portable" : "macos"} == 'true'`;
 
 /** The libraries of DOC_TESTED that no step of `workflow` runs, with their environment, in the job that tests them. */
 function withoutAStep(workflow: string): string[] {
