@@ -26,7 +26,7 @@ struct CallerReadFromARequest;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -45,7 +45,7 @@ struct CallerReadFromARequest;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -66,7 +66,7 @@ struct OperationListedWithTheWrongOwner;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -85,7 +85,7 @@ struct OperationListedWithTheWrongOwner;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -105,7 +105,7 @@ struct QueryListedAsAFetch;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -115,7 +115,7 @@ struct QueryListedAsAFetch;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
 /// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = String; }
@@ -125,14 +125,27 @@ struct FailureWithNoCode;
 /// ```
 /// # use atlas_contract::{FailureClass, FailureCode};
 /// # struct Refused;
+/// #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// ```
+/// ```compile_fail,E0046
+/// # use atlas_contract::{FailureClass, FailureCode};
+/// # struct Refused;
+/// #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } }
+/// ```
+struct FailureWithNoClass;
+
+/// ```
+/// # use atlas_contract::{FailureClass, FailureCode};
+/// # struct Refused;
+/// #[atlas_contract::lists_codes]
 /// impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// ```
 /// ```compile_fail,E0046
 /// # use atlas_contract::{FailureClass, FailureCode};
 /// # struct Refused;
-/// impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } }
+/// impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// ```
-struct FailureWithNoClass;
+struct FailureThatListsNoCodes;
 
 /// ```
 /// # use atlas_contract::{FailureClass, FailureCode, Fetch, Operation};
@@ -140,7 +153,7 @@ struct FailureWithNoClass;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -151,7 +164,7 @@ struct FailureWithNoClass;
 /// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
-/// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
+/// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// impl Fetch for ShelfText { type Input = NoInput; type Output = bool; type Failure = Refused; }

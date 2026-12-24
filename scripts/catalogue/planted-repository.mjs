@@ -37,10 +37,10 @@ const types = (type) => `fn page_types() -> PageTypes {\n    PageTypes::new("Ope
 const FILES = {
   'src/shared/contract/shelf-facts.ts': contract(
     'ShelfFacts',
-    "  /** The books of one shelf, in their order. */\n  shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null };\n",
+    "  /** The books of one shelf, in their order. */\n  shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null; code: 'shelf-gone' };\n",
     '\nexport type ShelfBook = { title: string, loan: Loan | null, };\n\nexport type Loan = { dueMs: number, };\n\nexport type ShelfBooksInput = { shelfPath: string, };\n',
   ),
-  'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
+  'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number; code: never };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
   'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\ntype Operations = ShelfFactsOperations & ReadingRoomOperations;\n",
   'src-tauri/shrinking-lists.toml': 'commands = [\n  "read_shelf_text",\n]\n\nkept_names = [\n  "read_shelf_text",\n]\n',
   'src-tauri/Cargo.toml': '[workspace]\nmembers = [\n  "crates/desk-rules",\n  "crates/desk-care",\n]\n\n[workspace.package]\nedition = "2024"\n\n[dependencies]\ndesk-rules = { path = "crates/desk-rules" }\nurl = "2"\n\n[target.\'cfg(unix)\'.dependencies.libc]\nversion = "0.2"\n',

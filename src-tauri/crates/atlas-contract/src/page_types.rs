@@ -1,12 +1,12 @@
 //! The TypeScript file of one domain: every type its operations take or answer, and a map from
-//! each operation's name to its kind, input and output.
+//! each operation's name to its kind, input, output and own failure codes.
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::{Fetch, Operation, Query};
+use crate::{FailureCode, Fetch, Operation, Query};
 
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
@@ -48,14 +48,23 @@ impl PageTypes {
         self
     }
 
+    /// The codes of `Failure` as the type `name`, for codes that belong to no one operation.
+    #[must_use]
+    pub fn codes<Failure: FailureCode>(mut self, name: &'static str, summary: &str) -> Self {
+        let union = union_of::<Failure>();
+        let declaration = format!("/**\n * {summary}\n */\nexport type {name} = {union};\n");
+        self.declarations.insert(name.to_string(), declaration);
+        self
+    }
+
     #[must_use]
     pub fn query<Q: Query<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<Q, Q::Input, Q::Output>("query")
+        self.operation::<Q, Q::Input, Q::Output, Q::Failure>("query")
     }
 
     #[must_use]
     pub fn fetch<F: Fetch<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<F, F::Input, F::Output>("fetch")
+        self.operation::<F, F::Input, F::Output, F::Failure>("fetch")
     }
 
     /// The names of the operations, sorted.
@@ -86,7 +95,12 @@ impl PageTypes {
         text
     }
 
-    fn operation<Asked: Operation, Input: TS + 'static, Output: TS + 'static>(
+    fn operation<
+        Asked: Operation,
+        Input: TS + 'static,
+        Output: TS + 'static,
+        Failure: FailureCode,
+    >(
         mut self,
         kind: &str,
     ) -> Self {
@@ -99,8 +113,9 @@ impl PageTypes {
         self.reach::<Output>();
         let input = Input::name(&self.config);
         let output = Output::name(&self.config);
+        let code = union_of::<Failure>();
         let row = format!(
-            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output} }};\n"
+            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output}; code: {code} }};\n"
         );
         self.operations.insert(name, row);
         self
@@ -126,6 +141,19 @@ impl PageTypes {
         let declaration = format!("{docs}export {}\n", T::decl(&self.config));
         self.declarations.insert(name, declaration);
         T::visit_dependencies(&mut Declares(self));
+    }
+}
+
+/// `'log-changed' | 'log-unreadable'`, or `never` for a failure that cannot be.
+fn union_of<Failure: FailureCode>() -> String {
+    let codes: Vec<_> = Failure::codes()
+        .into_iter()
+        .map(|code| format!("'{code}'"))
+        .collect();
+    if codes.is_empty() {
+        "never".to_string()
+    } else {
+        codes.join(" | ")
     }
 }
 

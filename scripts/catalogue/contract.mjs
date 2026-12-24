@@ -27,6 +27,9 @@ export function domains(root) {
   return [...folders(APP).map(appModule), ...folders(`${APP}/compositions`).map(composition), ...folders(CRATES).map(ownCrate)].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
+/** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
+const wordsOf = (type) => (ts.isUnionTypeNode(type) ? type.types.flatMap(wordsOf) : ts.isLiteralTypeNode(type) ? [type.literal.text] : []);
+
 /** The types and the operations one generated file declares, and the command that writes it. */
 function readFile(text) {
   const source = ts.createSourceFile('contract.ts', text, ts.ScriptTarget.Latest, true);
@@ -43,10 +46,11 @@ function readFile(text) {
         kind: part('kind').literal.text,
         input: part('input'),
         output: part('output'),
+        codes: wordsOf(part('code')),
       });
     }
   }
-  return { types, operations, command: /^\/\/ `(.+)`\.$/m.exec(text)?.[1] };
+  return { types, operations, doorCodes: types.has('DoorCode') ? wordsOf(types.get('DoorCode')) : [], command: /^\/\/ `(.+)`\.$/m.exec(text)?.[1] };
 }
 
 /** Every field under `node`, through the types it names: O(nodes), each type read once. */

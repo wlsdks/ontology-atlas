@@ -369,7 +369,7 @@ export function nextSteps(made, ask) {
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
-    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
+    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every messages/<locale>/failures.json.`,
     `${tests.path}: two stubs that fail until you write them.`,
     ...(ask.kind === 'query' ? [`${MAIN_THREAD}: name \`${pascal(ask.name)}\` under QUERIES with why it never waits; if it can wait, it is a fetch.`] : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),

@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, PageMint};
 use atlas_contract::{
-    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, wire,
+    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query,
+    lists_codes, wire,
 };
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
@@ -41,6 +42,7 @@ struct ShelfBookInput {
 
 struct NoBookThere;
 
+#[lists_codes]
 impl FailureCode for NoBookThere {
     fn code(&self) -> &'static str {
         "no-book-there"
