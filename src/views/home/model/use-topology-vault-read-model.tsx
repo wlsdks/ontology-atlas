@@ -148,13 +148,16 @@ export function useTopologyVaultReadModel({
   // The list the concepts were read from, so a file is never "there" a moment after it left.
   const documents = vault.manifest?.docs ?? NO_DOCUMENTS;
   const [fullDetailSlug, setFullDetailSlug] = useState<string | null>(null);
+  /** The selection just left for the renamed document's own, which this commit's effects still read. */
+  const leftForRenamedRef = useRef<string | null>(null);
   const follow = useCallback((slug: string) => {
     const node = ontologyInsight?.nodes.find((concept) => resolveNodeDocument(concept).ownSlug === slug);
     if (!node) return false;
+    leftForRenamedRef.current = selectedSlug;
     setFullDetailSlug((open) => (open === null ? null : node.id));
     setRouteState((current) => ({ ...current, selectedSlug: node.id }), { replace: true });
     return true;
-  }, [ontologyInsight, setRouteState]);
+  }, [ontologyInsight, selectedSlug, setRouteState]);
   const navigate = useNavigate({ from: "/$locale" });
   const openDocument = useCallback((slug: string) => void navigate(docsVaultAddress({ slug })), [navigate]);
   const { keptNode, documentLost, documentGone, expectRemoval } = useSelectedDocumentLoss({
@@ -183,6 +186,8 @@ export function useTopologyVaultReadModel({
   const placeRoot = !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const resolvedSlugRef = useRef<string | null>(null);
   useEffect(() => {
+    if (selectedSlug !== null && leftForRenamedRef.current === selectedSlug) return;
+    leftForRenamedRef.current = null;
     if (selectedSlug && (selectedOntologyNode || selectedProject)) resolvedSlugRef.current = selectedSlug;
     const decision = resolveDeeplinkMissDecision({
       selectedSlug,

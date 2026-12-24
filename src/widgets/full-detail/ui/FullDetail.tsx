@@ -280,6 +280,8 @@ export function FullDetail({
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-[color:var(--map-panel-text-tertiary)]">
           <span className="min-w-0 max-w-full [overflow-wrap:anywhere] font-mono text-[color:var(--map-panel-text-quaternary)]">{node.slug}</span>
+          {node.isGone ? null : (
+          <>
           <span aria-hidden="true" className="text-[color:var(--map-panel-text-quaternary)]">·</span>
           <span className="inline-flex items-center gap-1.5">
             <span
@@ -295,6 +297,8 @@ export function FullDetail({
               {node.updatedAtLabel ?? (node.fresh ? t("freshOn") : t("freshOff"))}
             </span>
           </span>
+          </>
+          )}
           {node.lastEditSubject ? (
             <div className="min-w-0 ml-2">
               <LastEditSubjectRow
@@ -393,6 +397,8 @@ export function FullDetail({
           </section>
         ) : null}
 
+        {/* Its relations left the map with its file, so "none yet" would be untrue. */}
+        {node.isGone ? null : (
         <FullDetailGroupsPanel
           className={cn("min-w-0 @[44rem]:col-start-2", SECTION_RULE_WHEN_STACKED)}
           groups={groups}
@@ -411,7 +417,7 @@ export function FullDetail({
             showAll: (count) => t("groups.showAll", { count }),
             showFewer: t("groups.showFewer"),
           }}
-          action={node.isGone ? null : (
+          action={
             <Link
               {...topologyMeaningEditorNodeAddress(node.id)}
               onClick={onClose}
@@ -420,8 +426,9 @@ export function FullDetail({
             >
               {t("handoff.openStudio")}
             </Link>
-          )}
+          }
         />
+        )}
         </div>
         </div>
 
