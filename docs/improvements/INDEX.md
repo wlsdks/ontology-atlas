@@ -67,6 +67,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
 - [Slow checks run once when several branches are built side by side](checks/slow-checks-run-once-for-parallel-work.md): not measured as a whole; the same files had been checked three times, in 14.8, 8.1 and 5.3 minutes (2026-12-19)
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)
+- [The structure rules read the source fewer times](checks/structure-rules-read-the-source-less.md): the two tests that read all the Rust source take 8.5 s of processor time instead of 17 (2026-12-24)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)

@@ -3,6 +3,7 @@
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 
+use crate::marks::text_of;
 use crate::shipped_source::Module;
 
 /// What one module spells. A path is its parts as written, a group of a `use` line spread out.
@@ -26,9 +27,9 @@ pub fn of(module: &Module) -> Words {
 }
 
 /// What a file spells, its tests included.
-pub fn of_file(file: &syn::File) -> Words {
+pub fn of_file(file: TokenStream) -> Words {
     let mut words = Words::default();
-    words.read(file.to_token_stream());
+    words.read(file);
     words
 }
 
@@ -75,9 +76,7 @@ impl Words {
                     at + 1
                 }
                 TokenTree::Literal(literal) => {
-                    if let Ok(text) = syn::parse_str::<syn::LitStr>(&literal.to_string()) {
-                        self.texts.push(text.value());
-                    }
+                    self.texts.extend(text_of(literal));
                     at + 1
                 }
                 TokenTree::Punct(_) => at + 1,
