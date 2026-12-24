@@ -251,8 +251,9 @@ has no tabs. `/git/?tab=ontology` opens it. It commits nothing.
 ### Restoring one document
 
 *Restore this version* puts one document back as it was in the commit being
-read. The result is an uncommitted change. When the document already has that
-text, the page says so and the commit stays open. *Discard* puts one document back as
+read. The result is an uncommitted change, unless it is the last committed text:
+then the page says that there is nothing to commit. When the document already
+has that text, the page says so. Both times the commit stays open. *Discard* puts one document back as
 the last commit has it. In this tab neither keeps the lines it replaces, and the
 question says so before the press.
 

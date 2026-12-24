@@ -6,7 +6,7 @@ import { selectMapCheckOutcome, selectMapCheckRow } from './map-check-row';
 import type { MapCheckRunnerValue } from './rounds-runner-value';
 
 const counts: MapCheckCounts = {
-  concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true,
+  concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true,
 };
 const run = (overrides: Partial<MapCheckRun> = {}): MapCheckRun => ({
   v: 1, id: 'm1', roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock',
@@ -27,6 +27,11 @@ describe('what a map check run says', () => {
     expect(withCounts({ newFindings: 0, newConcepts: 0 })).toMatchObject({ kind: 'nothingNew', foundConcepts: 55 });
     expect(withCounts({ totalFindings: 0, newFindings: 0, hasCode: false })).toMatchObject({ kind: 'nothingFound', notes: { noCode: true } });
     expect(withCounts({ totalFindings: 6_000, newFindings: 0, tooMany: true, foundConcepts: null })).toMatchObject({ kind: 'nothingNew', foundConcepts: null, notes: { tooMany: true } });
+  });
+
+  it('says what a first check found without calling it new', () => {
+    expect(withCounts({ isFirst: true, newKnown: false, newFindings: 0, newConcepts: 0 })).toMatchObject({ kind: 'firstFound', foundConcepts: 55 });
+    expect(withCounts({ isFirst: true, totalFindings: 0, newFindings: 0 })).toMatchObject({ kind: 'nothingFound' });
   });
 
   it('says a folder without a concept holds nothing to recheck', () => {

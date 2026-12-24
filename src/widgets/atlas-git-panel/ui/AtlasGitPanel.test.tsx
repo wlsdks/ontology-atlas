@@ -1108,6 +1108,20 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(screen.getByTestId("atlas-git-history-detail")).toBeInTheDocument();
   });
 
+  it("does not call a restore an uncommitted change when it gave the last committed text", async () => {
+    installDesktopGit({
+      restore: (args: Record<string, unknown>) => ({ restored: true, uncommitted: false, path: args.relativePath, source: args.source, previousStatus: "modified" }),
+    });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore-confirm"));
+    const notice = await screen.findByTestId("atlas-git-restore-notice");
+    expect(notice).toHaveTextContent("커밋할 것은 없어요");
+    expect(notice).not.toHaveTextContent("커밋하지 않은 변경");
+    expect(screen.getByTestId("atlas-git-history-detail")).toBeInTheDocument();
+  });
+
   it("restores a document to a commit, saying the result stays uncommitted and passing the hash unchanged", async () => {
     installDesktopGit();
     renderPanel(<Panel vaultPath="/repo/vault" />);
