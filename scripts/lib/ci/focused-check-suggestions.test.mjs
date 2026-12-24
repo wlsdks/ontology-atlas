@@ -666,7 +666,7 @@ describe('focused check suggestions', () => {
       'pnpm rust:test -p ontology-atlas -p project-source',
     ]);
     assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
-    assert.deepEqual(crateTests(['src/features/agent-attention/contract.ts']), ['pnpm rust:test -p ontology-atlas'], 'the types a feature writes');
+    assert.deepEqual(crateTests(['src/features/any-feature/contract.ts']), ['pnpm rust:test -p ontology-atlas'], 'the types a feature writes');
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
       [],
