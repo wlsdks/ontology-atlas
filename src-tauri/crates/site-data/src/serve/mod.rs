@@ -12,6 +12,7 @@
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"vault_activity_log","bytes":…}
 //! {"command":"vault_agent_heartbeat","bytes":…}
+//! {"command":"vault_connectors","bytes":…}
 //! {"command":"vault_finished_check","bytes":…}
 //! {"command":"vault_rounds_ledger","bytes":…}
 //! {"command":"vault_sent_log","bytes":…}
@@ -78,6 +79,7 @@ use serde::{Deserialize, Serialize};
 use vault_records::activity::ActivityLog;
 use vault_records::agent_work::AgentWork;
 use vault_records::collections::CollectionsFile;
+use vault_records::connectors::ConnectorsFile;
 use vault_records::finished_check::FinishedCheckRead;
 use vault_records::heartbeat::HeartbeatRead;
 use vault_records::ledger::RoundsLedger;
@@ -150,6 +152,8 @@ enum Request {
     },
     #[serde(rename = "vault_collections")]
     Collections { bytes: String },
+    #[serde(rename = "vault_connectors")]
+    Connectors { bytes: String },
     #[serde(rename = "vault_agent_heartbeat")]
     Heartbeat { bytes: String },
     #[serde(rename = "vault_finished_check")]
@@ -451,6 +455,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::AgentWork { bytes }) => Reply::Now(answer_record::<AgentWork>(&bytes)),
         Ok(Request::Collections { bytes }) => Reply::Now(answer_record::<CollectionsFile>(&bytes)),
         Ok(Request::Analyses { files }) => Reply::Now(answer_analyses(&files)),
+        Ok(Request::Connectors { bytes }) => Reply::Now(answer_record::<ConnectorsFile>(&bytes)),
         Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_record::<ActivityLog>(&bytes)),
         Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_record::<HeartbeatRead>(&bytes)),
         Ok(Request::FinishedCheck { bytes }) => {

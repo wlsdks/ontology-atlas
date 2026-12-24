@@ -12,6 +12,8 @@ export interface VaultOperations {
   vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The concept sets and Library folders a person saved in a vault. */
   vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The MCP servers a person attached to the agents of a vault. */
+  vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What taking folders off the folder list takes with it: which maps lose their code. */
@@ -157,6 +159,57 @@ text: string, } | { "kind": "ready",
 text: string, folders: Array<CollectionFolder>, items: Array<CollectionItem>, other: OtherFields, } | { "kind": "newer" } | { "kind": "unsupported" } | { "kind": "damaged" };
 
 export type ConceptId = string;
+
+export type Connector = { id: ConnectorId,
+/**
+ * What the agent calls it.
+ */
+name: string, transport: ConnectorTransport,
+/**
+ * Of a program.
+ */
+command: string | null, args: Array<string>,
+/**
+ * Of a web server.
+ */
+url: string | null, env: Array<ConnectorVariable>, headers: Array<ConnectorVariable>,
+/**
+ * Off unless the file says it is on.
+ */
+enabled: boolean,
+/**
+ * Where it came from. It decides nothing.
+ */
+origin: string | null, };
+
+/**
+ * Stays when the server is renamed, so its keychain places do.
+ */
+export type ConnectorId = string;
+
+/**
+ * The transports an agent session carries.
+ */
+export type ConnectorTransport = "stdio" | "http";
+
+/**
+ * An environment variable or a header.
+ */
+export type ConnectorVariable = { name: string,
+/**
+ * The keychain place that holds its value.
+ */
+secretRef: string | null,
+/**
+ * As the file holds it, under a name that is no credential's.
+ */
+value: string | null,
+/**
+ * The file holds a value in plain text under a credential's name.
+ */
+hasPlainSecret: boolean, };
+
+export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready", connectors: Array<Connector>, } | { "kind": "newer" } | { "kind": "damaged" };
 
 export type ConstellationFacts = {
 /**

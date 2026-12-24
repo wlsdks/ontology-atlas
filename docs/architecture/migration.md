@@ -461,6 +461,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Owns | `src/shared/lib/connectors/`; its parser in `src-tauri/crates/vault-records/` |
 | Needs | S10, whose acts it is the first small user of, and S28f |
 | Keeps | the file's bytes and format; a secret typed into it by hand never reaches the page's messages |
+| Built | the first half: `vault_connectors` tells the file, the page's parser is gone, and `vault_records::connectors::changed` makes one change of the bytes. The acts, and with them the page's writer, are the second half |
 | Fails today | the page parses the file with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), one of the last three exceptions of "the page parses no vault file" |
 | Rollback | revert |
 | Deletes | the page's parser and writer of the file |

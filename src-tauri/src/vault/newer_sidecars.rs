@@ -9,12 +9,14 @@ use std::io::{self, Read};
 
 /// The format the page writes (`src/entities/library-collection/model/library-collection.ts`).
 const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
+/// The `version` the page writes (`src/shared/lib/connectors/connector-record.ts`).
+const CONNECTORS_FORMAT: u32 = 1;
 /// The `v` the page writes (`src/entities/library-round/model/map-check-result.ts`).
 const FINISHED_CHECK_FORMAT: u32 = 1;
 /// The `v` of a line the page writes (`src/shared/lib/meaning-transition/acp-work-receipt.ts`).
 const WORK_LINE_FORMAT: u32 = 1;
 
-/// Refuses `content` in the place of a newer Atlas's collections, or of an agent work log of which
+/// Refuses `content` in the place of a newer Atlas's collections or connectors, or of an agent work log of which
 /// it does not keep every newer line. What is replaced is what `over` states: the writer checks it
 /// against the file right before the rename.
 pub(super) fn refuse_loss(
@@ -24,6 +26,9 @@ pub(super) fn refuse_loss(
 ) -> Result<(), String> {
     let is_kept: fn(&str, &str) -> bool = match sidecar_name(relative_path).as_deref() {
         Some("library-collections.json") => |held, _| !is_newer_collections(held),
+        Some("connectors.json") => {
+            |held, _| !written_by_newer_atlas(held, "version", CONNECTORS_FORMAT)
+        }
         Some("acp-work.jsonl") => |held, content| {
             let mut kept = newer_work_lines(content);
             newer_work_lines(held).all(|line| kept.any(|other| other == line))
@@ -97,6 +102,7 @@ mod tests {
 
     const COLLECTIONS: &str =
         include_str!("../../tests/fixtures/format-plus-one/library-collections.json");
+    const CONNECTORS: &str = include_str!("../../tests/fixtures/format-plus-one/connectors.json");
     const FINISHED: &str =
         include_str!("../../tests/fixtures/format-plus-one/map-check-result.json");
     const WORK: &str = include_str!("../../tests/fixtures/format-plus-one/acp-work.jsonl");
@@ -141,6 +147,19 @@ mod tests {
         }
         let kept = fs::read_to_string(root.join(".ontology-atlas/library-collections.json"));
         assert_eq!(kept.unwrap(), COLLECTIONS);
+    }
+
+    #[test]
+    fn a_newer_connectors_file_is_kept_as_it_is() {
+        const PATH: &str = ".ontology-atlas/connectors.json";
+        let own = "{\"version\":1,\"connectors\":[]}\n";
+        let root = vault_with("connectors.json", CONNECTORS);
+        let saved = save(&root, PATH, CONNECTORS, own);
+        assert_eq!(code_of(saved), "written-by-newer-atlas");
+        assert_eq!(fs::read_to_string(root.join(PATH)).unwrap(), CONNECTORS);
+
+        fs::write(root.join(PATH), own).unwrap();
+        save(&root, PATH, own, "{\"version\":1,\"connectors\":[1]}\n").unwrap();
     }
 
     /// The page replaces its last finished check unread, so the file itself is asked, at the rename.
