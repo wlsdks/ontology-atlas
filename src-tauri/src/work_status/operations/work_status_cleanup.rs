@@ -115,6 +115,8 @@ pub(crate) enum KeptReason {
     /// Its head is on the base's own line, or never moved since it was made: nothing says that
     /// work was done here and merged.
     NoWork,
+    /// Put back made its branch, which has not moved since.
+    PutBack,
     /// Git still lists the worktree, and its folder is not there.
     FolderGone,
     /// Git's record of the worktree could not be told: no administrative id, no head, or a branch

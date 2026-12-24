@@ -515,13 +515,17 @@ changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), a folder outside the repository folder, an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
 ignored path the main checkout does not also have, ignored, at the same place. It keeps one
-that holds another worktree or a `.git` at any depth, one with more ignored files than it
-looks through (a million entries), one with a submodule, which Git refuses to remove, and a
+that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and a build cache
+marked with `CACHEDIR.TAG` aside), one with more ignored files than it
+looks through (a million entries) or a folder it cannot read, one with a submodule, which Git refuses to remove, and a
 worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that
 was; a repository without `origin` judges from the local base. Every worktree has
 an answer: what is not removed is named with why, the main checkout and one whose
-folder is gone included; a branch without a worktree that never moved is left out.
+folder is gone included; a branch without a worktree that never moved is left out. A
+branch Put back made is left alone, with its worktree, until it moves, and its row says
+so; Git keeps no such mark for a detached worktree, which reads as having no commit of
+its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts

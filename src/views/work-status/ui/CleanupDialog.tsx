@@ -36,6 +36,7 @@ const KEPT_WORDS = {
   main: 'main',
   base: 'base',
   'no-work': 'noWork',
+  'put-back': 'putBack',
   'folder-gone': 'folderGone',
   unmatched: 'unmatched',
 } as const satisfies Record<KeptReason['kind'], string>;

@@ -41,8 +41,10 @@ pub(super) enum WorktreeNow {
     Gone,
     /// With the branch it is on.
     Stands(Option<String>),
-    /// The folder, or part of it: files of its commit are missing, or Git knows no worktree there.
+    /// The folder, or part of it, where Git knows no worktree any more.
     FolderOnly,
+    /// Files of its commit are missing, and nothing tells whether Git or somebody else deleted them.
+    InPart,
     /// Git's record alone.
     RecordOnly,
     Unread,
@@ -67,7 +69,7 @@ impl WorktreeNow {
             (None, true) => Self::FolderOnly,
             (Some(_), false) => Self::RecordOnly,
             (Some(entry), true) => match FilesNow::read(&worktree.path) {
-                Some(files) if files.is_missing_any => Self::FolderOnly,
+                Some(files) if files.is_missing_any => Self::InPart,
                 Some(_) => Self::Stands(entry.branch),
                 None => Self::Unread,
             },

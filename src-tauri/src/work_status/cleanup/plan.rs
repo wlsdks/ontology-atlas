@@ -13,7 +13,7 @@ use super::occupants::{Holder, held_by};
 use crate::git::lone_local_git_read;
 use crate::work_status::operations::{FetchState, KeptReason};
 use hardened_git::{
-    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held, repositories_inside,
+    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held, found_inside,
 };
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -22,6 +22,10 @@ const PATHS_SHOWN: usize = 3;
 const IGNORED_CHECK_CAP: usize = 400;
 /// Claude Code's own settings for one person; never in Git, so never restorable.
 const LOCAL_SETTINGS: &str = ".claude/settings.local.json";
+
+/// What Git's log of a branch says of its creation when Put back made it. Git writes no such word
+/// for a detached worktree, which reads as one without a commit of its own.
+pub(super) const PUT_BACK: &str = "atlas: put back";
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FetchOutcome {
@@ -160,8 +164,11 @@ fn held_by_operations(common_dir: &Path) -> Option<HashSet<String>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(held),
         found => found.ok()?,
     };
-    for git_dir in own {
-        held.extend(branches_held(&git_dir.ok()?.path()).ok()?);
+    for entry in own {
+        let entry = entry.ok()?;
+        if entry.file_type().ok()?.is_dir() {
+            held.extend(branches_held(&entry.path()).ok()?);
+        }
     }
     Some(held)
 }
@@ -430,9 +437,19 @@ impl Census {
         if self.on(Guard::Moved)
             && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
         {
-            return item.worktree.as_ref().map_or(Verdict::Unlisted, |target| {
-                Verdict::Keep(self.without_work(&target.path))
-            });
+            let is_put_back = self.is_put_back(item);
+            return match &item.worktree {
+                None if is_put_back => Verdict::Keep(KeptReason::PutBack),
+                None => Verdict::Unlisted,
+                Some(target) => {
+                    let why = if is_put_back {
+                        KeptReason::PutBack
+                    } else {
+                        KeptReason::NoWork
+                    };
+                    Verdict::Keep(self.without_work(&target.path, why))
+                }
+            };
         }
         let mut ignored = Vec::new();
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
@@ -463,12 +480,16 @@ impl Census {
             {
                 return Verdict::Keep(reason);
             }
-            if let Some(reason) = submodules(target, &path) {
-                return Verdict::Keep(reason);
-            }
-            match self.files(&path) {
+            let Some(submodules) = submodules(&path) else {
+                return Verdict::Keep(KeptReason::GitStopped);
+            };
+            // First what would be lost, since a person removes one with a submodule by hand.
+            match self.files(&path, &submodules) {
                 Ok(found) => ignored = found,
                 Err(reason) => return Verdict::Keep(reason),
+            }
+            if !submodules.is_empty() || target.git_dir.join("modules").exists() {
+                return Verdict::Keep(KeptReason::Submodule);
             }
         }
         if self.on(Guard::OriginAhead)
@@ -499,32 +520,25 @@ impl Census {
 
     /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.
     fn worktrees_inside(&self, worktree: &Path) -> Option<KeptReason> {
-        let inside: Vec<String> = self
-            .entries
-            .iter()
-            .map(|(entry, _)| normalize(&entry.path))
-            .filter_map(|path| Some(path.strip_prefix(worktree).ok()?.to_path_buf()))
-            .filter(|path| !path.as_os_str().is_empty())
-            .map(|path| path.to_string_lossy().into_owned())
-            .collect();
+        let inside = places_inside(worktree, self.entries.iter().map(|(entry, _)| entry));
         let (paths, more) = shortened(inside);
         (!paths.is_empty()).then_some(KeptReason::HoldsWorktree { paths, more })
     }
 
     /// Why a worktree without a commit of its own stays: who works there or what is not committed
-    /// goes before saying that nothing was done.
-    fn without_work(&self, worktree: &Path) -> KeptReason {
+    /// goes before `otherwise`.
+    fn without_work(&self, worktree: &Path, otherwise: KeptReason) -> KeptReason {
         if !worktree.exists() {
             return KeptReason::FolderGone;
         }
         let path = normalize(&worktree.to_string_lossy());
         self.held(&path)
             .or_else(|| {
-                self.files(&path)
+                self.files(&path, &[])
                     .err()
                     .filter(|reason| *reason == KeptReason::Uncommitted)
             })
-            .unwrap_or(KeptReason::NoWork)
+            .unwrap_or(otherwise)
     }
 
     /// The branch whose history holds this one, when another local branch does.
@@ -553,6 +567,19 @@ impl Census {
     /// The first reflog entry's new id is where the branch was created; a head still there never
     /// moved. A detached worktree reads its own `HEAD` log.
     fn moved_since_created(&self, item: &Item) -> bool {
+        self.creation_of(item)
+            .is_some_and(|line| line.split_whitespace().nth(1) != Some(item.sha.as_str()))
+    }
+
+    fn is_put_back(&self, item: &Item) -> bool {
+        !self.moved_since_created(item)
+            && self.creation_of(item).is_some_and(|line| {
+                line.split_once('\t')
+                    .is_some_and(|(_, why)| why == PUT_BACK)
+            })
+    }
+
+    fn creation_of(&self, item: &Item) -> Option<String> {
         let log = match (&item.branch, &item.worktree) {
             (Some(branch), _) if is_plain_ref_name(branch) => self
                 .common_dir
@@ -561,11 +588,9 @@ impl Census {
                 .join("heads")
                 .join(branch),
             (None, Some(target)) => target.git_dir.join("logs").join("HEAD"),
-            _ => return false,
+            _ => return None,
         };
         read_first_line(&log)
-            .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
-            .is_some_and(|created| created != item.sha)
     }
 
     fn held(&self, worktree: &Path) -> Option<KeptReason> {
@@ -590,9 +615,10 @@ impl Census {
     }
 
     /// The ignored entries, once nothing here would be lost with them: uncommitted or untracked
-    /// changes; then ignored entries that name a secret, or a `.git` at any depth; then ignored
-    /// entries the main checkout does not also have, ignored, at the same place.
-    fn files(&self, worktree: &Path) -> Result<Vec<String>, KeptReason> {
+    /// changes; then, at any depth, what an ignored entry holds that names a secret, or a `.git`
+    /// other than that of a submodule; then ignored entries the main checkout does not also have,
+    /// ignored, at the same place.
+    fn files(&self, worktree: &Path, submodules: &[PathBuf]) -> Result<Vec<String>, KeptReason> {
         let FilesNow {
             is_changed,
             ignored,
@@ -601,14 +627,26 @@ impl Census {
         if is_changed && self.on(Guard::Uncommitted) {
             return Err(KeptReason::Uncommitted);
         }
-        let mut secret: Vec<String> = ignored
-            .iter()
-            .flat_map(|path| secret_paths(worktree, path))
-            .collect();
-        match repositories_inside(worktree, ENTRIES_LOOKED_AT) {
-            Ok(found) => secret.extend(found.iter().map(|path| path.to_string_lossy().into())),
+        let ignored_entries: HashSet<&Path> = ignored.iter().map(Path::new).collect();
+        let is_secret = |path: &Path| {
+            names_a_secret(path)
+                && path
+                    .ancestors()
+                    .any(|above| ignored_entries.contains(above))
+                && !is_in_a_made_folder(worktree, path)
+        };
+        let secret: Vec<String> = match found_inside(worktree, ENTRIES_LOOKED_AT, is_secret) {
+            Ok(found) => found
+                .iter()
+                .filter(|path| {
+                    !submodules
+                        .iter()
+                        .any(|submodule| **path == submodule.join(".git"))
+                })
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect(),
             Err(Unfinished) => return Err(KeptReason::Unchecked),
-        }
+        };
         if self.on(Guard::Secret) && !secret.is_empty() {
             return Err(listed(
                 KeptReason::Secret {
@@ -664,14 +702,30 @@ impl Census {
     }
 }
 
-/// Git refuses to remove a worktree of these, whatever is in them.
-fn submodules(target: &WorktreeTarget, worktree: &Path) -> Option<KeptReason> {
-    let Some(staged) = read(worktree, &["ls-files", "--stage", "-z"]) else {
-        return Some(KeptReason::GitStopped);
-    };
-    let is_kept_by_git = target.git_dir.join("modules").exists();
-    (is_kept_by_git || staged.split('\0').any(|line| line.starts_with("160000 ")))
-        .then_some(KeptReason::Submodule)
+/// Where Git's `entries` stand in the folder `worktree`, itself left out.
+fn places_inside<'a>(
+    worktree: &Path,
+    entries: impl Iterator<Item = &'a PorcelainEntry>,
+) -> Vec<String> {
+    entries
+        .map(|entry| normalize(&entry.path))
+        .filter_map(|path| Some(path.strip_prefix(worktree).ok()?.to_path_buf()))
+        .filter(|path| !path.as_os_str().is_empty())
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The places of its submodules. Git refuses to remove a worktree that has one, whatever is in it.
+fn submodules(worktree: &Path) -> Option<Vec<PathBuf>> {
+    let staged = read(worktree, &["ls-files", "--stage", "-z"])?;
+    let links = staged
+        .split('\0')
+        .filter(|line| line.starts_with("160000 "));
+    Some(
+        links
+            .filter_map(|line| Some(line.split_once('\t')?.1.into()))
+            .collect(),
+    )
 }
 
 /// What `git status` says of a worktree's files.
@@ -720,12 +774,16 @@ impl FilesNow {
 }
 
 /// The last look before Git deletes `worktree`, at what is quick to read and cannot be made again:
-/// its head, an operation that began, and names that were not judged.
+/// its head, an operation that began, names that were not judged, and a worktree made inside it.
 pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[String]) -> bool {
     trimmed(&worktree.path, &["rev-parse", "HEAD"]).as_deref() == Some(sha)
         && OperationInProgress::in_git_dir(&worktree.git_dir).is_none()
         && FilesNow::read(&worktree.path)
             .is_some_and(|now| !now.is_changed && now.ignored == ignored)
+        && read(&worktree.path, &["worktree", "list", "--porcelain", "-z"]).is_some_and(|listed| {
+            let path = normalize(&worktree.path.to_string_lossy());
+            places_inside(&path, parse_porcelain(&listed).iter()).is_empty()
+        })
 }
 
 /// Whether a worktree is on `branch`, or an operation in one gives it back when it ends. One that
@@ -742,25 +800,20 @@ pub(super) fn is_branch_in_use(root: &Path, branch: &str) -> bool {
             .any(|entry| entry.branch.as_deref() == Some(branch))
 }
 
-/// An ignored entry that names a secret, is Claude Code's local settings, or is a `.git`.
-fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
-    let name_says = crate::code_reader::refusal::path_refusal(path)
-        == Some(crate::code_reader::SECRET)
+/// Whether the entry at `path` names a secret, or is Claude Code's local settings.
+fn names_a_secret(path: &Path) -> bool {
+    let path = path.to_string_lossy();
+    crate::code_reader::refusal::path_refusal(&path) == Some(crate::code_reader::SECRET)
         || path == LOCAL_SETTINGS
         || path.ends_with(&format!("/{LOCAL_SETTINGS}"))
-        || path.rsplit('/').next() == Some(".git");
-    if name_says {
-        return vec![path.to_string()];
-    }
-    let full = worktree.join(path);
-    let mut found = Vec::new();
-    if full.is_dir()
-        && std::fs::symlink_metadata(full.join("settings.local.json")).is_ok()
-        && path.ends_with(".claude")
-    {
-        found.push(format!("{path}/settings.local.json"));
-    }
-    found
+}
+
+/// Whether a package manager or a build made the folder it is in, whose thousands of names say
+/// nothing of a person's secrets. A cache such as Cargo's `target` holds a `CACHEDIR.TAG`.
+fn is_in_a_made_folder(worktree: &Path, path: &Path) -> bool {
+    path.ancestors().skip(1).any(|above| {
+        above.ends_with("node_modules") || worktree.join(above).join("CACHEDIR.TAG").exists()
+    })
 }
 
 fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {

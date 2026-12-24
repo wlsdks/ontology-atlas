@@ -1,3 +1,8 @@
+#![cfg_attr(
+    windows,
+    expect(dead_code, reason = "Windows refuses before it opens a repository")
+)]
+
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
 
 #[cfg(not(windows))]
