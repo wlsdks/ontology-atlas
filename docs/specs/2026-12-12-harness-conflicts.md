@@ -349,3 +349,6 @@ None. The owner delegated the two open choices on 2026-12-12; record `ded93434` 
 - 2026-12-22: a merge driver of the person's own Git settings no longer runs for the comparison
   either, against "Today": a driver for lock files writes the real file in the folder. A file it
   covers that both sides changed is `ownProgram`, and the sentence no longer says such programs run.
+- 2026-12-24: Monitor's four tabs of 2026-12-22 had left the count on Worktrees alone. A dot on that
+  tab now says it from every tab, so Monitor compares while any of them is shown, still only when
+  its own watch sees Git's records change and at most once in 10 seconds.
