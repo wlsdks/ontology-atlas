@@ -173,6 +173,30 @@ describe('Hangul keyboard query highlighting', () => {
   });
 });
 
+describe('a name that spaces the query otherwise', () => {
+  const marked = (text: string, query: string) =>
+    splitHighlightSegments(text, query).filter((segment) => segment.match).map((segment) => segment.text);
+
+  it('marks the words the query joined, in any case', () => {
+    expect(marked('Nightly Map check', 'mapcheck')).toEqual(['Map check']);
+    expect(marked('야간 지도 검사', '지도검사')).toEqual(['지도 검사']);
+  });
+
+  it('marks a last syllable still being typed', () => {
+    expect(marked('지도 검사', '지도거')).toEqual(['지도 검']);
+  });
+
+  it('marks the words the query separated', () => {
+    expect(marked('지도검사', '지도 검사')).toEqual(['지도', '검사']);
+  });
+
+  it('marks nothing where letters only meet over a space', () => {
+    expect(marked('project overview', 'to')).toEqual([]);
+    expect(marked('Project source', 'projects')).toEqual([]);
+    expect(marked('Project source', 'projectso')).toEqual(['Project so']);
+  });
+});
+
 describe('snippetAroundFirstMatch', () => {
   const sentence = 'Hands a packed parcel to the courier and keeps the tracking number';
 

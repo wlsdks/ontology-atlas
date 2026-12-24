@@ -1,7 +1,8 @@
 //! The crate against the app's TypeScript matchers on a frozen corpus they answered: every query's
 //! order, score, matched field and text, totals per kind, project ranking, the Hangul match range,
 //! the near-title check, and which concepts the INDEX filter and which documents the documents
-//! tree filter keep.
+//! tree filter keep. The four answers where a name spaces the query otherwise are this crate's own:
+//! TypeScript never found those names.
 
 use std::collections::{BTreeMap, HashSet};
 

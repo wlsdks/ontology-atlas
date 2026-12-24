@@ -266,6 +266,79 @@ pub(crate) fn find_typed_syllables(text: &[u16], needle: &[u16]) -> Option<Hangu
     None
 }
 
+/// How much of a word a stretch must say past a space to count: two letters, or one syllable.
+const WORD_WEIGHT: usize = 2;
+
+fn weight_of(character: char) -> usize {
+    let is_syllable = u16::try_from(u32::from(character)).is_ok_and(is_syllable_unit);
+    if is_syllable { WORD_WEIGHT } else { 1 }
+}
+
+/// Where `name` says `query` with the spaces elsewhere; the last syllable may be in progress. The
+/// words a space parts on either side must say something of their own, so `to` is not found in
+/// `project overview`, nor `projects` in `project source`. Both are normalised for matching.
+/// O(|name| * |query|).
+pub(crate) fn find_across_spaces(name: &str, query: &str) -> Option<usize> {
+    let first = query.chars().next()?;
+    let mut word_starts = std::iter::once(0)
+        .chain(name.match_indices(' ').map(|(space, _)| space + 1))
+        .filter(|&start| {
+            name.get(start..)
+                .is_some_and(|rest| rest.starts_with(first))
+        });
+    let Some((first_word, _)) = query.split_once(' ') else {
+        return word_starts
+            .find(|&start| crossed_from(name, start, query).is_some_and(|spaces| spaces > 0));
+    };
+    let found = word_starts.find(|&start| crossed_from(name, start, query).is_some());
+    let weight: usize = first_word.chars().map(weight_of).sum();
+    if found.is_some() || weight < WORD_WEIGHT {
+        return found;
+    }
+    name.match_indices(first)
+        .map(|(start, _)| start)
+        .find(|&start| crossed_from(name, start, query) == Some(0))
+}
+
+/// How many spaces lie inside the stretch of `name` that says `query` from `start` on; `None`
+/// when it does not, or when what follows the last space of either side is less than a word's
+/// weight and not a whole word of `name`.
+fn crossed_from(name: &str, start: usize, query: &str) -> Option<usize> {
+    let mut rest = name.get(start..)?.chars().peekable();
+    let mut wanted = query.chars().peekable();
+    let mut spaces = 0;
+    let mut weight = 0;
+    while let Some(next_wanted) = wanted.next() {
+        if next_wanted == ' ' {
+            weight = 0;
+            continue;
+        }
+        while rest.next_if_eq(&' ').is_some() {
+            spaces += 1;
+            weight = 0;
+        }
+        let target = rest.next()?;
+        weight += weight_of(next_wanted);
+        if target != next_wanted {
+            let is_last = wanted.peek().is_none();
+            if !is_last || !is_syllable_in_progress(target, rest.peek().copied(), next_wanted) {
+                return None;
+            }
+        }
+    }
+    let ends_word = rest.peek().is_none_or(|&next| next == ' ');
+    (weight >= WORD_WEIGHT || ends_word).then_some(spaces)
+}
+
+/// Whether the keys typed for `wanted` begin the ones that type `target` and `next`.
+fn is_syllable_in_progress(target: char, next: Option<char>, wanted: char) -> bool {
+    let unit = |character: char| u16::try_from(u32::from(character)).ok();
+    match (unit(target), unit(wanted)) {
+        (Some(target), Some(wanted)) => prefix_reach(target, next.and_then(unit), wanted) > 0,
+        _ => false,
+    }
+}
+
 /// Initial consonants against the text's initials, spaces dropped from both sides and mapped back,
 /// so the highlight spans the space again.
 fn find_initials(text: &[u16], needle: &[u16]) -> Option<HangulMatchRange> {
@@ -344,6 +417,38 @@ mod tests {
             find_hangul_match("\u{d558}\u{b098}", HAN),
             Some(HangulMatchRange { start: 0, end: 2 })
         );
+    }
+
+    #[test]
+    fn a_name_is_found_whichever_side_leaves_a_space_out() {
+        const GEOMSA: &str = "\u{ac80}\u{c0ac}";
+        let spaced = format!("{HANGUK} {GEOMSA}");
+        let joined = format!("{HANGUK}{GEOMSA}");
+        assert_eq!(find_across_spaces(&spaced, &joined), Some(0));
+        assert_eq!(find_across_spaces(&joined, &spaced), Some(0));
+        assert_eq!(find_across_spaces(&joined, &joined), None);
+        assert_eq!(find_across_spaces("the map view", "mapview"), Some(4));
+        // The last syllable still being typed.
+        for (typed, found) in [
+            ("\u{ac70}", Some(0)),
+            ("\u{ac80}\u{3145}", Some(0)),
+            ("\u{ac80}\u{3131}", None),
+        ] {
+            let typing = format!("{HANGUK}{typed}");
+            assert_eq!(find_across_spaces(&spaced, &typing), found);
+        }
+    }
+
+    #[test]
+    fn letters_that_only_meet_over_a_space_are_no_match() {
+        assert_eq!(find_across_spaces("project overview", "to"), None);
+        assert_eq!(find_across_spaces("project source", "projects"), None);
+        assert_eq!(find_across_spaces("project source", "projectso"), Some(0));
+        assert_eq!(find_across_spaces("step 1 check", "step1"), Some(0));
+        assert_eq!(find_across_spaces("web workbench", "e b"), None);
+        assert_eq!(find_across_spaces("mapview", "map v"), None);
+        assert_eq!(find_across_spaces("the mapview", "map vi"), Some(4));
+        assert_eq!(find_across_spaces("map", "mapview"), None);
     }
 
     #[test]

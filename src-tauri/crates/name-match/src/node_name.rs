@@ -4,13 +4,15 @@
 use std::collections::HashSet;
 
 use crate::hangul::{
-    HangulMatchRange, chosung_key, contains_hangul, find_typed_syllables, is_chosung_query,
+    HangulMatchRange, chosung_key, contains_hangul, find_across_spaces, find_typed_syllables,
+    is_chosung_query,
 };
 use memchr::memmem::Finder;
 
 use crate::text::{js_trim, nfc, normalize_for_match, utf16};
 
-/// Strongest first; the palette's ladder follows this order.
+/// Strongest first; the palette's ladder follows this order. The two Hangul tiers also hold a name
+/// that says the query with its spaces elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NameTier {
     Equals,
@@ -222,6 +224,15 @@ impl NodeNames {
                 consider(slot, NameTier::Includes);
                 continue;
             }
+            if let Some(start) = find_across_spaces(name, &query.normalized) {
+                let tier = if start == 0 {
+                    NameTier::HangulPrefix
+                } else {
+                    NameTier::HangulIncludes
+                };
+                consider(slot, tier);
+                continue;
+            }
             match &query.hangul {
                 HangulQuery::Initials(needle) => {
                     let initials = self.initials(slot);
@@ -382,6 +393,25 @@ mod tests {
             tier(&names, "\u{d55c}\u{ad6c}").map(|(_, tier)| tier),
             Some("hangul-prefix")
         );
+    }
+
+    #[test]
+    fn a_name_that_spaces_the_query_otherwise_ranks_below_literal_matches() {
+        let names = NodeNames::new("Map check", Some("Nightly map check"), []);
+        assert_eq!(
+            tier(&names, "mapcheck"),
+            Some(("Map check".into(), "hangul-prefix"))
+        );
+        assert_eq!(
+            tier(&names, "mapch"),
+            Some(("Map check".into(), "hangul-prefix"))
+        );
+        let joined = NodeNames::new("Mapcheck", None, []);
+        assert_eq!(
+            tier(&joined, "map check"),
+            Some(("Mapcheck".into(), "hangul-prefix"))
+        );
+        assert_eq!(tier(&names, "apcheck"), None);
     }
 
     #[test]

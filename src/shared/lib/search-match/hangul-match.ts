@@ -191,6 +191,47 @@ export function findHangulMatch(haystack: string, query: string): HangulMatchRan
   return null;
 }
 
+/**
+ * Where `text` says a `query` typed without spaces across the spaces of its own: the counterpart of
+ * `find_across_spaces` in `src-tauri/crates/name-match/src/hangul.rs`, so what it marks is what the
+ * ranking found. O(|text| · |query|).
+ */
+export function findAcrossSpaces(text: string, query: string): HangulMatchRange | null {
+  const wanted = query.normalize("NFC").toLowerCase();
+  if (wanted === "" || /\s/.test(wanted)) return null;
+  let packed = "";
+  const origin: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index]!;
+    if (/\s/.test(char)) continue;
+    const lower = char.toLowerCase();
+    packed += lower.length === 1 ? lower : char;
+    origin.push(index);
+  }
+  for (let from = 0; from + wanted.length <= packed.length; from += 1) {
+    const start = origin[from]!;
+    if (start > 0 && !/\s/.test(text[start - 1]!)) continue;
+    const stretch = packed.slice(from, from + wanted.length + 1);
+    const reach = stretch.startsWith(wanted) ? wanted.length : typedReach(stretch, wanted);
+    if (reach === 0) continue;
+    const end = origin[from + reach - 1]! + 1;
+    if (endsInAWord(text, start, end)) return { start, end };
+  }
+  return null;
+}
+
+/** Whether `start..end` says a word's worth past its last space: two letters, a syllable or a whole word. */
+function endsInAWord(text: string, start: number, end: number): boolean {
+  const last = text.slice(start, end).split(/\s/).at(-1)!;
+  return last.length > 1 || isSyllable(last.codePointAt(0) ?? 0) || end === text.length || /\s/.test(text[end]!);
+}
+
+/** How much of `stretch` the Hangul `wanted` covers from its start, its last syllable in progress. */
+function typedReach(stretch: string, wanted: string): number {
+  const found = findHangulMatch(stretch, wanted);
+  return found?.start === 0 && !isChosungQuery(wanted) ? found.end : 0;
+}
+
 export function hangulIncludes(haystack: string, query: string): boolean {
   return findHangulMatch(haystack, query) !== null;
 }
