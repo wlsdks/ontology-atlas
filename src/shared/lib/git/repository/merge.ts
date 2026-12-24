@@ -1,4 +1,5 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
+import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
 import type { GitOperation } from "../tauri-git";
 import type { GitCommitAnswer, GitShownFile } from "./commit";
@@ -149,7 +150,7 @@ export async function gitConflictSettle(
 ): Promise<GitSettleAnswer | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return (await inTurn(vaultPath, "file", () => invoke<GitSettleAnswer | null>("git_conflict_settle", { vaultPath, ...asked }))) ?? null;
+  return withinAppWriteWindow(vaultPath, async () => (await inTurn(vaultPath, "file", () => invoke<GitSettleAnswer | null>("git_conflict_settle", { vaultPath, ...asked }))) ?? null);
 }
 
 /** Changes nothing. */
@@ -161,7 +162,7 @@ export async function gitMergeAbortAsk(vaultPath: string): Promise<GitAbortQuest
 export async function gitMergeAbort(vaultPath: string, question: string): Promise<GitAbortAnswer | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return (await inTurn(vaultPath, "merge", () => invoke<GitAbortAnswer | null>("git_merge_abort", { vaultPath, question }))) ?? null;
+  return withinAppWriteWindow(vaultPath, async () => (await inTurn(vaultPath, "merge", () => invoke<GitAbortAnswer | null>("git_merge_abort", { vaultPath, question }))) ?? null);
 }
 
 /** Commits all that is staged, once each conflict is settled as `files` shows it. `gitCommitStop` ends it. */

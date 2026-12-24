@@ -48,7 +48,7 @@ function useCodexNeedsNode(asked: boolean): boolean {
  * The dock stays mounted while shut, and the setup card does not: it asks `claude` about the sign-in, and
  * follows an install to a browser page nobody asked to see.
  */
-export function AgentChooseConnection({ open, chips }: { open: boolean; chips: readonly FirstWordsChip[] }) {
+export function AgentChooseConnection({ open, chips, onPrefill }: { open: boolean; chips: readonly FirstWordsChip[]; onPrefill: (text: string) => void }) {
   const t = useTranslations('vaultAgentPanel');
   const tSetup = useTranslations('agentSetup');
   const navigate = useNavigate({ from: '/$locale' });
@@ -57,7 +57,7 @@ export function AgentChooseConnection({ open, chips }: { open: boolean; chips: r
   const codexNeedsNode = useCodexNeedsNode(onShow);
   return (
     <div className="flex flex-col gap-4">
-      <AgentFirstWords chips={chips} title={t('locked.examplesTitle')} />
+      <AgentFirstWords chips={chips} title={t('locked.examplesTitle')} onPrefill={onPrefill} />
       <section aria-labelledby={headingId} data-testid="agent-choose-connection" className="flex flex-col gap-3">
         <p id={headingId} className="sr-only">
           {t('choose.heading')}

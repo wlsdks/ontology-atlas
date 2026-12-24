@@ -4,6 +4,7 @@
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
 
+mod asked_commits;
 mod base_line;
 mod briefing;
 mod changed;
@@ -131,3 +132,9 @@ pub(crate) use runner::CONDITIONAL_SETTINGS;
 pub(crate) use runner::filtered_files;
 /// Whether a run failed over the repository's settings, which the page has words for.
 pub(crate) use runner::is_refused_by_settings;
+
+// How many files wait to be committed?
+
+/// The count on the Git tile's badge, which Monitor's own count of the same folder is held to.
+#[cfg(test)]
+pub(crate) use repository_changes::git_changed_file_count;

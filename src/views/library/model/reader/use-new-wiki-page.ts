@@ -5,6 +5,7 @@ import { buildHumanPage, createWikiFile, deleteWikiFile } from "@/features/libra
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { ChangedOnDiskError } from "@/shared/lib/vault-folder/native-vault/changed-on-disk";
 import type { useToast } from "@/shared/ui";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
 
 import type { LibrarySelection } from "../library-selection";
 import { listedSlug } from "./existing-page";
@@ -38,6 +39,7 @@ export function useNewWikiPage({
         setSelected({ kind: "wiki", slug: existing });
         return true;
       }
+      const about = { offer: documentNotice(page.slug) };
       let reserved = false;
       try {
         markSelfWrite(page.slug);
@@ -54,19 +56,19 @@ export function useNewWikiPage({
               void deleteWikiFile(handle, page.path, page.text).then(
                 () => {
                   setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
-                  toast.show(t("wiki.undone", { page: title }), "success");
+                  toast.show(t("wiki.undone", { page: title }), "success", undefined, about);
                 },
                 (error: unknown) =>
-              toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),
+                  toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error", undefined, about),
               );
             },
           },
-          { description: title },
+          { ...about, description: title },
         );
         return true;
       } catch (err) {
         if (reserved) unmarkSelfWrite(page.slug);
-        toast.show(failureSentence(err, t("wiki.newPageFailed")).sentence, "error");
+        toast.show(failureSentence(err, t("wiki.newPageFailed")).sentence, "error", undefined, about);
         return false;
       }
     },

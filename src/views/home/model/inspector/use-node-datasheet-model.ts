@@ -71,6 +71,8 @@ export interface UseNodeDatasheetModelArgs {
    * badge.
    */
   selfEditTimestamps: ReadonlyMap<string, number>;
+  /** Whether the app itself was writing this document then (`wroteInApp`): a Git act, an undo. */
+  wroteInAppAt?: (slug: string, atMs: number) => boolean;
   formatEditAgeLabel: (key: string, count: number) => string;
   locale: string;
 }
@@ -141,6 +143,7 @@ export function useNodeDatasheetModel({
   agentActivityStatus,
   agentFocusNodeId,
   selfEditTimestamps,
+  wroteInAppAt,
   formatEditAgeLabel,
   locale,
 }: UseNodeDatasheetModelArgs): NodeDatasheetDerivation {
@@ -155,14 +158,12 @@ export function useNodeDatasheetModel({
   const nodeFocus = nodeFocusData?.focus ?? null;
 
   // Keyed by settled source scope, node id and source slug: the same graph id in the sample and a
-  // local vault is not the same document. A null scope captures nothing. The self-write time is
-  // snapshotted with freshness, so only a later write explains a later change.
+  // local vault is not the same document. A null scope captures nothing.
   type EditBaseline = {
     scopeKey: string;
     nodeId: string;
     sourceSlug: string;
     freshnessIso: string;
-    selfEditAtMs: number | null;
   };
   const currentNodeId = selectedOntologyNode?.id ?? null;
   // Its own document only: a concept other documents name has no date, author or conflict of its own.
@@ -179,7 +180,6 @@ export function useNodeDatasheetModel({
         nodeId: currentNodeId,
         sourceSlug: currentSourceSlug,
         freshnessIso: currentFreshnessIso,
-        selfEditAtMs: selfEditTimestamps.get(currentSourceSlug) ?? null,
       };
   const [editBaseline, setEditBaseline] = useState<EditBaseline | null>(() => baselineForCurrentNode);
   const baselineMatchesCurrentTarget = Boolean(
@@ -272,8 +272,8 @@ export function useNodeDatasheetModel({
       sourceSlug: nodeFocus.ownDocumentSlug,
       baselineFreshnessIso: activeBaseline?.freshnessIso ?? null,
       currentFreshnessIso,
-      baselineSelfEditAtMs: activeBaseline?.selfEditAtMs ?? null,
       selfEditTimestamps,
+      wroteInAppAt,
     });
 
     return {
@@ -331,6 +331,7 @@ export function useNodeDatasheetModel({
     agentFocusNodeId,
     selfEditTimestamps,
     formatEditAgeLabel,
+    wroteInAppAt,
     activeBaseline,
   ]);
 
@@ -354,7 +355,7 @@ function readOwner(
 
 export const NO_CONCEPT_REVIEW: ConceptReview = {
   raised: null,
-  changedSinceReview: false,
+  changedSinceReview: null,
   unverifiable: false,
   reviewedOn: null,
 };
@@ -364,10 +365,13 @@ export interface ConceptReviewTarget {
   frontmatter: Record<string, unknown>;
 }
 
+function writtenText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
 function readRaised(frontmatter: Record<string, unknown>): ConceptReview["raised"] {
   if (frontmatter.review_state !== "human_decides") return null;
-  const note = frontmatter.review_note;
-  return { note: typeof note === "string" && note.trim() ? note : null };
+  return { note: writtenText(frontmatter.review_note) };
 }
 
 export function composeConceptReview(
@@ -379,7 +383,9 @@ export function composeConceptReview(
   if (raised) return { ...NO_CONCEPT_REVIEW, raised };
   return {
     raised: null,
-    changedSinceReview: standing === "changed-since-review",
+    changedSinceReview: standing === "changed-since-review"
+      ? { by: writtenText(frontmatter.reviewed_by), on: writtenText(frontmatter.reviewed_at) }
+      : null,
     unverifiable: standing === "unreadable",
     reviewedOn: standing === "current" ? (readReviewTime(frontmatter.reviewed_at)?.day ?? null) : null,
   };

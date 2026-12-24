@@ -355,6 +355,10 @@
     "unreadable": "无法读取此文件的行",
     "onlyRenamed": "仅更改了名称。原名：{path}",
     "secret": "可能包含机密信息，因此 Atlas 不读取。",
+    "narrow": "按文件名或文档名查找",
+    "documentsOnly": "仅文档",
+    "tickOnly": "只选这 {count, number} 个",
+    "noMatch": "没有匹配的文件",
     "noLines": "此文件没有可显示的行"
   },
   "history": {

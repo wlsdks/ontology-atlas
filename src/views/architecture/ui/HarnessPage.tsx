@@ -405,7 +405,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reportState.status === 'no-source' && localVault.handle ? (
       <HarnessConnectSource
         vaultHandle={localVault.handle}
-        projectSlug={reportState.goneProject ?? projectSlugs[0] ?? null}
+        projectSlugs={reportState.goneProject ? [reportState.goneProject] : projectSlugs}
         docs={localVault.manifest?.docs}
         onConnected={connected}
       />

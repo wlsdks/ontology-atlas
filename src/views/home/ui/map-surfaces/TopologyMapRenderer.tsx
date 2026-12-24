@@ -28,7 +28,7 @@ import {
   predictMapLayoutTarget,
   type FlatDialState,
 } from "@/widgets/ontology-map";
-import { lazy, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
@@ -110,7 +110,7 @@ export interface TopologyMapRendererProps {
     | "clusterBarLabels"
     | "dialLabels"
   >;
-  topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef">;
+  topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef" | "holdMapPointedAt">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "constellationFitToken" | "routedConstellation" | "spotlightExpandedParents">;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "renderedIndexState">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "openCreateNode">;
@@ -160,7 +160,15 @@ export function TopologyMapRenderer({
     handleExpandRequest, handleMapFrameDrawn, handleTopologyGraphStatsChange, mapLensIds, mapLensKind,
     pathLensEdgeIds, pathExpandedParents, allExpandedParentIds, realmCaption, clusterBarLabels, dialLabels,
   } = topologySceneControls;
-  const { setFullDetailSlug, handleContextMenuNode, panelHoverNodeIdRef } = topologyCanvasFocus;
+  const { setFullDetailSlug, handleContextMenuNode, panelHoverNodeIdRef, holdMapPointedAt } = topologyCanvasFocus;
+  /** The far end of a line pressed from the chosen concept: the map keeps that concept and lights this end. */
+  const relationEndRead = selectedEdge?.openedFromId === undefined ? null
+    : selectedEdge.sourceId === selectedEdge.openedFromId ? selectedEdge.targetId : selectedEdge.sourceId;
+  useEffect(() => {
+    if (relationEndRead === null) return undefined;
+    holdMapPointedAt(relationEndRead);
+    return () => holdMapPointedAt(null);
+  }, [holdMapPointedAt, relationEndRead]);
   const { constellationFitToken, routedConstellation, spotlightExpandedParents } = topologyExplorationLenses;
   const { renderedIndexState } = topologyIndexPresentation;
   const { openCreateNode } = topologyCreateIntent;
@@ -315,10 +323,10 @@ export function TopologyMapRenderer({
               setFullDetailSlug(null);
               setHoverEdge(null);
               if (selectedOntologyNode) handleClose();
-              setSelectedEdge(edge);
+              setSelectedEdge(selectedOntologyNode ? { ...edge, openedFromId: selectedOntologyNode.id } : edge);
             }}
             onHoverEdge={handleHoverEdge}
-            selectedEdge={selectedEdge ? { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId, relationType: selectedEdge.relationType } : null}
+            selectedEdge={selectedEdge && relationEndRead === null ? { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId, relationType: selectedEdge.relationType } : null}
             previewEdge={mapRelationPreview}
             onSelect={select}
             onOpen={handleExpandRequest}
@@ -374,7 +382,7 @@ export function TopologyMapRenderer({
               />,
               flatKeySlot,
             ) : null}
-            detailPanelVisible={nodePanelMounted}
+            detailPanelVisible={nodePanelMounted || relationEndRead !== null}
             footprint={footprint}
             expand={expand}
             navigationSpeed={navigationSpeed}

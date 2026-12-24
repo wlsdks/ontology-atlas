@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
+import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import type { LibraryUiModel } from "@/features/library";
 import { libraryModel } from "@/tests/helpers/library-model-literal";
 import { LibrarySection } from "./LibrarySection";
@@ -65,6 +66,7 @@ function mount(node: React.ReactNode) {
 beforeEach(() => {
   answer.column = null;
   writeLibraryIndexQuery("", "");
+  writeArrivalMemory("test:library-new-page", "");
 });
 
 describe("a new page never takes the file of a page already here", () => {
@@ -76,6 +78,18 @@ describe("a new page never takes the file of a page already here", () => {
     expect(dialog.textContent).not.toMatch(/\.md|##/u);
     fireEvent.change(screen.getByTestId("library-new-page-title"), { target: { value: "Refund rules" } });
     expect(dialog).toHaveTextContent("wiki/refund-rules.md");
+  });
+
+  it("keeps a half-written title through Escape and forgets it once the page is made", async () => {
+    mount(<Harness onNewPage={vi.fn().mockResolvedValue(true)} model={libraryModel({ wikiPages: [] })} />);
+    const openIt = () => fireEvent.click(screen.getByTestId("library-new-page"));
+    openIt();
+    fireEvent.change(screen.getByTestId("library-new-page-title"), { target: { value: "Refund rules" } });
+    fireEvent.keyDown(screen.getByTestId("library-new-page-title"), { key: "Escape" });
+    openIt();
+    expect(screen.getByTestId("library-new-page-title")).toHaveValue("Refund rules");
+    fireEvent.click(screen.getByTestId("library-new-page-make"));
+    await waitFor(() => expect(readArrivalMemory("test:library-new-page")).toBe(""));
   });
 
   it("says before the press that a title names a page already here, and opens it instead of writing", () => {

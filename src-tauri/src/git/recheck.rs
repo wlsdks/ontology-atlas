@@ -296,6 +296,18 @@ impl CodeRoots {
     }
 }
 
+/// The code `document` cites, with the repository it is in: the connected folder `source`, or the
+/// one around the vault. `None` where the document or the folder is not there.
+pub(super) fn cited_code(
+    vault_path: &str,
+    document: &str,
+    source: Option<&str>,
+) -> Result<Option<(PathBuf, Vec<String>)>, String> {
+    let root = CodeRoots::of(vault_path)?.root(source);
+    let cited = listed::cited_by_document(vault_path)?.remove(document);
+    Ok(root.zip(cited))
+}
+
 /// One repository's changes up to its `HEAD`, by the commit each document is compared from. The diffs
 /// of a brief go to the agent's provider, so what may hold a secret stays out.
 struct CodeSince {

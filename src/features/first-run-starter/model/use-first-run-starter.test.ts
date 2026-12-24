@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   /** `null` is a cancel, which must never be a failure. */
   pickedProject: '/Users/dana/my-product' as string | null,
   /** What Rust finds in the picked folder: decides "create" versus "continue". */
-  found: { projectRoot: null, map: null, isCode: true, atlasTaken: false } as OpenedFolder,
+  found: { projectRoot: null, map: null, mapElsewhere: null, isCode: true, atlasTaken: false } as OpenedFolder,
   ensureChildDir: vi.fn(async (_root: string, _name: string) => undefined),
   openRecent: vi.fn(async (_record: { desktopRootPath?: string }) => undefined),
 }));
@@ -247,7 +247,7 @@ describe('build a map from my code', () => {
     mocks.noFolderSettled = true;
     mocks.rootPath = '/Users/dana/my-product';
     mocks.pickedProject = '/Users/dana/my-product';
-    mocks.found = { projectRoot: null, map: null, isCode: true, atlasTaken: false };
+    mocks.found = { projectRoot: null, map: null, mapElsewhere: null, isCode: true, atlasTaken: false };
     mocks.requestAgentChat.mockClear();
     mocks.ensureChildDir.mockClear();
     mocks.openRecent.mockClear();
@@ -301,7 +301,7 @@ describe('build a map from my code', () => {
 
   it('moves up one level when the atlas folder itself was chosen', async () => {
     mocks.pickedProject = '/Users/dana/my-product/atlas';
-    mocks.found = { projectRoot: null, map: '', isCode: false, atlasTaken: false };
+    mocks.found = { projectRoot: null, map: '', mapElsewhere: null, isCode: false, atlasTaken: false };
     const { result } = renderHook(() => useFirstRunStarter());
     await act(async () => {
       await result.current.build.chooseProject();
@@ -315,7 +315,7 @@ describe('build a map from my code', () => {
   });
 
   it('does not claim to create an atlas folder that already exists', async () => {
-    mocks.found = { projectRoot: null, map: 'atlas', isCode: true, atlasTaken: false };
+    mocks.found = { projectRoot: null, map: 'atlas', mapElsewhere: null, isCode: true, atlasTaken: false };
     const { result } = renderHook(() => useFirstRunStarter());
     await act(async () => {
       await result.current.build.chooseProject();

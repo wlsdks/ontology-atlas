@@ -61,6 +61,14 @@
     "body": "在你允许之前不会有任何动作。请在下方确认它要访问的位置。",
     "commandTitle": "它想运行一条命令",
     "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
+    "commandGoesOn": "命令在下方还有内容。请滚动到底，读完全部内容。",
+    "shown": {
+      "blankLines": "[{count} 个空行]",
+      "blanks": "[连续 {count} 个空白字符]",
+      "unreadable": "[Atlas 无法读取这一部分]"
+    },
+    "unstatedFilesTitle": "智能体没有说明要更改哪些文件",
+    "unstatedFilesBody": "允许后，此文件夹之外的文件也可能被更改。在你允许之前不会有任何更改。",
     "ontologyWriteTitle": "审阅提议的更改",
     "ontologyWriteBody": "允许后会写入此文件夹中的 Markdown 文件，在此之前不会有任何更改。",
     "consentTitle": "它想更改此文件夹中的文件",
@@ -427,7 +435,8 @@
     "modeSetBack": "“每次写入前询问”已开启，所以 Atlas 让智能体从“{from}”切换到了会先询问的“{mode}”。",
     "modeStopped": "“每次写入前询问”已开启，但智能体没有离开“{from}”，所以 Atlas 让它停止了。文件可能已在未询问你的情况下被写入。",
     "modeNotSetBack": "“每次写入前询问”已开启，但智能体没有离开“{from}”。它可能不经询问就写入。",
-    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
+    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
+    "unstatedChange": "Atlas 无法确定此请求会更改什么，因此拒绝了它。请让智能体先查看当前状态，再重新尝试。"
   },
   "suggest": {
     "heading": "下一步 · 点击即发送给智能体",

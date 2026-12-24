@@ -59,21 +59,31 @@ describe("hasNodeMtimeConflict", () => {
         sourceSlug: "capabilities/foo",
         baselineFreshnessIso: "2026-07-24T00:00:00.000Z",
         currentFreshnessIso: "2026-07-24T01:00:00.000Z",
-        baselineSelfEditAtMs: null,
-        selfEditTimestamps: new Map([["capabilities/foo", 100]]),
+        selfEditTimestamps: new Map([["capabilities/foo", Date.parse("2026-07-24T01:00:00.020Z")]]),
       }),
     ).toBe(false);
   });
 
-  it("is true when the self-edit record has not advanced since the baseline", () => {
+  it("is true for a change made after this session's own save, however recent that save is", () => {
     expect(
       hasNodeMtimeConflict({
         sourceSlug: "capabilities/foo",
         baselineFreshnessIso: "2026-07-24T00:00:00.000Z",
         currentFreshnessIso: "2026-07-24T01:00:00.000Z",
-        baselineSelfEditAtMs: 100,
-        selfEditTimestamps: new Map([["capabilities/foo", 100]]),
+        selfEditTimestamps: new Map([["capabilities/foo", Date.parse("2026-07-24T00:59:59.000Z")]]),
       }),
     ).toBe(true);
+  });
+
+  it("is false for a version the app wrote itself, such as a Git act", () => {
+    expect(
+      hasNodeMtimeConflict({
+        sourceSlug: "capabilities/foo",
+        baselineFreshnessIso: "2026-07-24T00:00:00.000Z",
+        currentFreshnessIso: "2026-07-24T01:00:00.000Z",
+        selfEditTimestamps: new Map(),
+        wroteInAppAt: (slug, atMs) => slug === "capabilities/foo" && atMs === Date.parse("2026-07-24T01:00:00.000Z"),
+      }),
+    ).toBe(false);
   });
 });

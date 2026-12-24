@@ -100,9 +100,21 @@ itself runs the person's driver once. The rules are in
 
 The left column holds the commit form, the uncommitted changes and the commit
 history. The right one reads every changed file in one scroll, in the order of
-the list: conflicts, the open folder's documents, then the other files by
-folder. The list and the reading follow each other. Up and Down move through
-the list, Enter goes to a file's lines, Escape comes back.
+the list: what was changed first, then what is new, so an agent's new files do
+not bury an edit. In both, conflicts, the open folder's documents, then the
+other files by folder. The list and the reading follow each other. Up and Down
+move through the list, Enter goes to a file's lines, Escape comes back. Another
+screen and back finds the same line being read, also in an open past commit.
+
+A document's row leads with its name on the map, in the reader's language, and
+its file name stands beside it.
+
+Over a list of more than eight files a field finds files by path, file name or
+document name, and **Documents only** keeps the open folder's documents.
+Narrowing changes no tick. While it is on, the box over the list acts on the
+files in view, and **Select only these 2** ticks those and unticks every other;
+a file that starts unticked is not among them unless it was ticked by itself.
+A commit ends the narrowing.
 
 The page reads again on arrival, when the window comes to the front, after each
 act, and while it is in front when something in the worktree changed. It asks every two seconds
@@ -257,6 +269,10 @@ commands that go on or stop, to copy; those run in a terminal.
 The tab reads the same repository through the open folder's documents. It is
 called *Documents* in a folder without concepts, and a folder without documents
 has no tabs. `/git/?tab=ontology` opens it. It commits nothing.
+
+`/git/?document=<slug>` opens Repository with that document of the open folder
+chosen among the changed files, then drops the name from the address. A document
+with nothing to commit opens the files as they are.
 
 - **Timeline.** Commits only on the remote, changes not committed, commits only
   on this computer, then those on both. Ten are read at a time, and the last row

@@ -36,6 +36,7 @@ import { nativeOrganizationJudgeWrite } from '@/shared/lib/vault-folder/native-v
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
+import { withUnstatedChangeNotice } from './conversation/unstated-change';
 import {
   askPermission,
   isPromise,
@@ -713,6 +714,7 @@ export function useAcpSession({
         verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
         commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
         askUser,
+        onUnstatedChangeRefused: () => updateEvents(withUnstatedChangeNotice),
         onProtocolNotice: (message) => keepDiagnostic(message),
       });
       clientRef.current = client;

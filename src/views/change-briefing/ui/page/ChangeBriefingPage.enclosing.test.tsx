@@ -1,4 +1,4 @@
-import { openChanges, press } from '@/tests/helpers/change-briefing-page-harness';
+import { openChanges, press, type ChangesOptions } from '@/tests/helpers/change-briefing-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -13,10 +13,11 @@ const VAULT = `${PROJECT}/atlas`;
 type Enclosing = { root: string | null; untrackedProject: string | null };
 type Call = { command: string; args: Record<string, unknown> };
 
-async function open(enclosing: Enclosing) {
+async function open(enclosing: Enclosing, options: Pick<ChangesOptions, 'notes'> = {}) {
   const runtime = { answer: enclosing, unborn: false, calls: [] as Call[] };
   const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
   await openChanges({
+    ...options,
     vault: { handle: { kind: 'directory', name: 'atlas', rootPath: VAULT } as unknown as FileSystemDirectoryHandle },
     wrap: (invoke) => async (command, args) => {
       if (/^git_(change|source|enclosing|init)_|^git_briefing_|^pick_source_directory$/.test(command)) runtime.calls.push({ command, args });
@@ -54,6 +55,19 @@ describe('Changes page on a folder inside a project', () => {
     expect(runtime.calls.filter(call => call.command === 'git_enclosing_repository').map(call => call.args)).toEqual([{ vaultPath: VAULT, projectSlug: 'storefront' }]);
     expect(runtime.calls.some(call => call.command === 'git_source_briefing' && call.args.sourcePath === PROJECT)).toBe(true);
     expect(runtime.calls.filter(call => call.command === 'pick_source_directory')).toEqual([]);
+  });
+
+  it('lands a change on the project whose code it is, though another project of the folder comes first', async () => {
+    await open({ root: PROJECT, untrackedProject: null }, { notes: {
+      'academy.md': '---\nkind: project\ntitle: Academy\ndomains: [domains/lessons]\n---\n',
+      'domains/lessons.md': '---\nkind: domain\ntitle: Lessons\n---\n',
+      'storefront.md': '---\nkind: project\ntitle: Storefront\ndomains: [domains/orders]\n---\n',
+      'domains/orders.md': '---\nkind: domain\ntitle: Orders\n---\n',
+      'capabilities/checkout.md': '---\nkind: capability\ntitle: Checkout\ndomain: domains/orders\npath: src/features/checkout/service.ts\n---\n',
+    } });
+    const story = await screen.findByTestId('change-digest-story');
+    expect(story).toHaveTextContent('1 change touched code behind Checkout on the map.');
+    expect(story).not.toHaveTextContent('no concept records');
   });
 
   it('starts Git in an untracked project on a press, then waits for its first commit', async () => {

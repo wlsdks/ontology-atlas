@@ -264,7 +264,7 @@ describe('the same notice and Undo as on the map', () => {
     const { result } = renderActions();
     act(() => result.current.handleDeleteCurrent());
     await act(() => result.current.confirmDelete());
-    expect(lastToast()).toEqual(['conceptEdit.deleted', 'success', { label: 'manualWrite.undo', onClick: expect.any(Function) }]);
+    expect(lastToast()).toEqual(['conceptEdit.deleted', 'success', { label: 'manualWrite.undo', onClick: expect.any(Function), undoes: true }, { offer: `document:${SLUG}` }]);
     await act(async () => {
       lastToast()[2].onClick();
       await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, text, { isEdit: false, isRestore: true }));

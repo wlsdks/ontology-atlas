@@ -126,7 +126,7 @@ async function openApp(address: string) {
 
 const EDITOR = '/en/project/fallback/?slug=shop&mode=edit';
 const typeName = async () => {
-  fireEvent.change(await screen.findByLabelText('Project name'), { target: { value: 'My shop' } });
+  fireEvent.input(await screen.findByLabelText('Project name'), { target: { value: 'My shop' } });
 };
 const question = () => screen.findByTestId('leave-question');
 const answer = (key: 'keepEditing' | 'discardAndLeave') =>
@@ -196,6 +196,7 @@ describe('leaving a project with unsaved edits', () => {
     await question();
     requestGrowthReplay('shop');
     answer('keepEditing');
+    await waitFor(() => expect(screen.getByLabelText('Project name'), 'the next key goes on writing').toHaveFocus());
     expect(growthReplayWaits('shop'), 'staying gives up the replay the move was for').toBe(false);
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
 

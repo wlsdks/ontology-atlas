@@ -14,6 +14,7 @@ function confirmFor(atlasTaken: boolean): ReturnType<typeof useBuildFromCode> {
     location: { projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/atlas', displayPath: '/Users/dana/shop/atlas' },
     picked: '/Users/dana/shop',
     reusesExisting: false,
+    holdsConcepts: false,
     atlasTaken,
     errorText: null,
     chooseProject: vi.fn(async () => undefined),

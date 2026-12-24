@@ -355,6 +355,10 @@
     "unreadable": "이 파일의 줄을 읽지 못했어요",
     "onlyRenamed": "이름만 바뀌었어요. 이전 이름: {path}",
     "secret": "비밀 값이 있을 수 있어서 Atlas가 읽지 않아요.",
+    "narrow": "파일·문서 이름으로 찾기",
+    "documentsOnly": "문서만",
+    "tickOnly": "이 {count, number}개만 고르기",
+    "noMatch": "맞는 파일이 없어요",
     "noLines": "보여 줄 줄이 없는 파일이에요"
   },
   "history": {

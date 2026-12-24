@@ -5,7 +5,8 @@ import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { CodedFailure } from "@/shared/lib/failures/failure-code";
 import { versionOf } from "@/shared/lib/vault-folder/checked-save";
 import { withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
-import { useToast } from "@/shared/ui";
+import { newestUndoBox, pressNewestUndo, useToast } from "@/shared/ui";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
 import { useCallback, useEffect, useRef } from "react";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { type ChosenConcept, type ManualFileWrite, type ManualWrite, planUndo, type UndoStep } from "./manual-write-undo";
@@ -151,19 +152,20 @@ export function useManualWriteUndo({
         toast.show(t("manualWrite.undoOtherFolder"), "info");
         return;
       }
+      const about = { offer: documentNotice(write.slug) };
       const steps: { slug: string; step: UndoStep }[] = [];
       for (const file of [...write.files].reverse()) {
         await folderShows(file.slug, file.after !== null);
         // What was written is UTF-8, so a file that no longer is has changed since.
         const step = await readText(file.slug).then((current) => planUndo(file, asEdited(current)), () => "changed" as const);
         if (step === "changed") {
-          toast.show(t("manualWrite.undoChanged"), "error");
+          toast.show(t("manualWrite.undoChanged"), "error", undefined, about);
           return;
         }
         // Words typed since, in the documents editor or in the concept's own panel, would go with the document.
         const { handle } = vaultRef.current;
         if (step.action === "delete" && (hasUnsavedText() || (handle && editorHoldsText(folderPathOnDisk(handle), file.slug)))) {
-          toast.show(t("manualWrite.undoUnsaved"), "warning");
+          toast.show(t("manualWrite.undoUnsaved"), "warning", undefined, about);
           return;
         }
         steps.push({ slug: file.slug, step });
@@ -189,10 +191,10 @@ export function useManualWriteUndo({
         kept.write = null;
         withdrawUndoToast();
         if (write.chosen !== undefined && onScreen.current) chooseAgain(write.chosen);
-        toast.show(t(gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info");
+        toast.show(t(gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info", undefined, about);
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
-        toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
+        toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error", undefined, about);
       }
     },
     [chooseAgain, expectRemoval, folderShows, readText, t, toast, withdrawUndoToast],
@@ -223,8 +225,8 @@ export function useManualWriteUndo({
       if (also) await wrote(also.slug, alsoBefore, also.write);
       kept.count += 1;
       const id = kept.count;
-      kept.write = { id, name, folder: folderRef.current, files, chosen };
-      kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
+      kept.write = { id, slug, name, folder: folderRef.current, files, chosen };
+      kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id), undoes: true }, { offer: documentNotice(slug) });
       return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],
@@ -232,6 +234,7 @@ export function useManualWriteUndo({
 
   const runManualWrite = useCallback((request: ManualWriteRequest) => trackHandEdit(writeAndOfferUndo(request)), [writeAndOfferUndo]);
 
+  /** Takes back the newest act a notice offered to undo; a hand edit through this screen, which shows the folder now. */
   const undoLastManualWrite = useCallback(() => {
     if (handEditOnItsWay()) {
       // Pressed for the edit on its way: one that fails says so itself, and nothing older goes in its place.
@@ -241,10 +244,14 @@ export function useManualWriteUndo({
       });
       return true;
     }
-    if (!kept.write) return false;
+    if (newestUndoBox() !== kept.undoToastId && pressNewestUndo()) return true;
+    if (!kept.write) {
+      toast.show(t("manualWrite.undoNone"), "info");
+      return false;
+    }
     void undoKept(kept.write.id);
     return true;
-  }, [undoKept]);
+  }, [t, toast, undoKept]);
 
   return { runManualWrite, undoLastManualWrite } as const;
 }

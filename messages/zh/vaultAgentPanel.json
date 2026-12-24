@@ -57,13 +57,15 @@
     "noVaultAction": "打开文档文件夹"
   },
   "locked": {
-    "examplesTitle": "可以这样问",
+    "examplesTitle": "可以这样问 · 点击后放入输入框",
+    "draftWaits": "Claude 准备好后即可发送，写下的内容会保留。",
     "consentPromise": "智能体的修改会立即生效，每一项都可以撤销。想在每次修改前先确认，请开启“每次写入前询问”。"
   },
   "firstWords": {
     "missingDefinition": "我想用一两句话把“{title}”的含义写得更清楚。请帮我起草",
     "missingDomain": "“{title}”还没有归入任何分组。请找出它该放在哪里",
     "missingRelations": "检查“{title}”是否缺少关联",
+    "impact": "改动「{title}」会影响到哪里？",
     "codeChanged": "检查 {path} 更改后，“{title}”的说明是否仍然正确",
     "codeGone": "“{title}”所依据的 {path} 已不在原处。请找出它去了哪里",
     "mapReview": "这张地图上现在哪里最不对劲？",

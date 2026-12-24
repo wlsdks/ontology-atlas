@@ -360,7 +360,8 @@
       }
     },
     "added": "已添加 {count, number} 个来源",
-    "duplicate": "{count} 份已存在。字节相同，因此未复制。",
+    "duplicate": "{count, number} 份与已有文件内容相同，因此未添加",
+    "duplicateOne": "“{file}”与“{same}”内容相同，因此未添加",
     "failed": "{count} 份无法复制",
     "failedReason": "无法添加：{reason}",
     "revealFailed": "无法在 {fileManagerName} 中显示。",
@@ -846,8 +847,8 @@
     "unseen": "新"
   },
   "search": {
-    "placeholder": "按名称查找",
-    "matches": "匹配 {sources, number} 份来源（{passages, number} 段）· {pages, number} 个页面",
+    "placeholder": "按名称或内容查找",
+    "matches": "匹配 {sources, number} 份来源{passages, plural, =0 {} other {（# 段）}} · {pages, number} 个页面",
     "noneHere": "此列表中没有。",
     "nothing": "来源和页面中都没有与“{needle}”匹配的内容。请换个词试试。",
     "nothingByName": "名称、摘要和标签中没有“{needle}”。",
@@ -886,7 +887,13 @@
         "changed": "写下这条回答后，资料有了变化",
         "missing": "这条回答引用的资料不在文件夹里",
         "pages": "这条回答链接的 Wiki 页面已重写",
-        "mixed": "写下这条回答后，资料已不同"
+        "mixed": "这条回答可能与现在的资料不符"
+      },
+      "moved": {
+        "missing": "已不在的资料：{names}",
+        "changed": "有变化的资料：{names}",
+        "arrived": "新资料：{names}",
+        "pages": "已重写的 Wiki 页面：{names}"
       },
       "names": "{names} 等另外 {count, number} 个",
       "writing": {

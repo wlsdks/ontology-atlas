@@ -25,7 +25,7 @@ import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
 import { RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback, withRequestLine } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback, withRequestLine } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
@@ -208,9 +208,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       : null;
     const label = command
       ? command.label
-      : fallbackTarget?.kind === 'path'
-        ? labelWithoutRepeatedPath(rawLabel, readToolPathArgument(event.rawInput))
-        : rawLabel;
+      : withActInWords(
+          fallbackTarget?.kind === 'path' ? labelWithoutRepeatedPath(rawLabel, readToolPathArgument(event.rawInput)) : rawLabel,
+          event.toolKind,
+        );
     const path = step?.path ?? null;
     return (
       <ChatToolRow
@@ -355,6 +356,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.turnFailed')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
+              : event.text === 'unstated-change'
+                ? t('notice.unstatedChange')
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}

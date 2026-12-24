@@ -1,6 +1,7 @@
 //! Reads the hex board's goldens. The TypeScript that gave these answers and their
 //! writer, `src-tauri/crates/map-layout/tools/write-view-goldens.mjs`, are in Git history at
-//! `7c416018c6`.
+//! `7c416018c6`. `loose-ends` holds two projects, and its board was recorded again when a board
+//! of several projects stopped drawing one of them.
 #![allow(dead_code, reason = "each test file reads the part it compares")]
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};

@@ -12,6 +12,9 @@ interface EdgeHitPoint {
   y: number;
 }
 
+/** How near a line a press must land to be on it. */
+export const EDGE_PRESS_REACH_PX = 7;
+
 const SAMPLE_STEPS = 16;
 
 function distSqToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -37,8 +40,8 @@ function bezier(ax: number, ay: number, cx: number, cy: number, bx: number, by: 
   };
 }
 
-export interface EdgeHitCandidate {
-  edge: WorldEdge;
+export interface EdgeHitCandidate<Edge = WorldEdge> {
+  edge: Edge;
   /** The screen-space projection — the caller (the pointer handler) owns the world→screen transform. */
   a: EdgeHitPoint;
   b: EdgeHitPoint;
@@ -63,14 +66,14 @@ function withinRadius(px: number, py: number, cx: number, cy: number, radius: nu
  * The nearest edge within `thresholdPx` of `(screenX, screenY)`, or null. The caller passes only edges that were drawn
  * (survived culling). Given `aRadius`/`bRadius`, clicks and spans inside the node body are excluded, so a node click never opens the edge panel.
  */
-export function hitTestEdges(
-  candidates: readonly EdgeHitCandidate[],
+export function hitTestEdges<Edge = WorldEdge>(
+  candidates: readonly EdgeHitCandidate<Edge>[],
   screenX: number,
   screenY: number,
   thresholdPx: number,
-): WorldEdge | null {
+): Edge | null {
   const threshold2 = thresholdPx * thresholdPx;
-  let best: WorldEdge | null = null;
+  let best: Edge | null = null;
   let bestD2 = threshold2;
   for (const { edge, a, b, control, aRadius, bRadius } of candidates) {
     // Node body > edge — a click inside either end node's body belongs to the node, so

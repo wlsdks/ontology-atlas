@@ -121,6 +121,7 @@ function RenameForm({
           className="w-full"
           value={name}
           spellCheck={false}
+          onFocus={(event) => event.target.select()}
           disabled={saving}
           onChange={(event) => {
             setName(event.target.value);

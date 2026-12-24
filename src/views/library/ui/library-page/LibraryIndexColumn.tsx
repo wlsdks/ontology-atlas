@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { useFollowMovedDocument } from "@/widgets/docs-vault";
 import { useTranslations } from "use-intl";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
@@ -35,7 +36,7 @@ export function LibraryIndexColumn({
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   onAskInside: (question: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
-  localVault: Pick<LocalVaultState, 'partialTotal'>;
+  localVault: Pick<LocalVaultState, 'manifest' | 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
@@ -69,6 +70,13 @@ export function LibraryIndexColumn({
   const { sourceImportFeedback, handleAddFiles, handleFindDocuments } = sources;
   const { homeVisible } = home;
   const { handleNewPage, reportDoorCount, openFindings } = turns;
+  useFollowMovedDocument({
+    vaultScope: reader.draftScope,
+    shown: reader.selectedWikiDoc?.slug ?? null,
+    movedTo: reader.pageMovedTo,
+    follow: (_from, slug) => choose({ kind: "wiki", slug }),
+    onCannotFollow: reader.stayBehind,
+  });
   useOpenedGone({
     opened,
     title: reader.selectedWikiDoc?.title ?? reader.selectedSource?.name ?? null,

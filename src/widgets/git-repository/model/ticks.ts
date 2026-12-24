@@ -52,15 +52,30 @@ export function canSelectMore(ticks: Ticks, rows: readonly Row[]): boolean {
   return rows.some((row) => !row.noTick && !needsItsOwnPress(row) && !isTicked(ticks, row));
 }
 
-/** The heading's tick: every file but the exceptions; or none, when nothing more would be selected. */
-export function toggleAll(ticks: Ticks, rows: readonly Row[]): Ticks {
-  const selects = canSelectMore(ticks, rows);
+/**
+ * The heading's tick: every file but the exceptions; or none, when nothing more would be selected. Over a
+ * narrowed list it is that of the files `shown`, and the others keep theirs.
+ */
+export function toggleAll(ticks: Ticks, rows: readonly Row[], shown: readonly Row[] = rows): Ticks {
+  const selects = canSelectMore(ticks, shown);
   const byHand = new Map(ticks.byHand);
-  for (const row of rows) {
+  for (const row of shown) {
     if (row.noTick || (selects && needsItsOwnPress(row))) continue;
     byHand.set(row.path, selects);
   }
   return { ...begin(ticks, rows), byHand };
+}
+
+/** One of the files `shown` that `tickOnly` would leave ticked: an exception only when it was ticked by itself. */
+const staysIn = (ticks: Ticks, row: Row) => !row.noTick && (!needsItsOwnPress(row) || isTicked(ticks, row));
+
+/** The ticks on the files `shown` and on no other, or `null` where that is what stands, or would leave none. */
+export function tickOnly(ticks: Ticks, rows: readonly Row[], shown: readonly Row[]): { ticks: Ticks; count: number } | null {
+  const chosen = new Set(shown.filter((row) => staysIn(ticks, row)).map((row) => row.path));
+  if (chosen.size === 0 || rows.every((row) => isTicked(ticks, row) === chosen.has(row.path))) return null;
+  const byHand = new Map(ticks.byHand);
+  for (const row of rows) if (!row.noTick) byHand.set(row.path, chosen.has(row.path));
+  return { ticks: { ...begin(ticks, rows), byHand }, count: chosen.size };
 }
 
 /**

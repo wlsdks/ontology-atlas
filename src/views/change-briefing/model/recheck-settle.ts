@@ -27,7 +27,12 @@ export interface SettledPress {
 
 /** The rows a press left as they were, by why; each is a row's key. */
 interface LeftRows {
+  /** The document changed after the list was read. */
   edited: string[];
+  /** The document holds an edit Git has not committed, which a commit of the mark would take along. */
+  uncommitted: string[];
+  /** Its frontmatter takes no line without another change. */
+  unmarkable: string[];
   unread: string[];
   /** Their code changed after they were listed. */
   moved: string[];
@@ -72,6 +77,8 @@ export type UndoOutcome =
 export interface SettleBridge {
   state(listed?: readonly ListedRow[]): Promise<RecheckGitState | null>;
   read(path: string): Promise<string | null>;
+  /** Those of `paths` with an edit Git has not committed. */
+  uncommitted(paths: readonly string[]): Promise<readonly string[]>;
   commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[]; seen: readonly SeenPart[] }): Promise<RecheckCommitResult | null>;
   undo(input: { runCommit: string; paths: readonly string[]; message: string }): Promise<RecheckUndoResult | null>;
 }
@@ -94,8 +101,9 @@ const slugOf = (path: string) => path.replace(/\.md$/, '');
  * Marks each target's document with the commit it was listed at and commits just those documents on
  * the current `HEAD`. One whose code changed since is left as it is and named in `moved`, and one listed
  * on another branch in `offBranch`. A document
- * the mark cannot be added to by that line alone, or one with an edit Git has not committed, is left
- * as it is and named in `edited`; one that cannot be read, in `unread`. `refused` is Git's answer to
+ * with an edit Git has not committed is left as it is and named in `uncommitted`, one the mark cannot
+ * be added to by that line alone in `unmarkable`, one that says something else by now in `edited`, and
+ * one that cannot be read in `unread`. `refused` is Git's answer to
  * the commit; a press that stops before one is `failed`.
  */
 export async function settleStillTrue(bridge: SettleBridge, targets: readonly SettleTarget[], passId: string): Promise<SettleOutcome> {
@@ -109,17 +117,25 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   if (state.hold) return { kind: 'held', reason: state.hold.reason, detail: state.hold.detail };
   const head = state.head;
   const edited: string[] = [];
+  const uncommitted: string[] = [];
+  const unmarkable: string[] = [];
   const unread: string[] = [];
   const moved: string[] = [];
   const seen: SeenPart[] = [];
   const documents: RecheckDocumentWrite[] = [];
   const keyByPath = new Map<string, string>();
+  // Unanswered, the commit's own check still leaves such a document alone.
+  const unsaved = new Set(await bridge.uncommitted(targets.map((target) => documentPath(target.docSlug))).catch(() => []));
   for (const target of targets) {
+    const path = documentPath(target.docSlug);
+    if (unsaved.has(path)) {
+      uncommitted.push(target.key);
+      continue;
+    }
     if (target.seen === null) {
       moved.push(target.key);
       continue;
     }
-    const path = documentPath(target.docSlug);
     const read = await bridge.read(path).then((text) => ({ text }), (error: unknown) => ({ error }));
     if ('error' in read) {
       unread.push(target.key);
@@ -129,14 +145,15 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
     const marked = before === null ? null : await markEvidenceChecked(before, target.seen.head).then((text) => ({ text }), (error: unknown) => ({ error }));
     if (marked && 'error' in marked) return { kind: 'failed', detail: detailOf(marked.error) };
     const after = marked?.text ?? null;
-    if (before === null || after === null) edited.push(target.key);
+    if (before === null) edited.push(target.key);
+    else if (after === null) unmarkable.push(target.key);
     else {
       documents.push({ path, before, after });
       seen.push(target.seen);
       keyByPath.set(path, target.key);
     }
   }
-  const left: LeftRows = { edited, unread, moved, offBranch: [] };
+  const left: LeftRows = { edited, uncommitted, unmarkable, unread, moved, offBranch: [] };
   if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
     .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents, seen })

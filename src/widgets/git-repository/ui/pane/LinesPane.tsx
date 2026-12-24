@@ -11,6 +11,7 @@ import type { FileLines } from "../../model/use-file-lines";
 import type { RowWords } from "../files/use-row-words";
 import { FileBody } from "./FileBody";
 import { FileHeading } from "./FileHeading";
+import { readingPlace, type ReadingPlace } from "./reading-place";
 
 /** Files laid out above and below those on the screen, whose lines are asked for ahead of the reading. */
 const FILES_AHEAD = 3;
@@ -37,8 +38,11 @@ export interface PaneHandle {
 }
 
 /** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
-export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
+export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
   ref?: Ref<PaneHandle>;
+  vaultPath: string;
+  /** The commit these files are of; `null` for the uncommitted ones. */
+  commit: string | null;
   label: string;
   files: readonly PaneFile[];
   lines: FileLines;
@@ -105,10 +109,13 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
 
   /** The file a press brought up. It counts as the one in view until the person reads on by themselves. */
   const brought = useRef<string | null>(startAt);
+  /** Where the person left off, held until they move the pane themselves: the files above it get their heights late. */
+  const returning = useRef<ReadingPlace | null>(null);
   const jump = useCallback(
     (path: string) => {
       const index = places.get(path);
       if (index === undefined) return;
+      returning.current = null;
       brought.current = path;
       scrollToIndex(index, { align: "start" });
       onInView(path);
@@ -133,6 +140,7 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
   }), [jump, intent, virtual, places, paneHeight]);
   const readsOn = () => {
     brought.current = null;
+    returning.current = null;
   };
 
   // Room for the last file to stand at the top too, or the heading there would be another file's than the one pressed.
@@ -140,12 +148,42 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
   const under = Math.max(0, paneHeight - lastHeight);
 
   const hasFiles = files.length > 0;
+  const place = useMemo(() => readingPlace(vaultPath, commit), [vaultPath, commit]);
   const begin = useEffectEvent(() => {
+    const left = place.read();
+    if (left && left.mark === startAt && (left.path === null || places.has(left.path))) {
+      returning.current = left;
+      return;
+    }
     if (startAt !== null && startAt !== files[0]?.path) jump(startAt);
   });
   useLayoutEffect(() => {
     if (hasFiles) begin();
   }, [hasFiles]);
+  // After every render: the file's place is told by the heights above it, which are corrected as their lines land.
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    const left = returning.current;
+    if (!pane || !left || listRef.current?.offsetTop !== above) return;
+    const start = left.path === null ? 0 : virtual.measurementsCache[places.get(left.path) ?? -1]?.start;
+    if (start === undefined) returning.current = null;
+    else if (Math.abs(pane.scrollTop - start - left.into) >= 1) virtual.scrollToOffset(start + left.into);
+  });
+  const keepPlace = useEffectEvent(() => {
+    const pane = paneRef.current;
+    if (!pane || returning.current || !hasFiles) return;
+    const top = virtual.getVirtualItemForOffset(pane.scrollTop);
+    const isInFile = top !== undefined && top.start <= pane.scrollTop;
+    place.keep({ mark: startAt, path: isInFile ? (files[top.index]?.path ?? null) : null, into: pane.scrollTop - (isInFile ? top.start : 0) });
+  });
+  useEffect(() => {
+    const pane = paneRef.current;
+    const keep = () => keepPlace();
+    pane?.addEventListener("scroll", keep, { passive: true });
+    return () => pane?.removeEventListener("scroll", keep);
+  }, []);
+  // The mark moves after the scroll that moved it.
+  useEffect(() => keepPlace(), [startAt]);
 
   // The file whose lines cross the pane's top; a commit's own words are above every file.
   const atTop = range ? virtual.getVirtualItemForOffset((virtual.scrollOffset ?? 0) + 1) : undefined;

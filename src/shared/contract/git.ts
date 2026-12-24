@@ -2,11 +2,18 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface GitOperations {
+  /** What each named commit changed in the code files one document of the open folder cites. */
+  evidence_changes: { kind: 'fetch'; input: EvidenceChangesInput; output: EvidenceChanges; code: never };
   /** What of the repository around the open folder waits for its turn to change it, and behind what. */
   git_wait: { kind: 'fetch'; input: GitWaitInput; output: Wait; code: never };
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
   last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
 }
+
+/**
+ * Commits asked about together, each by its full name, so none reads as an option or a range.
+ */
+export type AskedCommits = Array<string>;
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -32,6 +39,18 @@ export type Count = number;
  * A change of a repository, as the page names it to whoever waits for it.
  */
 export type Doing = "commit" | "pull" | "push" | "fetch" | "file" | "merge" | "settings" | "recheck" | "fix";
+
+export type EvidenceChanges = { "kind": "found", changes: Array<FinishedWork>, } | { "kind": "unread", why: UnreadWork, };
+
+export type EvidenceChangesInput = { vaultPath: AskedVault,
+/**
+ * The document's path in the vault.
+ */
+document: string,
+/**
+ * The connected code folder its evidence is in; `null` for the repository around the vault.
+ */
+source?: string | null, commits: AskedCommits, };
 
 export type FinishedWork = { sourceRoot: string,
 /**

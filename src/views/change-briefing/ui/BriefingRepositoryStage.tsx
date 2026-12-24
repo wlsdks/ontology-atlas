@@ -49,7 +49,7 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
   const git = useTranslations('atlasGit');
   const reduced = usePrefersReducedMotion();
   const { insight } = useOntologyInsight();
-  const { offer, loading } = useCodeFolderOffer({ vaultHandle, projectSlug: ungrantedRoot ? null : projectSlug, docs, nodes: insight?.nodes ?? NO_NODES, onConnected });
+  const { offer, loading } = useCodeFolderOffer({ vaultHandle, projectSlugs: ungrantedRoot || !projectSlug ? [] : [projectSlug], docs, nodes: insight?.nodes ?? NO_NODES, onConnected });
   const untrackedPath = !ungrantedRoot && untrackedProject ? plainFolderPath(untrackedProject) : null;
   if (untrackedPath && startGit) {
     const untracked = { name: folderName(untrackedPath), path: untrackedPath };

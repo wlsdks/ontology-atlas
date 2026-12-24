@@ -301,7 +301,7 @@ hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
  */
 isNew: boolean,
 /**
- * An untracked folder, drawn as one dot.
+ * A new folder that is a repository of its own, drawn as one dot.
  */
 isFolder: boolean, };
 
@@ -814,7 +814,7 @@ commits: Array<CommitLine> | null,
  */
 onBase: boolean,
 /**
- * Tracked files changed and untracked entries (an untracked folder counts once).
+ * The changed files, each new one by itself, as the badge on Git's tile counts them.
  */
 uncommitted: number | null,
 /**

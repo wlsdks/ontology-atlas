@@ -328,7 +328,7 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 
 - **Zero, one, most**: the States table. 200 steps in a minute: the oldest leave and `field.knownFrom` moves.
 - **A renamed, moved or deleted file**: its step lights the name Git tracks now, else nothing. A new file is a dot once the
-  activity read names it (`field.newFile`); an untracked folder is one dot.
+  activity read names it (`field.newFile`); a new folder that is a repository of its own is one dot.
 - **A worktree removed while selected**: its rows leave with the next read; the selection stays on the session.
 - **Two sessions in one worktree**: uncommitted files belong to neither and their squares are grey. A file two sessions read
   takes the newest one's colour; its card names both.
@@ -476,3 +476,6 @@ place of the picture's "can be removed", and one number from which colour stops 
 - 2026-12-24: after a review of R9, a server that closes its port and goes on running, as one that waits for its last visitor,
   is told apart from one that still listens and from a port another program holds. The offer applies the row's rule that a
   server shares no port in its session, and "started again" needs a listener that was not there before the signal.
+- 2026-12-24: a person at work saw 42 files here and 50 on Git's badge at one moment. The activity read now lists each new
+  file by itself, a rename as one file and a changed submodule, as the badge does. A folder of 50,000 new files costs one
+  read 116 ms in place of 17, and 50 submodules 540 ms in place of 80; a worktree is read every 10 seconds at most.

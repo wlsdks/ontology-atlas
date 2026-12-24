@@ -40,6 +40,17 @@ describe('turnActivity', () => {
     expect(label).toEqual({ kind: 'raw', text: 'constructor' });
   });
 
+  it("words a file tool by its act and names the file once, before and after the path arrives", () => {
+    const labelOf = (title: string, kind: string, rawInput?: Record<string, unknown>) => {
+      const { label, target } = turnActivity([user, tool('t1', title, kind, 'in_progress', rawInput)], 0, 'atlas-vault', true);
+      return { label, target };
+    };
+    const read = { kind: 'kind', text: 'read' };
+    expect(labelOf('Read File', 'read')).toEqual({ label: read, target: null });
+    expect(labelOf('Read /repo/src/refund.ts', 'read', { file_path: '/repo/src/refund.ts' })).toMatchObject({ label: read, target: 'src/refund.ts' });
+    expect(labelOf('Read the rules', 'read').label).toEqual({ kind: 'raw', text: 'Read the rules' });
+  });
+
   it('names a command call by its act and shows the command once', () => {
     const rawInput = { command: '/bin/zsh -lc "rg --files src"' };
     const activity = turnActivity([user, tool('t1', 'rg --files src', 'execute', 'in_progress', rawInput)], 0, 'atlas-vault', true);
