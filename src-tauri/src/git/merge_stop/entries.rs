@@ -140,7 +140,7 @@ pub(super) fn tree(repo_root: &Path, tree: &str) -> Result<Entries, String> {
 }
 
 /// A name, or an id cut short, can mean another object later.
-fn is_whole_id(name: &str) -> bool {
+pub(super) fn is_whole_id(name: &str) -> bool {
     matches!(name.len(), 40 | 64) && name.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 

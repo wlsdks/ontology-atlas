@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 
 use hardened_git::OperationInProgress;
 
-use super::entries::{Entries, Entry, Index, Sides, rows, tree};
+use super::entries::{Entries, Entry, Index, Sides, is_whole_id, rows, tree};
 use super::left_marks::with_marks_of_no_side;
 use crate::coded_error::coded;
 use crate::git::briefing::valid_hash;
@@ -141,8 +141,10 @@ impl Stopped {
             Entries::default()
         } else {
             let written = read_plain_file(&self.git_dir.join("AUTO_MERGE"));
-            let id = written.map_or_else(|_| "AUTO_MERGE".to_string(), |id| readable(&id));
-            tree(repo_root, id.trim_end()).unwrap_or_default()
+            let text = written.map_or_else(|_| String::new(), |text| readable(&text));
+            // What stands there and is no id is for Git to follow, as it follows any name.
+            let id = Some(text.trim_end()).filter(|text| is_whole_id(text));
+            tree(repo_root, id.unwrap_or("AUTO_MERGE")).unwrap_or_default()
         };
         let mut found: BTreeMap<String, Conflict> = BTreeMap::new();
         for (path, sides) in &self.index.unmerged {

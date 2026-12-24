@@ -167,8 +167,12 @@ struct Head {
 }
 
 impl State {
-    /// `None` before the first commit, and where the name of the branch stands for another name.
+    /// `None` before the first commit, and where the name of the branch stands for another name or
+    /// the id is not one of a SHA-1 object: `git` takes as much of a longer one as it needs.
     fn head(&self) -> Option<Head> {
+        if !self.texts.name_sha1() {
+            return None;
+        }
         // Where a repository keeps its names in tables, `HEAD` names a branch that no file has.
         let head = line_of(&self.files.git_dir().join("HEAD"))?;
         let Some(branch) = head.strip_prefix("ref: ") else {
@@ -188,9 +192,11 @@ impl State {
 }
 
 fn object_id(text: &str) -> Option<CommitId> {
-    CommitId::new(text).filter(|id| id.as_str() == text)
+    CommitId::new(text).filter(|id| id.as_str() == text && text.len() == SHA1_NAME)
 }
 
+/// The length of a SHA-1 name in text.
+const SHA1_NAME: usize = 40;
 /// Longer than any name of a branch.
 const LINE_LIMIT: u64 = 8 * 1024;
 
@@ -263,7 +269,12 @@ mod tests {
     fn every_answer_is_the_one_git_gives_then_whatever_changed_since_the_last() {
         let (_folder, repo) = folder_with_a_repository();
         let elsewhere = repo.with_file_name("elsewhere");
-        let steps: [(&str, &dyn Fn()); 11] = [
+        let long = |file: &str| {
+            let id = git(&repo, &["rev-parse", "HEAD"]);
+            let text = format!("{}{}\n", id.trim_end(), "a".repeat(24));
+            std::fs::write(repo.join(".git").join(file), text).expect("written");
+        };
+        let steps: [(&str, &dyn Fn()); 13] = [
             ("no commit", &|| {}),
             ("a commit", &|| {
                 drop(git(&repo, &["commit", "-qm", "1", "--allow-empty"]));
@@ -282,6 +293,11 @@ mod tests {
             }),
             ("a commit alone", &|| {
                 drop(git(&repo, &["switch", "-q", "--detach"]));
+            }),
+            ("a name with more behind it", &|| long("refs/heads/a/b")),
+            ("a commit with more behind it", &|| {
+                git(&repo, &["switch", "-q", "--detach", "main"]);
+                long("HEAD");
             }),
             ("another working tree", &|| {
                 std::fs::create_dir(&elsewhere).expect("folder");
@@ -321,6 +337,53 @@ mod tests {
                         "{step}, {time}: {question:?}"
                     );
                 }
+            }
+        }
+    }
+
+    /// Nothing in the first repository changes, only what the folder asked about is.
+    #[test]
+    fn no_answer_outlives_the_folder_it_was_given_for() {
+        let (_folder, repo) = folder_with_a_repository();
+        git(&repo, &["commit", "-qm", "1", "--allow-empty"]);
+        let below = repo.join("below");
+        let other = repo.with_file_name("other");
+        git(&repo, &["init", "-q", "-b", "other", "../other"]);
+        std::fs::create_dir(other.join("in-other")).expect("folder");
+        let changes: [(&str, &dyn Fn()); 3] = [
+            ("gone", &|| std::fs::remove_dir(&below).expect("remove")),
+            ("a repository without a `.git`", &|| {
+                drop(git(&repo, &["init", "-q", "--bare", "below"]));
+            }),
+            ("a link to another repository", &|| {
+                std::fs::remove_dir(&below).expect("remove");
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(other.join("in-other"), &below).expect("link");
+                #[cfg(windows)]
+                std::os::windows::fs::symlink_dir(other.join("in-other"), &below).expect("link");
+            }),
+        ];
+        for (change, changed) in changes {
+            if let Ok(metadata) = std::fs::symlink_metadata(&below)
+                && metadata.is_dir()
+            {
+                std::fs::remove_dir_all(&below).expect("remove");
+            }
+            std::fs::create_dir(&below).expect("folder");
+            let environment: Vec<_> = std::env::vars_os().collect();
+            let is_known = |question: &[&str]| {
+                matches!(
+                    known(&below, &owned(question), &environment),
+                    Known::Answer(_)
+                )
+            };
+            for question in QUESTIONS {
+                drop(asked(&below, question));
+                assert!(is_known(question), "{change}: {question:?} before");
+            }
+            changed();
+            for question in QUESTIONS {
+                assert!(!is_known(question), "{change}: {question:?}");
             }
         }
     }
