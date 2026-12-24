@@ -1082,6 +1082,27 @@ fn a_project_s_files_leave_out_the_concepts_only_another_project_contains() {
         ["capability:loose Path, capability:one Path"]
     );
     assert_eq!(asked("gone").len(), 1);
+
+    let folder = |path: &str| format!("---\nkind: capability\ntitle: C\npath: {path}\n---\n");
+    let (wide, deep) = (folder("src"), folder("src/pay"));
+    let files = [
+        ("capabilities/one.md", &*wide),
+        ("capabilities/two.md", &*deep),
+        ("projects/one.md", &*one),
+        ("projects/two.md", &*two),
+    ];
+    let concepts = FileConcepts::of(&rows(&files), &around());
+    let asked = |project| {
+        let paths = ["src/pay/x.ts"];
+        let mut files = answers(&concepts, &shop_folders(), &paths, None, project);
+        files.pop().map(told).unwrap_or_default()
+    };
+    assert_eq!(asked(None), "capability:two Path", "the deepest folder");
+    assert_eq!(
+        asked(Some("projects/one")),
+        "capability:one Path",
+        "a folder only another project cites hides none over it"
+    );
 }
 
 /// The rule reads the map as it is now, so each of these is a question to it and no case of its own.

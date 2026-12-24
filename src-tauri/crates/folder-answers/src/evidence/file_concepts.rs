@@ -163,18 +163,24 @@ impl ByPath {
 
     /// `None` where no concept names the path; empty where several spellings are as near.
     fn at(&self, place: Spelled) -> Option<Vec<At>> {
+        self.at_among(place, &|_| true)
+    }
+
+    /// [`Self::at`] as if the paths named only the concepts `is_asked` lets through.
+    fn at_among(&self, place: Spelled, is_asked: &dyn Fn(At) -> bool) -> Option<Vec<At>> {
         let concepts = self.folded.get(place.folded)?;
+        let asked = || concepts.iter().filter(|(at, _)| is_asked(*at));
         let spelled = |(at, spelling): &Naming| {
             let is_it = spelling.as_deref().unwrap_or(place.folded) == place.path;
             is_it.then_some(*at)
         };
-        let same: Vec<At> = concepts.iter().filter_map(spelled).collect();
+        let same: Vec<At> = asked().filter_map(spelled).collect();
         if !same.is_empty() {
             return Some(same);
         }
-        let first = &concepts.first()?.1;
-        let is_one = concepts.iter().all(|(_, spelling)| spelling == first);
-        is_one.then(|| concepts.iter().map(|(at, _)| *at).collect())
+        let first = &asked().next()?.1;
+        let is_one = asked().all(|(_, spelling)| spelling == first);
+        is_one.then(|| asked().map(|(at, _)| *at).collect())
     }
 }
 
@@ -510,12 +516,13 @@ impl FileConcepts {
         path: &str,
         project: Option<&Arc<str>>,
     ) -> Vec<FileMark> {
-        let is_asked = |concept: &Concept| {
+        let of = |at: &At| self.concepts.get(*at as usize);
+        let is_in_project = |concept: &Concept| {
             project.is_none_or(|project| {
                 concept.projects.is_empty() || concept.projects.contains(project)
             })
         };
-        let of = |at: &At| self.concepts.get(*at as usize);
+        let is_asked = |at: At| of(&at).is_some_and(|held| is_in_project(&held.concept));
         let folded = path.to_lowercase();
         let place = Spelled {
             path,
@@ -532,8 +539,11 @@ impl FileConcepts {
         let Some(source) = self.by_source.get(&at_source) else {
             return Vec::new();
         };
-        let by_path = source.citing(place, moved.cited_as(at_source, path));
-        let in_text = source.in_text.at(place).unwrap_or_default();
+        let by_path = source.citing(place, moved.cited_as(at_source, path), &is_asked);
+        let in_text = source
+            .in_text
+            .at_among(place, &is_asked)
+            .unwrap_or_default();
         let in_text = in_text.iter().filter(|at| !by_path.contains(at));
         let cited = by_path
             .iter()
@@ -541,14 +551,13 @@ impl FileConcepts {
             .chain(in_text.map(|at| (at, FileReason::Text)));
         let marks: Vec<FileMark> = cited
             .filter_map(|(at, reason)| Some((&of(at)?.concept, reason)))
-            .filter(|(concept, _)| is_asked(concept))
             .map(|(concept, reason)| concept.mark(reason))
             .collect();
         if !marks.is_empty() {
             return marks;
         }
         let near = source.near(&self.concepts, place);
-        near.filter(|(concept, _)| is_asked(concept))
+        near.filter(|(concept, _)| is_in_project(concept))
             .map(|(concept, folder)| {
                 concept.mark(FileReason::Near {
                     folder: folder.to_string(),
@@ -594,25 +603,26 @@ impl SourceConcepts {
     }
 
     /// The concepts that cite the file at `place` by that name or by one it had `before`, else those
-    /// that cite the deepest folder over it that any cites.
-    fn citing(&self, place: Spelled, before: &[String]) -> Vec<At> {
+    /// that cite the deepest folder over it that any cites: of the concepts `is_asked` lets through.
+    fn citing(&self, place: Spelled, before: &[String], is_asked: &dyn Fn(At) -> bool) -> Vec<At> {
         let by_earlier = before.iter().filter_map(|name| {
             let folded = name.to_lowercase();
-            self.named.at(Spelled {
+            let earlier = Spelled {
                 path: name,
                 folded: &folded,
-            })
+            };
+            self.named.at_among(earlier, is_asked)
         });
         let mut cited: Vec<At> = by_earlier.flatten().collect();
         if !cited.is_empty() {
-            cited.extend(self.named.at(place).unwrap_or_default());
+            cited.extend(self.named.at_among(place, is_asked).unwrap_or_default());
             cited.sort_unstable();
             cited.dedup();
             return cited;
         }
         place
             .with_folders_over()
-            .find_map(|named| self.named.at(named))
+            .find_map(|named| self.named.at_among(named, is_asked))
             .unwrap_or_default()
     }
 
