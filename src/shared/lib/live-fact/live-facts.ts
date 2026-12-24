@@ -22,6 +22,9 @@ export interface Fact {
 const PACES_UNTIL_OLD = 3;
 const LONGEST_BACK_OFF_MS = 60_000;
 
+/** Of a clock nobody can set back, which would stop every read until it caught up. */
+const nowMs = () => performance.now();
+
 export const NOTHING_KNOWN: LiveFact<never> = Object.freeze({ value: undefined, isOld: false, hasFailed: false });
 
 type Read = () => Promise<unknown>;
@@ -67,13 +70,13 @@ export function createLiveFacts() {
     next = undefined;
     if (!isShown()) return;
     const atMs = Math.min(...[...kept.values()].map(turnAtMs));
-    if (atMs !== Infinity) next = pollAgain(round, atMs - Date.now());
+    if (atMs !== Infinity) next = pollAgain(round, atMs - nowMs());
   };
 
   const read = async (one: Kept) => {
     one.isReading = true;
     one.isAskedAgain = false;
-    const beganAtMs = Date.now();
+    const beganAtMs = nowMs();
     const { everyMs } = one.fact;
     let answer: { value: unknown } | null = null;
     try {
@@ -86,7 +89,7 @@ export function createLiveFacts() {
     one.isReading = false;
     one.failures = answer ? 0 : one.failures + 1;
     const pauseMs = answer ? everyMs : Math.min(everyMs * 2 ** one.failures, Math.max(everyMs, LONGEST_BACK_OFF_MS));
-    one.dueAtMs = one.isAskedAgain ? Date.now() : Date.now() + pauseMs;
+    one.dueAtMs = one.isAskedAgain ? nowMs() : nowMs() + pauseMs;
     if (answer) one.oldAtMs = beganAtMs + everyMs * PACES_UNTIL_OLD;
     show(one, answer ? { value: answer.value, isOld: one.isAskedAgain, hasFailed: false } : { isOld: one.shown.value !== undefined, hasFailed: true });
     wait();
@@ -96,10 +99,10 @@ export function createLiveFacts() {
     next?.();
     next = undefined;
     if (!isShown()) return;
-    const nowMs = Date.now();
+    const atMs = nowMs();
     for (const one of kept.values()) {
-      if (!one.isReading && one.dueAtMs <= nowMs) void read(one);
-      if (one.shown.value !== undefined && one.oldAtMs <= nowMs) show(one, { isOld: true });
+      if (!one.isReading && one.dueAtMs <= atMs) void read(one);
+      if (one.shown.value !== undefined && one.oldAtMs <= atMs) show(one, { isOld: true });
     }
     wait();
   };
@@ -107,7 +110,7 @@ export function createLiveFacts() {
   const turned = () => {
     if (!isShown()) return wait();
     for (const one of kept.values()) {
-      one.dueAtMs = Date.now();
+      one.dueAtMs = nowMs();
       one.isAskedAgain = one.isReading;
       if (one.shown.value !== undefined) show(one, { isOld: true });
     }
@@ -120,7 +123,7 @@ export function createLiveFacts() {
     hold(fact: Fact, run: Read, tell: () => void): () => void {
       const key = factKey(fact);
       if (kept.size === 0) document.addEventListener('visibilitychange', turned);
-      const one = kept.get(key) ?? { fact, screens: new Map(), shown: NOTHING_KNOWN, dueAtMs: Date.now(), oldAtMs: Infinity, failures: 0, isReading: false, isAskedAgain: false };
+      const one = kept.get(key) ?? { fact, screens: new Map(), shown: NOTHING_KNOWN, dueAtMs: nowMs(), oldAtMs: Infinity, failures: 0, isReading: false, isAskedAgain: false };
       one.screens.set(tell, run);
       if (!kept.has(key)) {
         kept.set(key, one);

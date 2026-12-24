@@ -27,9 +27,11 @@ export const WATCHED_BEAT_MS = 60_000;
 /**
  * Why a worktree is due to be read again: it changed since the last read, or its beat came. A read that
  * began before the watch did may have missed what came between, so it keeps the pace of an unwatched one.
+ * One from the future was dated before the clock was set back: nothing can be compared with it, so it is due.
  */
 export function readDue(last: LastRead, now: WorktreeNow, beatMs: number | null, nowMs: number, gapMs = READ_GAP_MS): ReadDue | null {
   const agoMs = nowMs - last.atMs;
+  if (agoMs < 0) return 'beat';
   if (agoMs < gapMs) return null;
   if (now.stamp !== undefined && now.stamp !== last.stamp) return 'changed';
   if (now.lastChangeAtMs !== null && now.lastChangeAtMs > last.atMs) return 'changed';

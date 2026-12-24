@@ -134,3 +134,13 @@ it('reads once for two screens that show the same fact, until both have gone', a
   await pass(5_000);
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+it('goes on reading after the clock was set back', async () => {
+  const read = vi.fn(async () => 'now');
+  renderHook(() => useLiveFact(fact('clock'), read));
+  await pass(1_500);
+  vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+  read.mockClear();
+  await pass(5_000);
+  expect(read.mock.calls.length).toBeGreaterThanOrEqual(4);
+});
