@@ -320,7 +320,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setStoreStatus(read.status);
     setState(current);
     stateRef.current = current;
-    setHistory(lines ? { status: "read", entries: lines.passes } : { status: "unread" });
+    setHistory(lines ? { status: "read", entries: lines.passes, newer: lines.newer } : { status: "unread" });
     setRevision((value) => value + 1);
   }, [isOpenFolder, ledger, mapCheckStore, rootPath, store]);
 
@@ -617,7 +617,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const places = roundPlaces(round);
     const watched = vaultPlace(places);
     const services = servicePlaces(places);
-    const start: PassEntryStart = { v: 1, id: passId, roundId: round.id, roundName: round.name, kind: round.kind, startedAt: startedAt.toISOString(), places: roundPlaceLabels(places), trigger };
+    const start: PassEntryStart = { id: passId, roundId: round.id, roundName: round.name, kind: round.kind, startedAt: startedAt.toISOString(), places: roundPlaceLabels(places), trigger };
     let entry: RoundPassEntry;
     let created: string[] = [];
     try {
@@ -892,7 +892,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (!running) showWaiting(plan.waiting.map((schedule) => schedule.id));
     if (plan.asleep) {
       await ledger.append({
-        v: 1,
         id: newId(),
         startedAt: plan.asleep.from.toISOString(),
         endedAt: plan.asleep.to.toISOString(),

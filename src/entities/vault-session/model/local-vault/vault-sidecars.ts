@@ -21,11 +21,7 @@ import {
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
-import {
-  AGENT_ACTIVITY_RELATIVE_PATH,
-  parseAgentActivityStatus,
-  type AgentActivityStatus,
-} from '../agent-activity-status';
+import { NO_AGENT_ACTIVITY, agentActivityStatusOf, type AgentActivityStatus } from '../agent-activity-status';
 import {
   ACP_WORK_RECEIPT_PATH,
   CODEX_CONFIG_PATH,
@@ -184,15 +180,13 @@ async function readAgentConfigStatus(
   };
 }
 
-async function readAgentActivityStatus(
-  handle: FileSystemDirectoryHandle,
-): Promise<AgentActivityStatus> {
-  return parseAgentActivityStatus(await readTextFileIfPresent(handle, AGENT_ACTIVITY_RELATIVE_PATH));
-}
-
-/** Blanks the volatile age before a no-change compare. `stale` still participates; nothing on screen reads `ageMs` directly. */
-export function comparableAgentActivityStatus(status: AgentActivityStatus): AgentActivityStatus {
-  return status.ageMs === null ? status : { ...status, ageMs: null };
+/** Not read, it is not known whether an agent is at work: that is no idle vault. */
+async function readAgentActivityStatus(handle: FileSystemDirectoryHandle): Promise<AgentActivityStatus> {
+  const vaultPath = getTauriVaultRootPath(handle);
+  if (!vaultPath) return NO_AGENT_ACTIVITY;
+  const reply = await call('vault_agent_heartbeat', { vaultPath });
+  if (reply.kind === 'ok') return agentActivityStatusOf(reply.value);
+  return reply.failure.code === 'vault-missing' ? NO_AGENT_ACTIVITY : { kind: 'unreadable' };
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */

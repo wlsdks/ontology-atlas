@@ -4,7 +4,7 @@ import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/l
 import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
-import { emptyAgentActivityStatus, type AgentActivityStatus } from '../agent-activity-status';
+import { NO_AGENT_ACTIVITY, type AgentActivityStatus } from '../agent-activity-status';
 import type { AgentConfigStatus } from './vault-sidecars';
 import type { VaultOpenOptions, VaultOpenResult } from './vault-starter';
 
@@ -63,7 +63,7 @@ export function withArrivedPart(s: State, partialTotal: number): State {
     manifest: null,
     manifestHandle: null,
     agentConfigStatus: null,
-    agentActivityStatus: emptyAgentActivityStatus(),
+    agentActivityStatus: NO_AGENT_ACTIVITY,
     agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
     acpWork: NO_ACP_WORK,
     mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
@@ -79,7 +79,7 @@ export function emptyState(status: Status = 'idle'): State {
     handle: null,
     manifest: null,
     agentConfigStatus: null,
-    agentActivityStatus: emptyAgentActivityStatus(),
+    agentActivityStatus: NO_AGENT_ACTIVITY,
     agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
     acpWork: NO_ACP_WORK,
     mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,

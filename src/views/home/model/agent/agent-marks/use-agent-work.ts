@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { buildChatNodeIndex, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
-import type { AgentActivityStatus } from '@/entities/vault-session';
+import { freshHeartbeat, type AgentActivityStatus } from '@/entities/vault-session';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
@@ -36,9 +36,9 @@ export function useAgentWorkOnScreen({ folder, nodes, at, heartbeat, openConcept
     return () => agentWork.leaveGraph(folder);
   }, [folder]);
 
-  const told = heartbeat?.valid && !heartbeat.stale ? heartbeat.heartbeat : null;
+  const told = freshHeartbeat(heartbeat);
   const name = told?.agent ?? null;
-  const slug = told?.focus.ontologySlug ?? null;
+  const slug = told?.concept ?? null;
   const toldAtMs = told ? Date.parse(told.updatedAt) : 0;
   useEffect(() => {
     if (folder) agentWork.setOutside(folder, name && slug ? { name, slug, toldAtMs } : null);

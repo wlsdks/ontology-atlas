@@ -9,7 +9,11 @@ const tauri = vi.hoisted(() => ({
   pickTauriVaultDirectory: vi.fn(),
 }));
 
-const app = vi.hoisted(() => ({ running: false, invoke: vi.fn(async (_command: string, _input?: unknown): Promise<unknown> => undefined) }));
+const app = vi.hoisted(() => {
+  const answers = (told: Record<string, unknown> = {}) => async (command: string, _input?: unknown): Promise<unknown> =>
+    told[command] ?? (command.startsWith('vault_') ? { kind: 'absent' } : undefined);
+  return { running: false, answers, invoke: vi.fn(answers()) };
+});
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({ ...(await importOriginal<object>()), invoke: app.invoke, isTauri: () => app.running }));
 
 const store = vi.hoisted(() => ({
@@ -33,26 +37,21 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
 
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
+import { recordAnswer } from '../../../../../scripts/design/look/source-text-program.mjs';
 
-const sidecars = new Map<string, string>();
-
-function folder(prefix: string): FileSystemDirectoryHandle {
-  return {
-    kind: 'directory',
-    name: prefix || 'vault',
-    getDirectoryHandle: async (name: string) => folder(prefix ? `${prefix}/${name}` : name),
-    getFileHandle: async (name: string) => {
-      const text = sidecars.get(prefix ? `${prefix}/${name}` : name);
-      if (text === undefined) throw new DOMException('missing', 'NotFoundError');
-      return { kind: 'file', name, getFile: async () => ({ text: async () => text, lastModified: 1 }) };
-    },
-  } as unknown as FileSystemDirectoryHandle;
-}
+const folder = {
+  kind: 'directory',
+  name: 'vault',
+  getDirectoryHandle: async () => folder,
+  getFileHandle: async () => {
+    throw new DOMException('missing', 'NotFoundError');
+  },
+} as unknown as FileSystemDirectoryHandle;
 
 function savedVault(rootPath?: string): LocalFsHandleRecord {
   return {
     id: 'current',
-    handle: Object.assign(folder(''), { rootPath }),
+    handle: Object.assign({ ...folder }, { rootPath }),
     desktopRootPath: rootPath,
     name: 'vault',
     createdAt: 1,
@@ -89,7 +88,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   heldOpens.reset();
-  sidecars.clear();
 });
 
 describe('keeping an open vault current', () => {
@@ -109,24 +107,23 @@ describe('keeping an open vault current', () => {
 
   it('marks a quiet agent heartbeat stale when it passes five minutes, between two checks', async () => {
     const writtenBeforeOpenMs = 30_000;
-    sidecars.set(
-      '.ontology-atlas/agent-activity.json',
-      JSON.stringify({ agent: 'claude', state: 'editing', updatedAt: new Date(Date.now() - writtenBeforeOpenMs).toISOString() }),
-    );
+    const updatedAt = new Date(Date.now() - writtenBeforeOpenMs).toISOString();
+    const told = await recordAnswer('vault_agent_heartbeat', JSON.stringify({ agent: 'claude', state: 'editing', updatedAt }));
+    app.invoke.mockImplementation(app.answers({ vault_agent_heartbeat: told }));
     const hook = await openVault();
-    expect(hook.result.current.agentActivityStatus.stale).toBe(false);
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ kind: 'written', stale: false });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5 * 60_000 - writtenBeforeOpenMs + 1_000);
     });
 
-    expect(hook.result.current.agentActivityStatus.stale).toBe(true);
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ kind: 'written', stale: true });
   });
 
   it('shows the activity log as Rust tells it, its counts too, and names the vault alone', async () => {
     const at = '2026-09-27T00:01:00.000Z';
     const log = { kind: 'read', entries: [{ at, tool: 'add_concept', target: 'domains/shop', summary: 'add shop', agent: null, why: null }], newer: 2, damaged: 1 };
-    app.invoke.mockImplementation(async (command) => (command === 'vault_activity_log' ? log : undefined));
+    app.invoke.mockImplementation(app.answers({ vault_activity_log: log }));
     const hook = await openVault();
     expect(hook.result.current.agentActivityLog).toEqual(log);
     expect(app.invoke).toHaveBeenCalledWith('vault_activity_log', { vaultPath: '/Users/dana/vault' });

@@ -11,17 +11,15 @@ import {
   type RoundPassEntry,
   type RoundRecord,
   type RoundStore,
-  createFinishedMapCheckFile,
   createMapCheckStore,
-  createMemoryRoundLedger,
   createMemoryRoundStore,
   createRoundStore,
   nextDueAt,
-  parseRoundLedger,
   roundFingerprint,
 } from '@/entities/library-round';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
+import { memoryFinishedCheck, memoryRoundLedger, writtenPasses } from '@/tests/helpers/round-files';
 
 import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
@@ -204,9 +202,9 @@ function memoryFile(text: string | null = null) {
 
 beforeEach(() => {
   h.turnsDecided = 0;
-  h.ledger = createMemoryRoundLedger();
+  h.ledger = memoryRoundLedger();
   h.mapCheckStore = createMapCheckStore(memoryFile());
-  h.finishedCheck = createFinishedMapCheckFile(memoryFile());
+  h.finishedCheck = memoryFinishedCheck(memoryFile());
   h.session = hangingSession();
   window.localStorage.clear();
 });
@@ -390,7 +388,7 @@ describe('the clock, the lock and the folder', () => {
   const allowHere = (record: RoundRecord) => recordApproval('round', '/vault', record.id, roundFingerprint(record));
   /** A time on this machine's wall clock, the clock an hourly round keeps to in any zone. */
   const onThisClock = (hours: number, minutes = 0) => new Date(2026, 8, 28, hours, minutes);
-  const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
+  const lines = () => writtenPasses((h.ledger as RoundLedger & { text(): string | null }).text());
   const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
   /** Files answer in memory, so a few turns of the queue settle a run. */
   const settle = async () => {
@@ -402,8 +400,8 @@ describe('the clock, the lock and the folder', () => {
     const due = at('new-folder-check', { kind: 'consistency', onStale: 'mark' });
     recordApproval('round', '/other', due.id, roundFingerprint(due));
     h.mapCheckStore = createMapCheckStore(memoryFile());
-    h.finishedCheck = createFinishedMapCheckFile(memoryFile());
-    h.ledger = createMemoryRoundLedger();
+    h.finishedCheck = memoryFinishedCheck(memoryFile());
+    h.ledger = memoryRoundLedger();
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [due] }));
     h.vault = { ...h.vault, handle: { ...noWiki, root: '/other' } as never };
     rerender();
@@ -549,7 +547,7 @@ describe('the clock, the lock and the folder', () => {
       await flush();
       expect(h.stopCheck).toHaveBeenCalledWith(h.check.mock.calls[0]![1]);
       expect(result.current.running).toBeNull();
-      expect(await checks()).toMatchObject([{ end: 'stopped', outcome: 'notChecked' }]);
+      expect(await checks()).toMatchObject([{ end: 'stopped' }]);
       expect(result.current.mapCheck.schedules[0]!.enabled).toBe(false);
     });
 
@@ -595,7 +593,7 @@ describe('the clock, the lock and the folder', () => {
       h.store = createMemoryRoundStore();
       const leftLedger = h.ledger as RoundLedger;
       const leftResult = memoryFile();
-      h.finishedCheck = createFinishedMapCheckFile(leftResult);
+      h.finishedCheck = memoryFinishedCheck(leftResult);
       recordApproval('round', '/vault', 'nightly', roundFingerprint(nightly()));
       const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
       await settle();
@@ -860,7 +858,7 @@ describe('the clock, the lock and the folder', () => {
     h.ledger = {
       read: async () => {
         missing();
-        return { passes: parseRoundLedger(disk.ledger), mapChecks: [] };
+        return { passes: writtenPasses(disk.ledger), mapChecks: [], newer: 0 };
       },
       append: async (entry: RoundPassEntry) => {
         missing();
@@ -993,7 +991,7 @@ describe('the clock, the lock and the folder', () => {
   it('edits a schedule in place: same id, its history kept, the next run recomputed, and this Mac allowing the new version', async () => {
     const check = at('e', { kind: 'consistency', onStale: 'mark', lastPassAt: '2026-09-28T08:00:00.000Z', nextDueAt: '2026-09-28T10:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [check] }));
-    h.ledger = createMemoryRoundLedger(`${JSON.stringify({ v: 1, id: 'old', roundId: 'e', roundName: 'Round e', kind: 'consistency', startedAt: '2026-09-28T08:00:00.000Z', endedAt: '2026-09-28T08:00:01.000Z', outcome: 'held', checked: 3, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock' })}\n`);
+    h.ledger = memoryRoundLedger(`${JSON.stringify({ v: 1, id: 'old', roundId: 'e', roundName: 'Round e', kind: 'consistency', startedAt: '2026-09-28T08:00:00.000Z', endedAt: '2026-09-28T08:00:01.000Z', outcome: 'held', checked: 3, stale: [], written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock' })}\n`);
     allowHere(check);
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await flush();
@@ -1131,10 +1129,10 @@ describe('the clock, the lock and the folder', () => {
     expect(result.current.running).toMatchObject({ roundId: 'r', phase: 'agent' });
     await switchFolder(rerender);
     expect((h.session as Session).stop).toHaveBeenCalled();
-    expect(parseRoundLedger(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
+    expect(writtenPasses(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
     expect((await leftStore.read()).state.rounds[0]).toEqual(review);
     expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
-    expect(result.current.ledger).toEqual({ status: 'read', entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
+    expect(result.current.ledger).toEqual({ status: 'read', newer: 0, entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
     await advance(2_100);
     expect(lines().map((line) => line.roundId)).toEqual(['new-folder-check']);
     expect(result.current.running).toBeNull();

@@ -25,13 +25,12 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
   const { kept, bytes } = fitting(result.findings.slice(0, MAX_KEPT_FINDINGS).map(asKept), MAX_KEPT_BYTES);
   const tooMany = kept.length < result.findings.length || result.totalFindings > kept.length;
   const before = previous.status === 'ok' ? previous.check : null;
-  const canCompare = !tooMany && previous.status !== 'unreadable' && !before?.tooMany;
+  const canCompare = !tooMany && previous.status !== 'unreadable' && previous.status !== 'newer' && !before?.tooMany;
   const known = new Set(before?.findings.map(keyOf));
   const unseen = canCompare ? kept.filter((finding) => !known.has(keyOf(finding))) : [];
   const ageOf = agesAfter(before);
   const fresh = new Set(unseen.filter((finding) => ageOf(finding) === 'new'));
   return {
-    v: 1,
     id,
     endedAt: endedAt.toISOString(),
     branch: result.branch,

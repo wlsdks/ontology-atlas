@@ -65,6 +65,7 @@
   "resume": "Resume",
   "historyTitle": "Run history",
   "noRuns": "No runs yet.",
+  "historyNewer": "{count, plural, one {# run was} other {# runs were}} written by a newer Atlas, so this Atlas cannot show {count, plural, one {it} other {them}}.",
   "runsUnread": "The run history could not be read. Check this folder's permission.",
   "noSummary": "The run finished without a saved summary.",
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
@@ -330,7 +331,8 @@
     "failed": {
       "folder": "The folder could not be read, so nothing was checked. Check that the folder is where Atlas opened it, then press Run now.",
       "git": "The comparison with Git did not finish, so this check does not count. Open Git to see its state, then press Run now.",
-      "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
+      "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now.",
+      "recordNewer": "This check does not count: a newer Atlas wrote {file}, so this Atlas keeps it as it is. Update Atlas to save new checks."
     },
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to review.",

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
+import { RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
 import { saveConflict } from './save-conflict';
 import { askTextCommand } from './text-commands';
 
@@ -97,6 +98,11 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         if (command === 'write_vault_text_file') write(path, String(args.content));
         else held.delete(path);
         return null;
+      }
+      case 'vault_finished_check':
+      case 'vault_rounds_ledger': {
+        const record = held.get(RECORD_FILES[command]);
+        return recordAnswer(command, record && new TextDecoder().decode(record.bytes));
       }
       case 'read_note_texts':
         return askTextCommand(command, args);

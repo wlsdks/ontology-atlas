@@ -36,8 +36,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
 }));
 vi.mock('@/shared/lib/atlas-client/call', () => ({
-  call: async () => {
-    opened.paths.push('.ontology-atlas/activity.jsonl');
+  call: async (name: string) => {
+    opened.paths.push(name === 'vault_agent_heartbeat' ? '.ontology-atlas/agent-activity.json' : '.ontology-atlas/activity.jsonl');
     return { kind: 'ok', value: { kind: 'absent' } };
   },
 }));

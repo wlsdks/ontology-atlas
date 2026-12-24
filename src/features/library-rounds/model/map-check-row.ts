@@ -1,4 +1,4 @@
-import { MAP_CHECK_RESULT_PATH, type MapCheckCounts, type MapCheckRun, type MapCheckSchedule } from '@/entities/library-round';
+import { MAP_CHECK_RESULT_PATH, type MapCheckCounts, type MapCheckRun, type MapCheckSchedule, WRITTEN_BY_NEWER_ATLAS } from '@/entities/library-round';
 
 import type { SchedulesRunnerValue } from './rounds-runner-value';
 
@@ -29,13 +29,15 @@ export interface MapCheckFigures {
 export type MapCheckOutcomeFacts =
   | ({ kind: 'somethingNew' | 'nothingNew' | 'nothingFound' } & MapCheckFigures & { notes: MapCheckNotes })
   | { kind: 'nothingCompared' | 'noGit' | 'stopped' | 'overTime' | 'failedFolder' }
-  | { kind: 'failedRecord'; file: string }
+  | { kind: 'failedRecord' | 'failedRecordNewer'; file: string }
   | { kind: 'failedGit'; detail: string };
 
 export function selectMapCheckOutcome(run: MapCheckRun): MapCheckOutcomeFacts {
   if (run.counts) return outcomeOfCounts(run.counts, run.otherBranch);
   if (run.end === 'failedGit') return { kind: 'failedGit', detail: run.detail ?? '' };
-  if (run.end === 'failedRecord' || run.end === 'checked') return { kind: 'failedRecord', file: MAP_CHECK_RESULT_PATH };
+  if (run.end === 'failedRecord' || run.end === 'checked') {
+    return { kind: run.detail === WRITTEN_BY_NEWER_ATLAS ? 'failedRecordNewer' : 'failedRecord', file: MAP_CHECK_RESULT_PATH };
+  }
   return { kind: run.end };
 }
 

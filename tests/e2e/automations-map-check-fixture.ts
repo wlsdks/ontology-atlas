@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { createTranslator } from "use-intl";
 
-import type { FinishedMapCheck, KeptMapCheckFinding } from "../../src/entities/library-round/model/map-check-result";
 import { roundFingerprint, type MapCheckSchedule } from "../../src/entities/library-round/model/round-record";
 import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/automations/tauri-map-check";
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
@@ -27,12 +26,6 @@ export const BILLING: MapCheckFinding = { conceptId: "domains/billing", rule: "d
 
 export function checkResult(findings: MapCheckFinding[], change: Partial<MapCheckResult> = {}): MapCheckResult {
   return { outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...change };
-}
-
-export function finishedCheck(findings: MapCheckFinding[], newPaths: readonly string[] = [], change: Partial<FinishedMapCheck> = {}): FinishedMapCheck {
-  const kept: KeptMapCheckFinding[] = findings.map((finding) => ({ ...finding, isNew: newPaths.includes(finding.path) }));
-  return { v: 1, id: "seeded", endedAt: "2026-12-16T18:00:02.000Z", branch: "main", otherBranch: null, concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
-    totalFindings: kept.length, tooMany: false, newKnown: true, findings: kept, ...change };
 }
 
 const concept = (kind: string, title: string, extra: string[] = []) => ["---", `kind: ${kind}`, `title: ${title}`, ...extra, "---", "", `${title}.`, ""].join("\n");
@@ -126,9 +119,8 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           if (state.hold) await held();
           if (state.failure) throw state.failure;
           return state.answer;
-        case "read_vault_text_file":
-        case "read_vault_binary_file":
-          if (state.holdResult && args.relativePath === ".ontology-atlas/map-check-result.json") await held();
+        case "vault_finished_check":
+          if (state.holdResult) await held();
           return base(command, args);
         case "write_vault_text_file":
           if (state.refuseResult && args.relativePath === ".ontology-atlas/map-check-result.json") throw new Error("denied");

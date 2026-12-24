@@ -330,6 +330,9 @@ describe('Recheck', () => {
     rerender(withCheck({ state: 'failed' }));
     expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('could not be read');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+    rerender(withCheck({ state: 'newer' }));
+    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent("A newer Atlas wrote the last check's result");
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 
   it('draws six rows of a group, then the rest on one press', () => {

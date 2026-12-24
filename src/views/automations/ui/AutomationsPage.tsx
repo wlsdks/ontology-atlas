@@ -24,7 +24,7 @@ import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { AutomationScheduleRow } from "./AutomationScheduleRow";
 import { AutomationLaneFacts, AutomationListPanel } from "./automation-list-layout";
-import { AutomationHistoryHeading, AutomationRunHistory, AutomationUnrecorded, WARNING_INK } from "./AutomationRunHistory";
+import { AutomationHistoryHeading, AutomationRunHistory, isGap, AutomationUnrecorded, WARNING_INK } from "./AutomationRunHistory";
 import { AUTOMATIONS_RUNNING_ID } from "./AutomationScheduleActions";
 import { BLOCK_ICONS } from "./AutomationBlockGlyph";
 import { AutomationStartList, AutomationStartRow, AutomationStarts } from "./AutomationStarts";
@@ -181,10 +181,12 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
         {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
         <AutomationUnrecorded unrecorded={history.unrecorded} />
-        {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
+        {history.ran || (history.unrecorded.length === 0 && history.newer === 0) ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
           ledger={linesOf(runner.ledger)} onUndoRecheck={runner.undoRecheck} /> : null}
       </>
     )}
+    {history.newer > 0 ? <p role="status" data-testid="automations-history-newer" className="break-words text-body text-[color:var(--color-text-tertiary)]">
+      {t("historyNewer", { count: history.newer })}</p> : null}
   </section> : null;
 
   return (
@@ -300,8 +302,9 @@ function lastRunFailed({ ledger, mapCheck }: SchedulesRunnerValue, roundId: stri
 function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLane, rounds: readonly ScheduleRecord[], selected: ScheduleRecord | null) {
   const vault = useLocalVaultState("manifest");
   const ledger = linesOf(runner?.ledger);
+  const newer = runner?.ledger.status === "read" ? runner.ledger.newer : 0;
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
-  const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind) && !entry.recheck?.undoOf), [ledger, lane]);
+  const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind ?? undefined) && !entry.recheck?.undoOf), [ledger, lane]);
   const checks = lane === "ontology" ? runner?.mapCheck.runs ?? NO_MAP_CHECK_RUNS : NO_MAP_CHECK_RUNS;
   const passes = useMemo(() => selected ? laneEntries.filter((entry) => entry.roundId === selected.id || entry.outcome === "asleep") : laneEntries,
     [laneEntries, selected]);
@@ -312,12 +315,13 @@ function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLan
     const unrecorded = heldCheck ? { endedAt: heldCheck.run.endedAt, files: heldCheck.files } : runner?.unrecorded.get(round.id);
     return unrecorded ? [{ roundId: round.id, unrecorded }] : [];
   });
-  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0) return null;
+  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0 && newer === 0) return null;
   const titleFor = (slug: string) => pageTitles.get(slug.replace(/\.md$/, "")) || slug.replace(/^wiki\//, "").replace(/\.md$/, "");
   return {
     passes,
     runs,
-    ran: runs.some((entry) => entry.outcome !== "asleep"),
+    newer,
+    ran: runs.some((entry) => !isGap(entry)),
     unrecorded: laneUnrecorded.filter((item) => !selected || item.roundId === selected.id).map((item) => item.unrecorded),
     titleFor,
   };

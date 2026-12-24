@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
-import { type RoundLedger, type RoundRecord, createMemoryRoundLedger, createMemoryRoundStore, parseRoundLedger, roundFingerprint } from '@/entities/library-round';
+import { type RoundLedger, type RoundRecord, createMemoryRoundStore, roundFingerprint } from '@/entities/library-round';
+import { memoryRoundLedger, writtenPasses } from '@/tests/helpers/round-files';
 import { appendWikiLog, replaceWikiFile } from '@/features/library';
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
@@ -163,7 +164,7 @@ async function untilPassRecorded() {
     await vi.advanceTimersByTimeAsync(0);
   }
 }
-const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
+const lines = () => writtenPasses((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';
 const onDisk = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const lead = '<Two or three sentences. What a reader needs before the facts.>';
@@ -196,7 +197,7 @@ const copyOf = (path: string) => Object.keys(h.files).find((key) => new RegExp(`
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.ledger = createMemoryRoundLedger();
+  h.ledger = memoryRoundLedger();
   h.vault.handle = folder('');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(new Date('2026-09-28T09:10:00.000Z'));

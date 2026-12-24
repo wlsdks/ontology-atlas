@@ -12,12 +12,11 @@ import { folderIsGone } from '../vault-opening/folder-is-gone';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { endLastingFailure, reportLastingFailure, reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import { AGENT_ACTIVITY_STALE_AFTER_MS } from '../agent-activity-status';
+import { freshHeartbeat } from '../agent-activity-status';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
 import { createVaultArrivalStore } from '../vault-opening/vault-arrival';
 import {
-  comparableAgentActivityStatus,
   comparableMapAnalysisRecord,
   structurallyEqualStatus,
   readVaultSidecars,
@@ -411,10 +410,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       if (!isCurrent()) return s;
       const same =
         structurallyEqualStatus(s.agentConfigStatus, sidecars.agentConfigStatus) &&
-        structurallyEqualStatus(
-          comparableAgentActivityStatus(s.agentActivityStatus),
-          comparableAgentActivityStatus(sidecars.agentActivityStatus),
-        ) &&
+        structurallyEqualStatus(s.agentActivityStatus, sidecars.agentActivityStatus) &&
         structurallyEqualStatus(s.agentActivityLog, sidecars.agentActivityLog) &&
         s.acpWork.newerLines === sidecars.acpWork.newerLines &&
         s.acpWork.receipts.length === sidecars.acpWork.receipts.length &&
@@ -515,16 +511,13 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     return () => poller.stop();
   }, [folderGone, syncWithDisk]);
 
-  const freshHeartbeatAt = state.agentActivityStatus.stale
-    ? null
-    : (state.agentActivityStatus.heartbeat?.updatedAt ?? null);
+  const staleAt = freshHeartbeat(state.agentActivityStatus)?.staleAt ?? null;
   useEffect(() => {
-    if (!freshHeartbeatAt) return;
-    const staleAt =
-      Date.parse(freshHeartbeatAt) + AGENT_ACTIVITY_STALE_AFTER_MS + HEARTBEAT_STALE_MARGIN_MS;
-    const timer = pollAgain(() => void syncWithDisk(), Math.max(0, staleAt - Date.now()));
+    if (!staleAt) return;
+    const wait = Date.parse(staleAt) + HEARTBEAT_STALE_MARGIN_MS - Date.now();
+    const timer = pollAgain(() => void syncWithDisk(), Math.max(0, wait));
     return () => timer();
-  }, [freshHeartbeatAt, syncWithDisk]);
+  }, [staleAt, syncWithDisk]);
 
   const requestPermission = useCallback(async () => {
     const handle = stateRef.current.handle;

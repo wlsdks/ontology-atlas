@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
-import { parseMapCheckRun, parseRoundPassEntry } from '@/entities/library-round';
+import { memoryRoundLedger } from '@/tests/helpers/round-files';
 import { RoundsLedger } from '@/widgets/round-ledger';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -40,11 +40,11 @@ const LINES: readonly (readonly [string, Record<string, unknown>, (m: Messages) 
   ['a map check Git did not answer', { ...MAP_CHECK, detail: 'git log failed: fatal: bad object HEAD' }, (m) => m.automations.mapCheck.failed.git, 'git log failed: fatal: bad object HEAD'],
 ];
 
-function readLine(line: Record<string, unknown>) {
-  const text = JSON.stringify(line);
-  const run = line.kind === 'mapCheck' ? parseMapCheckRun(text) : parseRoundPassEntry(text);
+async function readLine(line: Record<string, unknown>) {
+  const { passes, mapChecks } = await memoryRoundLedger(`${JSON.stringify(line)}\n`).read();
+  const [run] = [...passes, ...mapChecks];
   if (!run) throw new Error('the ledger did not read the line');
-  return run;
+  return { run, passes };
 }
 
 async function expectFolded(container: HTMLElement, sentence: string, raw: string, details: string) {
@@ -56,22 +56,23 @@ async function expectFolded(container: HTMLElement, sentence: string, raw: strin
 
 describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, messages) => {
   it.each(LINES)('shows one sentence for %s and folds the machine text', async (_, line, sentence, raw) => {
+    const { run } = await readLine(line);
     const { container } = render(
-      <IntlProvider locale={locale} messages={messages}><AutomationRunHistory entries={[readLine(line)]} named /></IntlProvider>,
+      <IntlProvider locale={locale} messages={messages}><AutomationRunHistory entries={[run]} named /></IntlProvider>,
     );
     await expectFolded(container, sentence(messages), raw, messages.acpChat.trouble.details);
   });
 
   it('folds it in the documents history too', async () => {
     const raw = 'sources/a.pdf: Operation not permitted (os error 1)';
-    const entry = parseRoundPassEntry(JSON.stringify({ ...FAILED, kind: 'consistency', summary: raw }))!;
-    render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={[entry]} locale={locale} /></IntlProvider>);
+    const { passes } = await readLine({ ...FAILED, kind: 'consistency', summary: raw });
+    render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={passes} locale={locale} /></IntlProvider>);
     await expectFolded(screen.getByTestId('round-ledger-pass-run'), messages.library.rounds.ledger.failedError, raw, messages.acpChat.trouble.details);
   });
 });
 
-it('offers no Details for a refused commit that kept no text', () => {
-  const run = readLine({ ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', restored: 0 } });
+it('offers no Details for a refused commit that kept no text', async () => {
+  const { run } = await readLine({ ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', restored: 0 } });
   render(<IntlProvider locale="en" messages={en}><AutomationRunHistory entries={[run]} named /></IntlProvider>);
   expect(screen.queryByRole('button', { name: en.acpChat.trouble.details })).not.toBeInTheDocument();
 });

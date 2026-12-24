@@ -96,6 +96,8 @@ export interface AgentActivityFeed {
   workReceipts: AcpWorkReceipt[];
   /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
   newerWorkLines: number;
+  /** A newer Atlas wrote the heartbeat, so an agent at work now may be missing here. */
+  newerHeartbeat: boolean;
   unreadCount: number;
   readAt: number;
   notificationsEnabled: boolean;
@@ -272,6 +274,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     activityLogUnreadable: agentActivityLog?.kind === 'unreadable',
     workReceipts: acpWork.receipts,
     newerWorkLines: acpWork.newerLines,
+    newerHeartbeat: agentActivityStatus?.kind === 'newer',
     unreadCount: notificationsEnabled ? countUnread(notifications, readAt) : 0,
     readAt,
     notificationsEnabled,

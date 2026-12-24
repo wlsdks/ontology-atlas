@@ -361,7 +361,6 @@ export function buildRecheckUndoEntry(input: {
   const recheck: RecheckRecord = { concepts: [], sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, undoOf: input.run.id, undone: [...input.undone] };
   if (input.commit) recheck.commit = input.commit;
   const entry: RoundPassEntry = {
-    v: 1,
     id: input.id,
     kind: "recheck",
     startedAt: at,
@@ -392,7 +391,6 @@ export function buildInterruptedRecheckEntry(input: {
 }): RoundPassEntry {
   const at = input.at.toISOString();
   const entry: RoundPassEntry = {
-    v: 1,
     id: input.id,
     roundId: input.roundId,
     kind: "recheck",

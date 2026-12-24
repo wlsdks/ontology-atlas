@@ -69,6 +69,7 @@
   "resultsEmpty": "完了した作業はまだありません。",
   "historyEmpty": "記録はまだありません。",
   "newerWorkLines": "「.ontology-atlas/acp-work.jsonl」の{count, number}行は新しいAtlasが書いたものです。ここに表示されていない作業があるかもしれません。",
+  "newerHeartbeat": ".ontology-atlas/agent-activity.jsonは新しいAtlasが書いたファイルのため、いま作業中のエージェントがここに表示されていない可能性があります。",
   "activityLogUnreadable": "エージェントの活動記録を読めなかったため、ここに表示されていない作業があるかもしれません。",
   "askSentence": "{agent}が権限を求めています",
   "askSentenceUnknown": "エージェントが権限を求めています",

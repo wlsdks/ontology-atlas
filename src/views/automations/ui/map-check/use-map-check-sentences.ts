@@ -62,6 +62,8 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
         return { outcome: tOutcome('failed'), result: failureSentence(facts.detail, t('failed.git'), 'other-program').sentence, notes: [], raw: facts.detail };
       case 'failedRecord':
         return { outcome: tOutcome('failed'), result: t('failed.record', { file: facts.file }), notes: [] };
+      case 'failedRecordNewer':
+        return { outcome: tOutcome('failed'), result: t('failed.recordNewer', { file: facts.file }), notes: [] };
     }
   };
 }

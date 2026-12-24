@@ -18,7 +18,7 @@ import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
-import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { RECORD_FILES, serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
@@ -86,7 +86,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * analysis record (`read_map_analysis_record`) and the files of `RECORD_FILES` are read by
  * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
@@ -372,6 +372,7 @@ export async function installDesktopRailRuntime(
   await page.addInitScript(
     (input: {
       root: string;
+      recordFiles: Record<string, string>;
       latency: number;
       files: Record<string, string>;
       commits: unknown[];
@@ -1227,12 +1228,15 @@ export async function installDesktopRailRuntime(
             });
           }
           case "vault_activity_log":
+          case "vault_agent_heartbeat":
+          case "vault_finished_check":
+          case "vault_rounds_ledger":
           case "vault_sent_log": {
             const vaultPath = String(args.vaultPath);
             if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
             const vault = servedAt(vaultPath);
             if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const [path, whenAbsent] = command === "vault_sent_log" ? [AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }] : [".ontology-atlas/activity.jsonl", { kind: "absent" }];
+            const [path, whenAbsent] = command === "vault_sent_log" ? [AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }] : [input.recordFiles[command]!, { kind: "absent" }];
             if (!(path in vault.files)) return slow(whenAbsent);
             return (window as unknown as { __readSourceText: ReadSourceText })
               .__readSourceText({ command, content: vault.files[path] })
@@ -1526,6 +1530,7 @@ export async function installDesktopRailRuntime(
     },
     {
       root: DESKTOP_VAULT_ROOT,
+      recordFiles: RECORD_FILES,
       latency: options.latency ?? 0,
       files: served,
       commits: [...(options.commits ?? COMMITS)],

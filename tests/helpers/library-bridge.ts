@@ -16,7 +16,7 @@ import {
 
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
-import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
+import { askServeProgram, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
 import { createOpenVaultBridge } from './open-vault-bridge';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
@@ -461,13 +461,11 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'vault_activity_log': {
-        const content = text('.ontology-atlas/activity.jsonl');
-        if (content === undefined) return { kind: 'absent' };
-        const answered = await askServeProgram({ command, content });
-        if ('ok' in answered) return answered.ok;
-        throw answered.error;
-      }
+      case 'vault_activity_log':
+      case 'vault_agent_heartbeat':
+      case 'vault_finished_check':
+      case 'vault_rounds_ledger':
+        return recordAnswer(command, text(RECORD_FILES[command]));
       case 'read_vault_binary_file': {
         const path = relative(args.relativePath);
         const body = files.get(path);
