@@ -188,7 +188,10 @@ describe('DocsVaultEditor', () => {
     expect(screen.getByRole('textbox')).toHaveValue('mine');
     fireEvent.click(screen.getByRole('button', { name: '복사' }));
     await waitFor(() => expect(copied).toHaveBeenCalledWith('mine'));
-    fireEvent.click(screen.getByRole('button', { name: '새 문서로 저장' }));
+    // The one place that saves holds what can be done now, and the shortcut does the same.
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
+    expect(screen.getByRole('button', { name: '새 문서로 저장' })).toHaveTextContent('⌘S');
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 's', metaKey: true });
     await waitFor(() => expect(onSaveAsNew).toHaveBeenCalledWith(doc.slug, 'mine'));
     await waitFor(() => expect(window.localStorage.getItem(draftKey)).toBeNull());
   });

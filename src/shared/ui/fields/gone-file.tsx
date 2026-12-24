@@ -25,11 +25,11 @@ export function GoneFileNote({ testId, className }: { testId: string; className?
 }
 
 /** The one press left for words whose file is gone, where Save stood. */
-export function CopyWords({ text, testId }: { text: string; testId: string }) {
+export function CopyWords({ text, testId, variant = 'primary' }: { text: string; testId?: string; variant?: 'primary' | 'outline' }) {
   const t = useTranslations('vaultWidgets.editor.gone');
   const { state, copy } = useCopyFeedback();
   return (
-    <Button variant="primary" size="sm" aria-live="polite" onClick={() => void copy(text)} data-testid={testId}>
+    <Button type="button" variant={variant} size="sm" aria-live="polite" onClick={() => void copy(text)} data-testid={testId}>
       {t(state === 'copied' ? 'copied' : state === 'failed' ? 'copyFailed' : 'copy')}
     </Button>
   );

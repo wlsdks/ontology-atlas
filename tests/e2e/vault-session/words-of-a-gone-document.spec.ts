@@ -66,9 +66,12 @@ for (const [where, { home, address, file, title }] of [['Documents', DOCUMENT], 
     await expect(row).toHaveText(`Unsaved writing: ${title}`, { timeout: 30_000 });
     await row.click();
     await expect(editorOf(page)).toHaveValue(/Never saved\.$/);
-    await page.getByTestId('editor-gone').getByRole('button', { name: 'Copy' }).click();
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toMatch(/Never saved\.$/);
-    await page.getByRole('button', { name: 'Save as a new document' }).click();
+    // One place saves, and it offers what can be done now; the shortcut does the same.
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save as a new document' })).toHaveCount(1);
+    await editorOf(page).press('Meta+s');
     await expect.poll(() => readDesktopFile(page, file)).toMatch(/Never saved\.\n?$/);
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId('editor-gone')).toHaveCount(0);

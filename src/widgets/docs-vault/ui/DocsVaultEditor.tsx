@@ -718,6 +718,7 @@ export function DocsVaultEditor({
         state={saveStateOf({ saving, dirty, failed: saveFailed })}
         preview={preview}
         onTogglePreview={() => setPreview((v) => !v)}
+        goneText={showGone ? content : null}
         onSave={() => void doSave()}
         onClose={requestClose}
         onWrapSelection={wrapSelection}
@@ -733,7 +734,7 @@ export function DocsVaultEditor({
           {error.sentence}
         </div>
       ) : null}
-      {showGone ? <EditorGoneBar text={content} canSave={dirty && !saving} onSaveAsNew={() => void doSave()} /> : null}
+      {showGone ? <EditorGoneBar /> : null}
       <EditorConflictBar
         conflict={conflict && !isGone}
         dirty={dirty}
