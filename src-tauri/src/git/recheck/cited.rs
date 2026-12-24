@@ -356,17 +356,17 @@ impl Compared<'_> {
         let mut stood: Vec<Stood<'_>> = Vec::new();
         for written in cites.iter().take(PLACES_MAX) {
             self.budget.left()?;
-            let Some(cited) = self.lines_when_checked(written) else {
+            let Some(found) = self.lines_when_checked(written) else {
                 continue;
             };
             let overlapping = stood.iter_mut().find(|other| {
-                other.path == cited.path
-                    && other.is_followed == cited.is_followed
-                    && other.lines.touches(cited.lines)
+                other.path == found.path
+                    && other.is_followed == found.is_followed
+                    && other.lines.touches(found.lines)
             });
             match overlapping {
-                Some(other) => other.lines = other.lines.joined(cited.lines),
-                None => stood.push(cited),
+                Some(other) => other.lines = other.lines.joined(found.lines),
+                None => stood.push(found),
             }
         }
         let mut since = HashMap::new();
@@ -496,7 +496,7 @@ impl Compared<'_> {
         };
         let request = RecheckDiffRequest {
             commit: self.from.to_string(),
-            path: now.clone(),
+            path: now,
             earlier_names,
             source: self.source.map(ToString::to_string),
         };

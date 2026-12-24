@@ -176,8 +176,8 @@ settled part, Git is asked whether the mark holds. The presses are kept by the f
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
 the list is read again. A document with an edit nobody has committed is said to be that, before any
-press: its row and its group take no mark, and the pane offers **See this document in Git** in the mark's
-place. A row Git is still being asked about cannot be marked, and a press that has to ask
+press: its question offers **See this document in Git** in the place of **Still right**, and the one press for
+all tidy-ups leaves it out. A question Git is still being asked about cannot be marked, and a press that has to ask
 first only shows what it read; the next one marks. A line that only
 marks another document is no such change. When someone saved a marked document while it was committed, the
 press says so beside its Undo, and offers no Undo for a document whose text on disk is not the

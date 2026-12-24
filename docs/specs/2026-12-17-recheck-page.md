@@ -198,3 +198,7 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   question stays listed until the document is corrected. Not kept: listing the files the removing commit
   added (13 to 236 of them on the open source map, so noise), and longer heap names that state the share of
   lines (the sentence beside the question already counts them).
+- 2026-12-25: `main` had opened the changed lines commit by commit under a row of the list this screen
+  replaces (07149929a4). That block, its read `evidence_changes` and the list went together: the cited
+  lines then and now answer the question in one look, where commits had to be added up. Its other
+  changes stand: an answer says whether it commits, and a document with uncommitted edits says so.
