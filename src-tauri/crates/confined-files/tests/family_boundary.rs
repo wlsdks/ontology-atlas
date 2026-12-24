@@ -76,7 +76,17 @@ const FAMILY: [(&str, &[&str]); 41] = [
     ),
     // Reads and writes lines: the pipe they cross is not its own.
     ("turn-engine", &["serde", "serde_json", "whole-characters"]),
-    ("analysis-archive-format", &[]),
+    (
+        "analysis-archive-format",
+        &[
+            "answer-format",
+            "confined-files",
+            "indexmap",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
     (
         "folder-answers",
         &[
@@ -419,6 +429,7 @@ const FAMILY: [(&str, &[&str]); 41] = [
     (
         "vault-records",
         &[
+            "analysis-archive-format",
             "atlas-contract",
             "confined-files",
             "memchr",
@@ -1228,8 +1239,9 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 28] = [
-    // The page is told a collection file by the judge the agents are answered by.
+const RULE_EDGES: [(&str, &str); 29] = [
+    // The page is told these two records by the judge the agents are answered by.
+    ("vault-records", "analysis-archive-format"),
     ("vault-records", "saved-constellations"),
     // Every question a screen asks of the folder Rust holds joins that folder to the rule that
     // answers it. The app and the faked runtime of the tests both ask here, so neither joins them

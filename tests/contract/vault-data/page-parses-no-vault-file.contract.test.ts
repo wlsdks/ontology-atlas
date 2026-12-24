@@ -15,10 +15,6 @@ const WAITS_FOR_ITS_SLICE: Record<string, { files: string[]; slice: 'S19' | 'S30
   'src/entities/library-round/model/round-record.ts': { files: ['rounds.json', 'map-check-schedule.json'], slice: 'S19' },
   'src/shared/lib/connectors/connector-record.ts': { files: ['connectors.json'], slice: 'S30' },
 };
-/** S29 taught these to keep a newer file; no slice moves them yet. */
-const KEPT_BY_THE_PAGE: Record<string, string> = {
-  'src/entities/analysis-record/model/analysis-record.mts': 'analyses/',
-};
 /** The agents' own configuration, no file of Atlas's. */
 const AGENT_CONFIGURATION = ['src/entities/vault-session/lib/mcp-json-entry.ts', 'src/entities/vault-session/model/local-vault/vault-sidecars.ts'];
 
@@ -45,7 +41,7 @@ function parsersOf(files: readonly string[], textOf: (file: string) => string): 
 
 describe('the page parses no vault file', () => {
   it('but those whose slice is still to come', () => {
-    const named = [...Object.keys(WAITS_FOR_ITS_SLICE), ...Object.keys(KEPT_BY_THE_PAGE), ...AGENT_CONFIGURATION].sort();
+    const named = [...Object.keys(WAITS_FOR_ITS_SLICE), ...AGENT_CONFIGURATION].sort();
     expect(parsersOf(sources, code), 'read it in `src-tauri/crates/vault-records` and ask for it with `call`').toEqual(named);
   });
 

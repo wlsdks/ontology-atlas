@@ -200,6 +200,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         if ("error" in answer) throw answer.error;
         return answer.ok.scan;
       }
+      case "vault_analyses":
+        return { kind: "absent" };
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":

@@ -18,7 +18,7 @@ pub(crate) struct RecordOf<Told>(PhantomData<Told>);
 
 #[wire(input)]
 pub(crate) struct VaultRecordAsked {
-    vault_path: AskedVault,
+    pub(super) vault_path: AskedVault,
 }
 
 /// Why it is not known what the file holds, which is not a vault without the file.

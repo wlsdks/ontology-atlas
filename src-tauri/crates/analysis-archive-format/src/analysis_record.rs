@@ -5,12 +5,12 @@
 
 use std::collections::HashSet;
 
-use super::field_checks::{
+use crate::field_checks::{
     LIST_MAX, Row, TEXT_MAX, digest, field, fields, list, nullable_text, object, one_of, strings,
     text, timestamp, uuid,
 };
-use super::record_fault::RecordFault;
-use super::record_value::RecordValue;
+use crate::record_fault::RecordFault;
+use crate::record_value::RecordValue;
 
 pub const ANALYSIS_SCHEMA: &str = "atlas-analysis/v1";
 

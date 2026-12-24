@@ -618,7 +618,6 @@ pub fn run() {
             open_vault::edit::vault_edit_patch_preview,
             vault::note_texts::read_note_texts,
             analysis_archive::append_analysis_record,
-            analysis_archive::read_analysis_record_text,
             meaning_transition_archive::observe_meaning_transition_root,
             meaning_transition_archive::append::append_meaning_transition_bundle,
             meaning_transition_archive::read::read_meaning_transition_record_text,

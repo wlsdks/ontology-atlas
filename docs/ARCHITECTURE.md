@@ -939,9 +939,9 @@ link that works everywhere.
 ### In-app coding agents over ACP (2026-08-16)
 
 ACP turn observers capture start/completion identity before a later selection
-can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts` codec
-owns diagnostic Markdown for the app, and the server's Rust reader reads the same format
-(`src-tauri/crates/analysis-archive-format` holds what both agree on);
+can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts`
+writes a record's Markdown, and the crate `src-tauri/crates/analysis-archive-format` is its one
+reader, for the app (`vault_analyses`) and the MCP server;
 `features/acp-session` captures the map conversation's actual full-body
 results; `widgets/analysis-workbench` renders the map dock's conversation only,
 with the save state of a recorded turn. The native
@@ -950,10 +950,9 @@ with the save state of a recorded turn. The native
 into ontology nodes. A dated architecture observation is reconstructed
 only against its matching profile snapshot. [Contract and boundaries](contracts/analysis-records.md).
 
-History page selection shares a pure bounded filename collector from
-`src/entities/analysis-record/lib/name-page.mts`, which the app's file-handle
-iterator feeds with lexical ordering, strict cursors, and scanned-file totals
-before filtering parsed records. The server reads one record by its id.
+The app reads the newest 30 records: `NewestFiles` keeps only that many names of a
+folder of any size, and the files are read one at a time. The server reads one
+record by its id.
 
 Queued permission requests preserve the JSON-RPC request ID without coercing
 numeric and string IDs together. `askPermission`

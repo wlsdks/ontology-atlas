@@ -1227,6 +1227,15 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
+          case "vault_analyses": {
+            const vault = servedAt(String(args.vaultPath));
+            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
+            const archive = ".ontology-atlas/analyses/";
+            const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, files })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
+          }
           case command in input.recordFiles ? command : "vault_sent_log": {
             const vaultPath = String(args.vaultPath);
             if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });

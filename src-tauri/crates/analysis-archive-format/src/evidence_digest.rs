@@ -10,9 +10,9 @@
 
 use confined_files::sha256_hex;
 
-use super::analysis_record::AnalysisRecord;
-use super::field_checks::field;
-use super::record_value::RecordValue;
+use crate::analysis_record::AnalysisRecord;
+use crate::field_checks::field;
+use crate::record_value::RecordValue;
 
 fn hex_digest(bytes: &[u8]) -> String {
     format!("sha256:{}", sha256_hex(bytes))

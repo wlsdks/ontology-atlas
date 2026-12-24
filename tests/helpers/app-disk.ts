@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
-import { isRecordFetch, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
+import { analysesAnswer, isRecordFetch, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
 import { saveConflict } from './save-conflict';
 import { askTextCommand } from './text-commands';
 
@@ -31,9 +31,7 @@ export interface AppDisk {
 
 const ROOT = '/vault';
 const COLLECTIONS = '.ontology-atlas/library-collections.json';
-const ANALYSES = '.ontology-atlas/analyses';
 const MIB = 1024 * 1024;
-const MAX_ANALYSIS_RECORD_BYTES = 2_000_000;
 
 export function openAppDisk(files: Record<string, string | Uint8Array> = {}): AppDisk {
   const held = new Map<string, { bytes: Uint8Array; modifiedMs: number }>();
@@ -61,6 +59,7 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
       const record = held.get(RECORD_FILES[command]);
       return recordAnswer(command, record && new TextDecoder().decode(record.bytes));
     }
+    if (command === 'vault_analyses') return analysesAnswer([...held].map(([held, { bytes }]) => [held, new TextDecoder().decode(bytes)]));
     switch (command) {
       case 'vault_path_exists':
         return args.kind === 'directory' ? isFolder(path) : file !== null;
@@ -116,12 +115,6 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         if (current !== (args.expectedContent ?? null)) return false;
         write(COLLECTIONS, content);
         return true;
-      }
-      // src-tauri/src/analysis_archive.rs:read_analysis_record_text
-      case 'read_analysis_record_text': {
-        const { bytes } = find(`${ANALYSES}/${String(args.fileName)}`);
-        if (bytes.length > MAX_ANALYSIS_RECORD_BYTES) throw new Error('analysis record is not a bounded regular file');
-        return new TextDecoder().decode(bytes);
       }
       default:
         throw new Error(`unexpected command: ${command}`);

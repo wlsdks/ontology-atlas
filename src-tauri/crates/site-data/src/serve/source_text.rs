@@ -1,6 +1,9 @@
 //! The commands that read one sent file: its units, a passage, its outline, a search in it, and the
 //! map analysis record, the files a vault keeps for the app and the sent log.
 
+use std::collections::BTreeMap;
+
+use analysis_archive_format::{NewestFiles, record_of_file};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use confined_files::sha256_hex;
@@ -10,6 +13,7 @@ use raw_source_text::{
 };
 use serde::{Deserialize, Serialize};
 use vault_records::VaultRecord;
+use vault_records::analyses::{Analyses, FILES_TOLD};
 use vault_records::log::Pass;
 use vault_records::sent::{ROWS_SHOWN, SentLog};
 
@@ -84,6 +88,19 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
 /// A record as the app's fetch of it tells it for a file of these bytes.
 pub(super) fn answer_record<Told: VaultRecord>(bytes: &str) -> serde_json::Result<Vec<u8>> {
     answer_log(bytes, |file| Told::read(file, || false))
+}
+
+/// The archive as the app's `vault_analyses` tells it for a folder of these files.
+pub(super) fn answer_analyses(files: &BTreeMap<String, String>) -> serde_json::Result<Vec<u8>> {
+    let mut newest = NewestFiles::up_to(FILES_TOLD);
+    for name in files.keys() {
+        newest.add(name.clone());
+    }
+    let read = |name: &str| record_of_file(name, files.get(name).map_or("", String::as_str));
+    match Analyses::of(newest, read, || false) {
+        Pass::ToTheEnd(told) => serde_json::to_vec(&Answer::Ok(told)),
+        Pass::OutOfTime => malformed(&"no time was set"),
+    }
 }
 
 /// The log as the app's `vault_sent_log` tells it for a file of these bytes.

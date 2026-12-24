@@ -3,12 +3,12 @@
 //! and keeps line breaks inside the text, so no YAML reader is needed and the file still opens in
 //! any editor.
 
-use analysis_archive_format::MAX_RECORD_BYTES;
+use crate::archive_place::MAX_RECORD_BYTES;
 use confined_files::frontmatter_tag_is_newer;
 
-use super::analysis_record::{ANALYSIS_SCHEMA, AnalysisRecord, validate};
-use super::record_fault::RecordFault;
-use super::record_value::RecordValue;
+use crate::analysis_record::{ANALYSIS_SCHEMA, AnalysisRecord, validate};
+use crate::record_fault::RecordFault;
+use crate::record_value::RecordValue;
 
 /// The longest metadata block, in UTF-16 units.
 const METADATA_MAX_UNITS: usize = 1_500_000;
@@ -65,9 +65,7 @@ pub fn parse_record(markdown: &str) -> Result<AnalysisRecord, RecordFault> {
         ));
     }
     if frontmatter_tag_is_newer(markdown, "analysis_schema", ANALYSIS_SCHEMA) {
-        return Err(RecordFault::new(
-            "Analysis record was written by a newer Atlas, so this Atlas cannot read it.",
-        ));
+        return Err(RecordFault::Newer);
     }
     let rest = markdown
         .strip_prefix("---\r\n")
@@ -80,7 +78,7 @@ pub fn parse_record(markdown: &str) -> Result<AnalysisRecord, RecordFault> {
         })
         .ok_or_else(|| RecordFault::new("Analysis frontmatter is incomplete."))?;
     let metadata = rest.get(..metadata_end).unwrap_or_default();
-    let mut fields = super::field_checks::Row::new();
+    let mut fields = crate::field_checks::Row::new();
     for line in metadata.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
         let (name, value) = metadata_line(line).ok_or_else(unsupported_metadata)?;

@@ -8,6 +8,8 @@ export interface VaultOperations {
   vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The writes agents in the app asked for in a vault. */
   vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The newest answers agents gave from the map of a vault. */
+  vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The concept sets and Library folders a person saved in a vault. */
   vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
@@ -44,6 +46,13 @@ newer: Count,
  */
 damaged: Count, };
 
+/**
+ * The program that runs the agent, `claude-acp`.
+ */
+export type AgentRuntimeId = string;
+
+export type AgentSessionId = string;
+
 export type AgentState = "planning" | "editing" | "verifying" | "blocked" | "complete";
 
 /**
@@ -62,6 +71,34 @@ newer: Count,
  * Lines that do not read.
  */
 damaged: Count, };
+
+/**
+ * The newest answers of a vault. The counts are of the files read, not of the whole archive.
+ */
+export type Analyses = { "kind": "absent" } | { "kind": "read",
+/**
+ * The newest first.
+ */
+runs: Array<RecordedAnalysis>,
+/**
+ * Whether the archive holds files older than those read.
+ */
+hasOlder: boolean,
+/**
+ * Files a newer Atlas wrote.
+ */
+newer: Count,
+/**
+ * Files that do not read, or no longer hold what they were stamped with.
+ */
+damaged: Count, };
+
+export type AnalysisMode = "meaning" | "architecture";
+
+/**
+ * Where it was asked.
+ */
+export type AnalysisSurface = "map" | "analysis" | "architecture";
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -354,6 +391,28 @@ undone: Array<string> | null,
 rewritten: Array<string> | null, };
 
 /**
+ * One question and its answer.
+ */
+export type RecordedAnalysis = { id: RecordedAnalysisId, createdAt: Moment, mode: AnalysisMode, scope: RecordedScope, request: RecordedRequest, origin: RecordedOrigin, basis: RecordedBasis,
+/**
+ * In Markdown.
+ */
+answer: string, };
+
+export type RecordedAnalysisId = string;
+
+export type RecordedBasis = { sourceFingerprint: string | null, };
+
+export type RecordedOrigin = { surface: AnalysisSurface, runtimeId: AgentRuntimeId, sessionId: AgentSessionId | null, userEventId: TurnEventId, outcome: TurnOutcome, };
+
+/**
+ * What was asked, whole.
+ */
+export type RecordedRequest = { id: TurnEventId, text: string, };
+
+export type RecordedScope = { projectSlug: string | null, projectUid: string | null, targetSlugs: Array<string>, };
+
+/**
  * One pass of a schedule, or a gap.
  */
 export type RoundPass = { id: RunId,
@@ -463,6 +522,13 @@ to: string, purpose: SentPurpose, what: SentWhat, ended: SentEnded, };
  * What left.
  */
 export type SentWhat = { "kind": "vault", chars: Count, } | { "kind": "passages", passages: Count, chars: Count, } | { "kind": "question", chars: Count, } | { "kind": "pasted", chars: Count, } | { "kind": "download", model: string, } | { "kind": "unknown" };
+
+/**
+ * A message of the conversation the answer came from.
+ */
+export type TurnEventId = string;
+
+export type TurnOutcome = "completed" | "cancelled" | "failed";
 
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 

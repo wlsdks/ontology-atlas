@@ -109,6 +109,7 @@
     "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again.",
     "improvementLead": "Prepare a reviewable improvement for this question. Keep the answer’s unknowns and current evidence visible.",
     "historyLimited": "Some history was not read or could not be verified. Missing matches do not mean no earlier analysis exists.",
+    "historyNewer": "{count, plural, one {# earlier analysis was} other {# earlier analyses were}} written by a newer Atlas, so a match may be missing here.",
     "narrowScope": "This selection is unavailable or too large to check. Choose a smaller concept or set.",
     "modelUnknown": "The active model is not confirmed here. Check it in the Agent panel."
   }

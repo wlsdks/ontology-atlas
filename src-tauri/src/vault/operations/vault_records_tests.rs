@@ -8,13 +8,15 @@ use crate::test_folder::TestFolder;
 const LEDGER: &str = "vault_rounds_ledger";
 const CHECK: &str = "vault_finished_check";
 const HEARTBEAT: &str = "vault_agent_heartbeat";
+const ANALYSES: &str = "vault_analyses";
 const COLLECTIONS: &str = "vault_collections";
 const WORK: &str = "vault_agent_work";
 
 const PASS: &str = r#"{"v":1,"id":"p1","startedAt":"2026-12-24T07:00:00Z","endedAt":"2026-12-24T07:00:01Z","outcome":"held"}"#;
 
 /// Each fetch with its file.
-const FETCHES: [(&str, &str); 5] = [
+const FETCHES: [(&str, &str); 6] = [
+    (ANALYSES, "analyses"),
     (COLLECTIONS, "library-collections.json"),
     (WORK, "acp-work.jsonl"),
     (LEDGER, "rounds-ledger.jsonl"),
@@ -33,7 +35,12 @@ fn a_vault_without_the_file_has_none_and_one_that_cannot_be_read_says_so() {
             "{fetch}"
         );
         // A folder where the file belongs, on every system.
-        std::fs::create_dir_all(vault.join(".ontology-atlas").join(file)).unwrap();
+        let place = vault.join(".ontology-atlas").join(file);
+        if fetch == ANALYSES {
+            with_record(&vault, file, "a file where the folder belongs");
+        } else {
+            std::fs::create_dir_all(place).unwrap();
+        }
         assert_eq!(
             page.failure_of(fetch, &vault),
             json!({ "code": "vault-record-unreadable", "class": "outside", "retry": { "kind": "ask" } })
@@ -63,6 +70,30 @@ fn a_newer_rounds_ledger_is_kept_as_it_is() {
     let told = told_of("rounds-ledger.jsonl", &ledger, LEDGER);
     assert_eq!(told["passes"].as_array().map(Vec::len), Some(1));
     assert_eq!((&told["newer"], &told["damaged"]), (&json!(1), &json!(1)));
+}
+
+/// T22: a record is read inside its own folder, as an agent's reading of it is.
+#[test]
+fn the_newest_answers_are_told_and_a_newer_file_is_counted_and_kept() {
+    let run = include_str!(
+        "../../../crates/analysis-archive-format/src/fixtures/run-written-by-the-app.txt"
+    );
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/analysis-record.md");
+    let vault = TestFolder::canonical("vault-records-analyses");
+    let archive = vault.join(".ontology-atlas/analyses");
+    std::fs::create_dir_all(&archive).unwrap();
+    let newer_file = "2026-09-05T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md";
+    let run_file = "2026-11-27T09-15-30-123Z-3f2b7c1e-9d4a-4e8b-a1c6-5d0e7f8a9b10.md";
+    std::fs::write(archive.join(newer_file), newer).unwrap();
+    std::fs::write(archive.join(run_file), run).unwrap();
+    let told = Page::granting(&vault).answer_of(ANALYSES, &vault).unwrap();
+    assert_eq!(told["runs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        (&told["hasOlder"], &told["newer"], &told["damaged"]),
+        (&json!(false), &json!(1), &json!(0))
+    );
+    let held = std::fs::read_to_string(archive.join(newer_file)).unwrap();
+    assert_eq!(held, newer, "[T22] a read changes no byte");
 }
 
 /// T22

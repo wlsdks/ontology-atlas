@@ -61,6 +61,7 @@
 //! `{"error":"<code>: <detail>"}` with the text the command fails with. A line that is no request is
 //! answered `request-malformed`, and the next line is read.
 
+use std::collections::BTreeMap;
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 
@@ -93,8 +94,8 @@ use self::project_source::{
 };
 use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
 use self::source_text::{
-    SentFile, answer_map_analysis_record, answer_read, answer_record, answer_search,
-    answer_sent_log,
+    SentFile, answer_analyses, answer_map_analysis_record, answer_read, answer_record,
+    answer_search, answer_sent_log,
 };
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
@@ -142,6 +143,11 @@ enum Request {
     ActivityLog { bytes: String },
     #[serde(rename = "vault_agent_work")]
     AgentWork { bytes: String },
+    #[serde(rename = "vault_analyses")]
+    Analyses {
+        /// The text of each file of the archive, by its name.
+        files: BTreeMap<String, String>,
+    },
     #[serde(rename = "vault_collections")]
     Collections { bytes: String },
     #[serde(rename = "vault_agent_heartbeat")]
@@ -221,7 +227,7 @@ enum Request {
         request: RankDocumentsRequest,
         /// By position written as text: a tagged line reads no number as a key.
         #[serde(default)]
-        files: std::collections::BTreeMap<String, String>,
+        files: BTreeMap<String, String>,
     },
     #[serde(rename = "open_vault_question_desk")]
     QuestionDesk {
@@ -229,7 +235,7 @@ enum Request {
         request: QuestionDeskRequest,
         /// By path, each page and source the app would read.
         #[serde(default)]
-        files: std::collections::BTreeMap<String, SentDeskFile>,
+        files: BTreeMap<String, SentDeskFile>,
     },
     #[serde(rename = "vault_edit_frontmatter")]
     VaultEditFrontmatter(vault_edit::FrontmatterAsked),
@@ -444,6 +450,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
         Ok(Request::AgentWork { bytes }) => Reply::Now(answer_record::<AgentWork>(&bytes)),
         Ok(Request::Collections { bytes }) => Reply::Now(answer_record::<CollectionsFile>(&bytes)),
+        Ok(Request::Analyses { files }) => Reply::Now(answer_analyses(&files)),
         Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_record::<ActivityLog>(&bytes)),
         Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_record::<HeartbeatRead>(&bytes)),
         Ok(Request::FinishedCheck { bytes }) => {

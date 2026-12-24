@@ -15,6 +15,8 @@ domain = "vault"
 doctest = false
 
 [dependencies]
+# Judges the analysis records, for agents and the page alike.
+analysis-archive-format = { path = "../analysis-archive-format" }
 atlas-contract = { path = "../atlas-contract" }
 # How a line's format number compares with this build's, read as every other record's is.
 confined-files = { path = "../confined-files" }

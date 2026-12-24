@@ -26,7 +26,10 @@ const shippedPage = new Map(
     .map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8')] as const),
 );
 
-/** A name is typed only where the compiler holds it: as the first argument of `call`. */
+/** The functions whose first argument the compiler holds to the names of the operations. */
+const HOLDS_THE_NAME = new Set(['call', 'toldRecord']);
+
+/** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
   const found: string[] = [];
   const spelled = new RegExp(`(['"\`])(?:${[...names].join('|')})\\1`);
@@ -35,7 +38,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
     const visit = (node: ts.Node) => {
       if (ts.isStringLiteralLike(node) && names.has(node.text)) {
         const { parent } = node;
-        const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && parent.expression.text === 'call';
+        const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && HOLDS_THE_NAME.has(parent.expression.text);
         if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call('${node.text}', …)\` of @/shared/lib/atlas-client`);
       }
       ts.forEachChild(node, visit);
@@ -83,6 +86,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(found("void invoke('shelf_book', {});")).toEqual([expect.stringMatching(/^\[T2\] /)]);
     expect(found('const name = `shelf_book`;')).toHaveLength(1);
     expect(found("void call('shelf_book', {}); // 'shelf_book'")).toEqual([]);
+    expect(found("void toldRecord('shelf_book', shelf);")).toEqual([]);
   });
 
   /** The wire types of a page of these files, asked of one command, `shelf_rows`. */
