@@ -12,8 +12,8 @@ import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/r
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
 export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations, CutOffActsOperations, OrganizationOperations {}
 
-/** Each domain's generated map of acts joins here, by `act.ts`, as its operations join above. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet
+/** Empty here: the wrapper of each domain adds its generated map of acts (`declare module`). */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Acts {}
 
 /** An input as a caller holds it: its lists may be read-only. */

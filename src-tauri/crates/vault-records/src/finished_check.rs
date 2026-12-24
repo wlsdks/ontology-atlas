@@ -1,5 +1,5 @@
 //! `map-check-result.json`: the last finished map check, the one the next check's "new" is measured
-//! from. Until S19 of `docs/architecture/migration.md` the page writes it
+//! from. Until S16 of `docs/architecture/migration.md` the page writes it
 //! (`src/entities/library-round/model/map-check-result.ts`). It arrives with a folder as any other
 //! file does, so anything unexpected in it makes the whole file damaged.
 

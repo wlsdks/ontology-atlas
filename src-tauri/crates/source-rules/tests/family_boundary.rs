@@ -841,6 +841,15 @@ const PLANTED: [(&str, &str); 11] = [
     ),
 ];
 
+/// What a family crate could do if its lint file let the planted `name` through.
+fn reached_as(name: &str) -> &'static str {
+    match name {
+        "spawn" => "[R-LIFE-5] a family crate may start a program of its own",
+        "open_options" => "[R-PERS-2] a family crate may write a file of its own",
+        _ => "[R-LINT-1] a family crate may reach the disk by itself",
+    }
+}
+
 /// What a family crate may write: paths and bytes, no disk.
 const CLEAN: &str = "use std::path::{Path, PathBuf};\nuse std::io::Write;\n\
 pub fn f(p: &Path) -> PathBuf { let mut out = Vec::new(); let _ = out.write(b\"x\"); p.join(\"a\") }\n";
@@ -944,7 +953,8 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
             report
                 .lines()
                 .any(|line| line.contains(&places) && line.contains("disallowed")),
-            "{name} was not refused:\n{report}"
+            "{}: {name} was not refused:\n{report}",
+            reached_as(name)
         );
     }
     assert!(
@@ -1347,9 +1357,8 @@ const DOMAINS: [&str; 15] = [
     "shared",
 ];
 
-/// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
-/// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
-/// removed.
+/// The only edges from a rule crate to another rule crate. A new edge needs a line here and
+/// its reason in the pull request, and a line whose edge is gone fails until it is removed.
 const RULE_EDGES: [(&str, &str); 31] = [
     // The page is told these two records by the judge the agents are answered by.
     ("vault-records", "analysis-archive-format"),

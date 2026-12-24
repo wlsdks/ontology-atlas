@@ -1042,8 +1042,11 @@ mod tests {
                 .mode()
                 & 0o777
         };
-        assert_eq!(mode(&folder), 0o700);
-        assert_eq!(mode(&folder.join("log.jsonl")), 0o600);
+        assert_eq!(
+            [mode(&folder), mode(&folder.join("log.jsonl"))],
+            [0o700, 0o600],
+            "[R-PERS-8] others can read what Atlas made in the vault"
+        );
     }
 
     /// Windows hands an unprivileged user a junction but not a symbolic link (`mklink /J`,
