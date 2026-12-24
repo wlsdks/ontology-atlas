@@ -135,7 +135,7 @@ test('a message part runs the suites importing the composed catalogue as a relat
 
 test('a part whose words alone changed is planned, counted and run with the tests that read its namespace', () => {
   const part = 'messages/en/automations.json';
-  const known = { editedParts: [part] };
+  const known = { editedParts: [part], sameProgram: [] };
   const [wide, narrow] = [undefined, known].map((told) => buildImpactPlan({ files: [part], known: told }));
   const [sweep, ...rest] = narrow.lanes.unit.extraCommands.filter(isRelatedSweep);
   assert.deepEqual(rest, []);
@@ -149,6 +149,13 @@ test('a part whose words alone changed is planned, counted and run with the test
   const [before, after] = [wide, narrow].map((plan) => decodePlan(encodeLanePlan(plan)));
   assert.ok(after.testWeight < before.testWeight, 'the machines are counted for the tests that run');
   assert.equal(after.known, undefined, 'a lane is handed the commands, not what they were made from');
+});
+
+test('a manifest edit that leaves the program alone plans none of the tests that ask it', () => {
+  const file = 'src-tauri/Cargo.toml';
+  const sources = (known) => buildImpactPlan({ files: [file], known }).lanes.unit.extraCommands.filter(isRelatedSweep).join(' ').split(' ');
+  assert.ok(sources().includes(SITE_DATA_MODULE));
+  assert.ok(!sources({ editedParts: [], sameProgram: [file] }).some((word) => word.startsWith('scripts/')));
 });
 
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {

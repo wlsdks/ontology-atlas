@@ -197,6 +197,22 @@ test('an edited message part reaches the tests that hold its catalogue and reach
   assert.deepEqual(reach.forChange({ editedParts: [own] }).testsReaching([own]).unit, ['src/words/Agents.test.tsx', 'src/words/Title.test.tsx', 'src/words/disk.test.ts']);
 });
 
+test('a shared file that leaves the site-data program as it was starts none of its tests', () => {
+  const root = path.resolve(import.meta.dirname, '../../..');
+  const real = createTestReach(root);
+  for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+    const all = real.testsReaching([file]).unit;
+    const same = real.forChange({ sameProgram: [file] });
+    // A few tests read the Rust folder themselves, whatever the program is.
+    const left = same.testsReaching([file]).unit;
+    assert.ok(left.length < 10 && all.length > 100, `${file}: ${all.length} tests for another program, ${left.length} for the same`);
+    assert.ok(!same.unseenSources([file]).some((each) => each.startsWith('scripts/')), file);
+    assert.ok(same.nearestTests([file]).every((each) => left.includes(each)), `${file}: the run on this computer`);
+    const withSource = same.testsReaching([file, 'src-tauri/crates/site-data/src/main.rs']).unit;
+    assert.ok(all.every((each) => withSource.includes(each) || left.includes(each)), 'a source of the program beside it starts them all');
+  }
+});
+
 test('only a test whose imports reach child_process can start a program', () => {
   write('src/asks/program.ts', "import { spawnSync } from 'node:child_process';\nimport '../graph/view';\n");
   write('src/asks/through-helper.test.ts', "import { ask } from '@/src/asks/program';\n");

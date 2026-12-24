@@ -31,9 +31,11 @@ const NAMED_PATH = /(['"`])(?![./]*(?:\1|\$))([\w.@()[\]-]+(?:\/[\w.@()[\]-]+)*)
 const GLOBBED_FOLDER = /\bimport\.meta\.glob(?:<[^(]*>)?\(\s*['"]\/([^'"*]+)\/[^'"]*\*/g;
 /** Every reader of the `site-data` program asks it through this module, which computes what the program is built from. */
 export const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
+/** What names a file as an input of the program alone: the module above, and the one that makes the program's digest. */
+const PROGRAM_NAMERS = Object.freeze([SITE_DATA_MODULE, 'scripts/lib/packaging/program-inputs.mjs']);
 
 /** Without a comparison a path may have changed in any way, so it starts every test it can concern. */
-const NOTHING_KNOWN = Object.freeze({ editedParts: [] });
+const NOTHING_KNOWN = Object.freeze({ editedParts: [], sameProgram: [] });
 
 /**
  * Which unit and performance tests a change reaches: through their runtime imports, and for unit
@@ -136,10 +138,11 @@ export function createTestReach(root = process.cwd()) {
     return showing.get(key);
   }
 
-  /** The modules naming `path` or a folder above it. */
-  function namers(path) {
+  /** The modules naming `path` or a folder above it, but the `site-data` program's when `path` leaves that program as it was. */
+  function namers(path, { sameProgram = [] }) {
     const places = path.split('/').map((_, depth, parts) => parts.slice(0, depth + 1).join('/'));
-    return places.flatMap((place) => [...(namedBy.get(place) ?? [])]);
+    const found = places.flatMap((place) => [...(namedBy.get(place) ?? [])]);
+    return sameProgram.includes(path) ? found.filter((from) => !PROGRAM_NAMERS.includes(from)) : found;
   }
 
   /**
@@ -155,7 +158,7 @@ export function createTestReach(root = process.cwd()) {
       if (!locale) return [];
       return known.editedParts?.includes(path) ? testsShowing(locale, namespace) : [`messages/${locale}.json`];
     });
-    return [...new Set([...paths.flatMap((path) => namers(path)), ...composed])].sort();
+    return [...new Set([...paths.flatMap((path) => namers(path, known)), ...composed])].sort();
   }
 
   /**
@@ -179,19 +182,20 @@ export function createTestReach(root = process.cwd()) {
    * the nearest are 1 in the median, 13 at the 90th percentile and 90 at most (2026-12-24).
    * O(edges of the files within that distance) per path.
    */
-  function nearestTests(paths) {
+  function nearestTests(paths, known = NOTHING_KNOWN) {
     const nearest = new Set();
-    for (const path of paths) for (const test of nearestTo(path)) nearest.add(test);
+    for (const path of paths) for (const test of nearestTo(path, known)) nearest.add(test);
     return [...nearest].sort();
   }
 
-  function nearestTo(path) {
+  function nearestTo(path, { sameProgram = [] }) {
     const seen = new Set([path]);
     for (let step = [path]; step.length > 0;) {
       const tests = [];
       const next = [];
       for (let at = 0; at < step.length; at += 1) {
-        for (const from of [...importersOf(step[at], graph), ...(namedBy.get(step[at]) ?? [])]) {
+        const naming = [...(namedBy.get(step[at]) ?? [])].filter((from) => !(sameProgram.includes(step[at]) && PROGRAM_NAMERS.includes(from)));
+        for (const from of [...importersOf(step[at], graph), ...naming]) {
           if (seen.has(from)) continue;
           seen.add(from);
           if (UNIT_TEST.test(from)) { if (!PERF_TEST.test(from)) tests.push(from); }
@@ -206,7 +210,7 @@ export function createTestReach(root = process.cwd()) {
 
   /** The same questions about one change, with what comparing it with its base told (`knownAgainst`). */
   const forChange = (known = NOTHING_KNOWN) => ({
-    nearestTests,
+    nearestTests: (paths) => nearestTests(paths, known),
     testsReaching: (paths) => testsReaching(paths, known),
     unseenSources: (paths) => unseenSources(paths, known),
   });

@@ -517,7 +517,7 @@ function packageScriptSuggestions(existing, deleted, scriptFiles, known) {
 /**
  * @param {{
  *   files?: string[], deletedFiles?: string[], forceFull?: boolean, fullReason?: string | null,
- *   packageScripts?: { changed: string[] } | null, known?: { editedParts: string[] },
+ *   packageScripts?: { changed: string[] } | null, known?: { editedParts: string[], sameProgram: string[] },
  * }} [options] `known` is what comparing with the base told of single paths (`knownAgainst`). `packageScripts` says `package.json` changed only in these `scripts` entries.
  */
 export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null, known } = {}) {
