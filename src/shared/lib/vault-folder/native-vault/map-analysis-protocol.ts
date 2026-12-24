@@ -45,6 +45,7 @@ export type MapAnalysis = { id: string, number: number, origin: MapAnalysisOrigi
 share: MappedShare | null, areas: MapAnalysisAreas | null, concepts: MapAnalysisConcepts, sessions: number, };
 
 /**
- * The record as the map reads it: no file, a file no line of which parses, or its analyses.
+ * The record as the map reads it: no file, a file no line of which parses, or its analyses and how
+ * many lines a newer Atlas wrote beside them.
  */
-export type MapAnalysisRecordState = { "kind": "absent" } | { "kind": "unreadable" } | { "kind": "read", analyses: Array<MapAnalysis>, readAtMs: number, };
+export type MapAnalysisRecordState = { "kind": "absent" } | { "kind": "unreadable" } | { "kind": "read", analyses: Array<MapAnalysis>, newerLines: number, readAtMs: number, };

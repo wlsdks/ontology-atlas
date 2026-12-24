@@ -16,8 +16,6 @@ import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from '../model/catalog';
-import type { SettingId, SettingsSectionId } from '../model/catalog/settings-catalog-entry';
-import { resetChangedSettings, useChangedSettingIds } from '../model/setting-preference';
 import { resolveSettingsSection } from '../model/settings-sections';
 import {
   groupSettingsResults,
@@ -25,6 +23,8 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
+import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
+import { FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
 import { LibraryPane } from './panes/LibraryPane';
@@ -43,9 +43,11 @@ import {
   useSettingsSearchCursor,
 } from './settings-search-controls';
 import { SettingsChangedList } from './settings-changed-list';
-import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
+import { markLandedRow, SettingsPaneHead } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
+import { resetChangedSettings, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
@@ -150,6 +152,7 @@ export function AppSettingsMenu({
   const pendingSettingRef = useRef<SettingId | null>(null);
   // A landing on the pane already shown changes no section, so the tick re-runs the landing.
   const [landingTick, setLandingTick] = useState(0);
+  const landAgain = useCallback(() => setLandingTick((tick) => tick + 1), []);
   const reducedMotion = usePrefersReducedMotion();
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -227,7 +230,7 @@ export function AppSettingsMenu({
       setQuery('');
       setChangedOnly(false);
       setSection(entry.section);
-      setLandingTick((tick) => tick + 1);
+      landAgain();
       if (!open) setOpen(true);
       return true;
     }
@@ -253,9 +256,11 @@ export function AppSettingsMenu({
   useEffect(() => {
     const id = pendingSettingRef.current;
     if (!id || listing || !open) return undefined;
-    pendingSettingRef.current = null;
     const pane = paneRef.current;
     const row = pane?.querySelector<HTMLElement>(`[data-setting-id="${id}"]`);
+    // The row may stand in a group that still loads; its arrival runs this again.
+    if (!row && pane?.querySelector(`[${SETTINGS_ARRIVING_ATTRIBUTE}]`)) return undefined;
+    pendingSettingRef.current = null;
     if (!pane || !row) {
       pane?.scrollTo?.({ top: 0 });
       return undefined;
@@ -284,7 +289,7 @@ export function AppSettingsMenu({
       return;
     }
     pendingSettingRef.current = item.id;
-    setLandingTick((tick) => tick + 1);
+    landAgain();
     showSection(item.section);
   };
 
@@ -499,6 +504,7 @@ export function AppSettingsMenu({
                         ) : (
                           <AboutPane onLeave={leave} />
                         )}
+                        <FeatureSettings section={section} onArrive={landAgain} />
                       </>
                     )}
                   </div>

@@ -121,7 +121,8 @@ impl Fixture {
         fs::write(code.join("src/a.ts"), "export const value = true;\n").unwrap();
         let code = crate::verbatim::canonicalize(&code).unwrap();
         let vault = crate::verbatim::canonicalize(&vault).unwrap();
-        let source_id = crate::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
+        let source_id =
+            ::project_source::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         fs::write(
             vault.join(".ontology-atlas/project-sources.json"),
@@ -233,7 +234,7 @@ fn a_picker_rejected_root_never_offers_source_recovery() {
     let f = Fixture::new();
     let sidecar = f.vault.join(".ontology-atlas/project-sources.json");
     let mut data: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
-    let source_id = crate::source_digest(&[b"folder", b"/"]);
+    let source_id = ::project_source::source_digest(&[b"folder", b"/"]);
     data["bindings"][0]["rootPath"] = json!("/");
     data["bindings"][0]["sourceId"] = json!(source_id);
     data["bindings"][0]["receipt"]["sourceId"] = json!(source_id);
@@ -641,4 +642,105 @@ fn what_the_documents_call_unknown_is_read_as_the_program_sends_it() {
         recorded_reads(&other, &scope).unwrap_err(),
         "reader_unavailable"
     );
+}
+
+/// A shop kept in Git whose person picked only `shop/atlas`: the note is a month older than the
+/// code it cites.
+struct PickedNotes {
+    _folder: tempfile::TempDir,
+    _scope: crate::vault::grants::EnforcedScope,
+    vault: PathBuf,
+    shop: BoundSource,
+    documents: Vec<ReadDocument>,
+}
+
+impl PickedNotes {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let shop = crate::verbatim::canonicalize(folder.path())
+            .unwrap()
+            .join("shop");
+        let vault = shop.join("atlas");
+        fs::create_dir_all(&vault).unwrap();
+        fs::create_dir_all(shop.join("src")).unwrap();
+        fs::write(vault.join("pay.md"), "# Pay\n").unwrap();
+        fs::write(shop.join("src/pay.ts"), "export const pay = 1;\n").unwrap();
+        git(&shop, &["init", "-q"], "2026-01-01T00:00:00Z");
+        git(&shop, &["add", "."], "2026-01-01T00:00:00Z");
+        git(&shop, &["commit", "-qm", "first"], "2026-01-01T00:00:00Z");
+        fs::write(shop.join("src/pay.ts"), "export const pay = 2;\n").unwrap();
+        git(&shop, &["commit", "-qam", "second"], "2026-02-01T00:00:00Z");
+        let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        crate::vault::grants::grant_source_root(&shop);
+        let document = json!({"slug":"pay","body":"# Pay\n","frontmatter":{"path":"src/pay.ts"}});
+        Self {
+            _scope: scope,
+            _folder: folder,
+            vault,
+            shop: BoundSource {
+                root: shop,
+                source_id: String::new(),
+                kind: "git".into(),
+                binding_digest: String::new(),
+            },
+            documents: vec![ReadDocument::of(&document, None).unwrap()],
+        }
+    }
+
+    fn drift(&self) -> changed_code::Drift {
+        read_drift(&self.vault.to_string_lossy(), &self.shop, &self.documents)
+    }
+}
+
+fn git(folder: &Path, args: &[&str], at: &str) {
+    let ran = std::process::Command::new("git")
+        .args(["-c", "user.name=Shop", "-c", "user.email=shop@example.com"])
+        .args(args)
+        .current_dir(folder)
+        .env("GIT_AUTHOR_DATE", at)
+        .env("GIT_COMMITTER_DATE", at)
+        .status()
+        .unwrap();
+    assert!(ran.success(), "git {args:?}");
+}
+
+#[test]
+fn code_newer_than_its_note_is_found_for_a_person_who_picked_only_the_notes() {
+    let picked = PickedNotes::new();
+    let drift = picked.drift();
+    assert_eq!(drift.dates, changed_code::DatesRead::Compared);
+    assert_eq!(drift.rows.len(), 1, "{:?}", drift.rows);
+    assert_eq!(drift.rows[0]["slug"], "pay");
+    assert_eq!(drift.rows[0]["path"], "src/pay.ts");
+}
+
+#[test]
+fn dates_that_cannot_be_read_are_said_to_be_unread() {
+    let mut picked = PickedNotes::new();
+    let not_granted = tempfile::tempdir().unwrap();
+    let shop = std::mem::replace(&mut picked.shop.root, not_granted.path().to_path_buf());
+    assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
+
+    fs::write(shop.join(".git/config"), "[core\n").unwrap();
+    assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
+    let refused = crate::git::code_dates(
+        &BoundSource {
+            root: shop,
+            ..picked.shop
+        },
+        &[],
+    );
+    assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
+}
+
+#[test]
+fn a_folder_without_git_is_said_to_have_no_history() {
+    let picked = PickedNotes::new();
+    fs::remove_dir_all(picked.shop.root.join(".git")).unwrap();
+    let drift = picked.drift();
+    assert_eq!(
+        drift.dates,
+        changed_code::DatesRead::DocumentsWithoutHistory
+    );
+    assert!(drift.rows.is_empty());
 }

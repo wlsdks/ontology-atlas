@@ -13,7 +13,8 @@ import {
 import { useVaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/use-vault-index-status';
 import { probeVectors } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import { ArmedChip, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
 import { formatStoredBytes } from './stored-bytes';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';

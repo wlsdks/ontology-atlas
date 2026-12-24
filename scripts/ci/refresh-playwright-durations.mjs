@@ -4,8 +4,7 @@
 // then pnpm e2e:durations -- output/timings [--run=<run-id>]
 // Every run drops the weights of specs that are gone; with no path it does only that.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 const HISTORY = new URL('../data/playwright-file-durations.json', import.meta.url);
 
@@ -46,7 +45,7 @@ function reportPaths(target) {
     .filter((path) => /(?:^|[\\/])results-\d+\.json$/.test(path));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const args = process.argv.slice(2).filter((arg) => arg !== '--');
   const runId = args.find((arg) => arg.startsWith('--run='))?.slice(6);
   const targets = args.filter((arg) => !arg.startsWith('--'));

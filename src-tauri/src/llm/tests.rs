@@ -1,4 +1,4 @@
-use super::host_of;
+use super::address::host_of;
 use std::fs;
 use std::path::Path;
 
@@ -14,6 +14,7 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = vec![fs::read_to_string(root.join("llm.rs")).unwrap()];
     production_sources(&root.join("llm"), &mut files);
+    files.push(fs::read_to_string(root.join("git/briefing/source_chat.rs")).unwrap());
     let mut signatures = Vec::new();
     for file in files {
         let source = format!("\n{}", file.replace("\r\n", "\n"));

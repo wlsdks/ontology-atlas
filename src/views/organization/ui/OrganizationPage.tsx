@@ -16,7 +16,7 @@ import {
 } from '@/features/work-run';
 import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
-import { useOpenWhereWaiting } from '@/features/agent-attention';
+import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';

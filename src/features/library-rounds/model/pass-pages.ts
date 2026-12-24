@@ -1,4 +1,4 @@
-import type { RoundUndoReason, RoundUndone } from '@/entities/library-round';
+import type { RoundUndone } from '@/entities/library-round';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 import { roundDraftProblem } from './tauri-round-texts';
@@ -31,7 +31,7 @@ const REASON_KEYS = {
   unreadable: 'unreadable',
 } as const;
 
-export const undoneReasonKey = (reason: RoundUndoReason) => REASON_KEYS[reason];
+export const undoneReasonKey = (reason: RoundUndone['reason']) => REASON_KEYS[reason];
 
 export function pageIdentity(path: string): string {
   return path.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC');

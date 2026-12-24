@@ -193,7 +193,7 @@ pub(super) fn download(
     dir: &Path,
     vault: &Path,
     cancel: &AtomicBool,
-) -> (Result<DownloadReport, EmbedError>, Vec<Progress>) {
+) -> (Result<DownloadReport, EmbedError>, Vec<ModelProgress>) {
     let mut seen = Vec::new();
     let mut report = DownloadReport::default();
     let result = Downloader {

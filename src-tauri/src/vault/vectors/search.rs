@@ -8,7 +8,7 @@ use super::memory::SEARCHER_IDLE;
 use super::models::{SourceModel, readable_model};
 use super::types::{FoundState, PassageHit, VectorFailure, VectorFound, VectorSource};
 use super::{Vectors, lock};
-use crate::llm::embed::{EmbedError, MAX_PASSAGE_CHARS};
+use crate::llm::meaning::{EmbedError, MAX_PASSAGE_CHARS};
 use std::sync::Arc;
 use std::time::Duration;
 use vault_index::vectors::{MAX_HITS, Model, Searcher};

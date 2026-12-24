@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { tauriVaultFileExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
@@ -33,7 +33,7 @@ export function AgentConnectionBlock({
         label: t('connection.log'),
         onOpen: () => {
           setRevealFailed(false);
-          void revealTauriVaultFile(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch(() => setRevealFailed(true));
+          void revealTauriVaultFile(vaultPath, SENT_LOG_RELATIVE_PATH).catch(() => setRevealFailed(true));
         },
       }
     : null;
@@ -73,7 +73,7 @@ function useLogExists(vaultPath: string | null, auditCount: number): boolean {
   useEffect(() => {
     if (!vaultPath) return undefined;
     let current = true;
-    void tauriVaultFileExists(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).then((exists) => {
+    void tauriVaultFileExists(vaultPath, SENT_LOG_RELATIVE_PATH).then((exists) => {
       if (current) setFound({ vaultPath, exists });
     });
     return () => {

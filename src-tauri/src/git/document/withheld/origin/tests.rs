@@ -166,7 +166,8 @@ fn import(scratch: &Scratch, name: &str, commits: &[(&[usize], Files<'_>)]) {
         }
     }
     let mut git = Command::new("git")
-        .args(["fast-import", "--quiet"])
+        // Git on Windows writes no name its disk refuses, but reads one that another system committed.
+        .args(["-c", "core.protectNTFS=false", "fast-import", "--quiet"])
         .current_dir(&scratch.work)
         .stdin(Stdio::piped())
         .spawn()

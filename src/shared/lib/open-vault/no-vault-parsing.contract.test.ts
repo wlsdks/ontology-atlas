@@ -23,7 +23,6 @@ const PARSES_A_NOTE: ReadonlyArray<{ what: string; pattern: RegExp }> = [
 
 /** The files that still meet one of those, each with what it reads instead of a note's keys. */
 const NOT_A_NOTE_READER: Readonly<Record<string, string>> = {
-  'src/entities/analysis-record/model/analysis-record.mts': "Atlas's own analysis records, a format this file also writes",
   'src/entities/agent-files/model/agent-files.ts': "the MCP servers an agent's brief grants",
   'src/entities/vault-session/lib/ontology-starter.ts': 'where a starter template takes its uid before it is written',
   'src/features/ontology-blocks/model/merge-plan.ts': "where a picked block's note takes a uid or another slug; Rust read its keys",

@@ -6,8 +6,8 @@ use super::super::models::{Builtin, SourceModel, builtin_model, model_name, read
 use super::super::types::{VectorFailure, VectorSource};
 use super::super::{Vectors, lock};
 use super::{Ended, Entry, Pass, Run, Stage};
-use crate::llm::embed::builtin::{Progress, Stage as ModelStage};
-use crate::llm::embed::{BuildPlan, EmbedError, RunEnd};
+use crate::llm::meaning::{BuildPlan, EmbedError, RunEnd};
+use crate::llm::meaning::{ModelProgress, ModelStage};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -164,7 +164,7 @@ impl Vectors {
         });
         self.report_phase(entry);
         let step = Cell::new(ModelStage::Verify);
-        let mut on_progress = |progress: &Progress| {
+        let mut on_progress = |progress: &ModelProgress| {
             step.set(progress.stage);
             let stage = match progress.stage {
                 ModelStage::Verify | ModelStage::Download => Stage::Downloading {

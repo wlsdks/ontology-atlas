@@ -2,6 +2,9 @@ use super::RECORD_LIMIT;
 use crate::lower_hex::lower_hex;
 use sha2::{Digest, Sha256};
 
+/// The newest record format this build writes and reads.
+pub(super) const RECORD_SCHEMA: &str = "atlas-meaning-transition/v2";
+
 pub(super) fn digest_hex(bytes: &[u8]) -> String {
     lower_hex(&Sha256::digest(bytes))
 }
@@ -77,7 +80,7 @@ pub(super) fn referenced_artifact_digests(
     let schema = header_string(content, "schema")?;
     let proposal = header_value(content, "proposal")?;
     let mut result = std::collections::HashSet::new();
-    if schema == "atlas-meaning-transition/v2" {
+    if schema == RECORD_SCHEMA {
         let artifacts = proposal
             .get("artifacts")
             .and_then(|value| value.as_object())
@@ -127,7 +130,7 @@ pub(super) fn validate_record_envelope(name: &str, content: &str) -> Result<(), 
     }
     if !matches!(
         header_string(content, "schema")?.as_str(),
-        "atlas-meaning-transition/v1" | "atlas-meaning-transition/v2"
+        "atlas-meaning-transition/v1" | RECORD_SCHEMA
     ) {
         return Err("unsupported meaning transition schema".into());
     }

@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import type { GrayAreaRun } from '@/features/gray-area';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
@@ -13,7 +13,7 @@ export interface GrayAreaBasis {
   sourceRoot?: string;
   label?: string;
   /** The answer a request for the sentence to change rests on. */
-  answer?: AnalysisRun;
+  answer?: RecordedAnalysis;
 }
 
 export interface AskedQuestion {

@@ -13,7 +13,6 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 
 import { entryKeys, routeKeys, scriptFilesFrom } from '../lib/web/vite-manifest.mjs';
@@ -167,6 +166,6 @@ export function main(argv, { log = console.log } = {}) {
   return failed ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }

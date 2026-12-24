@@ -68,6 +68,8 @@
   "todoEmptyRepair": "See whether the folder has anything to fix",
   "resultsEmpty": "No finished work yet.",
   "historyEmpty": "Nothing on record yet.",
+  "newerWorkLines": "{count, plural, one {# line of .ontology-atlas/acp-work.jsonl was} other {# lines of .ontology-atlas/acp-work.jsonl were}} written by a newer Atlas, so work may be missing here.",
+  "newerHeartbeat": "A newer Atlas wrote .ontology-atlas/agent-activity.json, so an agent at work now may be missing here.",
   "activityLogUnreadable": "Could not read the agent activity log, so work may be missing here.",
   "askSentence": "{agent} is asking for permission",
   "askSentenceUnknown": "The agent is asking for permission",

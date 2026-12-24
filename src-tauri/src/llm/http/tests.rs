@@ -208,7 +208,7 @@ fn a_post_carries_its_body_and_headers_and_the_app_name() {
     let headers = key();
     let body = "{\"text\":\"first\\nsecond \\\"quoted\\\"\"}";
     send(
-        &Call::post(&url, body.as_bytes()).headers(&headers),
+        &Call::post(&Address::read(&url).unwrap(), body.as_bytes()).headers(&headers),
         Stop::Never,
         None,
     )
@@ -330,9 +330,10 @@ fn a_redirect_comes_back_and_the_key_never_reaches_the_other_host() {
         ));
     });
     let url = server.url("/v1/messages");
+    let address = Address::read(&url).unwrap();
     let headers = key();
     let answer = send(
-        &Call::post(&url, b"{}").headers(&headers),
+        &Call::post(&address, b"{}").headers(&headers),
         Stop::Never,
         None,
     )
@@ -349,7 +350,7 @@ fn a_redirect_comes_back_and_the_key_never_reaches_the_other_host() {
     };
     let with_body = Call {
         redirects: Redirects::FollowHttps(5),
-        ..Call::post(&url, b"vault text")
+        ..Call::post(&address, b"vault text")
     };
     for following in [with_key, with_body] {
         assert!(matches!(

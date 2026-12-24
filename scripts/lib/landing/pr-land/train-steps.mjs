@@ -7,6 +7,7 @@ import {
   driftVerdict,
   ejectComment,
   landedComment,
+  macosUncheckedNote,
   mergeCommitMessage,
   mergeCommitTitle,
   parseCoAuthors,
@@ -17,7 +18,7 @@ import {
   trainCiStep,
   trainTitle,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
+import { readChecks, runInFlight, runStillGoing } from './check-state.mjs';
 import { impactPlanOf, takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
@@ -113,10 +114,12 @@ export function cutTrain({ batch, parent = null, deps, holder, key }) {
 
 /**
  * Read one train's CI once and record its result. Reruns and refires happen here for any train;
- * acting on a result is `settleHead`'s, only for the train at the head.
+ * acting on a result is `settleHead`'s, only for the train at the head. A green that left a macOS
+ * job unchecked is read again, since a runner may take that job while the train waits for its parent.
  */
 export function pollTrain({ train, deps, requiredContexts, args }) {
-  if (train.verdict) return;
+  if (train.verdict && !train.verdict.other?.unchecked) return;
+  train.verdict = null;
   const { gh, log } = deps;
   if (deps.now() > train.giveUpAt) {
     train.verdict = { kind: 'timeout' };
@@ -125,11 +128,8 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
   const trainPr = gh.readPr(train.pr);
   const rollup = trainPr.statusCheckRollup ?? [];
   train.empty = rollup.length === 0 ? train.empty + 1 : 0;
-  const checks = requiredCheckState({ rollup, requiredContexts });
-  const other = otherCheckState({ rollup, requiredContexts, allowFailing: args.allowFailing });
+  const { checks, other } = readChecks({ pr: trainPr, deps, requiredContexts, allowFailing: args.allowFailing });
   const step = trainCiStep({ checks, other, inFlight: runInFlight(trainPr), emptyRollupObservations: train.empty, refires: train.refires });
-  if (step.action === 'green'
-    && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(trainPr.headRefOid ?? train.head) }).state === 'running') return;
 
   if (step.action !== 'red') {
     const lanes = lanesThatCannotReport({ train, trainPr, rollup, checks, step, deps });
@@ -172,7 +172,7 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
     train.verdict = { kind: 'red', plan, failed: step.failed };
     return;
   }
-  train.verdict = { kind: 'green', trainPr, other };
+  train.verdict = { kind: 'green', other };
 }
 
 /**
@@ -230,7 +230,7 @@ function lanesThatCannotReport({ train, trainPr, rollup, checks, step, deps }) {
  * Act on the result of the train at the head, whose base `main` already contains: merge, split,
  * eject, rebuild or give up. `wait` leaves it for the next poll.
  */
-export function settleHead({ train, deps, requiredContexts, token }) {
+export function settleHead({ train, deps, requiredContexts, args, token }) {
   const { gh, git, log } = deps;
   const { verdict, included, branch, base, files } = train;
   const number = train.pr;
@@ -270,13 +270,13 @@ export function settleHead({ train, deps, requiredContexts, token }) {
 
   // The drift check and the merge run under the fast-path lock, the lock a fast-path merge holds
   // between its last check and its merge, so neither can land between the other's check and merge.
-  const { trainPr, other } = verdict;
   if (!takeFastLock(deps, token, number)) {
     log(`a fast-path merge is holding ${FAST_LOCK_REF}; checking again next poll`);
     return { outcome: 'wait' };
   }
   const releaseFast = deps.onExit(() => gh.releaseLock(FAST_LOCK_REF));
   let mergedSha = null;
+  let unchecked = null;
   try {
     // Main may have moved while CI ran; a move into this train's files or one every lane reads
     // matters. For a train that speculated, `base` is the head of the train under it, which `main`
@@ -308,10 +308,20 @@ export function settleHead({ train, deps, requiredContexts, token }) {
       gh.deleteBranch(branch);
       return { outcome: 'rebuild', reason: 'main moved into its files' };
     }
+    // The verdict may be as old as the parent's CI: read the checks again right before the merge.
+    const trainPr = gh.readPr(number);
+    const { checks, other } = readChecks({ pr: trainPr, deps, requiredContexts, allowFailing: args.allowFailing });
+    if (checks.state !== 'green' || other.state !== 'clear') {
+      log(`train #${number} was green and is not any more (${[...checks.failed, ...other.failed].map((c) => `${c.name} ${c.conclusion}`).concat(checks.pending, other.running).join(', ')}); reading it again next poll`);
+      train.verdict = null;
+      return { outcome: 'wait' };
+    }
+    unchecked = other.unchecked;
     for (const name of other.unmatched) log(`--allow-failing named ${name}, which is not failing on this train`);
     const accepted = other.accepted.length > 0 ? `, accepting ${other.accepted.map((c) => `${c.name} ${c.conclusion}`).join(', ')}` : '';
     for (const component of included) component.coAuthors = parseCoAuthors(git.coAuthorLog(base, component.headRefOid));
     log(`train #${number} is green on ${trainPr.headRefOid.slice(0, 9)}${accepted}; preserving original commits from ${included.filter((c) => !c.empty).length} pull request(s)`);
+    if (unchecked) log(`train #${number}: ${macosUncheckedNote(unchecked)}`);
     const merged = gh.mergePr(number, { sha: trainPr.headRefOid, method: 'merge', title: mergeCommitTitle(included), message: mergeCommitMessage(included) });
     mergedSha = merged.sha ?? null;
     if (!merged.ok && gh.readPr(number).state !== 'MERGED') {
@@ -327,7 +337,7 @@ export function settleHead({ train, deps, requiredContexts, token }) {
   log(`train #${number} merged: ${train.url}`);
   waitForMainAt(deps, mergedSha);
   git.fetch(['main', branch, ...included.map((c) => c.headRefName)]);
-  finishComponents({ deps, components: included, trainNumber: number, trainUrl: train.url });
+  finishComponents({ deps, components: included, trainNumber: number, trainUrl: train.url, unchecked });
   gh.deleteBranch(branch);
   return { outcome: 'merged', train: number, landed: included.map((c) => c.number) };
 }
@@ -396,7 +406,7 @@ function waitForMainAt(deps, sha) {
  * Close every component a merged train carried, and delete a branch only when its head is in
  * `origin/main`'s history (`git merge-base --is-ancestor`).
  */
-function finishComponents({ deps, components, trainNumber, trainUrl }) {
+function finishComponents({ deps, components, trainNumber, trainUrl, unchecked }) {
   const { gh, git, log } = deps;
   for (const component of components) {
     const sha = component.headRefOid;
@@ -411,7 +421,7 @@ function finishComponents({ deps, components, trainNumber, trainUrl }) {
     }
     const current = git.revParse(`origin/${component.headRefName}`);
     const branchKept = current !== null && current !== sha;
-    gh.closePr(component.number, landedComment({ trainNumber: trainNumber ?? 'none', trainUrl: trainUrl ?? 'main already contained it', sha, branchKept }));
+    gh.closePr(component.number, landedComment({ trainNumber: trainNumber ?? 'none', trainUrl: trainUrl ?? 'main already contained it', sha, branchKept, unchecked }));
     gh.removeLabel(component.number);
     if (!branchKept) gh.deleteBranch(component.headRefName);
     log(`#${component.number} closed as landed${branchKept ? '; its branch moved after the train took it, so it was kept' : ' and its branch deleted'}`);

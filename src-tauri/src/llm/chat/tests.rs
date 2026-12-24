@@ -6,6 +6,9 @@ use super::*;
 #[cfg(unix)]
 use crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL;
 use crate::llm::tests::temp_vault;
+#[cfg(unix)]
+use crate::llm_audit::tests::only_request;
+use crate::vault_agent_tools::AgentFolder;
 use std::cell::Cell;
 use std::fs;
 
@@ -53,6 +56,7 @@ fn a_loopback_chat_refuses_a_cloud_model_name_before_anything_is_recorded_or_sen
             },
             "{}",
             no_scope(),
+            &AgentFolder::installed(),
             |_| {
                 sent.set(true);
                 Ok(ChatEcho {
@@ -141,6 +145,7 @@ fn a_remote_address_keeps_every_model_and_is_not_asked() {
         },
         "{}",
         no_scope(),
+        &AgentFolder::installed(),
         |_| {
             sent.set(true);
             Ok(ChatEcho {
@@ -174,6 +179,7 @@ fn a_chat_round_trip_refuses_to_send_when_the_audit_line_cannot_be_written() {
             vault_chars: 0,
             tools: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             sent.set(true);
             Ok(ChatEcho {
@@ -211,6 +217,7 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
                 target: "capabilities/payment".into(),
             }],
         },
+        &AgentFolder::installed(),
         |request| {
             assert_eq!(request.url, ANTHROPIC_CHAT_URL);
             Ok(ChatEcho {
@@ -224,8 +231,7 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
     assert_eq!(result.host, "api.anthropic.com");
 
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    assert_eq!(raw.lines().count(), 1, "one round trip, one line");
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["purpose"], "agent");
     assert_eq!(line["outcome"], "ok");
     assert_eq!(line["question"], "이 노드에 빠진 관계 이어줘");
@@ -245,16 +251,6 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
 #[cfg(unix)]
 #[test]
 fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
-    // Writer and reader (`llm-audit-log.ts`) share this fixture; only timestamp and
-    // duration are excluded.
-    let fixture = include_str!("../../../../tests/fixtures/llm-audit-log.sample.jsonl");
-    let expected: serde_json::Value = fixture
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
-        .find(|line| line["purpose"] == "agent")
-        .expect("fixture must contain an agent line");
-
     let vault = temp_vault("chat-fixture");
     chat_with(
         ProviderName::Anthropic,
@@ -274,6 +270,7 @@ fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
                 target: "capabilities/payment".into(),
             }],
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
@@ -282,18 +279,8 @@ fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
         },
     )
     .unwrap();
-    let mut actual: serde_json::Value = serde_json::from_str(
-        fs::read_to_string(llm_audit::audit_log_path(&vault))
-            .unwrap()
-            .trim(),
-    )
-    .unwrap();
-    let mut expected = expected;
-    for volatile in ["at", "durationMs"] {
-        actual[volatile] = serde_json::Value::Null;
-        expected[volatile] = serde_json::Value::Null;
-    }
-    assert_eq!(actual, expected);
+    let log = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
+    llm_audit::tests::assert_is_the_fixture_request(&log, "agent", "ok");
     fs::remove_dir_all(&vault).ok();
 }
 
@@ -314,11 +301,12 @@ fn a_failed_chat_is_still_recorded_before_the_error_surfaces() {
             vault_chars: 0,
             tools: vec![],
         },
+        &AgentFolder::installed(),
         |_| Err("응답을 받지 못했어요: offline".into()),
     );
     assert!(result.is_err());
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "error");
     assert_eq!(line["purpose"], "agent");
     assert_eq!(line["httpStatus"], serde_json::Value::Null);
@@ -342,6 +330,7 @@ fn a_rejected_chat_key_is_recorded_as_denied() {
             vault_chars: 0,
             tools: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 401,
@@ -352,7 +341,7 @@ fn a_rejected_chat_key_is_recorded_as_denied() {
     .unwrap();
     assert_eq!(result.status, 401);
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["outcome"], "denied");
     fs::remove_dir_all(&vault).ok();
 }
@@ -407,6 +396,7 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
             vault_chars: 1_020,
             tools: vec![],
         },
+        &AgentFolder::installed(),
         |request| {
             assert_eq!(request.url, "http://localhost:11434/v1/chat/completions");
             assert_eq!(request.headers.len(), 1);
@@ -421,7 +411,7 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
     assert_eq!(result.host, "localhost:11434");
 
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["provider"], "local");
     assert_eq!(line["host"], "localhost:11434");
     assert_eq!(line["model"], "qwen3:8b");
@@ -455,6 +445,7 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
             vault_chars: 0,
             tools: vec![],
         },
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
@@ -464,7 +455,7 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
     )
     .unwrap();
     let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(
         line["tools"].as_array().unwrap().len(),
         0,
@@ -505,6 +496,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
             },
             &body,
             no_scope(),
+            &AgentFolder::installed(),
             |_| {
                 sent.set(true);
                 Ok(ChatEcho {
@@ -530,7 +522,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
     chat("qwen3:8b", &local, &sent).unwrap();
     assert!(sent.get());
     let raw = fs::read_to_string(llm_audit::audit_log_path(&local)).unwrap();
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["host"], "localhost:11434");
     assert_eq!(line["toolReplies"][0]["tool"], "analyze_repo_structure");
     assert!(!raw.contains("fn secret"));
@@ -599,7 +591,7 @@ fn nothing_here_that_sends_is_reachable_from_another_module() {
         })
         .map(|(name, _, _)| name.as_str())
         .collect();
-    // Another module that sends goes through the agent turn's `send_logged`, which takes a line.
+    // Another module that sends goes through `logged::send_logged`, which takes a line.
     assert_eq!(
         reachable,
         Vec::<&str>::new(),

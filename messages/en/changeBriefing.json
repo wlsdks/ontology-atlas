@@ -32,6 +32,7 @@
     "checkNone": "No check has run in this folder yet. Missing files here come from Git; documents that mention a deleted file and descriptions that fell behind appear after the first check.",
     "scheduleCheck": "Schedule the nightly check",
     "checkFailed": "The last check's result could not be read. Open Automations and press Run now.",
+    "checkNewer": "A newer Atlas wrote the last check's result, so this Atlas cannot read it and keeps it as it is. Update Atlas to see it here.",
     "checkFrom": "From the check of {date}",
     "checkPartial": "{count, plural, one {# concept could not be compared in that check.} other {# concepts could not be compared in that check.}}",
     "checkPartlyListed": "Some folders were not read in that check, so any concepts in them were not compared.",

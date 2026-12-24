@@ -1,3 +1,4 @@
+// @runs-alone: the map keeps the folder it last drew and its pins in a module, which another file would read.
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { fromFlatLayoutReply } from "./flat-layout-request";
 import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";

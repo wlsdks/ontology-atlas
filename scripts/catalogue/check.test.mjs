@@ -31,5 +31,5 @@ it('names tests that are there, because a filter that finds none says nothing', 
   for (const name of names) assert.match(rust, new RegExp(`(?:fn|mod) ${name}`));
   const listed = domains(ROOT);
   assert.ok(listed.length > 0, 'no domain read');
-  for (const { operations } of listed) assert.match(readFileSync(path.join(ROOT, operations, 'generated_types_tests.rs'), 'utf8'), /fn the_committed_typescript_matches_the_rust_types/);
+  for (const { operations, contract } of listed) assert.match(readFileSync(path.join(ROOT, contract ? 'src-tauri/src/features' : operations, 'generated_types_tests.rs'), 'utf8'), /fn the_committed_typescript_matches_the_rust_types/);
 });

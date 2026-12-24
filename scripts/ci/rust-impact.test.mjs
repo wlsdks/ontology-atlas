@@ -273,6 +273,8 @@ test('a string literal names a repository path once its leading slashes and pare
   assert.equal(repositoryPathOf('/../app/styles/tokens.css'), 'app/styles/tokens.css');
   assert.equal(repositoryPathOf('docs/'), null, 'one segment names too much');
   assert.equal(repositoryPathOf('a {} b/c'), null);
+  assert.equal(repositoryPathOf('src/features/{folder}/contract.ts'), 'src/features/{folder}/contract.ts');
+  assert.equal(repositoryPathOf('src/features/{file}'), null, 'a file with no name of its own is any file');
   assert.equal(repositoryPathOf('src-tauri/crates/x'), null, 'inside the workspace, folders decide');
 });
 
@@ -422,9 +424,12 @@ test('a change of macOS-only code, the toolchain or this workflow waits for macO
     'src-tauri/src/system_calls/macos/host.rs', 'src-tauri/src/app_shell/tray.rs', 'src-tauri/Info.plist',
     'rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs',
   ]) {
-    const { started, left } = startedBy('pull_request', ['docs/FEATURES.md', file]);
-    assert.deepEqual(MACOS_OUTPUTS.filter((output) => started.includes(output)), [...MACOS_OUTPUTS], file);
-    assert.deepEqual(left, [], file);
+    // The push plans what its pull request did, so a landing that left macOS unchecked starts it on main.
+    for (const event of ['pull_request', 'push']) {
+      const { started, left } = startedBy(event, ['docs/FEATURES.md', file]);
+      assert.deepEqual(MACOS_OUTPUTS.filter((output) => started.includes(output)), [...MACOS_OUTPUTS], `${event}: ${file}`);
+      assert.deepEqual(left, [], file);
+    }
   }
   const unread = outputsForEvent(planOutputs(planChanges([{ path: 'src-tauri/src/main.rs' }], GRAPH), SETS), { event: 'pull_request', paths: null });
   assert.equal(unread.outputs.macos, true, 'a change that cannot be read runs everything');

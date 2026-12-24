@@ -60,4 +60,4 @@ function main() {
   console.log(`froze ${bundle.files.length} files of ${bundle.folder} at ${bundle.from.slice(0, 10)} into ${path.relative(repoRoot, target)}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();

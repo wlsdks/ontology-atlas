@@ -51,6 +51,13 @@ beforeEach(() => {
 });
 
 describe('the Concept sets page', () => {
+  it('says a newer Atlas saved the file, and offers nothing that would write over it', async () => {
+    mocks.load.mockImplementation(async () => ({ parsed: { status: 'newer' }, expectedContent: null }));
+    page();
+    expect(await screen.findByText(words.newerTitle)).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('starts a set here from the concept pressed, without leaving for the map', async () => {
     page();
     const rows = await screen.findByTestId('library-collections-starting-concepts');

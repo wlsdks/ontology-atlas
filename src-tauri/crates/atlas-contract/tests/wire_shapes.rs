@@ -236,14 +236,25 @@ fn a_moment_moves_by_a_duration_as_far_as_one_can_be_written() {
     }
 }
 
+#[wire(input)]
+#[derive(Debug, PartialEq)]
+struct ShelfNoteInput {
+    note: Text<4>,
+    by_whom: Option<Text<4>>,
+}
+
 #[test]
-fn a_text_is_refused_over_its_bytes_or_with_a_control_character() {
-    let read = |text: &str| serde_json::from_value::<Text<6>>(json!(text));
-    for taken in ["", "abcdef", "가나", "a\n\tb"] {
-        assert_eq!(read(taken).expect("within its limit").as_str(), taken);
-    }
-    for refused in ["abcdefg", "가나a", "a\0b", "a\u{1b}b"] {
-        let said = read(refused).err().expect("refused").to_string();
-        assert!(!said.contains(refused), "{said}");
-    }
+fn a_text_is_refused_over_its_limit_and_is_a_string_to_the_page() {
+    let read = |note: &str| serde_json::from_value::<ShelfNoteInput>(json!({ "note": note }));
+    assert_eq!(
+        read("넷이다!").expect("four characters").note.as_str(),
+        "넷이다!"
+    );
+    let refused = read("다섯이다!").expect_err("five characters");
+    assert!(
+        refused.to_string().contains("over 4 characters"),
+        "{refused}"
+    );
+    let page = ShelfNoteInput::inline(&Config::new());
+    assert_eq!(page, "{ note: string, byWhom?: string | null, }");
 }

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
-import { useOpenWhereWaiting } from "@/features/agent-attention";
+import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { opensLocally } from "@/features/vault-agent";
 import {
   dismissSourceCopy,

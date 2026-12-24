@@ -14,9 +14,10 @@ use super::super::commits::message::MessageBody;
 use super::super::document::NamedCommit;
 use super::super::document::withheld::{DiffedFile, GuardedChange, RENAMES, UNPAIRED};
 use super::super::repo::find_repo_root;
-use super::super::runner::{run_git, validate_vault_dir};
+use super::super::runner::run_git;
 use super::{COMMIT_FIELDS, COMMIT_FORMAT, GitPastCommit, read_records};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

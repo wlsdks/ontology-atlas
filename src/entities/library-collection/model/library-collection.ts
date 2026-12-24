@@ -1,5 +1,7 @@
+import type { CollectionFolder, CollectionItem, CollectionsFile } from '@/shared/contract/vault';
+
 const LIBRARY_COLLECTIONS_SCHEMA = 'ontology-atlas/library-collections/v1' as const;
-export const LIBRARY_COLLECTIONS_MAX_BYTES = 1024 * 1024;
+const LIBRARY_COLLECTIONS_MAX_BYTES = 1024 * 1024;
 
 type LibraryCollectionTarget =
   | { kind: 'source' | 'wiki'; path: string }
@@ -32,10 +34,10 @@ export interface LibraryCollections {
   items: LibraryCollectionItem[];
 }
 
-export type LibraryCollectionsParseResult =
-  | { status: 'missing'; value: LibraryCollections }
-  | { status: 'ready'; value: LibraryCollections }
-  | { status: 'corrupt' | 'unsupported'; raw: string; reason: string };
+/** What Rust told of the file (`src-tauri/crates/vault-records/src/collections.rs`). */
+export type LibraryCollectionsReading =
+  | { status: 'missing' | 'ready'; value: LibraryCollections }
+  | { status: Exclude<CollectionsFile['kind'], 'absent' | 'blank' | 'ready'> };
 
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
@@ -103,21 +105,23 @@ function validate(value: unknown): LibraryCollections {
     if (placements.has(placement)) throw new Error('This target is already saved in the folder.');
     placements.add(placement);
   }
-  return { schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
+  // A field this build does not know is another writer's, so a save carries it.
+  return { ...record, schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
 }
 
-export function parseLibraryCollections(raw: string | null): LibraryCollectionsParseResult {
-  // An empty file (an interrupted first save) is the missing state, or the person could never save;
-  // its exact bytes still travel so the next save cannot overwrite a concurrent writer.
-  if (raw === null || raw.trim() === '') return { status: 'missing', value: emptyLibraryCollections() };
-  if (new TextEncoder().encode(raw).byteLength > LIBRARY_COLLECTIONS_MAX_BYTES) return { status: 'corrupt', raw, reason: 'The collection file exceeds the 1 MiB limit.' };
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return { status: 'corrupt', raw, reason: 'The collection file is not valid JSON.' }; }
-  if (!parsed || typeof parsed !== 'object' || (parsed as { schema?: unknown }).schema !== LIBRARY_COLLECTIONS_SCHEMA) {
-    return { status: 'unsupported', raw, reason: 'The collection file uses an unsupported schema version.' };
-  }
-  try { return { status: 'ready', value: validate(parsed) }; }
-  catch (error) { return { status: 'corrupt', raw, reason: error instanceof Error ? error.message : String(error) }; }
+function folderOf({ other, constellation, ...folder }: CollectionFolder): LibraryCollectionFolder {
+  if (!constellation) return { ...other, ...folder };
+  const { purpose, createdAt, updatedAt } = constellation;
+  return { ...other, ...folder, presentation: 'constellation', ...(purpose === null ? {} : { purpose }), createdAt, updatedAt };
+}
+
+function itemOf({ other, target: { other: beside, ...target }, ...item }: CollectionItem): LibraryCollectionItem {
+  return { ...other, ...item, target: { ...beside, ...target } };
+}
+
+/** The file as Rust told it. A field this build does not know stands in its entry, so a save carries it. */
+export function libraryCollectionsOf({ folders, items, other }: Pick<Extract<CollectionsFile, { kind: 'ready' }>, 'folders' | 'items' | 'other'>): LibraryCollections {
+  return { ...other, schema: LIBRARY_COLLECTIONS_SCHEMA, folders: folders.map(folderOf), items: items.map(itemOf) };
 }
 
 export function serializeLibraryCollections(value: LibraryCollections): string {

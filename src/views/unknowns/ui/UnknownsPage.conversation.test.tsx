@@ -45,7 +45,7 @@ vi.mock('@/widgets/acp-chat-panel/model/use-vault-agent-runtime', () => {
   return { useVaultAgentRuntime: () => answer };
 });
 
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { workRuns } from '@/features/work-run';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';

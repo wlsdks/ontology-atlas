@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { SourceTextAnswer, SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { RECORD_FILES, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 
 /**
@@ -9,7 +9,7 @@ import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-sourc
  */
 export async function answerSourceText(page: Page): Promise<void> {
   await serveFakeSourceSearch(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((recordFiles) => {
     type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
     const host = window as unknown as FakeSourceSearchWindow & {
       __TAURI_INTERNALS__: { invoke: Invoke };
@@ -32,6 +32,14 @@ export async function answerSourceText(page: Page): Promise<void> {
         if ("ok" in answered) return answered.ok;
         throw answered.error;
       }
+      const record = recordFiles[command];
+      if (record) {
+        const rootPath = String(args.vaultPath);
+        if (!(await invoke("vault_path_exists", { rootPath, relativePath: record, kind: "file" }))) return { kind: "absent" };
+        const answered = await host.__readSourceText({ command, content: (await fileAt(rootPath, record)).content });
+        if ("ok" in answered) return answered.ok;
+        throw answered.error;
+      }
       if (!["read_source_units", "read_source_passage"].includes(command)) return invoke(command, args, options);
       const { rootPath, relativePath, anchor } = args as { rootPath: string; relativePath: string; anchor?: string };
       const answered = await host.__readSourceText({ command, relativePath, anchor, ...(await fileAt(rootPath, relativePath)) });
@@ -39,5 +47,5 @@ export async function answerSourceText(page: Page): Promise<void> {
       // A command fails with a string, not an Error, as the native bridge delivers it.
       throw answered.error;
     };
-  });
+  }, RECORD_FILES as Record<string, string>);
 }

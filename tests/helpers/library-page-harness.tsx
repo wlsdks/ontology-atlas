@@ -14,7 +14,8 @@ import { expect } from 'vitest';
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { folderOnDisk, HeldOpen } from '@/entities/vault-session/model/held-folder/held-open';
 import { VaultConflictError } from '@/entities/vault-session/model/local-vault/vault-identity-guards';
-import { readVaultSidecarStatuses } from '@/entities/vault-session/model/local-vault/vault-sidecars';
+import { VAULT_SIDECARS } from '@/entities/vault-session/model/local-vault/sidecar-paths';
+import { SidecarReadings } from '@/entities/vault-session/model/local-vault/sidecar-readings';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
@@ -83,7 +84,7 @@ Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: E
 
 /** The vault's state as the session makes it of the revision `open` holds, with the sidecars read again. */
 async function folderState(open: HeldOpen, handle: FileSystemDirectoryHandle): Promise<FixedVault> {
-  const sidecars = await readVaultSidecarStatuses(handle);
+  const sidecars = (await new SidecarReadings().read(handle, VAULT_SIDECARS)).take();
   const { manifest, fileHandles, imageHandles, sourceHandles } = open.held()!;
   return { ...sidecars, status: 'loaded', handle, manifest, fileHandles, imageHandles, sourceHandles, lastLoadedAt: 1, example: false, partialTotal: 0 };
 }
@@ -314,9 +315,12 @@ export function pathsUnder(bridge: LibraryBridge, folder: string) {
   return [...bridge.files.keys()].filter((path) => path.startsWith(`${folder}/`));
 }
 
-/** Waits until the agent holds a request the page sent. */
+/**
+ * Waits until the agent holds a request the page sent. The agent starts first, about 0.4 s on an idle
+ * computer, so the usual one second is too short beside a whole run.
+ */
 export async function prompted(bridge: LibraryBridge, count = 1) {
-  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
+  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count), { timeout: 3000 });
   await waitFor(() => expect(bridge.agent.prompting).toBe(true));
 }
 

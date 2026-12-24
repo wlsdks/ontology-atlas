@@ -425,7 +425,7 @@ fn an_abort_git_never_ends_is_done_or_undone() {
         let hangs = format!("case \" $* \" in *' --abort '*) {first} exec sleep 60;; esac");
         let _git = with_git(&planted, "2.54.0", &hangs);
         let folder = planted.work.with_file_name("programs");
-        let _short = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(5));
+        let _short = crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(5));
         let question = question["question"].as_str().unwrap().to_string();
         let answer = git_merge_abort(planted.vault(), question);
         if is_done {

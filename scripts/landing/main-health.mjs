@@ -13,7 +13,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { mainHealthWarnings } from '../lib/landing/pr-land/main-health.mjs';
@@ -94,7 +93,7 @@ function sessionStart() {
   process.stdout.write(text);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   if (process.argv.includes('--session-start')) {
     sessionStart();
   } else {

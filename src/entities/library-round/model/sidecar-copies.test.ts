@@ -31,11 +31,11 @@ function beforeSaves(path: string, times: number, change: (save: number) => void
 }
 
 const line = (id: string): MapCheckLedgerLine => ({
-  v: 1, id, roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock', startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z',
-  outcome: 'notChecked', end: 'stopped', counts: null, branch: null, otherBranch: null, detail: null, wallMs: 1, cpuMs: 1, newest: [],
+  id, roundId: 'nightly', roundName: 'Check the map', trigger: 'clock', startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z',
+  end: 'stopped', counts: null, branch: null, otherBranch: null, detail: null, wallMs: 1, cpuMs: 1, newest: [],
 });
 const ids = () => (disk.text(LEDGER) ?? '').split('\n').filter(Boolean).map((text) => (JSON.parse(text) as { id: string }).id);
-const otherAppends = (id: string) => disk.write(LEDGER, `${disk.text(LEDGER) ?? ''}${JSON.stringify(line(id))}\n`);
+const otherAppends = (id: string) => disk.write(LEDGER, `${disk.text(LEDGER) ?? ''}${JSON.stringify({ v: 1, ...line(id) })}\n`);
 const round = (id: string): RoundRecord => ({
   id, name: id, kind: 'ontology', cadence: { every: '6h' }, enabled: true, query: '', createdAt: '2026-12-16T00:00:00.000Z', nextDueAt: '2099-01-01T00:00:00.000Z',
 });
@@ -71,7 +71,7 @@ describe('a file two copies of the app write', () => {
   it('replaces the last finished check whole, so the copy that finished later wins', async () => {
     const file = openFinishedMapCheckFile(disk.folder);
     const check: FinishedMapCheck = {
-      v: 1, id: 'own', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
+      id: 'own', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
       totalFindings: 0, tooMany: false, isFirst: false, newKnown: true, findings: [],
     };
     await file.replace(check);

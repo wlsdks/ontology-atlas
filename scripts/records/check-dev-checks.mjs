@@ -48,6 +48,6 @@ export function runDevChecksCheck(argv, io = console, { cwd = process.cwd() } = 
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   process.exitCode = runDevChecksCheck(process.argv.slice(2));
 }

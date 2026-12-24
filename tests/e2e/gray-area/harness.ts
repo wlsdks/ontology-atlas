@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import { recordFakes } from '../../helpers/record-fakes';
+import { fakeOperations } from '../fake-operations';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitForAnimationsDone } from '../settle';
@@ -127,15 +129,10 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
         await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: `${ANALYSES}/${String(fileName)}`, content, over: 'uncheckedAppRecord' });
         return { fileName, created: true };
       },
-      async read_analysis_record_text({ fileName }) {
-        return host.__atlasLibraryWorkHarness!.snapshot().files[`${ANALYSES}/${String(fileName)}`];
-      },
-      async read_library_collections() { return host.__atlasLibraryWorkHarness!.snapshot().files[COLLECTIONS] ?? null; },
       async write_library_collections({ content }) {
         await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: COLLECTIONS, content, over: 'uncheckedAppRecord' });
-        return { written: true, currentContent: content };
+        return true;
       },
-      async gray_area_change() { await release(); return gray.change; },
     };
     const wrap = (internals: { invoke: Invoke }) => {
       const { invoke } = internals;
@@ -151,6 +148,18 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     if (internals) internals = wrap(internals);
     Object.defineProperty(host, '__TAURI_INTERNALS__', { configurable: true, get: () => internals, set: (value) => { internals = wrap(value); } });
   }, { snapshot, change, sourcePath });
+  await fakeOperations(page, {
+    vault_analyses: async (input) => {
+      const { files: held } = await work.snapshot(page);
+      return recordFakes((path) => held[path], () => Object.keys(held)).vault_analyses!(input);
+    },
+    gray_area_change: (input) => page.evaluate(async (args) => {
+      const { __gray: gray } = window as unknown as GrayAreaWindow;
+      gray.calls.push({ command: 'gray_area_change', args });
+      while (gray.held) await new Promise((resolve) => setTimeout(resolve, 20));
+      return gray.change;
+    }, input),
+  });
   await openFolderFromFirstRun(page, locale);
   if (concept === null) return work;
   await page.goto(`/${locale}/topology/?p=${concept}&guides=off&e2e=1`);

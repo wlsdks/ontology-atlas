@@ -8,7 +8,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { IMPROVEMENT_GROUPS } from '../lib/docs/doc-types.mjs';
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
@@ -64,7 +64,7 @@ export function improvementsIndexProblems(root = ROOT) {
   return [{ file: IMPROVEMENTS_INDEX, key: 'index', message: 'does not match the files it lists; run `pnpm improvements:index`' }];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   writeFileSync(path.join(ROOT, IMPROVEMENTS_INDEX), improvementsIndex());
   console.log(`[improvements:index] wrote ${IMPROVEMENTS_INDEX}`);
 }

@@ -383,6 +383,6 @@ export async function runCiLane({ argv = process.argv.slice(2), env = process.en
   }
 }
 
-if (process.argv[1]?.endsWith('run-ci-lane.mjs')) {
+if (import.meta.main) {
   runCiLane().then((code) => { process.exitCode = code; });
 }

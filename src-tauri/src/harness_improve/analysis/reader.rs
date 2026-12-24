@@ -221,7 +221,9 @@ impl<'k> Tally<'k> {
     }
 
     fn line(&mut self, bytes: &[u8]) {
-        let Ok(record) = serde_json::from_slice::<Line>(bytes) else {
+        let Ok(record) =
+            whole_characters::read_or_mend(bytes, |json| serde_json::from_slice::<Line>(json))
+        else {
             return;
         };
         let Some(kind) = record.kind.as_ref().and_then(|word| word.0.as_deref()) else {

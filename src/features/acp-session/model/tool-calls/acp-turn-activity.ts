@@ -1,3 +1,5 @@
+import { cutText } from '@/shared/lib/cut-text';
+
 import { canonicalToolTitle } from './tool-label';
 import { readToolTargets } from './tool-targets';
 import type {
@@ -33,7 +35,7 @@ const DONE_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
 function boundedSummary(value: string | null | undefined): string | null {
   const compact = value?.replace(/\s+/g, ' ').trim();
   if (!compact) return null;
-  return compact.length <= 160 ? compact : `${compact.slice(0, 159).trimEnd()}…`;
+  return compact.length <= 160 ? compact : `${cutText(compact, 159).trimEnd()}…`;
 }
 
 function latestUserText(events: readonly AcpEvent[]): string | null {

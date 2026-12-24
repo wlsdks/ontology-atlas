@@ -9,8 +9,9 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::repo::find_repo_root;
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod own_config;
 mod settings;

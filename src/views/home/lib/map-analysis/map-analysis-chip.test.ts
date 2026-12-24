@@ -25,7 +25,7 @@ const analysis = (number: number, fields: Partial<MapAnalysis> = {}): MapAnalysi
   sessions: 1,
   ...fields,
 });
-const read = (...analyses: MapAnalysis[]): MapAnalysisRecordState => ({ kind: 'read', analyses, readAtMs: NOW });
+const read = (...analyses: MapAnalysis[]): MapAnalysisRecordState => ({ kind: 'read', analyses, newerLines: 0, readAtMs: NOW });
 const line = (offMap: number) => figures(offMap).share;
 const base = { hasProject: true, noteShare: line(38), record: read(analysis(3)), pressRunning: false, turnRunning: false, turnCompletedAtMs: null, mapEmpty: false, nowMs: NOW };
 
@@ -125,6 +125,13 @@ describe('the map analysis chip', () => {
     const recordOnly = mapAnalysisChipModel({ ...base, noteShare: null });
     expect(recordOnly?.share).toEqual({ mapped: 62, total: 100, percent: 62 });
     expect(recordOnly?.offMap).toBe(0);
+  });
+
+  it('names no first build over lines of a newer Atlas, and counts them', () => {
+    const record: MapAnalysisRecordState = { kind: 'read', analyses: [], newerLines: 2, readAtMs: NOW };
+    const model = mapAnalysisChipModel({ ...base, turnRunning: true, record });
+    expect(model?.pill).toEqual({ kind: 'running', percent: 62 });
+    expect(model?.newerLines).toBe(2);
   });
 
   it('never reads a line dated after the clock as analyzing now', () => {

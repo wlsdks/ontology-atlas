@@ -5,10 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
-const catalog: Record<string, unknown> = Object.fromEntries(
-  readdirSync(path.join(ROOT, 'messages/en')).filter(file => file.endsWith('.json'))
-    .map(file => [file.slice(0, -5), JSON.parse(readFileSync(path.join(ROOT, 'messages/en', file), 'utf8'))]),
-);
+const catalog = JSON.parse(readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8')) as Record<string, unknown>;
 
 function hasMessage(key: string) {
   let node: unknown = catalog;

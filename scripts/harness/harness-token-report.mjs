@@ -209,7 +209,7 @@ async function main(argv) {
   else console.log(formatReport(runs, readBudget(root)).join('\n'));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(`[harness:tokens] ${error.message}`);
     process.exitCode = 1;

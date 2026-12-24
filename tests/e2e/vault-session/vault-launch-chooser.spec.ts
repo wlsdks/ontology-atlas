@@ -232,6 +232,35 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     ).toBeLessThanOrEqual(labelFits.clientWidth);
   });
 
+  test('the question of a removal covers no folder, and its button stays under the pointer', async ({ page }) => {
+    test.setTimeout(240_000);
+    await installDesktopRailRuntime(page, {}, undefined, {
+      replaceFixture: true,
+      folders: { [FIRST_FOLDER]: VAULT_SEED, [SECOND_FOLDER]: VAULT_SEED },
+      removalTakes: { [SECOND_FOLDER]: { maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/shop-code'] } },
+    });
+    await seedKnownDesktopFolders(page, [
+      { path: FIRST_FOLDER, hoursAgo: 1 },
+      { path: SECOND_FOLDER, hoursAgo: 2 },
+    ]);
+    await page.goto('/en/?e2e=1&guides=off', { waitUntil: 'domcontentloaded' });
+    const row = page.getByTestId('recent-vault-row').filter({ hasText: SECOND_FOLDER.split('/').pop() });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await row.hover();
+    const forget = row.getByTestId('recent-vault-forget');
+    const before = await forget.boundingBox();
+    await forget.click();
+    const question = row.getByTestId('recent-vault-forget-question');
+    await expect(question).toContainText('shop/docs/ontology stays on the list');
+    expect(await forget.boundingBox()).toEqual(before);
+
+    const asked = (await question.boundingBox())!;
+    for (const covered of await page.locator('[data-testid="recent-vault-open"], [data-testid="recent-vault-actions"]').all()) {
+      const box = (await covered.boundingBox())!;
+      expect(box.y + box.height <= asked.y || asked.y + asked.height <= box.y).toBe(true);
+    }
+  });
+
   test('a folder the system refuses to read says so before it is pressed', async ({ page }) => {
     test.setTimeout(240_000);
     await installDesktopRailRuntime(page, {}, undefined, {

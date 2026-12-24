@@ -10,13 +10,16 @@ pub(crate) mod reads;
 mod rpc;
 pub(crate) mod scope;
 
+use crate::git::verify_identity;
+use crate::vault::project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
+use crate::vault::read::read_text_without_links;
 use changed_code::read_drift;
 use documents::ReadDocument;
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
-    digest, excerpt_source_path, observe_scoped_source, read_text, resolve_binding,
-    safe_source_path, source_witness, vault_digest, verify_identity,
+    digest, excerpt_source_path, observe_scoped_source, safe_source_path, source_witness,
+    vault_digest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -231,7 +234,7 @@ fn read_evidence(
     checked: &CheckedVault<'_>,
     project_slug: String,
     selected_uids: Vec<String>,
-    binding: scope::BoundSource,
+    binding: BoundSource,
     body_digest: String,
 ) -> Result<Value, String> {
     let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
@@ -339,7 +342,7 @@ fn read_evidence(
         .iter()
         .map(|path| source_witness(&binding.root, &source, path))
         .collect();
-    let drift = read_drift(vault_path, &binding.root, &documents);
+    let drift = read_drift(vault_path, &binding, &documents);
     let documents: Vec<Value> = documents
         .into_iter()
         .chain(beside)
@@ -456,7 +459,7 @@ fn check_basis(
         if !excerpt_source_path(Path::new(path)) {
             return Ok(false);
         }
-        let text = read_text(&binding.root, Path::new(path))?;
+        let text = read_text_without_links(&binding.root, Path::new(path))?;
         if text.as_bytes().contains(&0)
             || text.len() > 256 * 1024
             || digest(text.as_bytes()).trim_start_matches("sha256:")
@@ -485,8 +488,7 @@ pub fn preview_gray_area_scope(
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
         let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
-        let binding =
-            scope::resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
+        let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
         if let Some(reason) = crate::vault_root_rejection(&binding.root) {
             return Err(json!(format!("vault-root-rejected:{reason}")));
         }
@@ -558,7 +560,8 @@ mod unsupported_platform_tests {
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
-        let source_id = crate::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
+        let source_id =
+            ::project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();
@@ -594,7 +597,9 @@ mod unsupported_platform_tests {
             Some("unsupported_platform")
         );
         assert_eq!(
-            read_text(&root, Path::new("source.ts")).err().as_deref(),
+            read_text_without_links(&root, Path::new("source.ts"))
+                .err()
+                .as_deref(),
             Some("unsupported_platform")
         );
         assert_eq!(

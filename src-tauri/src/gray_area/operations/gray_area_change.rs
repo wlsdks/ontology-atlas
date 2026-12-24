@@ -4,13 +4,14 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 
 use crate::gray_area::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::gray_area::reads::Reads;
-use crate::gray_area::scope::{resolve_binding, verify_identity};
+use crate::git::verify_identity;
 use crate::vault::asked_vault::{AskedVault, GrantedVault, VaultRefused};
+use crate::vault::project_binding::resolve_binding;
 
 /// Read when a finding opens, since Git looks for secrets in everything between the two commits.
 pub(crate) struct GrayAreaChange;
 
-/// No path, name, commit or date is longer, in bytes.
+/// No path, name, commit or date is longer, in characters.
 const MOST: usize = 4096;
 
 #[wire(input)]

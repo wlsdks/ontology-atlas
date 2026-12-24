@@ -138,7 +138,8 @@
     "partial": "回答还没写完就结束了。已写的内容在对话中。可以再次提问。",
     "chooseScopeAction": "选择范围",
     "refused": "此次调查未启动。请检查所选证据和智能体的权限模式，然后重新明确启动。",
-    "historyLimited": "部分历史未读取或无法验证。没有匹配结果不代表此前未进行分析。"
+    "historyLimited": "部分历史未读取或无法验证。没有匹配结果不代表此前未进行分析。",
+    "historyNewer": "有 {count, number} 次先前分析由较新的 Atlas 写入，这里可能缺少匹配结果。"
   },
   "elapsedSeconds": "{seconds} 秒",
   "elapsedMinutes": "{minutes} 分 {seconds} 秒",

@@ -1,20 +1,17 @@
 // The run's start line is synced before its first request and closed by a second
-// line; a query reserves its line before sending and finalizes it after; a model
+// line; a query reserves its line before sending and records its end after; a model
 // download opens and closes the same way. A line that finds the log held by
 // another send waits for it, within a bound, instead of being lost.
 
-use super::super::AUDIT_BLOCKED_PREFIX;
 use super::super::local_endpoint::LOCAL_PROVIDER;
+use super::super::logged::AUDIT_BLOCKED_PREFIX;
 use super::{BuildPlan, EmbedError, LocalRunner, Sent};
 use crate::llm_audit::{
-    self, AuditDownload, AuditDraft, AuditEmbedRun, AuditOutcome, AuditReservation, AuditScope,
+    self, AuditDownload, AuditDraft, AuditEmbedRun, AuditEnd, AuditOutcome, AuditPurpose,
+    AuditReservation, AuditScope,
 };
 use std::path::Path;
 use std::time::{Duration, Instant};
-
-pub(super) const BUILD_PURPOSE: &str = "embed-build";
-pub(super) const QUERY_PURPOSE: &str = "embed-query";
-pub(super) const DOWNLOAD_PURPOSE: &str = "model-download";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunEnd {
@@ -32,10 +29,10 @@ impl RunEnd {
         }
     }
 
-    fn outcome(self) -> &'static str {
+    fn outcome(self) -> AuditEnd {
         match self {
-            Self::Failed => "error",
-            Self::Complete | Self::Stopped => "ok",
+            Self::Failed => AuditEnd::Error,
+            Self::Complete | Self::Stopped => AuditEnd::Ok,
         }
     }
 }
@@ -89,7 +86,7 @@ pub(super) struct Download<'a> {
 }
 
 struct Line<'a> {
-    purpose: &'a str,
+    purpose: AuditPurpose,
     model: &'a str,
     question: Option<&'a str>,
     vault_chars: usize,
@@ -105,7 +102,7 @@ fn draft(source: &dyn Source, line: &Line<'_>) -> AuditDraft {
         provider: source.provider().into(),
         host: source.host().to_string(),
         model: Some(line.model.to_string()),
-        purpose: line.purpose.into(),
+        purpose: line.purpose,
         question: line.question.map(str::to_string),
         scope: AuditScope {
             nodes: vec![],
@@ -128,37 +125,23 @@ fn blocked(error: String) -> EmbedError {
     EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}"))
 }
 
-/// Retries only while another send holds the log, with a growing pause, until
-/// `wait` has passed; every other refusal returns at once.
-fn reserve_waiting(
+fn write_run_start(
     vault_dir: &Path,
-    wait: Duration,
-    make: impl Fn() -> AuditDraft,
-) -> Result<AuditReservation, EmbedError> {
-    let deadline = Instant::now() + wait;
-    let mut pause = Duration::from_millis(10);
-    let busy = format!("{AUDIT_BLOCKED_PREFIX}audit-log-busy");
-    loop {
-        let error = match llm_audit::reserve(vault_dir, make()) {
-            Ok(reservation) => return Ok(reservation),
-            Err(error) => format!("{AUDIT_BLOCKED_PREFIX}{error}"),
-        };
-        if !error.starts_with(&busy) || Instant::now() >= deadline {
-            return Err(EmbedError::AuditBlocked(error));
-        }
-        std::thread::sleep(pause.min(deadline.saturating_duration_since(Instant::now())));
-        pause = (pause * 2).min(Duration::from_millis(250));
-    }
+    source: &dyn Source,
+    line: &Line<'_>,
+) -> Result<(), EmbedError> {
+    llm_audit::record_run_start(vault_dir, &draft(source, line), source.line_wait())
+        .map_err(blocked)
 }
 
-fn write_closed(
+fn write_run_end(
     vault_dir: &Path,
-    wait: Duration,
-    make: impl Fn() -> AuditDraft,
+    source: &dyn Source,
+    line: &Line<'_>,
     outcome: &AuditOutcome,
 ) -> Result<(), EmbedError> {
-    let reservation = reserve_waiting(vault_dir, wait, make)?;
-    llm_audit::finalize(reservation, outcome).map_err(blocked)
+    llm_audit::record_run_end(vault_dir, &draft(source, line), outcome, source.line_wait())
+        .map_err(|failure| EmbedError::EndUnrecorded(failure.to_string()))
 }
 
 /// Returns the run id the closing line repeats.
@@ -169,7 +152,7 @@ pub(super) fn write_start(
 ) -> Result<String, EmbedError> {
     let run = uuid::Uuid::new_v4().to_string();
     let line = Line {
-        purpose: BUILD_PURPOSE,
+        purpose: AuditPurpose::EmbedBuild,
         model: source.model(),
         question: None,
         vault_chars: plan.chars,
@@ -188,7 +171,7 @@ pub(super) fn write_start(
         download: None,
     };
     // Left without outcome fields: the outcome belongs to the closing line.
-    reserve_waiting(vault_dir, source.line_wait(), || draft(source, &line))?;
+    write_run_start(vault_dir, source, &line)?;
     Ok(run)
 }
 
@@ -198,7 +181,7 @@ pub(super) fn write_close(
     close: &Close<'_>,
 ) -> Result<(), EmbedError> {
     let line = Line {
-        purpose: BUILD_PURPOSE,
+        purpose: AuditPurpose::EmbedBuild,
         model: source.model(),
         question: None,
         vault_chars: close.chars_sent,
@@ -215,12 +198,12 @@ pub(super) fn write_close(
         }),
         download: None,
     };
-    write_closed(
+    write_run_end(
         vault_dir,
-        source.line_wait(),
-        || draft(source, &line),
+        source,
+        &line,
         &AuditOutcome {
-            outcome: close.ended.outcome().into(),
+            outcome: close.ended.outcome(),
             http_status: None,
             response_chars: 0,
             duration_ms: close.duration_ms,
@@ -238,7 +221,7 @@ pub(super) fn reserve_query(
     wait: Duration,
 ) -> Result<AuditReservation, EmbedError> {
     let line = Line {
-        purpose: QUERY_PURPOSE,
+        purpose: AuditPurpose::EmbedQuery,
         model: source.model(),
         question: Some(question),
         vault_chars: 0,
@@ -246,47 +229,39 @@ pub(super) fn reserve_query(
         embed: None,
         download: None,
     };
-    reserve_waiting(vault_dir, wait, || draft(source, &line))
+    llm_audit::reserve(vault_dir, draft(source, &line), wait)
+        .map_err(|error| EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}")))
 }
 
+/// Says how a question's request ended. The request is in the log since before it left, so when its
+/// end cannot be written the answer that arrived is still given, and the app log says so.
 pub(super) fn finish_query(
     reservation: AuditReservation,
     sent: &Result<Sent, EmbedError>,
     started: Instant,
-) -> Result<(), EmbedError> {
+    wait: Duration,
+) {
     let (outcome, http_status, response_chars) = match sent {
-        Ok(sent) => ("ok", Some(sent.status), sent.response_chars),
+        Ok(sent) => (AuditEnd::Ok, Some(sent.status), sent.response_chars),
         Err(EmbedError::Http(status) | EmbedError::Redirected(status)) => {
-            ("error", Some(*status), 0)
+            (AuditEnd::Error, Some(*status), 0)
         }
-        Err(_) => ("error", None, 0),
+        Err(_) => (AuditEnd::Error, None, 0),
     };
-    finalize_query(reservation, outcome, http_status, response_chars, started)
-}
-
-/// Closes a reserved query line; a source with no HTTP exchange passes no status.
-pub(super) fn finalize_query(
-    reservation: AuditReservation,
-    outcome: &str,
-    http_status: Option<u16>,
-    response_chars: usize,
-    started: Instant,
-) -> Result<(), EmbedError> {
-    llm_audit::finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: outcome.into(),
-            http_status,
-            response_chars,
-            duration_ms: llm_audit::elapsed_ms(started),
-        },
-    )
-    .map_err(blocked)
+    let outcome = AuditOutcome {
+        outcome,
+        http_status,
+        response_chars,
+        duration_ms: llm_audit::elapsed_ms(started),
+    };
+    if let Err(failure) = llm_audit::record_end(reservation, &outcome, wait) {
+        log::error!("an embed-query has no line of its end: {failure}");
+    }
 }
 
 fn download_line<'a>(download: &'a Download<'a>, hosts: &[String]) -> Line<'a> {
     Line {
-        purpose: DOWNLOAD_PURPOSE,
+        purpose: AuditPurpose::ModelDownload,
         model: download.model,
         question: None,
         vault_chars: 0,
@@ -315,9 +290,7 @@ pub(super) fn write_download_start(
     source: &dyn Source,
     download: &Download<'_>,
 ) -> Result<(), EmbedError> {
-    let line = download_line(download, &[]);
-    reserve_waiting(vault_dir, source.line_wait(), || draft(source, &line))?;
-    Ok(())
+    write_run_start(vault_dir, source, &download_line(download, &[]))
 }
 
 pub(super) fn write_download_close(
@@ -339,12 +312,12 @@ pub(super) fn write_download_close_naming(
 ) -> Result<(), EmbedError> {
     let line = download_line(download, hosts);
     let outcome = download.ended.unwrap_or(RunEnd::Failed).outcome();
-    write_closed(
+    write_run_end(
         vault_dir,
-        source.line_wait(),
-        || draft(source, &line),
+        source,
+        &line,
         &AuditOutcome {
-            outcome: outcome.into(),
+            outcome,
             http_status: None,
             response_chars: 0,
             duration_ms,

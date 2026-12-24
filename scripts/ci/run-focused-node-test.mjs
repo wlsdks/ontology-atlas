@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { basename, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 
 import { readNodeTestNamePattern } from '../lib/ci/test-name-pattern.mjs';
 
@@ -206,6 +205,6 @@ export function runFocusedNodeTest({
   return 0;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = runFocusedNodeTest();
 }

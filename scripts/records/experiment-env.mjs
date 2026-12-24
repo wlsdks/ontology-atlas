@@ -17,7 +17,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
 import { ENVIRONMENT_NUMBERS, ENVIRONMENT_STRINGS } from '../lib/records/experiment-posts.mjs';
@@ -151,7 +151,7 @@ function sampleRun(command, interval) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const parsed = parseArguments(process.argv.slice(2));
   if (parsed.error) {
     console.error(`[experiments:env] ${parsed.error} (${USAGE})`);

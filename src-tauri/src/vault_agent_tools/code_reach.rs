@@ -7,8 +7,9 @@ use std::path::Path;
 use project_source::{BindingsRead, StoredBinding, read_source_bindings};
 use serde::Serialize;
 
-use super::{is_same_folder, opened_project, vault_root};
+use super::vault_root;
 use crate::blocking::run_blocking;
+use crate::vault::opened_project::{is_same_folder, opened_project};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

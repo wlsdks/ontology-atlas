@@ -7,7 +7,7 @@ display_en: Analysis archive
 display_ko: 분석 기록 보관소
 domain: domains/code-evidence
 elements: []
-path: src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs
+path: src-tauri/crates/analysis-archive-format/src/analysis_archive.rs
 created_by: "agent:claude-code"
 ---
 
@@ -24,3 +24,4 @@ Keeps a meaning analysis asked from the map as a dated, immutable record in the 
 
 ## Uncertainty
 - The record format still describes a review that judges a run; on 2026-12-24 no screen was found that writes or shows one. No record exists in this vault, so nothing was read back.
+- The Rust reader is `src-tauri/crates/analysis-archive-format/src/analysis_archive.rs`; since 2026-12-24 both `query_ontology` and the app's own read of the newest answers use it.

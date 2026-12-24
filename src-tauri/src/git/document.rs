@@ -11,13 +11,14 @@ use vault_document::Document;
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
 use super::repo::{require_repo_root, unfinished, vault_pathspec};
-use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write, validate_vault_dir};
+use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
 #[cfg(test)]
 mod tests;
-pub(crate) mod version_text;
+pub(super) mod version_text;
 pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]

@@ -76,7 +76,10 @@ struct Opened<'a> {
 
 impl<'a> Opened<'a> {
     fn new(vault: &'a Path, code: &'a Path) -> Self {
-        crate::git::test_support::connect(vault, &[("shop", code)]);
+        crate::test_git::connect(vault, &[("shop", code)]);
+        crate::vault::grants::find_repositories_with(|folder| {
+            crate::git::find_repo_root(folder).ok().flatten()
+        });
         // The repository around the vault needs no pick: opening the vault grants its source.
         let picked: &[&Path] = if vault.starts_with(code) {
             &[]
@@ -93,7 +96,12 @@ impl<'a> Opened<'a> {
     fn drift(&self) -> Drift {
         read_drift(
             self.vault.to_str().unwrap(),
-            self.code,
+            &BoundSource {
+                root: self.code.to_path_buf(),
+                source_id: String::new(),
+                kind: "git".into(),
+                binding_digest: String::new(),
+            },
             &[document(self.vault)],
         )
     }

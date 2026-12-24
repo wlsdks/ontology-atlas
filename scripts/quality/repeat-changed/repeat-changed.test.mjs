@@ -40,7 +40,10 @@ async function lastWords(socket) {
 
 before(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'repeat-changed-')));
-  git = (...args) => execFileSync('git', ['-c', 'user.email=fixture@example.com', '-c', 'user.name=fixture', '-c', 'commit.gpgsign=false', ...args], { cwd: root, env: cleanEnv(process.env), encoding: 'utf8' });
+  // The mixed orders come from the commit's hash. With the clock in it, 21 of 200 seeds drew
+  // an order in which the leaning tests pass, so the dates stand still.
+  const env = { ...cleanEnv(process.env), GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' };
+  git = (...args) => execFileSync('git', ['-c', 'user.email=fixture@example.com', '-c', 'user.name=fixture', '-c', 'commit.gpgsign=false', ...args], { cwd: root, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   symlinkSync(MODULES, join(root, 'node_modules'));
   writeFileSync(join(root, '.git', 'info', 'exclude'), 'node_modules\nclaimed*\n');
@@ -82,8 +85,16 @@ test('fails a changed test that fails in some passes, and names it with the orde
   assert.doesNotMatch(text, /src\/steady/);
 });
 
+test('tells every pass how many share its cores, which the hang limit is stretched by', async () => {
+  const { code, text } = await change({
+    'src/shared.test.ts': "import { expect, it } from 'vitest';\nit('knows', () => { expect(process.env.ATLAS_PASSES_AT_ONCE).toBe('3'); });\n",
+  });
+  assert.equal(code, 0, text);
+});
+
 test('refuses a new test that needs its neighbour to run first, and only names one in an edited file', async () => {
-  const leaning = (first) => nodeTest(`let ready = ${first};\ntest('one', () => { ready += 1; });\n${Array.from({ length: 12 }, (_, index) => `test('needs one, ${index}', () => assert.ok(ready > 0));`).join('\n')}`);
+  // Each leans on the one before it, so no mixed order passes by luck.
+  const leaning = (first) => nodeTest(`let ready = ${first};\ntest('one', () => { ready += 1; });\n${Array.from({ length: 12 }, (_, index) => `test('needs one, ${index}', () => { assert.equal(ready, ${index + 1}); ready += 1; });`).join('\n')}`);
   const added = await change({ 'scripts/leaning.test.mjs': leaning(0) });
   assert.equal(added.code, 1, added.text);
   assert.match(added.text, /"needs one, \d+"[\s\S]*node --test --test-randomize --test-random-seed=\d+ scripts\/leaning/);

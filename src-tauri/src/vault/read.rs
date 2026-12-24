@@ -6,7 +6,7 @@ use super::scope::{canonical_root, resolve_existing_inside};
 use serde::Serialize;
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Component, Path};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -154,6 +154,39 @@ fn read_within(reader: impl Read, max_bytes: u64, mut start: Vec<u8>) -> Result<
         Ok(start)
     } else {
         Err(BINARY_TOO_LARGE.to_string())
+    }
+}
+
+/// The text of the file `relative` names below `root`, with no link followed on the way to it.
+pub(crate) fn read_text_without_links(root: &Path, relative: &Path) -> Result<String, String> {
+    if relative
+        .components()
+        .any(|c| !matches!(c, Component::Normal(_)))
+    {
+        return Err("unsafe_path".into());
+    }
+    #[cfg(unix)]
+    {
+        let handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
+        let parent = crate::confined_files::open_relative_directory(
+            &handle,
+            relative.parent().unwrap_or_else(|| Path::new("")),
+        )?
+        .ok_or("source_unavailable")?;
+        let name = std::ffi::CString::new(
+            relative
+                .file_name()
+                .ok_or("unsafe_path")?
+                .as_encoded_bytes(),
+        )
+        .map_err(|_| "unsafe_path")?;
+        crate::confined_files::read_entry_text(&parent, &name)?
+            .ok_or_else(|| "source_unavailable".into())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = root;
+        Err("unsupported_platform".into())
     }
 }
 
@@ -335,5 +368,11 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");
+    }
+
+    #[test]
+    fn traversal_is_never_a_read_selector() {
+        let outside = std::path::Path::new("../outside");
+        assert!(super::read_text_without_links(std::path::Path::new("/tmp"), outside).is_err());
     }
 }

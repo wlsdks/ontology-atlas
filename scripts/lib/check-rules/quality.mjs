@@ -39,7 +39,7 @@ export const rules = [
     order: 710,
     command: 'pnpm exec vitest run src/shared/lib/cn.test.ts',
     reason: 'Vitest config, setup, or test discovery changed',
-    matches: [/^vitest\.config\.ts$/, /^vitest\.setup\.ts$/],
+    matches: [/^vitest\.config\.ts$/, /^vitest\.setup\.ts$/, /^scripts\/ci\/vitest-isolation\.mjs$/],
   },
   {
     order: 970,

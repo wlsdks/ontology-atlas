@@ -4,7 +4,6 @@ import { spawn } from 'node:child_process';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 export const EXIT = Object.freeze({ OK: 0, USAGE: 64, DATA: 65, SOFTWARE: 70, IO: 74 });
 
@@ -429,8 +428,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   return EXIT.OK;
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
+if (import.meta.main) {
   runCli().then((code) => {
     process.exitCode = code;
   }).catch((error) => {

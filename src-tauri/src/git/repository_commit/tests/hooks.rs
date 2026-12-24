@@ -227,7 +227,7 @@ fn a_write_while_the_ids_are_taken_is_refused() {
     crate::test_program::write_stand_in(&folder.join("git"), &git);
     let refused = json!({ "state": "changed", "paths": ["a.txt"] });
     planted.refuses(refused, || {
-        let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+        let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
         let answer = planted.press(shown);
         drop(own_git);
         answer

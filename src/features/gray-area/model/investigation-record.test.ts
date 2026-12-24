@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it as test, vi } from 'vitest';
 import { openAppDisk } from '../../../../tests/helpers/app-disk';
-import { readAnalysisHistory, serializeAnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
+import { readAnalyses, serializeAnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
 import type { InvestigationPacket } from './investigation-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
@@ -56,12 +56,11 @@ test('roundtrips exact question provenance through the existing portable record 
  const p=packet();const r=run(p);
  const fileName='2026-10-04T00-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md';
  const disk=openAppDisk({[`.ontology-atlas/analyses/${fileName}`]:serializeAnalysisRecord(r)});
- const history=await readAnalysisHistory(disk.folder).finally(()=>vi.unstubAllGlobals());
- assert.deepEqual(history.problems,[]);assert.equal(history.records.length,1);
- const saved=history.records[0] as AnalysisRun;
+ const history=await readAnalyses(disk.folder).finally(()=>vi.unstubAllGlobals());
+ assert.ok(history.kind==='read');assert.equal(history.damaged,0);assert.equal(history.runs.length,1);
+ const saved=history.runs[0];
  assert.deepEqual(parseInvestigationPacket(saved.request.text),p);
  assert.equal(matchInvestigationRun(saved,p)?.status,'current');
- assert.equal(saved.qualification.status,'unverified');
 });
 
 test('refuses missing project identity and cannot credit a replaced project at the same address',()=>{

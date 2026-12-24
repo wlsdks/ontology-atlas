@@ -300,6 +300,7 @@ describe('Recheck', () => {
       namesGone: [{ conceptId: 'capabilities/account-closure', isNew: true, files: [{ path: 'src/closure.ts', deletedAt: '2026-11-02T12:00:00Z', isNew: true }] }] }, 'nightly'));
     const check = screen.getByTestId('recheck-map-check');
     expect(check).toHaveTextContent(/From the check of Dec 17/);
+    expect(within(check).getByTestId('recheck-map-check-next')).toHaveTextContent('Open Automations');
     expect(check).toHaveTextContent('3 concepts could not be compared in that check.');
     expect(check).toHaveTextContent('Some folders were not read in that check, so any concepts in them were not compared.');
     const [gone, behind] = within(check).getAllByTestId('recheck-row');
@@ -332,6 +333,9 @@ describe('Recheck', () => {
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
     rerender(withCheck({ state: 'failed' }));
     expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('could not be read');
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+    rerender(withCheck({ state: 'newer' }));
+    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent("A newer Atlas wrote the last check's result");
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 
