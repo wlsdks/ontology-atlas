@@ -3,15 +3,7 @@
 
 use std::path::PathBuf;
 
-/// A new folder in the temporary area, named for `name`, this process and the time.
+/// A new folder in the temporary area, removed when the test ends.
 pub(super) fn scratch(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "harness-improve-contract-{name}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    ));
-    std::fs::create_dir_all(&base).expect("scratch folder");
-    base
+    crate::test_folder::TestFolder::new(name).until_the_test_ends()
 }
