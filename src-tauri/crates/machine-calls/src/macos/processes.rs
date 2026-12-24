@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use crate::process_key::{ProcessKey, StartTime};
 use crate::processes::{ProcessRecord, Unlisted};
+use crate::signal;
 
 pub(crate) fn own_uid() -> u32 {
     rustix::process::getuid().as_raw()
@@ -47,6 +48,10 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     let path: Vec<libc::c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();
     let path = bytes_of(&path);
     (!path.is_empty()).then(|| PathBuf::from(OsString::from_vec(path)))
+}
+
+pub(crate) fn leads_session(pid: u32) -> bool {
+    signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }
 
 fn raw(pid: u32) -> Option<libc::pid_t> {

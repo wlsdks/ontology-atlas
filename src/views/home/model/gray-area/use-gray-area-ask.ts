@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { GrayAreaRun } from '@/features/gray-area';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import { useIsHeldBack, type AcpChatPanelProps } from '@/widgets/acp-chat-panel';
 
 import { askedQuestions, type GrayAreaBasis } from './asked-questions';
 
@@ -55,16 +55,17 @@ export function useGrayAreaAsk(vaultPath: string | null, onReturn: (basis: GrayA
     },
   }, [refuse, vaultPath]);
 
+  const held = useIsHeldBack(vaultPath && `map-check:${vaultPath}:`);
   const run = useMemo((): GrayAreaRun | null => {
     if (!asked?.shown) return null;
     const { work } = asked;
     const act = work?.label && (work.label.kind === 'known' ? t(`tool.${work.label.text}` as Parameters<typeof t>[0])
       : work.label.kind === 'kind' ? t(`toolKind.${work.label.text}` as Parameters<typeof t>[0]) : work.label.text);
     return {
-      finding: asked.finding, state: asked.state, startedAt: asked.startedAt, waiting: work?.asking ?? false,
+      finding: asked.finding, state: asked.state, startedAt: asked.startedAt, waiting: work?.asking ?? false, held: held && !asked.began,
       step: act ? { act, target: work?.target ?? null } : null, onStop: asked.stop,
     };
-  }, [asked, t]);
+  }, [asked, held, t]);
 
   /** The last question's number, which its conversation keeps after the answer. */
   return { run, nonce: asked?.basis.nonce ?? null, begin: askedQuestions.ask, refuse, forget, reports };

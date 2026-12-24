@@ -74,9 +74,9 @@ async function leaveOnItsCard(request: Record<string, unknown>, { inTurn = true 
   return view;
 }
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
-  resetPanelHarness();
+  await resetPanelHarness();
   keptPanels.reset();
 });
 
