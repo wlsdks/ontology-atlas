@@ -1,0 +1,144 @@
+/**
+ * What `pnpm checks:changed` runs on this computer of the checks a change maps to. Whatever is left
+ * out here runs in the pull request's own CI, whose plan reads the same mapping whole
+ * (`classify-change.mjs`), so this file must never be asked from there.
+ *
+ * Two rows cover far more than the change, and CI repeats both (43 h of local steps, 2026-12-20 to
+ * 24): every unit test an import chain reaches took 13.8 h, and every Rust crate 11.3 h. Here the
+ * first becomes the tests nearest to each changed file, the second the crates and app modules it is in.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+
+import { rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { readTestReach } from '../import-graph/test-reach.mjs';
+import { rustReadersOf } from './rust-named-paths.mjs';
+
+const VITEST_RUN = 'pnpm exec vitest run ';
+const BRIDGE = 'pnpm test:desktop:bridge';
+const CRATE_TESTS = /^pnpm rust:test(?: -p [a-z0-9_-]+)+$/;
+const APP_PACKAGE = 'ontology-atlas';
+const APP_SOURCE = 'src-tauri/src/';
+const APP_MODULE = /^src-tauri\/src\/([a-z0-9_]+)(?:\/|\.rs$)/;
+const CRATE_FOLDER = /^src-tauri\/crates\/([^/]+)\//;
+/** The crate root declares modules and holds none of its own to name. */
+const ROOT_MODULES = new Set(['lib', 'main']);
+/** Code or a condition for macOS alone. Its only other test before `main` is the hourly run there. */
+const MACOS_CODE = /\btarget_os\s*=\s*"macos"/;
+
+const isUnitSweep = (row) => row.importGraph === true;
+
+function rustSources(root, folder) {
+  let entries;
+  try { entries = readdirSync(join(root, folder), { withFileTypes: true }); } catch { return []; }
+  return entries.flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return rustSources(root, path);
+    return entry.name.endsWith('.rs') ? [{ path, text: readFileSync(join(root, path), 'utf8') }] : [];
+  });
+}
+
+function dependentCrates(root, folder) {
+  const crates = 'src-tauri/crates';
+  const packages = [];
+  for (const entry of readdirSync(join(root, crates), { withFileTypes: true })) {
+    let manifest;
+    try { manifest = readFileSync(join(root, crates, entry.name, 'Cargo.toml'), 'utf8'); } catch { continue; }
+    if (manifest.includes(`path = "../${folder}"`)) packages.push(/^name\s*=\s*"([^"]+)"/m.exec(manifest)?.[1]);
+  }
+  return packages.filter(Boolean);
+}
+
+/**
+ * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
+ * 2,950 tests take minutes, the modules it is in. A changed file with macOS code also brings what
+ * uses it directly: the app modules that name its module or crate, and the crates built on its crate.
+ * O(app source bytes) once.
+ */
+export function localRustRows(paths, { root = process.cwd(), readersOf = rustReadersOf } = {}) {
+  const row = rustCrateTestRow(paths, { readManifest: (path) => readFileSync(join(root, path), 'utf8'), readersOf });
+  if (!row) return [];
+  const crates = new Set([...row.command.matchAll(/-p ([a-z0-9_-]+)/g)].map(([, name]) => name));
+  const withApp = crates.delete(APP_PACKAGE);
+  const modules = new Set();
+  const users = [];
+  for (const path of paths) {
+    const module = APP_MODULE.exec(path)?.[1];
+    if (module && !ROOT_MODULES.has(module)) modules.add(module);
+    if (!path.endsWith('.rs')) {
+      // A file the app reads: the modules whose Rust names it.
+      if (withApp && !path.startsWith('src-tauri/')) users.push((text) => text.includes(posix.basename(path)));
+      continue;
+    }
+    let text;
+    try { text = readFileSync(join(root, path), 'utf8'); } catch { continue; }
+    if (!MACOS_CODE.test(text)) continue;
+    const folder = CRATE_FOLDER.exec(path)?.[1];
+    if (folder) {
+      for (const name of dependentCrates(root, folder)) if (name !== APP_PACKAGE) crates.add(name);
+      const used = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
+      users.push((source) => used.test(source));
+    } else if (module && !ROOT_MODULES.has(module)) {
+      const used = new RegExp(`\\bcrate::(?:\\{[^}]*\\b)?${module}\\b`);
+      users.push((source) => used.test(source));
+    }
+  }
+  if (users.length > 0) {
+    for (const { path, text } of rustSources(root, APP_SOURCE.slice(0, -1))) {
+      const module = APP_MODULE.exec(path)?.[1];
+      if (module && !ROOT_MODULES.has(module) && !modules.has(module) && users.some((uses) => uses(text))) modules.add(module);
+    }
+  }
+  const rows = [];
+  if (crates.size > 0) {
+    rows.push({ command: `pnpm rust:test ${[...crates].sort().map((name) => `-p ${name}`).join(' ')}`, reason: 'the tests of each Rust crate the change is in', paths: row.paths });
+  }
+  if (modules.size > 0) {
+    rows.push({ command: `pnpm rust:test -p ${APP_PACKAGE} ${[...modules].sort().map((name) => `${name}::`).join(' ')}`, reason: 'the app\'s tests in the modules the change is in, with the direct users of macOS code', paths: row.paths });
+  }
+  return rows;
+}
+
+/** The part of the bridge script that is no Rust run: the page's side of the native commands. */
+function bridgePageTests(root) {
+  const { scripts = {} } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  return (scripts['test:desktop:bridge'] ?? '').split(' && ').filter((part) => !part.includes('rust-test.mjs'));
+}
+
+/**
+ * `suggestions` as this computer runs them, with `leftToCi` naming in words what it does not:
+ * `[{ what, where }]`. `commentOnlyPaths` changed no behaviour, so they select no test.
+ */
+export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = readTestReach(root), rustRows = localRustRows, commentOnlyPaths = [] } = {}) {
+  const commentOnly = new Set(commentOnlyPaths);
+  const changed = [...suggestions.paths, ...suggestions.deletedPaths].filter((path) => !commentOnly.has(path));
+  const leftToCi = [];
+  let commands = suggestions.commands;
+
+  const sweeps = commands.filter(isUnitSweep);
+  if (sweeps.length > 0) {
+    const named = new Set(commands.filter((row) => !isUnitSweep(row) && row.command.startsWith(VITEST_RUN))
+      .flatMap((row) => row.command.slice(VITEST_RUN.length).split(' ')));
+    const own = new Set(changed);
+    const nearest = reach.nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
+    const further = reach.testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
+    const near = nearest.length === 0 ? [] : [{
+      command: `${VITEST_RUN}${nearest.join(' ')}`,
+      reason: 'the tests nearest to each changed file along its importers; every one keeps its own pass',
+      paths: changed,
+      eachFile: true,
+    }];
+    commands = commands.flatMap((row) => (row === sweeps[0] ? near : isUnitSweep(row) ? [] : [row]));
+    if (further > 0) leftToCi.push({ what: `${further} unit test ${further === 1 ? 'file' : 'files'} further along the imports`, where: 'Unit shards' });
+  }
+
+  // The mapping plans one row of Rust tests at most: the bridge stands in for the crates' own.
+  const rust = commands.find((row) => row.command === BRIDGE || CRATE_TESTS.test(row.command));
+  if (rust) {
+    const page = rust.command === BRIDGE ? bridgePageTests(root).map((command) => ({ ...rust, command })) : [];
+    const here = [...page, ...rustRows(changed, { root })];
+    commands = commands.flatMap((row) => (row === rust ? here : [row]));
+    leftToCi.push({ what: 'the Rust tests of other app modules and of the crates that use a changed one', where: 'Rust jobs' });
+  }
+  return { ...suggestions, commands, leftToCi };
+}

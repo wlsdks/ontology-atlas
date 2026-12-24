@@ -133,6 +133,17 @@ describe('parseRustStep', () => {
   });
 });
 
+describe('a run of some modules of a crate', () => {
+  it('keeps its modules in the command that reruns it and shares no key with the whole crate', () => checkout(({ root }) => {
+    const step = parseRustStep('pnpm rust:test -p base git:: open_vault::');
+    assert.deepEqual(step.selected, { names: ['base'] });
+    assert.equal(step.partCommand(['base']), 'pnpm rust:test -p base git:: open_vault::');
+    assert.match(step.runCommand(['base'], 'c.toml'), /-p base git:: open_vault:: --no-fail-fast/);
+    const keys = ['pnpm rust:test -p base', 'pnpm rust:test -p base git::', 'pnpm rust:test -p base git:: open_vault::'].map((command) => keysOf(root, { command }).base);
+    assert.equal(new Set(keys).size, 3);
+  }));
+});
+
 describe('nextestOutcomes', () => {
   const binary = (name, body = '', seconds = 1) => `<testsuite name="${name}" time="${seconds}"><testcase>${body}</testcase></testsuite>`;
   const read = (code, ...suites) => nextestOutcomes(`<testsuites>${suites.join('')}</testsuites>`, { code, units: ['a', 'b', 'empty'] });

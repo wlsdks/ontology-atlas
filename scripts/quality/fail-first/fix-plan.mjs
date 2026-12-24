@@ -23,10 +23,27 @@ function isTestSide(file) {
 }
 
 /** Who runs a test file here: `vitest`, `node`, or `playwright`, which this command only names. */
-function runnerOf(file) {
+export function runnerOf(file) {
   if (!SCRIPT_TEST.test(file)) return null;
   if (/^tests\/e2e\//.test(file)) return 'playwright';
   return /\.[cm]js$/.test(file) ? 'node' : 'vitest';
+}
+
+/** The files `from..to` changes: `{ status, from, path }`, `from` null for an added one. */
+export function changesBetween(git, from, to) {
+  const fields = git(['diff', '--name-status', '-M', '-z', from, to]).split('\0').filter(Boolean);
+  const files = [];
+  for (let at = 0; at < fields.length;) {
+    const mark = fields[at++];
+    const old = fields[at++];
+    files.push({
+      status: mark[0],
+      from: mark[0] === 'A' ? null : old,
+      path: /^[RC]/.test(mark) ? fields[at++] : old,
+      sameContent: mark === 'R100' || mark === 'C100',
+    });
+  }
+  return files;
 }
 
 /**
@@ -44,13 +61,7 @@ export function planFixes({ git, root, base, head }) {
 function planFix({ git, root, sha, subject }) {
   const parent = git(['rev-parse', '--verify', '--quiet', `${sha}^`], { allowFail: true })?.trim();
   if (!parent) return null;
-  const changes = git(['diff', '--name-status', '-M', '-z', parent, sha]).split('\0').filter(Boolean);
-  const files = [];
-  for (let at = 0; at < changes.length;) {
-    const status = changes[at++][0];
-    const from = changes[at++];
-    files.push({ status, from: status === 'A' ? null : from, path: status === 'R' || status === 'C' ? changes[at++] : from });
-  }
+  const files = changesBetween(git, parent, sha);
   const show = (revision, file) => git(['show', `${revision}:${file}`], { allowFail: true }) ?? '';
   const oldTests = files.filter((file) => file.from && SCRIPT_TEST.test(file.from)).map((file) => ({ path: file.from, source: show(parent, file.from) }));
   const tests = [];
