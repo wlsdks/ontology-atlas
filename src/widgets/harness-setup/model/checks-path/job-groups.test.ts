@@ -53,6 +53,12 @@ describe('jobVerdict (criterion 4)', () => {
     expect(verdict('pnpm exec tsc -p other')).toMatchObject({ mark: 'ciOnly', sameToolOtherArgs: ['tsc'] });
   });
 
+  it('puts a check it cannot read Only in CI when nothing runs locally, and Cannot tell once something does', () => {
+    const ci = { commands: facts('go test ./...'), runsOn: ['ubuntu-latest'] };
+    expect(jobVerdict(ci, localChecks([], CHECK_NAMES), 'macos', CHECK_NAMES)).toMatchObject({ mark: 'ciOnly', ciOnlyChecks: [{ label: 'go test' }], unreadScripts: [] });
+    expect(verdict('go test ./...')).toMatchObject({ mark: 'cantTell', unreadScripts: ['go test'] });
+  });
+
   it('groups a job on another system than this computer Only in CI', () => {
     expect(verdict('npx tsc -b', { runsOn: ['windows-2022'] })).toMatchObject({ mark: 'ciOnly', otherSystems: ['windows-2022'] });
     expect(verdict('npx tsc -b', { runsOn: ['macos-15'], host: 'windows' })).toMatchObject({ mark: 'ciOnly', otherSystems: ['macos-15'] });

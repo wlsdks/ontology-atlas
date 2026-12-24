@@ -51,8 +51,11 @@ map counts, in the background, code that puts a problem off instead of fixing
 its cause: a timer or frame callback that only focuses, sets state, waits for
 layout or another store, or retries with a counter; an error swallowed into
 `null` or an empty value; an empty `catch` with no comment; and a lint rule
-turned off. One line counts once, test files never, and a file belongs to the
-concept whose code shares its folder, else to its folder, off the map. The
+turned off. One line counts once, test files and files a program generated
+never. A file belongs to the concept whose own folder holds it most closely,
+else to its folder, off the map; where a folder only sorts files by kind
+(`src/hooks/`, `src/lib/`), only the file a concept names belongs to it, and an
+element two concepts share keeps its own files. The
 count reads the checked-out files and Git history on this computer and sends
 nothing. Spec: `docs/specs/2026-12-19-weeds-lens.md`.
 

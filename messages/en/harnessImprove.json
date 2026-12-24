@@ -24,7 +24,8 @@
   },
   "error": {
     "changedSince": "{file} changed after the check, so Atlas did not change it. The next check proposes from its current lines.",
-    "writeFailed": "Could not write {file}: {reason}. It is unchanged.",
+    "noMemoryFolder": "Claude Code has no memory folder for this repository yet, so there is nowhere to write. It makes one the first time it remembers something here; press Apply again then.",
+    "writeFailed": "Could not write {file}. It is unchanged.",
     "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back.",
     "noteEdited": "You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line."
   },

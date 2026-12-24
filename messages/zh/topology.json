@@ -410,7 +410,7 @@
     "back": "回到地图",
     "offMapShare": "{total, number} 处中有 {offMap, number} 处位于没有任何概念负责的文件夹。",
     "howTitle": "临时补丁如何统计",
-    "howBody": "统计：把焦点或状态的设置推迟一帧或一个 tick、等待布局、等待另一个 store、跨多帧重试、把错误吞成 null 或空值、没有注释的空 catch，以及关闭的 lint 规则。即使为某一行关闭了 lint 规则，这一行也只计一次。不统计：动画循环、有名字的延迟，以及共享计时工具的内部；调用共享工具的地方，按它稍后做的事来计。文件属于代码位于同一文件夹的概念。Atlas 只读取这台电脑上的文件和 Git 历史，不发送任何内容。",
+    "howBody": "在 TypeScript 和 JavaScript 中统计：把焦点或状态的设置推迟一帧或一个 tick、等待布局、等待另一个 store、跨多帧重试、把错误吞成 null 或空值、没有注释的空 catch，以及关闭的 lint 规则。即使为某一行关闭了 lint 规则，这一行也只计一次。不统计：动画循环、有名字的延迟，以及共享计时工具的内部；调用共享工具的地方，按它稍后做的事来计。程序生成的文件和测试文件也不统计。文件属于拥有该文件夹的概念；在 hooks、lib 这类只按种类归放文件的文件夹里，只有概念直接指明的文件才属于它。Atlas 只读取这台电脑上的文件和 Git 历史，不发送任何内容。",
     "listTitle": "临时补丁最多的地方",
     "listTitleEqual": "有临时补丁的地方",
     "rowGrowth": "8 周内 +{count, number}",
@@ -427,7 +427,8 @@
       "retryFrames": "跨多帧重试",
       "swallowed": "吞掉错误",
       "emptyCatch": "空的 catch",
-      "lintOff": "关闭的 lint 规则：{rule}"
+      "lintOff": "关闭的 lint 规则",
+      "lintRuleOff": "关闭的 lint 规则：{rule}"
     },
     "shapeCount": "{count, plural, other {# 处}}",
     "files": "文件",

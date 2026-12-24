@@ -58,7 +58,7 @@ Remembered for one thing: **you can judge an agent's branch without reading its 
 - Rust already answers, for other screens: each worktree's branch, commits past the base, last commit, lock and agent program
   (`src-tauri/src/work_status/worktrees.rs:58-77`); the base branch (`src-tauri/src/git/base_line.rs:19`); trial merges of every two branches open in worktrees
   and of each with the base (`src-tauri/crates/worktree-conflicts/src/read.rs:241`); which capabilities cite a path
-  (`src-tauri/crates/folder-answers/src/evidence/cited_by.rs:9`); a session's state (`src-tauri/src/work_status/agent_sessions/parse.rs:59-65`). A worktree
+  (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`); a session's state (`src-tauri/src/work_status/agent_sessions/parse.rs:59-65`). A worktree
   outside the root that does not point back is dropped (`worktrees.rs:221-227`); Harness keeps its own copy of the worktree snapshot, and no read in flight is
   shared.
 
@@ -92,7 +92,7 @@ Each is judged alone, in the order the governing spec gives. A part removes what
 | **1 This folder** | the frame, commits as changed words with their reason, incoming commits by name, the way back from a bad change, Discard that shows all it removes | `git_history`, `git_document_diff`, `git_status`, `git_restore_file` → body, co-authors and changed words per commit; incoming commits; the time of the last check | none new |
 | **2 What landed** | the quiet line, `main`'s own line, the last-opened mark | `base_line` → first-parent commits of the base, 200 at most | one small place per folder, in app data |
 | **3 Unfinished work** | the list, its order and reasons, where the only copy is, the base by name | `work_status_read` → all branches in one read; uncommitted names per worktree; on a remote or not; nothing to add | none |
-| **4 One branch** | concepts, files once, lines in place, uncommitted text, facts, one next step | `cited_by`, `merge-tree` code → numstat and one file's lines against the base; one worktree's uncommitted text | none |
+| **4 One branch** | concepts, files once, lines in place, uncommitted text, facts, one next step | `file_concepts`, `merge-tree` code → numstat and one file's lines against the base; one worktree's uncommitted text | none |
 | **5 Who and collisions** | the agent's state on rows, clashes with both names and the shared concepts | `work_status_agent_sessions`, `harness_conflicts_read` → none | none |
 | **6 Remove, put back** | deleting one branch that adds nothing; Put back for it and for a discarded change | cleanup's guards → "nothing to add" as a ground | a branch, a private ref; discarded text in memory |
 
@@ -209,7 +209,7 @@ question says "until you close Atlas". Put back writes only while the document s
 | Base; behind by N on the opened branch | reflog; one `rev-list --count` | fingerprint | with the first row; one run | "base not found" |
 | Nothing to add; clash with base | `merge-tree`, kept per pair of commits | either commit moves | **Mac** 16 ms; **bench** 200 in 0.7 s, 2.4 s of CPU; after first paint | needs Git 2.38, or it failed: said, never as clean |
 | Clash with other work | Harness's trial merges, 200 a read, worktree branches only | its fingerprint, at most once in 10 s | none new while kept | "not compared"; only then "changed the same files" as a hint: in 79 of 167 measured clashes no file was shared (P 6) |
-| Concepts touched | `cited_by` over the open folder | folder watch | in memory | no citation: files only, no word about concepts |
+| Concepts touched | `file_concepts` over the open folder | folder watch | in memory | no citation: files only, no word about concepts |
 | An agent is there | the third exception's process listing | 90 s of credit after its last sign | shared | nothing on the row; "no open session seen" on the branch page; Windows: the row names no agent |
 | Its state | `claude agents --json` | up to 10 s late | one call per 10 s, shared | the agent's name and "open" |
 | Who wrote it | author and `Co-authored-by` of the last commit | fingerprint | with commits | author only |

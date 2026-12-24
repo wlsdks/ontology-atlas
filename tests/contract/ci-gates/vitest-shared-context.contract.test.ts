@@ -159,7 +159,7 @@ describe("a DOM test file that puts nothing back", () => {
         : null;
       const verdicts = result?.testResults.flatMap((file) => file.assertionResults) ?? [];
       expect(verdicts.filter((test) => test.status !== "passed").map((test) => test.title), run.stderr).toEqual([]);
-      expect({ status: run.status, ran: verdicts.length }, run.stderr).toEqual({ status: 0, ran: 9 });
+      expect({ status: run.status, ran: verdicts.length }, run.stderr).toEqual({ status: 0, ran: 10 });
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

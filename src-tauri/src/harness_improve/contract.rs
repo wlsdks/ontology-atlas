@@ -124,6 +124,8 @@ fn is_link_refusal(_error: &io::Error) -> bool {
 #[serde(rename_all = "camelCase")]
 pub enum WriteError {
     ChangedSince,
+    /// Claude Code has kept no memory for this repository yet, so no folder holds a note.
+    NoMemoryFolder,
     WriteFailed,
     UndoChanged,
     NoteEdited,

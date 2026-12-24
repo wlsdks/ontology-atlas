@@ -26,6 +26,7 @@ it('leaves something behind in every place a file can reach', () => {
   process.env.ATLAS_PAGE_LEAK_WRITTEN = 'written';
   process.on('uncaughtException', () => {});
   process.on('atlas-page-leak', () => {});
+  Object.assign(process, { pageLeft: window });
   vi.useFakeTimers({ now: 0 });
   writeFileSync(process.env.ATLAS_PAGE_LEAK_OUT!, String(threadId));
 });
