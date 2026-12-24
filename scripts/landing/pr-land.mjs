@@ -1,209 +1,91 @@
 #!/usr/bin/env node
 /**
- * `pnpm pr:land <n>` is the only way a PR reaches `main`. Its own CI judges it first: a draft is
- * marked ready, its one run is awaited, and red goes back to its author unqueued. A green head that
- * overlaps neither `main`'s changes nor a train in flight takes the lock-free fast path; one behind
- * `main` also runs every contract and the tests reaching both sides on the trial merge. Any other
- * green head enqueues with the `landing-queue` label, and the lock-holding conductor merges queued
- * PRs into a train with one CI run, bisecting red trains. Before CI is spent, the checks that take
- * seconds run here on the trial merge, and a failure refuses that PR alone.
+ * `pnpm pr:land <n>` is the only way a pull request reaches `main`. Checks that take seconds run
+ * here before CI is spent; then a draft is marked ready, its one run is awaited, and red goes back
+ * to its author. Green merges: at once when its head contains `main`, and otherwise when it merges
+ * cleanly and the contracts and the tests reaching both sides pass on the trial merge here. Nothing
+ * waits for another pull request. While `main` itself is red, only its repair merges.
  */
 
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 import { mainCopyIfStale } from '../lib/landing/run-main-copy.mjs';
 import { mainWorktree } from './bundle-branches.mjs';
-import { DEFAULT_BATCH, QUEUE_LABEL, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
-import { ownVerdict } from '../lib/landing/pr-land/check-state.mjs';
-import { awaitOwnCi, tryFastPath } from '../lib/landing/pr-land/direct-merge.mjs';
-import { defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
+import { ownVerdict, readChecks } from '../lib/landing/pr-land/check-state.mjs';
 import { refusedByFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
-import { LOCK_REF, describeLock } from '../lib/landing/pr-land/landing-lock.mjs';
-import { missingChangeRecord, refuseLanding } from '../lib/landing/pr-land/landing-refusals.mjs';
-import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLockState, readProtection } from '../lib/landing/pr-land/landing-state.mjs';
-import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
 import { parseArgs } from '../lib/landing/pr-land/land-args.mjs';
-import { mainHealthWarnings, startMacosRunIfDue, startWholeRunIfDue } from '../lib/landing/pr-land/main-health.mjs';
-import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
-import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
+import { defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
 import { withLandingLog } from '../lib/landing/pr-land/landing-log.mjs';
-
-/** Conduct the queue a direct merge would otherwise leave unconducted. `null` when there was none. */
-function conductLeftovers({ deps, args, requiredContexts, token, deadline, except }) {
-  if (!queueNeedsConductor(deps, except)) return null;
-  const lock = readLockState(deps);
-  deps.log('pull requests are queued and nobody conducts them; conducting them before leaving');
-  return conduct({ deps, args, requiredContexts, token, force: lock.state !== 'free', deadline }).state;
-}
+import { missingChangeRecord, readProtection, refuseLanding } from '../lib/landing/pr-land/landing-refusals.mjs';
+import { mainHealthWarnings } from '../lib/landing/pr-land/main-health.mjs';
+import { mergeGreen } from '../lib/landing/pr-land/merge-green.mjs';
+import { awaitOwnCi } from '../lib/landing/pr-land/own-ci.mjs';
 
 /** A red own run goes back to its author with the contexts and the ways forward. */
-function reportOwnRed({ number, failed, deps, reran = false, why = null }) {
+function reportOwnRed({ number, failed, deps, reran, why }) {
   const after = reran ? ', again after one rerun of the failed jobs' : why ? ` and was not rerun (${why})` : '';
-  deps.error(`PR #${number} is red on its own CI${after}; nothing was queued:`);
+  deps.error(`PR #${number} is red on its own CI${after}:`);
   for (const check of failed) deps.error(`  ${check.name} ${check.conclusion ?? ''} ${check.url ?? ''}`.trimEnd());
   deps.error('  Fix it and push: the pull request is ready now, so the push runs CI again. Then');
   deps.error(`  \`pnpm pr:land ${number}\` again. A context known to flake: add \`--flaky=<context>\`, and`);
   deps.error('  its failed jobs run once more.');
-  return 1;
 }
 
-function queuePosition(queue, number) {
-  const index = queue.findIndex((pr) => pr.number === number);
-  return index === -1 ? null : index + 1;
-}
-
-/** The exit code, or `null` when the queue gave it back because no CI run judged its head. */
-function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token, deadline }) {
-  let lastLine = '';
-  let queue = null;
-  let queueReadAt = Number.NEGATIVE_INFINITY;
-  while (deps.now() < deadline) {
-    const pr = deps.gh.readPr(number);
-    const needsComments = pr.state !== 'OPEN' || !hasQueueLabel(pr);
-    const outcome = waiterOutcome({ pr, comments: needsComments ? deps.gh.readPrComments(number) : [], sinceIso });
-    if (outcome.state === 'unverified') return null;
-    if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps });
-
-    const lock = readLockState(deps);
-    if (lock.state === 'free' || lock.state === 'stale' || lock.state === 'unreadable') {
-      if (lock.state !== 'free') deps.log(`taking over a lock nobody holds any more: ${describeLock(lock, deps.now())}`);
-      const result = conduct({ deps, args, requiredContexts, token, force: lock.state !== 'free', deadline });
-      if (result.state === 'lost') deps.log('another lander took the lock first; waiting behind it');
-      if (result.state === 'aborted') {
-        deps.error(`PR #${number} stays queued; \`pnpm pr:land --conduct\` resumes once the cause above is fixed`);
-        return 1;
-      }
-      continue;
-    }
-    if (deps.now() - queueReadAt >= 10 * 60_000) {
-      queue = deps.gh.listQueue();
-      queueReadAt = deps.now();
-    }
-    const position = queuePosition(queue ?? [], number);
-    const line = `queued${position ? ` at ${position} of ${queue.length}` : ''}; landing now: ${describeLock(lock, deps.now())}`;
-    if (line !== lastLine) deps.log(line);
-    lastLine = line;
-    deps.waitingFor?.('train');
-    deps.sleep(waiterPollSeconds(position, args.batch ?? DEFAULT_BATCH));
-  }
-  deps.error(`stopped waiting after ${args.timeoutMinutes} minutes. PR #${number} stays queued and the next conductor lands it;`);
-  deps.error(`\`gh pr edit ${number} --remove-label ${QUEUE_LABEL}\` takes it out.`);
-  return 1;
-}
-
-function reportOutcome({ number, outcome, deps }) {
-  if (outcome.state === 'merged' || outcome.state === 'landed') {
-    deps.log(`PR #${number} ${outcome.state === 'merged' ? 'is merged' : 'landed through a train'}`);
-    startWholeRunIfDue(deps);
-    startMacosRunIfDue(deps);
-    deps.git.prune();
-    return 0;
-  }
-  if (outcome.state === 'ejected') {
-    deps.error(`PR #${number} was taken out of the queue:`);
-    for (const line of String(outcome.comment?.body ?? '').split('\n').filter((l) => l && !l.startsWith('<!--'))) deps.error(`  ${line}`);
-    return 1;
-  }
-  if (outcome.state === 'closed') deps.error(`PR #${number} was closed without landing`);
-  else deps.error(`PR #${number} lost the \`${QUEUE_LABEL}\` label without a conductor comment; someone dequeued it`);
-  return 1;
-}
-
+/** The merged pull request, or `null`. A push or a check that changes before the merge starts over with its run. */
 function landOne({ args, deps }) {
-  const number = args.number;
-  const pr = deps.gh.readPr(number);
+  const { number } = args;
+  let pr = deps.gh.readPr(number);
   if (pr?.state === 'MERGED') {
     deps.log(`PR #${number} is already merged: ${pr.url}`);
-    return 0;
+    return pr;
   }
   const refusal = refuseLanding(pr) ?? missingChangeRecord(pr, () => deps.gh.readChangedFiles(number));
   if (refusal) {
     deps.error(`PR #${number} ${refusal}`);
-    return 1;
+    return null;
   }
   const requiredContexts = readProtection(deps);
-  if (!requiredContexts) return 1;
+  if (!requiredContexts) return null;
   deps.log(`PR #${number} ${pr.title}`);
   for (const warning of mainHealthWarnings(deps)) deps.error(`warning: ${warning}`);
-  const token = `${deps.host}-${deps.pid}-${deps.now()}`;
   const deadline = deps.now() + args.timeoutMinutes * 60_000;
 
-  let current = pr;
-  // A second round starts only when a push reached the queued head, which no run has judged.
   for (;;) {
-    const direct = () => {
-      const code = reportOutcome({ number, outcome: { state: 'merged' }, deps });
-      // A direct merge leaves no queue behind: whatever waits with nobody conducting is conducted
-      // now. This pull request is merged either way, so a failure here is a warning.
-      try {
-        const leftovers = conductLeftovers({ deps, args, requiredContexts, token, deadline, except: number });
-        if (leftovers === 'aborted') deps.error('warning: the queue this lander picked up stopped; `pnpm pr:land --conduct` resumes it');
-      } catch (error) {
-        deps.error(`warning: PR #${number} is merged, but the queue behind it could not be conducted (${error.message}); \`pnpm pr:land --conduct\` resumes it`);
-      }
-      return code;
-    };
-    let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
-    if (attempt.merged) return direct();
-    const queued = hasQueueLabel(current);
-    const own = attempt.verdict && !queued ? ownVerdict({ ...attempt.verdict, isDraft: current.isDraft }) : { state: 'green' };
-    if (own.state === 'red' && !args.wait) return reportOwnRed({ number, failed: own.failed, deps });
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
     if (own.state !== 'green') {
-      if (current.isDraft && refusedByFastChecks({ pr: current, deps, args })) return 1;
-      // A lander that leaves, or that a queue nobody conducts needs now, queues as soon as the run is
-      // under way: the conductor holds the pull request until that run passes.
-      const startOnly = !args.wait || queueNeedsConductorOrWarn(deps, number);
-      const run = awaitOwnCi({ pr: current, deps, args, requiredContexts, deadline, red: own.state === 'red' ? own.failed : null, startOnly });
-      current = run.pr ?? current;
-      if (run.state === 'red') return reportOwnRed({ number, failed: run.failed, deps, reran: run.reran, why: run.why });
-      if (run.state === 'stopped') {
-        deps.error(`PR #${number} stopped waiting for its own CI: ${run.reason}; nothing was queued`);
-        return 1;
+      if (pr.isDraft && refusedByFastChecks({ pr, deps, args })) return null;
+      const run = awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red: own.state === 'red' ? own.failed : null });
+      if (run.state === 'red') {
+        reportOwnRed({ number, deps, ...run });
+        return null;
       }
-      if (run.state === 'green') {
-        attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
-        if (attempt.merged) return direct();
-        deps.log(`PR #${number}'s own CI is green, but it cannot merge directly; the train runs it on today's main`);
-      } else deps.log(`PR #${number}'s own CI is under way; it joins a train once that is green`);
-    } else deps.log(queued ? 'taking the train: it is already queued for one' : 'taking the train');
-
-    // One already queued may ride a train now; its checks ran when it was queued.
-    if (!queued && refusedByFastChecks({ pr: current, deps, args })) return 1;
-    const sinceIso = new Date(deps.now()).toISOString();
-    if (!queued && !deps.gh.addLabel(number)) {
-      deps.error(`could not put the \`${QUEUE_LABEL}\` label on PR #${number}; nothing was queued`);
-      return 1;
+      if (run.state === 'stopped') {
+        deps.error(`PR #${number} stopped waiting for its own CI: ${run.reason}`);
+        return null;
+      }
+      pr = run.pr;
     }
-    deps.log(`PR #${number} is queued for the next train (label \`${QUEUE_LABEL}\`)`);
-    if (!args.wait) {
-      const lock = readLockState(deps);
-      deps.log(lock.state === 'free'
-        ? 'nobody is conducting: run `pnpm pr:land --conduct`, or any waiting `pnpm pr:land`, to start the train'
-        : `landing now: ${describeLock(lock, deps.now())}. \`pnpm pr:queue\` shows the line.`);
-      return 0;
-    }
-    const code = waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token, deadline });
-    if (code !== null) return code;
-    deps.log(`PR #${number} left the queue because no CI run judged its head; running its own CI, then queueing it again`);
-    current = deps.gh.readPr(number);
+    const merge = mergeGreen({ pr, deps, args, requiredContexts });
+    if (merge.state === 'merged') return pr;
+    if (merge.state === 'refused') return null;
+    pr = merge.pr;
   }
 }
 
-function conductOnly({ args, deps }) {
-  const requiredContexts = readProtection(deps);
-  if (!requiredContexts) return 1;
-  const lock = readLockState(deps);
-  if (lock.state === 'held' || lock.state === 'unknown') {
-    deps.log(`not conducting: ${describeLock(lock, deps.now())}`);
-    return lock.state === 'held' ? 0 : 1;
-  }
-  const token = `${deps.host}-${deps.pid}-${deps.now()}`;
-  const result = conduct({ deps, args, requiredContexts, token, force: lock.state !== 'free', deadline: deps.now() + args.timeoutMinutes * 60_000 });
-  if (result.state === 'lost') {
-    deps.log('another lander took the lock first; it conducts');
+/** Early CI: the author is done, so the one run starts now and is ready, or nearly, at landing. */
+function startOwnCi({ args, deps }) {
+  const pr = deps.gh.readPr(args.number);
+  if (!pr.isDraft) {
+    deps.log(`PR #${args.number} is already ready; CI has been asked for`);
     return 0;
   }
-  return result.state === 'aborted' ? 1 : 0;
+  if (refusedByFastChecks({ pr, deps, args })) return 1;
+  if (!deps.gh.markReady(args.number)) {
+    deps.error(`GitHub refused to mark PR #${args.number} ready, so its CI never started`);
+    return 1;
+  }
+  deps.log(`PR #${args.number} is ready: one CI run is now firing, and every later push runs it again. \`pnpm pr:land ${args.number}\` waits for it and merges it.`);
+  return 0;
 }
 
 export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
@@ -214,74 +96,24 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
     io.error(`[pr-land] ${error.message}`);
     return 2;
   }
-  for (const note of args.notes) io.log(`[pr-land] ${note}`);
   const deps = makeDeps(io);
-
-  if (args.queue) return printQueue({ deps, io });
-
-  if (args.release) {
-    const lock = readLockState(deps);
-    if (lock.state === 'unknown') {
-      deps.error(`${describeLock(lock, deps.now())}; not releasing a lock nobody can see`);
-      return 1;
-    }
-    if (lock.state === 'free') {
-      deps.log('the landing lock is already free');
-      return 0;
-    }
-    deps.log(`releasing the landing lock: ${describeLock(lock, deps.now())}`);
-    deps.gh.releaseLock(LOCK_REF);
-    return 0;
-  }
-
-  if (args.ci) {
-    // Early CI: the author is done, so the one run starts now and is ready, or nearly, at landing.
-    const pr = deps.gh.readPr(args.number);
-    if (!pr.isDraft) {
-      deps.log(`PR #${args.number} is already ready; CI has been asked for`);
-      return 0;
-    }
-    if (refusedByFastChecks({ pr, deps, args })) return 1;
-    deps.gh.markReady(args.number);
-    deps.log(`PR #${args.number} is ready: one CI run is now firing, and every later push runs it again. \`pnpm pr:land ${args.number}\` waits for it and merges directly when it qualifies for the fast path.`);
-    return 0;
-  }
-
-  if (args.plan) return planLanding({ args, deps });
-  if (args.conduct) return conductOnly({ args, deps });
+  if (args.ci) return startOwnCi({ args, deps });
   const log = withLandingLog(deps, args.number);
-  const code = landOne({ args, deps: log.deps });
-  let state = null;
-  let branch = null;
-  try {
-    ({ state = null, headRefName: branch = null } = deps.gh.readPr(args.number) ?? {});
-  } catch {
-    // The outcome then rests on the exit code alone.
-  }
-  // A train closes the pull request it landed; `clearLanded` asks `main`'s history, not this state.
-  if (state === 'MERGED' || state === 'CLOSED') deps.clearLanded(branch);
-  log.finish(state === 'MERGED' ? 'merged' : code === 0 ? 'queued' : 'not merged');
-  return code;
+  const merged = landOne({ args, deps: log.deps });
+  if (merged) deps.clearLanded(merged.headRefName);
+  log.finish(merged ? 'merged' : 'not merged');
+  return merged ? 0 : 1;
 }
 
 if (import.meta.main) {
-  const argv = process.argv.slice(2);
-  if (process.env.ATLAS_PR_LAND_CONDUCTOR === '1') {
-    process.exitCode = runPrLand(argv);
-  } else {
-    // The conductor's code is shared infrastructure: run main's copy when this checkout's is older.
-    // Either copy runs as a supervised child, so a signal still releases the lock it holds.
-    const copy = mainCopyIfStale({ entry: 'scripts/landing/pr-land.mjs' });
-    superviseConductor({
-      script: copy?.script ?? fileURLToPath(import.meta.url),
-      argv,
-      // The conductor serves the whole queue and outlives the worktree it was started from, which
-      // `integration:prune` may remove meanwhile; the main checkout stays.
-      cwd: mainWorktree(copy?.cwd ?? process.cwd()),
-      env: { ...process.env, ...copy?.env, ATLAS_PR_LAND_CONDUCTOR: '1' },
-    }).then((code) => {
-      copy?.cleanup();
-      process.exit(code);
-    });
+  // Every landing follows main's rules: main's copy of this program runs when this checkout's differs.
+  const copy = mainCopyIfStale({ entry: 'scripts/landing/pr-land.mjs' });
+  const program = copy ? await import(pathToFileURL(copy.script).href) : { runPrLand };
+  // The landing clears the worktree it was started from; the main checkout stays.
+  process.chdir(mainWorktree(copy?.cwd ?? process.cwd()));
+  try {
+    process.exitCode = program.runPrLand(process.argv.slice(2));
+  } finally {
+    copy?.cleanup();
   }
 }

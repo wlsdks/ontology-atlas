@@ -360,8 +360,6 @@ export function ownWaitLimits(path: string, text: string): Finding[] {
 /** Cases with their own limit when this gate began; each row may only fall, and a row at zero is deleted. */
 const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
   "tests/contract/analysis/domain-flow-parity.contract.test.ts": 1,
-  // The Node test runner has no default limit; this one reports a supervisor that never kills its child.
-  "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": 1,
   "tests/contract/analysis/vault-health.contract.test.ts": 2,
   "tests/contract/architecture/closure-scope-lint.contract.test.ts": 2,
   "tests/contract/map/neural-impact.contract.test.ts": 2,
@@ -376,18 +374,8 @@ const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
  * past a row fails; a row above the tree may be lowered by anyone.
  */
 const KNOWN_WIDENED: Readonly<Record<"wall" | "sleep" | "wait", Readonly<Record<string, { count: number; why: string }>>>> = {
-  wall: {
-    "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": {
-      count: 1,
-      why: "polls for a lock file a separate child process writes, under a 10 s deadline; to observe with fs.watch",
-    },
-  },
-  sleep: {
-    "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": {
-      count: 1,
-      why: "the 50 ms poll interval of the same lock-file wait",
-    },
-  },
+  wall: {},
+  sleep: {},
   wait: {},
 };
 
