@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
@@ -133,7 +133,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     runPrLand(['73'], world.io, () => world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push+schedule+workflow_dispatch:false', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(world.out.some((line) => line.startsWith('ERROR warning:') && line.includes('https://x/browser-push')));
   });
 
@@ -338,6 +338,51 @@ test('an unreadable run list starts nothing, and a due run is dispatched once', 
   assert.equal(startWholeRunIfDue(deps(true)), false);
   assert.equal(startWholeRunIfDue(deps(false)), true);
   assert.deepEqual(started, ['e2e']);
+});
+
+describe('a merge whose macOS jobs did not pass', () => {
+  const at = (minute) => `2026-12-24T${String(6 + Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}:00Z`;
+  const run = (databaseId, event, conclusion, minute) => ({ conclusion, createdAt: at(minute), url: `https://x/${databaseId}`, databaseId, event });
+  const macos = (conclusion, steps) => [job(1, 'Test Rust on macOS', conclusion, steps), job(2, 'Lint Rust on macOS', 'success', 9), job(3, 'Test Rust on Windows', 'success', 9)];
+  /** What main:health says of these Windows runs, newest first; `jobs` by run id, a run without any being unreadable. */
+  const said = (rows, jobs) => {
+    const gh = createGithub('owner/repo', (args) => {
+      if (args[0] !== 'run') return JSON.stringify(jobs[/runs\/(\d+)\/jobs/.exec(args[1])?.[1]] ?? null);
+      if (!args.includes('windows-beta-check.yml')) return undefined;
+      const event = args.includes('--event') ? args[args.indexOf('--event') + 1] : null;
+      return JSON.stringify(rows.filter((row) => !event || row.event === event));
+    });
+    return mainHealthWarnings({ gh, now: () => Date.parse(at(150)) }).filter((line) => line.includes('https://x/'));
+  };
+
+  it('is named behind later green pushes, failed or never run, with what settles it', () => {
+    const rows = [run(4, 'push', 'success', 90), run(3, 'push', 'success', 60), run(2, 'push', 'failure', 30)];
+    const [failed, ...rest] = said(rows, { 2: macos('failure', 9) });
+    assert.match(failed, /^the macOS part of a merge on main failed on 2026-12-24 \(https:\/\/x\/2\); no run of every Rust crate has passed since/);
+    assert.deepEqual(rest, []);
+    assert.match(said(rows, { 2: macos('cancelled', 0) })[0], /did not run Test Rust on macOS on 2026-12-24 .*no runner took it.*`gh run rerun 2 --failed`/);
+  });
+
+  it('is settled by a later run of every crate that passed, and by no earlier or red one', () => {
+    const push = run(2, 'push', 'failure', 30);
+    const green = run(9, 'push', 'success', 120);
+    for (const event of ['schedule', 'workflow_dispatch']) {
+      assert.deepEqual(said([green, run(5, event, 'success', 90), push], { 2: macos('failure', 9) }), [], event);
+    }
+    assert.equal(said([green, push, run(1, 'schedule', 'success', 10)], { 2: macos('failure', 9) }).length, 1);
+    assert.ok(said([green, run(5, 'schedule', 'failure', 90), push], { 2: macos('failure', 9), 5: macos('failure', 9) }).some((line) => line.includes('https://x/2')));
+  });
+
+  it('passes over a push red on another system alone, and is named once when it is the newest push', () => {
+    const windowsOnly = [job(1, 'Test Rust on macOS', 'skipped', 0), job(3, 'Test Rust on Windows', 'failure', 9)];
+    const rows = [run(4, 'push', 'success', 90), run(3, 'push', 'failure', 60), run(2, 'push', 'failure', 30)];
+    assert.match(said(rows, { 3: windowsOnly, 2: macos('failure', 9) })[0], /https:\/\/x\/2/);
+    assert.equal(said([run(2, 'push', 'failure', 30)], { 2: macos('failure', 9) }).length, 1);
+  });
+
+  it('is not guessed at when the run\'s jobs cannot be read', () => {
+    assert.deepEqual(said([run(4, 'push', 'success', 90), run(2, 'push', 'failure', 30)], {}), []);
+  });
 });
 
 describe("main's macOS verdict", () => {

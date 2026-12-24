@@ -20,7 +20,7 @@ class Documents {
   unreadable = false;
   /** Other files each write is recorded with, as a call that changes several leaves them. */
   also: readonly string[] = [];
-  private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
+  private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
   private readonly before = new Map<string, { slug: string; text: string }>();
   private turn = 0;
 
@@ -37,7 +37,7 @@ class Documents {
     const id = `group-${this.groups.length + 1}`;
     this.before.set(id, { slug, text });
     this.texts.set(slug, next);
-    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, files: [`${slug}.md`, ...this.also].map((path) => ({ path, change: 'modified', heldBack: null })) });
+    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [`${slug}.md`, ...this.also].map((path) => ({ path, change: 'modified', heldBack: null })) });
     return next;
   }
 
@@ -48,7 +48,7 @@ class Documents {
   }
 
   private changes(conversationId: unknown) {
-    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null };
+    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null, changedByOthers: [] };
   }
 
   /** What Rust answers a command with; `undefined` leaves it to the harness. */

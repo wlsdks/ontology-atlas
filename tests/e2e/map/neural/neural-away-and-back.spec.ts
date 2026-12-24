@@ -69,10 +69,10 @@ async function zoom(page: Page) {
   await expect.poll(async () => (await drawnAtRest(page)).camera.scale, { message: "the wheel zooms in" }).toBeGreaterThan(camera.scale * 1.2);
 }
 
-const railLink = (page: Page, name: "도메인" | "지도") => page.getByTestId("app-nav-rail").getByRole("link", { name, exact: true });
+const railLink = (page: Page, name: "리뷰" | "지도") => page.getByTestId("app-nav-rail").getByRole("link", { name, exact: true });
 
 async function goAway(page: Page) {
-  await railLink(page, "도메인").click();
+  await railLink(page, "리뷰").click();
   await expect(page.getByTestId("ontology-map-canvas")).toHaveCount(0);
 }
 

@@ -15,7 +15,8 @@ import {
   closeUndoGroup,
   endUndoTurn,
   isAgentUndoAvailable,
-  noteUndoToolStarted,
+  noteUndoToolSettled,
+  setAsideOthersChanges,
 } from '@/shared/lib/agent-undo';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -213,6 +214,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             folded = foldTurnEvent(folded, event, args.notices);
             if (event.kind === 'toolResult' && writeOut) {
               writeOut = false;
+              noteUndoToolSettled(conversationId, event.callId, true);
               closeUndoGroup(conversationId);
               if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
@@ -226,7 +228,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             const decision = await decideGate(event, { vaultPath, conversationId, askEveryWrite });
             if (decision.heldBecause) reason = decision.heldBecause;
             if (decision.answer.kind === 'write' && decision.answer.apply) {
-              noteUndoToolStarted(conversationId);
+              await setAsideOthersChanges(conversationId, event.callId);
+              if (!active()) return refuseGate(event);
               writesSent += 1;
               writeOut = true;
             }
@@ -290,12 +293,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         setUndoUnavailable(begun.ready ? null : begun.reason);
       }
       for (const call of current.calls) {
-        noteUndoToolStarted(conversationId);
+        await setAsideOthersChanges(conversationId, call.id);
         const reply = await applyHeldWrite({ vaultPath, conversationId, heldId: call.id, agent: provider })
           .catch((error: unknown) => {
             console.error('[vault-agent] apply failed', error);
             return { rejected: parseNativeError(error).raw };
           });
+        noteUndoToolSettled(conversationId, call.id, true);
         closeUndoGroup(conversationId);
         if (!reply) failures.push({ id: call.id, text: 'desktop_bridge_unavailable', from: 'app' });
         else if ('rejected' in reply) failures.push({ id: call.id, text: reply.rejected, from: 'app' });

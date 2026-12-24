@@ -106,6 +106,9 @@ export function AgentChooseConnection({ open, chips }: { open: boolean; chips: r
                 <span>{tSetup('codex.terminal')}</span>
               </p>
             )}
+            <p data-testid="vault-agent-codex-account" className="pl-6 pr-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+              {tSetup('codex.account')}
+            </p>
           </div>
         </Disclosure>
         <p data-testid="vault-agent-consent-promise" className="break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">

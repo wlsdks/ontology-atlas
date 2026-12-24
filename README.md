@@ -53,7 +53,7 @@ Atlas has two kinds of folder: **Code**, a map of your code, and **FDE**, a map 
 
 ### Code: a map of your code
 
-After you commit your agent's work, the map marks the features to recheck.
+After you commit your agent's work, the map marks each feature whose document names a file that changed since it was written.
 
 ![The Atlas map of this repository's own ontology with the Vault validation capability selected: lit lines run to what it depends on and to the MCP tool server that uses it, and a panel on the right lists the four it depends on and the one that uses it](docs/assets/readme/topology-overview.png)
 

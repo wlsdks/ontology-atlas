@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { IDLE_JOBS_TITLE, jobsOfIdleNotice } from '../../../ci/rust-impact.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
 import { QUEUE_LABEL, TRAIN_HISTORY_LIMIT, queueOrder } from '../landing-train.mjs';
-import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
+import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, macosDebt as newestMacosDebt, unrunJobs } from './main-health.mjs';
 import { neverAcquiredRunner } from './workflow-runs.mjs';
 
 const TRAIN_TITLE_SEARCHES = ['chore(merge):', 'chore(train): land'];
@@ -122,12 +122,13 @@ export function createGithub(slug, run = ghRun) {
   const writeBlob = (body) => json(['api', '-X', 'POST', `repos/${slug}/git/blobs`, '-f', `content=${JSON.stringify(body)}`, '-f', 'encoding=utf-8']).sha;
   const [owner, name] = slug.split('/');
   /**
-   * A workflow run's jobs on its latest attempt, each step list counted, for telling a job no
-   * runner took from one that ran, with the steps it stopped at; `null` when unreadable.
+   * A workflow run's jobs on its latest attempt, or on every one of them, each step list counted, for
+   * telling a job no runner took from one that ran, with the steps it stopped at; `null` when
+   * unreadable or longer than the page.
    */
-  const listRunJobs = (runId) => {
-    const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
-      '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}]']);
+  const listRunJobs = (runId, { everyAttempt = false } = {}) => {
+    const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=${everyAttempt ? 'all' : 'latest'}&per_page=100`,
+      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, created_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
     return Array.isArray(jobs.value) ? jobs.value : null;
   };
   /**
@@ -224,9 +225,10 @@ export function createGithub(slug, run = ghRun) {
      * The newest verdict of a check on main, among runs of the events it names. A run may be
      * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
-     * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`).
+     * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`). With
+     * `macosDebt`, it is the newest push run whose macOS jobs still wait for a pass.
      */
-    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false, macosDebt = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -245,6 +247,7 @@ export function createGithub(slug, run = ghRun) {
       } catch {
         return null;
       }
+      if (macosDebt) return newestMacosDebt({ rows, jobsOf: listRunJobs });
       if (!fullBrowser) {
         const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (macosRun && wasCutOff(row)))) ?? null;
         if (macosRun && !newest) return { conclusion: NO_RUN };

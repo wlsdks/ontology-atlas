@@ -3,6 +3,7 @@
 //! folder, and the write groups the turn made. It works in a folder that is not a repository,
 //! never runs `git`, and never reads or writes `.git`.
 
+mod agent_window;
 mod content_store;
 mod conversation_record;
 mod cut_short_turn;
@@ -13,7 +14,8 @@ mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
-pub use conversation_record::NotSeen;
+pub use agent_window::AgentWindow;
+pub use conversation_record::{ChangedByOthers, NotSeen};
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
 pub use undo_error::UndoError;

@@ -7,7 +7,7 @@ import { conceptsMade } from './concepts-made';
 const group = (files: Array<[string, 'created' | 'modified' | 'deleted']>, undone = false): UndoChangedGroup => ({
   id: files[0]?.[0] ?? 'g',
   turn: 1,
-  undoUnfinished: false,
+  undoUnfinished: false, mayHoldOthers: false,
   undone,
   files: files.map(([path, change]) => ({ path, change, heldBack: null })),
 });

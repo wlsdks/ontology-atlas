@@ -42,7 +42,8 @@ So that read goes first, and each fact keeps its own timer.
 ## What it can miss, and when to go back
 
 The refusal rests on reading and counting, not on a trial. If the page's questions cost more than 0.3% of a
-processor core, look at the shared question again. The design also missed two screens that ask on a timer,
+processor core, look at the shared question again. They were measured since, at 0.37%, and it was
+[refused all the same](../app-speed/a-worktree-is-read-when-something-in-it-changed.md). The design also missed two screens that ask on a timer,
 and trusted a notice that can be lost.
 
 S32 comes back if a second library has to copy a helper.
@@ -53,6 +54,6 @@ S32 comes back if a second library has to copy a helper.
 
 ## Commits or pull requests
 
-S32: `059f80e252`, in pull request #5112, not merged yet when this was written. S06: the design and its
-review are not in the repository yet, and its first part was still being built. The counts were made by
-hand on the code of `a0893ac736`.
+S32: `059f80e252`, in pull request #5112. S06: the outcome is in `docs/architecture/migration.md`,
+"Revisions" (`805082f465`); the design and its review are not in the repository. The counts were made by hand
+on the code of `a0893ac736`.

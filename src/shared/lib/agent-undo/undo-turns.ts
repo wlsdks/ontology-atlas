@@ -5,7 +5,14 @@ import {
   beginUndoTurnNative,
   closeUndoGroupNative,
   endUndoTurnNative,
+  type AgentWindow,
 } from './tauri-agent-undo';
+
+/** A tool's start reaches the page after the tool began. */
+const ANNOUNCED_LATE_BY_MS = 2_000;
+/** A disk's clock may stand a few milliseconds behind the page's. */
+const CLOCK_STEP_MS = 20;
+const SLOW_SCAN_MS = 1_000;
 
 /**
  * The open undo turn of each conversation. A turn is ready from the moment its snapshot is taken
@@ -23,6 +30,13 @@ interface OpenUndoTurn {
   closeAgain: boolean;
   toolStartedDuringScan: boolean;
   joinNext: boolean;
+  /** When the last scan began that the store took. */
+  scannedAtMs: number;
+  /** The tools at work now, by id. */
+  running: Map<string, { sinceMs: number; mayWrite: boolean }>;
+  /** When the first of the tools that ended since the last scan started. */
+  unscannedSinceMs: number | null;
+  lastScanMs: number;
   closeWriteWindow: () => void;
 }
 
@@ -94,6 +108,7 @@ export async function beginUndoTurn(
   openTurns.get(conversationId)?.closeWriteWindow();
   openTurns.delete(conversationId);
   setOpenRoot(conversationId, rootPath);
+  const beganMs = Date.now();
   try {
     const begun = await beginUndoTurnNative(rootPath, conversationId, writesThroughApp);
     openTurns.set(conversationId, {
@@ -104,6 +119,10 @@ export async function beginUndoTurn(
       closeAgain: false,
       toolStartedDuringScan: false,
       joinNext: false,
+      scannedAtMs: beganMs,
+      running: new Map(),
+      unscannedSinceMs: null,
+      lastScanMs: 0,
       closeWriteWindow: openAppWriteWindow(rootPath),
     });
     // The close of this conversation's previous turn may have cleared it meanwhile.
@@ -115,10 +134,57 @@ export async function beginUndoTurn(
   }
 }
 
-/** A tool of the turn started; if a group is being scanned, the next group joins that one. */
-export function noteUndoToolStarted(conversationId: string): void {
+/**
+ * A tool of the turn started; if a group is being scanned, the next group joins that one. A tool
+ * that only reads is kept too, as its row may turn out to be a writing one's.
+ */
+export function noteUndoToolStarted(conversationId: string, toolId: string, mayWrite: boolean): void {
   const turn = openTurns.get(conversationId);
-  if (turn?.scanning) turn.toolStartedDuringScan = true;
+  if (!turn) return;
+  const known = turn.running.get(toolId);
+  turn.running.set(toolId, { sinceMs: known?.sinceMs ?? Date.now() - ANNOUNCED_LATE_BY_MS, mayWrite: mayWrite || known?.mayWrite === true });
+  if (mayWrite && turn.scanning) turn.toolStartedDuringScan = true;
+}
+
+/** A tool ended: what it may have written since it started is the agent's in the next scan. */
+export function noteUndoToolSettled(conversationId: string, toolId: string, mayWrite: boolean): void {
+  const turn = openTurns.get(conversationId);
+  if (!turn) return;
+  const started = turn.running.get(toolId);
+  turn.running.delete(toolId);
+  if (!mayWrite && started?.mayWrite !== true) return;
+  turn.unscannedSinceMs = Math.min(turn.unscannedSinceMs ?? Infinity, started?.sinceMs ?? turn.scannedAtMs);
+}
+
+const isAnotherAtWork = (turn: OpenUndoTurn, toolId: string) =>
+  turn.unscannedSinceMs !== null || [...turn.running].some(([id, tool]) => id !== toolId && tool.mayWrite);
+
+/**
+ * Before the app lets `toolId` write: with no other tool at work, what changed since the last scan
+ * is someone else's, so it is set apart first and this tool's writes count from now. A folder too
+ * slow to read twice for each write is not read here. Never rejects.
+ */
+export async function setAsideOthersChanges(conversationId: string, toolId: string): Promise<void> {
+  const turn = openTurns.get(conversationId);
+  if (!turn) return;
+  noteUndoToolStarted(conversationId, toolId, true);
+  if (turn.lastScanMs > SLOW_SCAN_MS) return;
+  await turn.queue;
+  if (isAnotherAtWork(turn, toolId)) return;
+  turn.running.delete(toolId);
+  closeUndoGroup(conversationId);
+  await turn.queue;
+  turn.running.set(toolId, { sinceMs: Date.now() - CLOCK_STEP_MS, mayWrite: true });
+}
+
+/** Takes the span the next scan judges by. A tool still at work keeps its start for the scan after. */
+function takeAgentWindow(turn: OpenUndoTurn): AgentWindow {
+  const starts = [...turn.running.values()].filter((tool) => tool.mayWrite).map((tool) => tool.sinceMs);
+  if (turn.unscannedSinceMs !== null) starts.push(turn.unscannedSinceMs);
+  turn.unscannedSinceMs = null;
+  return starts.length > 0
+    ? { sinceMs: Math.min(...starts), atWork: true }
+    : { sinceMs: Date.now() - CLOCK_STEP_MS, atWork: false };
 }
 
 async function scanGroup(conversationId: string, turn: OpenUndoTurn): Promise<void> {
@@ -127,14 +193,20 @@ async function scanGroup(conversationId: string, turn: OpenUndoTurn): Promise<vo
     turn.scanning = true;
     turn.toolStartedDuringScan = false;
     const joinLatest = turn.joinNext;
+    const agent = takeAgentWindow(turn);
+    const startedAt = performance.now();
+    const scannedAtMs = Date.now();
     try {
-      await closeUndoGroupNative(turn.rootPath, conversationId, turn.turnId, joinLatest);
+      await closeUndoGroupNative(turn.rootPath, conversationId, turn.turnId, joinLatest, agent);
       turn.joinNext = turn.toolStartedDuringScan;
+      turn.scannedAtMs = scannedAtMs;
     } catch {
       // What this scan missed is still on disk, so the next scan or the turn's end records it.
       turn.joinNext = true;
+      if (agent.atWork) turn.unscannedSinceMs = Math.min(turn.unscannedSinceMs ?? Infinity, agent.sinceMs);
     } finally {
       turn.scanning = false;
+      turn.lastScanMs = performance.now() - startedAt;
     }
   } while (turn.closeAgain);
 }
@@ -160,7 +232,7 @@ export async function endUndoTurn(conversationId: string, turnId: string): Promi
   openTurns.delete(conversationId);
   await turn.queue;
   try {
-    await endUndoTurnNative(turn.rootPath, conversationId, turn.turnId, turn.joinNext);
+    await endUndoTurnNative(turn.rootPath, conversationId, turn.turnId, turn.joinNext, takeAgentWindow(turn));
   } finally {
     turn.closeWriteWindow();
     // A turn of the same conversation may have opened while this one's record closed.

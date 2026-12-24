@@ -31,6 +31,13 @@ impl AskedVault {
     }
 }
 
+#[cfg(test)]
+impl From<&std::path::Path> for AskedVault {
+    fn from(folder: &std::path::Path) -> Self {
+        Self(folder.to_string_lossy().into_owned())
+    }
+}
+
 /// Why a named vault was not opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VaultRefused {

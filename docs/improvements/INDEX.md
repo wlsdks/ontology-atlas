@@ -71,6 +71,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The commit hook checks the message files on a Mac too](checks/the-commit-hook-reads-message-files-on-a-mac.md): from 2026-09-26 to 2026-12-24 the check passed every message file on a Mac; now it refuses a broken one (2026-12-24)
 - [The stand-in for the app answers browser tests at once](checks/the-faked-app-answers-at-once.md): 576 browser tests went from 1,608 s to 1,315 s (2026-12-12)
 - [The Mac's graphics chip draws for browser tests](checks/the-graphics-chip-draws-for-browser-tests.md): processor time of six map specs fell from 326 s to 228 and 213 s (2026-12-19)
+- [A new worktree no longer floods the Mac's file notices](checks/the-mac-s-file-notices-fell-behind.md): a new worktree makes 156 to 211 thousand file changes, from 1,155 to 1,431 thousand; why the service grew to 47 GB is not known (2026-12-24)
 - [A browser test run builds the site only when something in it changed](checks/the-website-is-built-once-for-many-tests.md): a repeated build went from 47 s to 0.5 s (2026-10-09)
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
@@ -88,7 +89,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A folder opened again starts from what was worked out last time](app-speed/a-reopened-folder-starts-from-kept-rows.md): 50,000 files: from 6.5 to 7 s to 1.3 s (2026-11-19)
 - [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
-- [A worktree is read when something in it changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): four quiet minutes on Git: 92 Git programs before, 16 after (2026-12-24)
+- [A worktree is read when something in it changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): FIGURES PENDING; first count: 92 Git programs before in four quiet minutes on Git, 16 after (2026-12-24)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
@@ -193,6 +194,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
+- [One door is built for every change, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
 - [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
@@ -200,6 +202,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A log says how many lines it could not show](architecture/a-log-says-what-it-cannot-show.md): 100 MB of log: 114 ms and 260 KiB in one pass; lines of a newer Atlas are counted, not dropped (2026-12-24)
 - [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and seven are left (2026-12-24)
 - [A program is stopped only while it is still the same program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): not measured; a program is no longer stopped by its number alone (2026-12-22)
+- [A read of a person's folder starts from its permission](architecture/a-read-of-a-folder-starts-from-its-permission.md): 65 names were taken from inside the module, now none (36 at its top); no time measured (2026-12-24)
 - [Before a folder leaves the list, Atlas says what goes with it, by the code that takes it](architecture/a-removal-says-what-goes-with-it.md): not measured; the page no longer guesses, and an answer that could not be found is said (2026-12-24)
 - [A request to a model and its end are two lines of the log](architecture/a-request-and-its-end-are-two-lines.md): not measured; a second request of a folder is no longer refused while the first one runs (2026-12-24)
 - [A rule about the structure is held by a check, and old offenders can only get fewer](architecture/a-rule-of-the-structure-has-a-check.md): not measured in time; rules held by a check went from 25 to 44 in one slice, and a later slice added eleven (2026-12-24)
@@ -229,6 +232,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
 - [A plan is read against the code again before its large steps](ways-of-working/a-plan-is-read-against-the-code.md): one review found a circle of 19 modules and 288 of 291 old commands that no step had named (2026-12-24)
+- [A pull request is checked by itself before it joins a train](ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md): replayed: 45 of 64 lost trains would not have been lost; not measured after the change (2026-12-24)
 - [A step of the plan is weighed again before it is built](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one step dropped and one made smaller before any code; what the smaller one saves is not measured yet (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults in one day, four of which no part could show alone (2026-12-24)

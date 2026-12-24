@@ -255,7 +255,8 @@ fn a_store_clear_all_could_not_delete_goes_at_the_next_launch() {
     let undo = agent_undo::UndoStore::new(store.parent().unwrap(), &hidden);
     let turn = undo.begin_turn("talk", false).unwrap().turn_id;
     std::fs::write(hidden.join("a.md"), "the agent's").unwrap();
-    undo.end_turn("talk", &turn, false).unwrap();
+    undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
+        .unwrap();
     let ownerless = store.with_file_name("0123456789abcdef");
     std::fs::create_dir_all(ownerless.join("conversations")).unwrap();
     desk.granted(&[&hidden], &[]);

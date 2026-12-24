@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { protectionFrom, readOutcome } from './github-cli.mjs';
+import { createGithub, protectionFrom, readOutcome } from './github-cli.mjs';
+
+describe('the jobs of a workflow run', () => {
+  it('are asked for on the latest attempt, or on every one, with when each was queued', () => {
+    const asked = [];
+    const github = createGithub('owner/repo', (args) => (asked.push(args), 'null'));
+    assert.equal(github.listRunJobs(7), null, 'a list longer than the page reads as unreadable');
+    github.listRunJobs(7, { everyAttempt: true });
+    assert.deepEqual(asked.map((args) => /filter=(\w+)/.exec(args[1])[1]), ['latest', 'all']);
+    assert.match(asked[1][3], /total_count.*created_at/);
+  });
+});
 
 describe('what a gh reply means', () => {
   it('tells a ref that is absent from a request that did not happen', () => {

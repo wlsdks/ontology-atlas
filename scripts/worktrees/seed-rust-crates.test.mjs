@@ -155,7 +155,8 @@ describe('seeding a worktree', onMac, () => {
     const donor = plantDonor('donor');
     for (const name of ['serde', 'tauri']) plantUnit(donor.target, name, A, { daysOld: 3 });
     chmodSync(path.join(build(donor.worktree), `tauri/${A}/fingerprint/lib-tauri`), 0o755);
-    const list = (folder) => readdirSync(folder, { recursive: true }).sort().map((name) => {
+    const planted = ['serde', 'tauri'].flatMap((name) => ['', '/fingerprint', `/fingerprint/lib-${name}`, `/fingerprint/lib-${name}.json`, '/out', `/out/lib${name}.rlib`].map((entry) => `${name}/${A}${entry}`));
+    const list = (folder) => planted.map((name) => {
       const entry = statSync(path.join(folder, name));
       return [name, entry.mode, ...(entry.isFile() ? [entry.mtimeMs, entry.size] : [])];
     });

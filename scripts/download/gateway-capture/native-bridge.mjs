@@ -243,6 +243,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return [];
       case "git_briefing_saved_pull_descriptions":
         return { status: "unsupported", pulls: null, omitted: 0, ignored: 0 };
+      case "last_work":
+        return { kind: "unread", why: "no-history" };
       case "git_change_briefing_patch":
         return { status: "unavailable", patch: "", truncated: false };
       case "plugin:event|listen":

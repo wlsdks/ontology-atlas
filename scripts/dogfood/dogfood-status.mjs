@@ -95,7 +95,7 @@ export function dogfoodStatusFocusedFailureHint(results = []) {
   if (failedLabels.has('health')) hints.push('pnpm dogfood:health');
   if (failedLabels.has('workspace-brief')) hints.push('pnpm dogfood:brief');
   if (failedLabels.has('agent-brief')) hints.push('pnpm dogfood:agent');
-  if (failedLabels.has('maintenance')) hints.push('pnpm dogfood:maintenance', 'pnpm test:mcp:maintenance');
+  if (failedLabels.has('maintenance')) hints.push('pnpm dogfood:maintenance');
   if (hints.length === 0) return '';
   return `[dogfood:status] focused follow-up: ${hints.join(' · ')}`;
 }
@@ -113,7 +113,7 @@ On failure it prints:
     health -> pnpm dogfood:health
     workspace-brief -> pnpm dogfood:brief
     agent-brief -> pnpm dogfood:agent
-    maintenance -> pnpm dogfood:maintenance · pnpm test:mcp:maintenance
+    maintenance -> pnpm dogfood:maintenance
   ${dogfoodStatusFailureHint()}
 `;
 }

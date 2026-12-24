@@ -4,7 +4,9 @@ import {
   endUndoTurn,
   isAgentUndoAvailable,
   isUndoReady,
+  noteUndoToolSettled,
   noteUndoToolStarted,
+  setAsideOthersChanges,
 } from '@/shared/lib/agent-undo';
 import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
@@ -12,8 +14,8 @@ import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import type { AcpTurnStart } from './acp-turn';
 
 const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
-/** Tool kinds that change no file; a scan after one finds nothing. */
-const READING_TOOL_KINDS = new Set(['read', 'search', 'think', 'fetch', 'switch_mode']);
+/** Tool kinds that change no file. `think` is not one: Claude Code's subagents run, and write, under it. */
+const READING_TOOL_KINDS = new Set(['read', 'search', 'fetch', 'switch_mode']);
 /** Sessions where a tool that may write settled since the last group closed. */
 const unscannedWrites = new Set<string>();
 /** What closes the write window of a turn whose snapshot was refused, by session: with no undo behind it, its writes are still our agent's and not an outside change. */
@@ -62,9 +64,17 @@ export function finishTurnUndo(sessionId: string, turnId: string | null, keepDia
   });
 }
 
-/** A tool row arrived: a group being scanned may hold part of its write. */
-export function noteTurnUndoTool(sessionId: string | null): void {
-  if (sessionId) noteUndoToolStarted(sessionId);
+/** A tool row arrived: from now a change may be its write, also in a group being scanned. */
+export function noteTurnUndoTool(sessionId: string | null, tool: { id: string; toolKind: string; status: string }): void {
+  // A row that arrives finished says nothing of when its tool began, so its end counts it from the last scan.
+  if (!sessionId || TERMINAL_TOOL_STATES.has(tool.status)) return;
+  noteUndoToolStarted(sessionId, tool.id, !READING_TOOL_KINDS.has(tool.toolKind));
+}
+
+/** Runs before the app lets a tool go on, so an undo of its writes returns to what others saved until then. */
+export async function beforeTurnWrite(sessionId: string, toolCallId: string | null, toolKind: string | null): Promise<void> {
+  if (toolCallId === null || (toolKind !== null && READING_TOOL_KINDS.has(toolKind))) return;
+  await setAsideOthersChanges(sessionId, toolCallId);
 }
 
 /**
@@ -79,6 +89,8 @@ export function settleTurnUndoTool(
   toolCallId: string,
 ): void {
   if (!sessionId || !userEventId) return;
+  const settled = events.findLast((event) => event.kind === 'tool' && event.id === toolCallId);
+  noteUndoToolSettled(sessionId, toolCallId, settled?.kind !== 'tool' || !READING_TOOL_KINDS.has(settled.toolKind));
   const turnStart = events.findIndex((event) => event.kind === 'user' && event.id === userEventId);
   if (turnStart < 0) return;
   let stillRunning = false;

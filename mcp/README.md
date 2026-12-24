@@ -477,7 +477,7 @@ rather than a silence that would read as a vault with no unknowns left. This
 repository's own vault answers 107 next reads against 0 write actions.
 `dogfood:maintenance` prints the dogfood vault `maintenance_plan` JSON snapshot
 without running the full dogfood walk.
-`dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance` + `pnpm test:mcp:maintenance`) on failure.
+`dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance`) on failure.
 `test:dogfood:status` checks that always-run shortcut contract without the full dogfood suite.
 `pnpm dogfood:compile` is the shortest dogfood vault compiler snapshot.
 `pnpm test:dogfood:args` checks shared dogfood shortcut argument helpers without invoking any gate.

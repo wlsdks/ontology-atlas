@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::conversation_record::NotSeen;
+use crate::conversation_record::{ChangedByOthers, NotSeen};
 use crate::cut_short_turn::CutShortTurn;
 use crate::held_back::HeldBack;
 use crate::vault_scan::ScanCost;
@@ -43,6 +43,9 @@ pub struct ChangedGroup {
     /// An undo of this group was cut short: some of its files are back and some are not, until the
     /// next undo finishes it.
     pub undo_unfinished: bool,
+    /// The agent was at work so long that a save another program made meanwhile may be in here,
+    /// and an undo would take it back too.
+    pub may_hold_others: bool,
     pub files: Vec<ChangedFile>,
 }
 
@@ -61,6 +64,8 @@ pub struct ConversationChanges {
     /// an undo leaves it as it is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_seen: Vec<NotSeen>,
+    /// Files that changed during a turn while no tool of it was writing: an undo leaves them.
+    pub changed_by_others: Vec<ChangedByOthers>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

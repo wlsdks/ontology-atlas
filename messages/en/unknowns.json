@@ -17,6 +17,7 @@
   "sectionConcepts": "{count, plural, one {# concept} other {# concepts}}",
   "settle": "Check lines against the code",
   "check": "Check {count, plural, one {# line} other {# lines}}",
+  "checkLine": "Check only this line",
   "settleNext": "Check {count, plural, one {# line} other {# lines}} against the code",
   "settleNone": "The lines left are in documents that wait for a decision.",
   "undo": "A check can be undone from the chat.",

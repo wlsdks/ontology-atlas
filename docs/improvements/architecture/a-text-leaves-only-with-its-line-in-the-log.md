@@ -43,7 +43,7 @@ the total. It now reads "Not sent" and is not counted.
 
 Some things still rest on the caller: the path and headers of a request, which the line does not name, and
 the folder the line is written to. Asking a program on this computer only for its models writes no line.
-The third large module, `vault`, has no such door yet.
+The third large module, `vault`, [followed](a-read-of-a-folder-starts-from-its-permission.md).
 
 ## Where the idea came from
 

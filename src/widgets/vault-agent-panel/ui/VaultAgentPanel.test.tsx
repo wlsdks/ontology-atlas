@@ -431,6 +431,7 @@ describe('VaultAgentPanel', () => {
     const codex = await screen.findByTestId('vault-agent-codex-terminal');
     expect(codex).toHaveTextContent(messages.agentSetup.codex.terminal);
     expect(within(codex).queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('vault-agent-codex-account')).toHaveTextContent(messages.agentSetup.codex.account);
     secrets.stored = true;
   });
 
@@ -442,6 +443,7 @@ describe('VaultAgentPanel', () => {
     const setUp = await screen.findByTestId('vault-agent-codex-set-up');
     expect(setUp).toHaveTextContent(messages.agentSetup.codex.needsNode);
     expect(screen.queryByTestId('vault-agent-codex-terminal')).toBeNull();
+    expect(screen.getByTestId('vault-agent-codex-account')).toHaveTextContent(messages.agentSetup.codex.account);
     fireEvent.click(setUp);
     expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
     expect(readArrivalMemory(AGENTS_PAGE_SELECTION_KEY)).toBe('codex-acp');

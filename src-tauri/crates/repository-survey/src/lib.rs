@@ -41,6 +41,7 @@ mod name_key;
 mod operator_language;
 mod operator_rows;
 mod readme_purpose;
+mod rust_test_modules;
 mod setting_rows;
 mod sibling_families;
 mod source_class;
@@ -65,7 +66,7 @@ pub use breadth_map::{
 };
 pub use git_ignored_paths::git_ignored_paths;
 pub use js_pattern::{is_js_space, js_regex, js_trim_end};
-pub use source_class::{SourceClass, UnreadReason};
+pub use source_class::{SourceClass, UnreadReason, names_written_code};
 pub use survey_areas::AreaLocator;
 pub use survey_cache::{SurveyAsked, SurveyCache};
 pub use survey_files::SurveyFiles;

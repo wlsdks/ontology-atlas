@@ -5,7 +5,9 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
+use agent_undo::{
+    AgentWindow, ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
+};
 use confined_files::folded_name;
 
 use crate::blocking::run_blocking;
@@ -139,17 +141,32 @@ fn vault_relative(root_path: &str, root: &Path, path: &str) -> Option<String> {
     store_key(&below.to_string_lossy())
 }
 
+fn window_of(agent_since_ms: i64, agent_at_work: bool) -> AgentWindow {
+    if agent_at_work {
+        AgentWindow::Since(agent_since_ms)
+    } else {
+        AgentWindow::QuietUntil(agent_since_ms)
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn agent_undo_close_group(
     root_path: String,
     conversation_id: String,
     turn_id: String,
     join_latest: bool,
+    agent_since_ms: i64,
+    agent_at_work: bool,
 ) -> Result<usize, String> {
     run_blocking(move || {
         let (store, _) = store_of(&root_path)?;
         store
-            .close_group(&conversation_id, &turn_id, join_latest)
+            .close_group(
+                &conversation_id,
+                &turn_id,
+                join_latest,
+                window_of(agent_since_ms, agent_at_work),
+            )
             .map_err(|error| error.to_string())
     })
     .await
@@ -161,11 +178,18 @@ pub(crate) async fn agent_undo_end_turn(
     conversation_id: String,
     turn_id: String,
     join_latest: bool,
+    agent_since_ms: i64,
+    agent_at_work: bool,
 ) -> Result<(), String> {
     run_blocking(move || {
         let (store, _) = store_of(&root_path)?;
         store
-            .end_turn(&conversation_id, &turn_id, join_latest)
+            .end_turn(
+                &conversation_id,
+                &turn_id,
+                join_latest,
+                window_of(agent_since_ms, agent_at_work),
+            )
             .map_err(|error| error.to_string())
     })
     .await
@@ -228,7 +252,9 @@ mod tests {
         let turn = store.begin_turn("writer", false).unwrap().turn_id;
         std::fs::remove_dir_all(vault.join("notes")).unwrap();
         std::fs::write(vault.join("a.md"), "before\n").unwrap();
-        store.end_turn("writer", &turn, false).unwrap();
+        store
+            .end_turn("writer", &turn, false, AgentWindow::Unknown)
+            .unwrap();
 
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),
@@ -346,7 +372,9 @@ mod tests {
         ));
         assert_eq!(created, Ok(true));
         std::fs::write(vault.join("agent.md"), "the agent's\n").unwrap();
-        store.end_turn("saving", &turn, false).unwrap();
+        store
+            .end_turn("saving", &turn, false, AgentWindow::Unknown)
+            .unwrap();
         let writer = PersonWriter {
             root_path,
             unsaved: HashSet::new(),
@@ -399,7 +427,9 @@ mod tests {
             "the person's\n".into(),
         ));
         assert_eq!(created, Ok(false));
-        store.end_turn("refusing", &turn, false).unwrap();
+        store
+            .end_turn("refusing", &turn, false, AgentWindow::Unknown)
+            .unwrap();
         store
             .undo(
                 "refusing",
@@ -453,7 +483,9 @@ mod tests {
         let in_parts = "\u{1100}\u{1167}\u{11af}\u{110c}\u{1165}\u{11bc}.md";
         std::fs::write(vault.join(in_parts), "made\n").unwrap();
         std::fs::write(vault.join("other.md"), "made\n").unwrap();
-        store.end_turn("writer", &turn, false).unwrap();
+        store
+            .end_turn("writer", &turn, false, AgentWindow::Unknown)
+            .unwrap();
 
         let writer = |unsaved: &[&str]| PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),

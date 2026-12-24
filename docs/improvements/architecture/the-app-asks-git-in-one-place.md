@@ -40,8 +40,8 @@ was never found. Two folders of the same type had been easy to swap. The top of 
 that only the trust check makes.
 
 One name has to stay open, because the framework finds commands by their path. A test refuses it
-everywhere but in the root. Of the two other large modules, [`llm` has its door](a-text-leaves-only-with-its-line-in-the-log.md) and
-`vault` is still open.
+everywhere but in the root. The two other large modules, [`llm`](a-text-leaves-only-with-its-line-in-the-log.md)
+and [`vault`](a-read-of-a-folder-starts-from-its-permission.md) have their doors since.
 
 ## Where the idea came from
 
