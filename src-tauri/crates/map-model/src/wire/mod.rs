@@ -28,15 +28,17 @@
 //! `u32` flow count, each two domains and `u32`
 //! relations there and back; `u32` count of capability dependencies, each two places; the pairs
 //! `related_to` joins in the same shape; the loose concepts; `u32` relation count, each two places
-//! and `u8` reading (0 depends, 1 broader, 2 relates); the domains' order. A list is a `u32` count
-//! and places.
+//! and `u8` reading (0 depends, 1 broader, 2 relates); the domains' order; `u32`
+//! count of the projects of a folder that holds several, each a place, the domains it holds and the
+//! domains it lists and another holds as lists; and a flag, 1 when the first of them leads the map.
+//! A list is a `u32` count and places.
 
 mod branch;
 mod model;
 mod neural;
 mod request;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use map_layout::concept_graph::{self, ConceptGraph};
@@ -44,7 +46,9 @@ use map_layout::wire::{
     FlatRequest, FlatSettings, View, WireError, answer_flat, answer_hex, read_hex_settings,
     read_settings,
 };
-use map_layout::{Capability, CapabilityDependency, DialModel, Domain, DomainFlow, Stopped};
+use map_layout::{
+    Capability, CapabilityDependency, DialModel, Domain, DomainFlow, Ground, Stopped,
+};
 
 pub use request::{GraphSource, HeldGraph, graph_source};
 pub use request::{write_carried, write_held};
@@ -123,7 +127,23 @@ fn dial_model(model: &MapModel<'_>) -> DialModel {
         let of = domain_of.get(capability).copied();
         of.unwrap_or_default().to_string()
     };
+    let held: HashSet<&str> = (model.grounds.iter())
+        .flat_map(|ground| ground.domains.iter().copied())
+        .collect();
+    let in_none: Vec<&str> = (model.order.iter().copied())
+        .filter(|domain| !held.contains(domain))
+        .collect();
+    let in_none = (!model.grounds.is_empty() && !in_none.is_empty()).then(|| Ground {
+        project_id: None,
+        domain_ids: owned(&in_none),
+    });
+    let grounds = (model.grounds.iter()).map(|ground| Ground {
+        project_id: Some(ground.project.to_string()),
+        domain_ids: owned(&ground.domains),
+    });
     DialModel {
+        grounds: grounds.chain(in_none).collect(),
+        first_leads: model.first_leads,
         project_id: model.project.map(|project| project.id.to_string()),
         domains: model
             .domains

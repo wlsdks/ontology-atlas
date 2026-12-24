@@ -11,16 +11,14 @@ const DOOR_ICON = {
 } as const;
 
 /**
- * How to use, Questions and Conversation (and the updated answer's review while one waits) at the
- * title bar's end. Each stays in place while its surface is open, and a second press closes it.
+ * How to use, Questions and Conversation at the title bar's end. Each stays in place while its
+ * surface is open, and a second press closes it.
  */
-export function LibraryHomeStrip({ doors, conversation, review, workLine, guideAnchorRef, questionsAnchorRef }: {
+export function LibraryHomeStrip({ doors, conversation, workLine, guideAnchorRef, questionsAnchorRef }: {
   /** How to use and Questions; their popovers hang from these doors. */
   doors: readonly LibraryHomeStripDoor[];
   /** The conversation door, which carries a running turn's phase; null where no agent can talk. */
   conversation: ReactNode;
-  /** The updated answer's review, while a proposal waits. */
-  review: ReactNode;
   /** What last happened to this folder's files, while a page is open. */
   workLine: ReactNode;
   /**
@@ -33,8 +31,6 @@ export function LibraryHomeStrip({ doors, conversation, review, workLine, guideA
   return (
     <span data-testid="library-doors" className="flex min-w-0 items-center gap-2">
       {workLine}
-      {/* First, so the doors that are always there keep their place when it comes and goes. */}
-      {review}
       {doors.map((door) => {
         const Icon = DOOR_ICON[door.id];
         return (

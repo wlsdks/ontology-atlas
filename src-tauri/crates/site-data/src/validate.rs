@@ -8,9 +8,7 @@ use std::path::Path;
 use confined_files::{VaultRoot, VaultRootError};
 use serde::Serialize;
 use vault_document::{DocumentCache, FileReadError, LoadedVault, ReferenceIndex, vault_walk};
-use vault_validation::{
-    Problem, ProblemSummary, collect_issues, list_problems, raw_source_kind_issues,
-};
+use vault_validation::{Problem, ProblemSummary, collect_issues, list_problems, raw_source_issues};
 
 /// Why a folder could not be validated.
 #[derive(Debug, thiserror::Error)]
@@ -42,7 +40,7 @@ pub(crate) fn validation(vault: &Path) -> Result<Validation, ValidateRefusal> {
         documents,
         &index,
         None,
-        raw_source_kind_issues(&root),
+        raw_source_issues(&root),
         Vec::new(),
     );
     let mut list = list_problems(&issues.files, issues.by_slug);

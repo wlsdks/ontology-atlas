@@ -23,6 +23,8 @@
   "unrecorded": "The last turn's changes are not listed yet. They appear when the next turn starts, or when you press Undo all.",
   "cutShort": "Atlas closed while the agent was still working. Anything it wrote then that is not listed here cannot be undone here.",
   "cutShortFiles": "Changed before Atlas opened again, by the agent or by someone else: {paths}{more, plural, =0 {} other { and # more}}",
+  "othersSetApart": "Left out of Undo: {paths}{more, plural, =0 {} other { and # more}}. Changed during this request, but not while the agent was writing.",
+  "othersMayBeInside": "The agent worked on this for a while. If you saved one of these files in another editor meanwhile, Undo takes that back too.",
   "editedSince": "edited since",
   "laterWrite": "changed again later",
   "letterCase": "letter case only",
@@ -32,7 +34,8 @@
   "change": {
     "created": "Added",
     "modified": "Changed",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "madeAndRemoved": "Made, then removed"
   },
   "refused": "Not undone: {paths}. Edited after the agent's write, so Undo keeps that edit.",
   "refusedUnsaved": "Not undone: {paths}. The editor holds text you have not saved there, and Undo would lose it. Discard that text in the editor first to undo.",

@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, type useTranslations } from "use-intl";
 
-import { ArrowLeft, LayoutDashboard, X } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, Undo2, X } from "lucide-react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { LibraryUiModel, LintFinding } from "@/features/library";
+import type { LibraryUiModel, LintFinding, TakeBackImport } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { Chip, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -23,6 +23,7 @@ import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 
 import { useSourceSearch } from "../../lib/sources/use-source-search";
 import { narrowSources, pagesMatching, sourcesMatching } from "../../model/index-column/index-search";
+import { sourceRowFolders } from "../../model/index-column/source-row-folders";
 import { wikiDayText } from "../../model/index-column/wiki-day-text";
 import { wikiViewValues } from "../../model/index-column/wiki-view-values";
 import { INDEX_HOME_ROW_TEST_ID, type IndexHomeRow } from "../../model/index-column/index-home-row";
@@ -41,7 +42,7 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 const SOURCE_ROW_ESTIMATE_PX = 32;
 /** Every page the wiki list can show for one query; the app's search command caps at the same. */
 const LIBRARY_INDEX_HITS = 5000;
-const NO_SOURCES: ReadonlySet<string> = new Set();
+const NONE: ReadonlySet<string> = new Set();
 const NO_FINDINGS: readonly LintFinding[] = [];
 const VIEW_CLOCK_TICK_MS = 60_000;
 /** Under this a state is a flicker rather than a message. */
@@ -102,10 +103,16 @@ export interface LibrarySectionProps {
   /** Moves the index between the Wiki's pages and its separate Sources place. */
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   busy: boolean;
-  /** Sources the Continue request in flight named; their rows show it running, then their check draws. */
+  /** Sources an agent is at; their rows show it running, then their check draws. */
   runningSources?: ReadonlySet<string>;
+  /** The home beside the list says how far each source is, so a row shows no mark of its own. */
+  homeTellsSources?: boolean;
+  /** The saved answers a new one waits for, by slug. */
+  newAnswers?: ReadonlySet<string>;
   /** Sources that came in with the last Add, until the person leaves Sources. */
   justAdded?: ReadonlySet<string>;
+  /** Takes the last import back, while nothing was written from its copies. */
+  importUndo?: TakeBackImport | null;
   /** The state the band's press narrows the list to, or null for every source. */
   stateFilter?: LibrarySourceRow["state"] | null;
   /** The folder or file type picked on the Sources home, which narrows the list with a chip. */
@@ -137,8 +144,11 @@ export function LibrarySection({
   segment,
   onSegmentChange,
   busy,
-  runningSources = NO_SOURCES,
-  justAdded = NO_SOURCES,
+  runningSources = NONE,
+  homeTellsSources = false,
+  newAnswers = NONE,
+  justAdded = NONE,
+  importUndo = null,
   stateFilter = null,
   groupFilter = null,
   t,
@@ -176,6 +186,7 @@ export function LibrarySection({
     () => narrowSources(visibleSources, stateFilter, groupFilter),
     [groupFilter, stateFilter, visibleSources],
   );
+  const rowFolders = useMemo(() => sourceRowFolders(model.sources), [model.sources]);
   const [sourceWindow, sourceListRef, scrollToSource] = useWindowedRows({ count: listedSources.length, estimate: SOURCE_ROW_ESTIMATE_PX });
   const sourceRoving = useRovingRows({ count: listedSources.length, listRef: sourceListRef, scrollToRow: scrollToSource, rendered: sourceWindow });
   const { onRowFocus: sourceRowFocus } = sourceRoving;
@@ -261,6 +272,21 @@ export function LibrarySection({
             onImportFromService={onImportFromService}
             t={t}
           />
+          {importUndo ? (
+            <div className={`flex flex-col ${INDEX_LIST_INSET}`}>
+              <RowButton
+                data-testid="library-import-undo"
+                onClick={importUndo.press}
+                disabled={busy}
+                hoverSurface="lift"
+                hoverInk="strong"
+                className={cn("motion-swap-in w-full justify-start", INDEX_ROW_INSET)}
+              >
+                <IndexGlyph><Undo2 size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
+                <span className="min-w-0 truncate">{t("sources.takeBackLast", { count: importUndo.count })}</span>
+              </RowButton>
+            </div>
+          ) : null}
         </div>
 
         {hasSources ? (
@@ -301,12 +327,14 @@ export function LibrarySection({
                   <SourceRow
                     key={row.path}
                     row={row}
+                    folders={rowFolders}
                     rowIndex={rowIndex}
                     active={active}
                     hit={hit}
                     hitOpen={Boolean(hit && active && selectedSourceAnchor === hit.anchor)}
                     running={runningSources.has(row.path)}
                     justAdded={justAdded.has(row.path)}
+                    isMarked={!homeTellsSources}
                     needle={needle}
                     tabIndex={sourceRoving.tabIndexOf(rowIndex)}
                     onFocusRow={() => sourceRoving.onRowFocus(rowIndex)}
@@ -406,6 +434,7 @@ export function LibrarySection({
         onEmptyPress={hasSources ? () => onSegmentChange("sources") : onAddFiles}
         readingCount={readingCount}
         matches={needle ? visiblePages : null}
+        newAnswers={newAnswers}
       />
     </section>
   );

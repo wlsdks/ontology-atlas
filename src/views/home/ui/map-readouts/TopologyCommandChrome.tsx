@@ -4,12 +4,14 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
+import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
 import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
@@ -49,7 +51,7 @@ import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
-import { useToolbarFold } from "./use-toolbar-fold";
+import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
@@ -171,6 +173,7 @@ export function TopologyCommandChrome({
   const { handleSelect } = topologyNavigationActions;
   const { acpLiveWork } = topologyAgentActivity;
   const navigate = useNavigate({ from: "/$locale" });
+  const domainsAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
   const folderSegment = useFolderCrumb("segment");
   const tSets = useTranslations("constellations");
   const conceptSetStore = useSavedConstellations(vault.status === 'loaded' ? vault.handle : null);
@@ -183,7 +186,8 @@ export function TopologyCommandChrome({
   const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
     armMapLayoutMorph();
     writeMapView("flat");
-    setActiveConstellation({ id, memberSlugs });
+    const name = conceptSetStore.constellations.find((set) => set.folder.id === id)?.folder.name ?? null;
+    setActiveConstellation({ id, name, memberSlugs });
     setSelectedEdge(null);
     setSelectedRelationActive(false);
     setRouteState((current) => ({
@@ -375,6 +379,7 @@ export function TopologyCommandChrome({
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
               })),
+              onOpenDomains: () => void navigate(domainsAddress),
             }}
             growthReplaying={growthReplaying}
             // No auto margin: from `md` this lane holds the free map's left edge and the activity
@@ -383,6 +388,7 @@ export function TopologyCommandChrome({
             conceptSetChip={(
               <>
               <SavedConstellationsControl
+                className={SET_CHIP_FOLD_CLASS}
                 handle={vault.status === 'loaded' ? vault.handle : null}
                 store={conceptSetStore}
                 listOpen={conceptSetListOpen}
@@ -409,7 +415,16 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 } : undefined}
               />
-              {routedConstellation && grayAreaAction ? <ChromeChip className="pointer-events-auto" onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
+              {routedConstellation && grayAreaAction ? (
+                <ChromeChip
+                  className="pointer-events-auto shrink-0 whitespace-nowrap group-data-[toolbar-folded~=set-check-word]/map-toolbar:[&>[data-chip-label]]:hidden"
+                  onClick={grayAreaAction.onOpen}
+                  icon={<ScanSearch size={14}/>}
+                  aria-label={grayAreaAction.label}
+                  title={grayAreaAction.label}
+                  data-testid="gray-area-set-entry"
+                >{grayAreaAction.label}</ChromeChip>
+              ) : null}
               </>
             )}
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted

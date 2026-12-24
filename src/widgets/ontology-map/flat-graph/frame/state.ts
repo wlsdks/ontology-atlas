@@ -1,3 +1,4 @@
+import type { ArrivalMotion } from "../arrival/arrival-motion";
 import type { Box, DialChordLight, DialEvidenceView, DialFrameInput, DialFrameResult, DialModel, DialPick, DialRowPick, Point } from "../../dial/dial-shapes";
 import type { GraphAttention, GraphLineKind } from "../attention";
 import { emptyArcPath, type ArcPath } from "../marks";
@@ -6,6 +7,7 @@ import type { GraphMotion } from "../motion";
 import type { PlacedName } from "../names/placed-name";
 import type { OpenedElements } from "../open";
 import type { StarRoom } from "../open-star";
+import type { LineBows } from "./line-bows";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 
 export const CULL_PX = 80;
@@ -25,7 +27,9 @@ export const ELEMENT_PICK_PX = 4;
 /** `hollow` 0 to 1: how far a disc has given up its fill and core, leaving its rim (a domain while a concept of its own is selected). */
 export interface Disc { id: string; x: number; y: number; r: number; hue: string; ink: number; focus: boolean; state: "current" | "stale" | "unknown"; hollow: number }
 export interface Dot { id: string; x: number; y: number; r: number; hue: string; ink: number; alpha: number; lit: boolean }
-export interface Segment { x0: number; y0: number; x1: number; y1: number; ink: string; toElement: boolean; spoke: boolean; alpha: number }
+export interface Segment { x0: number; y0: number; x1: number; y1: number; ink: string; toElement: boolean; spoke: boolean;
+  /** Set on a line from one of several projects: 1 to a domain it holds, 2 to one it lists and another holds. */
+  joins: number; alpha: number }
 /** 0 is a resting domain arc; the rest index `LINE_KINDS`. */
 /** `fadeStart` and `fadeEnd` are the shares of the curve that fade in from transparent at each end. */
 export interface Arc { path: ArcPath; width: number; alpha: number; head: boolean; glow: number; kind: number; key: string; reach: number; fadeStart: number; fadeEnd: number }
@@ -82,7 +86,7 @@ export class FrameList<T> {
   }
 }
 
-export const segments = markPool<Segment>(() => ({ x0: 0, y0: 0, x1: 0, y1: 0, ink: "", toElement: false, spoke: false, alpha: 0 }));
+export const segments = markPool<Segment>(() => ({ x0: 0, y0: 0, x1: 0, y1: 0, ink: "", toElement: false, spoke: false, joins: 0, alpha: 0 }));
 export const dots = markPool<Dot>(() => ({ id: "", x: 0, y: 0, r: 0, hue: "", ink: 0, alpha: 0, lit: false }));
 export const discs = markPool<Disc>(() => ({ id: "", x: 0, y: 0, r: 0, hue: "", ink: 0, focus: false, state: "current", hollow: 0 }));
 export const glows = markPool<Glow>(() => ({ x: 0, y: 0, r: 0, ink: "", alpha: 0 }));
@@ -167,8 +171,10 @@ interface FrameState {
   screen: Map<string, StampedPoint>;
   radii: Map<string, number>;
   orphans: ReadonlySet<string>;
-  /** The project's name and disc where this frame draws them, what the lines between domains pass beside. */
-  hub: HubBlock | null;
+  /** Each project's name and disc where this frame draws them, what the lines between domains pass beside. */
+  hubs: readonly HubBlock[];
+  /** The bows of the lines past those blocks, kept while neither moves about the other. */
+  bows: LineBows;
   dotAlpha: number;
   /** World distance between neighbouring elements of one fan. */
   elementPitch: number;
@@ -212,6 +218,8 @@ interface FrameState {
   /** The rooms of the star the reader left while its marks still shrink, else null. */
   closingRooms: ReadonlyMap<string, StarRoom> | null;
   lineKinds: number;
+  /** What the last saves brought, while any of it still shows; null for a frame that draws none. */
+  arrival: ArrivalMotion | null;
 }
 /** One opened star: rooms in world units (`world`) or screen px; a domain star's fixed disc is the domain's, grown with the zoom. */
 interface OpenStarSlot { rooms: ReadonlyMap<string, StarRoom>; world: boolean; domain: boolean; fixedPx: number }

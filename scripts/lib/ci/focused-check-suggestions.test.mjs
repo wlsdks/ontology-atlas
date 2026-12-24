@@ -347,7 +347,6 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm test:dogfood:args',
       'pnpm test:dogfood:status',
-      'pnpm test:mcp:maintenance',
       'pnpm vault:validate',
     ]);
   });
@@ -1134,7 +1133,7 @@ describe('focused check suggestions', () => {
   });
 
   it('suggests the landing tests when a module the lander is built from changes', () => {
-    for (const path of ['scripts/lib/landing/pr-land/landing-lock.mjs', 'scripts/lib/landing/pr-land/landing-lock.test.mjs', 'scripts/lib/landing/pr-land/fake-github.mjs']) {
+    for (const path of ['scripts/lib/landing/pr-land/own-ci.mjs', 'scripts/lib/landing/pr-land/check-state.test.mjs', 'scripts/lib/landing/pr-land/fake-github.mjs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:pr:land'), `${path} must recommend the landing tests`);
     }
   });
@@ -1204,7 +1203,6 @@ describe('focused check suggestions', () => {
     const output = formatFocusedCheckSuggestions(suggestFocusedChecks(['scripts/dogfood/dogfood-status.mjs']));
     assert.match(output, /\[focused-checks\] 1 changed path/);
     assert.match(output, /pnpm test:dogfood:status/);
-    assert.match(output, /pnpm test:mcp:maintenance/);
     assert.match(output, /pnpm vault:validate/);
   });
 
@@ -1462,7 +1460,6 @@ describe('node tests for a changed script', () => {
   it('suggests the tests that reach the script through another module, or start it by path', () => {
     for (const [script, test] of [
       ['scripts/benchmark/lifecycle/definitions.mjs', 'scripts/benchmark/benchmark-lifecycle.test.mjs'],
-      ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
       ['scripts/vault/audit-vault-paths.mjs', 'scripts/vault/audit-vault-paths.test.mjs'],
     ]) assert.ok(commandsFor([script]).includes(`pnpm exec node --test ${test}`), script);
   });

@@ -17,6 +17,7 @@
   "sectionConcepts": "개념 {count}개",
   "settle": "코드와 대조하기",
   "check": "{count}줄 대조하기",
+  "checkLine": "이 줄만 대조하기",
   "settleNext": "코드와 {count}줄 대조하기",
   "settleNone": "남은 줄은 정할 문서에 있어요",
   "undo": "대조한 결과는 대화에서 되돌릴 수 있어요.",

@@ -601,8 +601,8 @@ function idleLanes() {
 }
 
 /**
- * A push to `main` whose tree an earlier Checks run passed in every job (the train's, a pull
- * request's or a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
+ * A push to `main` whose tree an earlier Checks run passed in every job (a pull request's or
+ * a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
  */
 export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
   const id = Number(run);

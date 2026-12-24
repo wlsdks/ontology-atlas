@@ -56,6 +56,12 @@ impl FileVersion {
         }
     }
 
+    /// When the disk last saw the file change, also by a rename or a copy that kept its date;
+    /// `None` on a volume that keeps no such time.
+    pub(crate) fn changed_at_ms(&self) -> Option<i64> {
+        (self.ctime_ns != 0).then_some(self.ctime_ns / 1_000_000)
+    }
+
     /// Whether `stamp` proves the file still holds these bytes: the volume vouches for its change
     /// time, nothing in the stamp moved, and the file was already settled when it was read.
     pub(crate) fn stands_for(&self, stamp: Stamp) -> bool {

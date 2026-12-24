@@ -16,7 +16,7 @@ pub(crate) mod read;
 pub(crate) mod reads;
 mod record_reads;
 mod removal;
-mod remove_entry;
+pub(crate) mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;

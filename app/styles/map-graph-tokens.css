@@ -22,6 +22,9 @@
     --map-graph-relax-rounds: 60;
     --map-graph-title-drop-px: 46;
     --map-graph-title-half-px: 84;
+    --map-graph-project-channel-px: 96;
+    --map-graph-project-block-air-px: 56;
+    --map-graph-project-held-px: 64;
 
     --map-graph-project-disc-px: 16;
     --map-graph-project-core-px: 9;
@@ -43,6 +46,7 @@
     --map-graph-glow-alpha: 0.22;
     --map-graph-core-alpha: 0.85;
     --map-graph-link-domain-alpha: 0.2;
+    --map-graph-link-listed-alpha: 0.32;
     --map-graph-link-cap-alpha: 0.32;
     --map-graph-link-element-alpha: 0.16;
     --map-graph-link-cap-width-px: 1.1;
@@ -60,6 +64,7 @@
     --map-graph-element-name-spacing-px: 22;
     --map-graph-zoom-steps-per-octave: 4;
     --map-graph-project-name-px: 15;
+    --map-graph-project-name-air-px: 20;
     --map-graph-domain-name-px: 19;
     --map-graph-caption-px: 11;
     --map-graph-cap-name-px: 11.5;

@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocale, useTranslations } from "use-intl";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { opensLocally } from "@/features/vault-agent";
 import {
-  answerObservation,
-  COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
   isReplacedAnswer,
@@ -15,8 +13,11 @@ import {
   requestFromNoteVault,
   showLibraryWorkStrip,
   SourceCopyStrip,
+  useAnswerReviews,
   useLibraryModel,
   useSourceCopy,
+  useTakeBackImport,
+  type NoticeUndo,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
 import { SourcesOverview } from "@/widgets/library-sources-overview";
@@ -27,8 +28,10 @@ import {
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
 import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
+import type { AnswerReview } from "@/shared/lib/open-vault/library-protocol";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
@@ -37,21 +40,22 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ArrowLeft } from "lucide-react";
 import { PAGE_COLUMN_STAGE } from "@/shared/ui/tokens/page-frame";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
-import { HeaderDoor, useToast, useToastAnchor } from "@/shared/ui";
+import { useToast, useToastAnchor } from "@/shared/ui";
 import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
 import { answerRefreshLine } from "../lib/agent/request-lines";
-import { useLibraryAgent } from "../lib/agent/use-library-agent";
+import { useLibraryAgent, type LibraryRequest } from "../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../lib/questions/use-answer-refresh";
+import { answerThreadOf } from "../model/questions/use-open-answer";
+import { useAnswerChoice } from "../model/questions/use-answer-choice";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
-import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
+import { ConversationDoor, useChatWidth, waitingRequestControl } from "@/widgets/acp-chat-panel";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
-import { AnswerRevisionComparison } from "./questions/AnswerRevisionComparison";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { useLibrarySources } from "../model/sources/use-library-sources";
-import { addedToWrite, useJustAdded, type AddedSource } from "../model/sources/use-just-added";
+import { useJustAdded, type AddedSource } from "../model/sources/use-just-added";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
 import { useLibraryTurns } from "../model/turns/use-library-turns";
@@ -67,12 +71,14 @@ import { LibraryDocumentColumn } from "./library-page/LibraryDocumentColumn";
 import { LibraryHomePopovers } from "./home/LibraryHomePopovers";
 import { AgentDoor } from "./agent/AgentDoor";
 import { SourceProgressBand } from "./progress/SourceProgressBand";
+import { WritingRunList } from "./progress/WritingRunList";
+import { useWritingList } from "../model/progress/use-writing-list";
+import { isWritingNow, sourceAtWork } from "../model/progress/writing-list";
 import { useContinuePress } from "../model/sources/use-continue-press";
 import { LibraryWorkLine } from "./progress/LibraryWorkLine";
 import { useSourceFilter } from "../model/sources/use-source-filter";
 import { AfterFirstFrame } from "./library-page/AfterFirstFrame";
 import { useKeptDeskState } from "../model/turns/kept-desk-state";
-import { overviewNextBatch } from "../model/sources/overview-next-batch";
 import { useLibraryToastOffsets } from "../model/home/library-toast-offsets";
 import { useReaderTrail } from "../model/reader/reader-trail";
 import { useReaderLanding } from "../model/reader/reading-place";
@@ -82,24 +88,27 @@ import { useOpenedInAddress, type GoTo } from "../model/opened-address";
 import type { LibraryHomeSurface, LibrarySelection } from "../model/library-selection";
 import { useSourcePick } from "../model/sources/use-source-pick";
 import { useConversationWorkReports } from "../model/turns/use-conversation-work-reports";
+import { useAsideTurn } from "../model/turns/use-aside-turn";
 import { useWorkRunDoors } from "../model/turns/use-work-run-doors";
-import { answerFilingKind } from "../model/turns/library-answer";
+import { useAnswerFold, useAnswerPlace } from "../model/turns/use-answer-place";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
-export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHost = null }: {
+export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost = null, placesHost = null }: {
   segment: LibraryIndexSegment;
   /** The address: what is open in the Wiki, one step of Back for each thing opened. */
   search: LibrarySearch;
   goTo: GoTo;
+  /** Beside the header's title: how many pages the wiki lists. */
+  countHost?: HTMLElement | null;
   toolsHost?: HTMLElement | null;
   /** Beside the header's title: where the Wiki and Sources places stand while the index is folded. */
   placesHost?: HTMLElement | null;
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
-  const tChat = useTranslations("acpChat");
   const locale = useLocale();
+  const format = useFormatter();
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "selfEditTimestamps", "sourceHandles", "status");
@@ -127,14 +136,13 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   }, [selected]);
   const [homeSurface, setHomeSurface] = useState<LibraryHomeSurface>(null);
   const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
-  const [answerComparisonOpen, setAnswerComparisonOpen] = useState(false);
   const guideDoorRef = useRef<HTMLButtonElement | null>(null);
   const questionsDoorRef = useRef<HTMLButtonElement | null>(null);
 
   useToastAnchor("bottom-right");
   const workRunSnapshot = useWorkRunSnapshot();
   const workCardShown = workCardHoldsSeat(workRunSnapshot);
-  useLibraryToastOffsets({ dialogOpen: answerComparisonOpen, workCardShown });
+  useLibraryToastOffsets({ workCardShown });
   const skipReaderFocusRef = useRef(false);
   const placeSwitchFocusRef = useRef<Element | null>(null);
   const [pageTurnRunning, setTurnRunning] = useState(false);
@@ -195,11 +203,11 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const { activeTrail, openLinkedPage, backAlongTrail } = useReaderTrail({
     selected, openPage: reader.selectedWikiDoc, articleScrollRef: reader.articleScrollRef, landingRef, choose,
   });
-  const { opened, pendingAnswerFocus } = reader;
+  const { opened } = reader;
   const writing = useDocumentEditing({
     vaultScope: reader.draftScope,
     slug: reader.selectedWikiDoc?.slug ?? null,
-    // A saved answer is made anew by its own refresh, which compares it with the one before.
+    // A saved answer is made anew by its own refresh, which waits beside the one before.
     canEdit: nativeVaultRootPath !== null && !localVault.example && reader.selectedAnswer === null,
   });
   const justAdded = useJustAdded(segment, selected);
@@ -210,10 +218,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     arrive(added);
     setSelected({ kind: "source", path: added[0]!.path }, "sources");
   }, [arrive, setSelected]);
-  const writeAddedRef = useRef<(added: AddedSource[]) => void>(() => {});
+  // Whether an import may go is known only after its sources and turns are, so the notice asks through this.
+  const noticeUndoRef = useRef<NoticeUndo>(() => undefined);
+  const askNoticeUndo = useCallback<NoticeUndo>((root, id) => noticeUndoRef.current(root, id), []);
   const sources = useLibrarySources({
     t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded: showAdded,
-    onCopied: mark, onWriteAdded: (added) => writeAddedRef.current(added),
+    onCopied: mark, noticeUndo: askNoticeUndo,
   });
   const {
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
@@ -225,20 +235,32 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true));
   const stageAgentName = agent.runtime?.label ?? null;
-  const { hashes } = model;
-  const answerRefreshLineOf = useCallback((slug: string, question: string) => {
-    const page = docs.find((doc) => doc.slug === slug);
-    return answerRefreshLine(question, page ? answerObservation(page.frontmatter, knownOriginalPaths, hashes) : null, t);
-  }, [docs, hashes, knownOriginalPaths, t]);
+  const answerReviews = useAnswerReviews(retainedAnswers.length > 0 ? model.asked : null);
+  const answerRefreshLineOf = useCallback((question: string, asks: AnswerReview | null) => answerRefreshLine(question, asks, t), [t]);
+  const answerPlace = useAnswerPlace(workVaultScope);
+  const { startAside, setOpen: setConversationOpen } = agent;
+  const requestFocus = useFocusIntent();
+  const openRequest = () => {
+    setConversationOpen(true);
+    requestFocus.focus(waitingRequestControl);
+  };
+  const { rewriteAsked } = answerPlace;
+  const startRewrite = useCallback((request: LibraryRequest, slug: string) => {
+    rewriteAsked(request.text, slug);
+    startAside(request);
+  }, [rewriteAsked, startAside]);
   const answerRefresh = useAnswerRefresh({
-    handle, sources: model.sources, vaultRoot: nativeVaultRootPath,
-    writer: agentWriterId(agent.runtime), start: agent.start, lineOf: answerRefreshLineOf,
+    handle, sources: model.sources, vaultRoot: nativeVaultRootPath, reviews: answerReviews,
+    writer: agentWriterId(agent.runtime), agentLabel: agent.runtime?.label ?? "",
+    start: startRewrite, withdraw: agent.withdraw, lineOf: answerRefreshLineOf,
   });
   const { capture: captureAnswerRefresh, receive: receiveAnswerRefresh } = answerRefresh;
+  const newAnswers = useMemo(() => new Set([...answerRefresh.rewrites].flatMap(([slug, { phase }]) => (phase === "ready" ? [slug] : []))), [answerRefresh.rewrites]);
   const knownSlugs = useMemo(
     () => new Set((manifest?.docs ?? []).map((doc) => doc.slug)),
     [manifest],
   );
+  const useNewAnswer = useAnswerChoice({ handle, answerRefresh, knownSlugs, readFolder: localVault.refresh, markSelfWrite, unmarkSelfWrite, latestSelectedRef, choose, toast, t });
 
   // `useChatWidth` keeps the in-flight drag locally, so a second copy publishes a stale width.
   const chatWidth = useChatWidth();
@@ -279,10 +301,14 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     selected, setHomeSurface, chatWidth, dockOpen, workActivity,
   });
   const { homeVisible } = home;
-  const sendCompile = useCompileSender({ agent, model, locale, nativeVaultRootPath, t, toast });
+  const isFolderCurrent = useCallback(() => latestWorkVaultScopeRef.current === workVaultScope, [workVaultScope]);
+  const compileSender = useCompileSender({ agent, model, locale, nativeVaultRootPath, isCurrent: isFolderCurrent, t, toast });
   const indexColumn = useLibraryIndexColumn({ segment, model });
   const { indexSegment, setReaderEl, indexFolded, libraryIsEmpty } = indexColumn;
-  const bandShown = homeVisible && indexSegment !== 'wiki' && model.sources.length > 0;
+  const sourcesHomeShown = homeVisible && indexSegment !== 'wiki';
+  const writingScreen = useWritingList({ folder: workVaultScope, model, homeShown: sourcesHomeShown });
+  const isWritingPages = writingScreen !== null && isWritingNow(writingScreen.list);
+  const bandShown = sourcesHomeShown && model.sources.length > 0;
   const sourceFilter = useSourceFilter({
     sources: model.sources, vaultScope: workVaultScope, listening: bandShown,
   });
@@ -300,30 +326,44 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     running: compileRunning || agent.localCompile.status === 'running',
     shown: bandShown,
     eligible: localRoute ? opensLocally : undefined,
-    send: sendCompile,
+    ...compileSender,
   });
-  const overviewBatch = useMemo(() => overviewNextBatch(model.sources, continueBatch), [continueBatch, model.sources]);
+  // A press away from the Sources home goes there: the home shows the run it starts. A local turn has its own card.
+  const showSourcesHome = useCallback(() => {
+    if (agent.route !== "agent" || sourcesHomeShown) return;
+    setHomeSurface(null);
+    setSelected(null, "sources");
+  }, [agent.route, setSelected, sourcesHomeShown]);
+  const atWork = writingScreen && isWritingPages ? sourceAtWork(writingScreen.list) : null;
+  const runningSources = useMemo(
+    () => (isWritingPages ? new Set(atWork === null ? [] : [atWork]) : continueBatch.running),
+    [atWork, continueBatch.running, isWritingPages],
+  );
 
   const turns = useLibraryTurns({
     t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
     latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen: writing.setWriteOnOpen, latestSelectedRef,
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
-    captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity,
+    captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity, onAnswerSaved: answerPlace.answerSaved,
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
     invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
     handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
   } = turns;
+  const { offer, noticeUndo } = useTakeBackImport({
+    rootPath: nativeVaultRootPath, copyScope: sourceCopyScope, refresh: localVault.refresh, t, toast,
+    // A page written from a copy cites it, so from then on it is a source like any other.
+    canTakeBack: (paths) => !compileRunning && model.sources.every((row) => row.citedBy.length === 0 || !paths.includes(row.path)),
+    onTaking: (paths) => {
+      const open = latestSelectedRef.current;
+      if (open?.kind === "source" && paths.includes(open.path)) setSelected(null, "sources");
+    },
+  });
   useEffect(() => {
-    writeAddedRef.current = (added) => {
-      const rows = addedToWrite(added, model.sources);
-      // What cannot be written now opens, where the reason and the way out stand beside it.
-      if (compileBlocked !== null || turnRunning || rows.length === 0) showAdded(added);
-      else compileSources(rows.slice(0, COMPILE_BATCH_SIZE));
-    };
-  }, [compileBlocked, compileSources, model.sources, showAdded, turnRunning]);
+    noticeUndoRef.current = noticeUndo;
+  }, [noticeUndo]);
   const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
   const [, setDeskQuestion] = useKeptDeskState(workVaultScope, 'question', '');
   const askInside = (question: string) => {
@@ -332,28 +372,43 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     setDeskQuestion(question);
     setAskedOutside(question);
   };
-  const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
+  const [isReportShown, setReportShown] = useState(false);
+  const answerFold = useAnswerFold({
+    answers: answerPlace, openingRequest: agent.openingRequest, turnRunning, isReportShown,
+    rewriting: answerRefresh.running, rewrites: answerRefresh.rewrites, knownSlugs,
+    isDeskVisible: homeVisible && indexSegment === "wiki", selected, choose,
+    showDesk: () => {
+      setSelected(null, "wiki");
+      setHomeSurface(null);
+    },
+    closeDock: () => agent.setOpen(false),
+  });
+  // A report is saved where it stands, on the desk.
+  const canSaveFromChat = lastAnswer !== null && lastAnswer.origin !== "question-report";
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
-    selected, setSelected, homeSurface,
-    answerComparisonOpen, isWriting: writing.editing, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
+    selected, setSelected, homeSurface, answerThread: answerThreadOf(reader.selectedAnswer),
+    isWriting: writing.editing, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
   });
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,
   });
   const requestHost = useLeaveLibraryRequest({
     vaultRoot: nativeVaultRootPath, folder: workVaultScope, folderName: handle?.name ?? "", pendingFixRef: turns.pendingFixRef,
-    questionOf: (kind) => kind === "refresh" ? answerRefresh.snapshot?.question : pendingAskRef.current?.question,
+    questionOf: (kind) => kind === "refresh" ? answerRefresh.running?.snapshot?.question : pendingAskRef.current?.question,
     giveRefreshBack: () => {
       const asked = captureAnswerRefresh();
-      if (asked) receiveAnswerRefresh(asked, null, "cancelled");
+      if (asked) receiveAnswerRefresh(asked, null, { outcome: "cancelled", stopReason: null });
     },
   });
   const { conversationOwner, observeCheckWork, observeTerminalTool, reportCheckStop } = useConversationWorkReports({
     nativeVaultRootPath, runtimeId: agent.runtime?.id ?? "", onTerminalToolObservation: handleTerminalToolObservation,
   });
-  // The conversation on screen is its turn's stage: no card stands for it while it is shown.
-  useTurnStage(conversationOwner, dockOpen && hasFolder);
+  const asideTurn = useAsideTurn({ agent, answerRefresh, isWritingPages, observeWork: observeCheckWork, reportStop: reportCheckStop });
+  // The conversation on screen is its turn's stage, and so is the list of pages it writes: no card stands for it
+  // while either is shown. What the turn asks is answered in the conversation or on the card.
+  const listTellsTurn = isWritingPages && sourcesHomeShown && writingTurn?.phase !== "asking";
+  useTurnStage(conversationOwner, (dockOpen || listTellsTurn) && hasFolder);
   useWorkRunDoors({
     hasFolder, workVaultScope, conversationRoot: nativeVaultRootPath, writingTurn, choose,
     setAgentOpen: agent.setOpen, setAgentRuntime: agent.setRuntimeId,
@@ -407,39 +462,34 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           onTurnActivityChange={setAgentActivity}
           onTurnToolActivityChange={handleAcpToolActivityChange}
           onTerminalToolObservation={observeTerminalTool}
-          onTurnStopChange={reportCheckStop}
-          onTurnWorkChange={observeCheckWork}
+          onTurnStopChange={asideTurn.onStopChange}
+          onTurnWorkChange={asideTurn.onWorkChange}
           turnReadOnly={turns.turnReadOnly}
           turnOutlivesScreen={turns.turnOutlivesScreen}
-          onFileAnswer={answerFiling === "report" ? handleFileReport : answerFiling === "answer" ? () => void handleFileAnswer() : null}
+          onFileAnswer={canSaveFromChat ? () => void handleFileAnswer() : null}
           filingAnswer={lastAnswer !== null && filingAnswer === lastAnswer}
           fileAnswerNote={fileAnswerNote}
           noticeActions={{
             openPage: (path) => choose({ kind: "wiki", slug: path.replace(/\.md$/, "") }),
           }}
           open={agent.open}
+          worksShut={answerRefresh.running !== null || isWritingPages}
           runtime={agent.runtime}
           runtimes={agent.runtimes}
           onRuntimeChange={agent.setRuntimeId}
           vaultRoot={nativeVaultRootPath}
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
-          answerFold={
-            agent.openingRequest?.kind === "lint"
-              ? {
-                  request: agent.openingRequest.text,
-                  line: tChat("checkAnswerLine"),
-                  doorLabel: tChat("checkAnswerDoor"),
-                  onOpen: () => choose({ kind: "report" }),
-                }
-              : null
-          }
+          answerFold={answerFold}
           knownSlugs={knownSlugs}
           indexBeside={!libraryIsEmpty && !indexFolded}
           onClose={() => agent.setOpen(false)}
           requestHost={requestHost}
         />
       ) : null;
+
+  // Only an answered folder is counted: until then a replaced answer cannot be told from a page.
+  const wikiCount = countHost && model.asked ? createPortal(format.number(model.wikiPages.length), countHost) : null;
 
   if (libraryIsEmpty) {
     return (
@@ -459,6 +509,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         {agentDock}
         {importDialog}
         {findDocumentsDialog}
+        {wikiCount}
       </main>
     );
   }
@@ -466,7 +517,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
 
   const readerShowsPage = selected !== null || localReviewVisible;
 
-  const reviewAnswer = answerRefresh.proposal ? () => setAnswerComparisonOpen(true) : null;
   const openWorkTarget = (target: { kind: "source" | "wiki"; ref: string }) =>
     choose(target.kind === "wiki" ? { kind: "wiki", slug: target.ref } : { kind: "source", path: target.ref });
 
@@ -477,11 +527,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     <LibraryHomeStrip
       doors={libraryHomeDoors({ t, homeSurface, setHomeSurface, choose, retainedAnswers })}
       conversation={conversationDoor}
-      review={reviewAnswer ? (
-        <HeaderDoor data-testid="answer-review-open" data-library-door="review" onClick={reviewAnswer}>
-          {t('answers.reviewDraft')}
-        </HeaderDoor>
-      ) : null}
       // An open page has no line of its own for what an agent did to the files; the homes draw theirs.
       workLine={readerShowsPage && nativeVaultRootPath !== null ? (
         <LibraryWorkLine activity={libraryWorkActivity} onSelect={openWorkTarget} pageTitle={wikiPageTitle} changedPages={changedWikiPages} className="mr-1 max-w-80 flex-1" />
@@ -490,6 +535,9 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
       questionsAnchorRef={questionsDoorRef}
     />
   );
+  const compileBlock = compileBlocked
+    ? { reason: compileBlocked, door: agentDoor ? <AgentDoor testId="library-progress-blocked-door" /> : null }
+    : null;
   const questionDeskVisible = homeVisible && indexSegment === 'wiki';
 
   return (
@@ -502,6 +550,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     >
       {/* A page being read is named by its own title. */}
       {reader.selectedWikiDoc && !writing.editing ? null : <h1 className="sr-only">{indexTitle}</h1>}
+      {wikiCount}
       {toolsHost ? createPortal(headerDoors, toolsHost) : null}
       {placesHost && indexFolded && !libraryIsEmpty ? (
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
@@ -510,7 +559,8 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         onSegmentChange={changeSegment} onAskInside={askInside} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 
-        runningSources={continueBatch.running} justAdded={justAdded.marked}
+        runningSources={runningSources} homeTellsSources={sourcesHomeShown && writingScreen !== null} newAnswers={newAnswers} justAdded={justAdded.marked}
+        importUndo={justAdded.band === null ? offer : null}
         lintRunning={lintRunning}
         reportUnseen={reportUnseen} choose={choose} busy={busy} model={model}
         openImport={openImport}
@@ -578,9 +628,11 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                 invalidateDeskReport();
                 setDeskWorkRequest({ scope: vaultScope, startedAt: Date.now() });
                 pendingAskRef.current = { question, askedOn: null, report: { searchId, listingVersion, vaultScope, coverage, limits, epoch: reportEpochRef.current } };
+                answerPlace.reportAsked(brief);
                 agent.start({ kind: 'ask', text: brief, shown: question });
               }}
               onInvalidateReport={invalidateDeskReport}
+              onReportShown={setReportShown}
               onFileReport={deskReport && deskReport.answer === lastAnswer ? () => void handleFileReport() : null}
               filingReport={lastAnswer !== null && filingAnswer === lastAnswer}
               fileReportNote={fileAnswerNote}
@@ -594,7 +646,21 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               }}
             />
           </div>
-          {homeVisible && indexSegment !== 'wiki' ? (
+          {sourcesHomeShown && writingScreen ? (
+            <WritingRunList
+              screen={writingScreen}
+              agentName={agent.runtime?.label ?? ""}
+              blocked={compileBlock}
+              chatBeside={dockOpen}
+              onStop={writingTurn ? () => workRuns.stopRun(`turn:${writingTurn.id}`) : null}
+              onOpenRequest={openRequest}
+              onResume={(left) => compileSources(left, true)}
+              onContinue={{ count: continueBatch.next.length, press: handleCompile }}
+              onAsk={() => changeSegment("wiki")}
+              onOpenPage={(slug) => choose({ kind: "wiki", slug })}
+            />
+          ) : null}
+          {sourcesHomeShown && !writingScreen ? (
             <div
               data-testid="library-reader-landing"
               className="flex min-h-0 min-w-0 flex-1 flex-col"
@@ -604,9 +670,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                   progress={model.progress}
                   vaultScope={workVaultScope}
                   batch={continueBatch}
-                  blocked={turns.compileBlocked
-                    ? { reason: turns.compileBlocked, door: agentDoor ? <AgentDoor testId="library-progress-blocked-door" /> : null }
-                    : null}
+                  blocked={compileBlock}
                   filter={sourceFilter}
                   workLine={nativeVaultRootPath !== null ? (
                     <LibraryWorkLine
@@ -631,7 +695,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                   asked={model.asked}
                   sources={model.sources}
                   pages={model.wikiPages}
-                  batch={overviewBatch}
+                  batch={continueBatch}
                   needsAgent={nativeVaultRootPath !== null && agent.route === "unavailable"}
                   readingCount={localVault.partialTotal > 0 ? model.sources.length : null}
                   pick={sourcePick}
@@ -662,10 +726,11 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
               choose={choose} busy={busy} model={model}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
+              answerReviews={answerReviews} onUseAnswer={useNewAnswer} chatBeside={dockOpen}
               compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}
               reducedMotion={reducedMotion} landingRef={landingRef} onOpenLinkedPage={openLinkedPage}
-              addedBand={justAdded.band}
+              addedBand={justAdded.band} importUndo={offer}
               trailBack={activeTrail.length > 0 ? { title: activeTrail.at(-1)!.title, onPress: backAlongTrail } : null}
               onOpenConcept={openConcept}
             />
@@ -673,26 +738,13 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         </div>
       </div>
 
-      {answerRefresh.snapshot && answerRefresh.proposal ? <AnswerRevisionComparison
-        open={answerComparisonOpen} question={answerRefresh.snapshot.question}
-        before={answerRefresh.snapshot.previousText} after={answerRefresh.proposal.text} notes={answerRefresh.proposal.notes}
-        knownOriginalPaths={knownOriginalPaths}
-        problems={answerRefresh.proposal.problems} error={answerRefresh.error}
-        saving={answerRefresh.phase === 'saving'} onClose={() => setAnswerComparisonOpen(false)}
-        onOpenSource={(path, anchor) => { setAnswerComparisonOpen(false); skipReaderFocusRef.current = true; choose({ kind: 'source', path, anchor }); }}
-        onSave={() => { void answerRefresh.save().then((result) => {
-          if (!result) return;
-          pendingAnswerFocus.current = result.slug;
-          markSelfWrite(result.slug); setAnswerComparisonOpen(false); agent.setOpen(false); choose({ kind: 'wiki', slug: result.slug });
-          toast.show(t(result.state === 'saved' ? 'answers.saved' : 'answers.savedNeedsReview'), result.state === 'saved' ? 'success' : 'error');
-        }); }} t={t} /> : null}
       <LibraryHomePopovers
         t={t} homeSurface={homeSurface}
         setHomeSurface={setHomeSurface} guideDoorRef={guideDoorRef} questionsDoorRef={questionsDoorRef}
         choose={choose} busy={busy}
-        model={model} retainedAnswers={retainedAnswers} knownOriginalPaths={knownOriginalPaths}
+        model={model} retainedAnswers={retainedAnswers} answerReviews={answerReviews} answerRewrites={answerRefresh.rewrites}
         retainedAnswerSlugs={retainedAnswerSlugs} agent={agent} closeHomeSurface={closeHomeSurface}
-        handleCompile={handleCompile} sources={sources} home={home} turns={turns} agentDoor={agentDoor}
+        handleCompile={() => { showSourcesHome(); handleCompile(); }} sources={sources} home={home} turns={turns} agentDoor={agentDoor}
         folderName={handle.name}
       />
       {agentDock}

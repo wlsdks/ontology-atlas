@@ -967,3 +967,40 @@ fn files_past_the_most_a_question_may_name_are_left_without_an_answer() {
     assert_eq!(found.iter().filter(|held| held.is_empty()).count(), 1);
     assert_eq!(found.last().map(String::as_str), Some(""));
 }
+
+#[test]
+fn a_file_is_cited_by_every_concept_of_any_kind_whose_path_it_is() {
+    let note =
+        |kind: &str, path: &str| format!("---\nkind: {kind}\ntitle: {kind}\npath: {path}\n---\n");
+    let (domain, capability, element) = (
+        note("domain", "src/pay"),
+        note("capability", "src/pay/kit/a.ts"),
+        note("element", "src/pay/kit/a.ts"),
+    );
+    let files = [
+        ("domains/pay.md", &*domain),
+        ("capabilities/pay.md", &*capability),
+        ("elements/kit.md", &*element),
+    ];
+    let mut folders = CodeFolders::default();
+    folders.add("/work/shop", AROUND);
+    let paths = [
+        "/work/shop/src/pay/kit/a.ts",
+        "/work/shop/src/pay/kit/b.ts",
+        "/work/shop/src/cart.ts",
+        "/elsewhere/src/pay/kit/a.ts",
+        "src/pay/kit/a.ts",
+    ]
+    .map(String::from);
+    let reply = FileConcepts::of(&rows(&files), &around()).citing(&folders, &paths);
+    let EvidenceReply::ConceptsCiting { mut concepts } = reply else {
+        panic!("concepts");
+    };
+    for ids in &mut concepts {
+        ids.sort_unstable();
+    }
+    let uncited: [&str; 0] = [];
+    assert_eq!(concepts[0], ["capability:pay", "element:kit"]);
+    assert_eq!(concepts[1], ["domain:pay"], "the folder over it");
+    assert_eq!(concepts[2..], [uncited, uncited, uncited]);
+}

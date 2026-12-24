@@ -86,6 +86,8 @@ describe('a save of the page', () => {
     await writeAppRecord(sidecar, 'agent-activity.json', 'newer');
     expect(disk.text('.ontology-atlas/agent-activity.json')).toBe('newer');
     await removeAppRecord(sidecar, 'agent-activity.json');
+    expect(disk.paths()).not.toContain('.ontology-atlas/agent-activity.json');
+    await expect(removeAppRecord(sidecar, 'agent-activity.json')).resolves.toBeUndefined();
     await expect(writeAppRecord(sidecar, 'connectors.json', 'x')).rejects.toThrow();
     expect(disk.text('.ontology-atlas/connectors.json')).toBe('theirs');
     await expect(writeAppRecord(disk.folder, 'note.md', 'x')).rejects.toThrow();

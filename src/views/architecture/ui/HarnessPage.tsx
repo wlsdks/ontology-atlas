@@ -110,7 +110,7 @@ function failedReasonKey(code: string | null) {
 function connectedRoot(state: ReturnType<typeof useHarnessReport>): string | null | undefined {
   switch (state.status) {
     case 'ready':
-      return state.sourceRoot;
+      return state.sourceRoot === '' ? null : state.sourceRoot;
     case 'loading':
       return state.sourceRoot === '' ? undefined : state.sourceRoot;
     case 'failed':
@@ -363,7 +363,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           onResetFilter={() => setFilter(null)}
           onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
           onAskAgent={askAgent}
-          missedPlace={vaultRoot === null ? null : { vaultRoot, repository: reportState.sourceRoot, docs }}
+          missedPlace={vaultRoot === null || reportState.sourceRoot === '' ? null : { vaultRoot, repository: reportState.sourceRoot, docs }}
           initialItem={tab === 'context' ? contextFocus : null}
           experiments={door || tab !== 'context' ? null : experimentLinks}
         />

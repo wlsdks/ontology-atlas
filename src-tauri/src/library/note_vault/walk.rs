@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ::confined_files::names_agent_instructions;
+use ::confined_files::{composed_name, names_agent_instructions};
 
 use super::super::discovery_rules::{
     DISCOVERY_MAX_DEPTH, SkipReason, discovery_skip_reason, lower_extension,
@@ -136,7 +136,7 @@ impl VaultWalk {
         self.unread.iter().any(|unread| {
             unread.is_empty()
                 || below
-                    .strip_prefix(unread.as_str())
+                    .strip_prefix(&*composed_name(unread))
                     .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         })
     }

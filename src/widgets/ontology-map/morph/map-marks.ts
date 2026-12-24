@@ -156,7 +156,7 @@ function flatGraphMarks(world: TopologyWorld, dial: DialWorld, graphTokens: Flat
     if (world.nodeById.has(id)) marks.push({ id, ...screen(at), size, ...style, alpha: 1 });
   };
   const P = graphTokens.paint;
-  if (model.projectId) push(model.projectId, scene.positions.get(model.projectId) ?? { x: 0, y: 0 }, graphDiscRadiusPx("project", 0, P, 1));
+  for (const { id } of model.projects) push(id, scene.positions.get(id) ?? { x: 0, y: 0 }, graphDiscRadiusPx("project", 0, P, 1));
   for (const c of scene.clusters) {
     push(c.domainId, scene.positions.get(c.domainId) ?? c.chip, graphDiscRadiusPx("domain", 0, P, 1));
     for (const it of c.items) if (model.capabilityById.has(it.id)) push(it.id, scene.positions.get(it.id) ?? it, capabilityDiscRadiusPx(scene.graph!, c.domainId, it.elementIds.length, P, s, 1));

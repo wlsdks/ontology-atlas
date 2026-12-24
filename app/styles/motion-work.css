@@ -73,8 +73,8 @@
     animation: motionWorkHop calc(var(--motion-settle) * 9) var(--motion-ease) infinite;
   }
 
-  /* Source progress band. The bar's segments are moved by script (`useBandMotion`); only the
-     change to success green at 100% is a transition. */
+  /* A source table's row bar. Its segments are moved by script (`useRetargetingTween`); only the
+     change to success green once every source has a page is a transition. */
   .motion-progress-segment {
     transition: background-color var(--motion-settle) var(--motion-ease);
   }
@@ -91,11 +91,6 @@
 
   .motion-progress-reveal {
     animation: motionProgressReveal var(--motion-choreography) var(--motion-ease) both;
-  }
-
-  /* One light along the bar when every source has a page; it runs once and leaves past the end. */
-  .motion-progress-light {
-    animation: motionWorkSweep var(--motion-choreography) var(--motion-ease) 1 both;
   }
 
   /* A ring leaves today's dot for each page that lands. Opacity and scale only. */
@@ -181,32 +176,6 @@
     animation: motionWritingHalo calc(var(--motion-base) * 9) var(--motion-ease) infinite;
   }
 
-  /* A source sheet being read: one line of page ink passes down its lines and leaves past their
-     clipped bottom edge before it starts again, so the restart is never drawn. */
-  @keyframes motionSheetScan {
-    from {
-      transform: translateY(-100%);
-    }
-    to {
-      transform: translateY(250%);
-    }
-  }
-
-  .motion-sheet-scan {
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 40%;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      var(--color-indigo-accent-a50) 70%,
-      var(--color-source-page) 72%,
-      transparent 74%
-    );
-    animation: motionSheetScan calc(var(--motion-settle) * 6) var(--motion-ease) infinite;
-  }
-
   /* Table rows glide by script (`useRowMotion`); one that leaves fades on the exit ease and a new
      one fades in. `transform` carries the 4px rise, `translate` the row's place. */
   @keyframes motionRowIn {
@@ -236,8 +205,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .motion-writing-dot::after,
-    .motion-sheet-scan {
+    .motion-writing-dot::after {
       animation: none !important;
       display: none !important;
     }
@@ -294,7 +262,6 @@
       clip-path: none !important;
     }
 
-    .motion-progress-light,
     .motion-progress-ripple {
       animation: none !important;
       display: none !important;

@@ -26,6 +26,7 @@ function renderDetail(props: Partial<ComponentProps<typeof UnknownDetail>> = {},
         domainOf={() => null}
         siblings={[]}
         unreadPlace={null}
+        onCheckLine={null}
         today="2026-12-18"
         answer=""
         onAnswerChange={onAnswerChange}

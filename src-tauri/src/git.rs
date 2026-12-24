@@ -4,6 +4,7 @@
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
 
+mod asked_vault;
 mod base_line;
 mod briefing;
 mod changes;
@@ -22,8 +23,10 @@ mod identity;
 mod incoming;
 mod kept_dates;
 mod merge_stop;
+pub(crate) mod operations;
 mod own_commit;
 mod passages;
+pub(crate) mod reads;
 mod recheck;
 mod releases;
 mod remote;
@@ -70,6 +73,10 @@ pub(crate) use evidence::folder_history::FolderHistory;
 pub(crate) use evidence::{code_dates, note_dates};
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub(crate) use kept_dates::KeptDates;
+/// The first line of each of a few commits.
+pub(crate) use recheck::causes::git_recheck_causes;
+/// What changed in cited files since a commit, without the lines a person must not see.
+pub(crate) use recheck::{RecheckDiffRequest, git_recheck_diffs};
 
 // Which branch does work land on? Each function takes the caller's own way to read Git.
 
@@ -95,7 +102,6 @@ pub(crate) use runner::git_command;
 /// Reads objects by their type: a commit, the bytes of files.
 pub(crate) use runner::hardened_repository;
 /// One read's text, for a caller without a budget.
-#[cfg(not(windows))]
 pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
 pub(crate) use runner::{LocalReadFailure, local_git_read};

@@ -85,7 +85,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     selectionPulse: pulse && selectionPulse ? { nodeId: selectionPulse.nodeId, ...pulse } : null,
     appearOf: (id) => Math.min(1, Math.max(0, appearById?.get(id) ?? 1)) * (frame.realmOutsideReturnAlphaById?.get(id) ?? 1),
     elementLabel: (id) => world.nodeById.get(id)?.label ?? null,
-    now, reducedMotion, agent: frame.dial?.agent,
+    now, reducedMotion, agent: frame.dial?.agent, arrival: frame.dial?.arrival,
     domainAppear: tierAssemblyAppear(world, "domain", now) ?? 1,
     ...(graphTokens ? lensDialInput(frame) : null),
   };
@@ -122,7 +122,7 @@ export function prepareBranchContext(frame: FrameInputs, alphas: ReadonlyMap<str
 export function paintBranchContext(frame: FrameInputs, result: DialFrameResult) {
   const marks = result.marks as DialFrameMarks;
   if ((frame.realmDial ?? frame.world.dial)?.scene.graph) {
-    paintDeferredFlatGraph(frame.ctx, frame.zoomRatio);
+    paintDeferredFlatGraph(frame.ctx);
     paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
   } else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
   const insets = frame.panelInsets ?? { left: 0, right: 0 };

@@ -17,6 +17,8 @@ async function startWriting(options: LibraryOptions = {}) {
 }
 
 const current = () => screen.getByTestId('library-work-current');
+const row = () => document.querySelector<HTMLElement>('[data-testid="library-writing-row"][data-path="sources/architecture.docx"]');
+const rowIs = (state: string) => waitFor(() => expect(row()).toHaveAttribute('data-state', state));
 
 async function recent() {
   press(screen.getByTestId('library-work-history-toggle'));
@@ -27,50 +29,48 @@ async function recent() {
 }
 
 describe('Library live work activity', () => {
-  it('shows a real read, the permission wait and the observed page write, and opens the page from its history row', async () => {
+  it('turns the source being read into its page where it stands, and keeps the write in the history after', async () => {
     const page = await startWriting();
-    const overview = screen.getByTestId('sources-overview');
     page.bridge.agent.read();
     await waitFor(() => expect(screen.getByTestId('acp-chat-tool-target')).toHaveTextContent('sources/architecture.docx'));
-    await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'read'));
-
-    // A file the panel names opens in the overview's place.
-    press(within(overview).getAllByTestId('sources-panel-file')[0]!);
-    await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'source'));
-    expect(screen.queryByTestId('sources-overview')).toBeNull();
-    // With the dock open at this width the index folds, so the header holds the places.
-    expect(screen.getByTestId('library-index')).toHaveAttribute('data-index-folded', 'true');
-    expect(screen.getByTestId('library-place-sources')).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('library-place-wiki')).toHaveAttribute('aria-checked', 'false');
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await screen.findByTestId('sources-overview');
+    await rowIs('reading');
+    const order = () => screen.getAllByTestId('library-writing-row').map((element) => element.dataset.path);
+    const before = order();
 
     page.bridge.agent.wait();
     await screen.findByTestId('acp-permission-card');
-    await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'waiting'));
-    expect(current()).toHaveAttribute('data-work-phase', 'active');
-    // The overview is the pane, not a modal over it, so the card is reachable where it stands.
+    await rowIs('asking');
+    // The list is the pane, not a modal over it, so the card is reachable where it stands.
     press(screen.getByTestId('acp-permission-allow'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('approved'));
     page.bridge.agent.write();
-    await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'write'));
-    expect(await recent()).toContain('Wiki page changed');
-    expect(within(current()).getByRole('status')).toHaveTextContent('Wiki page changed');
-    const target = screen.getByTestId('library-work-target');
-    expect(target).toHaveTextContent('Architecture evidence');
-    expect(target).toHaveAccessibleDescription('wiki/architecture');
-    expect(current()).toHaveAttribute('data-work-phase', 'complete');
+    await rowIs('page');
+    expect(row()).toHaveTextContent('Architecture evidence');
+    expect(order()).toEqual(before);
 
     page.bridge.agent.finish();
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     press(screen.getByRole('button', { name: 'Close conversation' }));
-    press(screen.getByTestId('library-work-history-toggle'));
-    const row = await screen.findByRole('button', { name: 'Wiki page changed · Architecture evidence' });
-    row.focus();
-    fireEvent.click(row);
+    // Opening the page puts the list away; the home is the overview again, with the write in its history.
+    press(within(row()!).getByRole('button'));
     await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'wiki'));
-    expect(screen.getAllByTestId('library-open-conversation')).toHaveLength(1);
-    expect(screen.getAllByTestId('library-questions-open')).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await screen.findByTestId('library-question-desk');
+    press(screen.queryByTestId('library-place-sources') ?? screen.getByTestId('library-open-sources'));
+    await screen.findByTestId('library-progress');
+    expect(screen.queryByTestId('library-writing')).toBeNull();
+    expect(await recent()).toContain('Wiki page changed');
+  });
+
+  it('keeps the list while the reader shows a source, whose row alone says the agent is at it', async () => {
+    const page = await startWriting({ readerWidth: undefined });
+    page.bridge.agent.read();
+    await rowIs('reading');
+    press(within(screen.getByTestId('library-source-list')).getAllByRole('button')[0]!);
+    await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'source'));
+    expect(within(screen.getByTestId('library-source-list')).getAllByTestId('library-source-running-running')).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await rowIs('reading');
   });
 
   it('says on the Conversation door that a turn behind the shut dock waits for approval', async () => {
@@ -87,10 +87,15 @@ describe('Library live work activity', () => {
     page.bridge.agent.read();
     page.bridge.agent.wait();
     await screen.findByTestId('acp-permission-card');
-    await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'waiting'));
+    await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('Waiting for your OK'));
     press(screen.getByTestId('acp-permission-reject'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('rejected'));
     page.bridge.agent.finish();
+    await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('Cut off before the first page'));
+    await rowIs('unwritten');
+    press(screen.getByRole('button', { name: 'Close conversation' }));
+    press(screen.queryByTestId('library-place-wiki') ?? screen.getByTestId('library-sources-back'));
+    press(screen.queryByTestId('library-place-sources') ?? await screen.findByTestId('library-open-sources'));
     await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'error'));
     expect(page.bridge.writes).toEqual([]);
     expect(await recent()).not.toContain('Wiki page changed');

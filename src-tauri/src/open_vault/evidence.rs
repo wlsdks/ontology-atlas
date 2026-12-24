@@ -84,6 +84,10 @@ pub(crate) async fn open_vault_evidence_states(
             let held = file_concepts(&folders, webview.label(), at, look).await?;
             return run_blocking(move || Ok(held.answer(&paths, from.as_deref()))).await;
         }
+        EvidenceQuestion::ConceptsCiting { paths } => {
+            let held = file_concepts(&folders, webview.label(), at, look).await?;
+            return run_blocking(move || Ok(held.citing(&paths))).await;
+        }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
     };
@@ -216,6 +220,12 @@ impl HeldFileConcepts {
             |folders| self.concepts.answer(folders, paths, from),
             |answer| !leaves_a_file_open(answer, paths, from),
         )
+    }
+
+    /// The files are of a code folder itself, never of a worktree not read yet.
+    fn citing(&self, paths: &[String]) -> EvidenceReply {
+        self.folders
+            .with_current(|folders| self.concepts.citing(folders, paths), |_| true)
     }
 }
 

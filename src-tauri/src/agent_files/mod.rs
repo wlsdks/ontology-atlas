@@ -15,8 +15,8 @@ use agent_file_scan::{
 use tauri::ipc::Channel;
 
 use crate::harness_source::{
-    authorized_source_root, list_directory, path_exists, read_experiment_records,
-    read_experiment_text, read_text,
+    authorized_source_root, list_directory, opened_source_root, path_exists,
+    read_experiment_records, read_experiment_text, read_text,
 };
 
 // Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
@@ -65,29 +65,32 @@ fn folder_of_vault(root: &Path, vault_path: &str) -> Option<String> {
     crate::harness_source::relative_text(below).filter(|folder| !folder.is_empty())
 }
 
-/// Scans the repository bound to `project_slug` in the vault at `vault_path`. The page sends no
-/// source path. O(the agent files read, and their bytes).
-fn scan_bound(
+/// Scans the repository bound to `project_slug` in the vault at `vault_path`, or with no project the
+/// one opened around the vault. The page sends no source path. O(the agent files read, and their bytes).
+fn scan_repository(
     vault_path: &str,
-    project_slug: &str,
+    project_slug: Option<&str>,
     report: impl FnMut(ScanProgress),
 ) -> Result<AgentFileScan, String> {
-    let root = authorized_source_root(vault_path, project_slug)
-        .map_err(crate::vault::grants::explain_refusal)?;
+    let root = match project_slug {
+        Some(project) => authorized_source_root(vault_path, project),
+        None => opened_source_root(vault_path),
+    }
+    .map_err(crate::vault::grants::explain_refusal)?;
     let excluded = folder_of_vault(&root, vault_path);
     let repository = Repository { root };
     scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)
 }
 
-/// [`scan_bound`], each step sent to `progress` as it finishes.
+/// [`scan_repository`], each step sent to `progress` as it finishes.
 #[tauri::command(async)]
 pub(crate) fn scan_agent_files(
     vault_path: String,
-    project_slug: String,
+    project_slug: Option<String>,
     progress: Channel<ScanProgress>,
 ) -> Result<AgentFileScan, String> {
     crate::blocking::in_place(|| {
-        scan_bound(&vault_path, &project_slug, |step| {
+        scan_repository(&vault_path, project_slug.as_deref(), |step| {
             // A page that has gone has no use for the steps.
             let _ = progress.send(step);
         })

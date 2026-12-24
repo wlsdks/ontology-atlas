@@ -164,7 +164,7 @@ want to know whether something is merged. Then the list moves there.
 - *Who changed it.* Git names an author, not a session.
 
 **General, and only ours.** Everything in the first table works in any Git repository, with no script
-of ours. The length of the wait needs only Git too. Our landing queue, the turns that heavy checks
+of ours. The length of the wait needs only Git too. The turns that heavy checks
 take, the store of passed checks and the clean-up commands are ours. Atlas names none of them to other
 people. At most it passes on the lesson, in a sentence their agent can act on.
 

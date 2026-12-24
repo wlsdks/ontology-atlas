@@ -23,6 +23,8 @@
   "unrecorded": "上一轮的改动还没有列出。下一轮开始或点击“全部撤销”后会显示。",
   "cutShort": "智能体还在工作时 Atlas 关闭了。当时写入的内容中，不在此列表里的无法在这里撤销。",
   "cutShortFiles": "Atlas 再次打开之前改动的文件（无法判断是智能体还是其他来源改动的）：{paths}{more, plural, =0 {} other { 等，另有 # 个}}",
+  "othersSetApart": "未列入撤销的文件：{paths}{more, plural, =0 {} other { 等，另有 # 个}}。它们在这次请求期间发生了变化，但当时智能体没有在写入。",
+  "othersMayBeInside": "这些文件是智能体工作了一段时间后改动的。如果您在此期间用其他编辑器保存过其中的文件，那些内容也会一并撤销。",
   "editedSince": "之后已编辑",
   "laterWrite": "之后又被改动",
   "letterCase": "仅大小写",
@@ -32,7 +34,8 @@
   "change": {
     "created": "新增",
     "modified": "修改",
-    "deleted": "删除"
+    "deleted": "删除",
+    "madeAndRemoved": "新建后已删除"
   },
   "refused": "保持原样：{paths}。智能体写入之后它们又被编辑过，因此那次写入没有撤销。",
   "refusedUnsaved": "保持原样：{paths}。编辑器中有尚未保存的文字，为避免丢失，没有撤销。要撤销，请先在编辑器中丢弃这些文字。",

@@ -141,6 +141,8 @@ Every turn runs in the conversation docked beside the page, through the
 person's own coding agent; the line under the strip says what leaves the
 computer before the press. The conversation's own list offers the undo.
 
+- **Check only this line**, in the detail of a Not checked yet line, sends that
+  line alone, and is there only while a turn can start.
 - **Check N lines** sends at most
   12 Not checked yet rows, the selected concept's first, then the list's order.
   Rows a turn sent back unchanged go after every other row for the rest of

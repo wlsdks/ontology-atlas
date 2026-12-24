@@ -62,7 +62,7 @@ pub(crate) struct QuestionDeskRequest {
 
 #[derive(Debug, Serialize)]
 struct Citation<'a> {
-    path: &'a str,
+    path: String,
     anchor: &'a str,
 }
 

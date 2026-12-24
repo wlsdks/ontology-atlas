@@ -101,7 +101,7 @@ test.describe('the Library spine at one saved answer', () => {
     await expect(page.getByRole('tooltip')).toHaveText('What is the retention policy?');
     await door.click();
     await expect(page.getByTestId('library-reading-pane')).toBeVisible();
-    await expect(page.getByTestId('retained-answer-context')).toBeVisible();
+    await expect(page.getByTestId('retained-answer-footer')).toBeVisible();
   });
 
   test('draws the saved questions as doors inside their own popup', async ({ page }) => {
@@ -148,20 +148,14 @@ test.describe('the Library spine at one saved answer', () => {
     expect(rowPlane.width).toBeGreaterThan(0);
     expect(rowPlane.background).toBe(rowPlane.fill);
 
-    /*
-     * The observation is drawn at the index's grade: the unchanged state is a check plus an `sr-only`
-     * word, so the glyph is asserted and the sentence stays in the accessible description.
-     */
-    const observation = popup.getByTestId('answer-observation').first();
-    await expect(observation).toHaveAttribute('data-state', 'unchanged');
-    expect(await observation.evaluate((el) => el.querySelector('svg') !== null)).toBe(true);
-    await expect(row).toHaveAccessibleDescription(/No change since the last source check/);
+    // Nothing the answer stands on moved, so its row asks for nothing.
+    await expect(row.getByTestId('answer-review')).toHaveCount(0);
 
     // The row is a door, and it opens the answer it names.
     await row.click();
     await expect(popup).toHaveCount(0);
     await expect(page.getByTestId('library-reading-pane')).toBeVisible();
-    await expect(page.getByTestId('retained-answer-context')).toBeVisible();
+    await expect(page.getByTestId('retained-answer-footer')).toBeVisible();
   });
 });
 

@@ -16,10 +16,10 @@ export function isFixSubject(subject) {
   return /^fix[:(]/.test(subject.replace(MERGE_PREFIX, ''));
 }
 
-/** How a table names a change: its pull requests (a landing train merges several), else its short SHA. */
+/** How a table names a change: its pull requests (one merge carried several until 2026-12-24), else its short SHA. */
 export function changeLabel({ sha, subject }) {
-  const train = /^Merge ((?:#\d+ ?)+):/.exec(subject);
-  if (train) return train[1].trim();
+  const several = /^Merge ((?:#\d+ ?)+):/.exec(subject);
+  if (several) return several[1].trim();
   const number = pullRequestNumberOf(subject);
   return number ? `#${number}` : sha.slice(0, 10);
 }

@@ -96,7 +96,10 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fak
         const conflict = saveConflict(path, args.over as SaveOver, file);
         if (conflict) throw conflict;
         if (command === 'write_vault_text_file') write(path, String(args.content));
-        else held.delete(path);
+        else {
+          find(path);
+          held.delete(path);
+        }
         return null;
       }
       case 'read_note_texts':

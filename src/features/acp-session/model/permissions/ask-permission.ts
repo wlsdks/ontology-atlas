@@ -88,6 +88,8 @@ export interface PermissionAskSession {
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
   /** Whether writes may apply without a card for this caller right now; undo readiness is checked apart. */
   writesWithoutCardNow: () => boolean;
+  /** Runs before a tool is allowed, so the undo keeps what others saved until then. */
+  beforeWrite: (toolCallId: string | null, toolKind: string | null) => Promise<void>;
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
   push: (event: AcpEvent) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
@@ -115,6 +117,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     askChainRef,
     setPending,
     writesWithoutCardNow,
+    beforeWrite,
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
@@ -312,8 +315,23 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       resolve: answer,
     });
   });
+  const answered = async (): Promise<string | null> => {
+    const optionId = await present();
+    const isAllowed = request.options.some((option) => option.optionId === optionId && option.kind.startsWith('allow'));
+    if (!isAllowed) return optionId;
+    // The turn's end or Stop refuses the ask through the same slot, and does not wait for the folder.
+    const isStopped = await new Promise<boolean>((resolve) => {
+      const stop = () => resolve(true);
+      pendingResolverRef.current = stop;
+      void beforeWrite(request.toolCallId, request.toolKind).finally(() => {
+        if (pendingResolverRef.current === stop) pendingResolverRef.current = null;
+        resolve(false);
+      });
+    });
+    return isStopped || closed() ? null : optionId;
+  };
   openAsksRef.current += 1;
-  const result = askChainRef.current.then(present, present).finally(() => {
+  const result = askChainRef.current.then(answered, answered).finally(() => {
     openAsksRef.current -= 1;
   });
   askChainRef.current = result;

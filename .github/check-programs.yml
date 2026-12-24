@@ -108,7 +108,6 @@ checks:
   test-mcp-docs: pnpm test:mcp:docs
   test-mcp-dogfood: pnpm test:mcp:dogfood
   test-mcp-dogfood-timeout: pnpm test:mcp:dogfood:timeout
-  test-mcp-maintenance: pnpm test:mcp:maintenance
   test-mcp-package: pnpm test:mcp:package
   test-mcp-registration: pnpm test:mcp:registration
   test-mcp-rpc: pnpm test:mcp:rpc
@@ -270,7 +269,6 @@ programs:
       - test-mcp-differential
       - test-mcp-dogfood
       - test-mcp-dogfood-timeout
-      - test-mcp-maintenance
       - test-mcp-rpc
       - test-mcp-unit
   - command: node scripts/ci/run-ci-lane.mjs --lane=perf

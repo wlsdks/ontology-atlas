@@ -105,9 +105,10 @@ export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
 
 /**
  * The tiles a codebase folder's rail and the folderless rail leave out. Automations keeps its
- * address, `G` key, Folder settings row and run doors, and on it no tile is active.
+ * address, `G` key, Folder settings row and run doors, and on it no tile is active. Domains keeps
+ * its address and `G` key, opens from Map's View menu, and lights Map's tile.
  */
-const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations']);
+const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'projects']);
 
 /** Of `OFF_CODEBASE_RAIL`, the tile that comes back while `busy` names it: a run going or a result unread. */
 const BUSY_RETURNS: ReadonlySet<DestinationId> = new Set(['automations']);
@@ -217,10 +218,14 @@ const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['today', 'organiz
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 /**
- * The rail of the bundled example: what reads a codebase folder. Wiki, Agents, Harness and Git work
+ * Where the bundled example's `G` keys lead: what reads a codebase folder. Wiki, Agents, Harness and Git work
  * on a folder of one's own, which the example is not, and no agent waits in it, so no For you.
  */
 export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'projects']);
+
+export const EXAMPLE_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
+  [...EXAMPLE_DESTINATIONS].filter((id) => !OFF_CODEBASE_RAIL.has(id)),
+);
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
 type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean; sources?: boolean };

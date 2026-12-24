@@ -34,7 +34,8 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
     return facts.kind === 'somethingNew' ? t('summary', { checked, fresh, listed: foundConcepts }) : t('nothingNew', { checked, listed: foundConcepts });
   };
 
-  const countedNotes = ({ kind, compared, newKnown, totalFindings, notes }: CountedFacts) => [
+  const countedNotes = ({ kind, compared, newKnown, totalFindings, notInReviewCount, notes }: CountedFacts) => [
+    ...(notInReviewCount > 0 ? [t('notInReviewCount', { count: notInReviewCount })] : []),
     ...(notes.notDated > 0 ? [t('notDated', { count: notes.notDated })] : []),
     ...(notes.partlyListed ? [t('partlyListed')] : []),
     ...(notes.noCode && compared > 0 ? [t('noCode')] : []),

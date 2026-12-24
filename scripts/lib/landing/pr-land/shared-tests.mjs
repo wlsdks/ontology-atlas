@@ -17,7 +17,7 @@ import { createTestReach, importClosure } from '../../import-graph/test-reach.mj
 import { makeGit } from '../../../landing/bundle-branches.mjs';
 import { MATERIALIZERS } from '../../../prepare-worktree.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataInputsDigest, siteDataProgramPath, siteDataRefusal } from '../../../packaging/build-site-data.mjs';
-import { withTrialMerge } from './trial-merge.mjs';
+import { withTrialMerge, withWorktree } from './trial-merge.mjs';
 
 const NODE_TEST = /\.test\.mjs$/;
 const RUN_TIMEOUT_MS = 20 * 60_000;
@@ -33,6 +33,8 @@ const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx'
  */
 const TYPECHECK = ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json']
   .map((project) => ['pnpm', ['exec', 'tsc', '-p', project, '--incremental', 'false']]);
+/** The trial merge's own packages, when it locks others than the checkout has. */
+const INSTALL = ['pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts']];
 /** Every contract test, as every change runs them. */
 const CONTRACTS = [['pnpm', ['exec', 'vitest', 'run', 'tests/contract']]];
 
@@ -120,12 +122,11 @@ function typecheckReason({ root, prFiles, mainFiles }) {
 }
 
 /**
- * The commands that run a plan, as `[program, args]`, in order. `materializers` are the scripts that
- * write the gitignored vault data and composed messages tests and types read; `contractCommands`
- * and `typecheckCommands` stand in for those two runs.
+ * The commands that run a plan, as `[program, args]`, in order. `contractCommands` and
+ * `typecheckCommands` stand in for those two runs.
  */
-export function sharedTestCommands({ unit, node, typecheck = false }, { materializers = MATERIALIZERS, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK } = {}) {
-  const commands = [...materializers.map((script) => ['node', [script]]), ...contractCommands];
+export function sharedTestCommands({ unit, node, typecheck = false }, { contractCommands = CONTRACTS, typecheckCommands = TYPECHECK } = {}) {
+  const commands = [...contractCommands];
   if (unit.length > 0) commands.push(['pnpm', ['exec', 'vitest', 'run', ...unit]]);
   if (node.length > 0) commands.push(['node', ['--test', ...node]]);
   if (typecheck) commands.push(...typecheckCommands);
@@ -148,54 +149,117 @@ function siteDataBuild({ repo, worktree }) {
   return null;
 }
 
+/** What `worktree` needs before a test runs: the vault data and composed messages Git does not keep, and `site-data`. */
+function setupCommands({ repo, worktree }) {
+  const build = siteDataBuild({ repo, worktree });
+  return [...(build ? [build] : []), ...MATERIALIZERS.filter((script) => existsSync(join(worktree, script))).map((script) => ['node', [script]])];
+}
+
+/** Why `worktree` has no packages, or `null`. The checkout lends its own when both lock the same ones. */
+function packagesRefusal({ repo, worktree, install, log }) {
+  const lockfile = (root) => (existsSync(join(root, 'pnpm-lock.yaml')) ? readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8') : null);
+  const modules = join(repo, 'node_modules');
+  if (existsSync(modules) && lockfile(repo) === lockfile(worktree)) {
+    symlinkSync(modules, join(worktree, 'node_modules'));
+    return null;
+  }
+  log("shared tests: installing the trial merge's own packages; this checkout has others");
+  const [program, args] = install;
+  const run = spawnSync(program, args, { cwd: worktree, encoding: 'utf8', timeout: RUN_TIMEOUT_MS });
+  if (run.status === 0) return null;
+  const last = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim().split('\n').at(-1);
+  return `its packages could not be installed (${run.error?.message ?? last})`;
+}
+
+/** One command in `worktree`: `{ passed, ended, error, output }`. */
+function runIn(worktree, [program, args]) {
+  // `CI` would skip the contracts' setup, which builds the programs they start. A parent `node --test`
+  // context would swallow the child runner's exit code.
+  const { NODE_TEST_CONTEXT: _context, CI: _ci, ...env } = process.env;
+  const run = spawnSync(program, args, { cwd: worktree, encoding: 'utf8', env, timeout: RUN_TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024 });
+  return {
+    passed: run.status === 0,
+    ended: run.error ? run.error.message : run.signal ? `ended by ${run.signal}` : `exit ${run.status}`,
+    error: Boolean(run.error),
+    output: `${run.stdout ?? ''}${run.stderr ?? ''}`.replaceAll(worktree, '<tree>'),
+  };
+}
+
+const COLOR = /\u001b\[[\d;]*m/g;
+const TIME = /\b\d+(?:\.\d+)?\s?m?s\b/g;
+/** What a test runner prints of tests that passed, of its totals and of the clock. */
+const NOT_A_FAILURE = /^(?:[✓✔▶ℹ]|(?:RUN|Test Files|Tests|Start at|Duration)\b|$)/;
+
+/** Whether two runs failed with the same words, in any order. A run that said nothing shows nothing. */
+function failedAlike(one, other) {
+  const failure = ({ output }) => output.replace(COLOR, '').split('\n')
+    .map((line) => line.replace(TIME, '').trim()).filter((line) => !NOT_A_FAILURE.test(line)).sort().join('\n');
+  return one.ended === other.ended && failure(one) !== '' && failure(one) === failure(other);
+}
+
+/** How `main` alone ends the command that failed on the trial merge; `null` when it could not be asked. */
+function runOnMain({ repo, main, command, install, log }) {
+  return withWorktree({ repo, commit: main, failed: () => null }, ({ worktree }) => {
+    if (packagesRefusal({ repo, worktree, install, log })) return null;
+    for (const step of setupCommands({ repo, worktree })) {
+      const run = runIn(worktree, step);
+      if (String(step) === String(command)) return run;
+      if (!run.passed) return null;
+    }
+    return runIn(worktree, command);
+  });
+}
+
 const quote = (value) => (/^[\w./@:=-]+$/.test(value) ? value : `'${value.replaceAll("'", `'"'"'`)}'`);
 const display = (commands) => commands.map(([program, args]) => [program, ...args].map(quote).join(' ')).join(' && ');
 
 /**
  * Build the trial merge of `head` onto `main`, find the shared tests and run them, with the type
- * check when `typecheckReason` gives one. Returns
- * `{ state: 'passed' | 'failed' | 'error', count, typecheck, command, detail }`, where `count` is
- * the test files beside the contracts and `typecheck` that reason or `null`. `onExit` registers the
- * worktree's removal for a signal that ends the process mid-run and returns its unregister;
+ * check when `typecheckReason` gives one. A command that fails runs once more; when it fails again
+ * and `main` alone fails it the same way here, the pull request did not cause it: it is listed in
+ * `failsOnMain` and the others go on. Returns
+ * `{ state: 'passed' | 'failed' | 'error', count, typecheck, command, detail, failsOnMain }`, where
+ * `count` is the test files beside the contracts and `typecheck` that reason or `null`. `install`,
  * `contractCommands` and `typecheckCommands` stand in for tests.
  */
-export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () => {}, onExit = () => () => {}, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK }) {
+export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () => {}, install = INSTALL, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK }) {
   const failed = (detail) => ({ state: 'error', count: 0, typecheck: null, command: null, detail });
-  return withTrialMerge({ repo, main, head, onExit, failed }, ({ worktree }) => {
+  return withTrialMerge({ repo, main, head, failed }, ({ worktree }) => {
     const reach = createTestReach(worktree);
     const listed = makeGit(worktree).try('ls-files', '-z', '*.test.mjs');
     const nodeTests = listed.stdout.split('\0').filter((path) => NODE_TEST.test(path)).map((file) => [file, importClosure([file], worktree)]);
     const plan = sharedTestPlan({ reach, nodeTests, prFiles, mainFiles });
-    const count = plan.unit.length + plan.node.length;
     const typecheck = typecheckReason({ root: worktree, prFiles, mainFiles });
-    const unrun = (detail) => ({ state: 'error', count, typecheck, command: null, detail });
-    // The checkout's dependencies stand in for the trial merge's only when both lock the same ones.
-    const lockfile = (root) => (existsSync(join(root, 'pnpm-lock.yaml')) ? readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8') : null);
-    if (lockfile(repo) !== lockfile(worktree)) return unrun("the checkout's pnpm-lock.yaml differs from the trial merge's, so its node_modules would test other dependencies");
-    const modules = join(repo, 'node_modules');
-    if (existsSync(modules)) symlinkSync(modules, join(worktree, 'node_modules'));
-    else return unrun(`${modules} is missing; run pnpm install`);
-    const build = siteDataBuild({ repo, worktree });
-    const materializers = MATERIALIZERS.filter((script) => existsSync(join(worktree, script)));
-    const commands = [...(build ? [build] : []), ...sharedTestCommands({ ...plan, typecheck: Boolean(typecheck) }, { materializers, contractCommands, typecheckCommands })];
+    const refusal = packagesRefusal({ repo, worktree, install, log });
+    if (refusal) return failed(refusal);
+    const commands = [...setupCommands({ repo, worktree }), ...sharedTestCommands({ ...plan, typecheck: Boolean(typecheck) }, { contractCommands, typecheckCommands })];
     const command = `(trial merge ${String(main).slice(0, 9)}+${String(head).slice(0, 9)}) ${display(commands)}`;
+    const failsOnMain = [];
+    const end = (state, detail) => ({ state, count: plan.unit.length + plan.node.length, typecheck, command, detail, failsOnMain });
     if (typecheck) log(`shared tests: type check, because ${typecheck}`);
     log(`shared tests: ${command}`);
-    // `CI` would skip the contracts' setup, which builds the programs they start. A parent `node --test`
-    // context would swallow the child runner's exit code.
-    const { NODE_TEST_CONTEXT: _context, CI: _ci, ...env } = process.env;
-    for (const [program, args] of commands) {
-      const run = spawnSync(program, args, { cwd: worktree, encoding: 'utf8', env, timeout: RUN_TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024 });
-      if (run.status !== 0) {
-        const tail = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim().split('\n').slice(-30);
-        for (const line of tail) log(`  ${line}`);
-        const why = run.error ? run.error.message : run.signal ? `ended by ${run.signal}` : `exit ${run.status}`;
-        const shown = args[1] === 'tsc' ? args.slice(0, 4) : args.slice(0, 2);
-        log(`shared tests: ${[program, ...shown].join(' ')}: ${why}`);
-        return { state: 'failed', count, typecheck, command, detail: `${[program, ...shown].join(' ')}: ${why}` };
+    for (const each of commands) {
+      const [program, args] = each;
+      const name = [program, ...(args[1] === 'tsc' ? args.slice(0, 4) : args.slice(0, 2))].join(' ');
+      let run = runIn(worktree, each);
+      if (run.passed) continue;
+      if (run.error) return end('error', `${name}: ${run.ended}`);
+      log(`shared tests: ${name}: ${run.ended}; running it once more`);
+      run = runIn(worktree, each);
+      if (run.passed) {
+        log(`shared tests: ${name} passed the second time, so it is unsteady, not broken`);
+        continue;
       }
+      for (const line of run.output.trim().split('\n').slice(-30)) log(`  ${line}`);
+      const alone = runOnMain({ repo, main, command: each, install, log });
+      if (!alone || alone.passed || !failedAlike(alone, run)) {
+        return end('failed', `${name}: ${run.ended}${alone && !alone.passed ? '; main alone fails it here too, but not with the same words' : ''}`);
+      }
+      log(`shared tests: main alone fails ${name} the same way on this computer, so the pull request did not cause it`);
+      failsOnMain.push(name);
     }
-    log('shared tests: every command exited 0');
-    return { state: 'passed', count, typecheck, command, detail: 'every command exited 0' };
+    const detail = failsOnMain.length > 0 ? 'every other command exited 0' : 'every command exited 0';
+    log(`shared tests: ${detail}`);
+    return end('passed', detail);
   });
 }

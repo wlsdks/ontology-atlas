@@ -41,9 +41,37 @@ pub fn slug_collision_findings(documents: &[LoadedDocument]) -> Vec<(String, Iss
         .collect()
 }
 
+/// One error for each name two or more files under `sources/` share, given the composed path of each
+/// file: no page can cite one of them and no reader opens either.
+pub(crate) fn source_collision_findings(paths: &[String]) -> Vec<(String, Issue)> {
+    repeated(paths.iter().map(String::as_str))
+        .into_iter()
+        .map(|(path, count)| {
+            (
+                path.to_string(),
+                Issue::error(
+                    "duplicate-file-name",
+                    format!("{count} files are named {path}: their names differ only in how the characters are composed (NFC or NFD), so a citation of {path} names no one of them and none is read. Rename the others."),
+                ),
+            )
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_sources_of_one_name_are_told_once() {
+        let listed = ["\u{d68c}\u{c758}.docx", "\u{d68c}\u{c758}.docx", "a.md"];
+        let found = source_collision_findings(&listed.map(|name| format!("sources/{name}")));
+        let [(path, issue)] = found.as_slice() else {
+            panic!("one name is shared, not {found:?}");
+        };
+        assert_eq!(path, "sources/\u{d68c}\u{c758}.docx");
+        assert_eq!(issue.code, "duplicate-file-name");
+    }
 
     #[test]
     fn only_a_name_given_twice_is_repeated_and_in_the_order_first_seen() {

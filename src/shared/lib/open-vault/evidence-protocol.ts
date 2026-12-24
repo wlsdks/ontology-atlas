@@ -17,13 +17,17 @@ paths: Array<string>,
  * The folder the agent works in, which relative paths are read from; `null` reads them from
  * the code folder.
  */
-from: string | null, };
+from: string | null, } | { "ask": "concepts-citing",
+/**
+ * Absolute, in a code folder.
+ */
+paths: Array<string>, };
 
 export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
-sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, } | { "answer": "concepts-of", concepts: Array<FileConcept | null>, };
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, } | { "answer": "concepts-of", concepts: Array<FileConcept | null>, } | { "answer": "concepts-citing", concepts: Array<Array<string>>, };
 
 /**
  * The concept that holds a file.

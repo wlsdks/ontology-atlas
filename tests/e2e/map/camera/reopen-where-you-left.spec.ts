@@ -513,7 +513,7 @@ test("from the menu's Map, a switch and a switch back each open the folder where
   await preferView(page, "hex");
   await mountDesktopVault(page, "en");
   const map = page.getByTestId("app-nav-rail-item-map");
-  const elsewhere = page.getByTestId("app-nav-rail-item-projects");
+  const elsewhere = page.getByTestId("app-nav-rail-item-changes");
   const open = async (root: string, name: string) => {
     await chooseDesktopFolder(page, root);
     await page.getByTestId("vault-switch-chip").click();

@@ -34,6 +34,7 @@
     "mcp": {
       "connected": "연결됨",
       "missing": "없음",
+      "different": "Atlas 설정과 다름",
       "invalid": "읽을 수 없음",
       "noFolder": "폴더를 열면 연결해요",
       "noServer": "MCP 서버를 못 찾음",

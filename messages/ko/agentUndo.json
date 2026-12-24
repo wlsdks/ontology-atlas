@@ -23,6 +23,8 @@
   "unrecorded": "마지막 턴의 변경은 아직 목록에 없어요. 다음 턴이 시작되거나 모두 되돌리기를 누르면 나타나요.",
   "cutShort": "에이전트가 작업하는 중에 Atlas가 닫혔어요. 그때 쓴 것 가운데 이 목록에 없는 것은 여기서 되돌릴 수 없어요.",
   "cutShortFiles": "Atlas를 다시 열기 전에 바뀐 파일(에이전트가 바꿨는지 다른 쪽이 바꿨는지는 알 수 없어요): {paths}{more, plural, =0 {} other { 외 #개}}",
+  "othersSetApart": "되돌리기에서 뺀 파일: {paths}{more, plural, =0 {} other { 외 #개}}. 이 요청이 도는 동안 바뀌었지만, 에이전트가 쓰던 때가 아니에요.",
+  "othersMayBeInside": "에이전트가 한동안 작업하며 바꾼 파일이에요. 그사이 다른 편집기에서 이 파일을 저장했다면 그 내용도 함께 되돌아가요.",
   "editedSince": "이후 수정됨",
   "laterWrite": "나중에 또 바뀜",
   "letterCase": "대소문자만 바뀜",
@@ -32,7 +34,8 @@
   "change": {
     "created": "추가",
     "modified": "변경",
-    "deleted": "삭제"
+    "deleted": "삭제",
+    "madeAndRemoved": "만들었다 지움"
   },
   "refused": "그대로 둠: {paths}. 에이전트가 쓴 뒤에 고쳐진 파일이라 그 쓰기는 되돌리지 않았어요.",
   "refusedUnsaved": "그대로 둠: {paths}. 편집기에 저장하지 않은 글이 있어서, 그 글이 사라지지 않게 되돌리지 않았어요. 되돌리려면 편집기에서 그 글을 먼저 버리세요.",

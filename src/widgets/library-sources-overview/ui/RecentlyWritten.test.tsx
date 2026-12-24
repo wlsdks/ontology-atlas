@@ -9,7 +9,7 @@ import { RecentlyWritten } from "./RecentlyWritten";
 function Recent({ count }: { count: number }) {
   const pages = Array.from({ length: count }, (_, i) => ({ slug: `wiki/${i}`, title: `Page ${i}`, sourcePaths: [], createdBy: null, compiledAt: "2026-11-20" }));
   return <RecentlyWritten recent={selectRecentPages(pages, 30_000)} dayText={() => "Today"} sourceExists={() => true} onOpenPage={() => {}}
-    firstStep={null} needsAgent={false} reserve t={useTranslations("library")} />;
+    firstStep="Write" needsAgent={false} reserve t={useTranslations("library")} />;
 }
 
 it("says how many pages it shows only when it leaves some out", () => {

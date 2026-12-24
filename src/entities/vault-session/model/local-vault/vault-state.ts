@@ -113,6 +113,6 @@ export interface VaultSessionCore {
    */
   load: (
     handle: FileSystemDirectoryHandle,
-    options?: VaultOpenOptions & { before?: OpenVaultIdentity | null },
+    options?: VaultOpenOptions & { before?: OpenVaultIdentity | null; isWrittenHere?: boolean },
   ) => Promise<Omit<VaultOpenResult, 'opened'> | null>;
 }

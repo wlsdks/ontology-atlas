@@ -49,6 +49,15 @@ describe('a conversation its agent tells again', () => {
     ]))).toEqual(['user: What takes money?\nFrom the file I have open.', 'user: Never mind.']);
   });
 
+  it.each(['[Request interrupted by user]', '[Request interrupted by user for tool use]'])('leaves out the mark Claude keeps where a turn was stopped: %s', (mark) => {
+    expect(lines(told([
+      words('user_message_chunk', 'Write two pages.'),
+      words('user_message_chunk', mark),
+      words('user_message_chunk', 'Write one.'),
+      words('agent_message_chunk', 'Written.'),
+    ]))).toEqual(['user: Write two pages.', 'user: Write one.', 'agent: Written.']);
+  });
+
   it('shows a request Atlas wrote as its short line again, and what the person typed as they typed it', () => {
     const rows = told([
       words('user_message_chunk', withRequestLine('Read `sources/a.md`.\n\n## When done\nSay so.', 'Read the new sources'), 'u-1'),

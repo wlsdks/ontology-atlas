@@ -220,4 +220,4 @@ export function McpLaneLabel({ lane, agentName }: { lane: McpLane; agentName: st
 }
 
 /** The reasons a lane names by its file: the file is the fact, the word beside it its state. */
-const FILE_REASONS: ReadonlySet<McpLane['reason']> = new Set(['connected', 'written', 'missing', 'byHand', 'invalid', 'noEntry']);
+const FILE_REASONS: ReadonlySet<McpLane['reason']> = new Set(['connected', 'written', 'missing', 'byHand', 'invalid', 'different', 'noEntry']);

@@ -15,6 +15,6 @@ pub mod wire;
 pub use graph::{Concept, ConceptKind, GraphChange, MapGraph, Relation, RelationType, Splice};
 pub use model::{
     CapabilityDependency, CapabilityPair, DomainFlow, DomainPartner, DomainPartners, MapCapability,
-    MapDomain, MapModel, MapProject, StatedKind, StatedRelation,
+    MapDomain, MapGround, MapModel, MapProject, StatedKind, StatedRelation,
 };
 pub use rows::MapRows;

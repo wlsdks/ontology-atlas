@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::js_pattern::js_regex;
+use crate::unit_collection::has_source_extension;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SourceClass {
@@ -70,6 +71,8 @@ const TESTS: [&str; 11] = [
     "test",
 ];
 const MORE_TESTS: [&str; 2] = ["testdata", "tests"];
+/// The last word of a folder that holds tests of one sort, such as `runtime-tests` or `web-e2e`.
+const TESTS_OF_A_SORT: [&str; 2] = ["e2e", "tests"];
 const BENCHMARKS: [&str; 5] = ["bench", "benches", "benchmark", "benchmarks", "gobench"];
 const EXAMPLES: [&str; 7] = [
     "demo",
@@ -100,7 +103,7 @@ static ROOT_TOOLING_CONFIG: LazyLock<Regex> = LazyLock::new(|| {
 });
 static TEST_FILE: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r"(?i)(?:^test_[^\n\r\x{2028}\x{2029}]+\.py$|_test\.(?:go|py)$|\.(?:test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|^conftest\.py$)",
+        r"(?i)(?:^test_[^\n\r\x{2028}\x{2029}]+\.py$|_test\.(?:go|py)$|(?:^|_)tests?\.rs$|\.(?:test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|^conftest\.py$)",
     )
 });
 static BENCH_FILE: LazyLock<Regex> =
@@ -177,6 +180,14 @@ fn holds(folders: &[String], names: &[&str]) -> bool {
         .any(|folder| names.contains(&folder.as_str()))
 }
 
+fn holds_tests_of_a_sort(folders: &[String]) -> bool {
+    folders.iter().any(|folder| {
+        folder
+            .rsplit_once(['-', '_'])
+            .is_some_and(|(_, last_word)| TESTS_OF_A_SORT.contains(&last_word))
+    })
+}
+
 /// One file's class from its path alone, or from its first bytes when the name is silent.
 pub fn class_of(path: &str, text: &str) -> SourceClass {
     let mut parts: Vec<&str> = path.split('/').collect();
@@ -188,7 +199,11 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     if GENERATED_FILE.is_match(name) || has_generated_header(text) {
         return SourceClass::Generated;
     }
-    if holds(&folders, &TESTS) || holds(&folders, &MORE_TESTS) || TEST_FILE.is_match(name) {
+    if holds(&folders, &TESTS)
+        || holds(&folders, &MORE_TESTS)
+        || holds_tests_of_a_sort(&folders)
+        || TEST_FILE.is_match(name)
+    {
         return SourceClass::Test;
     }
     if folders
@@ -204,6 +219,10 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     if holds(&folders, &EXAMPLES) {
         return SourceClass::Example;
     }
+    // Cargo runs a package's `build.rs` to build it; below `src` the name is a module's own.
+    if name == "build.rs" && !holds(&folders, &["src"]) {
+        return SourceClass::Tooling;
+    }
     if let Some(top) = folders.first() {
         if DOCS.contains(&top.as_str()) {
             return SourceClass::Docs;
@@ -215,6 +234,16 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
         return SourceClass::Tooling;
     }
     SourceClass::Product
+}
+
+/// Whether a path alone names code someone wrote for this repository: a source file that is no
+/// test, document, generated file or copy of another project.
+pub fn names_written_code(path: &str) -> bool {
+    has_source_extension(path)
+        && !matches!(
+            class_of(path, ""),
+            SourceClass::Test | SourceClass::Docs | SourceClass::Generated | SourceClass::Vendored
+        )
 }
 
 #[cfg(test)]
@@ -229,6 +258,15 @@ mod tests {
             ("src/__tests__/a.ts", SourceClass::Test),
             ("src/a.test.tsx", SourceClass::Test),
             ("src/order_test.go", SourceClass::Test),
+            ("src/turn/turn_tests.rs", SourceClass::Test),
+            ("src/turn/tests.rs", SourceClass::Test),
+            ("src/latest.rs", SourceClass::Product),
+            ("runtime-tests/workerd/index.ts", SourceClass::Test),
+            ("apps/web_e2e/src/order.ts", SourceClass::Test),
+            ("packages/test-runner/src/run.ts", SourceClass::Product),
+            ("src/contests/list.ts", SourceClass::Product),
+            ("crates/open/build.rs", SourceClass::Tooling),
+            ("src/plan/build.rs", SourceClass::Product),
             ("db/migrations/0001_initial.py", SourceClass::Migration),
             ("src/db/migrations/helpers.py", SourceClass::Product),
             ("bench/run.rs", SourceClass::Benchmark),
@@ -276,5 +314,24 @@ mod tests {
     fn a_banner_after_the_first_kilobyte_is_not_read() {
         let text = format!("{}\n// @generated", "x".repeat(1100));
         assert_eq!(class_of("src/a.ts", &text), SourceClass::Product);
+    }
+
+    #[test]
+    fn written_code_is_no_test_document_data_or_copy() {
+        for path in ["src/order/place.ts", "scripts/build.mjs", "a.RS"] {
+            assert!(names_written_code(path), "{path}");
+        }
+        for path in [
+            "src/order/place.test.ts",
+            "src-tauri/src/git/tests/a.rs",
+            "docs/conf.py",
+            "vendor/lib/a.go",
+            "src/api.gen.ts",
+            "README.md",
+            "messages/en/home.json",
+            "Makefile",
+        ] {
+            assert!(!names_written_code(path), "{path}");
+        }
     }
 }

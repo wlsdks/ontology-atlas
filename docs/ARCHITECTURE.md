@@ -561,7 +561,15 @@ read as the ontology. As an ACP turn or an API-key agent's apply starts,
 only files whose stamp moved, and keeps each new version once by SHA-256 in
 pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
-the last one. `agent_undo_undo` puts a group, or the whole conversation, back
+the last one. Each close says when a tool that may write began (`AgentWindow`):
+a file the disk saw change before that joins no group and is named in the record
+as changed by others. One last changed before the scan before (it moved in with
+its folder, which leaves its own time alone) is the agent's while a tool worked.
+Before the app allows any tool that may write, with no other at work, it closes
+once more, so words another program saved until then are what an undo returns to;
+a folder whose last scan took over a second is not read this extra time. A group
+whose tools worked longer than a few seconds says that a save made meanwhile may be in it.
+`agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
 no longer holds the bytes the turn left, or when it would delete a file the
 page says its editor holds unsaved words for. The refusal names the reason per file:
@@ -631,8 +639,8 @@ arrives on Improve when it is drawn and has read something (a proposal, or its l
 session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
-With no connected repository, an ungranted one or an unsupported platform no tab bar is drawn and
-the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
+With no connected repository (and, for a map with no project concept, no opened project around it),
+an ungranted one or an unsupported platform no tab bar is drawn and the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
 Improve's proposal count in the accent and each section's item count with a warning dot where
 something is to fix, the tool chip held across tabs, Where settings live and Read again) and the
 tab panel, `[data-testid="harness-scroll"]`, which is the page's one scroller; every tab lays out
@@ -645,8 +653,9 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
-`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the connected
-repository's allowlisted harness files, and a refused read is named instead of drawing a shorter list.
+`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the allowlisted
+harness files of the connected repository, or of the opened project around a map with no connection
+record, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -860,6 +869,18 @@ in fault, starts that program on a private copy of the Markdown without them
 (`gray_area/left_out.rs`, removed when the check ends). The answer, or the refusal,
 names each document left out, and the inspector opens it.
 
+A chosen project, domain or capability brings in what it contains, so a capability that
+names no code is checked through its elements. The capabilities a changed element belongs
+to are read beside it for their sentence, not for their code. A choice whose documents name
+no code is refused as `scope_no_code`, one with too many documents or folders as
+`scope_limit`.
+
+The history of the connected code folder is read under its own source grant
+(`code_paths_last_change` in `git/evidence.rs`); the vault grant covers the documents
+alone. `coverage.dates` says whether the two could be compared, and if not why: no Git
+repository on one side, or a history that could not be read. `coverage.undated` counts
+concepts without a date. A list the reader program did not send is an error, not empty.
+
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
 source-type and binary refusal policy. Resolver-only inputs may be bound for
@@ -868,10 +889,26 @@ within the 500-node/edge cap; dependency traversal is O(V + E), a two-hop BFS. T
 the bottom navigation's rem breakpoint for map-sheet clearance, including enlarged
 browser text; global map tokens use pixel breakpoints.
 
-`features/gray-area` owns candidate interpretation and session folding; Home owns
-selection and the existing map path/conversation actions. An investigation action
-prepares an editable draft and does not enforce a new ACP execution mode; it is offered
-only while a coding agent, a key or a local model could answer in the chat.
+The check also asks Git, in `src-tauri/src/gray_area/changed_code.rs`. With the
+evidence it reads the last commit of each document and of the code file it names, and
+the subject of that commit; a document whose code is newer is a finding. The changed
+lines are read by an operation of their own when a finding opens (`gray_area_change`),
+from the document's commit or, when the code is another repository, from what its branch
+held at the document's time. They pass the guard of the scheduled recheck
+(`git_recheck_diffs`): the reader follows the file back through the commits to any
+secret-named file its text came from, and searches the diff for the secret files' own
+lines. Where the way back cannot tell (a name Git does not find as it was given, a text
+missing from this computer), every secret is followed forwards instead. The answer is
+lines, none, or `withheld`; of a withheld file the panel shows and sends nothing.
+
+`features/gray-area` owns candidate interpretation and the panel; Home owns selection,
+the map path and the conversation. **Send** in the panel sends the exact text on screen
+once to the guarded agent, after the evidence was checked again. Home keeps that question
+by folder, outside the map (`views/home/model/gray-area/asked-questions.ts`), and seats its
+conversation under a key of its own, so it runs while the chat is closed or the person is
+on another screen. No new ACP execution mode is enforced: the text asks for an answer
+without edits, and the ordinary permissions hold. A draft for the chat is offered only
+while a coding agent, a key or a local model could answer there.
 
 Every bridge follows one convention: `getInvoke()` returns `null` when
 `isTauri()` is false. Only a test browser without the faked app runtime
@@ -1011,7 +1048,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
-| `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpPids`), and a request shows on the card of the session whose pid it carries |
+| `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpAgents`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
@@ -1068,7 +1105,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
+  what the last import wrote and its undo (`import_undo.rs`, in memory alone), and Finder reveal
+  (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
   discovery walk contains no writer.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
@@ -1135,15 +1173,17 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
-  Compile request `useCompileBatch` names.
+  Compile request `useCompileBatch` names. While that request runs, and until the
+  person opens anything after it, `WritingRunList` stands in place of both; the run
+  is held for the session per folder in `views/library/lib/compile/writing-run.ts`.
 - Filed answers retain citations with `unmeasured` source receipts. Passive
   hashing describes current files, not the bytes used by an older answer. App
   writes register with the vault session's existing one-shot self-write ledger,
   so the polling toaster reports external changes without duplicating File's
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
-  and `answer-revision-store.ts`; view hooks own the proposal and comparison
-  lifecycle. ACP returns a draft, and an explicit save exclusively creates its
+  and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
+  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).
@@ -1488,8 +1528,8 @@ in a test browser that installs the faked app runtime). The bundled
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold Timeline's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
-/projects                  Domains: the project list (cards); the rail's door opens the
-                           selected project's page, its domains as a board
+/projects                  Domains: the project list (cards); the Map's View menu opens
+                           the selected project's page, its domains as a board
 /project/new               new project form
 /project/fallback          the one project address: ?slug= is project detail (inline edit when
                            a vault is loaded) and &mode=edit the full editor, both read from

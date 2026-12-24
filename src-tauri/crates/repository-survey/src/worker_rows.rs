@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::enclosing_declarations::{brace_delta, enclosing_declarations};
+use crate::enclosing_declarations::enclosing_declarations;
 use crate::js_pattern::{js_regex, js_trim_end};
 use crate::operator_language::OperatorLanguage;
 
@@ -36,10 +36,6 @@ static RUST_WORKER: LazyLock<Regex> = LazyLock::new(|| {
 /// A test function by its name in Go, Python and scripts; Rust tests are found by attribute and
 /// module.
 static TEST_NAME: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^(?:test|Test|bench|Benchmark)"));
-static RUST_TEST_MODULE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^\s*#\[cfg\(test\)\]"));
-static ITEM_OR_BLANK: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^\s*(?:#\[|//|$)"));
-static MODULE_HEAD: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{"));
 static CONSTANT_NUMBER: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"\bconst[ \t]+([A-Za-z_$][\w$]*)[ \t]*=[ \t]*(\d[\d_]*)[ \t]*;?$"));
 static CLOCK_READ: LazyLock<Regex> =
@@ -61,7 +57,6 @@ static DECORATOR_LINE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^\s*@"));
 static DEF_AFTER_DECORATOR: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"^\s*(?:async\s+)?def\s+(\w+)"));
 static COMPONENT_FILE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"\.[jt]sx$"));
-static TESTS_FOLDER: LazyLock<Regex> = LazyLock::new(|| js_regex(r"(?:^|/)tests/"));
 
 /// A timer at a second or faster beside a clock read is a screen repainting a time, not work.
 const REPAINT_MS: f64 = 1000.0;
@@ -73,38 +68,6 @@ fn pattern_of(language: OperatorLanguage) -> &'static Regex {
         OperatorLanguage::Script => &SCRIPT_WORKER,
         OperatorLanguage::Rust => &RUST_WORKER,
     }
-}
-
-/// The lines of a Rust file inside a `#[cfg(test)] mod`, in one pass that carries the module's
-/// brace depth.
-fn rust_test_lines(lines: &[String]) -> Vec<bool> {
-    let mut inside = vec![false; lines.len()];
-    // A `#[cfg(test)]` waiting for the item it marks, and the depth a test module opened at.
-    let mut pending = false;
-    let mut floor: Option<i64> = None;
-    let mut depth: i64 = 0;
-    for (index, line) in lines.iter().enumerate() {
-        if floor.is_none() {
-            if RUST_TEST_MODULE.is_match(line) {
-                pending = true;
-            } else if pending && !ITEM_OR_BLANK.is_match(line) {
-                pending = false;
-                if MODULE_HEAD.is_match(line) {
-                    floor = Some(depth);
-                }
-            }
-        }
-        depth = (depth + brace_delta(line, false)).max(0);
-        if let Some(opened) = floor {
-            if let Some(slot) = inside.get_mut(index) {
-                *slot = true;
-            }
-            if depth <= opened {
-                floor = None;
-            }
-        }
-    }
-    inside
 }
 
 /// Each number a file declares as a constant (`const TICK_MS = 30_000;`), the first declaration
@@ -189,10 +152,6 @@ fn pipe_thread(lines: &[String], index: usize) -> bool {
     PIPE_WORK.is_match(&window)
 }
 
-fn base_name(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
-}
-
 /// The worker rows of one file: the first function of each owner that starts one.
 pub fn worker_rows(
     path: &str,
@@ -211,30 +170,17 @@ pub fn worker_rows(
     if !anywhere {
         return Vec::new();
     }
-    if language == OperatorLanguage::Rust
-        && (base_name(path) == "tests.rs" || TESTS_FOLDER.is_match(path))
-    {
-        return Vec::new();
-    }
     // A timer in a component file runs while that screen is shown: the screen's behaviour, not a
     // background worker.
     if language == OperatorLanguage::Script && COMPONENT_FILE.is_match(path) {
         return Vec::new();
     }
-    let test_lines = (language == OperatorLanguage::Rust).then(|| rust_test_lines(lines));
     let around = enclosing_declarations(lines, language);
     let mut numbers: Option<HashMap<String, f64>> = None;
     let mut rows = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for (index, line) in lines.iter().enumerate() {
-        if !pattern.is_match(line)
-            || COMMENT_LINE.is_match(line)
-            || test_lines
-                .as_ref()
-                .and_then(|inside| inside.get(index))
-                .copied()
-                .unwrap_or(false)
-        {
+        if !pattern.is_match(line) || COMMENT_LINE.is_match(line) {
             continue;
         }
         if (language == OperatorLanguage::Script && repaint_timer(&mut numbers, lines, index))
@@ -302,10 +248,10 @@ mod tests {
     }
 
     #[test]
-    fn a_rust_thread_that_only_reads_a_pipe_and_a_test_module_thread_are_not_workers() {
+    fn a_rust_thread_that_only_reads_a_pipe_is_not_a_worker() {
         let found = rows(
             "src/run.rs",
-            "fn capture() {\n    thread::spawn(move || {\n        stdout.read_to_end(&mut buf);\n    });\n}\nfn serve() {\n    thread::spawn(move || {\n        loop_forever();\n    });\n}\n#[cfg(test)]\nmod tests {\n    fn t() {\n        thread::spawn(|| {});\n    }\n}\n",
+            "fn capture() {\n    thread::spawn(move || {\n        stdout.read_to_end(&mut buf);\n    });\n}\nfn serve() {\n    thread::spawn(move || {\n        loop_forever();\n    });\n}\n",
             OperatorLanguage::Rust,
         );
         assert_eq!(found, [("serve".to_string(), 7, "serve".to_string())]);

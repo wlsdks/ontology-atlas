@@ -24,6 +24,7 @@
 mod absorbed_file;
 mod atomic_write;
 mod background_workers;
+mod composed_name;
 mod confined_file_read;
 mod durable_write;
 pub mod fault_points;
@@ -72,6 +73,7 @@ pub use atomic_write::{
     check_current_text, check_modified_time, write_atomically,
 };
 pub use background_workers::background_worker_count;
+pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 pub use format_folders::{
@@ -116,6 +118,7 @@ pub use source_snapshot::{
     ListedDirectory, Lookup, MAX_ENTRIES, MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES,
     ReadBoundary, ReadFile, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR, SnapshotError, SnapshotSource,
     SourceSnapshot, confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex,
+    sha256_hex_of_stream,
 };
 pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,

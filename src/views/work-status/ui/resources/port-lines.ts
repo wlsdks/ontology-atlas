@@ -64,9 +64,12 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
     .sort(inOrder);
 }
 
-/** The servers nobody of this page holds: a program with a script or a folder of its own, never macOS or an app. */
+/** The kinds a development server runs as. An app such as a container manager has a working folder too. */
+const SERVER_TOOLS: ReadonlySet<LoadTool> = new Set(['node', 'python', 'java']);
+
+/** The development servers nobody of this page holds, never macOS or an app. */
 export const serversLeftOn = (lines: readonly PortLine[]): PortLine[] =>
-  lines.filter(({ session, holder, script, folder, tool }) => session === null && holder !== 'macos' && (script !== null || (folder !== null && tool !== 'agent')));
+  lines.filter(({ session, holder, script, folder, tool }) => session === null && holder !== 'macos' && (script !== null || (folder !== null && SERVER_TOOLS.has(tool))));
 
 /** `lines` with each of `kept` that has left them, in its own place. */
 export function withKeptLines(lines: readonly PortLine[], kept: readonly PortLine[]): PortLine[] {

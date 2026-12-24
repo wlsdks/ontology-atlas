@@ -33,6 +33,12 @@ it("refuses a file the folder no longer lists, another version of it, and an anc
   expect(await check([["sources/a.txt", "l1"]])).toEqual({ reason: "unreadable", error: "source-changing" });
 });
 
+it("takes the page a citation of a PDF names, since the app reads no text from one", async () => {
+  client.readSourceUnits.mockResolvedValue(read([], { format: "pdf" }));
+  expect(await check([["sources/a.txt", "p2"], ["sources/a.txt", "p9"]])).toBeNull();
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(1);
+});
+
 it("says nothing about a report put away while its sources were read, whatever the read answered", async () => {
   for (const answer of [() => Promise.resolve(read([])), () => Promise.reject(new Error("source-damaged"))]) {
     let current = true;

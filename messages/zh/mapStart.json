@@ -34,6 +34,8 @@
     "openMcp": "打开 MCP 连接",
     "copyFailed": "复制失败，请重试",
     "goesCode": "Claude 读取的代码会发给 Anthropic。文件留在这台电脑上。",
+    "harnessAsk": "还没有智能体？",
+    "harnessOpen": "看看智能体会在这里读取哪些文件",
     "goesNotes": "Claude 读取的文档会发给 Anthropic。文件留在这台电脑上。"
   },
   "drawing": {

@@ -20,7 +20,6 @@ interface NavRailShellState {
 export interface NavRailContextAddresses {
   map?: AppAddress;
   docs?: AppAddress;
-  projects?: AppAddress;
 }
 
 interface NavRailShellContextValue extends NavRailShellState {

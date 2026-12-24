@@ -17,6 +17,7 @@
     "title": "コード分析",
     "share": "コードで見つかった機能{total, number}個中{mapped, number}個（{percent, number}%）がマップにあります。",
     "shareAll": "コードで見つかった機能{total, number}個がすべてマップにあります。",
+    "whatCounts": "コマンド、ルート、バックグラウンド処理、設定、文書の見出しに出てくるコード、似た関数が集まるフォルダを数えます。補助関数も含み、テストとビルドスクリプトは数えません。",
     "counted": "{number, number}回目の分析（{when}）で数えた値です。その後に変更されたコードはまだ数えていません。",
     "listTitle": "このフォルダで行った分析",
     "row": "{number, number}回目の分析 · {date} · {agent}",

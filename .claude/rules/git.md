@@ -37,11 +37,9 @@
 
 - Open every pull request as a draft (`gh pr create --draft`); drafts run no CI.
 - `pnpm pr:land <number>` is the only way to `main`: it marks a draft ready,
-  awaits its CI run and merges green; red returns. A head behind `main` still
-  merges directly when it shares no file with `main` and, on the trial merge,
-  all contracts, and tests reaching both sides, pass; else it takes the train.
-  `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
-  A release never holds it.
+  awaits its CI run and merges green; red, a conflict or a failed shared test
+  returns. While `main` is red only its repair merges (`--repairs-main`).
+  `pnpm pr:ci <number>` starts that run early. A release never holds it.
 - Run `pr:land` and any long job in the background and go on, or end the turn:
   its exit is the signal. Until then do not read its log, `sleep`, or ask
   GitHub about it; each look re-reads the whole conversation.
