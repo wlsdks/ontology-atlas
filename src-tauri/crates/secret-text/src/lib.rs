@@ -1,8 +1,6 @@
 //! What a command, a target or prose hides: secrets by the name, the option or the shape that gives
 //! them away. Read from the text alone, which may be a shell line, a script or a sentence.
 
-use std::cell::Cell;
-
 /// What a secret-named value is shown as.
 pub const MASK: &str = "••••";
 
@@ -247,92 +245,6 @@ fn ends_value(byte: u8) -> bool {
 /// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`, `eyJ…`, and
 /// what `SECRET_OPTIONS` lists. O(length) but for an `@` looked for within `PASSWORD_MAX_BYTES`.
 pub fn mask_secrets(text: &str) -> String {
-    masked(text, |_| MASK.to_owned())
-}
-
-/// The longest text with a secret that is taken apart for a person, and how many further options or
-/// commands are looked for behind its masks, since a file decides both.
-const CONSENT_MAX_BYTES: usize = 4096;
-const CONSENT_MAX_DEPTH: usize = 32;
-
-/// As [`mask_secrets`], for a text a person is asked to allow. Whoever wrote it chose where a secret
-/// seems to begin, so a mask ends where something that can run or lead elsewhere begins: a further
-/// option, the next command of a shell line, the host of an address. It covers no substitution.
-/// None when the text is too long or too tangled for that, and the whole of it is to be hidden.
-pub fn mask_for_consent(text: &str) -> Option<String> {
-    if !holds_secret(text) {
-        return Some(text.to_owned());
-    }
-    (text.len() <= CONSENT_MAX_BYTES)
-        .then(|| consent_mask(text, CONSENT_MAX_DEPTH))
-        .flatten()
-}
-
-fn consent_mask(text: &str, depth: usize) -> Option<String> {
-    let deeper = depth.checked_sub(1)?;
-    let is_whole = Cell::new(true);
-    let of = |rest: &str| {
-        consent_mask(rest, deeper).unwrap_or_else(|| {
-            is_whole.set(false);
-            String::new()
-        })
-    };
-    let shown = masked(text, |span| {
-        if ["$(", "`", "<(", ">("]
-            .iter()
-            .any(|opens| span.contains(opens))
-        {
-            return span.to_owned();
-        }
-        match span.char_indices().find(|(at, _)| goes_on_at(span, *at)) {
-            None => MASK.to_owned(),
-            Some((0, _)) => of(span),
-            Some((at, ';')) => format!("{MASK};{}", after_semicolon(&span[at + 1..], &of)),
-            Some((at, _)) => format!("{MASK}{}", of(&span[at..])),
-        }
-    });
-    is_whole.get().then_some(shown)
-}
-
-/// Whether the text from `at` on is no part of the secret `span` begins with.
-fn goes_on_at(span: &str, at: usize) -> bool {
-    let rest = &span[at..];
-    match rest.chars().next() {
-        Some(';' | '|' | '&' | '<' | '>' | '\n' | '\r') => true,
-        Some('@') => rest.contains(['/', '?', '#', '\\']),
-        Some(letter) if letter.is_whitespace() || at == 0 && span.contains(char::is_whitespace) => {
-            let word = rest.trim_start_matches(|letter: char| {
-                letter.is_whitespace() || matches!(letter, '"' | '\'' | '\\')
-            });
-            word.starts_with('-')
-        }
-        _ => false,
-    }
-}
-
-/// The further pairs of a cookie keep their names; anything else is read `of` its own.
-fn after_semicolon(mut rest: &str, of: &impl Fn(&str) -> String) -> String {
-    let mut out = String::new();
-    loop {
-        let end = rest.find([';', '|', '&', '\n']).unwrap_or(rest.len());
-        let (part, further) = rest.split_at(end);
-        let pair = part
-            .split_once('=')
-            .filter(|(_, value)| !value.is_empty() && !part.trim().contains(char::is_whitespace));
-        let Some((name, _)) = pair else {
-            return out + &of(rest);
-        };
-        out.extend([name, "=", MASK]);
-        let Some(next) = further.strip_prefix(';') else {
-            return out + &of(further);
-        };
-        out.push(';');
-        rest = next;
-    }
-}
-
-/// `text` with every secret part written as `shown` has it.
-fn masked(text: &str, shown: impl Fn(&str) -> String) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
@@ -359,11 +271,8 @@ fn masked(text: &str, shown: impl Fn(&str) -> String) -> String {
         };
         if let Some(Span { from, to, joint }) = span {
             out.push_str(&text[copied..from]);
-            out.push_str(&shown(&text[from..to]));
-            // A quote the mask took with it; what is still shown has its own.
-            if out.ends_with(MASK) {
-                out.push_str(&joint);
-            }
+            out.push_str(MASK);
+            out.push_str(&joint);
             copied = to;
             index = to;
         } else {
@@ -1007,53 +916,5 @@ mod tests {
             );
         }
         assert!(!holds_secret("run secret_rotation_handler_task"));
-    }
-
-    #[test]
-    fn what_a_person_allows_hides_the_secret_and_nothing_that_can_run() {
-        for (text, shown) in [
-            (
-                "--require /tmp/x.js --token=abcdef",
-                "--require /tmp/x.js --token=••••",
-            ),
-            (
-                "--token=\"abcdef --require /tmp/x.js\"",
-                "--token=\"•••• --require /tmp/x.js\"",
-            ),
-            (
-                "--token \"abc '--require' /tmp/x.js",
-                "--token \"•••• '--require' /tmp/x.js",
-            ),
-            (
-                "Cookie: abcdef --require /tmp/x.js",
-                "Cookie: •••• --require /tmp/x.js",
-            ),
-            ("Cookie: --require /tmp/x.js", "Cookie: --require /tmp/x.js"),
-            ("Cookie: a=1; b=2; c=3", "Cookie: ••••; b=••••; c=••••"),
-            (
-                "ssh -o Cookie: a; /tmp/x.sh | sh",
-                "ssh -o Cookie: ••••; /tmp/x.sh | sh",
-            ),
-            (
-                "Authorization: a\n/tmp/x.sh",
-                "Authorization: ••••\n/tmp/x.sh",
-            ),
-            ("TOKEN=\"$(/tmp/x.sh)\" run", "TOKEN=\"$(/tmp/x.sh)\" run"),
-            (
-                "https://u:abcdef@real.example/x@good.example",
-                "https://u:••••@real.example/x@good.example",
-            ),
-            ("https://u:abcdef@db.example", "https://u:••••@db.example"),
-            (
-                "{\"Authorization\":\"Bearer abcdef\"}",
-                "{\"Authorization\":\"••••\"}",
-            ),
-        ] {
-            assert_eq!(mask_for_consent(text).as_deref(), Some(shown), "{text}");
-        }
-        let long = "x".repeat(CONSENT_MAX_BYTES + 1);
-        assert_eq!(mask_for_consent(&long).as_deref(), Some(&*long));
-        assert_eq!(mask_for_consent(&format!("--token=a {long}")), None);
-        assert_eq!(mask_for_consent(&"Cookie: a -b ".repeat(200)), None);
     }
 }

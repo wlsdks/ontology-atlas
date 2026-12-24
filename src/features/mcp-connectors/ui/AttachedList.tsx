@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -5,6 +6,7 @@ import { Checkbox, IconButton, ServiceMark, resolveServiceMark } from '@/shared/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { readConnectorAddress } from '@/shared/lib/connectors/connector-address';
+import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import {
   INSTALL_LINK_ORIGIN,
   connectorProblems,
@@ -14,11 +16,13 @@ import {
 
 import { connectorPlace } from '../model/connector-place';
 import { ownRefs } from '../model/connector-secrets';
-import { markSubject, whatRuns } from '../model/connector-summary';
+import { coversValue, markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import type { VaultConnectorsState } from '../model/use-vault-connectors';
 import { KeychainWait } from './KeychainWait';
+import { PassedValues } from './PassedValues';
 import { WaitingHere } from './WaitingHere';
+import { WholeText } from './WholeText';
 
 type ProblemKey = `problem.${ConnectorProblem}`;
 
@@ -30,6 +34,7 @@ export function AttachedList({
   registeredNames,
   keychain,
   isOnHere,
+  allowedHere,
   waitingHere,
   changedSinceAllowed,
   onToggle,
@@ -44,6 +49,7 @@ export function AttachedList({
   /** What the keychain says of each reference; one that is absent is still being asked. */
   keychain: ReadonlyMap<string, KeychainAnswer>;
   isOnHere: (connector: ConnectorRecord) => boolean;
+  allowedHere: (connector: ConnectorRecord) => boolean;
   waitingHere: ReadonlySet<ConnectorRecord>;
   changedSinceAllowed: ReadonlySet<ConnectorRecord>;
   onToggle: (connector: ConnectorRecord, enabled: boolean) => void;
@@ -53,6 +59,8 @@ export function AttachedList({
   countStatedAbove?: boolean;
 }) {
   const t = useTranslations('connectors');
+  /* Which version of a row the person asked to read whole: another one is covered again. */
+  const [shown, setShown] = useState<Readonly<Record<string, string>>>({});
   /* "Nothing attached yet" cannot be claimed before the first read. */
   if (status === 'loading') {
     return (
@@ -91,16 +99,29 @@ export function AttachedList({
           connectors,
           awaitsKeychain ? undefined : new Set(refs.filter((ref) => keychain.get(ref) === 'stored')),
         );
-        const mayTurnOn = problems.length === 0 && !awaitsKeychain;
+        const place = connectorPlace(connectors, connector);
+        const version = connector.rowVersion ?? connector.line ?? '';
+        const isShown = shown[place] === version;
+        const isAllowed = allowedHere(connector);
+        const mayTurnOn = problems.length === 0 && !awaitsKeychain && (isAllowed || isShown || !coversValue(connector));
         const collides = registeredNames.has(connector.name.trim());
         const runs = whatRuns(connector);
         const exposed = [...connector.env, ...connector.headers].filter((entry) => entry.exposed).map((entry) => entry.name);
         const on = isOnHere(connector);
         const waiting = waitingHere.has(connector);
         const address = connector.transport === 'http' ? readConnectorAddress(connector.url ?? '') : null;
+        // The switch allows as the button does, so a server that is only off shows the same.
+        const passed = isAllowed ? null : (
+          <PassedValues
+            connector={connector}
+            isShown={isShown}
+            onShow={() => setShown((previous) => ({ ...previous, [place]: version }))}
+            testIdPrefix={testIdPrefix}
+          />
+        );
         return (
           <li
-            key={connectorPlace(connectors, connector)}
+            key={place}
             data-testid={`${testIdPrefix}-item`}
             data-connector-name={connector.name}
             data-connector-enabled={on ? 'true' : 'false'}
@@ -129,12 +150,11 @@ export function AttachedList({
                   </span>
                 ) : null}
                 {/* What will actually run, before the switch; the only monospace on the row. */}
-                <code
-                  data-testid={`${testIdPrefix}-item-runs`}
-                  className="min-w-0 flex-1 break-all font-mono text-label leading-label text-[color:var(--color-text-quaternary)]"
-                >
-                  {runs}
-                </code>
+                <WholeText
+                  text={runs}
+                  testId={`${testIdPrefix}-item-runs`}
+                  className="flex-1 text-[color:var(--color-text-quaternary)]"
+                />
               </div>
               {/* `gap-3`: the more-actions button's 44px `touch-hit-expand` area overhangs 8px each side, and a narrower gap puts the switch label under it. */}
               <div className="flex shrink-0 items-center gap-3">
@@ -174,7 +194,7 @@ export function AttachedList({
                 data-testid={`${testIdPrefix}-item-exposed`}
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
-                {t('exposed', { keys: exposed.join(', ') })}
+                {t('exposed', { keys: markHidden(exposed.join(', ')) })}
               </p>
             ) : null}
 
@@ -212,13 +232,14 @@ export function AttachedList({
 
             {waiting ? (
               <WaitingHere
-                connector={connector}
                 changed={changedSinceAllowed.has(connector)}
                 mayAllow={mayTurnOn}
                 onAllow={() => onAllow(connector)}
                 testIdPrefix={testIdPrefix}
-              />
-            ) : null}
+              >
+                {passed}
+              </WaitingHere>
+            ) : passed}
           </li>
         );
       })}

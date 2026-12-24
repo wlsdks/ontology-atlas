@@ -139,7 +139,6 @@ impl<'de> Deserialize<'de> for Connector {
                 name: one.name,
                 secret_ref: one.secret_ref,
                 value: one.value,
-                shown: None,
                 has_plain_secret: false,
                 is_exposed: false,
                 is_secret_name: false,

@@ -8,20 +8,20 @@ import { ownedSecretNames } from '../model/connector-secrets';
 /** Confirms removal because forgetting tokens (`connector_secret_delete`) cannot be undone, unlike the retypeable row. `role="alertdialog"` so the body is read on open; `initialFocus="container"` keeps the caret off the destructive button. */
 export function RemoveConfirmDialog({
   connector,
-  forgetsTokens,
+  others,
   onCancel,
   onConfirm,
   testIdPrefix,
 }: {
   connector: ConnectorRecord | null;
-  /** False while another row of the same id uses them. */
-  forgetsTokens: boolean;
+  /** The rows that stay, which may name the same tokens. */
+  others: readonly ConnectorRecord[];
   onCancel: () => void;
   onConfirm: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
 }) {
   const t = useTranslations('connectors');
-  const keys = connector && forgetsTokens ? ownedSecretNames(connector) : [];
+  const keys = connector ? ownedSecretNames(connector, others) : [];
   return (
     <Dialog
       open={connector !== null}

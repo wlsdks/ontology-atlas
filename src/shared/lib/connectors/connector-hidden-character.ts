@@ -6,3 +6,11 @@
  * Rust code judges a connector's text, so this has no twin to keep equal.
  */
 export const HIDDEN_IN_CONNECTOR_TEXT = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]/u;
+
+const EACH = new RegExp(HIDDEN_IN_CONNECTOR_TEXT.source, 'gu');
+
+/** `text` with a mark such as `⟦U+202E⟧` for each of them; a line break still breaks the line. */
+export function markHidden(text: string): string {
+  return text.replace(EACH, (hidden) =>
+    `⟦U+${hidden.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}⟧${hidden === '\n' ? '\n' : ''}`);
+}

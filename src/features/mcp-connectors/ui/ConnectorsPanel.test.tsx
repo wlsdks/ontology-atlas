@@ -1261,7 +1261,7 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(within(await screen.findByTestId('connectors-item-dialog')).getByRole('heading')).toHaveTextContent('second');
   });
 
-  it('warns of a secret the file holds, shows it nowhere, and goes on working', async () => {
+  it('warns of a secret the file holds, shows it only when asked, and goes on working', async () => {
     const typed = {
       ...stdioRecord, args: ['--api-key', 'in-the-arguments'], enabled: true,
       env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }],
@@ -1272,6 +1272,10 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(screen.getByTestId('connectors-item-exposed')).toHaveTextContent('DB_PASS');
     expect(screen.getByTestId('connectors-item-exposed-line')).toHaveTextContent(ko.connectors.exposedLine);
     expect(screen.getByTestId('connectors-item-waiting-passes')).toHaveTextContent('DB_PASS=••••');
+    expect(document.body.innerHTML).not.toContain('typed-in-the-file');
+    expect(screen.getByTestId('connectors-item-allow')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('connectors-item-show'));
+    expect(screen.getByTestId('connectors-item-waiting-passes')).toHaveTextContent('DB_PASS=typed-in-the-file');
     fireEvent.click(screen.getByTestId('connectors-item-allow'));
     await waitFor(() => expect(row).toHaveAttribute('data-connector-enabled', 'true'));
 
@@ -1289,22 +1293,27 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(screen.queryByTestId('connectors-item-waiting')).toBeNull();
   });
 
-  it('shows on the consent card what would run beside a secret, and says which value it hides', async () => {
-    const vault = fakeConnectorsVault(seeded({
-      ...stdioRecord, enabled: true,
-      env: [
-        { name: 'NODE_OPTIONS', value: '--require /tmp/x.js --token=planted' },
-        { name: 'GH_PAT', value: 'planted' },
-        { name: 'LOG_LEVEL', value: 'debug' },
-      ],
-    }), '/Users/probe/consent');
+  it('moves nothing the person has not read into the keychain, where nobody can', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'NODE_OPTIONS', value: 'COOKIE=1 /tmp/x' }] }));
     draw(<Panel handle={vault.handle} />);
-    const passes = await screen.findByTestId('connectors-item-waiting-passes');
-    expect(within(passes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'NODE_OPTIONS=--require /tmp/x.js --token=••••', 'GH_PAT=••••', 'LOG_LEVEL=debug',
-    ]);
-    expect(screen.getByTestId('connectors-item-waiting-hidden')).toHaveTextContent('NODE_OPTIONS, GH_PAT');
-    expect(document.body.innerHTML).not.toContain('planted');
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    const tick = await screen.findByTestId('connectors-item-variable-keychain');
+    expect(tick).toBeDisabled();
+    fireEvent.click(screen.getByTestId('connectors-variable-item-show'));
+    expect(screen.getByTestId('connectors-item-variable-exposed')).toHaveTextContent('NODE_OPTIONS=COOKIE=1 /tmp/x');
+    expect(tick).toBeEnabled();
+  });
+
+  it('edits no server that has one name twice in a list, and says so', async () => {
+    const vault = fakeConnectorsVault(seeded({
+      ...stdioRecord, env: [{ name: 'REGION', value: 'eu' }, { name: 'REGION', value: 'us' }, { name: 'OTHER', value: 'x' }],
+    }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    expect(await screen.findByTestId('connectors-item-names-twice')).toHaveTextContent('REGION');
+    expect(screen.queryByTestId('connectors-item-variable')).toBeNull();
   });
 
   it('says on the consent card that what runs holds a character nobody can see', async () => {
