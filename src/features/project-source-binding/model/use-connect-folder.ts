@@ -56,8 +56,8 @@ export function useConnectFolder({ vaultHandle, docs, nodes, pickerTitle, propos
     if (!vaultPath || chosen === null) return null;
     setState('busy');
     const { scope } = askedProjectSource(projectSlug, nodes, docs);
-    const result = await runtime.measure({ vaultPath, projectSlug, scope, rootPath: chosen }).catch(() => null);
-    const isConnected = result?.kind === 'measured';
+    const isConnected = await runtime.measure({ vaultPath, projectSlug, scope, rootPath: chosen })
+      .then((result) => result?.kind === 'measured', () => false);
     setState(isConnected ? 'idle' : 'failed');
     return isConnected ? chosen : null;
   }, [docs, nodes, pick, runtime, vaultPath]);
