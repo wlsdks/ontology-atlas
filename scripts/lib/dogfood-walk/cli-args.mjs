@@ -35,7 +35,6 @@ export function dogfoodUsage() {
     "  pnpm test:dogfood:script-refs   Shared help/package-script reference + focused filter parser/wrapper summary contract.",
     "  pnpm test:dogfood:status        Narrow dogfood status shortcut runner contract.",
     "  pnpm test:mcp:registration      Narrow source-checkout .mcp.json/.mcp.json.example/.codex/config.toml registration template contract.",
-    "  pnpm test:mcp:maintenance       Narrow maintenance_plan filter/cursor/resume/work-queue formatter gates.",
     "  pnpm test:mcp:dogfood           The walk's target selection, step list and answer checks, with its help, argument and timeout handling.",
     "  pnpm test:mcp:dogfood:timeout   Narrow the walk's help, argument and timeout handling.",
     "  pnpm dogfood:test               The same suite through its entry file.",

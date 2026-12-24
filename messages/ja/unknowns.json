@@ -17,6 +17,7 @@
   "sectionConcepts": "概念{count}件",
   "settle": "コードと照合",
   "check": "{count}行を照合",
+  "checkLine": "この行だけ照合",
   "settleNext": "コードと{count}行を照合",
   "settleNone": "残りの行は決める文書にあります",
   "undo": "照合の結果は会話から元に戻せます。",

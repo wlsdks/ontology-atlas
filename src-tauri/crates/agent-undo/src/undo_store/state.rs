@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
+use crate::agent_window::AgentWindow;
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -43,10 +44,15 @@ pub(super) struct VaultState {
     /// The vault as the last scan found it; loaded from disk on first use. Shared, so a scan reads
     /// it with no lock held.
     pub(super) scan: Option<Arc<VaultScan>>,
+    /// When that scan began, in milliseconds since the epoch; 0 for one an earlier launch saved.
+    pub(super) scan_began_ms: i64,
     pub(super) open: Option<OpenTurn>,
     /// A turn whose last close failed. The scan is still the one before its writes, so the next
     /// close that succeeds records them under it.
     pub(super) unclosed: Option<OpenTurn>,
+    /// When the agent may have written what the last close could not record: it failed, or a file
+    /// kept changing while it was read. The next close counts from there.
+    pub(super) unrecorded: Option<AgentWindow>,
     /// Files a person wrote through the app since the last scan, while a turn was open or a scan
     /// ran.
     pub(super) person_writes: BTreeMap<String, NotedWrite>,
@@ -131,6 +137,8 @@ impl Drop for PersonWriteRunning<'_> {
 
 /// A scan's result: the next baseline, what moved since the last, and the last note it began after.
 pub(super) struct Rescanned {
+    /// When this scan began, in milliseconds since the epoch.
+    pub(super) began_ms: i64,
     pub(super) next: VaultScan,
     /// Left out below `unseen`.
     pub(super) changed: Vec<GroupFile>,

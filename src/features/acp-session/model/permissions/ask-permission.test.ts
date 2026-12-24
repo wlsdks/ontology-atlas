@@ -70,6 +70,7 @@ function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | 
     askChainRef: ref(Promise.resolve()),
     setPending: (next) => { if (next && typeof next !== 'function') pending.push(next); },
     writesWithoutCardNow: () => setting.writesWithoutCard ?? true,
+    beforeWrite: vi.fn(async () => {}),
     emitWorkReceipt: () => {},
     push: (event) => { events.push(event); },
     setApprovedOntologyWriteTracked: () => {},
@@ -100,6 +101,32 @@ const CARD_CONDITIONS: CardCondition[] = [
   { name: 'plan mode', setting: { modeId: 'plan' } },
   { name: 'the undo store does not copy the file', setting: {}, tracked: false },
 ];
+
+describe('what others saved is set apart before a write', () => {
+  it('waits for it before a file edit is allowed, and not when the edit is refused', async () => {
+    const allowed = session(MAC_ROOT, judging([]));
+    let settle = () => {};
+    vi.mocked(allowed.value.beforeWrite).mockReturnValue(new Promise((resolve) => { settle = resolve; }));
+    const answered = vi.fn();
+    const asking = askPermission(edit(MAC_PATH), allowed.value).then(answered);
+    await vi.waitFor(() => expect(allowed.value.beforeWrite).toHaveBeenCalledTimes(1));
+    expect(answered).not.toHaveBeenCalled();
+    settle();
+    await asking;
+    expect(answered).toHaveBeenCalledWith('allow');
+
+    const stopped = session(MAC_ROOT, judging([]));
+    vi.mocked(stopped.value.beforeWrite).mockReturnValue(new Promise(() => {}));
+    const stopping = askPermission(edit(MAC_PATH), stopped.value);
+    await vi.waitFor(() => expect(stopped.value.beforeWrite).toHaveBeenCalledTimes(1));
+    stopped.value.pendingResolverRef.current?.(null);
+    expect(await stopping).toBeNull();
+
+    const refused = session(MAC_ROOT, judging(RULING));
+    expect(await askPermission(edit(MAC_PATH), refused.value)).toBeNull();
+    expect(refused.value.beforeWrite).not.toHaveBeenCalled();
+  });
+});
 
 describe('a document that fits the shape is then any other vault Markdown write', () => {
   it('applies without a card, said as any write applied without review, when writes may and undo is ready', async () => {

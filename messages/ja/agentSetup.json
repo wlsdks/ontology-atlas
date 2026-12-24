@@ -90,7 +90,8 @@
   "codex": {
     "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。",
     "setUp": "Codexを準備する",
-    "needsNode": "Codexはこのコンピュータにありますが、Node.jsが必要です。次の画面でインストールできます。"
+    "needsNode": "Codexはこのコンピュータにありますが、Node.jsが必要です。次の画面でインストールできます。",
+    "account": "Codexを含むChatGPTのプラン、または使った分だけ課金されるOpenAIのAPI keyが必要です。Codexがフォルダで読んだ内容はOpenAIに送られます。"
   },
   "remove": {
     "action": "削除…",

@@ -17,7 +17,7 @@ import { fixRequestOf, type FixRequest } from '../lib/fix-request';
 import { configPreview } from '../lib/config-preview';
 import { readWhen } from '../lib/read-when';
 import { projectedPart, readableProjection } from '../lib/projected-file';
-import type { SetupItem, SetupProblem } from '../model/harness-setup';
+import type { ClaudeAgentsRead, SetupItem, SetupProblem } from '../model/harness-setup';
 import { HarnessCauseChain } from './HarnessCauseChain';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessConfigPreview } from './HarnessConfigPreview';
@@ -125,7 +125,7 @@ function CodexShare({ report, t }: { report: HarnessReport; t: TranslateFn }) {
 }
 
 interface StatusTag {
-  key: 'missing' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | 'imported' | 'unwired';
+  key: 'missing' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | ClaudeAgentsRead | 'unwired';
   warning: boolean;
 }
 
@@ -152,7 +152,7 @@ export function statusTags(item: SetupItem): StatusTag[] {
     if (item.permissionCounts?.[list]) tags.push({ key: list, warning: false });
   }
   if (item.differsFrom) tags.push({ key: 'copy', warning: false });
-  if (item.importedByClaudeMd) tags.push({ key: 'imported', warning: false });
+  if (item.claudeReadsAs) tags.push({ key: item.claudeReadsAs, warning: false });
   if (item.unwired) tags.push({ key: 'unwired', warning: false });
   return tags;
 }
@@ -175,8 +175,10 @@ export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text
       return { text: t(PERMISSION_LABEL[tag.key], { count: item.permissionCounts?.[tag.key] ?? 0 }) };
     case 'copy':
       return { text: t(item.differsFrom === 'codex' ? 'differsFromCodex' : 'differsFromClaude') };
-    case 'imported':
+    case 'import':
       return { text: t('importedByClaudeMd') };
+    case 'no-claude-md':
+      return { text: t('readWithoutClaudeMd'), hint: t('readWithoutClaudeMdHint') };
     case 'unwired':
       return { text: t('hookUnwired') };
   }

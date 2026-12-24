@@ -75,7 +75,8 @@ vi.mock('@/shared/lib/agent-undo', () => ({
     if (undo.open.get(conversationId) === turnId) undo.open.delete(conversationId);
   },
   isUndoReady: (conversationId: string) => undo.open.has(conversationId),
-  noteUndoToolStarted: () => { undo.calls.push('note'); },
+  setAsideOthersChanges: () => { undo.calls.push('note'); },
+  noteUndoToolSettled: () => {},
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
 

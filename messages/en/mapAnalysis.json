@@ -17,6 +17,7 @@
     "title": "Code analysis",
     "share": "{mapped, number} of the {total, plural, one {# feature} other {# features}} found in the code are on the map ({percent, number}%).",
     "shareAll": "{total, plural, one {The # feature found in the code is on the map.} other {All # features found in the code are on the map.}}",
+    "whatCounts": "It counts commands, routes, background jobs, settings, code your documents name in a heading, and folders of similar functions, helpers included. Tests and build scripts are not counted.",
     "counted": "Counted in analysis {number, number}, {when}. Code changed after that is not counted yet.",
     "listTitle": "Analyses in this folder",
     "row": "Analysis {number, number} · {date} · {agent}",

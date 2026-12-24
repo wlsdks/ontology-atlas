@@ -34,7 +34,7 @@ describe('dogfood status shortcut', () => {
     assert.match(output.join(''), /health -> pnpm dogfood:health/);
     assert.match(output.join(''), /workspace-brief -> pnpm dogfood:brief/);
     assert.match(output.join(''), /agent-brief -> pnpm dogfood:agent/);
-    assert.match(output.join(''), /maintenance -> pnpm dogfood:maintenance · pnpm test:mcp:maintenance/);
+    assert.match(output.join(''), /maintenance -> pnpm dogfood:maintenance/);
     assert.match(output.join(''), new RegExp(dogfoodStatusFailureHint().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(output.join(''), dogfoodStatusUsage());
   });
@@ -222,7 +222,7 @@ describe('dogfood status shortcut', () => {
         { label: 'agent-brief', status: 0 },
         { label: 'maintenance', status: 2 },
       ]),
-      '[dogfood:status] focused follow-up: pnpm dogfood:maintenance · pnpm test:mcp:maintenance',
+      '[dogfood:status] focused follow-up: pnpm dogfood:maintenance',
     );
     assert.equal(
       dogfoodStatusFocusedFailureHint([

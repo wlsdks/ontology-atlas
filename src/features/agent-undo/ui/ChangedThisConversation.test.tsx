@@ -13,12 +13,12 @@ vi.mock('@tauri-apps/api/core', () => tauri);
 
 type Group = UndoConversationChanges['groups'][number];
 const group = (id: string, turn: number, files: readonly (string | Group['files'][number])[], over: Partial<Group> = {}): Group => ({
-  id, turn, undone: false, undoUnfinished: false,
+  id, turn, undone: false, undoUnfinished: false, mayHoldOthers: false,
   files: files.map((file) => (typeof file === 'string' ? { path: file, change: 'created', heldBack: null } : file)),
   ...over,
 });
 const listing = (groups: Group[], over: Partial<UndoConversationChanges> = {}): UndoConversationChanges =>
-  ({ conversationId: 'chat', groups, unrecorded: false, cutShort: null, ...over });
+  ({ conversationId: 'chat', groups, unrecorded: false, cutShort: null, changedByOthers: [], ...over });
 
 const rename: UndoConversationChanges = {
   conversationId: 'chat',
@@ -26,17 +26,17 @@ const rename: UndoConversationChanges = {
     {
       id: '1-1',
       turn: 1,
-      undone: false, undoUnfinished: false,
+      undone: false, undoUnfinished: false, mayHoldOthers: false,
       files: [
         { path: 'concepts/new-name.md', change: 'created', heldBack: null },
         { path: 'concepts/old-name.md', change: 'deleted', heldBack: null },
         { path: 'concepts/referrer.md', change: 'modified', heldBack: null },
       ],
     },
-    { id: '2-1', turn: 2, undone: false, undoUnfinished: false, files: [{ path: 'concepts/later.md', change: 'modified', heldBack: 'edited' }] },
+    { id: '2-1', turn: 2, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [{ path: 'concepts/later.md', change: 'modified', heldBack: 'edited' }] },
   ],
   unrecorded: false,
-  cutShort: null,
+  cutShort: null, changedByOthers: [],
 };
 
 // What a request began with is kept for the app's life, so each test talks in a folder of its own.
@@ -188,12 +188,23 @@ describe('Changed this conversation', () => {
     release();
   });
 
+  it('says before the press which files Undo leaves to someone else, and that a long write may hold their words', async () => {
+    tauri.invoke.mockResolvedValue(listing([group('1-1', 1, ['a.md'], { mayHoldOthers: true }), group('2-1', 2, ['b.md'])], {
+      changedByOthers: [{ turn: 1, files: ['a.md', 'mine.md'] }],
+    }));
+    await showEarlier();
+    const [first, ...rest] = await screen.findAllByTestId('agent-undo-others');
+    expect(rest).toHaveLength(0);
+    expect(first).toHaveTextContent('Left out of Undo: mine.md.');
+    expect(first).toHaveTextContent(en.agentUndo.othersMayBeInside);
+  });
+
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
-    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true, cutShort: null };
+    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true, cutShort: null, changedByOthers: [] };
     tauri.invoke.mockImplementation((command: string) => {
       if (command === 'agent_undo_changes') return Promise.resolve(stored);
       if (command === 'agent_undo_undo') {
-        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false, cutShort: null };
+        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false, cutShort: null, changedByOthers: [] };
         return Promise.resolve({ restored: ['2-1'], refused: [], changes: stored });
       }
       return Promise.reject(new Error(`unexpected ${command}`));

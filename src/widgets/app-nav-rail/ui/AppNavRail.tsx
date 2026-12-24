@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents",
+  "map", "architecture", "library", "forYou", "workStatus", "changes", "git", "agents",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -164,7 +164,6 @@ export function AppNavRail({
     deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
     map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
     changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
-    projects: { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
     library: { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
     automations: { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
     agents: {

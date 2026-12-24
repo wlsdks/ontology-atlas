@@ -43,9 +43,9 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 const group = (id: string, turn: number, paths: string[], more: Partial<UndoChangedGroup> = {}): UndoChangedGroup => ({
-  id, turn, undone: false, undoUnfinished: false, files: paths.map((path) => ({ path, change: 'modified', heldBack: null })), ...more,
+  id, turn, undone: false, undoUnfinished: false, mayHoldOthers: false, files: paths.map((path) => ({ path, change: 'modified', heldBack: null })), ...more,
 });
-const list = (...groups: UndoChangedGroup[]): UndoConversationChanges => ({ conversationId: 's', groups, unrecorded: false, cutShort: null });
+const list = (...groups: UndoChangedGroup[]): UndoConversationChanges => ({ conversationId: 's', groups, unrecorded: false, cutShort: null, changedByOthers: [] });
 
 describe('a turn on the map', () => {
   it('lights every concept one call names, past the three a chat row shows', () => {

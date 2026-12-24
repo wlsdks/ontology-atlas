@@ -98,11 +98,18 @@ async function expectLocalOnlyTransition(
   view?: 'documents',
 ) {
   await startFrameTextTrace(page);
-  const railItem = page.getByTestId(`app-nav-rail-item-${destination}`);
-  await railItem.click();
+  if (destination === 'projects') {
+    await page.getByTestId('map-documents-back').click();
+    await page.getByTestId('topology-view-3d').click();
+    await page.getByTestId('map-open-domains').click();
+    await expect(page).toHaveURL(/\/ko\/project/);
+  } else {
+    await page.getByTestId('app-nav-rail-item-map').click();
+  }
   // Arrival first: the previous screen's `main` can still hold the marker (the library lists the
   // same capability), so asserting text before the route commits passes on the wrong screen.
-  await expect(railItem).toHaveAttribute('aria-current', 'page');
+  // Domains stands behind the map's View menu, so the map's tile is current on both.
+  await expect(page.getByTestId('app-nav-rail-item-map')).toHaveAttribute('aria-current', 'page');
   if (view) {
     // The concept documents are the map's Documents view, opened from the map toolbar.
     // The Documents door is the last row of the map's View menu.

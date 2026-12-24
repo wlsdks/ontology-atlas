@@ -343,6 +343,17 @@ fn a_command_named_past_a_front_door_is_refused() {
         &of("src/jev.rs", "use crate::llm::commands::registry;"),
         "[T24] `src/jev.rs` names `llm::commands`: only `lib.rs` does",
     );
+    only(
+        &of("src/vault/operations.rs", "use crate::git::reads::Reads;"),
+        "[T24] `src/vault/operations.rs` names `git::reads`: only `lib.rs` does",
+    );
+    assert_eq!(
+        of(
+            "src/git/operations/last_work_tests.rs",
+            "use crate::git::reads::Reads;"
+        ),
+        NONE
+    );
     let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";

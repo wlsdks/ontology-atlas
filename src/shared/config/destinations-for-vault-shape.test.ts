@@ -8,6 +8,8 @@ import {
   destinationsForVaultShape,
   FOLDER_OPTIONAL_RAIL_DESTINATIONS,
   landingForVaultShape,
+  EXAMPLE_DESTINATIONS,
+  EXAMPLE_RAIL_DESTINATIONS,
   railDestinationsForVaultShape,
   railGroupStarts,
   type DestinationId,
@@ -64,15 +66,15 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Domains, Wiki, then Needs you, the board, Review, Git, then Agents, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Wiki, then Needs you, the board, Review, Git, then Agents, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | forYou workStatus changes git | agents');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture library | forYou workStatus changes git | agents');
     }
   });
 
   it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last', () => {
     const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations']));
-    expect(drawn(busy)).toBe('map architecture projects library | forYou workStatus changes git | agents automations');
+    expect(drawn(busy)).toBe('map architecture library | forYou workStatus changes git | agents automations');
   });
 
   it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
@@ -85,6 +87,12 @@ describe('railDestinationsForVaultShape', () => {
     const keys = destinationsForVaultShape(shape({ map: true }));
     expect(keys.has('automations')).toBe(true);
     expect(railDestinationsForVaultShape(shape({ map: true })).has('automations')).toBe(false);
+  });
+
+  it('leaves Domains to its key and the View menu, in a folder of code and in the example', () => {
+    expect(destinationsForVaultShape(shape({ map: true })).has('projects')).toBe(true);
+    expect(EXAMPLE_DESTINATIONS.has('projects')).toBe(true);
+    expect(drawn(EXAMPLE_RAIL_DESTINATIONS)).toBe('map | changes');
   });
 });
 

@@ -33,6 +33,9 @@ pub(crate) struct WriteGroup {
     /// either side of the group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) undo_began_at_ms: Option<i64>,
+    /// The agent was at work long enough that a save another program made meanwhile may be in here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) may_hold_others: bool,
     pub(crate) files: Vec<GroupFile>,
 }
 
@@ -57,6 +60,9 @@ pub(crate) struct ConversationRecord {
     /// Each turn some scan of which could not list a folder whole, with those folders.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) not_seen: Vec<NotSeen>,
+    /// Files that changed during a turn while no tool of it was writing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) changed_by_others: Vec<ChangedByOthers>,
     /// Keys this build does not know, written back as found.
     #[serde(flatten)]
     kept: serde_json::Map<String, serde_json::Value>,
@@ -71,6 +77,14 @@ pub struct NotSeen {
     pub folders: Vec<String>,
 }
 
+/// Files someone other than the agent changed during `turn`: in no group, so an undo leaves them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedByOthers {
+    pub turn: u32,
+    pub files: BTreeSet<String>,
+}
+
 impl ConversationRecord {
     pub(crate) fn new(conversation_id: &str) -> Self {
         Self {
@@ -80,6 +94,7 @@ impl ConversationRecord {
             groups: Vec::new(),
             cut_short: None,
             not_seen: Vec::new(),
+            changed_by_others: Vec::new(),
             kept: serde_json::Map::new(),
         }
     }
@@ -111,6 +126,20 @@ impl ConversationRecord {
         true
     }
 
+    pub(crate) fn note_changed_by_others(&mut self, turn: u32, files: BTreeSet<String>) {
+        if files.is_empty() {
+            return;
+        }
+        match self
+            .changed_by_others
+            .iter_mut()
+            .find(|changed| changed.turn == turn)
+        {
+            Some(changed) => changed.files.extend(files),
+            None => self.changed_by_others.push(ChangedByOthers { turn, files }),
+        }
+    }
+
     /// Adds `files` as a new group of `turn`, or, with `join_latest`, into the turn's latest group
     /// still standing: a write that began while the last group was being scanned may have landed
     /// partly in it.
@@ -119,6 +148,7 @@ impl ConversationRecord {
         turn: u32,
         files: Vec<GroupFile>,
         join_latest: bool,
+        may_hold_others: bool,
         now_ms: i64,
     ) {
         if files.is_empty() {
@@ -131,6 +161,7 @@ impl ConversationRecord {
         if let Some(group) = latest {
             group.files = joined(&group.files, files);
             group.closed_at_ms = now_ms;
+            group.may_hold_others |= may_hold_others;
             return;
         }
         let id = format!("{turn}-{}", self.groups.len() + 1);
@@ -140,6 +171,7 @@ impl ConversationRecord {
             closed_at_ms: now_ms,
             undone_at_ms: None,
             undo_began_at_ms: None,
+            may_hold_others,
             files,
         });
     }
@@ -148,6 +180,8 @@ impl ConversationRecord {
     pub(crate) fn keep_only(&mut self, turn: u32) -> bool {
         self.groups.retain(|group| group.turn == turn);
         self.not_seen.retain(|not_seen| not_seen.turn == turn);
+        self.changed_by_others
+            .retain(|changed| changed.turn == turn);
         self.cut_short = None;
         !(self.groups.is_empty() && self.not_seen.is_empty())
     }
@@ -202,7 +236,8 @@ fn changes_between(before: &VaultScan, after: &VaultScan) -> Vec<GroupFile> {
 }
 
 /// One group from two in a row: each file keeps its first `before` and its last `after`, and a
-/// file the two put back where it began is no change at all.
+/// file the two put back where it began is no change at all. Where someone else changed the file
+/// between the two, it goes back to what they left.
 fn joined(earlier: &[GroupFile], later: Vec<GroupFile>) -> Vec<GroupFile> {
     let mut by_path: BTreeMap<String, GroupFile> = earlier
         .iter()
@@ -210,7 +245,13 @@ fn joined(earlier: &[GroupFile], later: Vec<GroupFile>) -> Vec<GroupFile> {
         .collect();
     for file in later {
         match by_path.get_mut(&file.path) {
-            Some(known) => known.after = file.after,
+            Some(known) => {
+                if known.after != file.before {
+                    known.before = file.before;
+                    known.before_mode = file.before_mode;
+                }
+                known.after = file.after;
+            }
             None => {
                 by_path.insert(file.path.clone(), file);
             }

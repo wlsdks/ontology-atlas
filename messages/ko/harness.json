@@ -112,6 +112,8 @@
   "differsFromCodex": "Codex용 복사본과 다름",
   "differsFromClaude": "Claude Code용 복사본과 다름",
   "importedByClaudeMd": "CLAUDE.md가 불러옴",
+  "readWithoutClaudeMd": "Claude Code도 읽음",
+  "readWithoutClaudeMdHint": "CLAUDE.md가 없으면 Claude Code 2.1.277부터는 AGENTS.md를 직접 읽어요. 위 폴더의 CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md가 있으면 읽지 않는데, Atlas는 그 파일들을 찾아보지 않아요.",
   "detailReadBy": "읽는 도구",
   "detailSize": "크기",
   "detailDeclared": "선언",
