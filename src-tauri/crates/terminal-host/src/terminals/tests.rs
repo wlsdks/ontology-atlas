@@ -809,7 +809,7 @@ exit "${typed:-0}"
 "#;
 
 #[test]
-fn a_spare_begins_only_where_the_conversation_is_refused_at_once_and_never_before_it() {
+fn a_spare_begins_only_where_the_conversation_is_refused_early_and_never_before_it() {
     for shell in ["/bin/zsh", "/bin/bash"] {
         let desk = Desk::with(shell);
         desk.program("claude", KNOWS_ITS_CONVERSATIONS);
@@ -861,24 +861,26 @@ fn a_spare_begins_only_where_the_conversation_is_refused_at_once_and_never_befor
     }
 }
 
-/// `SECONDS` is the shell's own count, so the person's function can say that an hour went by.
+/// `SECONDS` is the shell's own count, so the person's function can say how long it ran.
 #[test]
-fn a_person_s_own_claude_that_leaves_with_one_after_an_hour_begins_nothing() {
+fn a_person_s_own_claude_that_leaves_with_one_after_a_minute_begins_nothing() {
     for shell in ["/bin/zsh", "/bin/bash"] {
-        let desk = Desk::with(shell);
-        add_to_startup_files(
-            &desk,
-            "claude() { echo \"$1\" >> starts; SECONDS=$((SECONDS + 3600)); return 1; }\n",
-        );
-        let id = desk.open(Program::Claude(spare_of_none()));
-        let screen = desk.watch(&id);
-        until(
-            "its end",
-            || desk.listed(&id).agent == Some(Agent::Left(1)),
-            || screen.text(),
-        );
-        assert_eq!(starts(&desk), ["--resume"], "{shell}");
-        assert!(!desk.listed(&id).is_spare);
+        for (ran, starts_of) in [(50, 3), (61, 1)] {
+            let desk = Desk::with(shell);
+            let own = format!(
+                "claude() {{ echo \"$1\" >> starts; SECONDS=$((SECONDS + {ran})); return 1; }}\n"
+            );
+            add_to_startup_files(&desk, &own);
+            let id = desk.open(Program::Claude(spare_of_none()));
+            let screen = desk.watch(&id);
+            until(
+                "its end",
+                || desk.listed(&id).agent == Some(Agent::Left(1)),
+                || screen.text(),
+            );
+            assert_eq!(starts(&desk).len(), starts_of, "{shell}, {ran} s");
+            assert_eq!(desk.listed(&id).is_spare, starts_of > 1);
+        }
     }
 }
 

@@ -29,10 +29,12 @@ const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return;
 /// Claude Code left with the status of a refusal. One that was paused, stopped or killed had begun.
 const REFUSED: &str = "[ $atlas_left -eq 1 ]";
 
-/// It knows no such conversation in a folder it trusts within 0.3 s, measured with 2.1.358. A person's
-/// own `claude` may leave with 1 after an hour of a good conversation, and nothing may begin then. The
-/// shell compares, since zsh may count `SECONDS` in fractions, which `[` does not read.
-const REFUSED_AT_ONCE: &str = "[ $atlas_left -eq 1 ] && [ $((SECONDS - atlas_from < 10)) -eq 1 ]";
+/// A refusal in the first minute. Claude Code 2.1.358 refuses in 0.3 s, but only after "Trust this
+/// folder?", which a stuck conversation mostly ended at and a person needs time to read. A person's
+/// own `claude` may leave with 1 after a long good conversation, and nothing may begin then. A wrong
+/// guess costs an empty spare, or one more Continue. The shell compares, since zsh may count
+/// `SECONDS` in fractions, which `[` does not read.
+const REFUSED_EARLY: &str = "[ $atlas_left -eq 1 ] && [ $((SECONDS - atlas_from < 60)) -eq 1 ]";
 
 /// 127 says that no Claude Code was started, so a `claude` that is there and leaves with it says 126,
 /// as one does that was paused before.
@@ -76,8 +78,8 @@ pub(crate) fn claude_line(
         ClaudeStart::ContinueOrSpare { session, spare } => format!(
             "atlas_go=0; atlas_from=$SECONDS; {}; atlas_left=$?; {}; {}",
             go_on(session),
-            and_after(REFUSED_AT_ONCE, &marks.turns_to_the_spare(), &go_on(spare)),
-            and_after(REFUSED_AT_ONCE, &marks.begins_anew(), &begin(spare))
+            and_after(REFUSED_EARLY, &marks.turns_to_the_spare(), &go_on(spare)),
+            and_after(REFUSED_EARLY, &marks.begins_anew(), &begin(spare))
         ),
     };
     let taken = if has_message {
