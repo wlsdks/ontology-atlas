@@ -416,3 +416,24 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     a link is refused. The sidecars of the server and of the crates it shares with the app
     (`project-meaning`, `project-source`, `saved-constellations`) are not held to the second: the server
     is given a vault by any path.
+- 2026-12-24: S28d, as built. Where this and the text above differ, this holds.
+  - Five rows cross, as many as the list shows, and a run that closed takes one of them: today's list
+    took the last five lines and could show fewer. A run's end is matched to its start by the id.
+  - Damaged lines are told on the screen beside the newer ones. This list is how a person checks what left
+    the computer, and a line nobody can read may be a request. A log with only such lines says
+    "0 transfers" and not "nothing sent yet".
+  - A last line without its newline that does not read is damaged too, once a second read finds it still
+    cut: the app writes a request's line whole before it sends, so a line that stays cut is most likely a
+    request whose end was being written.
+  - A line whose `at` is no moment is damaged. No Atlas wrote one. The person loses its host, purpose and
+    outcome in the list, and is told that a line is missing from it.
+  - A name over 4 KiB, the most the app sends, makes its line damaged, which bounds the answer. No
+    question, note or tool name crosses.
+  - `finalize` cuts the last line and appends it again, with the same bytes up to the closing brace. A read
+    across that is told: it meets an early end (`changed`) or a last line that does not read, and reads
+    again. One thing it cannot tell, until S28e: a read that opens the file between the cut and the append
+    finds a whole log without that request.
+  - A run's end whose start is in no line above adds a row and is not in the count, as before.
+  - Failures: `sent-log-changed`, `sent-log-unreadable`, and those of the vault. The three sentences of the
+    page are as they were.
+  - The path constant is in `src/shared/lib/llm-connection/sent-log.ts`, as the chat names the file too.

@@ -814,6 +814,8 @@ pass the door (S10).
 - 2026-12-24: S28c, as built, is in the same Revisions. The `app-closing` half of R-LIFE-7 moves to
   S10, whose door is the first that closes. T22 of `activity.jsonl` counts the lines of a newer format;
   no screen says the number yet.
+- 2026-12-24: S28d, as built, is in the same Revisions. T22 of `llm-audit.jsonl` counts the lines of a
+  newer format, and the Models screen says the number, and that of the damaged ones.
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a

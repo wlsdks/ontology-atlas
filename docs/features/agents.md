@@ -302,6 +302,7 @@ and with whose key. The strip reads Agents | Models. Decision:
   completed outcomes remain intact. The existing audit format records an
   interrupted transfer as an error, not as unsent. Closing Atlas's connection
   does not establish that the model server stopped inference.
+  Lines a newer Atlas wrote and damaged lines are not in that count; one line each says how many.
 - **Entry points** — Settings keeps a "Models · API keys" door row in its Agents pane, and the map dock's
   no-key button opens this tab. Opening a local runner row focuses its address, so Escape closes the editor before the native window handles the key. Every way a row closes returns focus to its opener, and results
   are announced once through one polite live region.
