@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { PAY, expectToFit, installMapCheckBridge, recheckCommits, words } from "./automations-map-check-fixture";
 import type { FakeOpenFolderWindow } from "./fake-open-folder";
@@ -91,6 +91,60 @@ for (const locale of ["en", "ko"]) {
     await expect(page.getByTestId("review-still-right")).toBeInViewport({ timeout: 30_000 });
     await expect(page.getByTestId("review-wrong")).toBeInViewport();
     await expectToFit(page, '[data-testid="recheck-section"]', `one question in the smallest window in ${locale}`);
+  });
+}
+
+/** The cited code of a real function, and a repository whose Git has no name to commit with. */
+async function installNamelessGit(page: Page) {
+  await installMapCheckBridge(page, { docs: { "capabilities/pay.md": CITING } });
+  await page.addInitScript(() => {
+    type Invoke = (command: string, args?: unknown, ...rest: unknown[]) => Promise<unknown>;
+    const native = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
+    const { invoke } = native;
+    native.invoke = async (command, args, ...rest) => {
+      if (command === "git_identity") return { name: null, email: null, source: null, sourceName: null, draw: true, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
+      const answer = await invoke(command, args, ...rest);
+      if (command === "git_recheck_state") return { ...(answer as object), hold: { reason: "git", detail: "no name or email for commits" } };
+      if (command !== "cited_code") return answer;
+      const same = Array.from({ length: 24 }, (_, at) => `   step(${at});\n`).join("");
+      const patch = `@@ -1,27 +1,28 @@\n export function pay() {\n${same}-  charge();\n+  reserve();\n+  capture();\n }\n`;
+      return (answer as { places: { patch: string | null }[] }[]).map((cited) => ({ ...cited, places: cited.places.map((place) => ({ ...place, patch: place.patch && patch })) }));
+    };
+  });
+}
+
+/** Twelve lines of code under their heading: enough to judge a sentence by. */
+const READABLE = 280;
+
+for (const size of [{ width: 1440, height: 900 }, SMALLEST_WINDOW]) {
+  test(`what opens beside the question never takes the code's height, at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await installNamelessGit(page);
+    await openFolderFromFirstRun(page, "ko");
+    await navigateInApp(page, "/ko/changes/");
+    const code = page.getByTestId("review-code");
+    await expect(code.locator('[data-side="removed"]')).toContainText("charge();", { timeout: 30_000 });
+    const height = async () => (await code.boundingBox())!.height;
+    expect(await height()).toBeGreaterThanOrEqual(READABLE);
+
+    await page.getByTestId("review-still-right").click();
+    await expect(page.getByTestId("recheck-name").getByRole("textbox")).toHaveCount(2);
+    expect(await height(), "with the Git name asked for").toBeGreaterThanOrEqual(READABLE);
+    await page.getByTestId("review-wrong").click();
+    await expect(page.getByTestId("review-fix")).toBeVisible();
+    expect(await height(), "with both answers open").toBeGreaterThanOrEqual(READABLE);
+    await expectToFit(page, '[data-testid="recheck-section"]', `a question with its answers open at ${size.width}`);
+
+    // The page scrolls to all of it, and nothing stands on it.
+    await page.getByRole("main").evaluate((main) => main.scrollTo({ top: main.scrollHeight }));
+    await expect(code).toBeInViewport({ ratio: 1 });
+    const { bottom, next } = await page.getByTestId("review-question").evaluate((question) => ({
+      bottom: question.querySelector('[data-testid="review-code"]')!.getBoundingClientRect().bottom,
+      next: question.nextElementSibling?.getBoundingClientRect().top ?? Infinity,
+    }));
+    expect(bottom, "the code ends before what follows the question").toBeLessThanOrEqual(next);
+    await code.locator('[data-side="added"]').last().scrollIntoViewIfNeeded();
+    await expect(code.locator('[data-side="added"]').last()).toBeInViewport({ ratio: 1 });
   });
 }
 

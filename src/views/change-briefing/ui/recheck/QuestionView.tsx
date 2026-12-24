@@ -35,7 +35,7 @@ export function QuestionView({ queue, board }: { queue: ReviewQueue; board: Rech
   const says = row.reason === 'raised' ? (row.note ?? rowLine(row)) : (code?.says ?? row.summary ?? '');
   const area = board.areaOf(row);
   const { heap, at, move } = queue;
-  return <article data-testid="review-question" data-reason={row.reason} data-heap={heap?.name} aria-busy={isReading} className="flex min-h-[32rem] flex-1 basis-0 flex-col gap-5">
+  return <article data-testid="review-question" data-reason={row.reason} data-heap={heap?.name} aria-busy={isReading} className="flex flex-1 basis-0 flex-col gap-5">
     <div className="grid grid-cols-[minmax(0,1fr)_17rem] gap-x-10 xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-x-12">
       <div className="min-w-0">
         <h2 data-testid="review-asked" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] [word-break:keep-all]">{t(questionOf(row), { concept: row.name })}</h2>
