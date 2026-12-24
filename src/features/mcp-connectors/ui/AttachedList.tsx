@@ -12,19 +12,22 @@ import {
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
 
+import { ownRefs } from '../model/connector-secrets';
 import { markSubject, whatRuns } from '../model/connector-summary';
+import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import type { VaultConnectorsState } from '../model/use-vault-connectors';
+import { KeychainWait } from './KeychainWait';
 import { WaitingHere } from './WaitingHere';
 
 type ProblemKey = `problem.${ConnectorProblem}`;
 
-/** Problem and collision lines stay in the row because they explain a disabled switch. */
+/** Problem, keychain and collision lines stay in the row because they explain a disabled switch. */
 export function AttachedList({
   connectors,
   /* Destructure it: left out, `status` resolves to the global `window.status` and the static export throws on the server. */
   status,
   registeredNames,
-  storedRefs,
+  keychain,
   isOnHere,
   waitingHere,
   changedSinceAllowed,
@@ -37,8 +40,8 @@ export function AttachedList({
   connectors: ConnectorRecord[];
   status: VaultConnectorsState['status'];
   registeredNames: Set<string>;
-  /** `null` where no keychain could be read: "not asked", not "none". */
-  storedRefs: ReadonlySet<string> | null;
+  /** What the keychain says of each reference; one that is absent is still being asked. */
+  keychain: ReadonlyMap<string, KeychainAnswer>;
   isOnHere: (connector: ConnectorRecord) => boolean;
   waitingHere: ReadonlySet<string>;
   changedSinceAllowed: ReadonlySet<string>;
@@ -79,7 +82,15 @@ export function AttachedList({
       className="mt-2 flex flex-col gap-2"
     >
       {connectors.map((connector) => {
-        const problems = connectorProblems(connector, connectors, storedRefs ?? undefined);
+        const refs = ownRefs(connector.id, [...connector.env, ...connector.headers]);
+        const isKeychainLate = refs.some((ref) => keychain.get(ref) === 'late');
+        const awaitsKeychain = isKeychainLate || refs.some((ref) => !keychain.has(ref));
+        const problems = connectorProblems(
+          connector,
+          connectors,
+          awaitsKeychain ? undefined : new Set(refs.filter((ref) => keychain.get(ref) === 'stored')),
+        );
+        const mayTurnOn = problems.length === 0 && !awaitsKeychain;
         const collides = registeredNames.has(connector.name.trim());
         const runs = whatRuns(connector);
         const on = isOnHere(connector);
@@ -129,7 +140,8 @@ export function AttachedList({
                   data-testid={`${testIdPrefix}-item-toggle`}
                   label={on ? t('on') : t('off')}
                   checked={on}
-                  disabled={problems.length > 0}
+                  /* Turning a server off waits for nothing. */
+                  disabled={!on && !mayTurnOn}
                   onChange={(event) => onToggle(connector.id, event.target.checked)}
                   className="justify-center text-label text-[color:var(--color-text-secondary)]"
                 />
@@ -155,6 +167,10 @@ export function AttachedList({
               </p>
             ) : null}
 
+            {awaitsKeychain && !on ? (
+              <KeychainWait isLate={isKeychainLate} testId={`${testIdPrefix}-item-keychain-wait`} />
+            ) : null}
+
             {address?.hostDiffersFromWritten ? (
               <p
                 data-testid={`${testIdPrefix}-item-real-host`}
@@ -178,6 +194,7 @@ export function AttachedList({
               <WaitingHere
                 connector={connector}
                 changed={changedSinceAllowed.has(connector.id)}
+                mayAllow={mayTurnOn}
                 onAllow={() => onAllow(connector.id)}
                 testIdPrefix={testIdPrefix}
               />

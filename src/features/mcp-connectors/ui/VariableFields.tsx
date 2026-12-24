@@ -15,16 +15,18 @@ import {
 } from '@/shared/lib/connectors/tauri-connector-secrets';
 
 import { forgetSecrets } from '../model/connector-secrets';
+import type { KeychainAnswer } from '../model/use-connector-secret-presence';
+import { KeychainWait } from './KeychainWait';
 
 /** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A credential-shaped name is still never written to the file. */
 export function VariableFields({
   connector,
-  storedRefs,
+  keychain,
   onUpsert,
   testIdPrefix,
 }: {
   connector: ConnectorRecord;
-  storedRefs: ReadonlySet<string> | null;
+  keychain: ReadonlyMap<string, KeychainAnswer>;
   onUpsert: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
 }) {
@@ -55,7 +57,7 @@ export function VariableFields({
       {slots.flatMap(({ slot, entries }) =>
         entries.map((entry) => {
           const inKeychain = typeof entry.secretRef === 'string';
-          const stored = inKeychain && storedRefs !== null && storedRefs.has(entry.secretRef!);
+          const answer = inKeychain ? keychain.get(entry.secretRef!) : undefined;
           const draftKey = `${slot}:${entry.name}`;
           return (
             <div
@@ -90,13 +92,15 @@ export function VariableFields({
               />
               {inKeychain ? (
                 <>
-                  {stored ? (
+                  {answer === 'stored' ? (
                     <p
                       data-testid={`${testIdPrefix}-item-secret-stored`}
                       className="text-label leading-label text-[color:var(--color-text-tertiary)]"
                     >
                       {t('secretStoredPlain')}
                     </p>
+                  ) : answer !== 'missing' ? (
+                    <KeychainWait isLate={answer === 'late'} testId={`${testIdPrefix}-item-variable-keychain-wait`} />
                   ) : (
                     <p
                       data-testid={`${testIdPrefix}-item-secret-missing`}

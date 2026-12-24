@@ -55,14 +55,14 @@ describe('connector secret bridge', () => {
     expect(connectorSecretRef('c1', 'NOTION_TOKEN')).toBe('connector:c1:NOTION_TOKEN');
   });
 
-  it('announces a change so a panel elsewhere re-reads instead of going stale', async () => {
+  it('announces which entry changed so a panel elsewhere re-reads it instead of going stale', async () => {
     tauriApiMock.runtimeAvailable = true;
     tauriApiMock.invoke.mockResolvedValue({ secretRef: 'r', stored: true, last4: 'abcd' });
     const seen = vi.fn();
     const stop = subscribeConnectorSecretChange(seen);
     await connectorSecretSet('connector:c1:NOTION_TOKEN', 'ntn_live');
-    await connectorSecretDelete('connector:c1:NOTION_TOKEN');
-    expect(seen).toHaveBeenCalledTimes(2);
+    await connectorSecretDelete('connector:c2:MAIL_TOKEN');
+    expect(seen.mock.calls).toEqual([['connector:c1:NOTION_TOKEN'], ['connector:c2:MAIL_TOKEN']]);
     stop();
     await connectorSecretSet('connector:c1:NOTION_TOKEN', 'ntn_live');
     expect(seen).toHaveBeenCalledTimes(2);
