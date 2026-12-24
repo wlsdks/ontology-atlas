@@ -26,7 +26,7 @@ use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{git_read, read_admin_file, unless_late};
 use super::worktrees::points_back;
-use stamps::{activity_stamp, commit_stamp, named_base};
+use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
 /// A commit subject is text anyone with push access wrote; the page shows at most this much of it.
@@ -198,13 +198,25 @@ impl CommitFacts {
     }
 }
 
-/// By administrative folder: the commit stamp and the facts read at it.
-static COMMIT_FACTS: Mutex<Option<HashMap<PathBuf, (u64, CommitFacts)>>> = Mutex::new(None);
+/// What Git said that stands until a ref moves, each with the stamp of the refs it was read from.
+#[derive(Default)]
+struct Kept {
+    /// By administrative folder.
+    facts: HashMap<PathBuf, (u64, CommitFacts)>,
+    /// By common folder and base branch: every worktree of a repository has the same answer.
+    bases: HashMap<(PathBuf, String), (u64, String)>,
+}
+
+static COMMIT_FACTS: Mutex<Option<Kept>> = Mutex::new(None);
 
 /// How many times the commit facts were read from Git, for the tests.
 #[cfg(test)]
 pub(crate) static COMMIT_READS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
+
+/// How many times the base was read from Git, for the tests.
+#[cfg(test)]
+static BASE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Reads one worktree, named by its administrative id, never by a path the page sends. Returns
 /// `None` while another read runs, or when the id names no worktree of this repository. Late only
@@ -352,9 +364,7 @@ fn commit_facts(
     facts
         .unpushed
         .fill(&mut turn, |budget| unpushed_of(folder, budget));
-    if let Ok(base) = unless_late(folder, budget, |read| {
-        base_branch.and_then(|branch| base_reference(&read, branch))
-    }) {
+    if let Ok(base) = base_of(admin, folder, base_branch, budget) {
         let base = base.as_deref().ok_or(LocalReadFailure::Refused);
         facts.commits.fill(&mut turn, |budget| {
             let range = if on_base {
@@ -378,7 +388,7 @@ fn commit_facts(
 fn held_facts(admin: &Path, stamp: u64) -> CommitFacts {
     let held = COMMIT_FACTS.lock().ok();
     held.as_ref()
-        .and_then(|held| held.as_ref()?.get(admin))
+        .and_then(|held| held.as_ref()?.facts.get(admin))
         .filter(|(kept, _)| *kept == stamp)
         .map_or_default(|(_, facts)| facts.clone())
 }
@@ -387,11 +397,46 @@ fn keep_facts(admin: &Path, stamp: u64, facts: CommitFacts) {
     let Ok(mut guard) = COMMIT_FACTS.lock() else {
         return;
     };
-    let held = guard.get_or_insert_with(HashMap::new);
+    let held = &mut guard.get_or_insert_with(Kept::default).facts;
     if held.len() >= COMMIT_FACTS_KEPT {
         held.clear();
     }
     held.insert(admin.to_path_buf(), (stamp, facts));
+}
+
+/// The reference the base is measured at, asked of Git once for all the worktrees until one of the
+/// refs it was read from moves, whoever moves it.
+fn base_of(
+    admin: &Path,
+    folder: &Path,
+    base_branch: Option<&str>,
+    budget: &Budget,
+) -> Result<Option<String>, Late> {
+    let Some(branch) = base_branch else {
+        return Ok(None);
+    };
+    let common = common_dir_of(admin);
+    let stamp = base_stamp(&common, branch);
+    let place = (common, branch.to_string());
+    if let Ok(held) = COMMIT_FACTS.lock()
+        && let Some((kept, reference)) = held.as_ref().and_then(|held| held.bases.get(&place))
+        && *kept == stamp
+    {
+        return Ok(Some(reference.clone()));
+    }
+    #[cfg(test)]
+    BASE_READS.fetch_add(1, Ordering::SeqCst);
+    let base = unless_late(folder, budget, |read| base_reference(&read, branch))?;
+    if let Some(reference) = &base
+        && let Ok(mut guard) = COMMIT_FACTS.lock()
+    {
+        let bases = &mut guard.get_or_insert_with(Kept::default).bases;
+        if bases.len() >= COMMIT_FACTS_KEPT {
+            bases.clear();
+        }
+        bases.insert(place, (stamp, reference.clone()));
+    }
+    Ok(base)
 }
 
 /// Commits the base has that `HEAD` lacks: `git rev-list --left-right --count base...HEAD`.

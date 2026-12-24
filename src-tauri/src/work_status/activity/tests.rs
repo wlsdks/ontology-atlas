@@ -9,7 +9,7 @@ use std::time::Instant;
 use atlas_contract::Late;
 use atlas_contract::{Budget, Halt};
 
-use super::stamps::activity_stamps;
+use super::{BASE_READS, stamps::activity_stamps};
 use super::{
     COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, clean_subject, exclusively,
     join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
@@ -333,6 +333,7 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
 /// stamp has to tell of a push made in a terminal, and of a base somebody else moved.
 #[test]
 fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_not() {
+    use std::sync::atomic::Ordering;
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -368,7 +369,11 @@ fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_no
     };
     let read = || read_activity(&main, "feat", Some("main")).expect("the worktree reads");
 
+    let bases = BASE_READS.load(Ordering::SeqCst);
+    let bases_read = || BASE_READS.load(Ordering::SeqCst) - bases;
     assert_eq!((read().unpushed, read().behind), (Some(1), Some(0)));
+    read_activity(&main, "main", Some("main")).expect("the main checkout reads");
+    assert_eq!(bases_read(), 1, "one repository has one base");
 
     let before = stamp();
     git(&folder, &["push", "-q", "origin", "feat/x"]);
@@ -376,6 +381,7 @@ fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_no
     assert_ne!(pushed, before, "a push from outside");
     assert_eq!(read().unpushed, Some(0));
     assert_eq!(read().stamp, pushed);
+    assert_eq!(bases_read(), 1, "a push of another branch leaves the base");
 
     git(&main, &["fetch", "-q", "origin"]);
     assert_eq!(stamp(), pushed, "a fetch that brings nothing");
@@ -393,6 +399,7 @@ fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_no
     let fetched = stamp();
     assert_ne!(fetched, pushed, "a fetch that moved the base");
     assert_eq!(read().behind, Some(1), "the base moved outside Atlas");
+    assert_eq!(bases_read(), 2);
 
     git(&main, &["pack-refs", "--all"]);
     assert_ne!(stamp(), fetched, "packed refs");

@@ -103,6 +103,16 @@ pub(super) fn commit_stamp(admin: &Path, base_branch: Option<&str>) -> u64 {
     hasher.finish()
 }
 
+/// What moves when the base is measured at another reference: its two refs, and the config that says
+/// which remote it follows.
+pub(super) fn base_stamp(common: &Path, branch: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    for path in base_refs(common, branch).chain([common.join("config")]) {
+        stat_into(&mut hasher, &path);
+    }
+    hasher.finish()
+}
+
 fn base_refs(common: &Path, branch: &str) -> impl Iterator<Item = PathBuf> {
     let together = REFS_TOGETHER.iter().map(|name| common.join(name));
     ["refs/heads", "refs/remotes/origin"]
@@ -161,7 +171,7 @@ fn stat_into(hasher: &mut DefaultHasher, path: &Path) {
 
 /// A linked worktree's record lies in `<common>/worktrees/<id>`; the main checkout's is the
 /// common folder itself.
-fn common_dir_of(admin: &Path) -> PathBuf {
+pub(super) fn common_dir_of(admin: &Path) -> PathBuf {
     let parent = admin.parent();
     if parent
         .and_then(Path::file_name)

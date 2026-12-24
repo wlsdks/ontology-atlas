@@ -489,7 +489,8 @@ ten seconds for one worktree. The stamp is stats of the worktree's `HEAD`, `inde
 the base branch's refs, of the packed refs and of each remote's ref of its branch, so a push from a
 terminal takes back "Push 3 commits" at the next stamp. A worktree an agent works in is also read
 once a minute when nothing was told, because macOS can drop a notice; where nobody watches it, or
-the watcher reported an error, on a beat that shares six reads a minute across those worktrees. A subject
+the watcher reported an error, on a beat that shares six reads a minute across those worktrees. The
+base's reference is asked of Git once for all of them, until one of its refs moves. A subject
 is capped at 200 characters with control and direction-override characters
 removed.
 
