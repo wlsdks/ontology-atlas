@@ -6,7 +6,7 @@ import { afterReviews, readReviewTime, reviewMoment, standingReviews } from './r
 const NOON = '2026-12-10T12:00:00+09:00';
 /** Three days after: no review below is of the future. */
 const NOW = Date.parse('2026-12-13T12:00:00Z');
-const source = { root: '/code', connected: false, reached: true, cited: true };
+const source = { root: '/code', connected: false, reached: true, cited: true, undated: 0 };
 const evidence = (stale: { gone?: boolean; changedAt?: string | null; docSlug?: string | null } = {}): MapEvidence => ({
   availability: 'measured',
   states: new Map([['capability:pay', 'stale'], ['capability:ship', 'stale']]),
