@@ -253,9 +253,7 @@ pub enum GitRestoreResult {
         put_back: Option<u32>,
         /// What stood there went to the Trash.
         trashed: bool,
-        /// Its text was staged, and is so no more, nor after Put back.
-        was_staged: bool,
-        /// The restored text stays staged, since another Git held the index all the while.
+        /// The text that was staged stays so, since another Git held the index all the while.
         still_staged: bool,
     },
     /// There is no room to hold the text, and nothing changed. Asked again with
@@ -584,7 +582,6 @@ pub fn git_restore_file(
             previous_status,
             put_back: done.put_back,
             trashed: done.is_trashed,
-            was_staged: staged != Staged::Nothing,
             still_staged: done.is_still_staged,
         })
     })

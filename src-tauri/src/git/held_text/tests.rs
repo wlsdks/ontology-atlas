@@ -72,7 +72,7 @@ fn a_file_comes_back_with_its_bytes_and_its_permissions() {
         private
     };
     let number = replaced(&planted, Act::Discard, &["a.txt"], "one\n");
-    assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, number), BACK);
     assert_eq!(fs::read(planted.work.join("a.txt")).unwrap(), bytes);
     #[cfg(unix)]
     {
@@ -101,7 +101,7 @@ fn nothing_is_written_over_a_file_that_changed_since_and_its_text_can_be_copied(
     let kept = git_held_text(planted.vault(), number).unwrap();
     assert_eq!(kept.as_deref(), Some("mine\n"));
     planted.remove("a.txt");
-    assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, number), BACK);
     assert_eq!(text(&planted, "a.txt"), "mine\n");
 }
 
@@ -159,7 +159,7 @@ fn a_folder_or_a_file_in_the_way_stands() {
     ));
     assert_eq!(text(&planted, "notes"), "kept\n");
     planted.remove("notes");
-    assert_eq!(back(&planted, parent), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, parent), BACK);
     assert_eq!(text(&planted, "notes/b.txt"), "one\n");
 }
 
@@ -169,11 +169,11 @@ fn the_files_of_one_act_come_back_together_and_one_by_one() {
     let planted = planted("held-act");
     let files = ["a.txt", "notes/b.txt"];
     let abort = replaced(&planted, Act::Abort, &files, "merged\n");
-    assert_eq!(back(&planted, abort), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, abort), BACK);
     let again = replaced(&planted, Act::Abort, &files, "merged\n");
     let rows = held(&planted);
     let one = rows[0].files[1].put_back;
-    assert_eq!(back(&planted, one), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, one), BACK);
     assert_eq!(text(&planted, "a.txt"), "merged\n");
     assert_eq!(text(&planted, "notes/b.txt"), "one\n");
     planted.write("a.txt", "newer\n");
@@ -213,7 +213,7 @@ fn another_repository_neither_lists_nor_puts_back_a_text() {
     assert!(held(&there).is_empty());
     assert_eq!(back(&there, number), GitPutBackAnswer::Gone);
     assert_eq!(git_held_text(there.vault(), number).unwrap(), None);
-    assert_eq!(back(&here, number), GitPutBackAnswer::Back);
+    assert_eq!(back(&here, number), BACK);
 }
 
 #[test]
@@ -233,7 +233,7 @@ fn nothing_held_is_dropped_for_a_new_text_and_room_comes_back() {
     };
     assert!(!taking.hold("notes/b.txt", five, false));
     assert!(taking.finish(|_| Left::Nothing).is_none());
-    assert_eq!(back(&planted, first), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, first), BACK);
     assert_eq!(text(&planted, "a.txt"), large);
     assert!(has_room(MOST_HELD));
 }
@@ -274,7 +274,7 @@ fn a_withheld_text_is_not_copied_and_comes_back_once_the_newer_file_is_moved_awa
     let row = &held(&planted)[0].files[0];
     assert!(row.withheld && !row.can_copy);
     fs::rename(planted.work.join(".env"), planted.work.join("moved")).unwrap();
-    assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, number), BACK);
     assert_eq!(text(&planted, ".env"), "TOKEN=hunter2\n");
     assert_eq!(text(&planted, "moved"), "TOKEN=newer\n");
 }
@@ -313,7 +313,7 @@ fn a_link_comes_back_as_a_link() {
     let number = taking
         .finish(|path| Left::read(&planted.work, path))
         .unwrap();
-    assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
+    assert_eq!(back(&planted, number), BACK);
     assert_eq!(fs::read_link(&link).unwrap(), Path::new("a.txt"));
 }
 

@@ -148,7 +148,6 @@ function installDesktopGit({
     previousStatus: "modified",
     putBack: null,
     trashed: false,
-    wasStaged: false,
     stillStaged: false,
   }),
   putBack = null,
@@ -999,7 +998,7 @@ describe("AtlasGitPanel follows the folder while open", () => {
     expect(statusCalls(), "status must not be read during a write").toBe(before);
 
     await act(async () => {
-      finishRestore({ state: "done", putBack: null, trashed: false, wasStaged: false, stillStaged: false, restored: true, path: "docs/elements/bar.md", source: null, previousStatus: "modified" });
+      finishRestore({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: true, path: "docs/elements/bar.md", source: null, previousStatus: "modified" });
       await pending;
     });
     // The write's own re-read is one; the deferred notice is the second.
@@ -1110,7 +1109,7 @@ describe("AtlasGitPanel single-document revert", () => {
   it("says that a document already has the version's text, and keeps the commit open", async () => {
     installDesktopGit({
       diff: { count: 0, files: [], diff: "" },
-      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, wasStaged: false, stillStaged: false, restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
+      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
     });
     renderPanel(<Panel vaultPath="/repo/vault" />);
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
@@ -1124,7 +1123,7 @@ describe("AtlasGitPanel single-document revert", () => {
 
   it("does not call a restore an uncommitted change when it gave the last committed text", async () => {
     installDesktopGit({
-      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, wasStaged: false, stillStaged: false, restored: true, uncommitted: false, path: args.relativePath, source: args.source, previousStatus: "modified" }),
+      restore: (args: Record<string, unknown>) => ({ state: "done", putBack: null, trashed: false, stillStaged: false, restored: true, uncommitted: false, path: args.relativePath, source: args.source, previousStatus: "modified" }),
     });
     renderPanel(<Panel vaultPath="/repo/vault" />);
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
@@ -1173,7 +1172,7 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/capabilities/foo.md");
   });
 
-  const DONE = { state: "done", restored: true, uncommitted: true, source: "abc1234def5678", previousStatus: "modified", trashed: false, wasStaged: false, stillStaged: false };
+  const DONE = { state: "done", restored: true, uncommitted: true, source: "abc1234def5678", previousStatus: "modified", trashed: false, stillStaged: false };
   const pressRestore = async () => {
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
     fireEvent.click(await screen.findByTestId("atlas-git-lens-files"));
@@ -1187,7 +1186,7 @@ describe("AtlasGitPanel single-document revert", () => {
   it("offers Put back after a restore, still after leaving and returning, and gives the kept text back", async () => {
     installDesktopGit({
       restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 7 }),
-      putBack: { state: "back" },
+      putBack: { state: "back", unstaged: false },
       held: [{ act: "discard", takenAt: 1, putBack: 7, files: [] }],
     });
     const first = renderPanel(<Panel vaultPath="/repo/kept" />);
@@ -1205,8 +1204,8 @@ describe("AtlasGitPanel single-document revert", () => {
 
   it("says that a staged text stays staged when Git was busy, and that Put back does not stage it again", async () => {
     installDesktopGit({
-      restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 9, wasStaged: true, stillStaged: true }),
-      putBack: { state: "back" },
+      restore: (args: Record<string, unknown>) => ({ ...DONE, path: args.relativePath, putBack: 9, stillStaged: true }),
+      putBack: { state: "back", unstaged: true },
       held: [{ act: "restore", takenAt: 1, putBack: 9, files: [] }],
     });
     renderPanel(<Panel vaultPath="/repo/staged" />);

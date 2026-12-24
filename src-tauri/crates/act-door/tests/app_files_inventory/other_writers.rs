@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 46] = [
+pub const NO_APP_FILE: [(&str, &str); 47] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -139,6 +139,10 @@ pub const NO_APP_FILE: [(&str, &str); 46] = [
     (
         "ontology_atlas::git::held_text::aside::Aside::move_back",
         "the person's file, back where it stood",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "beside a file aside in the Git folder, gone with it",
     ),
     (
         "ontology_atlas::git::held_text::aside::Aside::take",
@@ -269,11 +273,16 @@ pub const NO_APP_FILE: [(&str, &str); 46] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",
         "removes another format's once unopened for 30 days",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "written",
+        "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",

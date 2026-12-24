@@ -250,7 +250,10 @@ fn an_edit_of_a_brought_file_is_named_held_and_comes_back_whole() {
             assert_eq!(answer["state"], "aborted", "{name} {is_staged}");
             assert_eq!(answer["kept"], json!([name]));
             assert_as_committed(&planted);
-            assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+            assert_eq!(
+                put_back(&planted, &answer),
+                json!({"state": "back", "unstaged": false})
+            );
             assert_eq!(text(&planted, name).as_deref(), Some(edited));
         }
     }
@@ -282,7 +285,10 @@ fn a_brought_file_deleted_and_a_new_one_in_a_deleted_place_come_back_as_they_sto
     );
     let answer = aborted(&planted, &question);
     assert_as_committed(&planted);
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(text(&planted, "brought.txt"), None);
     assert_eq!(text(&planted, "gone.txt").as_deref(), Some("mine\n"));
 }
@@ -305,7 +311,10 @@ fn an_ignored_file_in_a_deleted_place_is_held_too() {
     assert_eq!(kept_and_conflicted(&question).0, json!(["made.log"]));
     let answer = aborted(&planted, &question);
     assert_eq!(text(&planted, "made.log").as_deref(), Some("old\n"));
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(text(&planted, "made.log").as_deref(), Some("mine\n"));
 }
 
@@ -320,7 +329,10 @@ fn an_edit_git_does_not_look_at_is_held() {
     let answer = aborted(&planted, &question);
     assert_eq!(answer["state"], "aborted");
     assert_eq!(text(&planted, "brought.txt").as_deref(), Some("old\n"));
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(
         text(&planted, "brought.txt").as_deref(),
         Some("unseen edit\n")
@@ -390,7 +402,10 @@ fn a_secret_file_is_held_and_its_text_is_in_no_answer() {
     let number = u32::try_from(answer["putBack"].as_u64().unwrap()).unwrap();
     let copied = crate::git::held_text::git_held_text(planted.vault(), number);
     assert_eq!(copied, Ok(None));
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(text(&planted, ".env").as_deref(), Some("TOKEN=mine\n"));
 }
 
@@ -406,7 +421,10 @@ fn an_edited_permission_is_held_and_comes_back() {
     let answer = aborted(&planted, &question);
     assert_as_committed(&planted);
     assert!(!can_run(&brought));
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(text(&planted, "brought.txt").as_deref(), Some("new\n"));
     assert!(can_run(&brought));
 }
