@@ -9,7 +9,7 @@ const HEAD = 'a'.repeat(40);
 const LISTED = 'b'.repeat(40);
 const PRESS = 'c'.repeat(40);
 /** A row's target, listed when the repository stood at `LISTED`. */
-const target = (key: string, docSlug = `capabilities/${key}`) => ({ key, docSlug, seen: { document: `${docSlug}.md`, source: null, head: LISTED, codeHead: LISTED, files: [] } });
+const target = (key: string, docSlug = `capabilities/${key}`) => ({ key, docSlug, seen: { document: `${docSlug}.md`, source: null, head: LISTED, codeHead: LISTED, files: [], movedTo: [] } });
 const text = (title: string) => `---\nkind: capability\ntitle: ${title}\npath: src/${title}.ts\n---\n\n${title} does one thing.\n`;
 
 /** The recheck's Git commands over a folder in memory: a commit writes the marked text, an undo puts the text before it back. */

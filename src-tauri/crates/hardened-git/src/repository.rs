@@ -430,6 +430,27 @@ impl Repository {
         paths: &[RepoPath],
         max_commits: usize,
     ) -> Result<Vec<TouchedCommit>, GitReadError> {
+        self.touches(from, paths, max_commits, &[])
+    }
+
+    /// [`Self::touch_history`] along every side of a merge. Git otherwise follows the side whose
+    /// paths the merge kept as they were, and a file added and moved on the other is never seen.
+    pub fn touch_history_of_every_side(
+        &self,
+        from: Option<&CommitId>,
+        paths: &[RepoPath],
+        max_commits: usize,
+    ) -> Result<Vec<TouchedCommit>, GitReadError> {
+        self.touches(from, paths, max_commits, &["--full-history"])
+    }
+
+    fn touches(
+        &self,
+        from: Option<&CommitId>,
+        paths: &[RepoPath],
+        max_commits: usize,
+        options: &[&str],
+    ) -> Result<Vec<TouchedCommit>, GitReadError> {
         let args: Vec<String> = [
             "log",
             "--stdin",
@@ -440,6 +461,7 @@ impl Repository {
             "--no-renames",
         ]
         .iter()
+        .chain(options)
         .map(|arg| (*arg).to_string())
         .chain(std::iter::once(format!("--max-count={max_commits}")))
         .collect();
@@ -449,6 +471,16 @@ impl Repository {
             input.push_str(path.as_str());
             input.push('\n');
         }
+        Ok(parse_touch_history(&self.history_read(&args, &input)?))
+    }
+
+    /// The text of a `git log` that reads what it is asked about from `input`.
+    pub(crate) fn history_read<S: AsRef<str>>(
+        &self,
+        args: &[S],
+        input: &str,
+    ) -> Result<String, GitReadError> {
+        let args: Vec<String> = args.iter().map(|arg| arg.as_ref().to_string()).collect();
         let mut invocation = GitInvocation::new(&self.folder, &args);
         invocation.max_output = MAX_TOUCH_HISTORY_OUTPUT;
         invocation.timeout = READ_TIMEOUT;
@@ -463,7 +495,7 @@ impl Repository {
                 message: output.stderr_text().trim().to_string(),
             });
         }
-        Ok(parse_touch_history(&output.stdout_text()))
+        Ok(output.stdout_text())
     }
 
     /// The newest `limit` commits that touched `path`, as commit and author time, newest first.

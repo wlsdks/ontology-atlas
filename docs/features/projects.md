@@ -82,7 +82,7 @@ modal.
 
 #### Layout
 - From 71rem of page column the map and a 344px side column (400px from a 2000px window) stand 24px apart; below it everything is one column and the side column's two lists sit side by side under the map. A project with no domains draws a dashed frame of ghost cells with "No domains yet", "Ask an agent to build the map" (opens the page's agent dock in the installed app with a guarded runtime, else copies the instructions) and "Connect a domain on the map"
-- Search palette (`⌘K`, this page's own project palette) and shortcut sheet (`?`, the shell's) open as overlays (not a route change) so context isn't lost
+- Search (`⌘K`) and the shortcut sheet (`?`), both the shell's, open as overlays (not a route change) so context isn't lost
 
 #### Empty / missing
 - Invalid slug → "Project not found" panel + back-to-workspace button

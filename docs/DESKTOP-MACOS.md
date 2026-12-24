@@ -291,7 +291,7 @@ pnpm desktop:release-source -- --mode=admit --tag=<tag> --main-sha="$(git rev-pa
 (`build-release-files.yml`) when no run built the tag's tree, and waits until
 GitHub lists that run: the release run itself can build only `main`'s head. It
 starts the CI runs the release waits for and the commit's tree lacks: a
-full-set `checks.yml`, `windows-beta-check.yml` and `linux-check.yml`. A failed
+full-set `checks.yml` and a whole run of `windows-beta-check.yml`. A failed
 one is left for you, with its rerun command. Then it dispatches with
 `--ref main`, starts the whole browser suite (`e2e.yml`) on the tag, finds the
 `workflow_dispatch` run by its title and dispatch time on `main`, and runs
@@ -565,9 +565,10 @@ The unsigned Windows x64 beta is an NSIS installer built by
 `pnpm desktop:build:windows`. The user-facing `.exe` comes only from the
 `build-windows` job in `build-release-files.yml`.
 To check an installer alone, dispatch that workflow on your branch.
-`.github/workflows/windows-beta-check.yml` is the early warning on pull
-requests and `main` pushes that touch native paths (Rust, bundled MCP, binary
-and staging scripts, the workflows); it tests and lints Rust and builds no
+`.github/workflows/windows-beta-check.yml` is the early warning: every four
+hours it tests and lints all Rust on Windows and macOS, and the app on Linux, on
+`main`. No pull request starts those jobs; `gh workflow run
+windows-beta-check.yml --ref <branch>` runs them on a branch. It builds no
 installer.
 
 `.github/workflows/windows-signing-check.yml` is a manual run on `main` that

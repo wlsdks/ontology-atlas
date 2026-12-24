@@ -18,7 +18,7 @@ export const RUST_LINT_COMMAND =
 
 /**
  * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the
- * crates `windows-beta-check.yml` lints on Windows. It runs on every Rust change, as CI's does: a
+ * crates the whole run in `windows-beta-check.yml` lints on Windows. It runs on every Rust change: a
  * file with no OS branch can still leave code that only `cfg(unix)` callers use dead on Windows.
  */
 export const WINDOWS_RUST_LINT_COMMAND = 'pnpm rust:lint:windows';
@@ -33,11 +33,11 @@ const RUST_LINT_INPUTS = [
 ];
 
 /**
- * The Rust CI planner's own rules, such as every file a crate reads starting `windows-beta-check.yml`
- * on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
+ * The Rust CI planner's own rules, such as every file a portable crate reads starting
+ * `windows-beta-check.yml` on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
  * reads the workspace, so the CI planner keeps this command out of its lanes too.
  */
-export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs';
+export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs';
 
 /**
  * Every check of the operation catalogue at once. It compiles the app's tests, which CI's gates lane
@@ -59,8 +59,8 @@ const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
  * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
  * whose Rust reads it, as CI's plan decides).
  * Null when no package is selected. Crates that depend on a selected one are left to
- * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
- * them here either way.
+ * `windows-beta-check.yml`: the portable ones run on the pull request, the others in main's whole run
+ * after the merge; clippy above compiles them here either way.
  */
 export function rustCrateTestRow(
   paths,
@@ -179,13 +179,13 @@ export const rules = [
   {
     order: 376,
     command: WINDOWS_RUST_LINT_COMMAND,
-    reason: 'Rust changed — lint the code only the Windows target compiles, as CI\'s Windows lint does',
+    reason: 'Rust changed — lint the code only the Windows target compiles, which CI does only up to four hours after the merge',
     matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
   },
   {
     order: 377,
     command: RUST_PLAN_RULES_COMMAND,
-    reason: 'Rust or its workflow changed — every file a crate reads must start the Rust workflow on a pull request',
+    reason: 'Rust or its workflow changed — every file a portable crate reads must start the Rust workflow on a pull request',
     matches: [...RUST_LINT_INPUTS, /^\.github\/workflows\/windows-beta-check\.yml$/, /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/],
   },
   ...docTestRules,

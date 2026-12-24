@@ -192,6 +192,13 @@ fn pages_tests_and_a_programs_data_are_offered_only_from_the_open_folder() {
     plant_file(&project.join("Scripts/data/mistakes.tsv"), 300);
     plant_file(&project.join("src/contracts/lease.pdf"), 300);
     plant_file(&project.join("research/answers.csv"), 300);
+    plant_file(&project.join("package.json"), 300);
+    plant_file(&project.join("crates/server/Cargo.toml"), 300);
+    plant_file(&project.join("crates/server/surface/instructions.txt"), 300);
+    plant_file(&project.join("crates/server/terms.pdf"), 300);
+    plant_file(&project.join("crates/server/docs/meeting-notes.txt"), 300);
+    plant_file(&project.join("docs/package.json"), 300);
+    plant_file(&project.join("docs/research/interviews.csv"), 300);
     let project = crate::verbatim::canonicalize(&project).unwrap();
     let _scope = crate::vault::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
     let report = walk_roots(&[DiscoveryRoot {
@@ -209,7 +216,10 @@ fn pages_tests_and_a_programs_data_are_offered_only_from_the_open_folder() {
     assert_eq!(
         found,
         vec![
+            "crates/server/docs/meeting-notes.txt",
+            "crates/server/terms.pdf",
             "docs/design.pdf",
+            "docs/research/interviews.csv",
             "research/answers.csv",
             "src/contracts/lease.pdf"
         ]
