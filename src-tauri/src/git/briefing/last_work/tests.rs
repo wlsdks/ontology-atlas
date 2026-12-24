@@ -332,3 +332,127 @@ fn a_read_whose_time_is_up_is_late_and_not_a_repository_without_work() {
         Err(Late)
     );
 }
+
+/// Names alone: writing twenty thousand files would take longer than the read under test.
+fn commit_data_files(f: &Fixture, folder: &str, count: usize, also: &[(&str, &str)]) -> String {
+    let blob = f.git("app", &["hash-object", "-w", "--stdin"]);
+    let listed: String = (0..count)
+        .map(|at| format!("100644 {blob}\t{folder}/{at:05}.csv\n"))
+        .collect();
+    let mut index = Command::new("git")
+        .args(["update-index", "--index-info"])
+        .current_dir(f.root.join("app"))
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(index.stdin.as_mut().unwrap(), listed.as_bytes()).unwrap();
+    assert!(index.wait().unwrap().success());
+    for (path, text) in also {
+        let file = f.root.join("app").join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+        f.git("app", &["add", path]);
+    }
+    f.clock.set(f.clock.get() + 60);
+    f.git("app", &["commit", "-qm", "feat: with data"]);
+    f.git("app", &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn a_code_file_past_the_most_paths_of_one_read_is_still_found() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.commit("app", "base", &[("src/old.ts", "one\n")]);
+    let tip = commit_data_files(&f, "data", PATH_LIMIT + 1, &[("src/pay.ts", "pay\n")]);
+    let work = f.work();
+    assert_eq!((paths(&work), &work.tip), (vec!["src/pay.ts"], &tip));
+
+    f.commit("app", "docs: later", &[("README.md", "words\n")]);
+    let after_documents = f.work();
+    assert_eq!(after_documents.tip, tip);
+    assert_eq!(after_documents.passed_over, Count::of(1));
+}
+
+#[test]
+fn a_branch_whose_newest_commit_is_past_one_read_is_not_taken_for_the_work_before_it() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.commit("app", "base", &[("src/old.ts", "one\n")]);
+    f.git("app", &["switch", "-qc", "feat/data"]);
+    f.commit("app", "docs: plan", &[("docs/plan.md", "plan\n")]);
+    // Each file is told in some 250 bytes, so these are past `HISTORY_BYTES`.
+    let folder = "d".repeat(140);
+    let tip = commit_data_files(&f, &folder, 40_000, &[("src/pay.ts", "pay\n")]);
+    assert_eq!(f.work().tip, tip);
+}
+
+#[test]
+fn a_history_cut_at_the_work_says_so_and_lists_no_whole_repository() {
+    let f = Fixture::new();
+    f.commit("app", "base", &[("src/a.ts", "one\n"), ("src/b.ts", "b\n")]);
+    f.commit("app", "feat: next", &[("src/a.ts", "two\n")]);
+    f.commit("app", "docs: words", &[("README.md", "words\n")]);
+    let whole = format!("file://{}", f.at("app").display());
+    f.git(".", &["clone", "-q", "--depth=1", &whole, "cut"]);
+    f.git(".", &["clone", "-q", "--depth=2", &whole, "reached"]);
+    f.git(".", &["clone", "-q", "--depth=3", &whole, "enough"]);
+    let read = |name: &str| {
+        let vault = f.root.join(name).join("atlas");
+        std::fs::create_dir_all(&vault).unwrap();
+        let vault = crate::verbatim::canonicalize(&vault).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        grant_source_root(&f.at(name));
+        last_work_of(&vault, &Budget::of(Duration::from_secs(30))).unwrap()
+    };
+    assert_eq!(read("cut"), unread(UnreadWork::HistoryCut));
+    assert_eq!(read("reached"), unread(UnreadWork::HistoryCut));
+    let LastWorkRead::Found { work } = read("enough") else {
+        panic!("the work and the commit before it are here");
+    };
+    assert_eq!(paths(&work), ["src/a.ts"]);
+}
+
+#[test]
+fn a_branch_with_no_commit_of_main_shows_its_own_work() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.commit("app", "main", &[("src/main.ts", "main\n")]);
+    f.git("app", &["switch", "-q", "--orphan", "fresh"]);
+    f.commit("app", "feat: start", &[("src/fresh.ts", "fresh\n")]);
+    let tip = f.commit("app", "feat: more", &[("src/more.ts", "more\n")]);
+    let work = f.work();
+    assert_eq!(paths(&work), ["src/fresh.ts", "src/more.ts"]);
+    assert_eq!((work.base.as_deref(), work.tip), (None, tip));
+    assert_eq!(work.branch.as_deref(), Some("fresh"));
+    assert_eq!(work.commits_ahead, Some(Count::of(2)));
+}
+
+#[test]
+fn a_first_commit_is_read_where_the_person_has_git_hide_its_files() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.commit("app", "start", &[("src/a.ts", "one\n")]);
+    f.git("app", &["config", "log.showRoot", "false"]);
+    assert_eq!(paths(&f.work()), ["src/a.ts"]);
+}
+
+#[test]
+fn a_file_whose_name_may_hold_a_secret_is_listed_and_its_lines_are_withheld() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.commit("app", "base", &[("src/a.ts", "one\n")]);
+    f.commit("app", "feat: lex", &[("src/tokens/lex.rs", "secret\n")]);
+    let work = f.work();
+    let asked = git_source_briefing_patch(
+        work.source_root,
+        work.head,
+        work.base,
+        work.tip,
+        work.files[0].path.clone(),
+    );
+    let patch = serde_json::to_value(asked.unwrap()).unwrap();
+    assert_eq!(
+        (&patch["status"], &patch["patch"]),
+        (&"withheld".into(), &"".into())
+    );
+}

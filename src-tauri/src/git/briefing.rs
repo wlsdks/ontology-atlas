@@ -911,10 +911,10 @@ fn read_patch_identity(
     };
     let from = base.unwrap_or(&empty);
     let range = base.map_or_else(|| tip.to_string(), |base| format!("{base}..{tip}"));
-    let is_shown = GuardedChange::between(&before.root, from, tip, &range)
-        .is_ok_and(|change| !change.would_print(path));
-    if !is_shown {
-        return ChangeBriefingPatch::unavailable("unavailable");
+    match GuardedChange::between(&before.root, from, tip, &range) {
+        Ok(change) if !change.would_print(path) => {}
+        Ok(_) => return ChangeBriefingPatch::unavailable("withheld"),
+        Err(_) => return ChangeBriefingPatch::unavailable("unavailable"),
     }
     let Ok(out) = read_bounded_git(
         &before.root,

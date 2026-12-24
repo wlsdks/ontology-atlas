@@ -66,4 +66,4 @@ export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": 
  */
 export type Moment = string;
 
-export type UnreadWork = "no-history" | "code-unreached" | "unreadable";
+export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";

@@ -9,8 +9,9 @@ use repository_survey::names_written_code;
 use sha2::{Digest, Sha256};
 
 use super::{
-    BoundedOutput, BriefingCommit, HISTORY_BYTES, Identity, READ_DEADLINE, Receipt, Refusal,
-    digest_of, issue, parse_nul_git_history, picked_identity, read_bounded_git_within,
+    BoundedOutput, BriefingCommit, HISTORY_BYTES, Identity, PATH_LIMIT, ParsedCommit,
+    READ_DEADLINE, Receipt, Refusal, digest_of, issue, parse_nul_git_history, picked_identity,
+    read_bounded_git_within,
 };
 use crate::git::code_sources::CodeSources;
 use crate::git::enclosing::{Enclosing, enclosing};
@@ -49,6 +50,9 @@ pub(crate) enum LastWorkRead {
 pub(crate) enum UnreadWork {
     /// The folder has no connected code and lies in no repository, or that has no commit yet.
     NoHistory,
+    /// Only the newest commits were cloned, and what the work changed is not told without the one
+    /// before it.
+    HistoryCut,
     /// A code folder is connected and cannot be read now.
     CodeUnreached,
     Unreadable,
@@ -165,15 +169,16 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
     if let Some((base, tip)) = repository.ahead_of(&identity.head)? {
         let added = format!("{}..{tip}", identity.head);
         if let Some(newest) = repository
-            .works(&["--no-merges", "--max-count=1", &added])?
+            .commits(&["--no-merges", "--max-count=1", &added])?
             .pop()
         {
-            let changed = repository.changed_code(Some(&base), &tip)?;
+            repository.refuse_cut(base.as_deref())?;
+            let changed = repository.changed_code(base.as_deref(), &tip)?;
             if !changed.is_empty() {
                 let count = repository.said(&["rev-list", "--count", "--no-merges", &added])?;
                 let count = count.and_then(|count| count.parse().ok());
                 let span = Span {
-                    base: Some(base),
+                    base,
                     tip,
                     branch: checked_out,
                     commits_ahead: Some(Count::of(
@@ -186,19 +191,30 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
         }
     }
     let max = format!("--max-count={WORKS_LOOKED_AT}");
-    let works = repository.works(&["--first-parent", &max, &identity.head])?;
-    let looked_at = passed_over + works.len();
-    for work in works {
-        if !work
-            .commit
-            .paths
-            .iter()
-            .any(|path| names_written_code(path))
-        {
+    let line = ["--first-parent", &max, &identity.head];
+    let (named, is_cut) = repository.commits_with_files(&line)?;
+    // One read of many works ends at a limit; the works past it are asked one at a time.
+    let unnamed = if is_cut {
+        repository.commits(&line)?.split_off(named.len())
+    } else {
+        vec![]
+    };
+    let works = named
+        .into_iter()
+        .map(|work| (work, true))
+        .chain(unnamed.into_iter().map(|work| (work, false)));
+    for (work, is_named) in works {
+        repository.refuse_cut(work.parent.as_deref())?;
+        let names = &work.commit.paths;
+        if is_named && !names.iter().any(|path| names_written_code(path)) {
             passed_over += 1;
             continue;
         }
         let changed = repository.changed_code(work.parent.as_deref(), &work.commit.hash)?;
+        if changed.is_empty() {
+            passed_over += 1;
+            continue;
+        }
         let span = Span {
             base: work.parent,
             tip: work.commit.hash.clone(),
@@ -208,7 +224,7 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
         return found(identity, span, work.commit, changed, passed_over);
     }
     Ok(LastWorkRead::NoCode {
-        passed_over: Count::of(looked_at as u64),
+        passed_over: Count::of(passed_over as u64),
     })
 }
 
@@ -296,33 +312,74 @@ impl Repository<'_> {
         }
     }
 
-    /// Where the checkout left the integration branch at `head`, and its own tip, when it adds
-    /// commits to it.
-    fn ahead_of(&self, head: &str) -> Result<Option<(String, String)>, Late> {
+    /// Refuses a work without the commit it is compared from, unless it began the history.
+    fn refuse_cut(&self, base: Option<&str>) -> Result<(), Halt<UnreadWork>> {
+        if base.is_none()
+            && self
+                .said(&["rev-parse", "--is-shallow-repository"])?
+                .is_some_and(|said| said == "true")
+        {
+            return Err(Halt::Refused(UnreadWork::HistoryCut));
+        }
+        Ok(())
+    }
+
+    /// Where the checkout left the integration branch at `head`, or nothing where they share no
+    /// commit, and its own tip, when it adds commits to it.
+    fn ahead_of(&self, head: &str) -> Result<Option<(Option<String>, String)>, Late> {
         let tip = self.said(&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])?;
         let Some(tip) = tip.filter(|tip| tip != head) else {
             return Ok(None);
         };
         let base = self.said(&["merge-base", head, &tip])?;
-        Ok(base.filter(|base| *base != tip).map(|base| (base, tip)))
+        Ok((base.as_ref() != Some(&tip)).then_some((base, tip)))
     }
 
-    fn works(&self, which: &[&str]) -> Result<Vec<super::ParsedCommit>, Halt<UnreadWork>> {
-        let mut args = vec![
-            "log",
+    /// Without the files each changed.
+    fn commits(&self, which: &[&str]) -> Result<Vec<ParsedCommit>, Halt<UnreadWork>> {
+        self.log(&[], which).map(|(commits, _)| commits)
+    }
+
+    /// The first of the commits, each with every file it changed, and whether more were asked than
+    /// one read holds.
+    fn commits_with_files(
+        &self,
+        which: &[&str],
+    ) -> Result<(Vec<ParsedCommit>, bool), Halt<UnreadWork>> {
+        let (mut commits, is_cut) = self.log(&["--raw", "--no-abbrev", "--no-renames"], which)?;
+        if is_cut {
+            let mut files = 0;
+            let whole = commits.iter().take_while(|read| {
+                files += read.commit.paths.len();
+                files < PATH_LIMIT
+            });
+            let whole = whole.count();
+            commits.truncate(whole);
+        }
+        Ok((commits, is_cut))
+    }
+
+    fn log(
+        &self,
+        shown: &[&str],
+        which: &[&str],
+    ) -> Result<(Vec<ParsedCommit>, bool), Halt<UnreadWork>> {
+        let mut args = vec!["-c", "log.showRoot=true", "log", "-z"];
+        args.extend([
             "--diff-merges=first-parent",
-            "--raw",
-            "--no-abbrev",
-            "--no-renames",
-            "-z",
             "--format=%H%x00%P%x00%ct%x00%B",
-        ];
+        ]);
+        args.extend(shown);
         args.extend(which);
         args.push("--");
         let printed = self.print(&args, HISTORY_BYTES)?;
-        parse_nul_git_history(&printed.bytes, printed.truncated, i64::MIN, i64::MAX)
-            .map(|(works, _)| works)
-            .map_err(|_| Halt::Refused(UnreadWork::Unreadable))
+        let (commits, limits) =
+            parse_nul_git_history(&printed.bytes, printed.truncated, i64::MIN, i64::MAX)
+                .map_err(|_| Halt::Refused(UnreadWork::Unreadable))?;
+        let is_cut = limits
+            .iter()
+            .any(|limit| limit == "path-limit" || limit == "byte-limit");
+        Ok((commits, is_cut))
     }
 
     /// The code files that differ between two commits, with their lines.
