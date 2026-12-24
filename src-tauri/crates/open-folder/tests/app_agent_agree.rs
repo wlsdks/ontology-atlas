@@ -8,12 +8,10 @@
 //!
 //! The mapping share is not compared here: the app computes it from no Rust row yet, and the
 //! slice that moves it compares it with `build-depth`'s.
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
-    clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "a test file: it makes the folder it opens, and a bad case should fail loudly"
 )]
