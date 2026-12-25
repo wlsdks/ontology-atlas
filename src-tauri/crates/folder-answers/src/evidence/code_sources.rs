@@ -1,7 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use super::EvidenceRows;
+use super::{ConceptCodeFolder, ConceptsOfCodeFolder, EvidenceReply, EvidenceRows};
 
 /// The source every note has when no code folder is connected: the repository around the folder.
 pub const AROUND: usize = 0;
@@ -79,6 +79,33 @@ impl EvidenceRows {
     /// The source of the code of the note at `slug`.
     pub fn source_of(&self, slug: &str, choice: &SourceChoice) -> usize {
         self.note_sources(choice).of(slug)
+    }
+
+    /// The folder of every note's code, as `folder` answers for each source once: the one of a note no
+    /// project contains, and the notes of every other source. O(notes).
+    pub fn code_folders(
+        &self,
+        choice: &SourceChoice,
+        folder: impl Fn(usize) -> ConceptCodeFolder,
+    ) -> EvidenceReply {
+        let sources = self.note_sources(choice);
+        let mut apart: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for (slug, &source) in &sources.by_slug {
+            if source != sources.loose {
+                apart.entry(source).or_default().push((*slug).to_string());
+            }
+        }
+        let named = |(source, mut slugs): (usize, Vec<String>)| {
+            slugs.sort_unstable();
+            ConceptsOfCodeFolder {
+                folder: folder(source),
+                slugs,
+            }
+        };
+        EvidenceReply::CodeFolders {
+            usual: folder(sources.loose),
+            apart: apart.into_iter().map(named).collect(),
+        }
     }
 
     /// The source of each note's code, by its path under the folder.

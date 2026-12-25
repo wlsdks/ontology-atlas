@@ -17,13 +17,17 @@ from: string | null,
 /**
  * The slug of a project's note: a concept only other projects contain is left out.
  */
-project: string | null, } | { "ask": "code-folder-of", slug: string, };
+project: string | null, } | { "ask": "code-folders" };
 
 export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>, untold: Array<UntoldConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
-sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "concepts-of", files: Array<FileAnswer>, } | { "answer": "code-folder-of", folder: ConceptCodeFolder, };
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "concepts-of", files: Array<FileAnswer>, } | { "answer": "code-folders",
+/**
+ * Of every concept `apart` does not name.
+ */
+usual: ConceptCodeFolder, apart: Array<ConceptsOfCodeFolder>, };
 
 /**
  * The one folder a concept's `path:` is read from.
@@ -35,6 +39,24 @@ export type ConceptCodeFolder = { "state": "unconnected" } | { "state": "unread"
 root: string,
 /**
  * Whether Git dates its files and the notes, so a change after a note is seen.
+ */
+isCompared: boolean, };
+
+/**
+ * The concepts whose code is in another folder than most.
+ */
+export type ConceptsOfCodeFolder = { folder: ConceptCodeFolder, slugs: Array<string>, };
+
+/**
+ * The file a person linked a concept to.
+ */
+export type LinkedCodeFile = {
+/**
+ * Under the concept's code folder, spelled as the disk spells it.
+ */
+path: string,
+/**
+ * Whether a commit can hold it, so that a change after the note is seen.
  */
 isCompared: boolean, };
 

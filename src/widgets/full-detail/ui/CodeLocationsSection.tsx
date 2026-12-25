@@ -10,6 +10,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 interface CodeLocationsSectionProps {
   paths: readonly string[];
+  /** The one of `paths` the document's own `path:` names. */
+  ownPath: string | null;
   /** The cited file that changed, or left its path, after the document was written. */
   changedEvidence: { path: string; gone: boolean } | null;
   /** Absent where a person cannot link a file to this concept. */
@@ -22,7 +24,7 @@ const LINK = "full-detail-code-link";
 const UNLINK = "full-detail-code-location-unlink";
 
 /** The concept's code: each file its document names, and the way to name one by hand. */
-export function CodeLocationsSection({ paths, changedEvidence, link, headingClass }: CodeLocationsSectionProps) {
+export function CodeLocationsSection({ paths, ownPath, changedEvidence, link, headingClass }: CodeLocationsSectionProps) {
   const t = useTranslations("fullDetail");
   const tCode = useTranslations("codeReader");
   const intent = useFocusIntent();
@@ -37,7 +39,7 @@ export function CodeLocationsSection({ paths, changedEvidence, link, headingClas
   };
   const offer = link?.isWanted && link.folder !== "reading" ? link : null;
   if (paths.length === 0 && !changedEvidence && !offer) return null;
-  const hasOwnRow = link?.onUnlink !== undefined && paths.some((path) => path === link.own);
+  const hasOwnRow = link?.onUnlink !== undefined && ownPath !== null && paths.includes(ownPath);
   return (
     <section data-fulldetail-code-locations className="order-first min-w-0 @[44rem]:order-none @[44rem]:col-start-2">
       <h3 className={headingClass}>{t("codeLocations.heading")}</h3>
@@ -47,7 +49,7 @@ export function CodeLocationsSection({ paths, changedEvidence, link, headingClas
             <CodeLocationRow
               key={path}
               path={path}
-              onUnlink={path === link?.own && link.onUnlink ? unlinkFile : undefined}
+              onUnlink={path === ownPath && link?.onUnlink ? unlinkFile : undefined}
               keepsUnlinkRoom={hasOwnRow}
               isBusy={link?.isBusy ?? false}
             />

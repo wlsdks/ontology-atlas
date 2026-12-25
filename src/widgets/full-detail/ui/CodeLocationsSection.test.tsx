@@ -8,12 +8,13 @@ import { CodeLocationsSection } from "./CodeLocationsSection";
 
 const words = en.codeReader;
 
-function draw(link: Partial<ConceptCodeLink> | null, paths: string[] = [], gone: string | null = null) {
+function draw(link: Partial<ConceptCodeLink> | null, paths: string[] = [], gone: string | null = null, ownPath: string | null = link?.own ?? null) {
   const presses = { onPick: vi.fn(), onConnect: vi.fn(), onUnlink: vi.fn() };
   const view = render(
     <IntlProvider locale="en" messages={en}>
       <CodeLocationsSection
         paths={paths}
+        ownPath={ownPath}
         changedEvidence={gone === null ? null : { path: gone, gone: true }}
         link={link && { own: null, isWanted: true, folder: "ready", refusal: null, isBusy: false, onPick: presses.onPick, onConnect: presses.onConnect, ...link }}
         headingClass=""
@@ -69,4 +70,9 @@ it("offers another file once the named one is gone", () => {
 it("is not there while nothing is known, nor for a concept nobody can link", () => {
   expect(draw({ folder: "reading" }).view.container).toBeEmptyDOMElement();
   expect(draw(null).view.container).toBeEmptyDOMElement();
+});
+
+it("unlinks the document's own file however its path is spelled, and no file the body cites", () => {
+  draw({ own: "./src/a.ts", isWanted: false, onUnlink: vi.fn() }, ["src/a.ts", "src/b.ts"], null, "src/a.ts");
+  expect(screen.getAllByRole("button", { name: words.link.unlink })).toHaveLength(1);
 });

@@ -108,6 +108,8 @@ export interface FullDetailProps {
    * exists (web) a card says why the code is not read here.
    */
   codePath?: string | null;
+  /** The document's own `path:` names `codePath`, rather than a cite in its body. */
+  isCodePathOwn?: boolean;
   /** The cited file that changed, or left its path, after the document was written; the panel's code row says the same. */
   changedEvidence?: { path: string; gone: boolean } | null;
   /** Naming the concept's code file by hand; `null` where no person can. */
@@ -153,6 +155,7 @@ export function FullDetail({
   mentionDocumentAddress = null,
   codeLocations = [],
   codePath = null,
+  isCodePathOwn = false,
   changedEvidence = null,
   codeLink = null,
   changedSinceReview = null,
@@ -370,7 +373,7 @@ export function FullDetail({
           )}
         </section>
 
-        <CodeLocationsSection paths={codePaths} changedEvidence={changedEvidence} link={codeLink} headingClass={SECTION_HEADING_CLASS} />
+        <CodeLocationsSection paths={codePaths} ownPath={isCodePathOwn ? codePath : null} changedEvidence={changedEvidence} link={codeLink} headingClass={SECTION_HEADING_CLASS} />
 
         {/* Its relations left the map with its file, so "none yet" would be untrue. */}
         {node.isGone ? null : (

@@ -155,9 +155,10 @@ pub(super) fn evidence_states(
                 project.as_deref(),
             );
         }
-        EvidenceQuestion::CodeFolderOf { .. } => {
-            return EvidenceReply::CodeFolderOf {
-                folder: ConceptCodeFolder::Ready {
+        EvidenceQuestion::CodeFolders => {
+            return EvidenceReply::CodeFolders {
+                apart: Vec::new(),
+                usual: ConceptCodeFolder::Ready {
                     root: REPOSITORY.to_string(),
                     is_compared: git.is_some(),
                 },

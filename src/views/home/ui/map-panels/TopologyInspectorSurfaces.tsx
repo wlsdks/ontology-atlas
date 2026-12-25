@@ -243,7 +243,6 @@ export function TopologyInspectorSurfaces({
     nodes: ontologyInsight?.nodes ?? NO_NODES,
     gonePath: changedEvidence?.gone ? changedEvidence.path : null,
     savePath: saveCodePath,
-    isDetailsOpen: fullDetailOpen,
   });
   // Held as the code row's file is, so the leaving panel keeps its height.
   const heldCodeLink = useHeldValue(codeLink, codeLink && `${selectedOntologyNode?.id}\0${codeLink.folder}\0${codeLink.isWanted}\0${codeLink.refusal}`);
@@ -752,6 +751,7 @@ export function TopologyInspectorSurfaces({
           mentionDocumentAddress={heldFullDetailModel.mentionDocumentAddress}
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
+          isCodePathOwn={heldFullDetailModel.isCodePathOwn}
           changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
           codeLink={heldFullDetailModel.node.id === selectedOntologyNode?.id ? codeLink : null}
           changedSinceReview={heldFullDetailModel.node.id === panelDatasheetModel?.nodeId ? conceptReview.changedSinceReview : null}

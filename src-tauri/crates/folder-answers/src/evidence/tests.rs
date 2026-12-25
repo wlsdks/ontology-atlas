@@ -3,9 +3,10 @@ use std::collections::{HashMap, HashSet};
 use vault_validation::PathChange;
 
 use super::{
-    AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, DocDatesQuestion, DocDatesReply,
-    EvidenceReply, EvidenceRows, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
-    FileReason, GitFacts, NotLookedAt, SourceChoice, doc_dates,
+    AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, ConceptCodeFolder,
+    ConceptsOfCodeFolder, DocDatesQuestion, DocDatesReply, EvidenceReply, EvidenceRows,
+    FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark, FileReason, GitFacts, NotLookedAt,
+    SourceChoice, doc_dates,
 };
 use crate::tree_facts::tests::held;
 
@@ -282,6 +283,22 @@ fn each_note_is_judged_by_the_files_of_its_own_project_s_code_folder() {
     assert_eq!(
         slugs(changed.iter().map(|changed| changed.concept).collect()),
         ["capabilities/loose", "capabilities/near"]
+    );
+    let folder_of = |source: usize| ConceptCodeFolder::Ready {
+        root: ["/map", "/shop"][source].to_string(),
+        is_compared: true,
+    };
+    let folders = rows.code_folders(&choice, folder_of);
+    let apart = ConceptsOfCodeFolder {
+        folder: folder_of(1),
+        slugs: vec!["capabilities/shop".to_string(), "shop".to_string()],
+    };
+    assert_eq!(
+        folders,
+        EvidenceReply::CodeFolders {
+            usual: folder_of(0),
+            apart: vec![apart],
+        }
     );
 }
 

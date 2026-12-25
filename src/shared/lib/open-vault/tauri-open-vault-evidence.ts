@@ -2,11 +2,13 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import { FILES_PER_QUESTION_MAX, type ConceptCodeFolder, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileAnswer } from './evidence-protocol';
+import { FILES_PER_QUESTION_MAX, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileAnswer } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
 type EvidenceAnswer<Answer extends EvidenceReply['answer']> = Extract<EvidenceReply, { answer: Answer | 'unreadable' | 'history-moving' }>;
+
+export type CodeFoldersReply = Extract<EvidenceReply, { answer: 'code-folders' }>;
 
 /**
  * The only callers of `open_vault_evidence_states` and `open_vault_doc_dates`
@@ -59,8 +61,8 @@ export async function conceptsOfFilesInOpenVault(
 }
 
 /** The folder the code of the concept at `slug` is looked for in, whether or not it cites any. */
-export async function codeFolderOfConceptInOpenVault(at: OpenVaultIdentity, look: number, slug: string): Promise<ConceptCodeFolder> {
-  return (await askEvidence<Extract<EvidenceReply, { answer: 'code-folder-of' }>>(at, look, { ask: 'code-folder-of', slug })).folder;
+export function codeFoldersOfOpenVault(at: OpenVaultIdentity, look: number): Promise<CodeFoldersReply> {
+  return askEvidence<CodeFoldersReply>(at, look, { ask: 'code-folders' });
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

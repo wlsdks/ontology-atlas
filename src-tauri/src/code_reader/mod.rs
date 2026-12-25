@@ -7,6 +7,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+pub(crate) mod linked_file;
 pub(crate) mod refusal;
 #[cfg(test)]
 mod tests;

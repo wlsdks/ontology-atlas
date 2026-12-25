@@ -9,7 +9,8 @@ use folder_answers::evidence::{AROUND, CodeSource, ConceptCodeFolder, SourceChoi
 use project_source::{BindingsRead, read_source_bindings};
 
 use super::repo::{RepositoryTop, find_repo_root, repository_around};
-use crate::vault::GrantedSource;
+use super::runner::run_git;
+use crate::vault::{GrantedSource, bound_inside_a_hidden_folder};
 
 /// The sources of one folder, [`AROUND`] first, and the one each project takes.
 pub(crate) struct CodeSources {
@@ -17,6 +18,8 @@ pub(crate) struct CodeSources {
     pub(crate) choice: SourceChoice,
     /// Whether the first source is a repository, and not the folder itself for want of one.
     is_in_repository: bool,
+    /// The sources of a project connected to two folders: which holds its code is the person's to say.
+    in_dispute: Vec<usize>,
 }
 
 impl CodeSources {
@@ -54,18 +57,20 @@ impl CodeSources {
                     sources,
                     choice: SourceChoice::new(HashMap::new(), AROUND + 1),
                     is_in_repository,
+                    in_dispute: Vec::new(),
                 };
             }
         };
         let mut by_project: HashMap<String, usize> = HashMap::new();
+        let mut in_dispute = Vec::new();
         for binding in bindings {
             let named = Path::new(&binding.root_path);
             let mut found = repository_at(named).map_or_else(
                 || source(named, true, false),
                 |root| source(&root, true, true),
             );
-            // Two folders for one project: which one holds its code is the person's to say.
-            if by_project.contains_key(&binding.project_slug) {
+            let is_second = by_project.contains_key(&binding.project_slug);
+            if is_second {
                 found.reached = false;
             }
             let is_around = found.reached && Path::new(&found.root) == around;
@@ -78,12 +83,16 @@ impl CodeSources {
                 sources.push(found);
                 sources.len() - 1
             };
+            if is_second {
+                in_dispute.push(at);
+            }
             by_project.insert(binding.project_slug, at);
         }
         Self {
             sources,
             choice: SourceChoice::new(by_project, AROUND),
             is_in_repository,
+            in_dispute,
         }
     }
 
@@ -103,13 +112,12 @@ impl CodeSources {
                 ConceptCodeFolder::Unconnected
             };
         }
-        if source.reached {
-            return ready(self.is_in_repository);
-        }
-        // A repository that is not reached is one of two folders one project is connected to.
-        let named = Path::new(&source.root);
-        if repository_at(named).is_none() && GrantedSource::named(&source.root).is_ok() {
-            ready(false)
+        // The page and an agent can write the record, so a folder it names below a hidden one is not
+        // read, as the code reader does not.
+        let is_readable = GrantedSource::named(&source.root)
+            .is_ok_and(|folder| !bound_inside_a_hidden_folder(&folder));
+        if is_readable && !self.in_dispute.contains(&at) {
+            ready(source.reached && self.is_in_repository)
         } else {
             ConceptCodeFolder::Unread
         }
@@ -158,4 +166,12 @@ fn repository_at(named: &Path) -> Option<PathBuf> {
         .into_path();
     let top = find_repo_root(&folder).ok()??;
     (top == folder).then_some(top)
+}
+
+/// Whether a commit of the repository at `top` holds `path` or could: not a file Git is told to
+/// ignore, and not one of a repository inside it.
+pub(crate) fn can_be_committed(top: &Path, path: &str) -> bool {
+    let kinds = ["--cached", "--others", "--exclude-standard"];
+    let listed = run_git(top, &[&["ls-files"], &kinds[..], &["--", path]].concat());
+    listed.is_ok_and(|run| run.success && !run.stdout.is_empty())
 }

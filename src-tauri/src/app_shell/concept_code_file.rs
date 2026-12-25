@@ -1,136 +1,144 @@
-//! Picks the code file a person links a concept to. No file is opened: the page gets a path under the
-//! folder the concept's code is looked for in, and writes it as any other hand edit.
+//! The file chooser a person links a concept to its code with. No file is opened; the page writes the
+//! path as any other hand edit.
 
-use std::path::Path;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
-use folder_answers::evidence::ConceptCodeFolder;
+use folder_answers::evidence::{ConceptCodeFolder, LinkedCodeFile};
+use serde::Deserialize;
 
 use crate::blocking::run_blocking;
-use crate::code_reader::refusal::path_refusal;
-use crate::code_reader::{OUTSIDE, SECRET};
-use crate::harness_source::relative_text;
-use crate::open_vault::{HeldFolders, OpenVaultIdentity, concept_code_folder};
 
+/// The concept has no code folder that can be read now, or got another while the chooser was open.
 const NO_FOLDER: &str = "concept-code-file-no-folder";
 
+/// The open folder the page asks about, as it names it in every message.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AskedOf {
+    pub open_id: u32,
+    pub revision: u32,
+}
+
+type CodeFolderAnswer = Pin<Box<dyn Future<Output = Result<ConceptCodeFolder, String>> + Send>>;
+
+/// What the chooser asks of the open folder, the code reader and Git. The root names them.
+#[derive(Clone, Copy)]
+pub(crate) struct ConceptCode {
+    /// The folder the code of the concept at a slug is looked for in.
+    pub folder: fn(tauri::Webview, AskedOf, String) -> CodeFolderAnswer,
+    /// A picked file's path under that folder, or why no concept may name it.
+    pub path_in: fn(&Path, &Path) -> Result<String, String>,
+    /// Whether a commit could hold the file at that path.
+    pub can_be_committed: fn(&Path, &str) -> bool,
+}
+
 /// The picked file's path under the code folder of the concept at `slug`, or nothing when the person
-/// cancelled. Refuses with the code reader's codes, or [`NO_FOLDER`].
+/// cancelled. Refuses with [`NO_FOLDER`] or as [`ConceptCode::path_in`] does.
 #[tauri::command]
 pub(crate) async fn concept_code_file_pick(
     webview: tauri::Webview,
-    folders: tauri::State<'_, HeldFolders>,
-    at: OpenVaultIdentity,
+    code: tauri::State<'_, ConceptCode>,
+    at: AskedOf,
     slug: String,
     dialog_title: String,
-) -> Result<Option<String>, String> {
-    let folder = concept_code_folder(&folders, webview.label(), at, slug).await?;
-    let ConceptCodeFolder::Ready { root, .. } = folder else {
-        return Err(NO_FOLDER.into());
-    };
-    run_blocking(move || {
+) -> Result<Option<LinkedCodeFile>, String> {
+    let code = *code;
+    let choose = move |root: &Path| {
         let panel = rfd::FileDialog::new()
             .set_title(dialog_title)
-            .set_directory(&root);
-        let picked = panel.pick_file();
-        picked
-            .map(|file| path_in(Path::new(&root), &file))
-            .transpose()
-    })
+            .set_directory(root);
+        panel.pick_file()
+    };
+    picked(
+        code,
+        || (code.folder)(webview.clone(), at, slug.clone()),
+        choose,
+    )
     .await
 }
 
-/// Where `file` really lies under `root`, spelled as the disk spells it, by the code reader's rule:
-/// a link cannot name what the file it points at could not.
-fn path_in(root: &Path, file: &Path) -> Result<String, String> {
-    let real = |path: &Path| crate::verbatim::canonicalize(path).map_err(|_| OUTSIDE.to_string());
-    let file = real(file)?;
-    let relative = file.strip_prefix(real(root)?).map_err(|_| OUTSIDE)?;
-    let path = relative_text(relative).ok_or(OUTSIDE)?;
-    match path_refusal(&path) {
-        // A hidden file is refused for the same reason as one named for its keys.
-        Some(refusal) if refusal != OUTSIDE => Err(SECRET.into()),
-        Some(refusal) => Err(refusal.into()),
-        None => Ok(path),
+async fn picked(
+    code: ConceptCode,
+    folder: impl Fn() -> CodeFolderAnswer,
+    choose: impl FnOnce(&Path) -> Option<PathBuf> + Send + 'static,
+) -> Result<Option<LinkedCodeFile>, String> {
+    let offered = folder().await?;
+    let ConceptCodeFolder::Ready { root, is_compared } = offered.clone() else {
+        return Err(NO_FOLDER.into());
+    };
+    let picked = run_blocking(move || {
+        let root = Path::new(&root);
+        let Some(file) = choose(root) else {
+            return Ok(None);
+        };
+        let path = (code.path_in)(root, &file)?;
+        let is_compared = is_compared && (code.can_be_committed)(root, &path);
+        Ok(Some(LinkedCodeFile { path, is_compared }))
+    })
+    .await?;
+    // The chooser may stand open for long, and an agent can connect another folder meanwhile.
+    if picked.is_some() && folder().await? != offered {
+        return Err(NO_FOLDER.into());
     }
+    Ok(picked)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::sync::Mutex;
 
     use super::*;
 
-    fn repository() -> tempfile::TempDir {
-        let base = tempfile::tempdir().expect("a test folder");
-        fs::create_dir_all(base.path().join("store/src")).expect("a code folder");
-        fs::write(base.path().join("store/src/stock.ts"), "").expect("a code file");
-        base
-    }
+    const CODE: ConceptCode = ConceptCode {
+        folder: |_, _, _| Box::pin(async { Ok(ConceptCodeFolder::Unread) }),
+        path_in: |root, file| {
+            let path = file.strip_prefix(root).map_err(|_| "outside")?;
+            Ok(path.display().to_string())
+        },
+        can_be_committed: |_, path| !path.starts_with("dist"),
+    };
 
-    #[test]
-    fn a_picked_file_is_named_from_the_code_folder() {
-        let base = repository();
-        let root = base.path().join("store");
-        assert_eq!(
-            path_in(&root, &root.join("src/stock.ts")).as_deref(),
-            Ok("src/stock.ts")
-        );
-    }
-
-    #[test]
-    fn a_file_outside_the_code_folder_is_refused() {
-        let base = repository();
-        let root = base.path().join("store");
-        let beside = base.path().join("store-old.ts");
-        fs::write(&beside, "").expect("a file beside the code folder");
-        assert_eq!(path_in(&root, &beside), Err(OUTSIDE.into()));
-        assert_eq!(path_in(&root, &root.join("gone.ts")), Err(OUTSIDE.into()));
-    }
-
-    #[test]
-    fn a_file_that_can_hold_keys_is_refused_by_its_name() {
-        let base = repository();
-        let root = base.path().join("store");
-        for name in [".env", "credentials.json", ".npmrc"] {
-            let file = root.join(name);
-            fs::write(&file, "").expect("a file named for its keys");
-            assert_eq!(path_in(&root, &file), Err(SECRET.into()), "{name}");
+    fn ready(root: &str) -> ConceptCodeFolder {
+        ConceptCodeFolder::Ready {
+            root: root.into(),
+            is_compared: true,
         }
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn a_link_is_judged_by_the_file_it_points_at() {
-        use std::os::unix::fs::symlink;
-        let base = repository();
-        let root = base.path().join("store");
-        let outside = base.path().join("outside.ts");
-        fs::write(&outside, "").expect("a file outside");
-        fs::write(root.join(".env"), "").expect("a file named for its keys");
-        for (link, target, answer) in [
-            ("out.ts", outside, Err(OUTSIDE.to_string())),
-            ("keys.ts", root.join(".env"), Err(SECRET.to_string())),
-            (
-                "stock.ts",
-                root.join("src/stock.ts"),
-                Ok("src/stock.ts".to_string()),
-            ),
-        ] {
-            symlink(target, root.join(link)).expect("a link");
-            assert_eq!(path_in(&root, &root.join(link)), answer, "{link}");
-        }
+    /// Picks `file` while the concept's folder answers `answers`, the first first.
+    fn pick(
+        answers: Vec<ConceptCodeFolder>,
+        file: Option<&str>,
+    ) -> Result<Option<LinkedCodeFile>, String> {
+        let answers = Mutex::new(answers.into_iter());
+        let folder = || -> CodeFolderAnswer {
+            let next = answers.lock().unwrap().next().expect("asked too often");
+            Box::pin(async { Ok(next) })
+        };
+        let file = file.map(PathBuf::from);
+        tauri::async_runtime::block_on(picked(CODE, folder, move |_| file))
     }
 
-    /// A file panel may spell a Korean name in parts; Git knows it as the disk has it.
-    #[cfg(target_os = "macos")]
     #[test]
-    fn a_name_is_spelled_as_the_disk_spells_it() {
-        let base = repository();
-        let root = base.path().join("store");
-        fs::write(root.join("\u{ac00}.ts"), "").expect("a composed name");
-        assert_eq!(
-            path_in(&root, &root.join("\u{1100}\u{1161}.ts")).as_deref(),
-            Ok("\u{ac00}.ts")
-        );
+    fn a_file_is_named_under_the_folder_that_was_offered() {
+        for (file, is_compared) in [("src/x.ts", true), ("dist/x.js", false)] {
+            let linked = LinkedCodeFile {
+                path: file.into(),
+                is_compared,
+            };
+            let picked = pick(vec![ready("/a"); 2], Some(&format!("/a/{file}")));
+            assert_eq!(picked, Ok(Some(linked)));
+        }
+        assert_eq!(pick(vec![ready("/a")], None), Ok(None));
+    }
+
+    #[test]
+    fn a_folder_connected_while_the_chooser_was_open_refuses_the_file() {
+        let moved = pick(vec![ready("/a"), ready("/b")], Some("/a/src/x.ts"));
+        assert_eq!(moved, Err(NO_FOLDER.into()));
+        let unread = pick(vec![ConceptCodeFolder::Unread], Some("/a/src/x.ts"));
+        assert_eq!(unread, Err(NO_FOLDER.into()));
     }
 }

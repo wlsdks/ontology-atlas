@@ -658,6 +658,16 @@ fn a_concept_without_code_is_told_which_folder_its_file_would_be_in() {
     assert_eq!(code_folder(&map), ConceptCodeFolder::Unread);
     connect(&map, &[&code, &other]);
     assert_eq!(code_folder(&map), ConceptCodeFolder::Unread, "one of two");
+    connect(&map, &[&code, &plain]);
+    assert_eq!(code_folder(&map), ConceptCodeFolder::Unread, "one of two");
+    let hidden = code.join(".aws");
+    std::fs::create_dir(&hidden).unwrap();
+    connect(&map, &[&hidden]);
+    assert_eq!(
+        code_folder(&map),
+        ConceptCodeFolder::Unread,
+        "named by the record, never picked"
+    );
 
     std::fs::remove_dir_all(map.join(".ontology-atlas")).unwrap();
     assert_eq!(
@@ -665,4 +675,30 @@ fn a_concept_without_code_is_told_which_folder_its_file_would_be_in() {
         ready(&map, true),
         "the repository around"
     );
+}
+
+#[test]
+fn a_file_git_ignores_or_another_repository_holds_can_never_be_compared() {
+    let root = crate::test_folder::TestFolder::canonical("can-be-committed");
+    test_git_settings::repository(&root, &[]);
+    commit(
+        &root,
+        1,
+        &[(".gitignore", "dist\n"), ("src/[a] 재고.ts", "1\n")],
+    );
+    for (path, can) in [
+        ("src/[a] 재고.ts", true),
+        ("src/new.ts", true),
+        ("dist/app.js", false),
+        ("inner/lib.ts", false),
+    ] {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "1\n").unwrap();
+        if path.starts_with("inner") {
+            test_git_settings::repository(&root.join("inner"), &[]);
+            commit(&root.join("inner"), 2, &[("lib.ts", "1\n")]);
+        }
+        assert_eq!(crate::git::can_be_committed(&root, path), can, "{path}");
+    }
 }

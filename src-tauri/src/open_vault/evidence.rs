@@ -91,9 +91,9 @@ pub(crate) async fn open_vault_evidence_states(
             };
             return run_blocking(answer).await;
         }
-        EvidenceQuestion::CodeFolderOf { slug } => {
-            let folder = concept_code_folder(&folders, webview.label(), at, slug).await?;
-            return Ok(EvidenceReply::CodeFolderOf { folder });
+        EvidenceQuestion::CodeFolders => {
+            let (root, rows) = taken(&folders, webview.label(), at).await?;
+            return run_blocking(move || Ok(code_folders(&root, &rows))).await;
         }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
@@ -104,6 +104,11 @@ pub(crate) async fn open_vault_evidence_states(
     };
     let app = webview.app_handle().clone();
     run_blocking(move || Ok(evidence(&app.state::<Arc<KeptDates>>(), &read, &question))).await
+}
+
+fn code_folders(root: &Path, rows: &EvidenceRows) -> EvidenceReply {
+    let code = CodeSources::of_any(root);
+    rows.code_folders(&code.choice, |source| code.folder(source))
 }
 
 /// The folder the code of the concept at `slug` is looked for in, as its evidence reads it.

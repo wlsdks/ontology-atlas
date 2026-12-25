@@ -645,12 +645,14 @@ fn a_concept_whose_file_is_gone_still_starts_where_it_said() {
     let cited = CodeEntry {
         path: path.clone(),
         ranges: vec![range],
+        is_own: true,
     };
     assert_eq!((starts("a"), starts("b")), (Some(cited), None));
     folder.write("a.md", None);
     let uncited = CodeEntry {
         path,
         ranges: Vec::new(),
+        is_own: true,
     };
     assert_eq!(starts("a"), Some(uncited));
     assert_eq!(
@@ -667,6 +669,22 @@ fn entry(path: &str, body: &str) -> Option<(String, Vec<(u32, u32)>)> {
         let ranges = ranges.map(|range| (range.start_line, range.end_line));
         (entry.path, ranges.collect())
     })
+}
+
+#[test]
+fn only_a_file_the_path_itself_names_is_the_documents_own() {
+    for (path, body, own) in [
+        ("path: ./src/a.ts", "", true),
+        ("path: src/a.ts", "`src/a.ts:L1`", true),
+        ("path: src/orders", "", true),
+        ("path: src/orders", "`src/orders/a.ts:L1`", false),
+        ("path: [src/a.ts]", "", false),
+        ("title: A", "`src/a.ts:L1`", false),
+    ] {
+        let document = Document::from_text(&format!("---\n{path}\n---\n{body}"));
+        let entry = code_entry(document.frontmatter(), &document.body()).unwrap();
+        assert_eq!(entry.is_own, own, "{path} {body}");
+    }
 }
 
 #[test]
