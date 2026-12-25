@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
@@ -9,6 +10,8 @@ import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
 import { AccountsLink } from './AccountsLink';
+import { pageAsks } from './answer/page-asks';
+import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
@@ -35,8 +38,17 @@ export interface TaskStageProps {
   onChooseFolder: () => void;
   /** The person pressed the key that leaves the terminal. */
   onLeave: () => void;
-  /** The changed file that is open: over the top of the terminal, or above a stage without one. */
-  file: ReactNode;
+  /** The changed file that is open: over the top of the terminal, or above a stage without one. `isAskedAbove`:
+   *  what the agent asks has its own row over the file, so the file needs no way to the terminal. */
+  file: ((isAskedAbove: boolean) => ReactNode) | null;
+  /** The path of that file. */
+  filePath: string | null;
+  /** Claude Code's own list says that the session waits for nobody. */
+  goesOn: boolean;
+  /** When that list was read. */
+  sessionsReadAtMs: number;
+  /** Gives the open file the keyboard; `false` where none is drawn. */
+  focusFile: () => boolean;
 }
 
 /** Whether its stage is a terminal, and not words about it. */
@@ -48,13 +60,13 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
-      {holdsTerminal(task) ? null : rest.file}
+      {holdsTerminal(task) ? null : rest.file?.(false)}
       <StageBody key={agentTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
     </section>
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
   const tool = useTranslations('workStatus.tool');
@@ -127,13 +139,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
-      <div data-testid="work-agent" data-terminal={agent.id} className="relative flex min-h-0 flex-1 flex-col">
-        {/* The library stacks its own layers; none may reach above the file. */}
-        <div className="isolate flex min-h-0 flex-1 flex-col">
-          <TerminalPane terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} onLeave={onLeave} />
-        </div>
-        {file}
-      </div>
+      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} />
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
@@ -141,6 +147,35 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words} action={<>{copy}{again(t('continue'))}</>} />
       ) : null}
     </>
+  );
+}
+
+interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile'> {
+  task: string;
+  id: string;
+  terminal: OpenTerminal;
+  name: string;
+  isEndSaid: boolean;
+}
+
+/** The agent's terminal, and over its top what the agent asks or the changed file that is open. */
+function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile }: AgentTerminalProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [shift, setShift] = useState(0);
+  const answer = useTaskAnswer({ task, goesOn, readAtMs: sessionsReadAtMs, isFileOpen: file !== null });
+  useLayoutEffect(() => {
+    if (filePath !== null) pageAsks.makeRoom(task);
+  }, [filePath, task]);
+  return (
+    <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* The library stacks its own layers; none may reach above the file. */}
+      <div className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 ? { transform: `translateY(${shift}px)` } : undefined}>
+        <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
+      </div>
+      {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
+      {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
+      <TaskAnswer view={answer} terminal={terminal} titleRef={titleRef} onShift={setShift} isOverFile={file !== null} focusFile={focusFile} />
+    </div>
   );
 }
 

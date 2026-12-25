@@ -17,6 +17,7 @@ An agent's state alone picks its group: a question or a wait for approval or an 
 
 ## Includes
 - A task's own folder, branch and terminal, on macOS and Linux, and Continue after it stopped.
+- What a task's agent asks, answered once in Atlas or in its terminal (`src-tauri/crates/started-work/src/asks.rs`).
 - Agents in the repository's worktrees, and the steps each took.
 - This computer's load, on macOS, and stopping one dev server.
 - Cleaning up merged worktrees.

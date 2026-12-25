@@ -94,6 +94,8 @@ export interface Monitor {
   processesUnread: ProcessesUnread | null;
   switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;
+  /** When the sessions shown were answered; 0 before any. */
+  sessionsReadAtMs: number;
   /** Held while the pointer or focus is in the list. */
   board: RunningBoard;
   /** Never held, longest first. */

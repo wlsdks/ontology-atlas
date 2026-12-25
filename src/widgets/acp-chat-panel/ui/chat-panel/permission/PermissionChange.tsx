@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut, type ProposedChange, type ProposedEdit } from '@/features/acp-session';
+import { proposedLines, spelledOut, type ProposedChange, type ProposedEdit } from '@/features/acp-session';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
-
-import { proposedLines } from './proposed-lines';
 
 /** Letters a row of the card holds; only the height of parts not drawn yet reads it. */
 const CARD_COLUMNS = 44;

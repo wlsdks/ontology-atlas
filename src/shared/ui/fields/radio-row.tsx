@@ -22,7 +22,7 @@ export function RadioDot({ checked }: { checked: boolean }) {
       aria-hidden
       className={cn(
         "grid size-4 flex-none place-items-center rounded-full border",
-        checked ? "border-[color:var(--color-text-primary)]" : "border-[color:var(--color-border-strong)]",
+        checked ? "border-[color:var(--color-text-primary)]" : "border-[color:var(--color-text-quaternary)]",
       )}
     >
       {checked ? <span className="size-2 rounded-full bg-[color:var(--color-text-primary)]" /> : null}

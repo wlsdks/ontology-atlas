@@ -29,6 +29,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   server_stop: RESOURCES,
   build_output_clear: { ...RESOURCES, isUnnamed: true },
   build_output_rule_set: { ...RESOURCES, isUnnamed: true },
+  task_ask_answer: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus, isUnnamed: true },
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
 };
 
