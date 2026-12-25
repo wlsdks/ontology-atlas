@@ -16,7 +16,7 @@ fn unix_name(value: &std::ffi::OsStr) -> Result<std::ffi::CString, String> {
 
 /// Opens each component with `openat(O_NOFOLLOW)` from `/`, or a parent swapped to
 /// a link after inspection would redirect the write.
-pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File, String> {
+pub fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File, String> {
     use crate::directory_handles::{FolderOpening, WalkError, open_folder_no_follow};
 
     open_folder_no_follow(path, FolderOpening::Listable).map_err(|error| match error {
@@ -36,7 +36,7 @@ pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File,
     clippy::unnecessary_debug_formatting,
     reason = "the quoted form keeps spaces and odd bytes in the path visible"
 )]
-pub(crate) fn open_or_create_relative_directory(
+pub fn open_or_create_relative_directory(
     root: &fs::File,
     relative_path: &Path,
     create_mode: libc::mode_t,
@@ -77,7 +77,7 @@ pub(crate) fn open_or_create_relative_directory(
     Ok(current)
 }
 
-pub(crate) fn open_relative_directory(
+pub fn open_relative_directory(
     root: &fs::File,
     relative_path: &Path,
 ) -> Result<Option<fs::File>, String> {
@@ -101,7 +101,7 @@ pub(crate) fn open_relative_directory(
 }
 
 /// Missing folders are created from the open parent FD, not the path string.
-pub(crate) fn open_entry_parent(
+pub fn open_entry_parent(
     config_root: &fs::File,
     relative_path: &str,
 ) -> Result<(fs::File, std::ffi::CString), String> {
@@ -130,7 +130,7 @@ fn ensure_private_temporary(file: &fs::File, stage: &str) -> std::io::Result<()>
     Ok(())
 }
 
-pub(crate) fn read_entry_text(
+pub fn read_entry_text(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
 ) -> Result<Option<String>, String> {
@@ -168,7 +168,7 @@ pub(crate) fn read_entry_text(
 /// Creates `file_name` and never replaces an entry another writer created first; `false` when there
 /// was one.
 #[cfg(unix)]
-pub(crate) fn create_entry_atomically(
+pub fn create_entry_atomically(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
     contents: &str,
@@ -187,7 +187,7 @@ pub(crate) fn create_entry_atomically(
 /// replaces an entry, so a name another writer took first is passed over. `None` when every name was
 /// taken, and the temporary is then removed.
 #[cfg(unix)]
-pub(crate) fn create_first_free_entry_with<T>(
+pub fn create_first_free_entry_with<T>(
     parent: &fs::File,
     names: impl IntoIterator<Item = std::ffi::CString>,
     create_mode: libc::mode_t,
@@ -203,7 +203,7 @@ pub(crate) fn create_first_free_entry_with<T>(
     let mut created = None;
     for _ in 0..64 {
         let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let name = std::ffi::CString::new(::confined_files::create_temporary_name(
+        let name = std::ffi::CString::new(crate::create_temporary_name(
             std::process::id(),
             nonce,
             sequence,
@@ -260,7 +260,7 @@ fn flush_folder_after_publish(parent: &fs::File, what: &str) {
 /// `before_publish` runs right before the rename and refuses a name that no longer holds what the
 /// write was made from. For a name that must be free use [`publish_entry_with_guard`], since another
 /// writer can still take it between that check and a replacing rename. Windows holds the folder (`vault::GrantedVault::hold_folder`).
-pub(crate) fn write_entry_atomically_with_guard<T>(
+pub fn write_entry_atomically_with_guard<T>(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
     create_mode: libc::mode_t,
@@ -278,7 +278,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
 }
 
 /// [`write_entry_atomically_with_guard`] where `publish` gives the filled temporary its name.
-pub(crate) fn publish_entry_with_guard<T>(
+pub fn publish_entry_with_guard<T>(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
     create_mode: libc::mode_t,
@@ -301,7 +301,7 @@ pub(crate) fn publish_entry_with_guard<T>(
         // Cannot fail for a `&CStr` name, but stays an error: a panic on the macOS main
         // thread aborts the app.
         // Shortened when the file's own name is long, so a name near 255 bytes still gets one.
-        let Ok(temporary_name) = std::ffi::CString::new(::confined_files::atomic_temporary_name(
+        let Ok(temporary_name) = std::ffi::CString::new(crate::atomic_temporary_name(
             &printable_name,
             std::process::id(),
             nonce,

@@ -15,6 +15,8 @@
 
 #[cfg(unix)]
 use ::confined_files::directory_handles;
+#[cfg(unix)]
+use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
 use model_calls::llm_audit;
@@ -41,8 +43,6 @@ mod blocking;
 mod child_process;
 mod code_reader;
 mod compositions;
-#[cfg(unix)]
-mod confined_files;
 mod connectors;
 mod features;
 mod git;

@@ -31,6 +31,8 @@ mod confined_file_read;
 pub mod directory_handles;
 mod durable_write;
 pub mod fault_points;
+#[cfg(unix)]
+pub mod folder_entries;
 mod format_folders;
 #[cfg(windows)]
 mod held_folder;

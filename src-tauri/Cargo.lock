@@ -1098,6 +1098,7 @@ dependencies = [
  "libc",
  "log",
  "nix",
+ "notify-debouncer-full",
  "proptest",
  "regex",
  "rustix",
