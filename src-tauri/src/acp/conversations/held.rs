@@ -175,19 +175,20 @@ pub(super) struct TakenPlace(Conversations);
 
 impl Drop for TakenPlace {
     fn drop(&mut self) {
-        self.0.0.starting.fetch_sub(1, Ordering::Relaxed);
+        self.0.0.starting.fetch_sub(1, Ordering::Release);
     }
 }
 
 impl Conversations {
     /// `None` where as many run as may.
     pub(super) fn take_a_place(&self) -> Option<TakenPlace> {
-        // Counted and taken under one lock, or two starts would take the last place.
+        // One lock, or two starts would take the last place. The starting are read first: one that runs
+        // meanwhile is then counted twice, and never missed.
         let held = locked(&self.0.held);
         let runs =
             |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
         let running = held.values().filter(runs).count();
-        if running + self.0.starting.load(Ordering::Relaxed) >= MOST_AGENTS {
+        if starting + running >= MOST_AGENTS {
             return None;
         }
         self.0.starting.fetch_add(1, Ordering::Relaxed);
@@ -195,6 +196,7 @@ impl Conversations {
     }
 
     pub(crate) fn begun_with(needs: NeedsOfConversations) -> Self {
+        let starting = self.0.starting.load(Ordering::Acquire);
         Self::of_needs(Some(needs))
     }
 

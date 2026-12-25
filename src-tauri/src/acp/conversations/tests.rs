@@ -697,6 +697,32 @@ fn an_agent_that_does_not_listen_is_told_to_run_still_and_ends_at_once_only_when
     assert!(app.conversations.get(&talk).is_none());
 }
 
+/// [Q16] The one that starts is seen by a count that began before and ends after.
+#[test]
+fn an_agent_that_starts_to_run_while_the_places_are_counted_is_not_missed() {
+    let mut app = App::new("counted");
+    app.opens(&app.start_asked());
+    // Without this end of it the first program is gone.
+    let _first_runs = app.speaks.take();
+    app.session = "the-name-of-the-second";
+    app.opens(&app.start_asked());
+    let mut places: Vec<_> = (2..MOST_AGENTS)
+        .map(|_| app.conversations.take_a_place().unwrap())
+        .collect();
+    let [counted_first, counted_last]: [_; 2] = app.conversations.all().try_into().ok().unwrap();
+    // It has its place still, and no program yet.
+    locked(&counted_first.known).standing = Standing::NoProgram;
+    places.push(app.conversations.take_a_place().unwrap());
+    let is_at_the_last = locked(&counted_last.known);
+    let conversations = app.conversations.clone();
+    let asks = std::thread::spawn(move || conversations.take_a_place().is_some());
+    std::thread::sleep(Duration::from_millis(300));
+    locked(&counted_first.known).standing = Standing::Starting;
+    drop(places.pop());
+    drop(is_at_the_last);
+    assert!(!asks.join().unwrap(), "[Q16] one more than may run started");
+}
+
 #[test]
 fn a_change_of_a_document_nobody_could_check_waits_for_the_person() {
     let mut app = App::checking("unread", Arc::new(|_, _| DocumentCheck::Unread));
