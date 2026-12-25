@@ -282,7 +282,7 @@
     "confirmLarge": "{count, plural, other {파일 #개({size})를 sources 폴더로 복사할까요?}} 원래 파일은 그대로 남아요.",
     "confirm": "복사",
     "cancel": "취소",
-    "stop": "복사 멈추기",
+    "stop": "복사 중지",
     "stopped": "{count, plural, =0 {복사를 멈췄어요. 복사한 파일은 없어요.} other {복사를 멈췄어요. 그전에 복사한 #개는 sources 폴더에 남아 있어요.}}",
     "skipped": "{count, number}개는 복사하지 않았어요",
     "skippedReasons": {

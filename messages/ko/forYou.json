@@ -121,7 +121,7 @@
     "connecting": "{agent}에 연결하는 중",
     "cancel": "취소",
     "writing": "{agent}가 문서에 적는 중",
-    "stop": "멈추기",
+    "stop": "중지",
     "meanwhile": "적는 동안 다른 항목을 봐도 돼요.",
     "asking": "{agent}가 허락을 기다려요",
     "seeRequest": "요청 보기",

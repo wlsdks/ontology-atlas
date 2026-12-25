@@ -111,7 +111,7 @@
   "fixLine": "「{subject}」の確認で見たドキュメントから、直す文を提案してください。ファイルは変更しないでください。",
   "seePrompt": "送るプロンプトを見る",
   "running": "{name}が確認中",
-  "stop": "止める",
+  "stop": "停止",
   "stopped": "止めました。もう一度質問できます。",
   "openChat": "会話を開く",
   "answer": "{agent}の答え、{when}",

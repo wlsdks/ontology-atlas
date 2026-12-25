@@ -121,7 +121,7 @@
     "connecting": "{agent}に接続しています",
     "cancel": "キャンセル",
     "writing": "{agent}がドキュメントに書き込んでいます",
-    "stop": "止める",
+    "stop": "停止",
     "meanwhile": "その間に他の項目を見てもかまいません。",
     "asking": "{agent}が許可を待っています",
     "seeRequest": "リクエストを見る",

@@ -42,6 +42,8 @@ export const VOCABULARY = {
     },
     ko: {
       terms: [
+        // Stop is one word: a sentence that says to press it must find the button.
+        { term: '멈추기', tolerated: [], inLabels: true },
         { term: '인계문', tolerated: [], inLabels: true },
         { term: '핸드오프', tolerated: [], inLabels: true },
         { term: '담는 것', tolerated: [], inLabels: true },

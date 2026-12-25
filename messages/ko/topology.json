@@ -454,7 +454,7 @@
       "working": "{agent}가 {branch}에서 “{shape}” 고치는 중 · {minutes, number}분",
       "meanwhile": "지도는 계속 쓸 수 있어요. 결과는 여기로 돌아와요.",
       "checking": "고침 확인 중: {check} 검사를 옛 코드에서, 이어서 새 코드에서 돌려요.",
-      "stop": "멈추기"
+      "stop": "중지"
     },
     "commandsAsk": "이 에이전트는 고침의 명령을 자기 샌드박스에서 실행할 수 없어서, 명령마다 먼저 물어봐요.",
     "leftOut": "Atlas가 고침에서 다음을 뺐어요: 에이전트·도구 설정, 안에 든 저장소, 읽을 수 없는 이름. 고침의 워크트리에만 남고, 워크트리를 정리하면 함께 지워져요: {paths}",
@@ -545,7 +545,7 @@
     "strip": {
       "title": "주별 우회 코드",
       "replay": "{weeks, number}주 다시 보기",
-      "stop": "다시 보기 멈추기",
+      "stop": "다시 보기 중지",
       "week": "{date} 주: {count, plural, other {우회 코드 #곳}}",
       "fixed": "−{count, number} 고침",
       "shortHistory": "기록이 {date}에 시작해서 12주보다 적게 보여요.",
