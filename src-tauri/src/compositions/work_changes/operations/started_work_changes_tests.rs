@@ -4,6 +4,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use atlas_contract::{Budget, Fetch, Fetches};
+#[cfg(target_os = "macos")]
 use folder_answers::evidence::Placing;
 use serde_json::{Value, json};
 use started_work::{BaseLine, Settings, StartedWork};

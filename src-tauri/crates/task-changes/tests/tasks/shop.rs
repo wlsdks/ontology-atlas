@@ -70,6 +70,7 @@ impl Shop {
         });
     }
 
+    #[cfg(unix)]
     pub fn with_variable(&mut self, name: &str, value: &Path) {
         self.environment.retain(|(known, _)| known != name);
         self.environment.push((name.into(), value.into()));
