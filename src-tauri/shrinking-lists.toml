@@ -464,7 +464,6 @@ modules = [
   "vault_agent_tools",
   "webview_verify",
   "work_status",
-  "workarounds",
 ]
 
 edges = [
@@ -474,7 +473,6 @@ edges = [
   "acp -> git",
   "acp -> llm",
   "acp -> lower_hex",
-  "acp -> workarounds",
   "agent_files -> blocking",
   "agent_setup -> blocking",
   "agent_undo -> blocking",
@@ -541,9 +539,6 @@ edges = [
   "work_status -> child_process",
   "work_status -> git",
   "work_status -> rfc3339",
-  "workarounds -> blocking",
-  "workarounds -> git",
-  "workarounds -> lower_hex",
 ]
 
 area_edges = [
@@ -593,10 +588,10 @@ unowned_reads = [
   "git status: ontology_atlas::git::repository_files::listing",
   "git status: ontology_atlas::work_status::activity",
   "git status: ontology_atlas::work_status::cleanup::plan",
-  "git status: ontology_atlas::workarounds::fix_check::ground",
   "git status: project_source::git_state",
   "git status: source_library::project_source::continuity",
   "git status: task_changes::listing",
+  "git status: workarounds::fix_check::ground",
   "git status: worktree_conflicts::worktrees",
   "process listing: ontology_atlas::acp::install::node::older",
   "process listing: ontology_atlas::work_status::cleanup",
@@ -915,7 +910,7 @@ lint_opt_outs = [
   "src/organization/hand.rs: allow(dead_code)",
   "src/work_status/agent_sessions.rs: allow(dead_code)",
   "src/work_status/file_pulse.rs: allow(dead_code)",
-  "src/workarounds/fix_check/staging.rs: allow(dead_code)",
+  "crates/workarounds/src/fix_check/staging.rs: allow(dead_code)",
 ]
 
 tests_from_outside = [

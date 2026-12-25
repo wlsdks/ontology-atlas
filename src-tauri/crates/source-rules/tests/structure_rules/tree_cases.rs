@@ -502,6 +502,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "use source_library::library::file_hashing;",
             "source_library",
         ),
+        (
+            "src/acp/session/fix_scope.rs",
+            "use workarounds::fix_worktree::located;",
+            "workarounds",
+        ),
     ] {
         only(
             &of(place, text),
@@ -514,6 +519,8 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
     }
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
     assert_eq!(of("src/jev.rs", "use crate::git::run_local;"), NONE);
+    let of_the_root = "use crate::workarounds::fix_worktree::located;";
+    assert_eq!(of("src/acp/session/fix_scope.rs", of_the_root), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
     assert_eq!(of("src/jev.rs", counted), NONE);
 }

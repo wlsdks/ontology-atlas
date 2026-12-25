@@ -166,7 +166,7 @@ pass leaves three gaps:
   fetches another one when it is read. In a job with one commit, a test that reads this
   repository's history, such as a pinned commit or `git log`, passes here and
   fails there. Build the history such a test needs in a temporary repository
-  (`src-tauri/src/workarounds/count/tests.rs`).
+  (`src-tauri/crates/workarounds/src/count/tests.rs`).
 - **The platform.** Only macOS branches run here. A `#[cfg(windows)]` or
   `#[cfg(target_os = "linux")]` test runs only in the whole run of
   `windows-beta-check.yml`, up to four hours after the merge. `pnpm rust:lint:windows` compiles and lints the Windows

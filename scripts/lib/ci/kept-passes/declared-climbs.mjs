@@ -208,11 +208,11 @@ export const DECLARED_CLIMBS = {
     reads: ['src-tauri/crates'],
     notRead: ['src', 'tests'],
   },
-  'src-tauri/src/workarounds/count/tests.rs': {
+  'src-tauri/crates/workarounds/src/count/tests.rs': {
     why: 'only its ignored timing counts the repository; the others count one they make',
     root: 'this_repository',
     climbs: [
-      'Path::new(env!("CARGO_MANIFEST_DIR")) .parent() .expect("src-tauri sits in the repository") .to_path_buf()',
+      'Path::new(env!("CARGO_MANIFEST_DIR")) .ancestors() .nth(3) .expect("the crate sits in src-tauri/crates of the repository") .to_path_buf()',
       'let root = this_repository()',
     ],
     reads: [],

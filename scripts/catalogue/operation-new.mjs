@@ -500,7 +500,7 @@ export function nextSteps(made, ask) {
   const steps = [
     `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
     ...(ask.kind === 'act' ? stepsOfAct(ask) : []),
-    `${tests.path}: two stubs that fail until you write them.${ask.kind === 'act' ? ' For the first, offer, change what the offer read, press, and find it as it was: `src-tauri/src/workarounds/fix_worktree/deletion/tests.rs` does so through `Door::with_log_in`.' : ''}`,
+    `${tests.path}: two stubs that fail until you write them.${ask.kind === 'act' ? ' For the first, offer, change what the offer read, press, and find it as it was: `src-tauri/crates/workarounds/src/fix_worktree/deletion/tests.rs` does so through `Door::with_log_in`.' : ''}`,
     ...(['fetch', 'act'].includes(ask.kind) ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${{ query: 'If it can wait, it is a fetch.', stream: 'Whoever reads for the stream publishes to its `StreamOwner`; opening only finds that owner.' }[ask.kind] ?? 'What changes a file, a program or another computer is an act.'}`]),
     ...(ask.kind === 'stream' ? stepsOfStream(ask) : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),

@@ -286,7 +286,7 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
         "the system's terminal device, `/dev/ptmx`",
     ),
     (
-        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "workarounds::fix_worktree::repository::renamed",
         "Git's record of where a fix's worktree is, as Atlas renames it to delete it",
     ),
 ];
@@ -329,7 +329,7 @@ pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
         "removes it",
     ),
     (
-        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "workarounds::fix_worktree::repository::renamed",
         "gitdir",
         "says in it where the worktree is now: Git's record in the person's repository",
     ),
