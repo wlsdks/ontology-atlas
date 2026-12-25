@@ -252,11 +252,14 @@ function secretLeaks(run, requestsText) {
 
 let emptied = 0;
 
-/** Moves what the last case left out of the way at once; it is deleted while the next case runs. */
+/**
+ * Moves what the last case left out of the way at once; it is deleted while the next case runs. A run that
+ * ended leaves some of it, so the next run of the same folder takes other names.
+ */
 function emptyWorkerFolder(workerDir, workRoot) {
   mkdirSync(workerDir, { recursive: true });
   for (const name of readdirSync(workerDir)) {
-    const away = path.join(workRoot, `emptied-${emptied += 1}`);
+    const away = path.join(workRoot, `emptied-${process.pid}-${emptied += 1}`);
     renameSync(path.join(workerDir, name), away);
     rm(away, { recursive: true, force: true }).catch(() => {});
   }

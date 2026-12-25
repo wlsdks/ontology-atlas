@@ -59,13 +59,14 @@ terminals on the right, under
   before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it; the file's head says so, as a button.
-  Beside the typing it closes as soon as Atlas knows that the agent could ask, and
-  until then 22 rows of the terminal stay free for a question,
-  fewer in a terminal of under 26 rows. A control that
-  reorders or hides letters is drawn as its number, such as `U+202E`. Its foot counts the changed
+  Beside the typing it closes as soon as the terminal's rows under it change though nobody typed,
+  or Atlas reads that the agent could ask. 22 rows of the terminal stay free for a question,
+  fewer in a terminal of under 26 rows. A character that
+  shows nothing or reorders letters is drawn as its number, such as `U+202E`. Its foot counts the changed
   lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
-  shows up to 3,000 changed lines, and a file that may hold a secret gets a
-  sentence instead. The text is held in memory only and dropped when it closes.
+  shows up to 3,000 changed lines, and a file that may hold a secret by its name or its history gets a
+  sentence instead. A secret written out in any other file is drawn as `••••`
+  ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes.
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
@@ -510,6 +511,7 @@ can find more, a branch without a worktree among them; the question counts what 
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 Until it is opened, a dot on the Worktrees tab says so from every other tab.
+Work itself has no tabs and says nothing of it, so branches are not compared there.
 
 ## What this screen reads
 

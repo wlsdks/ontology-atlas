@@ -115,8 +115,8 @@ sleeping.
 ## Cadence
 
 Check in two speeds. While editing, run only what answers in seconds: the
-touched file's tests, `tsc` on its project, `cargo check -p <crate>` and that
-crate's tests. Run the slow checks once, after a slice's edits are done:
+touched file's tests, `tsc` on its project, `cargo check -p <crate>` in a heavy
+slot (`docs/DEVELOPMENT-CHECKS.md`) and that crate's tests. Run the slow checks once, after a slice's edits are done:
 browser specs, release builds, the app rebuild and
 motion recordings. When one fails, fix it and rerun that check alone, not the
 batch. The integration tree and CI run the browser suite again, so a slice runs

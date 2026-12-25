@@ -866,7 +866,6 @@ lint_opt_outs = [
   "crates/hardened-git/tests/support/mod.rs: allow(dead_code) #2",
   "crates/hardened-git/tests/support/mod.rs: allow(dead_code) #3",
   "crates/hardened-git/tests/support/mod.rs: allow(dead_code) #4",
-  "crates/hardened-git/tests/support/mod.rs: allow(dead_code) #5",
   "crates/hardened-git/tests/typed_reads.rs: allow(dead_code)",
   "crates/machine-calls/src/lib.rs: allow(unsafe_code)",
   "crates/machine-calls/src/lib.rs: allow(unsafe_code) #2",

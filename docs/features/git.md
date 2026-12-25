@@ -140,6 +140,20 @@ Limits a person can meet:
   most. The rest is in the editor.
 - A document is shown as its Markdown source here, not as a page.
 - A file whose name says it may hold a secret is listed and never read.
+- A character that shows nothing, such as a zero-width space, is drawn as its number (`U+200B`).
+
+### Secrets in shown code
+
+A copy of an `.env` may have any name, so a secret written out in a line is drawn as `••••` and the
+rest of the line stays: the value given to a name such as `DB_PASSWORD` or `apiKey`, a token known by
+its shape, a password in an address, and a private key. This holds in the changed lines here, both
+sides of a stopped merge, a file opened in [Work](./work-status.md), [Review](./change-briefing.md)'s
+patches, the code reader and the diffs a recheck sends to an agent. Two different secrets look the
+same, so a line can stand as removed and added with one text.
+
+It is no proof. Code gives secret names to values that are none, so `password: swordfish` without
+quotes stays, as nothing tells it from a type. The files themselves, and what a commit takes, are
+never changed by it.
 
 ### Which files a commit takes
 

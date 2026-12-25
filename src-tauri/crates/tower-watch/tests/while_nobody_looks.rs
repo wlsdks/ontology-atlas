@@ -1,0 +1,197 @@
+//! The watch as Atlas runs it: on its own, with whoever draws the answer only following.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "a test holds the clock, and writes the files Claude Code writes"
+)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use atlas_contract::Moment;
+use control_tower::{Answer, Doing, IconState, Sentence};
+use tokio::runtime::Handle;
+use tokio::sync::watch;
+use tokio::time::{sleep, timeout};
+use tower_watch::{Surroundings, ToldHome, ToldSession, TowerWatch};
+
+/// One settings folder whose list says what the test says, or takes as long as it says.
+#[derive(Clone)]
+struct Claude {
+    settings: PathBuf,
+    does: Arc<watch::Sender<Option<Doing>>>,
+    takes: Duration,
+    lists: Arc<AtomicU32>,
+}
+
+impl Claude {
+    fn in_folder(settings: &Path) -> Self {
+        Self {
+            settings: settings.into(),
+            does: Arc::default(),
+            takes: Duration::ZERO,
+            lists: Arc::default(),
+        }
+    }
+
+    fn now_does(&self, doing: Doing) {
+        self.does.send_replace(Some(doing));
+    }
+
+    fn asked(&self) -> u32 {
+        self.lists.load(Ordering::SeqCst)
+    }
+
+    fn watched(&self) -> TowerWatch {
+        let settings = [self.settings.clone()];
+        TowerWatch::start(&Handle::current(), &settings, self.clone())
+    }
+}
+
+impl Surroundings for Claude {
+    fn settings(&self) -> Vec<PathBuf> {
+        vec![self.settings.clone()]
+    }
+
+    fn lists(&self) -> Option<Vec<ToldHome>> {
+        self.lists.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(self.takes);
+        let session = |doing| ToldSession {
+            process: 7,
+            started_at_ms: 1,
+            folder: "/code/shop/src".into(),
+            doing,
+        };
+        let doing = *self.does.borrow();
+        Some(vec![ToldHome {
+            settings: self.settings.clone(),
+            sessions: Some(doing.map(session).into_iter().collect()),
+        }])
+    }
+
+    fn chosen(&self) -> Vec<PathBuf> {
+        vec!["/code/shop".into()]
+    }
+
+    fn worktrees_of(&self, _: &Path) -> Vec<PathBuf> {
+        vec![]
+    }
+
+    fn now(&self) -> Instant {
+        tokio::time::Instant::now().into_std()
+    }
+
+    fn moment(&self) -> Moment {
+        Moment::at_epoch_ms(1_798_000_000_000).expect("a moment")
+    }
+}
+
+fn in_real_time(test: impl Future<Output = ()>) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build();
+    runtime.expect("a runtime").block_on(test);
+}
+
+/// The clock jumps to the next thing due whenever nothing runs.
+fn on_a_held_clock(test: impl Future<Output = ()>) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build();
+    runtime.expect("a runtime").block_on(test);
+}
+
+async fn until(watch: &TowerWatch, limit: Duration, is_it: impl Fn(&Answer) -> bool) -> bool {
+    let mut answers = watch.answers();
+    let found = timeout(limit, answers.wait_for(is_it)).await;
+    matches!(found, Ok(Ok(_)))
+}
+
+#[test]
+fn a_wait_shows_soon_after_claude_code_writes_it_down() {
+    in_real_time(async {
+        let settings = tempfile::tempdir().unwrap();
+        let sessions = settings.path().join("sessions");
+        std::fs::create_dir(&sessions).unwrap();
+        let claude = Claude::in_folder(settings.path());
+        let watch = claude.watched();
+        let is_quiet = |answer: &Answer| answer.sentence == Sentence::Quiet;
+        assert!(until(&watch, Duration::from_secs(5), is_quiet).await);
+
+        claude.now_does(Doing::WaitsForLeave);
+        let since = Instant::now();
+        std::fs::write(sessions.join("7.json"), "{}").unwrap();
+        let is_called = |answer: &Answer| matches!(answer.icon, IconState::NeedsYou { .. });
+        assert!(until(&watch, Duration::from_secs(12), is_called).await);
+        assert!(since.elapsed() >= Duration::from_secs(1), "it had to stand");
+        assert_eq!(claude.asked(), 2);
+    });
+}
+
+#[test]
+fn with_no_session_it_looks_every_five_minutes_or_when_it_is_told_to() {
+    on_a_held_clock(async {
+        let settings = tempfile::tempdir().unwrap();
+        std::fs::create_dir(settings.path().join("sessions")).unwrap();
+        let claude = Claude::in_folder(settings.path());
+        let watch = claude.watched();
+        sleep(Duration::from_mins(61)).await;
+        assert_eq!(claude.asked(), 13);
+
+        claude.now_does(Doing::Works);
+        watch.look_again(claude.now());
+        let works = |answer: &Answer| answer.icon == IconState::Working;
+        assert!(until(&watch, Duration::from_secs(2), works).await);
+    });
+}
+
+#[test]
+fn a_folder_that_gets_its_sessions_later_is_watched_from_then_on() {
+    on_a_held_clock(async {
+        let settings = tempfile::tempdir().expect("a folder");
+        let claude = Claude::in_folder(settings.path());
+        let watch = claude.watched();
+        sleep(Duration::from_mins(1)).await;
+        assert_eq!(claude.asked(), 1);
+        let sessions = settings.path().join("sessions");
+        std::fs::create_dir(&sessions).expect("its sessions");
+        sleep(Duration::from_mins(5)).await;
+        assert_eq!(claude.asked(), 2, "nothing told of the folder itself");
+
+        // The system tells of a write in its own time.
+        tokio::time::resume();
+        claude.now_does(Doing::Works);
+        std::fs::write(sessions.join("7.json"), "{}").expect("a session's file");
+        let works = |answer: &Answer| answer.icon == IconState::Working;
+        assert!(until(&watch, Duration::from_secs(8), works).await);
+    });
+}
+
+#[test]
+fn whoever_follows_is_woken_only_by_another_answer() {
+    on_a_held_clock(async {
+        let settings = tempfile::tempdir().unwrap();
+        let claude = Claude::in_folder(settings.path());
+        claude.now_does(Doing::Works);
+        let watch = claude.watched();
+        let mut answers = watch.answers();
+        answers.changed().await.unwrap();
+        let more = timeout(Duration::from_hours(2), answers.changed()).await;
+        assert!(more.is_err(), "the same answer was told again");
+        assert!(claude.asked() > 10);
+    });
+}
+
+#[test]
+fn dropped_it_asks_no_more() {
+    on_a_held_clock(async {
+        let settings = tempfile::tempdir().unwrap();
+        let claude = Claude::in_folder(settings.path());
+        claude.now_does(Doing::Works);
+        drop(claude.watched());
+        sleep(Duration::from_hours(1)).await;
+        assert!(claude.asked() <= 1);
+    });
+}

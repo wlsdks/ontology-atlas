@@ -951,6 +951,7 @@ version = "0.1.0"
 dependencies = [
  "atlas-contract",
  "confined-files",
+ "secret-text",
  "serde_json",
  "task-changes",
  "tempfile",
@@ -1153,6 +1154,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
 dependencies = [
  "rustversion",
+]
+
+[[package]]
+name = "control-tower"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
 ]
 
 [[package]]
@@ -3427,6 +3435,7 @@ dependencies = [
  "atlas-contract",
  "machine-calls",
  "tempfile",
+ "test-git-settings",
  "tokio",
 ]
 
@@ -5719,6 +5728,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "session-signals"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "notify",
+ "tempfile",
+]
+
+[[package]]
 name = "sha2"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6976,6 +6994,18 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "tower-watch"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "control-tower",
+ "session-signals",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "tracing"

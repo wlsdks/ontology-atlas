@@ -17,8 +17,12 @@ use std::path::Path;
 use std::process::Command;
 
 mod ready;
+#[cfg(unix)]
+mod stand_in;
 
 pub use ready::{clone_folder, ready};
+#[cfg(unix)]
+pub use stand_in::{place_program, write_stand_in};
 
 const TEST_SETTINGS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/git-config");
 

@@ -162,6 +162,19 @@ fn a_file_with_a_secret_files_text_is_withheld_in_that_change_and_shown_in_the_n
 }
 
 #[test]
+fn a_secret_written_out_under_a_plain_name_is_hidden_in_its_line_alone() {
+    let planted = Planted::new("changes-written-out", &[("notes.txt", "one\n")]);
+    planted.write("notes.txt", "one\nAPI_KEY=swordfish\n");
+    let lines = planted.lines(None, &["notes.txt"], &["notes.txt"]);
+    let told = lines[0]["content"].to_string();
+    assert!(
+        told.contains("API_KEY=••••") && told.contains("one"),
+        "{told}"
+    );
+    assert!(!told.contains("swordfish"), "{told}");
+}
+
+#[test]
 fn a_plain_move_of_a_secret_file_is_withheld_too() {
     let planted = Planted::new("changes-moved-secret", &[(".env", "TOKEN=1\nB=2\n")]);
     let to = planted.work.join("settings.txt");

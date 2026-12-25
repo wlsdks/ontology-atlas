@@ -322,13 +322,13 @@ mod tests {
         }
         assert_eq!(folder.asked(), 1);
         folder.program("node", &folder.counting("echo v18.1.0"));
+        // A stand-in is a link to a file that never changes, so an update puts a copy in its place.
+        let update = folder.0.join("update");
+        std::fs::copy(&node, &update).unwrap();
         let later = SystemTime::now() + Duration::from_secs(5);
-        std::fs::File::options()
-            .write(true)
-            .open(&node)
-            .unwrap()
-            .set_modified(later)
-            .unwrap();
+        let copied = std::fs::File::open(&update).unwrap();
+        copied.set_modified(later).unwrap();
+        std::fs::rename(&update, &node).unwrap();
         assert!(!programs().count(&node));
         assert_eq!(folder.asked(), 2);
     }
