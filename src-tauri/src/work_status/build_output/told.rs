@@ -32,7 +32,60 @@ pub(crate) enum BuildOutputRead {
         clearing: Option<BuildOutputClearing>,
         /// The last clear since Atlas started, `null` before the first.
         last_clear: Option<LastBuildOutputClear>,
+        /// `null` where what the person chose could not be read.
+        rule: Option<BuildOutputRuleTold>,
     },
+}
+
+/// An amount of free space a person can have kept.
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Amount {
+    Gb25,
+    Gb50,
+    Gb100,
+    Gb200,
+    Gb300,
+}
+
+/// An [`Amount`], as the page is told it.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AmountKept {
+    Gb25,
+    Gb50,
+    Gb100,
+    Gb200,
+    Gb300,
+}
+
+impl From<Amount> for AmountKept {
+    fn from(amount: Amount) -> Self {
+        match amount {
+            Amount::Gb25 => Self::Gb25,
+            Amount::Gb50 => Self::Gb50,
+            Amount::Gb100 => Self::Gb100,
+            Amount::Gb200 => Self::Gb200,
+            Amount::Gb300 => Self::Gb300,
+        }
+    }
+}
+
+/// Whether Atlas clears by itself in this repository, and how that goes.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BuildOutputRuleTold {
+    /// Under how much free space it clears; `null` while the rule is off, as it is until a person sets it.
+    pub(super) keeps_free: Option<AmountKept>,
+    /// The amounts to choose from on this disk.
+    pub(super) choices: Vec<AmountKept>,
+    /// When the disk was last asked, about once a minute; `null` before the first time.
+    pub(super) checked_at: Option<Moment>,
+    /// Atlas can clear no more and less than half the amount is free, or was since the amount was free.
+    pub(super) is_running_out: bool,
+    /// Less than the amount is free, and the last try did not help: it was refused, nothing could be
+    /// deleted, or free space did not grow.
+    pub(super) has_failed: bool,
 }
 
 #[wire(output)]
@@ -93,6 +146,8 @@ pub(crate) enum ClearPhase {
 pub(crate) struct LastBuildOutputClear {
     pub(super) ended_at: Moment,
     pub(super) ending: ClearEnding,
+    /// Atlas began it, by the rule, and nobody pressed.
+    pub(super) is_by_rule: bool,
 }
 
 #[wire(output)]
@@ -150,6 +205,50 @@ impl ClearedFolder {
         free.map_or_else(Record::default, |free| {
             Record::default().number("free-bytes", free)
         })
+    }
+}
+
+/// What the rule of a repository is from now on.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BuildOutputRuleSet {
+    pub(super) keeps_free: Option<AmountKept>,
+}
+
+impl BuildOutputRuleSet {
+    pub(crate) fn to(amount: Option<Amount>) -> Self {
+        Self {
+            keeps_free: amount.map(Amount::into),
+        }
+    }
+}
+
+/// Why the rule stays as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuleNotSet {
+    /// The repository could not be read, or clearing is not offered for it.
+    NotOffered,
+    /// No amount this disk is offered.
+    NoSuchAmount,
+    /// The file that keeps it could not be read or written, or a newer Atlas wrote it.
+    NotWritten,
+}
+
+#[lists_codes]
+impl FailureCode for RuleNotSet {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NotOffered => "build-output-not-offered",
+            Self::NoSuchAmount => "build-output-no-such-amount",
+            Self::NotWritten => "build-output-rule-not-written",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::NotOffered | Self::NotWritten => FailureClass::Outside,
+            Self::NoSuchAmount => FailureClass::Invalid,
+        }
     }
 }
 

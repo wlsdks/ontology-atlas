@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, ByteSize};
 use build_output::{Candidate, Step, Tool, clearable};
+use confined_files::repository_folder;
 
 use super::computer::Computer;
 use super::find::{Place, Surroundings, places_of};
@@ -65,7 +66,8 @@ impl BuildOutput {
             let mut now = this.now();
             // Asked with the lock held: a clear that began meanwhile made the figure untrue.
             if figure.is_some() && !given_up.load(Ordering::Relaxed) {
-                now.repositories.entry(root).or_default().figure = figure;
+                let repository = repository_folder(&root);
+                now.repositories.entry(repository).or_default().figure = figure;
             }
             drop(now);
             drop(reading);

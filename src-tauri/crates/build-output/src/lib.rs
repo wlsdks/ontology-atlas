@@ -29,7 +29,7 @@ pub enum Tool {
 }
 
 /// How much of a profile folder goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Step {
     /// `incremental` alone: the next build is slower, once.
     Incremental,
@@ -92,8 +92,13 @@ impl KeepFree {
         }
     }
 
-    fn holds(self, free: FreeBytes) -> bool {
+    pub fn holds(self, free: FreeBytes) -> bool {
         free.0 >= self.bytes
+    }
+
+    /// Where a build may soon stop for want of space: the person is told once nothing is left to clear.
+    pub fn is_under_half(self, free: FreeBytes) -> bool {
+        free.0 < self.bytes / 2
     }
 }
 

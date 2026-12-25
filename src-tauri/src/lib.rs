@@ -365,6 +365,7 @@ pub fn run() {
             vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
+            work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
                 app.state::<started_work::StartedWork>().keep_in(&store);
                 let launched = webview_verify::launch_folders();

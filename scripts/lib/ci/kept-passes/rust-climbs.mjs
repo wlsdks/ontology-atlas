@@ -34,12 +34,12 @@ function statementAt(text, at) {
 }
 
 /**
- * `files` and `folders` the resolved climbs of one source reach, and the statements of the `open`
- * ones, sorted. `roots` names the functions of the crate that give the repository's root.
+ * `files` and `folders` the resolved climbs of one source reach, each with the statement it is
+ * reached `by`, and the statements of the `open` ones, sorted. `roots` names the functions of the crate that give the repository's root.
  */
 function climbsOf(source, { crate, snapshot, roots = [] }) {
   const text = source.replace(COMMENT, '');
-  const found = { files: new Set(), folders: new Set(), open: [] };
+  const found = { files: new Set(), folders: new Set(), open: [], by: [] };
   const settled = [...text.matchAll(CREATED_PARENT)].map((match) => [match.index, match.index + match[0].length]);
   const open = new Set();
   for (const start of text.matchAll(starts(roots))) {
@@ -60,6 +60,7 @@ function climbsOf(source, { crate, snapshot, roots = [] }) {
       if (snapshot.isFile(path)) found.files.add(path);
       else if (snapshot.isFolder(path)) found.folders.add(path);
       settled.push([start.index, end]);
+      found.by.push({ path, statement: statementAt(text, start.index) });
     } else if (called) open.add(statementAt(text, start.index));
   }
   for (const { index } of text.matchAll(CLIMB)) {
@@ -69,21 +70,37 @@ function climbsOf(source, { crate, snapshot, roots = [] }) {
   return found;
 }
 
+/** `list` less one for each equal entry of `other`: a statement written twice has to be listed twice. */
+function without(list, other) {
+  const left = [...other];
+  return list.filter((entry) => {
+    const at = left.indexOf(entry);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
 /**
  * What one source reads outside its crate by climbing: `climbsOf`, with a climb no rule resolves
  * looked up in `declaration`. `unknown` names each one that nobody declared, and what of the
  * declaration the file no longer bears out.
  */
 export function readsByClimbing(source, { declaration, ...where }) {
-  const { files, folders, open } = climbsOf(source, where);
-  if (!declaration) return { files, folders, unknown: open };
+  const { files, folders, open: unresolved, by } = climbsOf(source, where);
+  if (!declaration) return { files, folders, unknown: unresolved };
   const { climbs, reads, notRead = [], holds = '' } = declaration;
-  const unknown = [...open.filter((climb) => !climbs.includes(climb)), ...climbs.filter((climb) => !open.includes(climb))];
+  // A resolved climb `notRead` takes out is somebody's word too, so each of its statements is listed.
+  const taken = by.filter(({ path }) => notRead.includes(path)).map(({ statement }) => statement);
+  const open = [...unresolved, ...taken];
+  const unknown = [...without(open, climbs), ...without(climbs, open)];
   if (!source.includes(holds)) unknown.push(holds);
+  for (const path of notRead) { files.delete(path); folders.delete(path); }
   if (reads) {
     for (const path of reads) {
+      const fitting = path.includes('*') ? where.snapshot.paths.filter((file) => posix.matchesGlob(file, path)) : [];
       if (where.snapshot.isFile(path)) files.add(path);
       else if (where.snapshot.isFolder(path)) folders.add(path);
+      else if (fitting.length > 0) for (const file of fitting) files.add(file);
       else unknown.push(path);
     }
     const isRead = (path) => [...files, ...folders].some((read) => path === read || path.startsWith(`${read}/`));
