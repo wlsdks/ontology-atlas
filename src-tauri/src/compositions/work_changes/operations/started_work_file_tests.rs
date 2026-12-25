@@ -101,13 +101,15 @@ impl Desk {
         let answer = self.read(path);
         assert!(!answer.to_string().contains(PLANTED), "{path}: {answer}");
         let why = answer["file"]["shows"]["why"].as_str();
-        why.unwrap_or_else(|| panic!("{path}: {answer}")).to_string()
+        why.unwrap_or_else(|| panic!("{path}: {answer}"))
+            .to_string()
     }
 
     fn shows(&self, path: &str) -> String {
         let answer = self.read(path);
         let kind = answer["file"]["shows"]["kind"].as_str();
-        kind.unwrap_or_else(|| panic!("{path}: {answer}")).to_string()
+        kind.unwrap_or_else(|| panic!("{path}: {answer}"))
+            .to_string()
     }
 }
 
@@ -180,7 +182,12 @@ fn a_secret_name_and_a_login_file_are_named_alone() {
     let desk = Desk::with(&[("config/credentials.json", SECRET), (".mcp.json", SECRET)]);
     let task = desk.task();
     let changed = SECRET.replace("PORT=1", "PORT=2");
-    let secret = ["config/credentials.json", ".env", "keys/server.pem", "tokens/a.txt"];
+    let secret = [
+        "config/credentials.json",
+        ".env",
+        "keys/server.pem",
+        "tokens/a.txt",
+    ];
     let logins = [".mcp.json", ".claude/settings.json", ".codex/config.toml"];
     for name in secret.iter().chain(&logins) {
         write(&task, name, &changed);
@@ -230,30 +237,42 @@ fn a_text_that_came_from_a_secret_file_is_withheld() {
             write(task, "notes.ts", &edited);
         }),
         ("a move nobody told Git of", "from-secret", &moved),
-        ("two committed moves, rewritten since", "from-secret", &|task| {
-            git(task, &["mv", ".env", "middle.ts"]);
-            commit(task, "one");
-            git(task, &["mv", "middle.ts", "notes.ts"]);
-            commit(task, "two");
-            write(task, "notes.ts", "PASS=hunter2\nall else is new\n");
-            commit(task, "three");
-        }),
+        (
+            "two committed moves, rewritten since",
+            "from-secret",
+            &|task| {
+                git(task, &["mv", ".env", "middle.ts"]);
+                commit(task, "one");
+                git(task, &["mv", "middle.ts", "notes.ts"]);
+                commit(task, "two");
+                write(task, "notes.ts", "PASS=hunter2\nall else is new\n");
+                commit(task, "three");
+            },
+        ),
         ("by way of another file's name", "secret-name", &|task| {
             fs::rename(task.join(".env"), task.join("there.ts")).unwrap();
             commit(task, "over");
             git(task, &["mv", "there.ts", "notes.ts"]);
         }),
-        ("a new secret file, committed and moved", "from-secret", &|task| {
-            write(task, "new/.env", "KEY=hunter2\n");
-            commit(task, "new secret");
-            fs::rename(task.join("new/.env"), task.join("notes.ts")).unwrap();
-        }),
-        ("a new secret file, gone in a commit", "from-secret", &|task| {
-            write(task, "new/.env", "KEY=hunter2\n");
-            commit(task, "new secret");
-            fs::rename(task.join("new/.env"), task.join("notes.ts")).unwrap();
-            git(task, &["commit", "-qam", "gone"]);
-        }),
+        (
+            "a new secret file, committed and moved",
+            "from-secret",
+            &|task| {
+                write(task, "new/.env", "KEY=hunter2\n");
+                commit(task, "new secret");
+                fs::rename(task.join("new/.env"), task.join("notes.ts")).unwrap();
+            },
+        ),
+        (
+            "a new secret file, gone in a commit",
+            "from-secret",
+            &|task| {
+                write(task, "new/.env", "KEY=hunter2\n");
+                commit(task, "new secret");
+                fs::rename(task.join("new/.env"), task.join("notes.ts")).unwrap();
+                git(task, &["commit", "-qam", "gone"]);
+            },
+        ),
         ("a new secret file, only staged", "from-secret", &|task| {
             write(task, "new/.env", "KEY=hunter2\n");
             git(task, &["add", "-f", "new/.env"]);
@@ -323,7 +342,10 @@ fn a_link_is_never_followed_whatever_its_name() {
     for name in ["was.ts", "folder"] {
         assert_eq!(desk.why(name), "link", "{name}");
     }
-    assert_eq!(desk.read("folder/a.ts"), json!({ "kind": "no-longer-changed" }));
+    assert_eq!(
+        desk.read("folder/a.ts"),
+        json!({ "kind": "no-longer-changed" })
+    );
 }
 
 /// The rule asks Git too, and starts no filter for it, the person's own neither.
