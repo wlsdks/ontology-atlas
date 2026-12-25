@@ -50,6 +50,13 @@ One changed line to a built test program, before and after side by side in turn,
 **So the rest of the app gains only by the lines that leave**, here 0.4 s for about 20,000. The large gain is
 for work inside a crate that left, and only until the app's tests are needed too: they took another 9.4 and 8.1 s.
 
+The plan had set two limits, and both hold, counted in processor instructions, which a busy machine changes little:
+
+| Built | Before | After | Limit |
+|---|---|---|---|
+| tests after one changed line in what left | 104.8, 102.8 thousand million | 8.7, 8.7 (about 8 %) | a tenth |
+| every crate from nothing, once each | 4,146 thousand million | 4,181 (0.8 % more) | 5 % more |
+
 **Our first comparison was wrong.** "Before" ran on a busy machine (load 10), "after" on a calm one (load 3).
 Building the app crate from nothing seemed to fall from 50 to 55 s to 35 s, a third. In turn, the one undisturbed round
 gave 36.2 and 34.2 s. Another session's build disturbed the other two, so we conclude nothing from them.
@@ -73,11 +80,9 @@ read nothing of the moved code, **and passed**.
 
 - **Nobody saved a real key by hand on macOS** after the move.
 - On Windows 22 of 5,290 tests failed. The pull request says they fail on `main` too, and that #5280 mends them.
-- The decision's limit is a tenth of the app's processor instructions. We measured only seconds, and 1.1 and
-  0.9 s stand on either side of a tenth. Nor was a build of all crates from nothing compared.
 - That the next crates save in proportion to their lines is a belief from this one.
 
-They wait for the owner's word. Until one stands on this crate, one revert takes it back.
+The owner gave the word for them the same evening. Until one stands on this crate, one revert takes it back.
 
 ## Where the idea came from
 
