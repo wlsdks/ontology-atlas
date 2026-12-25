@@ -1,7 +1,7 @@
 import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 /**
- * The nightly map check's commands (`src-tauri/src/automations/map_check.rs`): fixed rules over the
+ * The nightly map check's commands (`src-tauri/crates/automations/src/map_check.rs`): fixed rules over the
  * concepts, their files and Git, run in the installed app. No agent, no AI, no network, and Rust
  * writes no file; the caller keeps the result.
  */

@@ -13,6 +13,7 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+#[cfg(test)]
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::{acp, connectors};
@@ -50,7 +51,6 @@ mod act_crash_tests;
 mod app_shell;
 #[cfg(test)]
 mod area_crates;
-mod automations;
 mod blocking;
 mod child_process;
 mod compositions;
@@ -814,9 +814,9 @@ pub fn run() {
             organization::flow::organization_flow,
             organization::today::organization_today,
             organization::today::organization_certainty,
-            automations::list_automations,
-            automations::ready_made_automations,
-            automations::add_ready_made_automation,
+            automations::commands::list_automations,
+            automations::commands::ready_made_automations,
+            automations::commands::add_ready_made_automation,
             automations::map_check::run_map_check,
             automations::map_check::stop_map_check,
             automations::map_check::map_check_may_start,

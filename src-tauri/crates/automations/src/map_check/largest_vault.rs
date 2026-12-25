@@ -1,6 +1,6 @@
 //! The check on a generated vault with history. CI runs 300 concepts; the largest measured vault,
 //! 12,000, is run by hand and prints what it cost:
-//! `cargo test --release -p ontology-atlas --lib the_largest_vault -- --ignored --nocapture`.
+//! `cargo test --release -p automations --lib the_largest_vault -- --ignored --nocapture`.
 
 #![expect(
     clippy::disallowed_types,
@@ -11,12 +11,12 @@ use std::fmt::Write as _;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
+use machine_calls::no_console::hide_console;
+use test_folder::TestFolder;
 use vault_validation::MapCheckRule;
 
 use super::tests::{changed_files, every_file, git};
 use super::*;
-use crate::child_process::no_console::hide_console;
-use crate::test_folder::TestFolder;
 
 /// Concepts below one domain.
 const PER_DOMAIN: usize = 100;
@@ -164,7 +164,7 @@ fn assert_every_concept_is_compared(planted: &Planted, result: &MapCheckResult) 
 fn every_concept_of_a_generated_vault_is_compared_and_a_run_cut_short_leaves_the_folder_alone() {
     let planted = generated(300, 60);
     let before = every_file(&planted.folder);
-    let vault = crate::vault::GrantedVault::at(&planted.folder.join("map"));
+    let vault = GrantedVault::at(&planted.folder.join("map"));
     let result = check_folder(&vault, Arc::default(), TIME_LIMIT).unwrap();
     assert_every_concept_is_compared(&planted, &result);
     let cut = check_folder(&vault, Arc::default(), Duration::ZERO).unwrap();
@@ -187,7 +187,7 @@ fn footprint_mib() -> f64 {
 #[ignore = "checks 12,000 concepts with 4,000 commits; run it in a release build"]
 fn the_largest_vault_is_checked_within_the_limit() {
     let planted = generated(12_000, 4_000);
-    let vault = crate::vault::GrantedVault::at(&planted.folder.join("map"));
+    let vault = GrantedVault::at(&planted.folder.join("map"));
     let before = footprint_mib();
     let running = Arc::new(AtomicBool::new(true));
     let watcher = {

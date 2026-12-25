@@ -3,16 +3,13 @@
 //! with its layout order and the parts of its sentence, or with its refusals; the ready-made ones a
 //! folder starts from, and adding one of them to the folder by its name.
 
+use atlas_contract::coded_error::coded;
 use automation_flow::{
     AUTOMATIONS_DIR, AutomationListing, FolderKind, ListedAutomation, ReadyMadeLanguage,
     read_automations, ready_made, ready_made_text,
 };
-
-use crate::coded_error::coded;
-use crate::open_vault::{Pool, run_on};
-use crate::vault::{GrantedVault, create_vault_text_file, ensure_vault_directory};
-
-pub(crate) mod map_check;
+use granted_vault::{GrantedVault, create_vault_text_file, ensure_vault_directory};
+use vault_screens::open_vault::{Pool, run_on};
 
 /// The name is none of the ready-made automations of an organization folder.
 const NOT_READY_MADE: &str = "automation-not-ready-made";
@@ -23,7 +20,7 @@ const ALREADY_THERE: &str = "automation-already-there";
 /// `folder_kind`, in path order, at most `MOST_AUTOMATIONS_LISTED` of them. A file that cannot be read or judged is listed with why; only a
 /// folder that is not granted or cannot be opened fails the call.
 #[tauri::command]
-pub(crate) async fn list_automations(
+pub async fn list_automations(
     root_path: String,
     folder_kind: FolderKind,
 ) -> Result<AutomationListing, String> {
@@ -39,7 +36,7 @@ pub(crate) async fn list_automations(
 /// each judged, the one that fits a folder with none yet first. They are built into the app;
 /// nothing is read from disk.
 #[tauri::command]
-pub(crate) async fn ready_made_automations(
+pub async fn ready_made_automations(
     folder_kind: FolderKind,
     locale: String,
 ) -> Vec<ListedAutomation> {
@@ -51,7 +48,7 @@ pub(crate) async fn ready_made_automations(
 /// `locale`. The page names the automation and the locale and nothing else: no text and no path
 /// come from it. A file already at that path is kept byte for byte and the call is refused.
 #[tauri::command]
-pub(crate) async fn add_ready_made_automation(
+pub async fn add_ready_made_automation(
     root_path: String,
     name: String,
     locale: String,
@@ -74,24 +71,25 @@ mod tests {
     use std::path::PathBuf;
 
     use automation_flow::Answer;
+    use granted_vault::EnforcedScope;
     use tauri::async_runtime::block_on;
+    use test_folder::TestFolder;
 
     use super::*;
-    use crate::vault::EnforcedScope;
 
     /// A granted empty folder, removed when dropped.
     struct Folder {
-        _base: crate::test_folder::TestFolder,
+        _base: TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
     }
 
     impl Folder {
         fn plant(name: &str) -> Self {
-            let base = crate::test_folder::TestFolder::new(&format!("automations-{name}"));
+            let base = TestFolder::new(&format!("automations-{name}"));
             let vault = base.join("vault");
             std::fs::create_dir_all(&vault).unwrap();
-            let vault = crate::verbatim::canonicalize(vault).unwrap();
+            let vault = confined_files::verbatim::canonicalize(vault).unwrap();
             Self {
                 _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
                 _base: base,

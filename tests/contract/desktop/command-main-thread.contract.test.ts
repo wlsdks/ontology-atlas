@@ -64,7 +64,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: '../crates/agent-hosting/src/acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },
   { file: '../crates/agent-hosting/src/acp/runtime.rs', fn: 'acp_install_plan', because: 'formats the pinned install command' },
   { file: '../crates/vault-screens/src/open_vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
-  { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
+  { file: '../crates/automations/src/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
   { file: '../crates/vault-screens/src/open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: '../crates/vault-screens/src/open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
   { file: '../crates/source-library/src/library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },

@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
+use agent_harness::harness_improve::runtime::env::Pressure;
+use granted_vault::EnforcedScope;
 use tauri::async_runtime::block_on;
+use test_folder::TestFolder;
 use vault_validation::MapCheckRule;
 
 use super::*;
-use crate::harness_improve::runtime::env::Pressure;
-use crate::test_folder::TestFolder;
-use crate::vault::EnforcedScope;
 
 const MARKER: &str = "PLANTED-MARKER-4c1d";
 
@@ -191,7 +191,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     code.commit("2026-02-01T09:00:00+00:00");
     let _scope = EnforcedScope::granting(&[map.vault(), code.folder.to_path_buf()]);
 
-    crate::test_git::connect(&map.vault(), &[("shop", &code.folder)]);
+    git_calls::test_git::connect(&map.vault(), &[("shop", &code.folder)]);
     let checked = map.run().unwrap();
     let found: Vec<(MapCheckRule, &str, &str, Option<&str>)> = checked
         .findings
@@ -227,7 +227,7 @@ fn a_map_beside_its_connected_code_is_checked_against_that_code() {
     );
     assert_eq!((checked.concepts, checked.compared), (4, 4));
 
-    crate::test_git::connect(&map.vault(), &[("shop", Path::new("/no/such/folder"))]);
+    git_calls::test_git::connect(&map.vault(), &[("shop", Path::new("/no/such/folder"))]);
     let checked = map.run().unwrap();
     assert!(checked.findings.is_empty());
     assert_eq!(
@@ -355,15 +355,10 @@ fn a_repository_git_refuses_is_a_failure_with_gits_words_and_never_no_repository
 fn a_stopped_run_asks_git_nothing_at_all() {
     let project = Project::plant("stopped-first");
     let stop = Arc::new(AtomicBool::new(true));
-    let stopped = check_folder(
-        &crate::vault::GrantedVault::at(&project.vault()),
-        stop,
-        TIME_LIMIT,
-    )
-    .unwrap();
+    let stopped = check_folder(&GrantedVault::at(&project.vault()), stop, TIME_LIMIT).unwrap();
     assert_eq!(stopped.outcome, Outcome::Stopped);
     let over = check_folder(
-        &crate::vault::GrantedVault::at(&project.vault()),
+        &GrantedVault::at(&project.vault()),
         Arc::default(),
         Duration::ZERO,
     )
@@ -378,17 +373,12 @@ fn quitting_stops_every_run_and_waits_for_it() {
         ["a", "b"].map(|id| (id.to_string(), Arc::default())).into();
     stop_every(&runs);
     for stop in runs.into_values() {
-        let run = check_folder(
-            &crate::vault::GrantedVault::at(&project.vault()),
-            stop,
-            TIME_LIMIT,
-        )
-        .unwrap();
+        let run = check_folder(&GrantedVault::at(&project.vault()), stop, TIME_LIMIT).unwrap();
         assert_eq!(run.outcome, Outcome::Stopped);
     }
     // A run is work the exit handler waits for, so none begins once it has.
-    crate::blocking::close();
-    assert_eq!(project.run().unwrap_err(), crate::blocking::CLOSING);
+    blocking::close();
+    assert_eq!(project.run().unwrap_err(), blocking::CLOSING);
 }
 
 #[cfg(unix)]
@@ -436,7 +426,7 @@ fn a_stopped_run_and_one_over_its_time_keep_nothing_and_say_which() {
     assert_eq!(project.run_as("ended-a").unwrap().outcome, Outcome::Checked);
 
     let over = check_folder(
-        &crate::vault::GrantedVault::at(&project.vault()),
+        &GrantedVault::at(&project.vault()),
         Arc::default(),
         Duration::ZERO,
     )

@@ -11,9 +11,6 @@ pub(crate) use git_review::{commands, operations, reads};
 
 /// The top of the repository a folder is in; `None` in none, and in one Git or Atlas does not read.
 pub(crate) use repo::find_repo_root;
-/// The repository a folder is in, looked for until the caller ends it; no repository and one Atlas
-/// does not read are told apart.
-pub(crate) use repo::{RepositoryAround, locate_repository};
 
 // Where do its worktrees lie, by its files alone?
 
@@ -27,8 +24,6 @@ pub(crate) use git_review::ToolReplies;
 
 // When did it change, and where is its code?
 
-/// The code folders a vault's notes are read against, and which of them each project takes.
-pub(crate) use code_sources::CodeSources;
 /// Whether a commit could hold a file, for a person who names it in a note.
 pub(crate) use code_sources::can_be_committed;
 /// The dates read before. The app holds one, and the history of every open folder is read through it.
@@ -48,8 +43,6 @@ pub(crate) use runner::end_runs;
 /// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on
 /// every run: nothing in it is taken out yet.
 pub(crate) use runner::environment_before_hardening;
-/// Reads objects by their type: a commit, the bytes of files.
-pub(crate) use runner::hardened_repository;
 
 // May a person see this text?
 

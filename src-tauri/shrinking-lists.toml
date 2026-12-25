@@ -437,7 +437,6 @@ spelled_before_the_rules = [
 ]
 
 modules = [
-  "automations",
   "blocking",
   "child_process",
   "git",
@@ -454,9 +453,6 @@ edges = [
   "app_shell -> child_process",
   "app_shell -> system_calls",
   "app_shell -> webview_verify",
-  "automations -> blocking",
-  "automations -> git",
-  "llm -> blocking",
   "secrets -> blocking",
   "update_install -> llm",
 ]
@@ -558,7 +554,7 @@ waits = [
   "static lock: agent_hosting::acp::launch::npx_cache::place::KNOWN",
   "static lock: agent_hosting::acp::session::agent_process::ASKED",
   "static lock: agent_hosting::acp::session::agent_process::held_jobs::JOBS",
-  "static lock: ontology_atlas::automations::map_check::STOPS",
+  "static lock: automations::map_check::STOPS",
   "static lock: git_review::briefing::RECEIPTS",
   "static lock: git_review::briefing::prs::inventory::SCANS",
   "static lock: git_review::discard::TRASHED",

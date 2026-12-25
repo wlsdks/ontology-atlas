@@ -1,7 +1,7 @@
 //! Where a command waits (`actor_kit::blocking`), on Tauri's runtime.
 
 #[cfg(test)]
-pub(crate) use actor_kit::blocking::{CLOSING, is_closing};
+pub(crate) use actor_kit::blocking::is_closing;
 pub(crate) use actor_kit::blocking::{EXIT_DRAIN_LIMIT, close, drain, in_place};
 pub(crate) use command_pool::run_blocking;
 

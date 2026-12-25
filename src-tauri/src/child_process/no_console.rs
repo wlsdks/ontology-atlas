@@ -1,6 +1,5 @@
-//! The app's own spawns each go through `hide_console`, which the tests here hold.
-
-pub(crate) use machine_calls::no_console::hide_console;
+//! Each program the app and the crates cut from it start goes through `machine_calls::no_console::hide_console`,
+//! which the tests here hold.
 
 #[cfg(test)]
 mod tests {
@@ -109,7 +108,7 @@ mod tests {
         // The helper only counts below a spawn, so the hidden one comes first.
         let fixture = [
             r#"let mut e = Command::new("node");"#,
-            r"crate::child_process::no_console::hide_console(&mut e);",
+            r"machine_calls::no_console::hide_console(&mut e);",
             r#"let a = Command::new("git").args(["config", "open"]);"#,
             r#"let b = Command::new(program_for("security"));"#,
             r#"let c = Command::new("open").arg(path);"#,

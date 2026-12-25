@@ -94,6 +94,7 @@ members = [
   "crates/workarounds",
   "crates/agent-hosting",
   "crates/vault-screens",
+  "crates/automations",
   "crates/changed-file",
 ]
 
@@ -243,10 +244,6 @@ uuid = { version = "1", features = ["serde", "v4"] }
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
-# sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
-# measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
-# `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
-sha2 = { version = "0.11.1", default-features = false }
 # The days the history of workarounds counts by, at the version of `rfc3339-time`, which says why it
 # is linked.
 time = { version = "0.3.47", default-features = false, features = ["std"] }
@@ -347,19 +344,15 @@ agent-hosting = { path = "crates/agent-hosting" }
 # The open folder's answers and saves, a raw source's text and the organization folder: `lib.rs` names its
 # four modules.
 vault-screens = { path = "crates/vault-screens" }
+# The folder's automation files and the nightly check of its map; the root alone names it.
+automations = { path = "crates/automations" }
 changed-file = { path = "crates/changed-file" }
 # The pool every project's map is made on (`compositions/projects_folder/`). Already in the graph (1.12,
 # through vault-document and candle): no new crate.
 rayon = "1"
-# The one implementation of what the MCP server also answers: git reads and where a cited
-# path is placed (`src/automations/map_check.rs`). Neither depends on tauri or an async runtime.
+# Reads of Git with the ending a caller sets (`compositions/work_changes/`).
 hardened-git = { path = "crates/hardened-git" }
-source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
-# The documents of a map, for its check and for Gray area (`src/gray_area/left_out.rs`).
-vault-document = { path = "crates/vault-document" }
-# The automation file and its judge behind `list_automations` (`src/automations.rs`).
-automation-flow = { path = "crates/automation-flow" }
 # The small map of each project (`compositions/projects_folder/`).
 map-model = { path = "crates/map-model" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
@@ -367,11 +360,7 @@ project-source = { path = "crates/project-source" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
 # already linked through `project-source`, so no new crate.
 answer-format = { path = "crates/answer-format" }
-# Which file names are secret elsewhere (`src/acp/isolation.rs`).
-name-match = { path = "crates/name-match" }
-# The rules of a map check (`src/automations/map_check.rs`), which `validate_vault` answers with too.
-vault-validation = { path = "crates/vault-validation" }
-# A folder read once, for a map check and a project's small map.
+# A folder read once, for a project's small map.
 open-folder = { path = "crates/open-folder" }
 # Where a file or a concept stands on a map (`src/compositions/work_changes/`): a workspace crate over
 # crates linked here, no new third-party crate.
