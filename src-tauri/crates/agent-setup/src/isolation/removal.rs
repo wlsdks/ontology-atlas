@@ -6,7 +6,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use super::copied_sign_in::{Held, held_in};
+use super::copied_sign_in::{Held, NO_COPY_MARK, held_in};
 #[cfg(target_os = "macos")]
 use super::keychain;
 use super::{IsolationSpec, isolation_for, sign_in};
@@ -79,7 +79,7 @@ fn holds_more_than_chats(spec: &IsolationSpec, config_dir: &Path) -> bool {
     std::fs::read_dir(config_dir).is_ok_and(|entries| {
         entries.flatten().any(|entry| {
             let name = entry.file_name();
-            !spec.chats.iter().any(|chat| name == *chat)
+            name != NO_COPY_MARK && !spec.chats.iter().any(|chat| name == *chat)
         })
     })
 }
