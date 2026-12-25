@@ -11,7 +11,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
 
 const ANSWER = { lines: 6, everyMs: 60 };
 const SLOW_ANSWER = { lines: 60, everyMs: 1000 };
@@ -123,7 +122,7 @@ function chatsIn(file) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const folder = path.join(process.env.HOME, "stand-in");
   mkdirSync(folder, { recursive: true });
   const hear = standInAgent({
