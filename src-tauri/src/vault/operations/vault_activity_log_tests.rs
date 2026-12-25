@@ -93,7 +93,10 @@ fn a_log_not_read_in_time_is_late_and_gives_no_count() {
     with_log(&vault, &format!("{OWN}\n"));
     let _scope = EnforcedScope::granting(std::slice::from_ref(&*vault));
     let input = serde_json::from_value(json!({ "vaultPath": vault.to_path_buf() })).unwrap();
-    let read: Result<_, Halt<RecordFailure>> =
-        Fetches::<VaultActivityLog>::fetch(&Reads::alone(), input, &Budget::of(std::time::Duration::ZERO));
+    let read: Result<_, Halt<RecordFailure>> = Fetches::<VaultActivityLog>::fetch(
+        &Reads::alone(),
+        input,
+        &Budget::of(std::time::Duration::ZERO),
+    );
     assert_eq!(read, Err(Halt::Late));
 }
