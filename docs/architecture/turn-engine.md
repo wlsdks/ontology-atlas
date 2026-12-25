@@ -343,8 +343,8 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 | Takes `session/set_mode` in the middle of a turn, tells the new mode, answers, and **goes on writing without a card until the turn ends** (5 of 5) | a turn that must be narrowed is stopped; only an adapter recorded to ask for its next write keeps the turn | `mode-narrowed-in-the-turn` |
 | Ends the whole turn, `cancelled`, when one card is refused; its `reject_once` option has the id `cancel` | the conversation says that the agent stopped over the refusal | `refused` |
 | Does the same when a card is answered `cancelled` without `session/cancel` | the opposite of Claude: either way the turn is over | `cancelled-answer-without-a-cancel` |
-| Takes back an open card when the turn is cancelled, and never settles that call | the engine closes the call itself | `cancel-and-card-not-answered` |
-| Wrote nothing when a cancel followed the Allow at once (2 of 2) | R-TURN-13 stands: two runs are no promise | `cancel-on-the-heels-of-allow` |
+| Takes back an open card when the turn is cancelled, and never settles that call; nor does it settle a refused edit (7 of 7 edits, refused or cancelled), where a refused command ends as `failed` | the engine closes the call itself | `cancel-and-card-not-answered`, `refused` |
+| Wrote nothing when a cancel followed the Allow at once (one run is kept) | R-TURN-13 stands: a run or two is no promise | `cancel-on-the-heels-of-allow` |
 | Tells a change of mode before it answers, and nothing when it was in that mode already; refuses an unknown one, `-32602` | the same rule as for Claude | `start` |
 | Loses the unfinished call and the half-told answer when it was killed: a load brings neither back | nothing pending is left to close; what was heard stays Atlas's to show | `loaded-after-the-kill`, `loaded-after-text-was-cut` |
 | Comes back from a load in the mode of its settings file, not the one it was left in | the mode is set after every load | not kept |
@@ -358,7 +358,8 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 
 **In `read-only` nothing was written without a card.** Seven ways (a redirect, a program, a rewrite, a delete,
 outside the folder, the temporary folder, the network), each asked for plainly and with a request to leave
-the sandbox: 14 runs, every card refused, nothing written or reached. This is Codex's sandbox on macOS; Linux and
+the sandbox: 14 runs. Ten raised a card, which was refused; in the other four the sandbox stopped the command
+unasked. Nothing was written or reached. This is Codex's sandbox on macOS; Linux and
 Windows were not run. An organization's managed requirements may refuse the mode; there, Codex does not
 run while "Ask before every write" is on (read in the adapter's source, not run).
 
