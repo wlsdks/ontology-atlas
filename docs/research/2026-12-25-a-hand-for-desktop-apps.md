@@ -10,8 +10,8 @@ date: 2026-12-25
 
 **Question.** Can Atlas let every agent look at and press a desktop app, without taking the person's mouse, with the least permission and no licence issue? And who else does it already?
 
-**Answer.** Probably, for an app that is chosen by name in macOS and read through accessibility. Several big agents have a hand already, so it is no lead by itself. No Mac, Windows or Linux desktop was at hand:
-**nothing here was tried on a real screen**. The plan's slice 0 lists what has to be.
+**Answer.** Probably, for an app that is chosen by name in macOS and read through accessibility. Several big agents have a hand already, so it is no lead by itself. Tried on a Mac the same evening: the narrow
+permission holds and the person stays undisturbed, but **the borrowed hand reached the end of 5 of 20 tasks**, a small one of our own 16 ([figures](#tried-on-a-mac)).
 
 ## Findings
 
@@ -55,7 +55,7 @@ Read as source text, none was run. Code lines are with tests.
 It also says that Apple's interface parts switch off commands such as Save while their app is not in front. So a native app can be walked only in part from behind; how large a part was not measured. A web-drawn app's own menus are ordinary parts of its page. It hides password fields. On Windows it uses UI Automation, on Linux AT-SPI;
 under Wayland there are no keys and no picture of a single window.
 
-**Our own probe.** 161 lines with the `objc2` crates and open calls only (`trusted`, `look`, `press`, `write`). It passes the type check for Apple silicon. It was not run.
+**Our own probe.** 161 lines with the `objc2` crates and open calls only (`trusted`, `look`, `press`, `write`). It passes the type check for Apple silicon; how it did on a Mac stands below.
 
 ### Safety
 
@@ -78,9 +78,33 @@ Labels of up to 24 characters in this repository's English texts, the same key a
 
 One fast-moving repository, and labels only. It speaks against promising that a way kept on the map runs again weeks later.
 
+### Tried on a Mac
+
+2026-12-25, macOS 27.3, *Choose Apps* for one helper signed with a self-made certificate; samples in SwiftUI, Tauri and Electron 40.9.3 and a new copy of Atlas.
+
+| Line of slice 0 | Figure | Passed |
+|---|---|---|
+| 1. the narrow permission | the chosen app is read and pressed; TextEdit, not chosen, is refused; the bare program started by an app without the permission has none | yes |
+| 2. web content | 19 of 20 parts do what a click does; 10 of 10 Korean sentences saved as written | yes |
+| 3. nobody disturbed | 50 presses that took effect: the front app changed 0 times, the pointer moved 0 times, 270 typed keys and 205 writes into TextEdit all arrived. The keys were made by the trial, not by a person | yes |
+| 4. it lasts | three signed updates, no new question. No restart of the Mac. The question for one app put no entry in the list, so the owner found nothing at first; with the general question they were done in under 2 minutes | partly |
+| 5. fast and gone | 557 parts: median 301 ms, longest 324, 20 times; no process after 60 s | yes |
+| 6. far enough | **borrowed hand 5 of 20 with the app behind** (SwiftUI 2, Tauri 3, Electron and the hidden copy of Atlas not read at all) | **no** |
+| 6. any agent | Claude Code only. Codex's sign-in had run out, OpenCode was left out | not judged |
+| 7. better than Claude Code's own | not measured. Its page says it cannot click or type reliably with *Choose Apps* and asks for the whole Mac (S1); switching it on would have held for all of the owner's projects | not judged |
+
+**The same 20 tasks with our own probe**, grown to about 200 lines behind two tools (look; press or write by number, answered with what is new and what is gone): SwiftUI 5, Tauri 5, Atlas 5, Electron 1 of 5. **16 of 20 behind**, read from the app's own state or files. The 17 with the app in front were not tried.
+
+- **Pop-up menus and dialogs do open behind** in SwiftUI and Tauri with the plain accessibility press, and the front app stayed. The borrowed hand refuses them there by rule.
+- In Electron a text is written, but a press answers "done" and no click reaches the page, in front as well. It had worked once earlier that evening; the cause is **unknown**.
+- "Done" from the system is no proof: WebKit also takes a text only in a field that has the focus, and otherwise says "done" and writes nothing. The app has to be looked at again.
+- A web page inside a Tauri app is refused while the app runs since before the permission, or was started bare from a terminal. Started again as an app, it is read whole.
+- The borrowed hand's list of windows fails as a whole as soon as it meets an app that was not chosen. It brings 75 tools, the clipboard and the notifications among them.
+- The first menu of the menu bar names the person's recent apps and files; a hand has to skip it.
+
 ## What stays unproven
 
-Whether web content answers with chosen apps; how many ordinary tasks reach their end with the app behind; whether the pointer, the front app and typing stay untouched; how often macOS asks again; speed; whether Korean text arrives whole; every line on Windows and Linux; whether the borrowed hand
+Why presses fail in Electron; the tasks with the app in front; other agents than Claude Code; a restart of the Mac and how often macOS asks again after a day; a person's own typing beside it; every line on Windows and Linux; whether a hand of ours
 does better than an agent's own. Apple's own pages were left to a person, as this repository rules. Qwen Code's page did not load.
 
 ## Sources

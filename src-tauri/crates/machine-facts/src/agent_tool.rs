@@ -126,25 +126,15 @@ mod tests {
 
         use machine_calls::processes::KernelProcesses;
 
-        const ROLE: &str = "ATLAS_DELETED_PROGRAM_TEST";
-        if std::env::var_os(ROLE).is_some() {
-            let _ended = std::io::stdin().read(&mut [0]);
-            return;
-        }
         let folder = tempfile::tempdir().expect("a temporary folder");
         for (name, tool) in [
             ("2.1.330", AgentTool::ClaudeCode),
             ("codex", AgentTool::Codex),
         ] {
             let program = folder.path().join(name);
-            std::fs::copy(std::env::current_exe().expect("this program"), &program)
-                .expect("a stand-in program");
+            test_git_settings::place_program(&program);
             let mut stand_in = Command::new(&program)
-                .args([
-                    "--exact",
-                    "agent_tool::tests::a_running_agent_whose_program_file_was_deleted_is_still_an_agent",
-                ])
-                .env(ROLE, "stand-in")
+                .args(["-c", "echo; read -r _"])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()
