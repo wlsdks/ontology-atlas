@@ -17,8 +17,7 @@ use super::{gone, signed_in_here};
 /// The file that says the copy was deleted, so an item found later is never deleted by a start: an
 /// older Atlas may have brought the copy back, or the person made it. It is not used either, and only
 /// their press of a sign-in takes it away.
-#[cfg(target_os = "macos")]
-const NO_COPY_MARK: &str = ".atlas-copies-no-sign-in";
+pub(super) const NO_COPY_MARK: &str = ".atlas-copies-no-sign-in";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Held {

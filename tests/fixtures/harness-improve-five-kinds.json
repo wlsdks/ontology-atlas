@@ -51,7 +51,7 @@
     "proposals": [],
     "schema": 1,
     "weekly": {
-      "figureRule": 2,
+      "figureRule": 3,
       "rows": [],
       "startingSessions": 10,
       "thisWeekEarly": true,
@@ -246,7 +246,7 @@
     ],
     "schema": 1,
     "weekly": {
-      "figureRule": 2,
+      "figureRule": 3,
       "rows": [
         {
           "kind": "longSession",

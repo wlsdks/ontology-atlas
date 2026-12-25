@@ -4,12 +4,12 @@
 //! `day_at_ms` uses a day boundary, UTC midnight.
 
 use super::WEEK_MS;
-use super::units::{mean, units};
+use super::units::{mean, session_starts, units};
 use super::verdict::MIN_SESSIONS;
 use crate::harness_improve::contract::{
     FIGURE_RULE, Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Where the weeks begin: the first week cell any earlier check drew, else this check.
 fn anchor(previous: Option<&Findings>, now_ms: u64) -> u64 {
@@ -25,23 +25,10 @@ fn anchor(previous: Option<&Findings>, now_ms: u64) -> u64 {
 fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64> {
     let values: Vec<f64> = units(rows, kind)
         .iter()
-        .filter(|unit| unit.started_at_ms >= from && unit.started_at_ms < to)
+        .filter(|unit| (from..to).contains(&unit.session_began_at_ms))
         .filter_map(|unit| unit.figure)
         .collect();
     mean(&values)
-}
-
-/// When each session began: its earliest file, a subagent run being a file of its session, as
-/// `units` places a session's figure in a week. O(rows log rows).
-fn session_starts(rows: &[&SessionRow]) -> Vec<u64> {
-    let mut starts: BTreeMap<&str, u64> = BTreeMap::new();
-    for row in rows {
-        let start = starts
-            .entry(row.session8.as_str())
-            .or_insert(row.started_at_ms);
-        *start = (*start).min(row.started_at_ms);
-    }
-    starts.into_values().collect()
 }
 
 pub(super) fn weekly(
@@ -64,6 +51,7 @@ pub(super) fn weekly(
         .collect();
     let same_rule = previous.is_some_and(|findings| findings.weekly.figure_rule == FIGURE_RULE);
     let weeks = now_ms.saturating_sub(start) / WEEK_MS + 1;
+    let starts = session_starts(rows);
     let rows_out = kinds
         .into_iter()
         .map(|kind| {
@@ -96,9 +84,11 @@ pub(super) fn weekly(
             }
         })
         .collect();
-    let starts = session_starts(rows);
     let sessions_in = |from: u64, to: u64| -> usize {
-        starts.iter().filter(|at| (from..to).contains(*at)).count()
+        starts
+            .values()
+            .filter(|at| (from..to).contains(*at))
+            .count()
     };
     let starting_sessions = previous
         .filter(|_| same_rule)
