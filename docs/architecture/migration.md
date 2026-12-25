@@ -1365,3 +1365,13 @@ pass the door (S10).
     join, as [acts.md](acts.md) 4.1 has it.
   - No count was added. Those of the detail files that nothing held are called what they are, counts of
     2026-12-21.
+- 2026-12-25: the finished structure was tried again by the changes of the first trial and by a feature that
+  reads the folder ([the trial, repeated](../experiments/2026-12-25-architecture-change-trial-repeated.md)). Both
+  silent mistakes are refused now; the size of a change did not fall.
+  - A listed feature could not take the open folder within the rules, and one that asked nobody passed them. It
+    now reads by the names below the folder, and one that reaches a disk by itself is refused
+    ([small-features.md](small-features.md)).
+  - Seven units of `src/shared/lib` needed one another. None do, and a test refuses the next circle.
+  - A place in Needs you for listed features was built, measured and left out: none asks for it. The first that
+    does adds it to `Feature`.
+  - Not done: the app crate shrinks no further by itself. A module leaves it when it is next changed.
