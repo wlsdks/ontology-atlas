@@ -4708,6 +4708,7 @@ dependencies = [
  "connected-code",
  "control-tower",
  "dirs",
+ "dispatch2",
  "document-recheck",
  "flate2",
  "folder-answers",

@@ -3,6 +3,7 @@
 
 mod clock;
 mod lines;
+mod one_line;
 mod words;
 
 use std::path::Path;
@@ -72,6 +73,21 @@ pub(crate) fn appearance(standing: &Standing, open: Option<&Path>) -> Appearance
     }
 }
 
+/// What a notice says of a project in which a session waits for long.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Notice {
+    pub(crate) title: String,
+    pub(crate) body: String,
+}
+
+pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
+    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
+    let clock = clock::Clock::now();
+    lines::notice(standing, project, Language::of(locale), &|at| {
+        clock.write(at)
+    })
+}
+
 /// Puts the item there, with its two lasting lines until something is known. It keeps nothing alive
 /// after quit, and gives the page no permission for the menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
@@ -108,6 +124,17 @@ pub(super) fn when_pointed_at(app: &AppHandle, tell: impl Fn() + Send + Sync + '
             tell();
         }
     });
+}
+
+/// Says under the item, once, that Atlas stays. On the main thread.
+pub(super) fn says_that_atlas_stays(app: &AppHandle) {
+    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
+    let text = words::Phrase::Stays.say(Language::of(locale));
+    if let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID)
+        && let Err(error) = one_line::shows(app, &tray, text)
+    {
+        log::warn!("menu bar: it was not said that Atlas stays: {error}");
+    }
 }
 
 /// Draws it, on the main thread. `false` while its menu stands open: one that is replaced closes under

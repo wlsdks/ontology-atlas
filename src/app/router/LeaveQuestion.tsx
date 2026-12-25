@@ -3,10 +3,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
-import { answerQuit, followQuitAsks, tellQuitAsks } from './tauri-quit';
+import { answerQuit, followQuitAsks, followWhatRustKnows, tellQuitAsks } from './tauri-quit';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
 import { nothingRunning, runningThings, subscribeRunning } from '@/shared/lib/navigation/running-things';
-import { subscribePageSchedules } from '@/shared/lib/navigation/page-schedules';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import {
@@ -74,7 +73,7 @@ function useQuitAsks() {
   useEffect(() => {
     const tell = () => void tellQuitAsks(endingAsks);
     tell();
-    const stops = [subscribeEndingAsks(tell), subscribePageSchedules(tell)];
+    const stops = [subscribeEndingAsks(tell), followWhatRustKnows(tell)];
     return () => stops.forEach((stop) => stop());
   }, []);
   useEffect(() => followQuitAsks(() => endAsking('quit', () => answerQuit('quit'), () => answerQuit('stay'))), []);

@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::closed_window::Said;
 use super::window::show_main_window;
 use crate::MAIN_WINDOW_LABEL;
 
@@ -156,22 +157,17 @@ pub(crate) fn may_end_now(app: &AppHandle) -> bool {
     false
 }
 
-/// What the page holds changed: words that end with the app (`held`), a schedule that runs in it, and
-/// when the next one is due, in milliseconds since 1970.
+/// What the page holds changed: words that end with the app (`held`), or what Atlas has to know once
+/// the window is closed.
 #[tauri::command]
 pub(crate) fn quit_words_held<R: tauri::Runtime>(
     app: AppHandle<R>,
     quit: State<'_, QuitQuestion>,
     held: bool,
-    runs_schedule: bool,
-    next_schedule_at: Option<u64>,
+    closed_window: Said,
 ) {
     quit.standing().holds_words = held;
-    let schedules = super::closed_window::Schedules {
-        is_running: runs_schedule,
-        next: next_schedule_at.map(super::closed_window::time_of),
-    };
-    super::closed_window::page_said(&app, schedules);
+    super::closed_window::page_said(&app, closed_window);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -225,7 +221,7 @@ pub(crate) fn answer_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::closed_window::ClosedWindow;
+    use super::super::closed_window::{ClosedWindow, Said};
     use super::{Press, QuitAnswer, QuitQuestion, SAME_PRESS, Standing, quit_words_held};
     use std::time::{Duration, Instant};
     use tauri::Manager;
@@ -316,7 +312,9 @@ mod tests {
             let quit = app.state::<QuitQuestion>();
             quit.standing().press(Instant::now())
         };
-        let tell = |held| quit_words_held(app.handle().clone(), app.state(), held, false, None);
+        let tell = |held| {
+            quit_words_held(app.handle().clone(), app.state(), held, Said::default());
+        };
         tell(true);
         assert_eq!(press(), Press::Ask(1));
         tell(false);
@@ -342,7 +340,7 @@ mod tests {
         for road in [
             ".menu(app_shell::quit::app_menu)",
             ".on_menu_event(app_shell::quit::answer_menu)",
-            "letstands=ifapp_shell::closed_window::stays(){app_shell::closed_window::hides(app_handle)}else{!app_shell::quit::may_end_now(app_handle)};ifstands{api.prevent_close();}",
+            "letstands=ifapp_shell::closed_window::stays(app_handle){app_shell::closed_window::hides(app_handle)}else{!app_shell::quit::may_end_now(app_handle)};ifstands{api.prevent_close();}",
             ".state::<app_shell::quit::QuitQuestion>().forget_page()",
         ] {
             assert!(app.contains(road), "{road} is gone from the app");

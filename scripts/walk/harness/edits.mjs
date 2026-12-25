@@ -96,7 +96,19 @@ export const HARNESS_EDITS = [
 `,
     "            {\n",
   ),
+  // Hidden, it follows the sessions all the same, as it does for a person.
+  edit("src-tauri/src/lib.rs", "            if (!stays_out_of_sight() || starts_without_a_window())\n                && let Ok(", "            if let Ok("),
   edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before) {\n"),
+  edit(
+    "src-tauri/src/app_shell/control_tower.rs",
+    "    let notice = plugin.builder().title(notice.title).body(notice.body);\n    if let Err(error) = notice.show() {\n",
+    "    drop(plugin);\n    crate::hidden_walk::note(&format!(\"notification: {} | {}\", notice.title, notice.body));\n    if let Err(error) = Ok::<_, &str>(()) {\n",
+  ),
+  edit(
+    "src-tauri/src/app_shell/closed_window.rs",
+    "        super::tray::says_that_atlas_stays(app);\n",
+    "        crate::hidden_walk::note(\"line under the item: Atlas stays\");\n",
+  ),
   edit("src-tauri/src/app_shell/tray.rs", "fn pressed(app: &AppHandle, id: &str) {\n", "pub(crate) fn pressed(app: &AppHandle, id: &str) {\n"),
   // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
   edit(
@@ -147,8 +159,8 @@ export const HARNESS_EDITS = [
 const DRIVER_FROM = new URL("./hidden_walk.rs", import.meta.url);
 const DRIVER_TO = "src-tauri/src/hidden_walk.rs";
 
-/** What opens a panel or another program on the person's screen, or fills their Trash; each place needs an edit above. */
-const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)/g;
+/** What opens a panel or another program on the person's screen, sends them a notice, or fills their Trash; each place needs an edit above. */
+const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)|\.body\([\w.]*\)[^}]{0,120}?\.show\(\)|\.request_user_attention\(/g;
 
 /** What a feature that can leave whole needs changed in its own files: `walk-edits.json` in its Rust folder. */
 function editsOfFeatures() {

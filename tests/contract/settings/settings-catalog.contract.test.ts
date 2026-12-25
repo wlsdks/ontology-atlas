@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FEATURES } from '@/features/listed';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
@@ -9,6 +9,12 @@ import { SETTINGS_SECTION_SCOPE } from '@/shared/lib/settings/settings-entry';
 import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-sections';
 
 import { readRouteAddresses } from '../routes/read-route-addresses';
+
+// The row for closing the window is on a Mac alone, and only in a build that stays after it.
+vi.hoisted(() => {
+  vi.stubEnv('ATLAS_PUBLIC_STAYS_AFTER_CLOSING', 'on');
+  vi.stubGlobal('navigator', { userAgent: 'Macintosh' });
+});
 
 /** Where rows are drawn: the sheet's panes, and the groups of the features that stand in one folder. */
 const ROW_FOLDERS = ['src/widgets/app-settings-menu/ui', 'src/features'];
