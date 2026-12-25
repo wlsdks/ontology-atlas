@@ -20,11 +20,13 @@ describe('what the Rust of each crate reads in the repository', () => {
   const packages = manifests.map((file) => ({
     name: /^name = "([^"]+)"/m.exec(readFileSync(file, 'utf8'))?.[1] ?? file, dir: path.posix.dirname(file), deps: [], named: [],
   }));
-  const context = rustContext(parseRustStep('pnpm rust:test --workspace'), {
+  const where = {
     snapshot: createSnapshot({ root: process.cwd(), files: new Map(listed.map((file) => [file, ''])), tree: '', head: '' }),
     tools: () => 'any',
     workspace: () => ({ packages }),
-  });
+  };
+  const context = rustContext(parseRustStep('pnpm rust:test --workspace'), where);
+  if (!context) throw new Error('the crates of the workspace could not be read');
   const unkeyed = packages.map(({ name }) => name).filter((name) => crateKey(name, context) === null);
 
   it('is told for every crate', () => {
