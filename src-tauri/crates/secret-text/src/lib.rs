@@ -364,16 +364,21 @@ impl Span {
 }
 
 /// The part of a word that is a secret by its shape alone: all of it, what follows an option's letter
-/// (`-uTOKEN`), or a JSON Web Token anywhere.
+/// (`-uTOKEN`) or an escaped character (`%3ATOKEN`), or a JSON Web Token anywhere.
 fn token_shaped(bytes: &[u8], at: usize, word: &str) -> Option<Span> {
     let after_options = SECRET_OPTIONS
         .iter()
         .filter_map(|option| option.end_in(word));
     let begins = iter::once(0)
+        .chain(escape_end(bytes, at))
         .chain(after_options)
         .find(|from| word.get(*from..).is_some_and(is_prefixed_token));
     let (from, to) = if let Some(from) = begins {
-        (at + from, at + word.len())
+        let word_end = at + word.len();
+        let json_end = word
+            .find(JSON_TOKEN_START)
+            .map(|json| json_token_end(bytes, at + json));
+        (at + from, json_end.unwrap_or(word_end).max(word_end))
     } else {
         let from = at + word.find(JSON_TOKEN_START)?;
         let to = json_token_end(bytes, from);
@@ -387,6 +392,19 @@ fn token_shaped(bytes: &[u8], at: usize, word: &str) -> Option<Span> {
         to,
         joint: String::new(),
     })
+}
+
+/// How much of the word at `at` belongs to an escaped character it stands in: `3A` of `%3A`, `n` of `\n`.
+fn escape_end(bytes: &[u8], at: usize) -> Option<usize> {
+    let word = bytes.get(at..)?;
+    match (
+        at.checked_sub(1).map(|before| byte_at(bytes, before))?,
+        word,
+    ) {
+        (b'%', [high, low, ..]) if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => Some(2),
+        (b'\\', [b'n' | b'r' | b't', ..]) => Some(1),
+        _ => None,
+    }
 }
 
 fn is_prefixed_token(word: &str) -> bool {
@@ -1013,6 +1031,29 @@ mod tests {
         assert!(!holds_secret("run secret_rotation_handler_task"));
         assert!(!holds_secret("tool -disk-cache-of-the-whole-build"));
         assert!(!holds_secret("the word eyJhbGci starts like a token"));
+    }
+
+    #[test]
+    fn a_token_after_an_escaped_character_is_hidden() {
+        let token = format!("ghp_{}", "aB3".repeat(12));
+        for before in [
+            "https://me%3A",
+            "https://host/?next=%2Fa%3Ftoken%3D",
+            r"first\n",
+            r"a\t",
+        ] {
+            let shown = mask_secrets(&format!("echo {before}{token} after"));
+            assert_eq!(shown, format!("echo {before}•••• after"));
+        }
+    }
+
+    #[test]
+    fn a_token_that_holds_a_json_token_is_hidden_to_the_end_of_both() {
+        let token = "secret_eyJhbGciOiJkaXIiLCJlbmMiOiJB.ZW5jcnlwdGVka2V5.aXZpdg.dGFn";
+        for before in ["", "%3D"] {
+            let shown = mask_secrets(&format!("say {before}{token} after"));
+            assert_eq!(shown, format!("say {before}•••• after"));
+        }
     }
 
     #[test]
