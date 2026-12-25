@@ -9,9 +9,6 @@
   `.githooks/commit-msg-language.mjs`, which enforces it and the language.
 - The body explains **why**; the diff already says what. Lines stay within 80
   characters.
-- A commit that changes a file a map entry cites corrects that entry in the same
-  commit, or carries `still true: <slug>` on a line of its own once you have read
-  it. `.githooks/commit-msg-map.mjs` stops the commit and names the entries.
 - Put no agent session link (`Claude-Session:`) in a commit or pull request.
 
 ## Branches
