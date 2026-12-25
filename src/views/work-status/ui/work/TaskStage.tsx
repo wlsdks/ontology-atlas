@@ -191,11 +191,14 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
 
   const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={namesOf(task.leftBefore).map(homeShort)} /> : null;
 
+  const isOfEarlierRun = task.commit === null;
   // Atlas sends the first message only where no agent can have had it. Where one may have, it is there to copy.
   const isWordsLeft = task.unsent !== null && !task.holdsMessage;
   const words = isWordsLeft ? [task.unsent!] : undefined;
   const copy = isWordsLeft ? <CopyWords text={task.unsent!} /> : null;
-  const endedWords = task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t('agentEnded') : t('ended');
+  // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
+  const hasBegun = hasAnswered || !isOfEarlierRun;
+  const endedWords = task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : shown?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
 
   const lost = ended ? lostPlaceOf(task) : null;
   const place = lost && placeWords(task, lost);
@@ -210,7 +213,6 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[otherCommand]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
   if (!shown) {
-    const isOfEarlierRun = task.commit === null;
     const what = [...(task.title && task.title !== name ? [task.title] : []), task.branch, task.folder];
     return (
       <>

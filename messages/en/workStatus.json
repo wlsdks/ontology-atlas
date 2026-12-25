@@ -603,7 +603,7 @@
     "lookThere": "Look at its terminal",
     "runs": "Running",
     "agentEndedUnsent": "Claude Code ended, and your first message was not sent yet. Continue starts with that message.",
-    "notFound": "The earlier conversation was not found here. A new one is open.",
+    "notFound": "No conversation to go on with was found, so a new one is open. Write there what to do.",
     "notFoundUnsent": "The earlier conversation was not found here. Your first message is below. Copy it and send it if you still need it.",
     "copy": "Copy",
     "copied": "Copied",
@@ -622,7 +622,7 @@
       "unread": "{folder} could not be read just now, so no new work can start. Choose another folder, or come back in a moment."
     },
     "begun": "Started {age}",
-    "resting": "Not running now. Continue goes on with the conversation.",
+    "resting": "Not running now. Continue opens Claude Code again in this folder. If there was no conversation yet, write there again what to do.",
     "otherConversation": "This task has another conversation. To open it, paste this command into a terminal of this task.",
     "otherConversationMaybe": "This task may have another conversation. It can also be empty. To look, paste this command into a terminal of this task.",
     "copyCommand": "Copy command",
@@ -656,6 +656,7 @@
       "notCleared": "The damaged notes could not be cleared. Try again in a moment."
     },
     "takenOffAlone": "Off the list.",
-    "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay."
+    "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay.",
+    "agentEndedUnknown": "Claude Code ended. Continue opens it again in this folder. If there was no conversation yet, write there again what to do."
   }
 }

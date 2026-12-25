@@ -233,6 +233,18 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
   await screen.findByTestId('work-task');
 };
 
+it('promises to go on with a conversation after a restart only once an answer was seen in it', async () => {
+  const [claude] = startedTask.terminals;
+  const left = { ...claude!, id: 'after-restart', agent: { is: 'ended', status: 1 } as const };
+  await drawKept();
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.resting);
+  cleanup();
+  await drawKept({ terminals: [left] });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.agentEndedUnknown);
+  act(() => workDesk.sawAnswer(left.id));
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.agentEnded);
+});
+
 it('offers Continue at once for a task of an earlier run, under a name a person knows', async () => {
   await drawKept();
   expect(screen.getByTestId('work-name')).toHaveTextContent('refund notes');
