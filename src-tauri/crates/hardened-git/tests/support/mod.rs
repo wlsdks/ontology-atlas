@@ -33,6 +33,19 @@ impl TempDir {
         }
     }
 
+    /// Its path as a person writes it, for a test that hands `git` files of this folder in settings and
+    /// in the environment.
+    #[allow(
+        dead_code,
+        reason = "only the tests of repeated questions do; the other test files that share this \
+                  module leave it unused"
+    )]
+    pub fn plain(label: &str) -> Self {
+        let mut folder = Self::new(label);
+        folder.path = for_git(&folder.path).into();
+        folder
+    }
+
     #[allow(
         dead_code,
         reason = "only the Unix-only executing-config tests ask for the folder itself"

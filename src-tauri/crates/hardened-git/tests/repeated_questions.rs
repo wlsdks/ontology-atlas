@@ -19,9 +19,7 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use hardened_git::{GitInvocation, KeptIndexes, run_git};
-use support::{
-    TempDir, for_git, isolated_environment, new_repository, plain_git, plain_git_lenient,
-};
+use support::{TempDir, isolated_environment, new_repository, plain_git, plain_git_lenient};
 
 const STATUS: [&str; 6] = [
     "status",
@@ -52,7 +50,7 @@ struct Asked {
 impl Asked {
     /// Sixteen committed files in five folders, whose index was refreshed since.
     fn new() -> Self {
-        let base = TempDir::new("kept");
+        let base = TempDir::plain("kept");
         let repo = new_repository(&base, "repo");
         for number in 0..12 {
             let file = format!("src/d{}/f{number}.txt", number % 4);
@@ -98,7 +96,7 @@ impl Asked {
             .current_dir(&self.repo)
             .env_clear()
             .envs(self.environment.iter().cloned())
-            .env("GIT_INDEX_FILE", for_git(&copy))
+            .env("GIT_INDEX_FILE", &copy)
             .output()
             .expect("git runs");
         assert!(output.status.success(), "{args:?}");
