@@ -14,8 +14,8 @@ same minute. Everything becomes slow, and some tests fail although nothing is wr
 The owner wants a switch: turn it on, and Atlas coordinates this by itself.
 
 **Verdict: test first. Do not build the switch yet.** Taking turns will not make agents much faster:
-the figures below promise at most 12% for whole check runs and at most about 4% for the commands
-agents type themselves. What may justify it is something else, that a crowded computer produces *false
+the figures below promise at most about 4%, for whole check runs and for the commands agents type
+themselves, and a limit that is too low makes both slower. What may justify it is something else, that a crowded computer produces *false
 failures*. Nobody has counted those. The count needs three days and no screen, and it can end this idea
 on 28 December 2026.
 
@@ -62,14 +62,18 @@ For half the busy time (51%) only one run was going on, and a switch would have 
 
 **Speed is the weaker half.** A run took 7.6 minutes on average. Had each been alone, it would have
 been 4.9 (calculated), but the runs must happen some time, so nobody can have that. We replayed the
-recorded runs with a limit:
+recorded runs with a limit, under three assumptions about how much runs slow each other down:
 
 | Whole check runs, at once | Average, waiting included | Slowest tenth begins at |
 |---|---|---|
-| As it was | 7.6 min | 18.1 min |
-| At most 3 | 7.1 | not noted |
-| At most 2 | **6.7, or 12% less** | 14.8 |
-| One at a time | 31.8: a line forms | not noted |
+| As it was | 6.9 min | 17.3 min |
+| At most 3 | 6.7 to 7.0 | 17.3 |
+| At most 2 | 6.7 to **8.6: 3% better or 25% worse** | 15.5 to 20.6 |
+
+The first replay of the day had promised 12% for two at once. It used one favourable assumption, and
+this one replaces it. It holds 117 runs and counts only the time of their steps, so its average is 6.9
+minutes and not 7.6. The assumptions are 1.45, 2.2 and 3 times for two, three and four at once, then
+1.3, 1.8 and 2.4, then 1.2, 1.45 and 1.7. For this reason our own check command gets no such limit.
 
 **Nearly half the heavy work goes around our turns.** In the same 13 hours, agents typed 11.6 hours of
 heavy commands themselves, beside 13.2 hours of steps in 113 recorded check runs. That is 47%. While at
@@ -125,7 +129,7 @@ is seen, or that a failure was the computer's fault.
 
 1. *Only the start waits.* A running command is never paused, slowed or stopped.
 2. *A minute at most.* Then it starts, whatever else runs. A short command never stands behind a long one.
-3. *Three at once on this computer.* Two suits our check runs better, but slows the typed commands.
+3. *Three at once on this computer.* Two can slow both our check runs and the typed commands.
    Another computer's number comes from its cores.
 4. *When in doubt, start.* If Atlas is closed, has crashed or does not answer, nothing waits.
 
@@ -207,7 +211,7 @@ together, and a wait of a minute at most.
 |---|---|---|
 | False failures in 100 check runs | Step 0 gives it | **Half or less** |
 | A typed heavy command, wait included, on average | 34 s | No more than 34 s |
-| A whole check run, on average | 7.6 min | No more than 7.6; 6.7 is what the replay promises |
+| A whole check run, on average | 7.6 min | No more than 7.6 |
 | A command that failed or was given up because it waited | none | None |
 | Heavy commands the hook did not see | not known | Under a fifth |
 
@@ -270,5 +274,5 @@ English candidates; test them with readers.
 
 Check runs: the record our own check command keeps. Typed commands: the start and end of each command
 in the agents' session files on this computer, those that wait or run in the background left out. The
-time is that of the whole command, so a chain of commands may hold more than the build. Both replays are
+time is that of the whole command, so a chain of commands may hold more than the build. The replays are
 calculations, not trials. All samples are small.
