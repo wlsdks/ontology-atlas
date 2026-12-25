@@ -30,6 +30,17 @@ const shippedPage = new Map(
 /** The functions whose first argument the compiler holds to the names of the operations. */
 const HOLDS_THE_NAME = new Set(['call', 'offer', 'offerAndPress', 'openStream', 'toldRecord']);
 
+/** The types whose keys are the names of the operations. */
+const KEYED_BY_NAME = new Set(['Operations', 'Acts', 'Streams']);
+
+/** `Operations['git_status']`: a name that no operation has does not compile. */
+function isKeyOfOperations(name: ts.Node): boolean {
+  const { parent } = name;
+  if (!ts.isLiteralTypeNode(parent) || !ts.isIndexedAccessTypeNode(parent.parent) || parent.parent.indexType !== parent) return false;
+  const { objectType } = parent.parent;
+  return ts.isTypeReferenceNode(objectType) && ts.isIdentifier(objectType.typeName) && KEYED_BY_NAME.has(objectType.typeName.text);
+}
+
 /** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
   const found: string[] = [];
@@ -40,7 +51,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
       if (ts.isStringLiteralLike(node) && names.has(node.text)) {
         const { parent } = node;
         const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && HOLDS_THE_NAME.has(parent.expression.text);
-        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, for an act \`offer\` or \`offerAndPress\`, or for a stream \`openStream\`, of @/shared/lib/atlas-client`);
+        if (!isTyped && !isKeyOfOperations(node)) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, for an act \`offer\` or \`offerAndPress\`, or for a stream \`openStream\`, of @/shared/lib/atlas-client`);
       }
       ts.forEachChild(node, visit);
     };
@@ -192,6 +203,9 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(found("void call('shelf_book', {}); // 'shelf_book'")).toEqual([]);
     expect(found("void toldRecord('shelf_book', shelf);")).toEqual([]);
     expect(found("void offer('shelf_book', {});")).toEqual([]);
+    expect(found("type Shelf = Reply<Operations['shelf_book']['output'], Operations['shelf_book']['code']>;")).toEqual([]);
+    expect(found("type Shelf = Answers['shelf_book'];")).toHaveLength(1);
+    expect(found("type Name = 'shelf_book';")).toHaveLength(1);
   });
 
   /** The wire types of a page of these files, asked of one command, `shelf_rows`. */
