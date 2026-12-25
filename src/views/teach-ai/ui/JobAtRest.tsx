@@ -159,7 +159,7 @@ function Finding({ folder, work, agent, focus }: Pick<Props, 'folder' | 'work' |
     folder.stop(work.id);
     focus.focus('find');
   };
-  const failure = work.failed && work.madeUp ? readFailure(work, t('first.failed', { agent: agent.name || 'AI' })) : null;
+  const failure = work.failed && work.madeUp ? readFailure(work, t('rules.notFound', { agent: agent.name || 'AI' })) : null;
   const press = (label: string) => <Button ref={focus.target('find')} size="sm" variant="outline" className="flex-none" disabled={agent.state !== 'ready'} onClick={find} data-testid="teach-find">{label}</Button>;
   const row = (says: ReactNode, does: ReactNode) => (
     <div className="mt-2 flex min-h-8 items-center gap-4" data-testid="teach-finding">

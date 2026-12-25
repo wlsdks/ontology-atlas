@@ -44,6 +44,7 @@
     "count": "정한 규칙 {count}",
     "first": "처음 적은 말",
     "add": "규칙 추가",
+    "notFound": "{agent}에서 답을 받지 못했어요.",
     "none": "아직 없어요. AI가 사례를 지어내서 먼저 해 보고, 모르는 것을 물어봐요.",
     "addPlaceholder": "예: 5만원이 안 되면 배달비 3천원",
     "addedAbout": "직접 더한 규칙",

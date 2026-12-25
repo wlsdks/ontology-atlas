@@ -44,6 +44,7 @@
     "count": "Rules {count}",
     "first": "First description",
     "add": "Add a rule",
+    "notFound": "No answer came from {agent}.",
     "none": "None yet. The AI makes up cases, tries them first, and asks what it doesn't know.",
     "addPlaceholder": "For example: under $50, delivery is $3",
     "addedAbout": "Added by hand",
