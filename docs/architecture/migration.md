@@ -1611,6 +1611,10 @@ pass the door (S10).
     asked again. The page asks the second time by itself where a person pressed, and only there: a person who
     pressed End wants it ended. Until it has ended the conversation is held and marked as ending: no turn, no allow of the
     judge and no reloaded page takes it up, and the page that was ending it can go without leaving it to run.
+  - S16's switch waits for the repairs of a second look at these acts, for what it found shows only with the switch
+    on: the panel starts no chat while the app does not say which programs it holds; a request made while an agent is being
+    ended keeps its words; only a person's press forces an end; and nothing starts beside an agent whose end is
+    not known. What is left is a limit: the crash of a page is heard on macOS alone (lifecycle.md 7).
   - Held, as S17a: the turn socket and the turn tools, until the first named reader. That is a bot's planner
     (S22), or a named set of facts for an agent in a conversation. The rules that only they could break wait
     with them.

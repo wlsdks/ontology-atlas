@@ -203,6 +203,13 @@ page that was loaded again; when its page goes, it ends for good. A child that a
 the first request is not ended by force either, until the second or until nobody can press End. The conversations the
 page itself holds keep the one second.
 
+*A page that crashes.* What a page was ending is ended for good when that page starts to load again (`on_page_load`,
+`page_gone`), when its window closes or when Atlas quits. The crash itself is heard on macOS only: there Tauri's
+runtime loads the page again by itself, which comes to the same place. A handler of our own
+(`on_web_content_process_terminate`) would take that reload away. On Windows and Linux neither Tauri 2.13.1 nor wry
+0.58.2 tells of it, so an agent that ignores TERM is held there, with no new request, until one of the three. This is
+read in their source and was not tried with a crashed page.
+
 | Whose | At its deadline or when asked | Never |
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
