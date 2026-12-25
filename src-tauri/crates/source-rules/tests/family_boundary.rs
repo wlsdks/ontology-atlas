@@ -535,10 +535,19 @@ const FAMILY: [(&str, &[&str]); 52] = [
         "changed-file",
         &["atlas-contract", "confined-files", "task-changes"],
     ),
-    // It starts no program, not even Git: nobody chose the folders it looks at.
+    // It starts no program, not even Git: nobody chose the folders it looks at. `serde` and
+    // `serde_json` read and write the one record of what was chosen.
     (
         "folder-projects",
-        &["atlas-contract", "confined-files", "folder-answers", "sha2"],
+        &[
+            "atlas-contract",
+            "confined-files",
+            "folder-answers",
+            "log",
+            "serde",
+            "serde_json",
+            "sha2",
+        ],
     ),
     (
         "worktree-conflicts",
