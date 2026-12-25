@@ -11,7 +11,7 @@ use answer_format::collation::compare_text;
 use confined_files::{
     DiskSource, FileStamp, SourceFiles, SourceRoot, names_hidden_or_credential_file,
 };
-use hardened_git::{CommitId, GitReadError, RepoPath, Repository};
+use hardened_git::{CommitId, GitReadError, HeadState, RepoPath, Repository};
 use serde::Serialize;
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, EvidenceRequest, MAX_DATED_PATHS, MAX_EVIDENCE_PAIRS,
@@ -336,8 +336,12 @@ pub(crate) fn follow_moved(
     Ok(())
 }
 
-fn has_no_commit_yet(repository: &Repository) -> bool {
-    matches!(repository.head(), Ok(None))
+/// A branch whose record is damaged has no commit to read either, and is not one of these.
+fn has_no_commit_yet(history: &EvidenceHistory<'_>) -> bool {
+    history
+        .repository
+        .working_tree(std::slice::from_ref(history.vault_scope))
+        .is_ok_and(|tree| matches!(tree.head, HeadState::Unborn { .. }))
 }
 
 /// The date of every concept document and of every path they cite, by the key the caller knows it
@@ -384,7 +388,7 @@ fn walk_changes(
         .dating(history.repository, &asked, DATING_WINDOW_COMMITS)
     {
         Ok(dated) => dated,
-        Err(_) if has_no_commit_yet(history.repository) => Arc::default(),
+        Err(_) if has_no_commit_yet(history) => Arc::default(),
         Err(error) => return Err(error),
     };
     let mut documents = HashMap::new();

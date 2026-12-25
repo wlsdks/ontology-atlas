@@ -181,3 +181,12 @@ fn a_repository_before_its_first_commit_is_read_and_dates_nothing() {
     assert!(drift.checked);
     assert_eq!((drift.counts.current, drift.counts.unknown), (0, 1));
 }
+
+#[test]
+fn a_branch_whose_record_is_damaged_is_not_one_before_its_first_commit() {
+    let mapped = mapped();
+    mapped.write(".git/refs/heads/main", "garbage\n");
+    let drift = drift(&mapped, &KeptHistory::default());
+    assert!(!drift.checked);
+    assert_eq!(drift.reason.as_deref(), Some("git-read-failed"));
+}
