@@ -29,8 +29,8 @@ for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const)
     await page.getByTestId("agents-tab-agents").click();
     await expect(page.getByTestId("agents-plate-claude-acp")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("agents-find-again")).toBeInViewport({ ratio: 1 });
-    await page.getByTestId("agents-not-here-toggle").click();
-    await expect(page.getByTestId("agents-not-here").getByRole("listitem")).toHaveCount(44);
+    // Every other agent, and the cell for one the list does not hold, stand there without a press.
+    await expect(page.getByTestId("agents-not-here").getByRole("listitem")).toHaveCount(45);
     await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 
     const read = await page.evaluate(() => {

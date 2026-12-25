@@ -18,12 +18,21 @@ export interface ChatAgentEntry {
   lane: ChatLane;
   /** Whether this app opens a chat with it once it is installed and signed in. */
   chats: boolean;
+  install: InstallWay;
 }
+
+/**
+ * How its program comes to this computer: it is here, the app installs a pinned one, the maker's page
+ * says how, or Atlas has no recorded program to look for and cannot tell.
+ */
+export type InstallWay = 'here' | 'app' | 'guide' | 'unknown';
 
 export interface ChatAgentList {
   /** Agents a chat can open for: the ones on this computer, then the ones to install. */
   chats: ChatAgentEntry[];
-  /** Agents no install or sign-in brings into a chat here. */
+  /** Agents no install or sign-in brings into a chat here, found on this computer. */
+  here: ChatAgentEntry[];
+  /** The same, not found. */
   others: ChatAgentEntry[];
 }
 
@@ -41,9 +50,18 @@ function isHere(runtime: AcpRuntimeStatus): boolean {
   return ON_THIS_COMPUTER.has(runtime.state) && runtime.cliPath !== null;
 }
 
+/** The states that name something else than the program: they say nothing of whether it is here. */
+const PROGRAM_UNSEEN: ReadonlySet<AcpRuntimeStatus['state']> = new Set(['cli-unknown', 'node-missing', 'uvx-missing']);
+
+function installWayOf(runtime: AcpRuntimeStatus): InstallWay {
+  if (isHere(runtime)) return 'here';
+  if (PROGRAM_UNSEEN.has(runtime.state)) return 'unknown';
+  return runtime.installable && runtime.state === 'cli-missing' ? 'app' : 'guide';
+}
+
 /**
  * On this computer first, then the ones to install, then the ones this app cannot chat with; in each group the MCP targets' agents lead in their own
- * order, then the agents people ask for by name, then the registry's order.
+ * order, then the agents people ask for by name, then by name.
  */
 export function chatAgentListOf(
   runtimes: readonly AcpRuntimeStatus[],
@@ -57,8 +75,8 @@ export function chatAgentListOf(
     return rank === -1 ? leading.length : rank;
   };
   const entries = runtimes
-    .map((runtime, order) => ({ runtime, order, rank: rankOf(runtime.id) }))
-    .sort((left, right) => left.rank - right.rank || left.order - right.order)
+    .map((runtime) => ({ runtime, rank: rankOf(runtime.id) }))
+    .sort((left, right) => left.rank - right.rank || left.runtime.label.localeCompare(right.runtime.label, 'en', { sensitivity: 'base' }))
     .map(({ runtime }): ChatAgentEntry => {
       const client = clientOf.get(runtime.id) ?? null;
       const chats = isGuardedRuntime(runtime.id, runtime.isolated);
@@ -70,6 +88,7 @@ export function chatAgentListOf(
         // Installing or signing in brings no chat here, so neither is offered as its next step.
         lane: chats ? chatLaneOf(runtime, loginChecked, client !== null) : { state: 'none', reason: client ? 'noInAppChat' : 'noInAppChatYet', action: null },
         chats,
+        install: installWayOf(runtime),
       };
     });
   return {
@@ -77,6 +96,7 @@ export function chatAgentListOf(
       ...entries.filter((entry) => entry.chats && isHere(entry.runtime)),
       ...entries.filter((entry) => entry.chats && !isHere(entry.runtime)),
     ],
-    others: entries.filter((entry) => !entry.chats),
+    here: entries.filter((entry) => !entry.chats && entry.install === 'here'),
+    others: entries.filter((entry) => !entry.chats && entry.install !== 'here'),
   };
 }

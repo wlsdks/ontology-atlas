@@ -10,6 +10,8 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { Chip, InfoHint } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { homeRelative } from '../agent-actions';
+
 export const SECTION_HEADING =
   'flex min-w-0 items-baseline gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
@@ -132,11 +134,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dd className="min-w-0 truncate text-[color:var(--color-text-secondary)]">{children}</dd>
     </div>
   );
-}
-
-/** `~/…` for a path under the home folder, so the folder's own name stays in view. */
-function homeRelative(path: string): string {
-  return path.replace(/^\/Users\/[^/]+(?=\/)/, '~');
 }
 
 /**

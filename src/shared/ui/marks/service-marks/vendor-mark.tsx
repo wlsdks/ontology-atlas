@@ -23,11 +23,12 @@ function maskOf(src: string, ink: string): CSSProperties {
   };
 }
 
-/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, or `sm` in a list. */
-export function MakerMark({ src, size = 'md' }: { src: string | null; size?: 'sm' | 'md' }) {
+const MAKER_MARK_SIZE = { cell: 'size-5', title: 'size-6', heading: 'size-8' } as const;
+
+/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, a sheet's `title`, or a `cell` of a list. */
+export function MakerMark({ src, size = 'heading' }: { src: string | null; size?: keyof typeof MAKER_MARK_SIZE }) {
   const safe = src && BUNDLED_MARK.test(src) ? src : null;
-  const small = size === 'sm';
-  return <span aria-hidden data-maker-mark={safe ? 'true' : 'empty'} className={cn('shrink-0', small ? 'size-4' : 'size-8')} style={safe ? maskOf(safe, small ? 'var(--color-text-secondary)' : 'var(--color-text-primary)') : undefined} />;
+  return <span aria-hidden data-maker-mark={safe ? 'true' : 'empty'} className={cn('shrink-0', MAKER_MARK_SIZE[size])} style={safe ? maskOf(safe, size === 'cell' ? 'var(--color-text-secondary)' : 'var(--color-text-primary)') : undefined} />;
 }
 
 /**

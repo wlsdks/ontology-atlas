@@ -212,11 +212,12 @@
     "detecting": "Looking for agents on this computer…",
     "empty": {
       "title": "Claude and Codex aren't here yet",
-      "body": "With either one you can start working with AI in this app."
+      "body": "With either one you can start working with AI in this app.",
+      "noneTitle": "No agent was found on this computer",
+      "noneBody": "Start with Claude or Codex, or choose the agent you use below."
     },
     "website": "Website",
     "signedIn": "Signed in",
-    "toMcp": "Open MCP connection",
     "next": {
       "loginUnconfirmed": {
         "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
@@ -252,20 +253,17 @@
       "none": "None",
       "program": "Program"
     },
-    "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
     "waiting": "Finish signing in in your browser.",
     "waitingNext": "This page goes on by itself.",
     "stop": "Stop",
     "others": "{count, plural, one {# other agent} other {# other agents}}",
     "more": "More for {agent}'s chat",
     "errorDetails": "Error details",
-    "othersSome": "{names} and more",
     "check": "Check connection",
     "close": "Close",
     "detailsOf": "About {agent}",
     "checkOf": "{agent} connection check",
     "noChat": "No chat in the app yet.",
-    "noChatMcp": "To use this folder from a terminal, connect it over MCP.",
     "here": "On this computer",
     "notYet": "Not here yet",
     "needs": "What it needs",
@@ -282,7 +280,36 @@
     "installFirst": "Set up {agent} first to chat in the app.",
     "needsNodeFirst": "Chatting in the app needs Node.js. Setting up installs it.",
     "installFailed": "Couldn't install it.",
-    "nothingInstalled": "Nothing new was installed. The error details say what stopped it."
+    "nothingInstalled": "Nothing new was installed. The error details say what stopped it.",
+    "othersNote": "Not found on this computer. Install one to connect it to this folder.",
+    "cell": {
+      "install": "Install",
+      "installing": "Installing…",
+      "failed": "Install failed"
+    },
+    "terminalOnly": "Terminal only",
+    "connectMcp": "Connect MCP",
+    "unlisted": "An agent not listed",
+    "connect": {
+      "titleInstall": "Install and connect {agent}",
+      "title": "Connect {agent}",
+      "titleUnlisted": "Connect an agent not listed",
+      "installStep": "1. Install",
+      "folderStep": "2. Connect this folder",
+      "notFound": "Not found on this computer",
+      "guide": "Install it the maker’s way, then find agents again.",
+      "unknown": "Atlas cannot tell whether this agent is installed. If you already use it, start at step 2.",
+      "keepsGoing": "You can close this; it keeps going",
+      "failed": "The install did not finish.",
+      "failedWhy": "The install did not finish. This is what stopped it.",
+      "needsNode": "Installing needs Node.js. The command below gets Node.js first, then the install goes on.",
+      "again": "Try again",
+      "inApp": "It is in this app’s own folder, so in a terminal run it by this path, not by name.",
+      "copyPath": "Copy path",
+      "add": "Add this to {agent}’s MCP settings and restart it, and it can read this folder from your terminal. Atlas cannot check that you added it.",
+      "addUnlisted": "Add this to your agent’s MCP settings and restart it, and it can read this folder from your terminal. Atlas cannot check that you added it.",
+      "holds": "It holds the program to start and where this folder is. Many agents take it as it is. If yours uses another file format, write the same values in that format."
+    }
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",
