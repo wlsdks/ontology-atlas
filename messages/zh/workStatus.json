@@ -524,7 +524,7 @@
     "checking": "正在检查账户",
     "notStarted": "尚未开始。你输入的内容仍然保留。",
     "notChecked": "无法检查账户，因此没有开始",
-    "otherAccount": "当前登录的是{now, select, none {其他账户} other {{now}}}，而不是{listed, select, none {此账户} other {{listed}}}，因此没有开始",
+    "otherAccount": "当前登录的是{now, select, none {其他账户} other { {now}}}，而不是{listed, select, none {此账户} other { {listed}}}，因此没有开始",
     "keyUsed": "Claude Code 会先使用{name, select, none {其他密钥} apiKeyHelper {设置中的 apiKeyHelper} other { {name}}}，而不是此登录，因此没有开始",
     "noProgram": "找不到程序 `claude`",
     "tooOld": "从 Claude Code 2.1.317 起才能检查账户。没有开始",

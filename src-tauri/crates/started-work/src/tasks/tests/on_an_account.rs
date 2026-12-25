@@ -483,7 +483,10 @@ fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
     fs::write(desk.at("home/go"), "").unwrap();
     going_on.join().unwrap().unwrap();
     desk.wait_for_agent(id, Agent::Running);
-    assert_eq!(desk.calls(), ["begin"]);
+    until(
+        || desk.calls() == ["begin"],
+        || format!("{:?}", desk.calls()),
+    );
     assert_eq!(desk.said("asked").unwrap().lines().count(), 1);
 }
 

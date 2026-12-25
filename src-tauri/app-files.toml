@@ -72,7 +72,7 @@ newer_case = "a_newer_list_is_kept_as_it_is"
 place = "app-data"
 path = "agent-accounts/accounts.lock"
 owner = "agent_accounts::accounts"
-written_by = ["Accounts::turn"]
+written_by = ["Accounts::turn_of_all"]
 kind = "scratch"
 
 [[file]]
