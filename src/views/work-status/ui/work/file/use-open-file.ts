@@ -51,7 +51,11 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   const lastAt = useRef(0);
 
   const file = kept.get(id) ?? null;
-  const doesRest = rests(agent, enterAtMs);
+  /** One rest of the agent in one terminal, by the answer it followed. */
+  const rest = `${terminalId} ${agent?.line.kind === 'finished' ? agent.line.endedAtMs : null}`;
+  /** The rest that ended by itself, seen in the terminal before Atlas reads of it. */
+  const [ended, setEnded] = useState<string | null>(null);
+  const doesRest = rests(agent, enterAtMs) && ended !== rest;
   const keyboard = at.place === 'file' ? 'file' : at.place !== null && at.place === terminalId ? 'terminal' : 'elsewhere';
   // Worked out while drawing, so no frame shows a file that may not stand.
   const next = fileAfter(file, { is: 'look', keyboard, doesRest, isTypingInSight: at.isTypingInSight });
@@ -82,6 +86,12 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
       if (after && after !== held) keptFiles.keep(id, after);
     });
   }, [desk, id, terminalId]);
+
+  const mayWakeUnderIt = path !== null && doesRest && keyboard === 'terminal';
+  useEffect(() => {
+    if (!mayWakeUnderIt || terminalId === null) return undefined;
+    return desk.terminal(terminalId).onMovedAlone(() => covered.current, () => setEnded(rest));
+  }, [desk, mayWakeUnderIt, terminalId, rest]);
 
   const apply = (moment: FileMoment) => {
     const after = fileAfter(file, moment);

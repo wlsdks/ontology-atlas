@@ -23,7 +23,8 @@ export type FileMoment = { is: 'press'; path: string } | { is: 'close' } | { is:
 /**
  * Whether the agent has finished, as far as Atlas knows: its answer ended after the last Enter. An answer that ended
  * before it, or a state nobody read, says nothing. A background job that ends can still wake the agent, which Atlas
- * learns seconds late; `rowsKept` leaves room for a question until then.
+ * learns seconds late; until then `rowsKept` leaves room for a question, and a terminal that moves by itself under
+ * the file ends the rest (`useOpenFile`).
  */
 export function rests(agent: Pick<RunningAgent, 'state' | 'line'> | null, enterAtMs: number | undefined): boolean {
   if (agent?.state !== 'finished' && agent?.state !== 'idle') return false;
