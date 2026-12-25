@@ -19,6 +19,7 @@ fn picking(records: &Path) -> ProjectsFolder {
         home: || None,
         may_open: may_open_project,
         allow: allow_chosen_projects,
+        allow_as_one: |_| {},
     });
     desk.keep_in(records);
     ProjectsFolder::new(desk, folder_to_look_through)

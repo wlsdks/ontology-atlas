@@ -15,6 +15,7 @@ pub(crate) fn projects_in(folder: &TestFolder) -> (Desk, PathBuf) {
         home: || None,
         may_open: |_| true,
         allow: |_| {},
+        allow_as_one: |_| {},
     });
     std::fs::create_dir_all(folder.join("records")).unwrap();
     desk.keep_in(&folder.join("records"));

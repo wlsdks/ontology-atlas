@@ -183,6 +183,7 @@ fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
             home: home::home_folder,
             may_open: vault::may_open_project,
             allow: vault::allow_chosen_projects,
+            allow_as_one: vault::allow_as_one,
         }),
         vault::folder_to_look_through,
     )
@@ -621,6 +622,7 @@ pub fn run() {
             app_shell::projects_folder::projects_folder_add,
             app_shell::projects_folder::projects_folder_find,
             app_shell::projects_folder::projects_folder_pick,
+            app_shell::projects_folder::projects_folder_show_settings,
             app_shell::started_work::started_work_preview,
             app_shell::started_work::started_work_start,
             app_shell::started_work::started_work_list,

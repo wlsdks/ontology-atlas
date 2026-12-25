@@ -408,6 +408,7 @@ fn a_launch_lets_every_project_be_opened_but_those_whose_disk_hangs() {
         home: || None,
         may_open,
         allow: |places| LATE.lock().expect("a list").extend(places.to_vec()),
+        allow_as_one: |_| {},
     };
     let desk = Desk::new(needs(|_| true));
     desk.keep_in(&planted.at("records"));
@@ -446,6 +447,7 @@ fn a_disk_that_hangs_holds_up_no_other_change() {
         home: || None,
         may_open: hangs_on_slow,
         allow: |_| {},
+        allow_as_one: |_| {},
     });
     desk.begin(&planted.at("dev"));
     looked(&desk);

@@ -88,6 +88,12 @@ pub(crate) fn allow_chosen_projects(projects: &[PathBuf]) {
     }
 }
 
+/// Lets Atlas open the folder at `place`, which [`may_open_project`] accepted, as one. Opening it then
+/// records it, as after the system's panel.
+pub(crate) fn allow_as_one(place: &Path) {
+    choose(place);
+}
+
 /// The person picked `resolved`, a real path past the picker's refusals.
 pub(super) fn choose(resolved: &Path) {
     grants::grant_picked_root(resolved);

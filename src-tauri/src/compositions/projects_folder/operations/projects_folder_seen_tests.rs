@@ -16,6 +16,7 @@ fn picking() -> ProjectsFolder {
             home: || None,
             may_open: |_| true,
             allow: |_| {},
+            allow_as_one: |_| {},
         }),
         folder_to_look_through,
     )

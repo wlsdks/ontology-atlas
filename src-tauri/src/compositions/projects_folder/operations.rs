@@ -8,6 +8,7 @@ mod generated_types_tests;
 
 act_door::operations! {
     pub(crate) register for Desk;
+    fetch projects_folder_as_one::ProjectsFolderAsOne;
     act projects_folder_change::ProjectsFolderChange;
     cue projects_folder_look_again::ProjectsFolderLookAgain;
     query projects_folder_opened::ProjectsFolderOpened;

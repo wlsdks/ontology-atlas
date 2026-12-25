@@ -12,6 +12,7 @@ fn projects_folder_stop_ends_a_look_and_is_no_harm_without_one() {
         home: || None,
         may_open: |_| true,
         allow: |_| {},
+        allow_as_one: |_| {},
     });
     let stop = || Gives::<ProjectsFolderStop>::give(&desk, ProjectsFolderStopInput {});
     assert_eq!(stop(), Ok(()));

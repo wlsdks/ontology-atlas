@@ -83,7 +83,9 @@ mod tests {
     use super::*;
     use crate::test_folder::TestFolder;
     use crate::vault::grants::{find_repositories_with, is_source_granted, is_vault_granted};
-    use crate::vault::{EnforcedScope, GrantedVault, allow_chosen_projects, may_open_project};
+    use crate::vault::{
+        EnforcedScope, GrantedVault, allow_as_one, allow_chosen_projects, may_open_project,
+    };
 
     /// `dev` with two projects, both opened, and `work` that holds one of its own.
     fn opened(folder: &TestFolder) -> Desk {
@@ -100,13 +102,17 @@ mod tests {
         desk
     }
 
-    fn open(desk: &Desk, folder: &TestFolder, picked: &str, projects: &[&str]) {
-        desk.begin(&folder.join(picked));
+    fn looked(desk: &Desk) {
         let began = Instant::now();
         while !desk.seen(0).is_over {
             assert!(began.elapsed() < Duration::from_secs(20));
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    fn open(desk: &Desk, folder: &TestFolder, picked: &str, projects: &[&str]) {
+        desk.begin(&folder.join(picked));
+        looked(desk);
         let projects = projects.iter().map(|one| folder.join(one)).collect();
         desk.open(&projects).unwrap();
     }
@@ -124,6 +130,7 @@ mod tests {
             home: || None,
             may_open: may_open_project,
             allow: allow_chosen_projects,
+            allow_as_one,
         })
     }
 
@@ -143,6 +150,27 @@ mod tests {
 
     fn said(path: &Path) -> String {
         path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn the_one_project_of_a_folder_is_kept_only_once_it_was_opened() {
+        for is_opened in [false, true] {
+            let folder = TestFolder::canonical("chosen-projects-as-one");
+            let scope = grants_of(&folder);
+            plant(&folder, "one/shop");
+            let desk = desk();
+            desk.begin(&folder.join("one"));
+            looked(&desk);
+            let shop = folder.join("one/shop");
+            assert_eq!(desk.allow_as_one(), Ok(shop.clone()));
+            assert!(is_vault_granted(&shop) && !is_vault_granted(&folder.join("one")));
+            if is_opened {
+                crate::vault::location::opened(&shop, Some(&shop));
+            }
+            drop(scope);
+            let _next = launch(&folder);
+            assert_eq!(is_vault_granted(&shop), is_opened);
+        }
     }
 
     #[test]

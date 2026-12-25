@@ -112,6 +112,15 @@ pub(crate) fn projects_folder_find(
     })
 }
 
+/// Shows where the person allows Atlas a folder that macOS keeps from it. No other system has such a page.
+#[tauri::command(async)]
+pub(crate) fn projects_folder_show_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return crate::blocking::in_place(super::show_folder_settings);
+    #[cfg(not(target_os = "macos"))]
+    Err("projects-no-folder-settings".to_string())
+}
+
 fn picked(title: &str) -> Option<PathBuf> {
     rfd::FileDialog::new().set_title(title).pick_folder()
 }

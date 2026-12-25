@@ -2,6 +2,8 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface ProjectsFolderOperations {
+  /** Lets Atlas open the picked folder as one, or the one project in or around it. */
+  projects_folder_as_one: { kind: 'fetch'; input: ProjectsFolderAsOneInput; output: AsOne; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
   /** Looks through the picked folder again, as after the person allowed it. */
   projects_folder_look_again: { kind: 'cue'; input: ProjectsFolderLookAgainInput; output: null; code: never };
   /** The projects of a picked folder that are open together, where that is newer than the page's answer. */
@@ -18,6 +20,12 @@ export interface ProjectsFolderActs {
   /** Opens or closes projects of the picked folder, and keeps the choice for the next time. */
   projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
 }
+
+export type AsOne = {
+/**
+ * Atlas may open it until it quits, as after the system's panel.
+ */
+path: string, };
 
 export type Ended = "whole" | "stopped" | "too-many" | "too-slow";
 
@@ -141,6 +149,8 @@ isTicked: boolean, facts: Facts, };
  * Each path is one the look or the open choice told.
  */
 export type ProjectsChange = { "kind": "only", paths: Array<string>, } | { "kind": "open", path: string, } | { "kind": "close", path: string, } | { "kind": "found", path: string, };
+
+export type ProjectsFolderAsOneInput = Record<symbol, never>;
 
 export type ProjectsFolderChangeInput = { change: ProjectsChange, };
 

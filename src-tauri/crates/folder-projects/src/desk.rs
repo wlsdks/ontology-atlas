@@ -36,6 +36,8 @@ pub struct Needs {
     /// Lets Atlas open the projects at these places until it quits, and nothing around them. It asks no
     /// disk that a project is on.
     pub allow: fn(&[PathBuf]),
+    /// Lets Atlas open the folder at this place as one until it quits, as after the system's panel.
+    pub allow_as_one: fn(&Path),
 }
 
 #[derive(Clone)]
@@ -252,6 +254,17 @@ impl Desk {
             });
         }
         Ok(place.to_string_lossy().into_owned())
+    }
+
+    /// Lets Atlas open what the look told as one: the picked folder, or the one project in or around it.
+    /// A folder of several is opened by its projects alone.
+    pub fn allow_as_one(&self) -> Result<PathBuf, NotOpened> {
+        let place = self.held().as_one().ok_or(NotOpened::NotListed)?;
+        if !(self.needs.may_open)(&place) {
+            return Err(NotOpened::AllGone);
+        }
+        (self.needs.allow_as_one)(&place);
+        Ok(place)
     }
 
     /// Opens exactly `chosen` of the projects that were shown. One that was not shown, as it is gone,
@@ -646,6 +659,15 @@ impl Held {
 
     fn open_folder(&self) -> Option<&Path> {
         self.open.as_ref().map(|open| &*open.kept.folder)
+    }
+
+    fn as_one(&self) -> Option<PathBuf> {
+        match self.told()? {
+            Look::Whole => self.folder.clone(),
+            Look::Nothing { .. } => self.folder.clone().filter(|_| self.is_over),
+            Look::One { path } | Look::Inside { path, .. } => Some(path.into()),
+            Look::Several { .. } | Look::Refused | Look::Gone => None,
+        }
     }
 
     /// What the look found, then what was added by hand.
