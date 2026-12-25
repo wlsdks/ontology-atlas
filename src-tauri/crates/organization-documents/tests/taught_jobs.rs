@@ -16,10 +16,11 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
-    AskedBlank, CopyNames, CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem,
-    KeepRefusal, KeptAnswer, LineRefusal, NotReadReason, PresentResult, RenameRefusal, RenamedJob,
-    RulesFile, RulesFolder, SaidWords, Signature, ToKeep, cases_request, judge_answer, judge_write,
-    keep_answer, overview, read_cases, read_folder, rename_job, undo_hand_write,
+    AskedBlank, CopyNames, CurrentFile, FileNow, FolderWorks, HandRefusal, HandWrite, HeadShape,
+    JobFileProblem, KeepRefusal, KeptAnswer, LineRefusal, LinkedJob, NamedWork, NotReadReason,
+    PresentResult, RenameRefusal, RenamedJob, RulesFile, RulesFolder, SaidWords, Signature, ToKeep,
+    cases_request, judge_answer, judge_write, keep_answer, link_job, overview, read_cases,
+    read_folder, rename_job, tell_taught_jobs, undo_hand_write,
 };
 use tempfile::TempDir;
 
@@ -92,8 +93,28 @@ impl Folder {
                 name,
                 sentence,
                 answer: Some(answer),
+                work: None,
             },
         })
+    }
+
+    fn linked(&self, work: Option<&str>) -> Result<LinkedJob, HeadShape> {
+        link_job(self.jobs().document(PATH).unwrap(), work)
+    }
+
+    /// The paths of the jobs each work of the folder says it was taught in.
+    fn told(&self) -> Vec<(String, Vec<String>)> {
+        let mut answer = overview(&read_folder(&self.root()), &day("2026-12-24"));
+        tell_taught_jobs(&mut answer, &self.jobs());
+        let bands = answer.work_bands.into_iter();
+        bands
+            .map(|band| {
+                (
+                    band.work,
+                    band.jobs.into_iter().map(|job| job.path).collect(),
+                )
+            })
+            .collect()
     }
 
     fn correct(
@@ -198,6 +219,7 @@ fn a_job_with_nothing_to_ask_is_kept_as_its_sentence() {
         name: "Minutes",
         sentence: "Turn my notes into minutes.",
         answer: None,
+        work: None,
     };
     let kept = folder.keep_all(&keep).unwrap();
     assert_eq!(kept.number, 1);
@@ -750,4 +772,182 @@ fn what_was_asked_goes_in_once_masked_and_not_beside_a_rule_of_its_name() {
         serde_json::json!({ "name": "Gift wrapping", "question": "How much is it? ******-******* </asked>" })
     );
     assert!(!request(&[]).prompt.contains("<asked>"));
+}
+
+const ORDER: &str = "organization/work/bean-order";
+
+fn work_document(title: &str) -> String {
+    format!(
+        "---\ntype: work\ntitle: {title}\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+    )
+}
+
+/// The example as any program may have written it: no `work:` line.
+fn unlinked(ending: &str) -> String {
+    EXAMPLE
+        .replacen("work: organization/work/quotes.md\n", "", 1)
+        .replace('\n', ending)
+}
+
+#[test]
+fn a_job_begun_from_a_work_names_it_and_a_rule_or_a_name_leaves_the_line() {
+    let folder = Folder::new();
+    folder.plant(&format!("{ORDER}.md"), &work_document("Bean order"));
+    let kept = folder
+        .keep_all(&ToKeep::NewJob {
+            name: "Quotes",
+            sentence: "Order beans.",
+            answer: None,
+            work: Some(ORDER),
+        })
+        .unwrap();
+    let head = "---\ntype: rules\ntitle: \"Quotes\"\nwork: \"organization/work/bean-order\"\n---\n";
+    assert!(folder.text(&kept.path).starts_with(head));
+    assert_eq!(folder.told(), [(ORDER.into(), vec![kept.path])]);
+
+    folder.keep(KEPT, "Day", "Monday.").unwrap();
+    assert!(folder.text(PATH).starts_with(head));
+    folder.plant(PATH, &folder.renamed(PATH, "Beans").unwrap().after);
+    assert!(
+        folder
+            .text(PATH)
+            .contains("\nwork: \"organization/work/bean-order\"\n")
+    );
+    // A part nobody can read takes the mark from no work.
+    folder.plant(
+        PATH,
+        &format!("{}\n## Half\n\nno rule\n", folder.text(PATH)),
+    );
+    assert_eq!(folder.told(), [(ORDER.into(), vec![PATH.into()])]);
+
+    // The document has another name now: the mark goes, and the job still opens.
+    std::fs::rename(
+        folder.0.path().join(format!("{ORDER}.md")),
+        folder.0.path().join("organization/work/beans.md"),
+    )
+    .unwrap();
+    assert_eq!(folder.told(), [("organization/work/beans".into(), vec![])]);
+    assert_eq!(folder.jobs().documents.len(), 1);
+}
+
+#[test]
+fn a_path_that_can_name_no_work_is_left_out_of_a_new_job_and_the_answer_is_kept() {
+    for path in [
+        "organization/roles/barista",
+        "../work/x",
+        "organization/work/_draft",
+        "a\nb: c",
+    ] {
+        let folder = Folder::new();
+        let kept = folder.keep_all(&ToKeep::NewJob {
+            name: "Quotes",
+            sentence: "Order beans.",
+            answer: None,
+            work: Some(path),
+        });
+        assert!(
+            folder
+                .text(&kept.unwrap().path)
+                .starts_with("---\ntype: rules\ntitle: \"Quotes\"\n---\n")
+        );
+    }
+}
+
+#[test]
+fn a_job_is_tied_to_a_work_and_let_go_with_every_other_byte_as_it_was() {
+    for ending in ["\n", "\r\n"] {
+        let folder = Folder::new();
+        let before = unlinked(ending);
+        folder.plant(PATH, &before);
+        let linked = folder.linked(Some(ORDER)).unwrap();
+        assert_eq!(linked.before, before);
+        assert_eq!(
+            linked.after,
+            before.replacen(
+                &format!("title: Quotes{ending}"),
+                &format!("title: Quotes{ending}work: \"{ORDER}\"{ending}"),
+                1
+            )
+        );
+        folder.plant(PATH, &linked.after);
+        assert_eq!(folder.linked(None).unwrap().after, before);
+        // A line of its own hand gives way where it stands.
+        let own = before.replacen(
+            "type: rules",
+            &format!("work: organization/work/old{ending}type: rules"),
+            1,
+        );
+        folder.plant(PATH, &own);
+        assert_eq!(
+            folder.linked(Some(ORDER)).unwrap().after,
+            own.replacen(
+                "work: organization/work/old",
+                &format!("work: \"{ORDER}\""),
+                1
+            )
+        );
+        assert_eq!(folder.linked(None).unwrap().after, before);
+    }
+    let folder = Folder::new();
+    let indented = unlinked("\n")
+        .replace("\ntype:", "\n  type:")
+        .replace("\ntitle:", "\n  title:");
+    folder.plant(PATH, &indented);
+    assert_eq!(folder.linked(Some(ORDER)), Err(HeadShape));
+}
+
+#[test]
+fn a_name_is_never_a_link_and_a_path_is_one_however_it_is_composed() {
+    let folder = Folder::new();
+    let decomposed = "organization/work/\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}";
+    folder.plant(&format!("{decomposed}.md"), &work_document("Quotes"));
+    folder.plant(PATH, &unlinked("\n"));
+    assert!(
+        folder.told().iter().all(|(_, jobs)| jobs.is_empty()),
+        "only the names are one"
+    );
+
+    folder.plant(PATH, &folder.linked(Some(decomposed)).unwrap().after);
+    assert!(
+        folder
+            .text(PATH)
+            .contains("work: \"organization/work/주문\""),
+        "written composed"
+    );
+    assert!(
+        folder
+            .told()
+            .iter()
+            .all(|(_, jobs)| jobs == &[PATH.to_string()])
+    );
+    let root = folder.root();
+    let works = FolderWorks::read(&root).unwrap();
+    for path in ["organization/work/주문", decomposed] {
+        assert_eq!(
+            works.work(path).map(|NamedWork { title, .. }| title),
+            Some("Quotes".into())
+        );
+    }
+}
+
+#[test]
+fn only_a_work_document_of_the_folder_is_a_work() {
+    let folder = Folder::new();
+    folder.plant(
+        "organization/work/goal.md",
+        &work_document("X").replace("type: work", "type: goal"),
+    );
+    folder.plant("organization/roles/lead.md", &work_document("X"));
+    let root = folder.root();
+    let works = FolderWorks::read(&root).unwrap();
+    for path in [
+        "organization/work/goal",
+        "organization/roles/lead",
+        "organization/work/gone",
+        "organization/work/goal.md",
+        "Bean order",
+        "",
+    ] {
+        assert_eq!(works.work(path), None, "{path}");
+    }
 }
