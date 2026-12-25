@@ -250,6 +250,7 @@ fn secret_read_patterns() -> Vec<String> {
 /// Not inherited from `~/.codex/config.toml`. The `ontology-atlas` block gates the vault's own
 /// project registration, which a session loads even from an isolated home (decision (111)).
 /// Its `command`/`args` are placeholders: codex merges this env into the vault's own entry, and `crates/mcp-server/src/consent/mod.rs` reads the switch.
+/// `launch/codex_config.rs` says above it which of the two questions about a write stays.
 const ISOLATED_CODEX_CONFIG: &str = r#"approval_policy = "on-request"
 sandbox_mode = "read-only"
 

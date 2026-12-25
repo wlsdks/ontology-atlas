@@ -13,6 +13,7 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 
 const bridge = vi.hoisted(() => ({
   starts: 0,
+  vaultServerAsks: undefined as boolean | undefined,
   /** A handle to hold process startup — this is what creates "while starting". */
   release: null as (() => void) | null,
   listener: null as ((line: string) => void) | null,
@@ -67,8 +68,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     });
     return 'fetched';
   },
-  startAcpSession: async (runtimeId: string) => {
+  startAcpSession: async (runtimeId: string, _cwd: string, options?: { vaultServerAsks?: boolean }) => {
     bridge.starts += 1;
+    bridge.vaultServerAsks = options?.vaultServerAsks;
     bridge.tellsModeChanges = runtimeId === 'claude-acp';
     // The first call is held — meanwhile a second one gets its chance to enter.
     await new Promise<void>((resolve) => {
@@ -1473,6 +1475,7 @@ describe('the adapter moves the session itself', () => {
     );
     const first = result.current.start();
     await waitFor(() => expect(bridge.starts).toBe(1));
+    expect(bridge.vaultServerAsks, 'Codex is told not to ask about a write the server asks about').toBe(true);
     await act(async () => {
       bridge.release?.();
       await first;
