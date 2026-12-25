@@ -318,12 +318,12 @@ module that is none of the named places fails with "a new domain starts as a cra
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
-`secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
+`secrets` and `app_shell`; `llm`; what reads or keeps beside a vault
 (`connectors`, `source_text`);
-`git`; `workarounds` and `vault_agent_tools`;
+`git`; `workarounds`;
 `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
-hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
+hears of a changed folder, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
 lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
@@ -339,7 +339,7 @@ built. The names are working names, settled as each leaves.
 | `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
 | `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
-| `vault-agent` | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
+| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources stays in `src/llm/source.rs`, for `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
 | `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
@@ -372,7 +372,7 @@ that the list does not, the list holds. A dev-dependency that closes a circle is
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
-what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. RFC 3339
+what a program printed and finds the home folder, the terminal profiles below it and the server beside the app is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. RFC 3339
 text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 
@@ -513,7 +513,7 @@ operating system answers `Unknown(NoSource)` (R-STATE-6, in
 conversation, until its pipe peer check exists ("This agent cannot use Atlas's tools on Windows
 yet", in the conversation's header); the keeper, so conversations end when Atlas closes. On Linux,
 the AppImage runs from a mount that goes away when the app exits, so the keeper is copied to app
-data before it starts, as the tool server's stable copy already is (`agent_setup/stable_copy.rs`).
+data before it starts, as the tool server's stable copy already is (`vault-agent/src/agent_setup/stable_copy.rs`).
 
 *Why one job object for every started program on Windows.* (a) `taskkill /T` as today: it follows
 parent links, which miss a grandchild whose parent has ended, and a timed-out Git read kills nothing

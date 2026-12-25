@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const ROOT = process.cwd();
-const HOST = 'src-tauri/src/vault_agent_tools.rs';
+const HOST = 'src-tauri/crates/vault-agent/src/vault_agent_tools.rs';
 const PAGE = 'src/widgets/vault-agent-panel/model/approval-outcome.ts';
 
 function unansweredArms(source: string): { asked: string; code: string }[] {

@@ -3,7 +3,7 @@ allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 
 # The ways to another program or a socket. The app crate allows the lint and the agent turn's tree
-# denies it (`src/llm/agent_turn.rs`). A type is refused wherever it is named, so `Command::new`,
+# denies it (`crates/vault-agent/src/llm/agent_turn.rs`). A type is refused wherever it is named, so `Command::new`,
 # a `use` and a fully spelled path are all caught. Clippy resolves each path to the item named, so
 # an alias, a re-export or a macro cannot hide a use.
 disallowed-types = [

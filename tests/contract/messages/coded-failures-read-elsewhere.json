@@ -137,7 +137,7 @@
     "reader": "model",
     "read": [
       {
-        "file": "src-tauri/src/llm/agent_turn/tool_branches.rs"
+        "file": "src-tauri/crates/vault-agent/src/llm/agent_turn/tool_branches.rs"
       }
     ],
     "why": "Held writes passed the same static allow-list, so Apply cannot meet it; inside a turn the model reads it as the tool's result."

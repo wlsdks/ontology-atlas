@@ -26,10 +26,10 @@ holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
 | The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` |
 | Nothing but the page can run a conversation | a run of a bot, and Running's "start one here", have no way in |
 | Four threads per conversation | N9 |
-| Two engines | the API runner already runs in Rust with its own loop and state (`llm/agent_turn/`, N8), apart from the protocol client in the page |
+| Two engines | the API runner already runs in Rust with its own loop and state (`vault-agent/src/llm/agent_turn/`, N8), apart from the protocol client in the page |
 
 What is already right: the API runner's loop reaches everything outside itself through four traits,
-`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:83-102`), and its
+`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `vault-agent/src/llm/agent_turn/rounds.rs:83-102`), and its
 behaviour is pinned by goldens taken from the TypeScript loop it replaced. That is the seam the
 engine is built on, and the method the protocol runner's move repeats.
 
@@ -77,7 +77,7 @@ resolver has.
 | Runner | Speaks to | Through | Today |
 |---|---|---|---|
 | protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
-| API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `llm/agent_turn/rounds.rs`, already Rust |
+| API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `vault-agent/src/llm/agent_turn/rounds.rs`, already Rust |
 
 A new kind of agent is a new runner or, far more often, a new adapter for the protocol runner
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
@@ -270,7 +270,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Stop a turn; End an agent; a fix worktree's Discard | Stop refuses the open card, cancels, and ends the process after 5 s (`use-acp-session.ts:692-705`); End ends the process group, the tool server child with it (`acp/session.rs:815-821`, `:449`); Discard ends every agent of the fix, then deletes the worktree and branch, and stops if an end fails (`workarounds/fix_worktree.rs:107-124`) | `turn_cancel`, `agent_end` and the worktree act: the open cards are refused at once, the tool server ends with its agent's group (a job object on Windows), a keeper holding the agent ends it; an End of a run's task agent pauses that task, and the supervisor starts no new attempt for it until the person allows it | S17; S22 for a run's task agent; S12 for Discard |
 | Withdraw, change or switch off a bot (an allowance, a round's switch, an edited definition) | a running pass stops at once through a subscription (`use-rounds-runner.ts:427`, `:502-504`), and the pass's next turn is refused (`:644`) | every live task agent of its runs narrowed at once to ask the person; the run pauses; the supervisor checks the allowance's hash and generation before every reserved step (R-BOT-5), so nothing more is reserved; the run's waiting cards are refused "this bot was withdrawn"; the clock of standing work starts no due run. Today's at-once stop is kept | S22: withdraw during a live run; no step is reserved after it, the next write of a task agent gets a card, no due run starts |
 | Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it; its file and key are removed by their own logged acts | S17: on a full disk, the holders end at once and the file and key are removed after the log returns |
-| Clear an LLM key; switch a connection off | the key is read at each send (`llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
+| Clear an LLM key; switch a connection off | the key is read at each send (`vault-agent/src/llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | nothing more: the request in flight sends nothing further, and a download the person started is the person's and goes on | none |
 | Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | the slice that adds one |
 

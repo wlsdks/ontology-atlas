@@ -260,7 +260,7 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
   test('the MCP program is asked for only by a change a lane starts it for', () => {
     const ask = (paths) => fastCheckPlan(paths).asksProgram;
     assert.equal(ask(['src-tauri/crates/ontology-graph/src/lib.rs']), false, 'a Rust-only change starts no lane that asks the program');
-    assert.equal(ask(['src-tauri/src/agent_setup.rs', 'src/app/main.tsx']), false);
+    assert.equal(ask(['src-tauri/crates/vault-agent/src/agent_setup.rs', 'src/app/main.tsx']), false);
     assert.equal(ask(['mcp/src/index.js']), true, 'the mcp lane starts it');
     assert.equal(ask(['cli/package.json']), true);
     assert.equal(ask(['scripts/mcp/server-build/build-stale-server.test.mjs']), true, 'a script test whose imports enter mcp/ starts it');

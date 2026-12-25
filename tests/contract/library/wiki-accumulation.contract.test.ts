@@ -11,7 +11,7 @@ import { accumulationCases } from '../../fixtures/wiki-accumulation-cases.mjs';
  * each read and the oracle's proposal and holds them, and the suggestions, to this recording.
  */
 const recorded = JSON.parse(
-  readFileSync(join(import.meta.dirname, '../../../src-tauri/src/llm/agent_turn/goldens/typescript/wiki-accumulation.json'), 'utf8'),
+  readFileSync(join(import.meta.dirname, '../../../src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/typescript/wiki-accumulation.json'), 'utf8'),
 ) as {
   cases: {
     name: string;

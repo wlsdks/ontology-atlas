@@ -10,12 +10,12 @@ import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-prot
  * The app's local Compile turn inside the faked app runtime of a browser spec. Each `compile_turn`
  * replays the events and the end the Rust turn gave for the same folder and request
  * (`goldens/compile-streams.json`), and refuses a request that differs from the recorded one. What
- * the turn reads, sends and proposes is proven in `src-tauri/src/llm/agent_turn/compile/`.
+ * the turn reads, sends and proposes is proven in `src-tauri/crates/vault-agent/src/llm/agent_turn/compile/`.
  */
 
 const read = <T,>(path: string) => JSON.parse(readFileSync(join(import.meta.dirname, '../..', path), 'utf8')) as T;
 const scripts = read<{ turns: { name: string; mtime: number; files: Record<string, string>; turn: Omit<CompileTurnRequest, 'brief' | 'vaultPath'> }[] }>('tests/fixtures/local-compile-turns.json').turns;
-const streams = read<{ turns: { name: string; events: AgentTurnEvent[]; end: CompileTurnEnd }[] }>('src-tauri/src/llm/agent_turn/goldens/compile-streams.json').turns;
+const streams = read<{ turns: { name: string; events: AgentTurnEvent[]; end: CompileTurnEnd }[] }>('src-tauri/crates/vault-agent/src/llm/agent_turn/goldens/compile-streams.json').turns;
 
 export type CompileTurnName = 'records' | 'release-date';
 

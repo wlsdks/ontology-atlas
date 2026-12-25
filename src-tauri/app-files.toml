@@ -449,19 +449,19 @@ format_of = "Codex"
 [[file]]
 place = "app-data"
 path = "bin/<program>"
-owner = "ontology_atlas::agent_setup::stable_copy"
+owner = "vault_agent::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
-told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+told_apart_by = "vault_agent::agent_setup::stable_copy"
 newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "bin/<program>.version"
-owner = "ontology_atlas::agent_setup::stable_copy"
+owner = "vault_agent::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
-told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+told_apart_by = "vault_agent::agent_setup::stable_copy"
 newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
