@@ -20,7 +20,8 @@ measured and what comes later live in
 `/teach` is first on the rail of an organization folder, and `g h` goes to it. A
 folder with no typed document opens here, with only Organization, Git and Agents
 beside it on the rail; one with a typed document opens on Today. A taught job is
-not a typed document, so teaching one adds no tile. In the app the address moves
+not a typed document, so teaching one adds no tile. A folder list counts a folder that
+holds only taught jobs by its jobs. In the app the address moves
 a codebase folder to its map and a notice says why; the website answers with the
 not-found screen.
 
@@ -100,6 +101,19 @@ Before the first job the panel holds one field and nothing else.
   page. A file or a part of one that cannot be read says so with a press that opens
   the file, and nothing asks to delete it: it may hold two people's rules after a
   merge.
+- **Another name, or taking a job away.** A press on the open job's tab opens
+  **Rename** and **Remove job** under it. A new name changes the title in the
+  job's file, which keeps its place and its rules; a name another job has is
+  refused, and what was typed stays. A removal says what goes and which file, and
+  takes the file only while it still is what it was when the question opened;
+  with unsaved words on that file in the editor it is refused. The next job then
+  opens. Neither is offered for a file that cannot be read.
+- **Undo of the last change.** One change of the page can be taken back at a time,
+  the last one, from its notice and with Command+Z outside a field. After a
+  removal the title bar holds its Undo too, until another change, a press on its
+  cross or the end of Atlas: the file returns byte for byte, with the results and
+  the typed words, and what was still to be done waits for a press. A file somebody
+  changed or made there since is left alone, and the page says so.
 - **Coming back.** The last job used is open with its rules on the page and its
   field ready. Opening another folder stops what was going on here; until Atlas
   quits, every typed word, case and result waits for the return, with a press that

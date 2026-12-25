@@ -253,3 +253,8 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   seconds; 12 pasted ones were stopped twice and gone on with; every sum in their letters was right, and the discount began at the 21st cup as
   the rule says. A phone number whose first digits were written as words was sent as typed, as the page warns. Who decided an answer was lost
   when it was taken back or its case was left; it now stays with the typed words.
+- 2026-12-25: slice 2 is built. Both acts stand under the open job's tab, because the thing a person wants to rename is its name; a button in
+  the title row did not say which job it meant. A rename keeps the file's place, so whatever names the job goes on finding it. One
+  Undo serves the page, as on the other organization screens: a rename takes the place of a removal's Undo, or Command+Z right after a
+  rename would have brought back a job removed earlier. The page saves and removes the file with the checked saves every screen uses; Rust
+  adds only the rule for a name, as an operation that writes nothing.
