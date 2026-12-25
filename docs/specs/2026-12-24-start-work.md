@@ -379,3 +379,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   the middle of a rebase, a merge or a bisect answers so in place of counts. Two tasks overlap on a concept that cites the files
   of both or on one path; `pane.folderOf` and a folder's name are no overlap. A file under a Git filter, such as Git LFS, is
   named without line counts, because counting them would start the filter.
+- 2026-12-25: a review of that read on real worktrees changed it. It writes nothing, Git's index neither. A file under a filter
+  is left out unless Git's own records show it changed, and the total then says at least. A worktree someone locked is
+  read. What counts as main's now also comes from the task's merges and from its branch's reflog, so another task that lands
+  by a fast-forward leaves no files with this one. Without that reflog the read shows too little rather than another's work,
+  and a task that main fast-forwarded to shows nothing. Counting a new file's lines means that Atlas opens it. The former
+  row of the fourteenth exception already allowed changed paths with line counts and hashes, so this widens nothing; the
+  owner was not asked about it in these words.
