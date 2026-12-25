@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{Receiver, channel};
 
 use confined_files::{EntryKind, ProbeFolder};
 
@@ -20,28 +20,56 @@ pub(crate) enum Standing {
 }
 
 /// Whether a folder that `may_open` accepts stands at each of `places`, which belong to the choice in
-/// `top`. Each may wait for its disk, all together no longer than `within`.
+/// `top`.
 pub(crate) fn standing(
     places: impl IntoIterator<Item = PathBuf>,
     top: &Path,
     may_open: fn(&Path) -> bool,
-    within: Option<Duration>,
 ) -> HashMap<PathBuf, Standing> {
-    let mut asker = Asker::new(Arc::new(Unopened), Arc::default());
-    let began = Instant::now();
-    let ask = |place: PathBuf| {
-        let left = within.map(|within| within.saturating_sub(began.elapsed()));
-        let (at, own_top) = (place.clone(), top.to_path_buf());
-        let answer = asker.ask_within(left, move |_: &Unopened| {
-            match stands_at(&at, &own_top) {
-                // As one of another spelling, or below a link.
-                Standing::There if !may_open(&at) => Standing::Gone,
-                stands => stands,
-            }
-        });
-        (place, answer.unwrap_or(Standing::Unknown))
-    };
-    places.into_iter().map(ask).collect()
+    let places = places.into_iter().collect();
+    ask([(top.to_path_buf(), places)], may_open)
+        .into_iter()
+        .collect()
+}
+
+/// Asks about the projects of each picked folder, and tells each answer as it comes, until all have
+/// one. Those of one folder, and any beside it, are asked on a thread of their own, so a disk that
+/// hangs holds up only what is likely to be on it.
+pub(crate) fn ask(
+    folders: impl IntoIterator<Item = (PathBuf, Vec<PathBuf>)>,
+    may_open: fn(&Path) -> bool,
+) -> Receiver<(PathBuf, Standing)> {
+    let (tell, told) = channel();
+    for (top, places) in folders {
+        let mut on_one_disk: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+        for place in places {
+            let near = if place.starts_with(&top) {
+                top.clone()
+            } else {
+                place.parent().unwrap_or(&place).to_path_buf()
+            };
+            on_one_disk.entry(near).or_default().push(place);
+        }
+        for places in on_one_disk.into_values() {
+            let (tell, top) = (tell.clone(), top.clone());
+            std::thread::spawn(move || {
+                let mut asker = Asker::new(Arc::new(Unopened), Arc::default());
+                for place in places {
+                    let (at, own_top) = (place.clone(), top.clone());
+                    let answer = asker.ask(move |_: &Unopened| {
+                        match stands_at(&at, &own_top) {
+                            // As one of another spelling, or below a link.
+                            Standing::There if !may_open(&at) => Standing::Gone,
+                            stands => stands,
+                        }
+                    });
+                    // Nobody listens any more once the app quits.
+                    let _ = tell.send((place, answer.unwrap_or(Standing::Unknown)));
+                }
+            });
+        }
+    }
+    told
 }
 
 #[derive(PartialEq, Eq)]

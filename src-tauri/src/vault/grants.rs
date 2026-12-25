@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
 use narrowing::covers;
-pub(crate) use narrowing::{ListedFolder, MapCode, TakenOff, place_of};
+pub(crate) use narrowing::{ListedBy, ListedFolder, MapCode, TakenOff, place_of};
 use record::{change_record, read_persisted, read_record};
 
 mod narrowing;
@@ -1048,6 +1048,7 @@ mod tests {
         let gone_folder = ListedFolder {
             place: gone.clone(),
             code: MapCode::Known(Vec::new()),
+            by: ListedBy::Row,
         };
         let off = TakenOff {
             removed: &[gone_folder],

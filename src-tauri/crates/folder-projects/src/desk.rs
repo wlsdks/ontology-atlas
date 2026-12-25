@@ -6,8 +6,9 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use atlas_contract::wire;
 use confined_files::{prune_set_aside, remove_left_temporaries};
@@ -18,11 +19,11 @@ use crate::choices::{Choices, Start};
 use crate::kept::{Followed, KeptFolder, Sighting};
 use crate::look::{Alone, Looked, Looking, Unopened, look_alone, look_in};
 use crate::opened::{NotOpened, OpenState, OpenedSeen};
-use crate::standing::{Standing, standing};
+use crate::standing::{Standing, ask, standing};
 
-/// How long a launch waits for the disks its projects are on. One that is late is let open once its
-/// folder is opened.
-const LAUNCH_WAITS: Duration = Duration::from_secs(2);
+/// How long a launch waits for the disks its projects are on: past one that hangs. A project whose
+/// answer comes later is let open then.
+const LAUNCH_WAITS: Duration = Duration::from_secs(3);
 
 /// What the desk asks of the app.
 #[derive(Clone, Copy)]
@@ -71,8 +72,12 @@ struct Held {
 pub struct Leaving {
     /// Ever opened from it; `None` where no choice is kept for it.
     pub projects: Option<Vec<PathBuf>>,
+    /// Where they stood before they moved.
+    pub former: Vec<PathBuf>,
     /// Ever opened from another picked folder, which Atlas may open still.
     pub elsewhere: Vec<PathBuf>,
+    /// The other picked folders, which are not granted themselves.
+    pub other_folders: Vec<PathBuf>,
 }
 
 /// Why a choice was not dropped.
@@ -116,11 +121,40 @@ impl Desk {
             log::error!("the choices of projects could not be read: {why}");
             Vec::new()
         });
-        let opened = folders.iter().flat_map(KeptFolder::ever_opened);
-        let opened: HashSet<PathBuf> = opened.map(Path::to_path_buf).collect();
-        // Only whether each is there is asked here, for which any folder above will do.
-        let there = self.there_of(opened, Path::new(""), Some(LAUNCH_WAITS));
-        (self.needs.allow)(&Vec::from_iter(there));
+        let opened = |one: KeptFolder| {
+            let opened = one.ever_opened().map(Path::to_path_buf).collect();
+            (one.folder, opened)
+        };
+        let answers = ask(folders.into_iter().map(opened), self.needs.may_open);
+        let ends = Instant::now() + LAUNCH_WAITS;
+        let mut there = Vec::new();
+        let is_all_told = loop {
+            match answers.recv_timeout(ends.saturating_duration_since(Instant::now())) {
+                Ok((place, Standing::There)) => there.push(place),
+                Ok(_) => {}
+                Err(why) => break why == RecvTimeoutError::Disconnected,
+            }
+        };
+        (self.needs.allow)(&there);
+        if !is_all_told {
+            let desk = self.clone();
+            std::thread::spawn(move || desk.allow_late(&answers));
+        }
+    }
+
+    fn allow_late(&self, answers: &Receiver<(PathBuf, Standing)>) {
+        let there = answers.iter().filter(|(_, is)| *is == Standing::There);
+        for (place, _) in there {
+            let _turn = self.turn();
+            // Its folder may have left the list since.
+            let folders = self.choices.all().unwrap_or_default();
+            let mut folders = folders
+                .iter()
+                .filter_map(|one| self.choices.of(&one.folder));
+            if folders.any(|one| one.ever_opened().any(|opened| opened == place)) {
+                (self.needs.allow)(&[place]);
+            }
+        }
     }
 
     /// Looks through `folder` in place of the one before.
@@ -238,7 +272,7 @@ impl Desk {
         let kept = self.choices.of(&folder);
         let not_shown = kept.iter().flat_map(KeptFolder::open);
         places.extend(not_shown.map(Path::to_path_buf));
-        let there = self.there_of(places, &folder, None);
+        let there = self.there_of(places, &folder);
         if chosen.is_disjoint(&there) {
             return Err(NotOpened::AllGone);
         }
@@ -257,7 +291,7 @@ impl Desk {
     /// and what is new.
     pub fn reopen(&self, folder: &Path) -> Result<(), NotOpened> {
         let before = self.chosen_in(folder)?;
-        let there = self.there_of(before.open().map(Path::to_path_buf), folder, None);
+        let there = self.there_of(before.open().map(Path::to_path_buf), folder);
         let _turn = self.turn();
         let kept = self.chosen_in(folder)?;
         let is_kept = self.choices.is_saved(folder);
@@ -289,7 +323,7 @@ impl Desk {
         let open = self.open_state()?;
         let folder = open.kept.folder.clone();
         let mut there = self.there_elsewhere(&open);
-        let is_there = is_open && !(self.there_of([path.to_path_buf()], &folder, None)).is_empty();
+        let is_there = is_open && !(self.there_of([path.to_path_buf()], &folder)).is_empty();
         let _turn = self.turn();
         let mut open = self.open_state()?;
         let new = open.take_new(path);
@@ -333,7 +367,7 @@ impl Desk {
         let open = self.open_state()?;
         let folder = open.kept.folder.clone();
         let to = &one.path;
-        let mut there = self.there_of([to.clone()], &folder, None);
+        let mut there = self.there_of([to.clone()], &folder);
         let is_there = !there.is_empty();
         there.extend(self.there_elsewhere(&open));
         let _turn = self.turn();
@@ -356,15 +390,19 @@ impl Desk {
         Ok(())
     }
 
-    /// Drops the choice in `folder` once `take` took what leaves with it. No choice changes meanwhile,
-    /// so none can bring back what is being taken.
+    /// Drops the choice in `folder` once `take` took what leaves with it, which may wait for a disk.
+    /// Nothing of the folder is opened or changed meanwhile, and every other choice may.
     pub fn forget(
         &self,
         folder: &Path,
         take: impl FnOnce(&Leaving) -> Result<(), String>,
     ) -> Result<(), NotForgotten> {
-        let _turn = self.turn();
         self.refuse_newer(Some(folder))?;
+        let _leaves = {
+            // A change that had begun ends first.
+            let _turn = self.turn();
+            self.choices.leaves(Some(folder))
+        };
         let (this, others): (Vec<_>, Vec<_>) = (self.choices.all().map_err(not_stored)?)
             .into_iter()
             .partition(|one| one.folder == folder);
@@ -372,12 +410,19 @@ impl Desk {
             let opened = folders.iter().flat_map(KeptFolder::ever_opened);
             opened.map(Path::to_path_buf).collect()
         };
+        let former = this.iter().flat_map(|one| &one.projects);
         let leaving = Leaving {
             projects: (!this.is_empty()).then(|| opened(&this)),
+            former: former.flat_map(|one| one.former.clone()).collect(),
             elsewhere: opened(&others),
+            other_folders: others.into_iter().map(|one| one.folder).collect(),
         };
-        take(&leaving).map_err(NotForgotten::NotTaken)?;
-        self.drop_choice(Some(folder))
+        let taken = take(&leaving).map_err(NotForgotten::NotTaken);
+        // Where no choice is there to try again by, what is left of a look goes in any case.
+        if taken.is_ok() || leaving.projects.is_none() {
+            self.drop_choice(Some(folder))?;
+        }
+        taken
     }
 
     /// As [`Self::forget`], of every folder.
@@ -385,8 +430,11 @@ impl Desk {
         &self,
         take: impl FnOnce() -> Result<(), String>,
     ) -> Result<(), NotForgotten> {
-        let _turn = self.turn();
         self.refuse_newer(None)?;
+        let _leaves = {
+            let _turn = self.turn();
+            self.choices.leaves(None)
+        };
         take().map_err(NotForgotten::NotTaken)?;
         self.drop_choice(None)
     }
@@ -399,6 +447,7 @@ impl Desk {
     }
 
     fn drop_choice(&self, folder: Option<&Path>) -> Result<(), NotForgotten> {
+        let _turn = self.turn();
         self.choices.forget(folder).map_err(not_stored)?;
         let is_dropped = |one: &Path| folder.is_none_or(|folder| one == folder);
         let mut held = self.held();
@@ -447,7 +496,7 @@ impl Desk {
         let listed = open.kept.projects.iter().map(|one| one.path.clone());
         let seen = looked.sightings.iter().map(|one| one.path.clone());
         let places: HashSet<PathBuf> = listed.chain(seen).collect();
-        let stands = standing(places, folder, self.needs.may_open, None);
+        let stands = standing(places, folder, self.needs.may_open);
         let there: HashSet<PathBuf> = (stands.iter())
             .filter(|(_, stands)| **stands == Standing::There)
             .map(|(path, _)| path.clone())
@@ -522,7 +571,7 @@ impl Desk {
         let others = (kept.iter().flat_map(KeptFolder::open))
             .filter(|path| !open.kept.is_open(path))
             .map(Path::to_path_buf);
-        self.there_of(others, folder, None)
+        self.there_of(others, folder)
     }
 
     /// Those of `places`, of the choice in `folder`, that stand there and may be opened.
@@ -530,9 +579,8 @@ impl Desk {
         &self,
         places: impl IntoIterator<Item = PathBuf>,
         folder: &Path,
-        within: Option<Duration>,
     ) -> HashSet<PathBuf> {
-        standing(places, folder, self.needs.may_open, within)
+        standing(places, folder, self.needs.may_open)
             .into_iter()
             .filter(|(_, stands)| *stands == Standing::There)
             .map(|(path, _)| path)

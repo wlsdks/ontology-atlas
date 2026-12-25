@@ -73,8 +73,10 @@ pub(crate) fn folder_to_look_through(picked: &Path) -> Result<PathBuf, String> {
 /// Whether a project of a picked folder may be opened: a real place that a picker accepts, so not one
 /// that a link took the place of.
 pub(crate) fn may_open_project(project: &Path) -> bool {
-    let is_itself = confined_files::real_path(project)
-        .is_ok_and(|real| grants::comparable(&real) == grants::comparable(project));
+    // In whichever spelling Windows gives a long path.
+    let is_itself = confined_files::real_path(project).is_ok_and(|real| {
+        confined_files::is_within(&real, project) && confined_files::is_within(project, &real)
+    });
     is_itself && project.is_dir() && vault_root_rejection(project).is_none()
 }
 

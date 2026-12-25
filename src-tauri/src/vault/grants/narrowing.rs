@@ -17,6 +17,18 @@ const LINKS_FOLLOWED: usize = 40;
 pub(crate) struct ListedFolder {
     pub(crate) place: PathBuf,
     pub(crate) code: MapCode,
+    pub(crate) by: ListedBy,
+}
+
+/// What stands for a folder on the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListedBy {
+    Row,
+    /// A row whose projects were chosen: only their choice grants them, and the folder is granted
+    /// nothing, so a removal records neither.
+    RowOfChoices,
+    /// The choice in a picked folder, without a row of its own.
+    Choice,
 }
 
 /// The code folders a map reads.
@@ -91,6 +103,7 @@ impl TakenOff<'_> {
         let added = self
             .staying
             .iter()
+            .filter(|folder| folder.by == ListedBy::Row)
             .map(|folder| comparable(&folder.place))
             .filter(|place| {
                 covers(taken.iter().copied(), place) && !covers(left.iter().copied(), place)
@@ -129,9 +142,9 @@ impl TakenOff<'_> {
     }
 
     fn is_listed_still(&self, root: &Path) -> bool {
-        self.staying
-            .iter()
-            .any(|folder| comparable(&folder.place) == comparable(root))
+        self.staying.iter().any(|folder| {
+            folder.by != ListedBy::Choice && comparable(&folder.place) == comparable(root)
+        })
     }
 
     /// The removed folders, but one that another row lists by another name.

@@ -2,47 +2,61 @@
 //! keeps of the projects that were opened from it, and the choice itself, which is what grants them.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use folder_projects::{Desk, NotForgotten};
 
 use super::grants::{keep_chosen_project, place_of};
-use super::index::{Known, PERMISSION_NOT_FOUND, forget_every_grant, forget_folder};
+use super::index::{Known, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder};
 use crate::coded_error::coded;
 
-/// As [`forget_folder`]. What a picked folder still has open stays, whichever row goes. A project of
-/// the folder that leaves with a row of its own is granted by that row from then on. When one could not
-/// be taken, the choice stays, and with it the row to try again by.
+/// As [`forget_folder`]. What a picked folder still has open stays, whichever row goes. When one could
+/// not be taken, the choice stays, and with it the row to try again by.
 pub(super) fn forget(
     desk: &Desk,
     root_path: &str,
-    listed: &[String],
+    rows: &[String],
     forget_history: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
-    let said = |path: &Path| path.to_string_lossy().into_owned();
     let taken = desk.forget(Path::new(root_path), |leaving| {
-        let mut staying = listed.to_vec();
-        staying.extend(leaving.elsewhere.iter().map(|path| said(path)));
-        let Some(projects) = &leaving.projects else {
-            return forget_folder(root_path, staying, Known::ByItsGrant, &forget_history);
+        let staying = Staying {
+            rows,
+            folders_of_choices: &leaving.other_folders,
+            chosen: &leaving.elsewhere,
         };
+        let forget = |folder: &str, known| forget_folder(folder, &staying, known, &forget_history);
+        let Some(projects) = &leaving.projects else {
+            return forget(root_path, Known::ByItsGrant);
+        };
+        let rows: Vec<PathBuf> = rows.iter().map(|row| place_of(Path::new(row))).collect();
         for project in projects {
-            let has_a_row = |row: &String| place_of(Path::new(row)) == place_of(project);
-            if listed.iter().any(has_a_row) {
-                keep_chosen_project(project);
-                continue;
-            }
-            let staying = staying.clone();
-            forget_folder(&said(project), staying, Known::Chosen, &forget_history)?;
+            keep_rows_in(project, &rows, &leaving.other_folders);
+            forget(&project.to_string_lossy(), Known::Chosen)?;
+        }
+        for place in leaving
+            .former
+            .iter()
+            .filter(|place| !projects.contains(place))
+        {
+            forget(&place.to_string_lossy(), Known::Chosen)?;
         }
         // Only its projects were granted, unless the person also opened it as one.
-        let itself = forget_folder(root_path, staying, Known::ByItsGrant, &forget_history);
-        itself.or_else(|why| {
+        forget(root_path, Known::ByItsGrant).or_else(|why| {
             let was_not_granted = why.starts_with(PERMISSION_NOT_FOUND);
             was_not_granted.then_some(()).ok_or(why)
         })
     });
     taken.map_err(refusal)
+}
+
+/// A row at a project that leaves, or at a map in it, was granted by the choice, and by itself from
+/// here on.
+fn keep_rows_in(project: &Path, rows: &[PathBuf], folders_of_choices: &[PathBuf]) {
+    let inside = (rows.iter())
+        .filter(|row| confined_files::is_within(project, row) && !folders_of_choices.contains(row));
+    for row in inside {
+        keep_chosen_project(row);
+    }
 }
 
 pub(super) fn forget_everything(desk: &Desk) -> Result<(), String> {
@@ -266,5 +280,112 @@ mod tests {
                 .unwrap_err()
                 .starts_with("folder-list-newer")
         );
+    }
+
+    fn plant(folder: &TestFolder, project: &str) {
+        let git = folder.join(project).join(".git");
+        std::fs::create_dir_all(&git).unwrap();
+        std::fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
+    /// Opened alone, as by a pick of the folder itself.
+    fn picked_alone(place: &Path) {
+        crate::vault::grants::grant_vault_root(place);
+    }
+
+    #[test]
+    fn a_row_above_a_picked_folder_records_neither_the_folder_nor_its_projects() {
+        let folder = TestFolder::canonical("chosen-projects-below-a-row");
+        let scope = grants_of(&folder);
+        plant(&folder, "home/dev/secret");
+        plant(&folder, "home/dev/shop");
+        picked_alone(&folder.join("home"));
+        let desk = opened(&folder);
+        open(&desk, &folder, "home/dev", &["home/dev/shop"]);
+        let [home, dev] = ["home", "home/dev"].map(|name| said(&folder.join(name)));
+        let rows = std::slice::from_ref(&dev);
+        assert_eq!(forget(&desk, &home, rows, |_| Ok(())), Ok(()));
+        drop(scope);
+        let (scope, desk) = launch(&folder);
+        assert!(is_vault_granted(&folder.join("home/dev/shop")));
+        for left_out in ["home", "home/dev", "home/dev/secret"] {
+            assert!(!is_vault_granted(&folder.join(left_out)), "{left_out}");
+        }
+        assert_eq!(forget(&desk, &dev, &[], |_| Ok(())), Ok(()));
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(!is_vault_granted(&folder.join("home/dev/shop")));
+    }
+
+    #[test]
+    fn a_project_s_own_grant_goes_with_its_own_row() {
+        let folder = TestFolder::canonical("chosen-projects-twice");
+        let scope = grants_of(&folder);
+        plant(&folder, "dev/shop");
+        picked_alone(&folder.join("dev/shop"));
+        let desk = opened(&folder);
+        let [dev, shop] = ["dev", "dev/shop"].map(|name| said(&folder.join(name)));
+        let kept = |_: &Path| -> io::Result<()> { panic!("deleted") };
+        assert_eq!(
+            forget(&desk, &shop, std::slice::from_ref(&dev), kept),
+            Ok(())
+        );
+        drop(scope);
+        // Without the choices, nothing grants it any more.
+        let scope = grants_of(&folder);
+        assert!(!is_vault_granted(&folder.join("dev/shop")));
+        drop(scope);
+        assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
+    }
+
+    #[test]
+    fn a_map_with_a_row_of_its_own_in_a_project_keeps_its_grant_when_the_folder_goes() {
+        let folder = TestFolder::canonical("chosen-projects-map-row");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        std::fs::create_dir_all(folder.join("dev/shop/atlas")).unwrap();
+        let [dev, map] = ["dev", "dev/shop/atlas"].map(|name| said(&folder.join(name)));
+        assert_eq!(forget(&desk, &dev, &[map], |_| Ok(())), Ok(()));
+        drop(scope);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&folder.join("dev/shop/atlas")));
+        assert!(!is_vault_granted(&folder.join("dev/shop")));
+    }
+
+    #[test]
+    fn what_atlas_keeps_by_the_old_place_of_a_project_goes_too_unless_a_row_is_there() {
+        for has_a_row in [false, true] {
+            let folder = TestFolder::canonical("chosen-projects-old-place");
+            let _scope = grants_of(&folder);
+            let desk = opened(&folder);
+            let [dev, shop] = ["dev", "dev/shop"].map(|name| said(&folder.join(name)));
+            std::fs::rename(folder.join("dev/shop"), folder.join("shop2")).unwrap();
+            desk.reopen(&folder.join("dev")).unwrap();
+            desk.show_place(&shop, &folder.join("shop2")).unwrap();
+            desk.follow_shown(&shop).unwrap();
+            plant(&folder, "dev/shop");
+            let deleted = std::cell::RefCell::new(Vec::new());
+            let rows: Vec<String> = has_a_row.then(|| shop.clone()).into_iter().collect();
+            let forgotten = forget(&desk, &dev, &rows, |root| {
+                deleted.borrow_mut().push(root.to_path_buf());
+                Ok(())
+            });
+            assert_eq!(forgotten, Ok(()));
+            assert!(deleted.borrow().contains(&folder.join("shop2")));
+            let is_deleted = deleted.borrow().contains(&folder.join("dev/shop"));
+            assert_eq!(is_deleted, !has_a_row);
+        }
+    }
+
+    #[test]
+    fn a_look_does_not_outlive_a_folder_whose_record_is_damaged() {
+        let folder = TestFolder::canonical("chosen-projects-damaged");
+        let _scope = grants_of(&folder);
+        let desk = opened(&folder);
+        std::fs::write(folder.join("records/chosen-projects.json"), "{").unwrap();
+        let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| Ok(()));
+        assert!(refused.unwrap_err().starts_with(PERMISSION_NOT_FOUND));
+        assert!(desk.open(&[folder.join("dev/blog")].into()).is_err());
+        assert!(granted(&folder).is_empty());
     }
 }

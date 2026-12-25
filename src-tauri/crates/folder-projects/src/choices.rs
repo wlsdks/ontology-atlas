@@ -15,6 +15,24 @@ pub(crate) struct Choices {
     file: OnceLock<PathBuf>,
     /// They last until Atlas quits, or until a later change of theirs is written.
     unsaved: Mutex<HashMap<PathBuf, KeptFolder>>,
+    /// The folders being taken off the list, `None` for all of them: nothing of them is kept, opened or
+    /// changed any more.
+    leaving: Mutex<Vec<Option<PathBuf>>>,
+}
+
+/// Until it is dropped, the folder it was made for is leaving.
+pub(crate) struct Leaves<'a> {
+    choices: &'a Choices,
+    folder: Option<PathBuf>,
+}
+
+impl Drop for Leaves<'_> {
+    fn drop(&mut self) {
+        let mut leaving = self.choices.leaving();
+        if let Some(at) = leaving.iter().position(|one| *one == self.folder) {
+            leaving.swap_remove(at);
+        }
+    }
 }
 
 /// Where a change begins when no choice is kept.
@@ -31,7 +49,24 @@ impl Choices {
         let _ = self.file.set(file);
     }
 
+    pub(crate) fn leaves(&self, folder: Option<&Path>) -> Leaves<'_> {
+        let folder = folder.map(Path::to_path_buf);
+        self.leaving().push(folder.clone());
+        Leaves {
+            choices: self,
+            folder,
+        }
+    }
+
+    fn is_leaving(&self, folder: &Path) -> bool {
+        let leaving = self.leaving();
+        (leaving.iter()).any(|one| one.as_deref().is_none_or(|one| one == folder))
+    }
+
     pub(crate) fn of(&self, folder: &Path) -> Option<KeptFolder> {
+        if self.is_leaving(folder) {
+            return None;
+        }
         let unsaved = self.unsaved().get(folder).cloned();
         unsaved.or_else(|| kept_of(self.file.get()?, folder))
     }
@@ -60,6 +95,9 @@ impl Choices {
         open: Option<&KeptFolder>,
         change: impl Fn(&mut KeptFolder) -> Result<(), NotOpened>,
     ) -> Result<KeptFolder, NotOpened> {
+        if self.is_leaving(folder) {
+            return Err(NotOpened::NotChosenBefore);
+        }
         let first = || (start == Start::Anew).then(|| KeptFolder::of(folder));
         let changed = |kept: Option<KeptFolder>| {
             let mut kept = kept.or_else(first).ok_or(NotOpened::NotChosenBefore)?;
@@ -106,6 +144,10 @@ impl Choices {
         self.unsaved()
             .retain(|kept, _| folder.is_some_and(|folder| kept != folder));
         Ok(())
+    }
+
+    fn leaving(&self) -> MutexGuard<'_, Vec<Option<PathBuf>>> {
+        self.leaving.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn unsaved(&self) -> MutexGuard<'_, HashMap<PathBuf, KeptFolder>> {

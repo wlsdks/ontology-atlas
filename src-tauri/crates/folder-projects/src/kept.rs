@@ -33,6 +33,9 @@ pub(crate) struct KeptProject {
     pub(crate) was_opened: bool,
     #[serde(default)]
     pub(crate) is_by_hand: bool,
+    /// Where it stood before, for what Atlas keeps by a place: never granted, only deleted with the rest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) former: Vec<PathBuf>,
     /// Fields of a later build, written back as they were found.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -48,7 +51,8 @@ pub(crate) struct KeptFolder {
     /// Told as new and not answered.
     #[serde(default)]
     offered: Vec<PathBuf>,
-    /// A look saw every place there is, so a place that is neither listed nor offered was not there.
+    /// The last look that was kept saw every place there is, so a place that is neither listed nor
+    /// offered was not there.
     #[serde(default)]
     is_all_seen: bool,
     /// As [`KeptProject`]'s.
@@ -89,14 +93,22 @@ impl KeptProject {
             is_open: false,
             was_opened: false,
             is_by_hand: seen.is_by_hand,
+            former: Vec::new(),
             later: Map::new(),
         }
     }
 
     pub(crate) fn stands_at(&mut self, seen: &Sighting) {
-        self.path.clone_from(&seen.path);
+        self.move_to(seen.path.clone());
         self.mark = seen.mark.or(self.mark);
         self.is_by_hand = seen.is_by_hand;
+    }
+
+    fn move_to(&mut self, to: PathBuf) {
+        let before = std::mem::replace(&mut self.path, to);
+        if !self.former.contains(&before) {
+            self.former.push(before);
+        }
     }
 
     pub(crate) fn set_open(&mut self, is_open: bool) {
@@ -122,7 +134,7 @@ impl KeptFolder {
     pub(crate) fn choose(&mut self, chosen: &HashSet<PathBuf>, seen: &[Sighting], sight: Sight) {
         self.learn(seen);
         self.is_whole |= sight.is_whole;
-        self.is_all_seen |= sight.is_all_seen;
+        self.is_all_seen = sight.is_all_seen;
         self.offered.clear();
         let shown: HashSet<&Path> = seen.iter().map(|one| one.path.as_path()).collect();
         for project in &mut self.projects {
@@ -175,15 +187,8 @@ impl KeptFolder {
             (seen.to_vec(), Vec::new())
         };
         self.is_whole |= sight.is_whole;
-        self.is_all_seen |= sight.is_all_seen;
-        if sight.is_all_seen {
-            self.offered.clear();
-        }
-        for one in &new {
-            if !self.offered.contains(&one.path) {
-                self.offered.push(one.path.clone());
-            }
-        }
+        self.is_all_seen = sight.is_all_seen;
+        self.offered = new.iter().map(|one| one.path.clone()).collect();
         // Git clears old lines of a log, so the mark a move would be found by is taken anew each time.
         self.learn(&known);
         Followed { moved, new }
@@ -211,7 +216,7 @@ impl KeptFolder {
                 continue;
             };
             if listed.get(&mark) == Some(&1) && !known.contains(*to) && is_gone(&project.path) {
-                project.path = to.to_path_buf();
+                project.move_to(to.to_path_buf());
                 moved.push(project.path.clone());
             }
         }

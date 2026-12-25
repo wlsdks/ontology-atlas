@@ -119,19 +119,6 @@ impl<D: Disk + ?Sized + 'static> Asker<D> {
         &mut self,
         question: impl FnOnce(&D) -> T + Send + 'static,
     ) -> Result<T, NoAnswer> {
-        self.ask_within(None, question)
-    }
-
-    /// As [`Self::ask`], with an earlier end where `left` is one.
-    pub(crate) fn ask_within<T: Send + 'static>(
-        &mut self,
-        left: Option<Duration>,
-        question: impl FnOnce(&D) -> T + Send + 'static,
-    ) -> Result<T, NoAnswer> {
-        let longest = left.map_or(LONGEST_WAIT, |left| left.min(LONGEST_WAIT));
-        if longest.is_zero() {
-            return Err(NoAnswer::GivenUp);
-        }
         if self.is_stopped.load(Ordering::Relaxed) {
             return Err(NoAnswer::Stopped);
         }
@@ -148,7 +135,7 @@ impl<D: Disk + ?Sized + 'static> Asker<D> {
             self.jobs = None;
             return Err(NoAnswer::Late);
         }
-        let answer = self.wait(&told, longest);
+        let answer = self.wait(&told);
         if matches!(answer, Err(NoAnswer::Late)) {
             self.left_behind += 1;
             self.jobs = None;
@@ -156,7 +143,7 @@ impl<D: Disk + ?Sized + 'static> Asker<D> {
         answer
     }
 
-    fn wait<T>(&self, told: &Receiver<T>, longest: Duration) -> Result<T, NoAnswer> {
+    fn wait<T>(&self, told: &Receiver<T>) -> Result<T, NoAnswer> {
         let asked = Instant::now();
         loop {
             match told.recv_timeout(STOP_WITHIN) {
@@ -167,7 +154,7 @@ impl<D: Disk + ?Sized + 'static> Asker<D> {
             if self.is_stopped.load(Ordering::Relaxed) {
                 return Err(NoAnswer::Stopped);
             }
-            if asked.elapsed() >= longest {
+            if asked.elapsed() >= LONGEST_WAIT {
                 return Err(NoAnswer::Late);
             }
         }

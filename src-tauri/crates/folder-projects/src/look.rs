@@ -577,7 +577,8 @@ impl<'a> Walk<'a> {
             is_all_seen: is_whole
                 && self.found.refused == 0
                 && !self.found.is_deeper
-                && self.candidates.iter().all(|one| one.is_here),
+                && self.candidates.iter().all(|one| one.is_here)
+                && self.facts.values().all(|read| !read.signs.is_unread),
         };
         Looked {
             look: Look::of(self.found),

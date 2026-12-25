@@ -209,10 +209,10 @@ The twenty-third, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
 
 | | |
 |---|---|
-| Write | `<app data>/chosen-projects.json`: of each picked folder its place, and of each project found there its place, a hash of its Git log's first line, and whether it is open |
+| Write | `<app data>/chosen-projects.json`: of each picked folder its place, and of each project found there its place, those it had before, a hash of its Git log's first line, and whether it is open; the places offered as new, and whether the last look saw everything |
 | When | on a press of Open, Close or No thanks, on a press that takes the place shown in the system's panel, and when a look at an open folder ends |
-| Granted | what this record says was opened, for one run at a time: each project alone, never the picked folder, one above it or the repository around it; one that moved, when it is gone from its place and the one place with its hash was not there at the look before, both looks having seen everything |
-| Gone | with the folder's row in the app's list; what it held is granted no more at the next launch |
+| Granted | what this record says was opened, also what was closed since, for one run at a time: each project alone, never the picked folder, one above it or the repository around it; one that moved, when it is gone from its place and the one place with its hash was not there at the look before, both looks having seen everything and read every log |
+| Gone | with the folder's row in the app's list; what it held is granted no more at the next launch, but for a row at a project or in one |
 | Never | a path the page names that no look, panel or earlier choice gave; an address, a name or a line of a log |
 | Gate | `crates/folder-projects/tests/planted/chosen.rs` and `chosen_safely.rs`; `src-tauri/src/vault/chosen_projects.rs`; `only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them` |
 | Record | `4bc6e789` |

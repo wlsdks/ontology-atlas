@@ -8,7 +8,7 @@ use ::project_source::ProjectSourceReadStatus;
 use atlas_contract::{Budget, Count, Late, wire};
 
 use super::grants::removal::{NotRecorded, Recorded, Repositories, recorded};
-use super::grants::{ListedFolder, MapCode, TakenOff, is_vault_granted, place_of};
+use super::grants::{ListedBy, ListedFolder, MapCode, TakenOff, is_vault_granted, place_of};
 use super::opened_project::is_code_itself;
 use super::scope::may_look_at;
 
@@ -53,7 +53,11 @@ impl From<Late> for NotTold {
 pub(super) fn listed_folder(path: &Path) -> ListedFolder {
     let place = at_its_place(path);
     let code = code_of(&place);
-    ListedFolder { place, code }
+    ListedFolder {
+        place,
+        code,
+        by: ListedBy::Row,
+    }
 }
 
 fn at_its_place(path: &Path) -> PathBuf {

@@ -2,6 +2,7 @@
 //! is lost or held up.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use folder_projects::{Desk, Needs, NotForgotten, NotOpened};
@@ -19,6 +20,19 @@ fn record(planted: &Planted) -> PathBuf {
 fn is_gone(opened: &folder_projects::Opened, name: &str) -> bool {
     let one = opened.projects.iter().find(|one| one.name == name);
     one.expect("still in the choice").is_gone
+}
+
+fn stopped_before_it_saw_a_project(desk: &Desk, folder: &Path) {
+    let shown = wait_for(|| {
+        desk.begin(folder);
+        desk.stop();
+        let seen = wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over));
+        match seen.look {
+            Some(folder_projects::Look::Nothing { found }) => Some(found.projects.len()),
+            _ => None,
+        }
+    });
+    assert_eq!(shown, 0);
 }
 
 fn forget(desk: &Desk, folder: &Path) {
@@ -58,6 +72,22 @@ fn a_backup_that_was_offered_before_is_not_where_the_project_moved_to() {
 }
 
 #[test]
+fn a_backup_stays_known_through_a_choice_whose_look_was_stopped() {
+    let (planted, dev) = chosen();
+    planted.repository("dev/b-backup", "", &[cloned("b", 90)]);
+    let (desk, _) = reopened(&planted, &dev);
+    stopped_before_it_saw_a_project(&desk, &dev);
+    desk.add(&planted.at("dev/c")).expect("added");
+    desk.open(&places(&planted, &["dev/c"])).expect("opens");
+    // The next look saw everything, so the one after it may follow.
+    let (_, opened) = reopened(&planted, &dev);
+    assert_eq!(names(&opened.new), ["b-backup"]);
+    std::fs::remove_dir_all(dev.join("b")).expect("gone");
+    let (_, opened) = reopened(&planted, &dev);
+    assert!(is_gone(&opened, "b") && opened.moved.is_empty());
+}
+
+#[test]
 fn a_project_that_shares_its_repository_with_another_of_the_list_is_not_followed() {
     let planted = Planted::new();
     for name in ["b", "b-old", "c"] {
@@ -91,6 +121,30 @@ fn a_copy_nobody_could_look_at_keeps_a_project_from_being_followed() {
     let (_, opened) = reopened(&planted, &dev);
     assert!(is_gone(&opened, "b") && opened.moved.is_empty());
     refuse(&dev.join("locked"), 0o755);
+
+    // Refused at a look between the one that saw everything and the one that could follow.
+    let (planted, dev) = chosen();
+    planted.folder("dev/locked");
+    reopened(&planted, &dev);
+    planted.repository("dev/locked/b-copy", "", &[cloned("b", 90)]);
+    refuse(&dev.join("locked"), 0o000);
+    reopened(&planted, &dev);
+    refuse(&dev.join("locked"), 0o755);
+    std::fs::remove_dir_all(dev.join("b")).expect("gone");
+    let (_, opened) = reopened(&planted, &dev);
+    assert!(is_gone(&opened, "b") && opened.moved.is_empty());
+
+    // One of two copies whose log cannot be read.
+    let (planted, dev) = chosen();
+    std::fs::remove_dir_all(dev.join("b")).expect("gone");
+    for copy in ["copy1", "copy2"] {
+        planted.repository(&format!("dev/{copy}"), "", &[cloned("b", 90)]);
+    }
+    let logs = dev.join("copy2/.git/logs");
+    refuse(&logs, 0o000);
+    let (_, opened) = reopened(&planted, &dev);
+    assert!(is_gone(&opened, "b") && opened.moved.is_empty());
+    refuse(&logs, 0o755);
 
     // Refused at the choice.
     let planted = Planted::new();
@@ -228,20 +282,26 @@ fn a_forgotten_folder_leaves_nothing_to_open_not_even_its_last_look() {
 }
 
 #[test]
-fn a_folder_opened_while_it_is_being_forgotten_waits_and_finds_nothing() {
+fn nothing_of_a_folder_is_opened_while_it_is_being_forgotten_and_others_are() {
     let (planted, dev) = chosen();
+    planted.repository("other/x", "", &[]);
+    planted.repository("other/y", "", &[]);
     let desk = started(&planted);
-    let mut reopening = None;
+    desk.begin(&dev);
+    looked(&desk);
     let taken = desk.forget(&dev, |_| {
-        let (other, dev) = (desk.clone(), dev.clone());
-        reopening = Some(std::thread::spawn(move || other.reopen(&dev)));
-        std::thread::sleep(Duration::from_millis(200));
+        // It may take minutes, on a disk that hangs.
+        assert_eq!(desk.reopen(&dev), Err(NotOpened::NotChosenBefore));
+        let a = places(&planted, &["dev/a"]);
+        assert_eq!(desk.open(&a), Err(NotOpened::NotChosenBefore));
+        desk.begin(&planted.at("other"));
+        looked(&desk);
+        desk.open(&places(&planted, &["other/x"])).expect("opens");
         Ok(())
     });
     assert!(taken.is_ok());
-    let reopened = reopening.expect("begun").join().expect("ended");
-    assert_eq!(reopened, Err(NotOpened::NotChosenBefore));
-    assert_eq!(desk.opened(0).opened, None);
+    assert_eq!(names(&settled(&desk).projects), ["x"]);
+    forget(&desk, &planted.at("other"));
     assert!(allowed_at_launch(&planted).is_empty());
 }
 
@@ -331,9 +391,46 @@ fn only_an_open_project_that_is_lost_can_be_shown_a_new_place() {
     }
 }
 
+static LATE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+#[test]
+fn a_launch_lets_every_project_be_opened_but_those_whose_disk_hangs() {
+    let planted = Planted::new();
+    let healthy: Vec<String> = (0..12).map(|at| format!("dev/p{at:02}")).collect();
+    for name in healthy
+        .iter()
+        .map(String::as_str)
+        .chain(["dev/a-slow", "dev/b-slow"])
+    {
+        planted.repository(name, "", &[]);
+    }
+    let needs = |may_open| Needs {
+        home: || None,
+        may_open,
+        allow: |places| LATE.lock().expect("a list").extend(places.to_vec()),
+    };
+    let desk = Desk::new(needs(|_| true));
+    desk.keep_in(&planted.at("records"));
+    desk.begin(&planted.at("dev"));
+    let all = looked(&desk).into_iter().map(|one| one.path.into());
+    desk.open(&all.collect()).expect("opens");
+    settled(&desk);
+    for _ in 0..3 {
+        LATE.lock().expect("a list").clear();
+        let began = Instant::now();
+        Desk::new(needs(hangs_on_slow)).keep_in(&planted.at("records"));
+        assert!(began.elapsed() < Duration::from_secs(4));
+        wait_for(|| Some(()).filter(|()| LATE.lock().expect("a list").len() >= healthy.len()));
+        let mut late = LATE.lock().expect("a list").clone();
+        late.sort();
+        let expected: Vec<PathBuf> = healthy.iter().map(|name| planted.at(name)).collect();
+        assert_eq!(late, expected);
+    }
+}
+
 /// A disk that hangs, as a network one whose server is gone.
 fn hangs_on_slow(place: &Path) -> bool {
-    if place.ends_with("slow") {
+    if place.to_string_lossy().ends_with("slow") {
         std::thread::sleep(Duration::from_secs(30));
     }
     true
@@ -384,16 +481,7 @@ fn a_page_that_waits_for_a_look_hears_that_another_took_its_place() {
 fn an_open_project_that_a_stopped_look_never_reached_stays_open_and_is_not_told_as_gone() {
     let (planted, dev) = chosen();
     let desk = started(&planted);
-    let shown = wait_for(|| {
-        desk.begin(&dev);
-        desk.stop();
-        let seen = wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over));
-        match seen.look {
-            Some(folder_projects::Look::Nothing { found }) => Some(found.projects.len()),
-            _ => None,
-        }
-    });
-    assert_eq!(shown, 0, "stopped before it saw a project");
+    stopped_before_it_saw_a_project(&desk, &dev);
     desk.add(&planted.at("dev/c")).expect("added");
     desk.open(&places(&planted, &["dev/c"])).expect("opens");
     let opened = settled(&desk);

@@ -1,6 +1,6 @@
 //! What one project says of itself: when it was worked on, its language, and whether it has a map.
 
-use confined_files::ProbeEntry;
+use confined_files::{EntryKind, ProbeEntry};
 use folder_answers::picked_folder::MAP_PLACES;
 
 use crate::answer::Worked;
@@ -28,6 +28,8 @@ pub(crate) struct Read {
 pub(crate) struct Signs {
     /// Of its log's first line, which a move keeps; `None` where the log is gone.
     pub(crate) mark: Option<Sign>,
+    /// There is a log, and it could not be read: this may be a copy of any other.
+    pub(crate) is_unread: bool,
     pub(crate) addresses: Addresses,
 }
 
@@ -71,6 +73,7 @@ fn read_git<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64, read: &mut Read)
         read.worked = says.worked;
         read.signs.mark = says.mark;
     }
+    read.signs.is_unread = read.signs.mark.is_none() && !has_no_log(disk, git);
     let settings = below(git, "config");
     if let Ok(ends) = disk.ends(&settings, HEAD_BYTES + TAIL_BYTES, 0) {
         read.signs.addresses = addresses_in(&ends.head);
@@ -86,6 +89,22 @@ fn read_git<D: Disk + ?Sized>(disk: &D, git: &str, now_ms: i64, read: &mut Read)
         if let Some(says) = log_in(disk, &below(&worktrees, &entry.name), now_ms) {
             read.worked = later(read.worked, says.worked);
         }
+    }
+}
+
+fn has_no_log<D: Disk + ?Sized>(disk: &D, git: &str) -> bool {
+    let (logs, log) = (below(git, "logs"), below(git, "logs/HEAD"));
+    match disk.kind_at(&logs) {
+        Ok(None) => true,
+        Ok(Some(EntryKind::Directory)) => match disk.kind_at(&log) {
+            Ok(None) => true,
+            Ok(Some(EntryKind::File)) => {
+                let ends = disk.ends(&log, HEAD_BYTES, 0);
+                ends.is_ok_and(|ends| ends.head.is_empty())
+            }
+            _ => false,
+        },
+        _ => false,
     }
 }
 
