@@ -69,7 +69,7 @@
     "organizationMeaning": "(客户)",
     "organizationBody": "报价、报告、客户回复等公司工作。不读取代码。",
     "emptyTitle": "空文件夹",
-    "emptyBody": "空白的本体文件夹。",
+    "emptyBody": "不需要代码，从示例概念开始。",
     "whereHeading": "{kind, select, organization {新建 FDE 文件夹} other {新建空文件夹}}",
     "holdsLabel": "存放内容",
     "holdsMapTitle": "本体",
@@ -126,7 +126,6 @@
   "door": {
     "another": "打开其他文件夹…",
     "missing": "{count} 个找不到",
-    "cleanUp": "清理",
-    "conceptsColumn": "概念"
+    "cleanUp": "清理"
   }
 }

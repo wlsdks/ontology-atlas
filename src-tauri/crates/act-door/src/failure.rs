@@ -38,6 +38,10 @@ pub enum Defect {
     Panicked,
     #[error("the answer does not write as JSON")]
     UnwritableAnswer(#[source] serde_json::Error),
+    #[error(
+        "a window holds as many streams open as it may, so its page opens them and closes none"
+    )]
+    TooManyStreams,
 }
 
 impl From<DoorCode> for Failure {

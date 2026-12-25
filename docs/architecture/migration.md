@@ -525,7 +525,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S14. Goldens of the protocol client, and the wire types** |
 |---|---|
 | Does | built. Fifteen goldens hold what the page's protocol client says, hears and makes of it, each Allow it gives without a card included, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below records them, and `src-tauri/crates/turn-engine/tests/goldens/README.md` keeps their place |
-| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs`; `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
+| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs` (since S16 the crate `agent-protocol`); `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
 | Keeps | nothing changes for a person |
 | Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Before, no such types existed. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
 | First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. It writes what those programs send as goldens. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
@@ -536,7 +536,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule in `agent-writes` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: `turn-judge`; the conversation actor; the API runner's loop behind its four traits; a stream that starts with a snapshot and holds at most Q27 unacknowledged |
+| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: the conversation actor; the API runner's loop behind its four traits |
 | Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
@@ -550,7 +550,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S16. The protocol runner behind a switch; one judge** |
 |---|---|
 | Does | the protocol runner in Rust over `AgentLink`, filled by the holder in the app process (async pipes, no dedicated thread); the judge answers every request; `request_answer` goes through the door. A switch chooses the page client or the engine per agent program |
-| Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
+| Owns | `turn-engine/src/protocol/`; `turn-judge`; the new crates `agent-protocol` and `agent-programs`, brought forward from S17; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
 | What cannot be read | asks, and is never allowed: a tool call that is stated and unreadable (`AskedCall::Unreadable`), and an input or any `_meta` whose read fails, as `Json::parse` does 128 levels deep or on `1e400`. An agent's `_meta` is a `Meta`, read one member at a time and without a `parse`, so nothing beside the member that decides can hide it. The runner's suite compares `allowed` against `ask` in the goldens, which S14's types leave out, and trims each word as the page's `textValue` does. For a line over 16 MiB the line reader gives its first 4 KiB to `AgentLine::too_long`: when they show a request, the runner answers that id with a refusal; when they do not, nobody can tell what waits, so the turn ends with a sentence that says the agent sent a line too long to read |
@@ -564,8 +564,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S17. Agent acts and turn tools** |
 |---|---|
-| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; `agent-programs` gets its first adapters and the page's lists of agent programs become generated. Adds T11 and T13 |
-| Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; new crate `agent-programs` |
+| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; the page's lists of agent programs become generated from `agent-programs`, whose first adapters came with S16. Adds T11, and T13 for the other crates |
+| Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; `agent-programs` |
 | Needs | S10, S16 |
 | Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:211-219`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2); and, as the slice of the first definitions an agent receives, every field of a turn tool's input and output has its `///` line, and each definition stays under its byte budget (R-DOC-2, R-SIZE-4) |
 | Record | D5 (the part about a person starting and ending agents from Running), D8 |
@@ -1410,3 +1410,64 @@ pass the door (S10).
   - What a program says its own way stands in two places, `question.rs` and the `ModeHabits` its adapter fills.
     The list of modes that ask is still the page's and moves with the adapters.
   - Not built: the process it speaks to, the actor above it, and the switch.
+- 2026-12-25: the judge of S16 is built: `agent-writes` became `turn-judge`, whose one function `judge`
+  answers both roads from a mandate and facts. Every recorded answer of the old rule stands.
+  - The crate was taken in and not depended on. Two crates would have left the old functions open to a caller
+    that holds no mandate; now they are private.
+  - The two roads still differ in four places, kept as they were. A read of the Atlas server that names the
+    project beside the vault goes for the built-in agent whatever the setting, and for a hosted one by the
+    setting and the undo. A hosted read is judged by the first path it names, a built-in one by all of them.
+    A read outside the opened folders is a card for a hosted agent and a refusal for the built-in one. A map
+    write of the tool server asks the undo store about its files on the built-in road alone.
+  - A mandate cannot widen, and a hosted turn of today can: with Ask before every write switched off in
+    mid-turn, its next write goes without a card. Under the actor it waits until the next turn.
+  - Not built: the holder of a mandate. A deliverable's own names, the checks of a round and the judgement of
+    a page's text are still the screen's rules.
+  - Unlisting a folder has no narrowing yet. Each write asks whether its vault is still granted, and S17,
+    which brings the revocation, says what a turn left without a place does.
+- 2026-12-25: streams are built, and no operation is one yet; S16 opens the first. A stream is declared in one
+  file like a query, and `pnpm operation:new -- --kind=stream` writes it. What S15 still owed of them moved here.
+  - An attachment is not ended when the page stops, as page-joint.md section 10 said: its owner waits, and goes on
+    with the next item or with a new snapshot, as events.md said.
+  - No code was added for an attachment that is gone. Its acknowledgement answers `false` and its part is empty,
+    and only the client reads either.
+- 2026-12-25: `agent-protocol` and `agent-programs` are built, the second brought forward from S17, and
+  nothing in the app asks them yet. The lines of the protocol left `turn-engine`; what Claude and Codex do
+  their own way is one file each, and the engine and the judge name neither (T13).
+  - The 67 questions of the 53 recordings read as the page read them: tool, kind, arguments, path, listed files,
+    server, the call each is tied to, title and options.
+  - It differs from the page in four places no recording reaches. Input that is no object is unreadable and
+    only a person may allow it; the page takes it for none. An edit that lists a file with a hidden character
+    keeps its list, which the page drops whole. A mode is measured for its own program alone. One program's
+    mark on a question means nothing from another: such a question gets a card, where the page refuses it.
+  - Not built: sign-in repair and the start of a program in its adapter, and T13 for the app crate and the page.
+- 2026-12-25: the conversation actor is built, and nothing in the app holds one yet. One task owns a
+  conversation, takes everything that happens one at a time, and has its host do what follows; no method of
+  the host waits.
+  - A stop and a switch to asking are levels in a cell that is read before every line and every command, so
+    neither waits behind what a program still says (R-PROC-4, R-TURN-13).
+  - The actor puts a question to the judge in one place and checks a proof against that same question, its
+    mandate and its turn just before the answer line is written. A proof that no longer holds is judged once
+    more, and then it is the person's.
+  - Where a turn may write is fixed as it starts. An independent review found that adding the fix's worktree
+    later let an edit go that had been held, which R-TURN-4 forbids; so it is no narrowing any more.
+  - Questions are judged one after another, since a removal that is allowed counts for the next one, and none
+    before the turn's undo is taken.
+  - The view of a conversation is written once: its types cross to the page as they are, and the function
+    that folds a change into it is the stream's. A card carries the request as the program sent it.
+  - A second independent review found no allow after a stop or a switch, and twelve other faults, all mended.
+    Each program has lines of its own, so an opening may come before the end of the program before it was
+    told. A question that closed holds up no other. The judge and the door have 10 seconds and the undo 30;
+    then the person is asked. An allow is handed over only once every line before it reached the program,
+    because a host cannot take back what waits at a full pipe.
+  - The same reviewer looked again: 10,001 random plays sent no allow they should not have, and six smaller
+    faults were mended. A card holds the arguments that were judged, since the program may tell others for
+    the same call while the card is open. A stop whose answer was lost stays a stop. A program that takes no
+    answer any more has no open question, and one nobody listens to is ended.
+  - Differences from the page. A question of another conversation of the program gets a card where the page
+    lets it go by the setting. The history told before a program died in the middle of a load is kept. A
+    program that lists only modes that never ask counts as one that does not ask.
+  - The host sets the changes of others apart before it brings an allow, the person's or the judge's: the
+    conversation cannot, for it waits for nobody.
+  - Not built: the facts read from the disk, the holder of the program, the act that carries a judged allow,
+    and the stream and the switch of the page.

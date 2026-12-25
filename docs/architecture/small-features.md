@@ -69,6 +69,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    | `query` | an answer from memory | at once, on the thread of the window |
    | `cue` | a small effect on the person's own screen that keeps nothing, as a notification | the same |
    | `fetch` | an answer that waits on a disk or a program | off that thread, within its deadline |
+   | `stream` | what flows from one owner in memory: its present, then each item that changes it | opening at once, on the thread of the window |
    | `act` | a change; [Add an act](#add-an-act) says which of three it is | off that thread, once a person pressed it |
 
    The first one also makes `src-tauri/src/features/desk_lamp.rs` and adds `desk_lamp;` to

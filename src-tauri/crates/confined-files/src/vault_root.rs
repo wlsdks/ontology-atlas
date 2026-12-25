@@ -424,6 +424,17 @@ impl VaultRoot {
         )
     }
 
+    /// The name of `path` below the vault as the disk spells it, `/` separated: of a file listed here, or
+    /// of a real path. Windows spells one place in two ways, and a listed file and a real path often have
+    /// the other than [`Self::path`], so `Path::strip_prefix` finds neither below it. `None` for a path
+    /// outside the vault or with a part that is no text.
+    pub fn name_of(&self, path: &Path) -> Option<String> {
+        let path = plain_path(path);
+        let below = path.strip_prefix(plain_path(&self.root)).ok()?;
+        let parts = below.iter().map(|part| part.to_str());
+        Some(parts.collect::<Option<Vec<_>>>()?.join("/"))
+    }
+
     /// The file a slug names, for reading. A slug from an agent or a prompt injection
     /// (`../../etc/passwd`) must not name a file outside the vault, so every way out is refused:
     /// the `..` and absolute spellings, a null byte, a link that leaves the vault (also for a file

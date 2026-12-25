@@ -9,7 +9,7 @@ import { FailureDetails } from '@/shared/ui/status/failure-details';
 import type { FirstScreen as FirstState, TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunRepair } from './RunRepair';
-import { ConnectAgent, FIELD_GROUND, holdsFocus, NotRead, StopButton, TERTIARY, useDeclinedWords, useSentLine, Warning, Working } from './teach-parts';
+import { ConnectAgent, FIELD_GROUND, holdsFocus, NotRead, StopRun, TERTIARY, useDeclinedWords, useSentLine, Warning, Working } from './teach-parts';
 import { useRunFailure } from './use-run-failure';
 
 const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
@@ -91,7 +91,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
           </div>
         ) : null}
         <div className="flex min-w-0 items-center gap-4 pt-5">
-          {run ? <StopButton onStop={() => folder.stopFirst()} />
+          {run ? <StopRun onStop={() => folder.stopFirst()} />
             : agent.state === 'missing' ? <ConnectAgent />
               : (
                 <div className="flex flex-none items-center gap-2">

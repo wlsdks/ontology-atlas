@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTranscriptFollow } from './use-transcript-follow';
@@ -8,16 +8,23 @@ const CLIENT_HEIGHT = 600;
 let clientHeight = CLIENT_HEIGHT;
 let laidOut: () => void;
 let reducedMotion = true;
-let frames: FrameRequestCallback[] = [];
+const frames = new Map<number, FrameRequestCallback>();
+let lastFrame = 0;
+let follow: () => void;
 
 function drawFrames() {
-  while (frames.length > 0) frames.splice(0).forEach((frame) => frame(performance.now()));
+  while (frames.size > 0) {
+    const due = [...frames.values()];
+    frames.clear();
+    due.forEach((frame) => frame(performance.now()));
+  }
 }
 
 function Transcript() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
+  const { jumpVisible, follow: askForTheEnd } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
+  useEffect(() => { follow = askForTheEnd; }, [askForTheEnd]);
   return (
     <div ref={scrollerRef} data-testid="scroller">
       <div ref={contentRef}>{jumpVisible ? 'jump' : 'at the end'}</div>
@@ -51,11 +58,15 @@ function transcriptOf(scrollHeight: number) {
 
 describe('useTranscriptFollow', () => {
   beforeEach(() => {
-    frames = [];
+    frames.clear();
     reducedMotion = true;
     clientHeight = CLIENT_HEIGHT;
-    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-    vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
+      lastFrame += 1;
+      frames.set(lastFrame, frame);
+      return lastFrame;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (handle: number) => { frames.delete(handle); });
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) { laidOut = callback; }
       observe() {}
@@ -79,7 +90,7 @@ describe('useTranscriptFollow', () => {
     const { view, scroller, layOut } = transcriptOf(5_000);
     // A glide is under way and its next frame is late, as in a window that is not on show.
     layOut(5_100, { drawn: false });
-    expect(frames).toHaveLength(1);
+    expect(frames.size).toBeGreaterThan(0);
     layOut(4_900, { drawn: false });
     layOut(5_200, { drawn: false });
     act(() => { fireEvent.scroll(scroller); });
@@ -143,6 +154,52 @@ describe('useTranscriptFollow', () => {
     act(drawFrames);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('follows again when the wheel stopped at the end as it was a frame before a line landed', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -900 });
+    fireEvent.scroll(scroller);
+    layOut(5_030, { drawn: false });
+    scroller.scrollTop = 4_400;
+    act(() => { fireEvent.scroll(scroller); drawFrames(); });
+    expect(scroller.scrollTop).toBe(4_430);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('leaves a person who scrolls down and stops short of an end already on screen', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -900 });
+    fireEvent.scroll(scroller);
+    layOut(5_030);
+    scroller.scrollTop = 4_400;
+    fireEvent.scroll(scroller);
+    layOut(5_200);
+    expect(scroller.scrollTop).toBe(4_400);
+  });
+
+  it('brings a new request into view when a row that left moved the box up just before it', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    layOut(4_900, { reported: false });
+    layOut(5_035, { reported: false });
+    act(() => { follow(); drawFrames(); });
+    expect(scroller.scrollTop).toBe(4_435);
+    layOut(5_200);
+    expect(scroller.scrollTop, 'its answer is followed').toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('brings a person who had scrolled up to their own new request, and lets them leave again', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -900 });
+    fireEvent.scroll(scroller);
+    layOut(5_200);
+    expect(scroller.scrollTop, 'the agent does not pull them down').toBe(3_500);
+    act(() => { follow(); drawFrames(); });
+    expect(scroller.scrollTop).toBe(4_600);
+    fireEvent.wheel(scroller, { deltaY: -400 });
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(4_200);
   });
 
   it('leaves a person who dragged the bar up where they are', () => {

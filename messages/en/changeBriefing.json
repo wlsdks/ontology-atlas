@@ -14,6 +14,7 @@
     "eyebrow": "Last work that changed code",
     "today": "today {time}",
     "commits": "{count, plural, one {# commit} other {# commits}}",
+    "newestCommit": "newest: {title}",
     "someCited": "{total, plural, one {# code file} other {# code files}} changed. {cited, plural, one {# is} other {# are}} cited on the map and {uncited, plural, one {# is} other {# are}} not.",
     "allCited": "{total, plural, one {# code file changed. It is} other {# code files changed. All are}} cited on the map.",
     "noneCited": "{total, plural, one {# code file changed. It is not} other {# code files changed. None is}} cited on the map.",

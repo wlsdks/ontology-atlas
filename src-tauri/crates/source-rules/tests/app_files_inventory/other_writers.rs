@@ -88,7 +88,7 @@ pub const PASSES_ON: [&str; 80] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 50] = [
+pub const NO_APP_FILE: [(&str, &str); 51] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -108,6 +108,10 @@ pub const NO_APP_FILE: [(&str, &str); 50] = [
     (
         "confined_files::write_plan::put_back",
         "a note a failed plan had changed",
+    ),
+    (
+        "hardened_git::index_copy::IndexCopy::of",
+        "a copy of Git's index in the system's temporary folder, for one question and removed at once",
     ),
     (
         "mcp_server::write_checkpoint::Permit::apply",
@@ -286,7 +290,12 @@ pub const NO_APP_FILE: [(&str, &str); 50] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
+    (
+        "hardened_git::index_copy::IndexCopy::of",
+        "index.lock",
+        "creates one beside its copy of Git's index, in no place of the app's own",
+    ),
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",

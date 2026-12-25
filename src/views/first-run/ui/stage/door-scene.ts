@@ -11,9 +11,11 @@ import { islandScene, ISLAND_NAME_HEIGHT_PX, type IslandBox } from './island-lay
 
 /**
  * The map's four kind silhouettes, the organization map's three families, an unknown concept, and
- * the filled speck an island draws a member as when its marks would be too small to read.
+ * the filled speck an island draws a member as when its marks would be too small to read. An
+ * organization folder adds a taught job, the end of the line to the jobs not named (no mark), and
+ * its documents gathered on one disc.
  */
-export type SceneShape = MapSummaryKind | OrganizationType | 'dot' | 'speck';
+export type SceneShape = MapSummaryKind | OrganizationType | 'dot' | 'speck' | 'job' | 'more' | 'documents';
 
 export interface SceneNode {
   id: string;
@@ -37,6 +39,16 @@ export interface SceneNode {
   labelSide?: LabelSide;
   /** The step its name fades in on; unset, two steps after the mark. */
   labelAt?: number;
+  /** The width a name is held to when it may be too long for the box: the renderer ends it with an ellipsis there. */
+  labelRoom?: number;
+  /** A number set after the name. */
+  count?: number;
+  /** A second line under the name, from the same left edge. */
+  note?: string;
+  /** The radius of a quiet ground under the mark. */
+  ground?: number;
+  /** What stands on a disc, as one SVG path of circles centred on it: rings, or filled dots where rings would touch. */
+  dots?: { path: string; filled: boolean };
 }
 
 export type LabelSide = 'below' | 'above' | 'right' | 'left';
@@ -208,6 +220,9 @@ const HALF: Record<SceneShape, { halfWidth: number; halfHeight: number }> = {
   goal: { halfWidth: 11, halfHeight: 11 },
   dot: { halfWidth: 3, halfHeight: 3 },
   speck: { halfWidth: 1.6, halfHeight: 1.6 },
+  job: { halfWidth: 4, halfHeight: 4 },
+  more: { halfWidth: 4, halfHeight: 4 },
+  documents: { halfWidth: 46, halfHeight: 46 },
 };
 
 /** The pane a 1040 x 720 window gives the stage; marks grow with the box from there. */
@@ -254,6 +269,9 @@ function outlineDistance(node: Pick<SceneNode, 'shape' | 'halfWidth' | 'halfHeig
     case 'work':
     case 'dot':
     case 'speck':
+    case 'job':
+    case 'more':
+    case 'documents':
       return node.halfWidth;
     case 'decision':
     case 'commitment':
@@ -751,31 +769,56 @@ export interface SceneBox {
 /** A name's box starts this far below its mark's outline, and pads its text this much each side. */
 export const LABEL_GAP_PX = 3;
 export const LABEL_PAD_PX = 4;
-/** A hub's name beside it stands further off: its relations leave its corners, close beside the name. */
+/** A hub's name beside it stands further off: its relations leave its corners, close beside the name. A job's does too. */
 const HUB_SIDE_GAP_PX = 8;
-/** The hub's name, a domain's or unit's, and every other: each on its own step of the text ramp. */
-export type LabelStep = 'hub' | 'major' | 'minor';
-/** Each step's size and line height in px (`text-body-lg`, `text-body`, `text-label`). */
+/**
+ * The hub's name, a domain's or unit's, and every other: each on its own step of the text ramp. An
+ * organization folder adds a job's name, a line that stands in a job's place, and its disc's name.
+ */
+export type LabelStep = 'hub' | 'major' | 'minor' | 'job' | 'place' | 'disc';
+/** Each step's size and line height in px (`text-body-lg`, `text-body`, `text-label`, `text-title`; a disc's as an island's name). */
 export const LABEL_TYPE: Record<LabelStep, { fontPx: number; linePx: number }> = {
   hub: { fontPx: 14.5, linePx: 22 },
   major: { fontPx: 13, linePx: 20 },
   minor: { fontPx: 11.5, linePx: 16 },
+  job: { fontPx: 16, linePx: 24 },
+  place: { fontPx: 13, linePx: 20 },
+  disc: { fontPx: 13, linePx: 18 },
 };
+/** Between a disc's name and its number (`ml-1.5`). */
+const COUNT_GAP_PX = 6;
 /** Estimated advance of Pretendard over its size: Latin and digits, then CJK and emoji. */
 const LABEL_NARROW_EM = 0.6;
 const LABEL_WIDE_EM = 1;
 
-export function labelStep(node: Pick<SceneNode, 'hub' | 'shape'>): LabelStep {
+export function labelStep(node: Pick<SceneNode, 'hub' | 'shape' | 'ghost'>): LabelStep {
   if (node.hub) return 'hub';
-  return node.shape === 'domain' || node.shape === 'unit' ? 'major' : 'minor';
+  switch (node.shape) {
+    case 'job':
+      return node.ghost ? 'place' : 'job';
+    case 'more':
+      return 'place';
+    case 'documents':
+      return 'disc';
+    case 'domain':
+    case 'unit':
+      return 'major';
+    default:
+      return 'minor';
+  }
+}
+
+function nameTextPx(text: string, fontPx: number): number {
+  let width = 0;
+  for (const character of text) width += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
+  return width;
 }
 
 /** The width a name is set in at its step, padding included. */
-export function labelWidth(node: Pick<SceneNode, 'hub' | 'shape' | 'label'>): number {
-  const { fontPx } = LABEL_TYPE[labelStep(node)];
-  let textPx = 0;
-  for (const character of node.label ?? '') textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
-  return textPx + LABEL_PAD_PX * 2;
+export function labelWidth(node: Pick<SceneNode, 'hub' | 'shape' | 'ghost' | 'label' | 'count' | 'labelRoom'>): number {
+  const countPx = node.count === undefined ? 0 : COUNT_GAP_PX + nameTextPx(String(node.count), LABEL_TYPE.minor.fontPx);
+  const namePx = nameTextPx(node.label ?? '', LABEL_TYPE[labelStep(node)].fontPx);
+  return Math.min(node.labelRoom ?? Infinity, namePx) + countPx + LABEL_PAD_PX * 2;
 }
 
 /** The box a mark's name covers, as the renderer sets it: centred under or over the mark, or beside it. */
@@ -784,7 +827,7 @@ export function labelBox(node: SceneNode): SceneBox | null {
   const { linePx } = LABEL_TYPE[labelStep(node)];
   const width = labelWidth(node);
   if (node.labelSide === 'right' || node.labelSide === 'left') {
-    const gap = node.hub ? HUB_SIDE_GAP_PX : LABEL_GAP_PX;
+    const gap = node.hub || node.shape === 'job' || node.shape === 'more' ? HUB_SIDE_GAP_PX : LABEL_GAP_PX;
     const left = node.labelSide === 'right' ? node.x + node.halfWidth + gap : node.x - node.halfWidth - gap - width;
     return { left, right: left + width, top: node.y - linePx / 2, bottom: node.y + linePx / 2 };
   }
@@ -906,6 +949,135 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
     });
   }
   return { width, height, scale, nodes, edges: [], rows: [], leads: [], panel: null, tour: [], end: 2 + spread, arrival: eachArrives ? 'each' : 'ring', islands: null };
+}
+
+/** The names an organization folder shows at most; past them the last row says how many more there are. */
+const JOB_ROWS_MAX = 12;
+/** The centre mark's ground over its half width, as wide as the disc a small map's hub stands on. */
+const GROUND_SHARE = 2.1;
+const DOCUMENT_DOTS_MAX = 200;
+const DOCUMENT_RING_PX = 3;
+/** Under this much disc radius per root of the count, rings would touch: filled dots stand instead. */
+const DOCUMENT_RING_ROOM_PX = 5;
+const DOCUMENT_DISC_LEAST_PX = 40;
+const JOB_LINE_LEAST_PX = 80;
+
+export interface OrganizationFolderInput {
+  /** The taught jobs' names in the order shown; null for a folder counted before they were kept. */
+  jobNames: readonly string[] | null;
+  /** Null when never counted: nothing is said of the jobs then. */
+  jobCount: number | null;
+  documentCount: number;
+  words: {
+    noJob: string;
+    noJobNext: string;
+    /** Stands for the names not read yet. */
+    jobs: string;
+    /** The last row past the names. */
+    moreJobs: string;
+    documents: string;
+  };
+}
+
+type JobRow = Pick<SceneNode, 'shape' | 'ghost'> & { label: string; note?: string };
+
+/** The names an organization folder's picture shows, in the order given. */
+export function shownJobs(names: readonly string[], count: number): readonly string[] {
+  return names.slice(0, count > JOB_ROWS_MAX ? JOB_ROWS_MAX - 1 : JOB_ROWS_MAX);
+}
+
+function jobRows({ jobNames, jobCount, documentCount, words }: OrganizationFolderInput): JobRow[] {
+  if (jobCount === null) return [];
+  if (jobCount === 0) return documentCount > 0 ? [] : [{ shape: 'job', ghost: true, label: words.noJob, note: words.noJobNext }];
+  if (jobNames === null) return [{ shape: 'job', ghost: false, label: words.jobs }];
+  const shown = shownJobs(jobNames, jobCount);
+  const rows: JobRow[] = shown.map((label) => ({ shape: 'job', ghost: false, label }));
+  return jobCount > shown.length ? [...rows, { shape: 'more', ghost: false, label: words.moreJobs }] : rows;
+}
+
+/** The words the picture shows, whole, for its label: the drawing itself is hidden from a screen reader. */
+export function organizationFolderWords(input: OrganizationFolderInput): string[] {
+  /* The label's own count already says how many jobs wait for their names. */
+  if (input.jobNames === null && input.jobCount !== 0) return [];
+  return jobRows(input).flatMap((row) => (row.note ? [row.label, row.note] : [row.label]));
+}
+
+/** The documents' disc: one dot a document in a golden-angle spiral. */
+function documentDots(count: number, radius: number): SceneNode['dots'] {
+  const drawn = Math.min(DOCUMENT_DOTS_MAX, count);
+  const room = radius / Math.sqrt(drawn);
+  const filled = room <= DOCUMENT_RING_ROOM_PX;
+  const spread = radius - Math.min(13, radius * 0.16);
+  const points: number[] = [];
+  for (let index = 0; index < drawn; index += 1) {
+    const angle = index * Math.PI * (3 - Math.sqrt(5));
+    const distance = spread * Math.sqrt((index + 0.5) / drawn);
+    points.push(Math.cos(angle) * distance, Math.sin(angle) * distance);
+  }
+  return { path: specksPath(points, filled ? Number(Math.max(1.1, 0.38 * room).toFixed(2)) : DOCUMENT_RING_PX), filled };
+}
+
+/**
+ * An organization folder: its mark with a line to a plain dot and name for each taught job, and its
+ * documents as one counted disc at the left. The group is centred across the box. Where it is too
+ * wide the disc gives way first, then the lines, and a name is cut last, because it is the answer.
+ * O(names + documents), at most 12 and 200 drawn.
+ */
+export function organizationFolderScene(input: OrganizationFolderInput, width: number, height: number): ScenePicture {
+  const scale = markScale(width, height);
+  const { documentCount, words } = input;
+  const rows = jobRows(input);
+  const mark = half('project', scale, true);
+  const dot = half('job', scale, false);
+  const hasDisc = documentCount > 0;
+  const caption = hasDisc ? labelWidth({ hub: false, shape: 'documents', ghost: false, label: words.documents, count: documentCount }) / 2 : 0;
+
+  const textWidth = (row: JobRow) => Math.max(labelWidth({ hub: false, ...row }), row.note ? labelWidth({ hub: false, ...row, label: row.note }) : 0);
+  const widest = Math.max(0, ...rows.map(textWidth));
+  const rowEnds = rows.length > 0 ? dot.halfWidth * 2 + HUB_SIDE_GAP_PX : 0;
+  /* What the disc's radius and the lines share; the gap to the disc is half a line. */
+  const spare = width - mark.halfWidth * 2 - rowEnds - widest;
+  const lineShare = hasDisc ? 1.5 : 1;
+  const wantedLine = Math.min(300, Math.max(120, width * 0.22)) * (hasDisc ? 0.8 : 1);
+  const wantedRadius = hasDisc ? Math.min(110, Math.max(HALF.documents.halfWidth, 20 * Math.sqrt(Math.min(DOCUMENT_DOTS_MAX, documentCount)))) * Math.min(1.2, scale) : 0;
+  /* The disc's name can be wider than the disc, and then takes its left half's place. */
+  const discRoom = spare - wantedLine * lineShare;
+  const radius = hasDisc ? Math.max(DOCUMENT_DISC_LEAST_PX, Math.min(wantedRadius, discRoom / 2, discRoom - caption)) : 0;
+  const discWidth = hasDisc ? radius + Math.max(radius, caption) : 0;
+  const line = Math.max(JOB_LINE_LEAST_PX, Math.min(wantedLine, (spare - discWidth) / lineShare));
+  const left = hasDisc ? discWidth + line / 2 : 0;
+  const textRoom = width - left - mark.halfWidth * 2 - line - rowEnds;
+  const right = rows.length > 0 ? line + rowEnds + Math.min(widest, textRoom) : 0;
+
+  const x = (width - left - mark.halfWidth * 2 - right) / 2 + left + mark.halfWidth;
+  const y = height / 2;
+  const hub: SceneNode = {
+    id: 'hub', shape: 'project', x, y, ...mark, label: null, at: 0, fromX: 0, fromY: 0, travel: false, hub: true, ghost: false,
+    ground: mark.halfWidth * GROUND_SHARE,
+  };
+  const nodes: SceneNode[] = [hub];
+  const edges: SceneEdge[] = [];
+  if (hasDisc) {
+    const discX = x - mark.halfWidth - line / 2 - radius;
+    nodes.push({
+      id: 'documents', shape: 'documents', x: discX, y, halfWidth: radius, halfHeight: radius, label: words.documents, count: documentCount,
+      at: 1, fromX: x - discX, fromY: 0, travel: false, hub: false, ghost: false, dots: documentDots(documentCount, radius),
+    });
+    edges.push({ from: 'hub', to: 'documents', at: 1, tier: 'tree' });
+  }
+  const step = Math.min(rows.length <= 4 ? 76 : rows.length <= 7 ? 60 : 48, (height - 20) / Math.max(1, rows.length));
+  const rowX = x + mark.halfWidth + line;
+  rows.forEach((row, index) => {
+    const rowY = y + (index - (rows.length - 1) / 2) * step;
+    const at = 1 + index * Math.min(0.5, 3 / rows.length);
+    /* The widest name is given exactly its width, which the sums miss by a rounding error. */
+    const labelRoom = textWidth(row) > textRoom + 0.01 ? textRoom - LABEL_PAD_PX * 2 : undefined;
+    nodes.push({
+      id: `job-${index}`, shape: row.shape, x: rowX, y: rowY, ...dot, label: row.label, note: row.note, labelRoom, labelSide: 'right', at, fromX: x - rowX, fromY: y - rowY, travel: false, hub: false, ghost: row.ghost,
+    });
+    edges.push({ from: 'hub', to: `job-${index}`, at, tier: row.ghost ? 'ghost' : 'tree' });
+  });
+  return { width, height, scale, nodes, edges, rows: [], leads: [], panel: null, tour: [], end: ISLAND_END_STEPS, arrival: 'each', islands: null };
 }
 
 /** The code project a Code preview reads: its files, and the concept each becomes. */

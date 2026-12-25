@@ -58,7 +58,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 47] = [
+const FAMILY: [(&str, &[&str]); 49] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -68,7 +68,10 @@ const FAMILY: [(&str, &[&str]); 47] = [
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
-    ("actor-kit", &["atlas-contract", "tokio"]),
+    (
+        "actor-kit",
+        &["atlas-contract", "serde_json", "thiserror", "tokio"],
+    ),
     (
         "act-door",
         &[
@@ -90,10 +93,38 @@ const FAMILY: [(&str, &[&str]); 47] = [
         &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
     ),
     // Reads and writes lines: the pipe they cross is not its own.
-    ("turn-engine", &["serde", "serde_json", "whole-characters"]),
     (
-        "agent-writes",
-        &["atlas-contract", "confined-files", "serde_json"],
+        "turn-engine",
+        &[
+            "actor-kit",
+            "agent-programs",
+            "agent-protocol",
+            "atlas-contract",
+            "iso-time",
+            "serde",
+            "serde_json",
+            "tokio",
+            // A turn's mandate is held with the turn, and an allow is checked as its line is written.
+            "turn-judge",
+        ],
+    ),
+    (
+        "agent-programs",
+        &["agent-protocol", "atlas-contract", "serde_json"],
+    ),
+    (
+        "agent-protocol",
+        &["atlas-contract", "serde", "serde_json", "whole-characters"],
+    ),
+    (
+        "turn-judge",
+        &[
+            "actor-kit",
+            "atlas-contract",
+            "confined-files",
+            "serde_json",
+            "sha2",
+        ],
     ),
     (
         "analysis-archive-format",
@@ -634,9 +665,15 @@ fn dependency_offences(metadata: &Value) -> Vec<String> {
             if kind == Some("dev") || allowed.contains(&depends_on) {
                 continue;
             }
-            offences.push(format!(
-                "{name} depends on {depends_on}, which is not on its list in family_boundary.rs"
-            ));
+            offences.push(if name == "turn-judge" {
+                format!(
+                    "[R-TURN-5] `{name}` depends on `{depends_on}`: read the fact before the call and pass it in `JudgeFacts`"
+                )
+            } else {
+                format!(
+                    "{name} depends on {depends_on}, which is not on its list in family_boundary.rs"
+                )
+            });
         }
     }
     offences
@@ -738,9 +775,10 @@ fn a_dependency_that_wraps_the_disk_is_named_and_a_listed_or_dev_one_is_not() {
         let metadata = json!({ "packages": [
             package("vault-document", &[("confined-files", None), (wrapper, None)]),
             package("mcp-server", &[(wrapper, Some("build"))]),
+            package("turn-judge", &[(wrapper, None)]),
         ]});
         let offences = dependency_offences(&metadata);
-        assert_eq!(offences.len(), 2, "{wrapper}: {offences:?}");
+        assert_eq!(offences.len(), 3, "{wrapper}: {offences:?}");
         assert!(
             offences.iter().all(|line| line.contains(wrapper)),
             "{offences:?}"

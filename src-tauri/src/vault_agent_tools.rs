@@ -6,7 +6,7 @@
 //! only `initialize` and `tools/call`, and a call whose tool is not on the allowlist is refused
 //! before a vault is resolved or a child is started. The allowlist is the server's construction
 //! profile (no delete, merge or rename) plus `get_constellation`. The server runs with write
-//! consent off: the turn asks the one rule of `agent-writes` before each write whether it waits for the
+//! consent off: the turn asks the one rule of `turn-judge` before each write whether it waits for the
 //! person, and a write that waits is held here with its exact arguments. The
 //! card's Apply names the held write's id and this module sends what it held, nothing the WebView
 //! sends back.

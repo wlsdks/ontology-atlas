@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, readDesktopFile, storefrontFiles } from "../desktop-rail-arrival-harness";
-import { FIXTURE_FLOW, FIXTURE_MAP_GRAPH, FIXTURE_MEASURES, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, emitNativeEvent, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, readDesktopFile, storefrontFiles } from "../desktop-rail-arrival-harness";
+import type { LibraryWorkHarness } from "../library-work-harness";
+import { bridgeState, FIXTURE_FLOW, FIXTURE_MAP_GRAPH, FIXTURE_MEASURES, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationBridgeWindow } from "./organization-bridge";
+import { AGENT_RUNTIME, fakeJobs, nothingRead, openStartWithAgent } from "./organization-screen-harness";
 
 /**
  * An organization folder nobody has read yet, with no agent on the computer: every screen offers who
@@ -12,10 +14,7 @@ import { FIXTURE_FLOW, FIXTURE_MAP_GRAPH, FIXTURE_MEASURES, FIXTURE_OVERVIEW, st
  * lacks the screen says so.
  */
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
-const NOTHING_READ = {
-  ...FIXTURE_OVERVIEW,
-  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], sourcesUnread: [], problems: [], documentsRead: 0,
-};
+const NOTHING_READ = nothingRead();
 const NO_FLOW = { ...FIXTURE_FLOW, processes: [], withoutSteps: [] };
 const NO_GOALS = { ...FIXTURE_MEASURES, goals: [], goalsWithout: [] };
 const LEAD = "organization/roles/claims-team-lead";
@@ -36,7 +35,7 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
 
   await expect(page.getByTestId("organization-agent-setup")).toHaveText("Connect an agent");
   await expect(page.getByTestId("organization-add-by-hand")).toBeVisible();
-  await expect(page.getByTestId("organization-open-sources")).toHaveText(/^Show sources in /);
+  await expect(page.getByTestId("organization-start-says")).toHaveText("No AI is connected to read them yet. Your sources stay here.");
 
   await test.step("a source just added opens inside the app, from its toast and from the list", async () => {
     await page.getByTestId("organization-add-sources").click();
@@ -193,4 +192,132 @@ test("a folder of notes used as an organization folder brings them along as sour
   await said.getByRole("button", { name: "Undo" }).click();
   await page.waitForURL(/\/en\/topology\/?/u);
   await expect.poll(async () => (await listDesktopFiles(page))!.toSorted()).toEqual(before);
+});
+
+test("a job taught here opens from the start body over the one left open, and the first file keeps the focus on the next press", async ({ page }) => {
+  await installDesktopRailRuntime(page, { "organization/_template.md": TEMPLATE }, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true, writable: true });
+  await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
+  await fakeJobs(page, ["Refunds", "Bookings", "Quotes", "Rota", "Stock", "Weekly note"]);
+  await mountDesktopVault(page, "en");
+  await page.waitForURL(/\/en\/teach\/$/);
+  const openJob = page.getByRole("tab", { selected: true });
+  await expect(openJob).toHaveText("Bookings");
+  await page.getByTestId("app-nav-rail-item-organization").click();
+
+  const body = page.getByTestId("organization-empty");
+  const rows = page.getByTestId("organization-start-job");
+  await expect(rows).toHaveText(["Bookings", "Quotes", "Refunds", "Rota", "Stock"]);
+  await expect(page.getByTestId("organization-start-all-jobs")).toHaveText("Show all (6)");
+  await rows.nth(2).click();
+  await page.waitForURL(/\/en\/teach\/$/);
+  await expect(openJob).toHaveText("Refunds");
+  await page.goBack();
+  await expect(body).toBeVisible();
+  // Forward is not a second press: another job may stand open by then.
+  await page.goForward();
+  await expect(openJob).toHaveText("Refunds");
+  await page.goBack();
+
+  await test.step("a file held over the window is answered in the cell, and the first note hands the focus on", async () => {
+    const says = page.getByTestId("organization-start-says");
+    await expect(says).toHaveText("They are only copied into this folder. The AI reads them when you press for it afterwards.");
+    await emitNativeEvent(page, "source-drop", { phase: "over" });
+    await expect(says).toHaveText("Drop to copy into this folder.");
+    await emitNativeEvent(page, "source-drop", { phase: "leave" });
+    await expect(says).toContainText("only copied");
+    const cell = (await page.getByTestId("organization-start-cell").boundingBox())!;
+    await page.getByTestId("organization-add-sources-stage").focus();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("organization-note-text").fill("Refunds above 500 go to finance.");
+    await page.getByTestId("organization-note-save").click();
+    await expect(page.getByTestId("organization-waiting-source")).toHaveCount(1);
+    await expect(page.getByTestId("organization-read-sources")).toBeFocused();
+    expect((await page.getByTestId("organization-start-cell").boundingBox())!.height).toBe(cell.height);
+    await expect(says).toHaveText("Claude Agent reads them. What it reads is sent to its AI service, and Atlas keeps no record of that transfer.");
+  });
+});
+
+test.describe("a reading that began without a document", () => {
+  const [FIRST, SECOND] = ["sources/2026-11-25-standup.md", "sources/2026-11-26-\u1112\u116c\u110b\u1174.md"] as const;
+  const cancels = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/cancel").length;
+  const isAsked = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt").length, { timeout: 30_000 }).toBe(1);
+  const readOf = (path: string) => ({ toolCallId: `read-${path}`, title: `Read ${path}`, kind: "read", status: "completed" as const, rawInput: { file_path: path } });
+  const states = (page: Page) => page.getByTestId("organization-waiting-source").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-source-state")));
+
+  test("marks what was read, keeps the body while a file is added after the first document, and opens the list at its end", async ({ page }) => {
+    const harness = await openStartWithAgent(page, nothingRead([FIRST, SECOND]));
+    const says = page.getByTestId("organization-start-says");
+    const screen = page.getByTestId("organization");
+    await page.getByTestId("organization-read-sources").dblclick();
+    await isAsked(page, harness);
+    // The second press of a double press is not a Stop.
+    expect(await cancels(page, harness)).toBe(0);
+    await expect(page.getByTestId("organization-stop")).toBeFocused();
+    await expect(says).toHaveText("Reading 2 sources");
+    await harness.tool(page, readOf(SECOND));
+    await expect(says).toHaveText("Claude Agent has read 1 of 2 sources.");
+    expect(await states(page)).toEqual(["waits", "read"]);
+
+    // The agent's first document is in the folder by now, and a note added reads the folder again.
+    const note = "sources/notes/2026-12-25.md";
+    await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [FIRST, note] });
+    await page.getByTestId("organization-add-sources").click();
+    await page.getByTestId("organization-note-text").fill("Refunds above 500 go to finance.");
+    await page.getByTestId("organization-note-save").click();
+    await expect(says).toHaveText("Claude Agent has read 1 of 2 sources. 1 more waits and can be read after this.");
+    expect(await states(page)).toEqual(["waits", "read", "next"]);
+    await expect(screen).toHaveAttribute("data-organization-state", "sources");
+    await harness.answer(page, "Done.");
+    await expect(screen).toHaveAttribute("data-organization-state", "rows");
+    await expect(page.getByTestId("organization-empty")).toHaveCount(0);
+  });
+
+  test("left and opened again it still says so, and the list comes at its end without a press", async ({ page }) => {
+    const harness = await openStartWithAgent(page, nothingRead([FIRST, SECOND]));
+    await page.getByTestId("organization-read-sources").click();
+    await isAsked(page, harness);
+    await harness.tool(page, readOf(FIRST));
+    await page.getByTestId("app-nav-rail-item-teach").click();
+    await expect(page.getByTestId("organization")).toHaveCount(0);
+    await page.getByTestId("app-nav-rail-item-organization").click();
+    await expect(page.getByTestId("organization-start-says")).toHaveText("Reading your sources");
+    await expect(page.getByTestId("organization-stop")).toBeEnabled();
+    expect(await states(page)).toEqual(["waits", "waits"]);
+    await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [SECOND] });
+    // The log takes a moment to write, and the folder is read only once it is written.
+    const begun = await page.evaluate(() => {
+      type Shell = OrganizationBridgeWindow & { __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } };
+      const { __TAURI_INTERNALS__: internals, __organization: state } = window as unknown as Shell;
+      const below = internals.invoke.bind(internals);
+      internals.invoke = async (command, ...rest) => {
+        const answer = await below(command, ...rest);
+        if (command !== "organization_log_read") return answer;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        state.commands.push("log written");
+        return answer;
+      };
+      return state.commands.length;
+    });
+    await harness.answer(page, "Done.");
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+    const { commands, logged } = await bridgeState(page);
+    expect(logged).toMatchObject([{ sources: [FIRST] }]);
+    expect(commands.slice(begun).filter((command) => command === "log written" || command === "organization_overview").slice(0, 2)).toEqual(["log written", "organization_overview"]);
+  });
+
+  test("Stop with nothing written leaves the files to be read again, and the focus on the press that reads", async ({ page }) => {
+    const harness = await openStartWithAgent(page, nothingRead([FIRST, SECOND]));
+    await page.getByTestId("organization-read-sources").click();
+    await isAsked(page, harness);
+    await harness.tool(page, readOf(FIRST));
+    await expect.poll(() => states(page)).toEqual(["read", "waits"]);
+    // The press is deaf for its first 600 ms.
+    await expect.poll(async () => {
+      await page.getByTestId("organization-stop").press("Enter");
+      return cancels(page, harness);
+    }).toBe(1);
+    await expect(page.getByTestId("organization-read-sources")).toBeFocused();
+    await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
+    expect((await bridgeState(page)).logged).toEqual([]);
+  });
 });

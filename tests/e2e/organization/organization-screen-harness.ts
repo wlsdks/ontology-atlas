@@ -5,8 +5,9 @@ import { expect, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
+import { fakeOperations } from "../fake-operations";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
-import { stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
+import { FIXTURE_OVERVIEW, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
 
 /**
  * The Organization screen behind the desktop bridge. The organization commands answer the
@@ -54,7 +55,7 @@ export async function showList(page: Page) {
 }
 
 type WriteOptions = { permissionFile: string; permissionText: string };
-type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds" | "listsConversations">;
+type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds" | "listsConversations" | "pastSessions">;
 
 /** Opens the organization folder on its list with the work harness installed and an agent ready. */
 export async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
@@ -69,5 +70,36 @@ export async function openWithAgent(page: Page, overview: OrganizationOverviewJs
   await goToOrganization(page);
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
   await showList(page);
+  return harness;
+}
+
+/** What the crate answers for a folder that holds sources nobody has read, and no document. */
+export const nothingRead = (sourcesUnread: string[] = []): OrganizationOverviewJson => ({
+  ...FIXTURE_OVERVIEW,
+  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], sourcesUnread, problems: [], documentsRead: 0,
+});
+
+/** Answers the jobs taught in the folder, each with one rule. */
+export async function fakeJobs(page: Page, names: readonly string[]) {
+  const jobs = names.map((name) => ({ name, jobPath: `organization/rules/${name}.md`, lastDay: null }));
+  const rule = { number: 1, about: "Limit", question: null, words: "Refunds stop at 500.", decidedBy: "Owner", typedBy: "Owner", day: "2026-12-24", replaces: null, isJobSentence: true };
+  await fakeOperations(page, {
+    organization_jobs: () => ({ jobs, notRead: [] }),
+    organization_job: ({ jobPath }) => ({ jobPath, name: jobs.find((job) => job.jobPath === jobPath)!.name, rules: [rule], notRead: [] }),
+  });
+}
+
+/** Opens Organization on `overview`, which holds no document, with an agent ready and `jobs` taught. */
+export async function openStartWithAgent(page: Page, overview: OrganizationOverviewJson, { jobs = [], locale = "en" }: { jobs?: string[]; locale?: string } = {}): Promise<LibraryWorkHarness> {
+  await seedFirstRunSeen(page);
+  const files = { "organization/_template.md": TEMPLATE, ...Object.fromEntries(overview.sourcesUnread.map((source) => [source, "# Source\n"])) };
+  const harness = await installLibraryWorkHarness(page, { files, askBeforeEveryWrite: false });
+  await stubOrganizationBridge(page, overview);
+  await fakeJobs(page, jobs);
+  await page.goto(`/${locale}/?guides=off`);
+  await page.getByTestId("first-run-open").click();
+  await page.waitForURL(/\/teach\/$/, { timeout: 30_000 });
+  await page.getByTestId("app-nav-rail-item-organization").click();
+  await expect(page.getByTestId("organization-empty")).toBeVisible({ timeout: 30_000 });
   return harness;
 }

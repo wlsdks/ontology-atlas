@@ -17,7 +17,7 @@ a change could miss one. The page also decided for the built-in agent, whose tur
 
 ## What we did
 
-The rule is now one Rust crate, `src-tauri/crates/agent-writes`. Its `src/tool_table.rs` has one line for
+The rule is now one Rust crate, `src-tauri/crates/turn-judge` (named `agent-writes` when this was written). Its `src/tool_table.rs` has one line for
 each tool; a tool without a line waits. The built-in agent's turn asks it directly, and the page only says
 whether "Ask before every write" is on. For the hosted agents (Claude, Codex) the page asks Rust one typed
 question, and no answer means a card.
@@ -61,7 +61,7 @@ Not finished: the list of tools that only read stands twice, in the crate and in
 `atlas-tool-policy.ts`, which names a request for its card. No one else has reviewed the second change yet.
 
 The browser tests passed (306, with 99 skipped). The installed app and a real agent were not tried. Look
-again if `cargo test -p agent-writes` shows an answer nobody meant to change.
+again if `cargo test -p turn-judge` shows an answer nobody meant to change.
 
 ## Where the idea came from
 

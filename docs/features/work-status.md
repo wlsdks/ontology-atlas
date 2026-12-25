@@ -349,7 +349,8 @@ while it is open, on any screen. Under the amount it clears what a press would, 
 next build needs least first, and ends once the amount is free. There is no **Clear** then; the line says
 **Auto-clear on**, with when it last cleared and how much that freed, or how long the disk could not be
 checked, or that a clear failed or freed nothing. Another amount, or **Off**, ends a clear of its own before the next folder.
-Whole folders go only once the first step ended by itself and 30 seconds gave its space time to show.
+Whole folders go only in a look that finds nothing left for the first step, so at the earliest a minute after it
+cleared something, when the disk has had time to show the space.
 When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
 left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
 the amount was free again. The notice follows **Show in Notification Center** in Settings. The app says the same in a

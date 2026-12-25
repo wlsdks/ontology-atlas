@@ -41,17 +41,14 @@ pub(super) fn unseen_among(
     let copy = IndexCopy::of(repo_root)?;
     let names = assumed.iter().flat_map(|name| [name, &b"\0"[..]].concat());
     let names: Vec<u8> = names.collect();
-    // A split index would leave a file of its own beside the copy.
-    let unmark = ["-c", "core.splitIndex=false", "update-index"];
-    let these = ["--no-assume-unchanged", "-z", "--stdin"];
+    let unmark = ["update-index", "--no-assume-unchanged", "-z", "--stdin"];
     // Git reads the content of each file as new as the index: of none here, since it would stop at
     // one that only the repository filters, and of all of them below, as it does for a commit.
     copy.set_time(SystemTime::now() + YEAR)?;
-    copy.answer(repo_root, &[&unmark[..], &these].concat(), &names)?;
+    copy.answer(repo_root, &unmark, &names)?;
     copy.set_time(copy.time)?;
-    // Without the setting a file that was only touched counts as changed.
-    let compare = ["-c", "diff.autoRefreshIndex=true", "diff", "--name-only"];
-    let each = ["--no-renames", "--ignore-submodules=dirty"];
+    let compare = ["diff", "--name-only", "--no-renames"];
+    let each = ["--ignore-submodules=dirty"];
     let below = ["-z", "--", pathspec];
     let differ = copy.answer(repo_root, &[&compare[..], &each, &below].concat(), &[])?;
     let differ: BTreeSet<_> = differ.split(|byte| *byte == 0).collect();

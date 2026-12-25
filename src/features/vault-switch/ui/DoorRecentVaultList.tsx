@@ -30,12 +30,10 @@ import { useArmedPress } from '@/shared/ui/controls/armed-chip';
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
 /**
- * The row grid, shared by the heading so its caption stands over the count column. In a narrow pane or
- * at a larger text size the count and the age stack in one column, so the name keeps room to be read.
+ * The row grid. In a narrow pane or at a larger text size the count and the age stack in one column,
+ * so the name keeps room to be read.
  */
 const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 pl-3 pr-10 @min-[27rem]/door-list:grid-cols-[20px_minmax(0,1fr)_4.25rem_5.5rem]';
-const WIDE_ONLY = 'hidden @min-[27rem]/door-list:block';
-const NARROW_ONLY = '@min-[27rem]/door-list:hidden';
 
 function holdersOf(paths: readonly (string | null)[]): string[] {
   return paths.flatMap((path) => recentVaultPlace(path, [])?.holder ?? []);
@@ -48,7 +46,7 @@ function defaultActiveRow(listed: readonly RecentVaultRow[]): RecentVaultRow | u
 
 /**
  * The door's recent folders: one whole-row press per folder, its kind's glyph, name, kind word and
- * place, its concept count, and its age (with the Enter key beside it on the active row, whose map the stage
+ * place, its count in its own unit, and its age (with the Enter key beside it on the active row, whose map the stage
  * draws). A folder Atlas could not reach carries a warning dot; its stage says why. Arrow keys move
  * between rows. Under them one row holds the person's Browse and, when some are gone, the line
  * that reviews them. Past five, the rest wait behind Show all.
@@ -74,7 +72,7 @@ export function DoorRecentVaultList({
   /** The row whose map the stage draws. */
   activeKey: string | null;
   busy: boolean;
-  /** The section's heading, set in the list's own grid so its caption meets the count column. */
+  /** The section's heading, over the rows. */
   heading: ReactNode;
   /** The control that opens a folder not in the list, at the start of the row under it. */
   browse: ReactNode;
@@ -194,12 +192,7 @@ export function DoorRecentVaultList({
 
   return (
     <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="@container/door-list flex min-h-0 flex-col gap-1.5">
-      <div className={cn(ROW_GRID, 'h-7 shrink-0')}>
-        <div className="col-span-2 -ml-3 flex min-w-0 items-center gap-2">
-          {heading}
-        </div>
-        {listed.some((row) => row.kind !== 'fde') ? <span className={cn(WIDE_ONLY, 'text-right text-label text-[color:var(--color-text-tertiary)]')}>{t('door.conceptsColumn')}</span> : null}
-      </div>
+      <div className="flex h-7 min-w-0 shrink-0 items-center gap-2">{heading}</div>
       {listed.length > 0 ? (
         <div ref={scrollerRef} style={scrollerStyle} className="grid shrink-0 auto-rows-max gap-0.5 overflow-y-auto overscroll-contain">
             {shown.map((row) => (
@@ -284,8 +277,8 @@ function DoorRecentVaultRow({
   const counts = unreached ? null : row.counts;
   const contents = folderCountsLabel(counts, t);
   const organization = counts?.organization;
-  // A folder of taught jobs alone is not one of 0 documents.
-  const isOfJobs = organization !== undefined && organization.documents === 0 && organization.jobs > 0;
+  // With no document it is counted in jobs, 0 among them, as its stage says.
+  const isOfJobs = organization !== undefined && organization.documents === 0;
   const number = isOfJobs ? organization.jobs : organization?.documents ?? counts?.conceptCount ?? null;
   const unit = number === null ? null : t(isOfJobs ? 'jobUnit' : organization ? 'organizationUnit' : 'conceptUnit', { count: number });
   const forgettable = !row.isCurrent;
@@ -353,8 +346,7 @@ function DoorRecentVaultRow({
         <span className="grid justify-items-end @min-[27rem]/door-list:contents">
           <span data-testid="recent-vault-count" className={cn('whitespace-nowrap text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
             {number ?? '—'}
-            {/* The column counts concepts, so a customer folder names its own unit; with no caption over it, every number does. */}
-            {unit ? <span className={cn('ml-1 text-label text-[color:var(--color-text-tertiary)]', counts?.organization ? '@min-[27rem]/door-list:ml-0 @min-[27rem]/door-list:block' : NARROW_ONLY)}>{unit}</span> : null}
+            {unit ? <span className="ml-1 text-label text-[color:var(--color-text-tertiary)] @min-[27rem]/door-list:ml-0 @min-[27rem]/door-list:block">{unit}</span> : null}
           </span>
         {/* The age keeps its column on every row; the active row adds only the Enter key, the whole row being the button. */}
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-label tabular-nums">

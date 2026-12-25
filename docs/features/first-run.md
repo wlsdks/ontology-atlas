@@ -23,9 +23,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   no place among the five or the twenty and stays in the review below until the person removes it.
   Each row is one button on one grid: the kind's mark, the name with its kind word (two namesakes
   lead with the folder that tells them apart), the folder that holds it, a count and the last
-  opening, or the ↵ hint and remove mark on the active row. The count is of concepts, and of
-  organization documents for a customer folder, whose stage says "1 organization document · 2
-  sources"; "—" stands for a count not known yet, never 0. A path too long for its line is cut in
+  opening, or the ↵ hint and remove mark on the active row. Every count names its unit: concepts, or
+  for an organization folder its documents, and its taught jobs when it has no document; "—" stands
+  for a count not known yet, never 0. A path too long for its line is cut in
   its middle, its last two folders kept, three while another folder's path ends the same. In a
   narrow pane or at a larger text size the count and the age stack in one column. A folder Atlas could not check carries an amber dot on its
   mark and no warning line, so every row keeps one height. Arrow keys move
@@ -66,7 +66,11 @@ disc touches the hub, spokes join them to it. A legend counts each kind, and a
 large folder says how much of it is drawn ("200 of 606 drawn"). Pointing at
 another row, or focusing it, swaps the map: the old islands draw back into the
 hub while the new ones travel out of it and their members bloom; the hub never
-moves. A folder with no concepts shows the hub and three dashed places; one
+moves. An organization folder has no map here: it shows its hub with one plain dot and name for each
+taught job, by name (with 13 or more, 11 names and "and 2 more"), and its documents as one counted
+disc at the left. One with neither says "No job taught yet · Open the folder to teach the first one".
+A code folder keeps its map even when jobs were taught in it. A folder with no concepts shows the
+hub and three dashed places; one
 Atlas could not reach, a dashed hub and "Couldn't reach this folder · opening it
 checks again", which clears once the folder answers. Every island keeps a name,
 shortened with an ellipsis where a whole one does not fit, and stands in the language of the interface
@@ -77,7 +81,9 @@ reduced motion the new map crossfades over the old.
 The picture comes from the folder's recent record (decisions
 `docs/records/decisions/2026-12-08-door-map-stage-ac0460f3-1745-4696-ae7b-4a80410ee467.md`
 and `docs/records/decisions/2026-12-09-door-map-picture-format-2-18530133-a0b5-4807-9348-9282bf0f2e48.md`).
-It is written with the counts at each read: at most 200 concepts shared in
+The names of up to 12 taught jobs, at most 40 characters each, are kept beside it; an organization
+folder's record from before they were kept shows "3 taught jobs" until the door has read the folder
+once more. The picture is written with the counts at each read: at most 200 concepts shared in
 turns across the 24 largest domains first, so each island draws some, 300
 relations and each domain's total. The writer keeps it under 4 KB, shortening
 names, then dropping relations, when titles run long. It is dropped when the folder leaves the list. A record

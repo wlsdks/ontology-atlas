@@ -154,10 +154,10 @@ the waiting ones; the engine's move (S16) makes them survive it.
 
 | | |
 |---|---|
-| **The system** | Signals: one frame stays on its way and the slot table fills, one slot per topic; nothing else is kept. A stream stops at Q27 unacknowledged; its owner goes on folding, so status stays right. When the page takes frames again, each stopped stream resumes from its last acknowledged position, or from a snapshot when the owner no longer holds it |
+| **The system** | Signals: one frame stays on its way and the slot table fills, one slot per topic; nothing else is kept. A stream stops at Q27 unacknowledged, and Atlas also holds the one larger body its page was reading; its owner goes on folding, so status stays right. When the page takes frames again, each stopped stream resumes from its last acknowledged position, or from a snapshot when the owner no longer holds it |
 | **The person** | After the page recovers: the present. Never a replay of what it missed |
 | **Held by** | I10, I7 |
-| **Proved by** | *page that never acknowledges*: a scripted agent sends 100 MiB of output to a link that takes nothing; the bytes held for that link never pass Q27; the conversation's status still changes |
+| **Proved by** | *page that never acknowledges*: a scripted agent sends 100 MiB of output to a link that takes nothing; the bytes held for that link never pass Q27 and one body larger than it, which the page was reading; the conversation's status still changes |
 
 Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit (VERIFIED
 `tauri-2.11.6/src/ipc/channel.rs:37,48,71`; the same at `tauri-2.13.1`).
@@ -239,7 +239,7 @@ negative step.
 
 | | |
 |---|---|
-| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane counts a miss and rests longer (Q40); that worktree's Git facts are "known as of" within their bound, then unknown with the reason `TimedOut`. Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
+| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane counts a miss and rests longer (Q40); that worktree's Git facts are "known as of" within their bound, then unknown with the reason `TimedOut`. Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no lock of the person's index: `GIT_OPTIONAL_LOCKS=0` keeps `git status` from it, and `git diff`, which does not obey that, reads a copy (`crates/hardened-git/src/index_copy.rs`, held by its `tests/index_left_alone.rs`) |
 | **The person** | That row: "Git did not answer in 10 s. Atlas will ask again", with "Ask now". Every other row is live |
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |

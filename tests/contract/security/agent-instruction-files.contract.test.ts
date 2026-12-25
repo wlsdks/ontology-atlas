@@ -11,7 +11,7 @@ import { callServerTools } from "../server-session/call-server-tool";
 const instructionRecords = CASES.flatMap((c) => c.expected.records).filter((record) => record.kind === "instructions");
 const recordSlugs = instructionRecords.map((record) => record.path.replace(/\.md$/, ""));
 
-/** The stems the Rust rule names, which the server and the write rule of `agent-writes` both read. */
+/** The stems the Rust rule names, which the server and the write rule of `turn-judge` both read. */
 const ruleSource = readFileSync(
   fileURLToPath(new URL("../../../src-tauri/crates/confined-files/src/slug_rules.rs", import.meta.url)),
   "utf8",

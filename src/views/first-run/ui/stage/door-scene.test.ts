@@ -13,7 +13,7 @@ import ko from '../../../../../messages/ko/firstRun.json';
 import zh from '../../../../../messages/zh/firstRun.json';
 
 import { DOOR_EXAMPLES, exampleScene } from './door-examples';
-import { boxesOverlap, codeScene, emptyScene, fitRowText, labelBox, LIGHT_GLOW_PX, markBox, markScale, namesOverRelations, organizationScene, placeholderScene, segmentBetween, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type SceneBox, type ScenePicture } from './door-scene';
+import { boxesOverlap, codeScene, emptyScene, fitRowText, LABEL_PAD_PX, labelBox, LIGHT_GLOW_PX, markBox, markScale, namesOverRelations, organizationFolderScene, organizationFolderWords, organizationScene, placeholderScene, segmentBetween, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type OrganizationFolderInput, type PanelRowInput, type SceneBox, type ScenePicture } from './door-scene';
 
 const LOCALE_MESSAGES: Record<string, { examples: Record<string, Record<string, string>> }> = { en, ja, ko, zh };
 
@@ -40,6 +40,28 @@ function previewRows(kind: 'organization' | 'empty', folderName: string, holds: 
   }));
 }
 
+const JOBS = ['거래처 발주서', '단체주문 견적', '리뷰 답글', '매장 공지문', '신메뉴 소개글', '아르바이트 근무표 안내', '예약 문의 답장', '원두 납품 확인', '주간 재고 보고', '컴플레인 답장', '택배 지연 안내와 환불 절차 설명', '행사 협찬 제안 답장'];
+
+/** An organization folder of `jobs` taught jobs, named as its record names them. */
+function organizationFolder(jobs: number, over: Partial<OrganizationFolderInput> = {}): OrganizationFolderInput {
+  return {
+    jobNames: JOBS.slice(0, jobs), jobCount: jobs, documentCount: 0,
+    words: { noJob: 'No job taught yet', noJobNext: 'Open the folder to teach the first one', jobs: `${jobs} taught jobs`, moreJobs: 'and more', documents: 'Organization documents' },
+    ...over,
+  };
+}
+
+const ORGANIZATION_FOLDERS: Record<string, OrganizationFolderInput> = {
+  oneJob: organizationFolder(1),
+  threeJobs: organizationFolder(3),
+  twelveJobs: organizationFolder(12),
+  thirteenJobs: organizationFolder(13),
+  jobsAndDocuments: organizationFolder(12, { documentCount: 140 }),
+  documentsAlone: organizationFolder(0, { documentCount: 14 }),
+  noJob: organizationFolder(0),
+  namesNotRead: organizationFolder(3, { jobNames: null }),
+};
+
 async function shopPicture() {
   const docs: WrittenNote[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: ['domains/a', 'domains/b'] } }];
   for (const domain of ['a', 'b']) {
@@ -62,6 +84,7 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   ),
   summary: (width, height) => summaryScene(SHOP, width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
+  ...Object.fromEntries(Object.entries(ORGANIZATION_FOLDERS).map(([name, input]) => [name, (width: number, height: number) => organizationFolderScene(input, width, height)])),
   vacant: (width, height) => vacantScene(width, height),
   unreached: (width, height) => unreachedScene('Could not reach this folder', width, height),
   code: (width, height) => codeScene(width, height),
@@ -71,9 +94,9 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   wiki: (width, height) => emptyScene(previewRows('empty', 'my-ontology', 'wiki'), STARTER, width, height),
 };
 
-/** The pictures a first run builds: the examples and the starters' previews. */
+/** The pictures that build themselves mark by mark: the examples, the starters' previews and an organization folder. */
 const STARTERS = new Set(['code', 'organization', 'longName', 'empty', 'wiki']);
-const BUILT = Object.entries(SCENES).filter(([name]) => STARTERS.has(name) || DOOR_EXAMPLES.some((example) => name.startsWith(`${example.id} (`)));
+const BUILT = Object.entries(SCENES).filter(([name]) => STARTERS.has(name) || name in ORGANIZATION_FOLDERS || DOOR_EXAMPLES.some((example) => name.startsWith(`${example.id} (`)));
 
 /** The tokens the stage runs on: `--motion-fast` (one step) and `--motion-slow`; a mark rises over three steps or travels over five. */
 const STEP_MS = 120;
@@ -143,17 +166,19 @@ function lastMoveMs(picture: ScenePicture): number {
   return Math.max(picture.end * STEP_MS, ...marks, ...names, walk);
 }
 
-describe('the first-run pictures, examples and starters alike', () => {
+describe('the pictures that build themselves', () => {
   for (const [name, compose] of BUILT) {
     it(`${name} never moves a mark or the light under a name that is showing, sampled every 8 ms`, () => {
       // Hundreds of thousands of pairs are sampled per picture: collect the overlaps and assert once,
       // since one `expect` and its message per pair was nearly all of this file's time.
       const overlaps: string[] = [];
+      // A job's dot overshoots into the empty padding before its own name, never onto its letters.
+      const padding = name in ORGANIZATION_FOLDERS ? LABEL_PAD_PX : 0;
       for (const [width, height] of BOXES) {
         const picture = compose(width, height);
         const names = picture.nodes.flatMap((node) => {
           const box = labelBox(node);
-          return box ? [{ label: node.label, shows: nameShows(node), box }] : [];
+          return box ? [{ label: node.label, shows: nameShows(node), box: { ...box, left: box.left + padding, right: box.right - padding } }] : [];
         });
         for (let ms = 0; ms <= lastMoveMs(picture); ms += 8) {
           const marks = marksAt(picture, ms);
@@ -170,7 +195,7 @@ describe('the first-run pictures, examples and starters alike', () => {
     it(`${name} walks no ringed light: a light only where its data defines an order, and no plate inside a glow`, () => {
       for (const [width, height] of BOXES) {
         const picture = compose(width, height);
-        if (STARTERS.has(name)) expect(picture.tour, 'a starter has no order to walk').toEqual([]);
+        if (STARTERS.has(name) || name in ORGANIZATION_FOLDERS) expect(picture.tour, 'neither has an order to walk').toEqual([]);
         else if (picture.tour.length > 0) expect(picture.pathAt, 'an example walks the plain path').toBeDefined();
         const hub = picture.nodes.find((node) => node.hub);
         const glows = hub && picture.pathAt !== undefined && picture.tour[0] === hub.id;
@@ -359,6 +384,67 @@ describe('the door stage pictures', () => {
     expect(unreached.islands!.islands).toHaveLength(1);
     expect(unreached.islands!.note!.text).toBe('not reached');
     expect(unreached.islands!.note!.y).toBeGreaterThan(unreached.nodes[0].y + unreached.nodes[0].halfHeight);
+  });
+
+  const labels = (picture: ScenePicture) => picture.nodes.map((node) => node.label).filter((label) => label !== null);
+  const drawn = (name: string, width = 928, height = 748) => organizationFolderScene(ORGANIZATION_FOLDERS[name], width, height);
+
+  it.each([1, 3, 12])('names each of %i taught jobs beside a dot of its own, joined to the folder', (jobs) => {
+    const picture = organizationFolderScene(organizationFolder(jobs), 928, 748);
+    expect(labels(picture)).toEqual(JOBS.slice(0, jobs));
+    expect(picture.nodes.map((node) => node.shape)).toEqual(['project', ...Array(jobs).fill('job')]);
+    expect(picture.edges.map((edge) => edge.to)).toEqual(picture.nodes.slice(1).map((node) => node.id));
+    expect(organizationFolderWords(organizationFolder(jobs))).toEqual(JOBS.slice(0, jobs));
+  });
+
+  it('says how many jobs are left past eleven names when there are thirteen', () => {
+    const picture = drawn('thirteenJobs');
+    expect(labels(picture)).toEqual([...JOBS.slice(0, 11), 'and more']);
+    expect(picture.nodes.at(-1)).toMatchObject({ shape: 'more' });
+    expect(picture.edges).toHaveLength(12);
+  });
+
+  it('gathers the documents on one counted disc left of the folder, a dot each up to 200', () => {
+    const dotsOf = (documentCount: number) => organizationFolderScene(organizationFolder(3, { documentCount }), 928, 748).nodes.find((node) => node.shape === 'documents')!;
+    const disc = dotsOf(14);
+    expect(disc).toMatchObject({ label: 'Organization documents', count: 14, dots: { filled: false } });
+    expect(disc.x).toBeLessThan(drawn('jobsAndDocuments').nodes[0].x);
+    expect(disc.dots!.path.match(/M/g)).toHaveLength(14);
+    expect(dotsOf(900).dots!.path.match(/M/g)).toHaveLength(200);
+    // Rings would touch on a small disc, so filled dots stand there.
+    expect(organizationFolderScene(ORGANIZATION_FOLDERS.jobsAndDocuments, 536, 512).nodes[1].dots!.filled).toBe(true);
+    expect(drawn('documentsAlone').nodes.map((node) => node.shape)).toEqual(['project', 'documents']);
+  });
+
+  it('says a folder without a job has none, counts jobs whose names are not read, and claims nothing of one never counted', () => {
+    expect(drawn('noJob').nodes[1]).toMatchObject({ ghost: true, label: 'No job taught yet', note: 'Open the folder to teach the first one' });
+    expect(drawn('noJob').edges.map((edge) => edge.tier)).toEqual(['ghost']);
+    expect(labels(drawn('namesNotRead'))).toEqual(['3 taught jobs']);
+    expect(organizationFolderWords(ORGANIZATION_FOLDERS.namesNotRead)).toEqual([]);
+    expect(organizationFolderScene(organizationFolder(0, { jobCount: null, jobNames: null }), 928, 748).nodes).toHaveLength(1);
+  });
+
+  it('gives way with the disc first, then the lines, and holds a name to the box last', () => {
+    const long = '택배가 늦어질 때 보내는 안내와 환불 절차 설명';
+    const input = organizationFolder(1, { jobNames: [long], documentCount: 14 });
+    const at = (width: number) => {
+      const picture = organizationFolderScene(input, width, 512);
+      const [hub, disc, job] = picture.nodes;
+      return { disc: disc.halfWidth, line: job.x - hub.x - hub.halfWidth, job };
+    };
+    const roomy = at(928);
+    const smallerDisc = at(810);
+    const shorterLines = at(740);
+    const cut = at(500);
+    expect(smallerDisc.disc).toBeLessThan(roomy.disc);
+    expect(smallerDisc.disc).toBeGreaterThan(40);
+    expect(smallerDisc.job.labelRoom).toBeUndefined();
+    expect(shorterLines.disc).toBe(40);
+    expect(shorterLines.line).toBeLessThan(smallerDisc.line);
+    expect(shorterLines.job.labelRoom).toBeUndefined();
+    expect(cut.line).toBeCloseTo(80);
+    expect(cut.job.label).toBe(long);
+    expect(labelBox(cut.job)!.right).toBeLessThanOrEqual(500);
   });
 
   it('shows every organization document type once its folder unfolds', () => {

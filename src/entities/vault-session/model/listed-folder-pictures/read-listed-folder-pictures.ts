@@ -23,7 +23,7 @@ export interface ListedFolderPictureRun {
 
 /**
  * The next listed folder to read: one with a path, no picture (or, for an organization folder, a
- * record from before all its own things were counted), a readable row and no earlier attempt this session. The folder on the stage goes first, then the most recently used.
+ * record from before its jobs were named), a readable row and no earlier attempt this session. The folder on the stage goes first, then the most recently used.
  */
 export function nextFolderToPicture(
   listed: readonly LocalFsHandleRecord[],
@@ -33,7 +33,7 @@ export function nextFolderToPicture(
     (record) =>
       typeof record.desktopRootPath === 'string' &&
       !settled.has(record.desktopRootPath) &&
-      (readVaultMapSummary(record.mapSummary) === null || (record.folderKind === 'fde' && record.taughtJobCount === undefined)) &&
+      (readVaultMapSummary(record.mapSummary) === null || (record.folderKind === 'fde' && record.taughtJobNames === undefined)) &&
       readable(record),
   );
   return (

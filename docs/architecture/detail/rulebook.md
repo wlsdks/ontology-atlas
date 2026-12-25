@@ -18,11 +18,11 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 125 enforced, 5 ratcheted, 85 planned, 17 review, 44 withdrawn
+276 rows: 131 enforced, 5 ratcheted, 79 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
-| NAME | 16 | 0 | 1 | 1 | 1 | 19 |
+| NAME | 17 | 0 | 0 | 1 | 1 | 19 |
 | SIZE | 1 | 0 | 1 | 1 | 1 | 4 |
 | DOC | 1 | 0 | 1 | 1 | 2 | 5 |
 | LINT | 5 | 0 | 0 | 0 | 1 | 6 |
@@ -37,16 +37,16 @@ from its rows:
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 0 | 6 |
-| PAGE | 6 | 1 | 3 | 3 | 9 | 22 |
+| PAGE | 7 | 1 | 2 | 3 | 9 | 22 |
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 1 | 0 | 3 | 1 | 5 | 10 |
 | PROC | 0 | 0 | 11 | 0 | 1 | 12 |
-| TURN | 0 | 0 | 15 | 0 | 0 | 15 |
+| TURN | 3 | 0 | 12 | 0 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 10 | 0 | 5 | 0 | 2 | 17 |
 | concurrency | 4 | 0 | 1 | 1 | 0 | 6 |
-| test | 18 | 0 | 7 | 0 | 0 | 25 |
+| test | 19 | 0 | 6 | 0 | 0 | 25 |
 | ratchet | 1 | 4 | 4 | 0 | 7 | 16 |
 
 ---
@@ -157,7 +157,7 @@ commit.
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review | review | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`source-rules/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
-| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
+| R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13; a ratchet until it reaches zero | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the app crate and the page planned, S17; ratchet until zero | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`source-rules/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`source-rules/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`source-rules/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
@@ -248,7 +248,7 @@ commit.
 | R-ERR-5 | [errors.md 4](errors.md) | type (`FailureCode`); review elsewhere, because the app crate still has commands that answer a text | "[R-ERR-5] a failure is an enum with …", from the compiler | enforced for the failure of an operation (`atlas-contract/src/failure.rs`); a function inside a crate is held by review | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
 | R-ERR-7 | [errors.md 5](errors.md) | lint (Clippy with `-D warnings`) | Clippy's own message, then "[R-ERR-7] return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing` and `panic` (`src-tauri/Cargo.toml`); `expect` with its reason is held by review | all |
-| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, for the lane (`actor-kit/src/lane/tests.rs`) and for the door (`act-door/tests/door/changes.rs`); the other edges planned, S16 | new |
+| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the five edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, for the lane (`actor-kit/src/lane/tests.rs`) and for the door (`act-door/tests/door/changes.rs`); the other edges planned, S16 | new |
 | R-ERR-9 | [errors.md 6](errors.md) | withdrawn | withdrawn | withdrawn: the helper was never built; `unused_must_use` already makes a dropped `Result` a visible `let _ =` | none |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name | none: held by review | review | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S22 | new |
@@ -330,7 +330,7 @@ commit.
 | R-PAGE-19 | [page-joint.md 9](page-joint.md) | type; suite | "[R-PAGE-19] a press whose answer was lost is unknown" | enforced (`src/shared/lib/atlas-client/act.test.tsx`) | new |
 | R-PAGE-20 | [page-joint.md 9](page-joint.md) | architecture test | "[R-PAGE-20] `sessionStorage` is written in `<file>`: pending work is asked from Rust with `pending_for_window`" | planned, S16 | new |
 | R-PAGE-21 | [page-joint.md 8](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
-| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; lint | "[R-PAGE-22] `Channel` is imported outside the client: use `openStream`" | planned, S16 | new |
+| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; ratchet | "[R-PAGE-22] `Channel` is taken outside the client in `<file>`: declare a stream and read it with `openStream`" | enforced (`open-stream.test.ts`, `page-bridges.contract.test.ts`); the channels older than the client are its list | new |
 
 ### The joint map ([joints.md](joints.md))
 
@@ -395,11 +395,11 @@ commit.
 | R-TURN-1 | [turn-engine.md 2.1](../turn-engine.md) | type (the state is private to the actor); suite: a late attachment | "[R-TURN-1] `x.rs` writes a conversation's items: send the actor a message" | planned, S16 | new |
 | R-TURN-2 | [turn-engine.md 2.1](../turn-engine.md) | suite: a planted panic in the actor (Q11) | "[R-TURN-2] conversation `c1`'s actor was restarted: end the conversation as failed and end its agent" | planned, S16 | new |
 | R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | architecture test: no operation takes a raw line for an agent | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | planned, S17 | new |
-| R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`, which raises its revision); verify refuses a `JudgedAllow` of an older revision; suite with a restart and a switch mid-turn | "[R-TURN-4] the mandate of turn `t1` gained a worktree: a mandate may narrow during its turn, never widen" | planned, S16 | new |
-| R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: `turn-judge` is a rule crate | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | planned, S16 | new |
+| R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`; a proof holds the mandate it was judged under); verify refuses a `JudgedAllow` of an older revision; suite with a restart and a switch mid-turn | "[R-TURN-4] the mandate of turn `t1` gained a worktree: a mandate may narrow during its turn, never widen" | planned, S16 | new |
+| R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: what `turn-judge` depends on is a list | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | enforced (`source-rules/tests/family_boundary.rs`) | new |
 | R-TURN-6 | [turn-engine.md 2.3](../turn-engine.md) | architecture test: only `turn-judge` reads a `Mandate`'s rules; type: only its `Allow` makes a `JudgedAllow`; S16's suite: a turn-socket `request_answer` is refused | "[R-TURN-6] `x.rs` reads the mandate's answer rule: ask the judge" | planned, S16 | new |
-| R-TURN-7 | [turn-engine.md 2.3](../turn-engine.md) | table test: each rule that allows on a known value, run on unknown | "[R-TURN-7] rule `vault-write` allowed with undo unknown: an unknown fact answers `AskPerson`" | planned, S16 | new |
-| R-TURN-8 | [turn-engine.md 2.3](../turn-engine.md) | table test | "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one" | planned, S16 | new |
+| R-TURN-7 | [turn-engine.md 2.3](../turn-engine.md) | table test: each rule that allows on a known value, run on unknown | "[R-TURN-7] rule `vault-write` allowed with undo unknown: an unknown fact answers `AskPerson`" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
+| R-TURN-8 | [turn-engine.md 2.3](../turn-engine.md) | table test | "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one" | enforced (`turn-judge/tests/turn_judge/rules.rs`) | new |
 | R-TURN-9 | [turn-engine.md 2.4](../turn-engine.md) | engine suite: a card stays open across a page reload and is answered once from either screen | "[R-TURN-9] card `card_91` was answered twice: the second answer gets `already-so`" | planned, S16 | new |
 | R-TURN-10 | [turn-engine.md 2.5](../turn-engine.md) | suite: a restart under a turn with an open request | "[R-TURN-10] request `r7` ran again after a restart: answer it interrupted" | planned, S21 | new |
 | R-TURN-11 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: one case per row of 2.3.1's table, each narrowing first | "[R-TURN-11] turn `t1` was restored with a wider mandate than it last had: restore it as last narrowed, then narrow by today's settings" | planned, S16 (live), S20 (reattach), S22 (resume) | new |
@@ -482,7 +482,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T10 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T10] <the slug and the file to add it to>" | planned, S17 | all |
 | T11 | [ai-extension.md 6](../ai-extension.md) | suite | "[T11] <the part and the case>" | planned, S17 | all |
 | T12 | [ai-extension.md 6](../ai-extension.md) | suite | "[T12] <the row and the golden>" | planned, S23 | all |
-| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] ask the adapter: `program.conversation()`" | planned, S17 | new, then touched |
+| T13 | [ai-extension.md 6](../ai-extension.md) | architecture test; a ratchet until it reaches zero | "[T13] x.rs:7 names `claude`: ask the `Adapter`, and write it in the program's file of `agent-programs`" | enforced for `agent-protocol`, `turn-engine` and `turn-judge` (`agent-programs/tests/no_name_outside.rs`); the rest planned, S17 | new, then touched |
 | T14 | [ai-extension.md 6](../ai-extension.md) | suite (`playbook:check`) | "[T14] <the name and the nearest three real names>" | planned, S23 | all |
 | T15 | [ai-extension.md 6](../ai-extension.md) | suite | "[T15] <the extra file>" | enforced for `pnpm operation:new` (`scripts/catalogue/operation-new.test.mjs`); each later scaffold brings its own case | all |
 | T16 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T16] declare it as an operation: `pnpm operation:new`"; for one in `app_shell/`, "[T16] … is a new shell command" | enforced (`source-rules/tests/structure_rules.rs`) | all |
