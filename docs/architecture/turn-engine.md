@@ -193,7 +193,8 @@ between verify and the line lets nothing through.
 
 After that line a stop or a narrowing is too late, and the agent's status does not say whether the
 write happened (2.6). The engine then says "allowed before you stopped it; it may have been written"
-and settles by the disk or the undo store, never by `failed`.
+and settles by the disk or the undo store, never by `failed`. So it does when a later answer cannot be
+written and the program is ended for that.
 
 | Where a mandate is carried | What decides it | Its test |
 |---|---|---|
