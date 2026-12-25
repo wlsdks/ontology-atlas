@@ -17,7 +17,7 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::repo::verify_identity;
+use super::repo::{valid_hash, verify_identity};
 use super::runner::{self, git_command};
 use crate::vault::{GrantedVault, SourceRefusal, resolve_binding_metadata};
 
@@ -363,9 +363,6 @@ fn snapshot_for_identity(
     Ok(receipt)
 }
 
-pub(super) fn valid_hash(value: &str) -> bool {
-    matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit())
-}
 fn valid_path(value: &str) -> bool {
     !value.is_empty()
         && !value.contains('\0')

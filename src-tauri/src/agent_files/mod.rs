@@ -19,6 +19,8 @@ use crate::harness_source::{
     read_experiment_records, read_experiment_text, read_text,
 };
 
+#[cfg(test)]
+mod registered_tests;
 // Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
 #[cfg(test)]
 #[cfg(unix)]

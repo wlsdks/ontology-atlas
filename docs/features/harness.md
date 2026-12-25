@@ -374,7 +374,7 @@ folders; it does not walk the repository's other Markdown. The read was never sl
 happens on every visit regardless of speed is the **arrival**: the result rises into place.
 
 The whole reading goes through the installed app's read-only harness commands
-(`src-tauri/src/harness_source/`), classified by `entities/agent-files`, the classifier the docs
+(`src-tauri/crates/connected-code/src/harness_source/`), classified by `entities/agent-files`, the classifier the docs
 sidebar uses — one store, not a second. Where a
 read is refused or a file is out of reach, these views name what they cannot reach instead of
 drawing a shorter list and calling it the inventory.

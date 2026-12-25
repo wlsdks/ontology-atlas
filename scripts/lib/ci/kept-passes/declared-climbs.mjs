@@ -107,6 +107,11 @@ export const DECLARED_CLIMBS = {
     climbs: ['source_rules::checkout().join("src-tauri")'],
     reads: ['src-tauri'],
   },
+  'src-tauri/crates/source-rules/tests/one_build_of_the_app.rs': {
+    why: 'reads which crates are cut from the app, by the manifest of each',
+    climbs: ['let crates = source_rules::checkout().join("src-tauri/crates")'],
+    reads: ['src-tauri/crates'],
+  },
   'src-tauri/crates/source-rules/tests/structure_rules.rs': {
     why: 'reads the shipped sources and manifests of every crate, and the lists that only shrink',
     climbs: ['source_rules::checkout().join("src-tauri")'],
@@ -123,6 +128,7 @@ export const DECLARED_CLIMBS = {
       'let folder = manifest.parent()?.strip_prefix(root).ok()?',
       'let root = source_rules::checkout()',
       'source_rules::checkout().join("src-tauri/crates")',
+      'while let Some(at) = waiting.pop()',
     ],
     reads: ['docs/ARCHITECTURE.md', 'src/app'],
     notRead: ['app', 'src', 'src-tauri/crates'],
@@ -153,9 +159,9 @@ export const DECLARED_CLIMBS = {
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
-  'src-tauri/src/harness_source/tests/experiments.rs': {
+  'src-tauri/crates/connected-code/src/harness_source/tests/experiments.rs': {
     why: 'reads the repository\'s own experiment posts',
-    climbs: ['let root = crate::verbatim::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).unwrap()'],
+    climbs: ['let root = confined_files::verbatim::canonicalize( Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."), ) .unwrap()'],
     reads: ['docs/experiments', 'tests/fixtures/experiment-records'],
     notRead: ['README.md', 'docs', 'samples'],
   },

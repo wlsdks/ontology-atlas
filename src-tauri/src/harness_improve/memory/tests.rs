@@ -443,7 +443,7 @@ fn managed_settings_and_claudes_retention_are_read_managed_first() {
 #[test]
 fn config_homes_add_the_configured_folder_and_profile_homes_once() {
     let home = home("homes");
-    let profiles = crate::terminal_profiles::TERMINAL_PROFILE_ROOT
+    let profiles = machine_calls::terminal_profiles::TERMINAL_PROFILE_ROOT
         .iter()
         .fold(home.home.clone(), |path, part| path.join(part));
     fs::create_dir_all(profiles.join("b/home")).unwrap();

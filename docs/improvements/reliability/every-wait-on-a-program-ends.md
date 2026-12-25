@@ -18,7 +18,7 @@ person quit the app. Installs had the same wait fixed before, one call at a time
 
 ## What we did
 
-One function runs every Git that stays on this computer (`src-tauri/src/git/runner.rs`). A limit is
+One function runs every Git that stays on this computer (`src-tauri/crates/git-calls/src/runner.rs`). A limit is
 part of its type, and the caller says whether the run reads (two minutes) or changes something
 (twenty, since a large worktree is rightly slow). It holds even when the system holds the program's
 start. A commit from the Git screen is the one run a person ends and no clock: its hooks and its

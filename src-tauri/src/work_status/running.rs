@@ -13,7 +13,7 @@ use machine_facts::{Known, MachineFacts, ProcessTable};
 use started_work::StartedWork;
 
 use crate::acp::session::{AcpSessions, HostedAgent};
-use crate::git::PageIndexes;
+use crate::git::{PageIndexes, worktree_folders};
 
 use super::agent_processes::agents_told;
 use super::agent_roll::Agents;
@@ -22,8 +22,8 @@ use super::build_output::BuildOutput;
 use super::cleanup::removed::{LastRemoval, last_removal_of};
 use super::load::script_name::script_name;
 use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
+use super::pids_of;
 use super::process_signal::Stops;
-use super::{pids_of, worktree_folders};
 
 /// The agent sessions Atlas itself started.
 pub(super) trait AtlasAgents: Send + Sync {

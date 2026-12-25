@@ -377,7 +377,7 @@ fn a_committed_run_is_left_alone_while_git_does_not_answer() {
     {
         let programs = scratch.work.join(".git/stand-ins");
         fs::create_dir_all(&programs).unwrap();
-        crate::test_git::stand_in::git_that_never_finishes(&programs, "status");
+        test_git_settings::git_that_never_finishes(&programs, "status");
         let _installed = crate::test_git::stand_in::install(&programs, Duration::from_secs(2));
         let error = recover_run(&a_turn(), &opened).map(|_| ()).unwrap_err();
         assert!(error.starts_with("git-read-timeout"), "{error}");

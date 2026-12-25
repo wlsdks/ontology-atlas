@@ -1114,6 +1114,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "connected-code"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "project-source",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "vault-index",
+]
+
+[[package]]
 name = "console"
 version = "0.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2456,6 +2477,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-calls"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "serde_json",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-git-settings",
+ "vault-index",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3465,10 +3511,12 @@ name = "machine-calls"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "futures-util",
  "libc",
  "machine-calls",
  "rustix",
  "tempfile",
+ "tokio",
  "windows-sys 0.101.0",
 ]
 
@@ -4318,6 +4366,7 @@ dependencies = [
  "build-output",
  "changed-file",
  "confined-files",
+ "connected-code",
  "control-tower",
  "dirs",
  "dunce",
@@ -4325,6 +4374,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-calls",
  "granted-vault",
  "hardened-git",
  "icu_collator",

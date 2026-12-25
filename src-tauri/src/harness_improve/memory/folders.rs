@@ -77,7 +77,7 @@ fn profile_homes(_: &dyn ConfigFs, _: &Path) -> Vec<PathBuf> {
 /// `<profile>/home` folders under the terminal profile root, sorted, never through a link.
 #[cfg(target_os = "macos")]
 fn profile_homes(fs: &dyn ConfigFs, home: &Path) -> Vec<PathBuf> {
-    let root = crate::terminal_profiles::TERMINAL_PROFILE_ROOT
+    let root = machine_calls::terminal_profiles::TERMINAL_PROFILE_ROOT
         .iter()
         .fold(home.to_path_buf(), |path, part| path.join(part));
     let Ok(entries) = fs.read_dir(&root) else {
@@ -90,7 +90,7 @@ fn profile_homes(fs: &dyn ConfigFs, home: &Path) -> Vec<PathBuf> {
         .filter(|path| is_folder(fs, path))
         .collect();
     homes.sort();
-    homes.truncate(crate::terminal_profiles::MAX_TERMINAL_PROFILES);
+    homes.truncate(machine_calls::terminal_profiles::MAX_TERMINAL_PROFILES);
     homes
 }
 

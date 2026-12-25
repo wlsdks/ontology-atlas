@@ -431,7 +431,7 @@ fn a_file_git_never_gives_makes_no_verdict() {
 
     let tip = git(&fixture.worktree, &["rev-parse", "HEAD"]);
     let programs = tempfile::tempdir().unwrap();
-    crate::test_git::stand_in::git_that_never_finishes(programs.path(), &format!("{tip}:{VIEW}"));
+    test_git_settings::git_that_never_finishes(programs.path(), &format!("{tip}:{VIEW}"));
     let _installed =
         crate::test_git::stand_in::install(programs.path(), std::time::Duration::from_secs(2));
     let judged = judge_at(

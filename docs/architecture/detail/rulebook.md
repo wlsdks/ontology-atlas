@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 150 enforced, 6 ratcheted, 58 planned, 17 review, 45 withdrawn
+277 rows: 150 enforced, 7 ratcheted, 58 planned, 17 review, 45 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ from its rows:
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
 | test | 20 | 0 | 5 | 0 | 0 | 25 |
-| ratchet | 1 | 5 | 3 | 0 | 7 | 16 |
+| ratchet | 1 | 6 | 3 | 0 | 7 | 17 |
 
 ---
 
@@ -79,7 +79,7 @@ before any of this. **No rule is applied to all of it in one change.**
 | **New code is bound at once** | A new crate turns on every lint, uses the wire rules, the one fake and the one clock from its first commit. It has no exception list |
 | **Old code is bound when it moves** | A command family that moves behind the dispatcher is rewritten to the rules in the slice that moves its page callers: its inputs become typed with limits, its errors become the failure object, its types follow the wire rules, its tests use the fakes. Its **name** does not change |
 | **What does not move is listed, where a check needs the list** | An `enforced` or `ratcheted` rule that old code breaks names today's offenders on a committed list (`src-tauri/shrinking-lists.toml`, `wire-types.json`). The check fails for one that is not on it, and for a name whose code is gone. A rule with no such list holds old code by review alone: a count that nothing needs is not kept |
-| **Three lists take no new line** | `commands`, `modules` and `edges` of `shrinking-lists.toml` hold what the plan ends. A line that joins one since the merge base is refused by `pnpm architecture:check`, which says what to do instead. On the others a new line is a reviewer's decision, and `pnpm review:facts` shows it |
+| **Four lists take no new line** | `commands`, `modules`, `edges` and `area_edges` of `shrinking-lists.toml` hold what the plan ends. A line that joins one since the merge base is refused by `pnpm architecture:check`, which says what to do instead. On the others a new line is a reviewer's decision, and `pnpm review:facts` shows it |
 | **Touched means the part, not the file** | Editing line 40 of an old file does not oblige anyone to fix line 400. A `touched` rule binds the function, type or test that the change edits |
 | **An opt-out is visible** | `#[expect(…, reason = "…")]`, a committed list entry, or a migration switch. `pnpm review:facts` lists each new one in the pull request (R-CHECK-4) |
 
@@ -127,7 +127,7 @@ rulebook to the checks that exist (R-CHECK-1).
 | the count line or the table by area differs from the rows | a figure kept by hand is wrong after the first row that changes |
 | a planned row names no slice and no first event, or a slice that migration.md 2.1 calls built, refused or dropped | nobody will bring the check, and the row says somebody will |
 | a row held by review gives no reason | "nothing holds it" and "nothing can hold it" are told apart by the reason |
-| a line joined `commands`, `modules` or `edges` of `shrinking-lists.toml` since the merge base | the Rust test asks for a line and cannot tell an old one from one typed by hand (R1, T20, R11) |
+| a line joined `commands`, `modules`, `edges` or `area_edges` of `shrinking-lists.toml` since the merge base | the Rust test asks for a line and cannot tell an old one from one typed by hand (R1, T20, R11, R17) |
 | a check prints an id with no row here, or no check prints the id of an `enforced` or `ratcheted` row | the rulebook and the checks are one list |
 
 Because no row copies its rule's sentence, a row cannot drift from its owner; the first version of
@@ -493,7 +493,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite: Atlas is ended at each operation on its act log, for every act the app registers | "[T21] an act without a scene: say in `SCENES` what it can change in a test" | enforced (`src-tauri/src/act_crash_tests.rs`); an end in the middle of an effect, and `settled`, come with the act that needs them | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | enforced (`source-rules/tests/app_files_inventory/newer_cases.rs`); the two files that wait for S16 are its `NO_CASE_YET` | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`source-rules/tests/structure_rules/module_cycles.rs`) | all |
-| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, and for `reqwest` outside `llm` (`source-rules/tests/structure_rules/front_doors.rs`) | all |
+| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, for `reqwest` outside `llm`, and for what a crate takes of `model-calls` (`source-rules/tests/structure_rules/front_doors.rs`) | all |
 | T25 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T25] nothing in `src/` names the crate `desk-lamp`: take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" | enforced (`source-rules/tests/structure_rules/linked_crates.rs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
@@ -516,3 +516,4 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
 | R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |
 | R16 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: merged into R11, which counts the same modules in the same file | withdrawn |
+| R17 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below" | ratcheted: `area_edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/family_boundary.rs`); a line that joins it is refused by the package check | all |

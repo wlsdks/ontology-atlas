@@ -19,7 +19,7 @@ use super::load::ports::{frees_its_ports, is_agents_own};
 use super::operations::{ServerStop, ServerStopFailure, ServerStopInput, ServerStopped};
 use super::process_signal::{Computer, StopTarget, Stops, look, target_now};
 use super::running::Running;
-use super::worktree_folders;
+use crate::git::worktree_folders;
 
 /// Five seconds for the server to quit.
 const LOOKS_FOR_ITS_END: usize = 50;
