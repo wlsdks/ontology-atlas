@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import enMessages from '../../../../messages/en.json';
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
 import { AcpPermissionCard } from './AcpPermissionCard';
@@ -652,6 +653,8 @@ describe('permission card: always allow returns its own answer', () => {
     { optionId: 'always', kind: 'allow_always', name: '항상' },
   ];
 
+  afterEach(() => writeAskBeforeEveryWrite(false));
+
   function withResolve() {
     const resolve = vi.fn();
     render(
@@ -680,6 +683,16 @@ describe('permission card: always allow returns its own answer', () => {
     const resolve = withResolve();
     fireEvent.click(screen.getByTestId('acp-permission-allow-always'));
     expect(resolve).toHaveBeenCalledWith('always');
+  });
+
+  it('offers no lasting allow while every write asks, on a card that is open already too', () => {
+    withResolve();
+    act(() => writeAskBeforeEveryWrite(true));
+    expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
+    expect(screen.queryByTestId('acp-permission-scope')).toBeNull();
+    expect(screen.getByTestId('acp-permission-allow')).toBeInTheDocument();
+    act(() => writeAskBeforeEveryWrite(false));
+    expect(screen.getByTestId('acp-permission-allow-always')).toBeInTheDocument();
   });
 });
 

@@ -2,6 +2,7 @@
 //! still waits on.
 
 use super::fix_scope;
+use super::kept_allows::KeptAllows;
 use super::requests::RequestId;
 use super::send::{QUEUED_LINES, QueuedLine, write_lines};
 use machine_calls::process_key::ProcessKey;
@@ -103,6 +104,7 @@ pub(super) struct NewSession {
     pub(super) vault_root: PathBuf,
     /// Set only for a session begun for one fix.
     pub(super) fix: Option<fix_scope::FixSession>,
+    pub(super) kept_allows: KeptAllows,
 }
 
 /// Who answers what the agent asks.
@@ -124,6 +126,7 @@ pub(super) struct AcpSessionHandle {
     pub(super) vault_root: PathBuf,
     /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
     pub(super) fix: Option<fix_scope::FixSession>,
+    pub(super) kept_allows: KeptAllows,
     /// To the session's writer, the only code that touches its stdin.
     pub(super) lines: mpsc::Sender<QueuedLine>,
 }
@@ -233,6 +236,7 @@ impl AcpSessions {
                 held_by: HeldBy::Page,
                 vault_root,
                 fix: None,
+                kept_allows: KeptAllows::None,
             },
             super::tests::AtOnce(stdin),
         )
@@ -254,6 +258,7 @@ impl AcpSessions {
             held_by: HeldBy::Page,
             vault_root: folder.to_path_buf(),
             fix,
+            kept_allows: KeptAllows::None,
         };
         self.insert_session(session_id.to_string(), session, tokio::io::sink())
             .expect("the session is registered");
@@ -280,6 +285,7 @@ impl AcpSessions {
             held_by,
             vault_root,
             fix,
+            kept_allows,
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         let mut registry = self.map()?;
@@ -302,6 +308,7 @@ impl AcpSessions {
                 }),
                 vault_root,
                 fix,
+                kept_allows,
                 lines,
             }),
         );
@@ -326,6 +333,15 @@ impl AcpSessions {
             .get(session_id)
             .map(|handle| handle.fix.clone())
             .ok_or_else(|| "session-not-found".to_string())
+    }
+
+    /// Whether an allow the program keeps in a file lets a write of it go without a question.
+    pub(super) fn keeps_an_allow(&self, session_id: &str) -> bool {
+        // Read before the file is: the registry is not held through it.
+        let handle = self.handle(session_id);
+        handle.map_or(true, |handle| {
+            handle.is_some_and(|handle| handle.kept_allows.let_a_write_go())
+        })
     }
 
     pub(super) fn handle(&self, session_id: &str) -> Result<Option<Arc<AcpSessionHandle>>, String> {

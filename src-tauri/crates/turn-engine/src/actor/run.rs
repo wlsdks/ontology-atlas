@@ -248,6 +248,11 @@ impl<H: Host> Actor<H> {
                 let chosen = self.conversation.choose_mode(mode, now);
                 self.tell(told, chosen, now);
             }
+            Command::EndForKeptAllow(told) => {
+                self.conversation.end_for_kept_allow(now);
+                self.do_what_follows(now);
+                let _ = told.send(());
+            }
             Command::Judged(ask, found) => {
                 if let Some((asked, judgement)) = self.end_judging(ask) {
                     self.judged(asked, judgement, found.map(|found| *found), now);

@@ -92,6 +92,7 @@ name = "agent-protocol"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
+ "proptest",
  "serde",
  "serde_json",
  "whole-characters",
@@ -3604,6 +3605,7 @@ dependencies = [
  "ontology-graph",
  "project-meaning",
  "project-source",
+ "proptest",
  "raw-source-text",
  "regex",
  "repository-survey",
@@ -5613,6 +5615,9 @@ dependencies = [
 [[package]]
 name = "secret-text"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "security-framework"
@@ -6718,6 +6723,7 @@ dependencies = [
  "icu_normalizer",
  "libc",
  "machine-calls",
+ "proptest",
  "rustix",
  "serde",
  "serde_json",

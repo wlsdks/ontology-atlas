@@ -14,12 +14,13 @@ pub fn targets_windows_msvc() -> bool {
         && env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|target_env| target_env == "msvc")
 }
 
-/// `app` is the folder `src-tauri`, where the manifest lies.
-pub fn embed_in_every_target(app: &Path) {
+/// `manifest` is `src-tauri/windows-app-manifest.xml`, as the crate reaches it. The linker is given it
+/// without the `..` between.
+pub fn embed_in_every_target(manifest: &Path) {
     if !targets_windows_msvc() {
         return;
     }
-    let manifest = app.join("windows-app-manifest.xml");
+    let manifest = std::path::absolute(manifest).expect("the place of the app's manifest");
     println!("cargo::rerun-if-changed={}", manifest.display());
     println!("cargo::rustc-link-arg=/MANIFEST:EMBED");
     println!(
