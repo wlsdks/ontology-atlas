@@ -4171,6 +4171,8 @@ version = "2.17.13"
 dependencies = [
  "act-door",
  "agent-file-scan",
+ "agent-programs",
+ "agent-protocol",
  "agent-undo",
  "analysis-archive-format",
  "answer-format",
@@ -4248,6 +4250,7 @@ dependencies = [
  "tokio",
  "toml",
  "ts-rs",
+ "turn-engine",
  "turn-judge",
  "unicode-segmentation",
  "url",

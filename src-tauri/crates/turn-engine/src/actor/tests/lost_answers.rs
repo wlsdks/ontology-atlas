@@ -2,12 +2,52 @@
 
 use serde_json::json;
 
-use super::played::{Played, still};
+use super::played::{Played, answer_of, still, terms};
 use crate::ProgramEnd;
 use crate::actor::*;
-use crate::conversation::tests::beginning;
+use crate::conversation::tests::{beginning, request};
 use crate::conversation::{Closing, EndBecause, Phase, Resume, Standing, Trouble, TurnOutcome};
 use crate::limits::{JUDGE_ANSWER, STOP_ANSWER};
+
+#[test]
+fn what_was_sent_counts_once_it_is_written_and_is_unknown_once_it_is_lost() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.keeps_lines = Some(Vec::new());
+        let sent = app.handle.prompt(request("Go."), terms()).await.unwrap();
+        let delivery = tokio::spawn(sent.delivery());
+        app.settle().await;
+        assert!(!delivery.is_finished(), "it waits for its undo");
+        app.gives_undo(UndoTaken::Ready).await;
+        assert!(!delivery.is_finished(), "it is on its way");
+        for line in app.keeps_lines.take().expect("the request") {
+            line.send(()).unwrap();
+        }
+        assert_eq!(delivery.await.unwrap(), Delivery::Reached);
+
+        app.wants_to_write(7).await;
+        app.judges().await;
+        let judged = app.allowed().expect("an allow");
+        app.loses_lines = true;
+        let taken = app.handle.allow(judged).await.unwrap();
+        assert_eq!(taken.answer, AllowTaken::Sent);
+        app.settle().await;
+        assert_eq!(taken.delivery().await, Delivery::Unknown);
+    });
+}
+
+#[test]
+fn a_request_whose_turn_is_stopped_before_it_goes_was_not_sent() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        let sent = app.handle.prompt(request("Go."), terms()).await.unwrap();
+        app.settle().await;
+        app.handle.stop(*sent.answer.as_ref().unwrap());
+        app.settle().await;
+        assert_eq!(sent.delivery().await, Delivery::NotSent);
+        assert!(!app.wrote("session/prompt"));
+    });
+}
 
 const A_MOMENT: std::time::Duration = std::time::Duration::from_millis(5);
 
@@ -56,7 +96,10 @@ fn a_lost_answer_leaves_no_card_nobody_can_answer() {
             option: agent_protocol::OptionId::new("reject"),
             rest: Rest::Asks,
         };
-        assert_eq!(app.handle.answer(refused).await, Ok(Answered::Taken));
+        assert_eq!(
+            answer_of(app.handle.answer(refused).await),
+            Ok(Answered::Taken)
+        );
         app.settle().await;
         assert!(app.shown.cards.is_empty());
         assert_eq!(app.standing, Some(Standing::NoProgram));
@@ -70,7 +113,7 @@ fn a_lost_answer_leaves_no_card_nobody_can_answer() {
             rest: Rest::Asks,
         };
         let closed = Answered::AlreadySo(Closing::ProgramEnded);
-        assert_eq!(app.handle.answer(allowed).await, Ok(closed));
+        assert_eq!(answer_of(app.handle.answer(allowed).await), Ok(closed));
     });
 }
 
@@ -137,14 +180,14 @@ fn an_allow_that_comes_too_late_pushes_out_none_that_waits() {
         let carried = tokio::spawn(async move { handle.allow(good).await });
         app.settle().await;
         let closed = Answered::AlreadySo(Closing::Refused);
-        let taken = app.handle.allow(late).await;
+        let taken = answer_of(app.handle.allow(late).await);
         assert_eq!(taken, Ok(AllowTaken::NotSent(closed)));
 
         for line in app.keeps_lines.take().expect("a line") {
             line.send(()).unwrap();
         }
         app.settle().await;
-        assert_eq!(carried.await.unwrap(), Ok(AllowTaken::Sent));
+        assert_eq!(answer_of(carried.await.unwrap()), Ok(AllowTaken::Sent));
     });
 }
 

@@ -32,6 +32,7 @@ mod door {
     mod claims;
     mod full_disk;
     mod log;
+    mod proof;
     mod quit;
     mod registration;
     pub mod world;

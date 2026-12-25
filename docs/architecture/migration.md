@@ -1471,3 +1471,25 @@ pass the door (S10).
     conversation cannot, for it waits for nobody.
   - Not built: the facts read from the disk, the holder of the program, the act that carries a judged allow,
     and the stream and the switch of the page.
+- 2026-12-25: the app can hold a conversation, and the page does not ask it to yet. The holder starts a
+  program and passes its lines on, the judge's facts are read from the disk, a turn's undo is taken in Rust,
+  and the page has nine operations: `agent_start`, `agent_prompt`, `agent_choice`, `agent_end` and
+  `request_answer` are acts, `agent_turn_stop` and `agents_asking` cues, `agent_conversations` a query and
+  `agent_conversation` the stream.
+  - The acts are brought forward from S17. The list of the app crate's commands only shrinks, so the page
+    could reach the engine by no other road. What S17 still brings is the turn socket, the tools offered in a
+    turn, the generated lists of programs and the end of `acp_send`.
+  - `turn_cancel` became a cue, `agent_turn_stop`. A stop writes one cell in memory, so there is nothing to
+    offer and nothing that a full disk could refuse; the turn's end is in the conversation's stream.
+  - The judge's allow goes through the door as `request_answer` by a proof: a line says that the judge began
+    it and by which rule, and never which file. The proof is made by the conversation and spent by one change.
+  - What an agent would leave of a document in `organization/` or `deliverables/` is judged in Rust now
+    (`organization/agent_write.rs`), by the same rules as the page's.
+  - A reload of the page ends the undo of the page's own turns, and not of a conversation the app holds.
+  - The tests press the acts as the page does, with a stand-in program and the app's own judge, undo and log.
+    They found that a stop of a turn there never was hid every later stop.
+  - An act is done once the program has its line, no longer when the engine took it: the crash test of every
+    act found a request logged as done that no program had. A line that was lost is told as unknown, and a
+    request whose turn ended before it went as `prompt-stopped`. This is point (4) of S17, met early.
+  - A line of these acts says which agent program it was and marks the project, never by its path.
+  - Not built: the page's side, with the switch for each program.

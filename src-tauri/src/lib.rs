@@ -125,6 +125,10 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
     );
+    acp::conversations::operations::register(
+        catalogue,
+        &acp::conversations::Conversations::of(app),
+    );
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),
@@ -155,6 +159,35 @@ fn register_operations<R: tauri::Runtime>(
             git::environment_before_hardening,
         ),
     );
+}
+
+/// The conversations with agents, with what each needs of the other modules.
+fn conversations_of(app: &tauri::AppHandle) -> acp::conversations::Conversations {
+    acp::conversations::Conversations::begun_with(acp::conversations::NeedsOfConversations {
+        programs: std::sync::Arc::new(app.clone()),
+        agents: acp::session::hosted_agents::HostedAgents::of(app),
+        door: app.state::<act_door::Door>().inner().clone(),
+        check: std::sync::Arc::new(checked_document),
+    })
+}
+
+fn checked_document(
+    vault: &str,
+    call: &turn_judge::HostedCall<'_>,
+) -> acp::conversations::DocumentCheck {
+    use acp::conversations::DocumentCheck;
+    use organization::agent_write::AgentWrite;
+    match organization::agent_write::check(vault, call) {
+        AgentWrite::OfNoDocument => DocumentCheck::NotOne,
+        AgentWrite::Fits(document) => DocumentCheck::Fits(document),
+        AgentWrite::Refused(problems) => {
+            let problems = agent_protocol::Json::written(&problems);
+            problems.map_or(DocumentCheck::Unread, |problems| {
+                DocumentCheck::Refused(turn_engine::RefusedBecause::Problems { problems })
+            })
+        }
+        AgentWrite::Unread => DocumentCheck::Unread,
+    }
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -367,7 +400,8 @@ pub fn run() {
                     .forget_page();
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                agent_undo::end_open_turns();
+                let conversations = acp::conversations::Conversations::of(webview.app_handle());
+                agent_undo::end_open_turns(|session| conversations.hold(session));
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -395,6 +429,7 @@ pub fn run() {
                 git::find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
+            app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
@@ -973,6 +1008,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<transports::page::PageStreams>()
                 .forget_page(&label);
+            acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }

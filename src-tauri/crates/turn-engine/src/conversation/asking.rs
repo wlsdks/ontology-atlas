@@ -121,9 +121,11 @@ impl Conversation {
         let card = Arc::new(Card {
             id,
             turn,
+            call: question.call().and_then(|call| call.tool_call_id.clone()),
             request: question.request.whole.clone(),
             arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
             files: stated.map_or_default(|stated| stated.listed.clone()),
+            allowing: allowing(&question),
             subject,
             does,
             because,
@@ -212,4 +214,12 @@ impl Conversation {
             });
         }
     }
+}
+
+fn allowing(question: &Question) -> Vec<OptionId> {
+    let options = question.request.options.iter().flatten();
+    options
+        .filter(|option| matches!(option.kind, OptionKind::AllowOnce | OptionKind::AllowAlways))
+        .map(|option| option.option_id.clone())
+        .collect()
 }
