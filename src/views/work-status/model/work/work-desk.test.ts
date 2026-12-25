@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
 import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, stageContinues, type AgentDoing } from './work-desk';
 
@@ -239,6 +239,17 @@ describe('starting from the box', () => {
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-1', text: 'fix login', refusal: { is: 'noCommit' }, isStarting: false });
     await desk.startBox(NEW_TASK, '/code/shop');
     expect(vi.mocked(link.start).mock.calls.map(([id]) => id)).toEqual(['box-1', 'box-1']);
+  });
+
+  it('shows what is asked of the project it means now, whichever answers last', async () => {
+    const answers = new Map<string, (preview: StartPreview) => void>();
+    const { desk } = deskOver([], { preview: vi.fn(({ repositoryPath }: StartRequest) => new Promise<StartPreview>((resolve) => void answers.set(repositoryPath, resolve))) });
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    const both = [desk.previewBox(NEW_TASK, '/code/shop'), desk.previewBox(NEW_TASK, '/code/blog')];
+    answers.get('/code/blog')!({ ...plannedStart, branch: 'of-blog' });
+    answers.get('/code/shop')!({ ...plannedStart, branch: 'of-shop' });
+    await Promise.all(both);
+    expect(desk.read().boxes[NEW_TASK]!.preview).toMatchObject({ branch: 'of-blog' });
   });
 
   it('starts nothing twice, nor what a preview refuses', async () => {

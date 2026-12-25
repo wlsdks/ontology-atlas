@@ -374,11 +374,15 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
 
   const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
 
+  /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
+  const askedAbout = new Map<string, string>();
+
   async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
+    askedAbout.set(key, repositoryPath);
     const asked = boxOf(state.boxes, key, taskOf(key));
     const preview = await link.preview(requestOf(asked, repositoryPath));
     const box = boxOf(state.boxes, key, taskOf(key));
-    if (box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.project === asked.project) editBox(key, { preview });
+    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.project === asked.project) editBox(key, { preview });
     return preview;
   }
 
