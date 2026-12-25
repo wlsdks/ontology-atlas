@@ -48,7 +48,7 @@ export type StartedWorkRefusal =
   | { is: 'folderReplaced' }
   | { is: 'folderUnfinished' }
   | { is: 'folderUnknown' }
-  /** The account of Claude Code cannot be opened: `folderGone`, `noConversation`, `shellDecides`, `notListed`, or `listLost`; for a new folder also `otherAccount`, `notSignedIn` or `notKnown`. */
+  /** The account of Claude Code does not open, so nothing was started: `folderGone`, `noConversation`, `notListed`, `listLost`, or what the check before a start found, as in `TaskAccount.check`. */
   | { is: 'account'; why: AccountRefusal }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
@@ -138,8 +138,17 @@ export interface TaskAccount {
   folder: string;
   /** Without its folder there is no Continue: the conversation is in it. `repickAccount` names it again. */
   folderIsThere: boolean;
-  /** False where the conversation has begun and is not in the folder, as in one made anew: no Continue either. */
-  conversationIsThere: boolean;
+  /**
+   * `notSeen`: none is known to have begun. `removed`: Claude Code has it no more, and Continue begins a new
+   * one. `otherFolder`: this folder was made after the task began, so there is no Continue.
+   */
+  conversation: 'there' | 'notSeen' | 'removed' | 'otherFolder';
+  /**
+   * Before each start and Continue Claude Code is asked, in the task's folder, whose account opens. `running`: it
+   * is asked now, 30 seconds at most, and `end` stops it. `refused`: nothing was started, and `continueTask`
+   * tries again. Null once an agent was opened, and before the first try.
+   */
+  check: { is: 'running' } | { is: 'refused'; why: AccountRefusal } | null;
 }
 
 export interface StartedTask {
@@ -210,7 +219,11 @@ export type StartAnswer =
   | {
       is: 'withoutAgent';
       task: StartedTask;
-      why: { is: 'tooManyTerminals'; most: number } | { is: 'noTerminal'; reason: string } | { is: 'ended' };
+      why:
+        | { is: 'tooManyTerminals'; most: number }
+        | { is: 'noTerminal'; reason: string }
+        | { is: 'account'; why: AccountRefusal }
+        | { is: 'ended' };
     }
   /** This box was started before, as `task`, which may still be in the making. Nothing new was made. */
   | { is: 'alreadyStarted'; task: StartedTask }
@@ -259,7 +272,10 @@ export interface StartedWorkLink {
   lost(): Promise<Told<LostLine[]>>;
   /** One line of 80 characters at most, else `tooLong`; an empty name takes it away. */
   rename(task: string, name: string): Promise<Told<null>>;
-  /** Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`. The terminal's id. */
+  /**
+   * Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`.
+   * The terminal's id. On an account of the list the row's `check` comes first.
+   */
   continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;

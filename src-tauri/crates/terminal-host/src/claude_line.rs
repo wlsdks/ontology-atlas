@@ -10,16 +10,24 @@ use crate::account::SYSTEM_SHELL;
 use crate::agent_marks::AgentMarks;
 use crate::hand_over::{OPTION, decides};
 use crate::opening::{ClaudeStart, Refusal};
+use crate::own_claude::ON_THE_PATH;
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
 
 /// Which folder Claude Code keeps an account in.
 const ACCOUNT_FOLDER: &str = "CLAUDE_CONFIG_DIR";
 
-/// The folder of the chosen account, which the line sets again: a startup file may name another.
+/// The folder of the chosen account. The line takes it into a variable of its own and sets it again for the
+/// shell the person has after Claude Code: a startup file may name another.
 const CHOSEN_FOLDER: &str = "ATLAS_ACCOUNT";
-pub(crate) const SET_CHOSEN_FOLDER: &str =
-    r#"export CLAUDE_CONFIG_DIR="$ATLAS_ACCOUNT"; unset ATLAS_ACCOUNT"#;
+pub(crate) const TAKE_CHOSEN_FOLDER: &str = r#"atlas_account=$ATLAS_ACCOUNT; unset ATLAS_ACCOUNT; export CLAUDE_CONFIG_DIR="$atlas_account""#;
+
+/// Claude Code on the chosen account: the program on the search path with its folder named at the call,
+/// so no alias, no function and no exported variable of the person's has a say, nor their options. An
+/// alias takes the place of a word only where nothing of it is quoted. What Atlas asks who is signed in
+/// is called the same way.
+pub(crate) const CLAUDE_ON_AN_ACCOUNT: &str =
+    r#"'/usr/bin/env' CLAUDE_CONFIG_DIR="$atlas_account" 'claude'"#;
 
 /// The system starts no program with more than 1 MiB of arguments and environment together, and the
 /// message is Claude Code's argument, beside all that the person's shell exports.
@@ -46,8 +54,8 @@ pub(crate) fn account_variables(
 }
 
 /// The options a startup file set hold in the line too, so an ended Claude Code must not end the
-/// shell, and Ctrl+C while it loads must not end the line. Then whether that shell knows a `claude`.
-const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT; command -v claude >/dev/null 2>&1; atlas_knew=$?"#;
+/// shell, and Ctrl+C while it loads must not end the line.
+const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
 
 /// Claude Code left with the status of a refusal. One that was paused, stopped or killed had begun.
 const REFUSED: &str = "[ $atlas_left -eq 1 ]";
@@ -62,7 +70,9 @@ const REFUSED_EARLY: &str = "[ $atlas_left -eq 1 ] && [ $((SECONDS - atlas_from 
 /// 127 says that no Claude Code was started, so a `claude` that is there and leaves with it says 126,
 /// as one does that was paused before. An update may take it away or bring it while the line runs, so
 /// the shell must have known none before and after.
-const NOT_THERE: &str = "[ $atlas_left -eq 127 ] && { [ $atlas_knew -eq 0 ] || command -v claude >/dev/null 2>&1; } && atlas_left=126";
+fn not_there(knows: &str) -> String {
+    format!("[ $atlas_left -eq 127 ] && {{ [ $atlas_knew -eq 0 ] || {knows}; }} && atlas_left=126")
+}
 
 /// Runs `claude` where the one before it ran and left so, and takes over its status.
 fn and_after(left_so: &str, mark: &str, claude: &str) -> String {
@@ -88,17 +98,25 @@ pub(crate) fn claude_line(
         return Err(Refusal::MessageNotCarried);
     }
     let has_message = !message.trim().is_empty();
+    let (claude, knows) = if has_account {
+        (
+            CLAUDE_ON_AN_ACCOUNT,
+            format!("{ON_THE_PATH} >/dev/null 2>&1"),
+        )
+    } else {
+        ("claude", "command -v claude >/dev/null 2>&1".to_owned())
+    };
     let (decides, option) = if hands_over {
-        (decides(), OPTION)
+        (decides(has_account), OPTION)
     } else {
         (String::new(), "")
     };
     let begin = |session: &Uuid| {
         let message = if has_message { " -- \"$1\"" } else { "" };
-        format!("claude --session-id {session}{option}{message}")
+        format!("{claude} --session-id {session}{option}{message}")
     };
-    let go_on = |session: &Uuid| format!("claude --resume {session}{option}");
-    let claude = match start {
+    let go_on = |session: &Uuid| format!("{claude} --resume {session}{option}");
+    let runs = match start {
         ClaudeStart::First { session, .. } => format!("{}; atlas_left=$?", begin(session)),
         ClaudeStart::Continue { session, .. } => format!(
             "atlas_go=0; {}; atlas_left=$?; {}",
@@ -119,15 +137,16 @@ pub(crate) fn claude_line(
         String::new()
     };
     let account = if has_account {
-        format!("{SET_CHOSEN_FOLDER}; ")
+        format!("{TAKE_CHOSEN_FOLDER}; ")
     } else {
         String::new()
     };
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            "{BEFORE}; {}; {account}{decides}{taken}{claude}; {NOT_THERE}; {}",
+            "{BEFORE}; {knows}; atlas_knew=$?; {}; {account}{decides}{taken}{runs}; {}; {}",
             marks.runs(),
+            not_there(&knows),
             afterwards(marks)
         ),
         variable: has_message.then_some((FIRST_MESSAGE, message.into())),
@@ -170,10 +189,10 @@ mod tests {
     fn told(start: &ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
         let marks = AgentMarks::new();
         let told = claude_line(Path::new("/bin/zsh"), start, false, false, &marks)?;
-        let own = told
-            .line
-            .strip_prefix(&format!("{BEFORE}; {}; ", marks.runs()));
-        let after = format!("{NOT_THERE}; {}", afterwards(&marks));
+        let knows = "command -v claude >/dev/null 2>&1";
+        let before = format!("{BEFORE}; {knows}; atlas_knew=$?; {}; ", marks.runs());
+        let own = told.line.strip_prefix(&before);
+        let after = format!("{}; {}", not_there(knows), afterwards(&marks));
         let own = own.and_then(|own| own.strip_suffix(&after));
         let own = own.expect("it stands between the two").to_string();
         Ok((told, own))

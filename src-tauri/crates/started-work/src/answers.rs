@@ -150,8 +150,16 @@ pub enum EndAnswer {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum UnopenedAgent {
-    TooManyTerminals { most: usize },
-    NoTerminal { reason: String },
+    TooManyTerminals {
+        most: usize,
+    },
+    NoTerminal {
+        reason: String,
+    },
+    /// The task's account was asked about, and nothing was started.
+    Account {
+        why: AccountRefusal,
+    },
     Ended,
 }
 
@@ -249,9 +257,34 @@ pub struct TaskAccount {
     pub folder: String,
     /// Without its folder the task cannot go on: its conversation is there.
     pub folder_is_there: bool,
-    /// False where the task's conversation is known to have begun and the folder does not hold it, as in
-    /// one that was made anew. It cannot go on then either.
-    pub conversation_is_there: bool,
+    pub conversation: InTheAccount,
+    /// The question before a start whose account opens: while it is asked, and why the last one started
+    /// nothing. `None` once an agent was opened.
+    pub check: Option<AccountCheck>,
+}
+
+/// Whether the account's folder holds the task's conversation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InTheAccount {
+    There,
+    /// None is known to have begun, and nothing is refused for it.
+    NotSeen,
+    /// It began, and the folder that held it has it no more: Claude Code removes those that were not used
+    /// for a while. Continue begins a new one.
+    Removed,
+    /// It began, and this folder was made later. The task cannot go on in it.
+    OtherFolder,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum AccountCheck {
+    /// End stops it, and with it the start.
+    Running,
+    Refused {
+        why: AccountRefusal,
+    },
 }
 
 /// How far the start of a work came before the Atlas that began it was closed.
@@ -395,7 +428,10 @@ mod tests {
                 name: "Work".into(),
                 folder: "/of/work".into(),
                 folder_is_there: false,
-                conversation_is_there: true,
+                conversation: InTheAccount::NotSeen,
+                check: Some(AccountCheck::Refused {
+                    why: AccountRefusal::NotKnown,
+                }),
             }),
             commit: None,
             started_at: 1,
@@ -450,7 +486,8 @@ mod tests {
                 "name": "Work",
                 "folder": "/of/work",
                 "folderIsThere": false,
-                "conversationIsThere": true,
+                "conversation": "notSeen",
+                "check": { "is": "refused", "why": { "is": "notKnown" } },
             },
             "commit": null,
             "startedAt": 1,

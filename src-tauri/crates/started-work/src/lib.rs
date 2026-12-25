@@ -23,10 +23,10 @@ mod tasks;
 mod terminals;
 
 pub use answers::{
-    Agent, EarlierRun, EndAnswer, Left, LeftOut, LostLine, OtherConversation, Phase, Place,
-    Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, StartingPoint, TaskAccount,
-    TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
+    AccountCheck, Agent, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
+    OtherConversation, Phase, Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
+    StartingPoint, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use git::{BaseLine, FindBase};
-pub use tasks::{Ask, OwnStatusLine, Settings, StartedWork};
+pub use tasks::{Ask, OwnStatusLine, Settings, StartedWork, signed_in};
 pub use terminal_host::Size;

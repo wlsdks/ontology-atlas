@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::account_list::{
     Account, AccountId, AccountList, ProjectChoice, Unreadable, change, load, name_of,
 };
-use crate::folders::{found_folders, is_an_account_folder};
+use crate::folders::{found_folders, is_an_account_folder, made_at};
 use crate::kept_usage::{self, Figures, Usage};
 
 pub const MOST_ACCOUNTS: usize = 16;
@@ -36,7 +36,7 @@ pub enum SignedIn {
     Nobody,
     /// It was not asked, gave no answer, or uses a key before any sign-in.
     Unknown,
-    /// The person's shell names a folder itself as it opens the tool, whatever Atlas chose.
+    /// What opens as the tool names a folder itself, whatever Atlas chose.
     AsTheShellDecides,
 }
 
@@ -100,13 +100,23 @@ pub enum Refusal {
     },
     /// Claude Code never ran in this folder, or says that nobody is signed in there.
     NotSignedIn,
-    /// The tool did not say who is signed in there.
+    /// The tool did not say who is signed in there, or not in time.
     NotKnown,
-    /// The person's shell names the folder of an account itself as it opens the tool, so another would
-    /// open than the one that was chosen.
+    /// This Claude Code is too old to be asked: its question could lose the sign-in.
+    TooOld,
+    /// The search path of the person's shell has no such program. An alias is none.
+    NoProgram,
+    /// The tool uses this setting before the sign-in, so another would pay than the account that shows.
+    /// None where the tool does not say which one.
+    KeyUsed {
+        name: Option<String>,
+    },
+    /// What opens as the tool names the folder of an account itself, so another would open than the one that
+    /// was chosen.
     ShellDecides,
-    /// Another account is signed in there. `now` is None where the tool names no address.
+    /// Another account is signed in than the list has. Either is None where the tool names no address.
     OtherAccount {
+        listed: Option<String>,
         now: Option<String>,
     },
     /// The folder does not hold the task's conversation.
@@ -452,9 +462,6 @@ impl Accounts {
         if !is_there(&account.folder) {
             return Err(Refusal::FolderGone);
         }
-        if self.is_of_the_shell(AccountId::Own(id)) {
-            return Err(Refusal::ShellDecides);
-        }
         self.is_of_a_task(&account.folder);
         Ok(Some(account))
     }
@@ -510,18 +517,14 @@ impl Accounts {
         Ok(Some(folder))
     }
 
-    /// Whether the person's shell decided, not Atlas, when the tool was asked last about `id`.
-    pub fn is_of_the_shell(&self, id: AccountId) -> bool {
-        self.memory().of_the_shell.contains(&id)
-    }
-
     /// Notes what the tool said of `id`. The first address is taken for the person's; another one
     /// later waits for [`Self::accept`], and the address before it is the answer. An address is noted only
     /// once the figures of the one before are gone, so what fails is tried again with the next answer.
     pub fn told(&self, id: AccountId, signed_in: &SignedIn) -> Result<Option<String>, Refusal> {
         match signed_in {
             SignedIn::AsTheShellDecides => {
-                if !self.is_of_the_shell(id) {
+                let is_known = self.memory().of_the_shell.contains(&id);
+                if !is_known {
                     self.forget_usage(id)?;
                     self.memory().of_the_shell.push(id);
                 }
@@ -755,7 +758,10 @@ pub(crate) fn repicked(
         SignedIn::Unknown => return Err(Refusal::NotKnown),
         SignedIn::AsTheShellDecides => return Err(Refusal::ShellDecides),
         SignedIn::As(now) if account.address.is_some() && account.address != *now => {
-            return Err(Refusal::OtherAccount { now: now.clone() });
+            return Err(Refusal::OtherAccount {
+                listed: account.address.clone(),
+                now: now.clone(),
+            });
         }
         SignedIn::As(now) => account.address.clone_from(now),
         SignedIn::Nobody => {}
@@ -772,6 +778,11 @@ impl Account {
 
     pub fn folder_is_there(&self) -> bool {
         is_there(&self.folder)
+    }
+
+    /// Whether the folder that stands there was made after `time`, so another one than stood there then.
+    pub fn folder_was_made_after(&self, time: i64) -> bool {
+        made_at(Path::new(&self.folder)).is_some_and(|made| epoch_milliseconds(made) > time)
     }
 }
 

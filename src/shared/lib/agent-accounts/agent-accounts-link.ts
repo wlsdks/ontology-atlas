@@ -7,8 +7,11 @@ export type SignIn =
   | { is: 'signedOut' }
   /** A Claude Code before 2.1.317, whose question can lose a sign-in, or one whose version could not be read. */
   | { is: 'notAsked' }
-  /** An alias, a function or a script of the person's names an account's folder itself, perhaps by the project. Show no address. */
-  | { is: 'shellDecides' }
+  /**
+   * An alias, a function or a script of the person's names an account's folder itself, perhaps by the project.
+   * `address` is who the tool then named, null where it was not asked: never this row's account.
+   */
+  | { is: 'shellDecides'; address: string | null }
   /** The tool ended without an answer Atlas can read. Never say signed out. */
   | { is: 'unclear' };
 
@@ -19,7 +22,7 @@ export type SignInAnswer =
   | { is: 'noShell' }
   /** The shell does not find the command. */
   | { is: 'noProgram' }
-  /** `path` is null where the shell opens an alias or a function of the person's. */
+  /** `path` is null where the shell opens an alias or a function of the person's. An account of the list opens past those. */
   | { is: 'program'; path: string | null; version: string | null; signIn: SignIn };
 
 /** `computer` is the terminal's own account, for which Atlas sets nothing. Any other is a UUID. */
@@ -38,10 +41,19 @@ export type AccountRefusal =
   | { is: 'notSignedIn' }
   /** The tool did not say who is signed in there: no answer, a key it uses first, or a version Atlas does not ask. */
   | { is: 'notKnown' }
-  /** The person's shell decides the account, so another would open than the one chosen. The terminal's own still opens. */
+  /** Claude Code before 2.1.317, whose question can lose a sign-in. */
+  | { is: 'tooOld' }
+  /** The person's search path has no program `claude`; an alias is none. The terminal's own account may still open. */
+  | { is: 'noProgram' }
+  /**
+   * Claude Code uses this before the sign-in. A variable's name, or `apiKeyHelper` for that entry of the settings;
+   * null where it names none. The other way round, no refusal does not say who pays: it names no key of a project's `env`.
+   */
+  | { is: 'keyUsed'; name: string | null }
+  /** The `claude` on the search path is a script that names a folder itself. The terminal's own account still opens. */
   | { is: 'shellDecides' }
-  /** `now` is null where the tool names no address. */
-  | { is: 'otherAccount'; now: string | null }
+  /** Another account is signed in than the list has. Either is null where the tool names no address. */
+  | { is: 'otherAccount'; listed: string | null; now: string | null }
   /** The folder does not hold the task's conversation, so the task does not go on with it. */
   | { is: 'noConversation' }
   | { is: 'inUse'; count: number }

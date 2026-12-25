@@ -7,12 +7,13 @@ use act_door::Turns;
 use agent_accounts::{Account, AccountId, Accounts};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
-use terminal_host::{Size, Terminals};
+use terminal_host::{SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EarlierRun, EndAnswer, Left, LeftOut, LostLine, Phase, Place, Preview, Refusal, SetUp,
-    SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent,
+    AccountCheck, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine, Phase, Place,
+    Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal,
+    TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::git::FindBase;
@@ -23,7 +24,9 @@ use crate::terminals::{self, At, Conversation};
 
 mod coming_back;
 mod on_an_account;
+mod who_is_signed_in;
 use coming_back::Looked;
+pub use who_is_signed_in::signed_in;
 
 /// The most a first message holds, in characters.
 const LONGEST_MESSAGE: usize = 100_000;
@@ -86,6 +89,7 @@ pub struct StartedWork {
     settings: Settings,
     host: Terminals,
     accounts: Accounts,
+    sign_ins: SignIns,
     most_time: Duration,
     held: Arc<Shared>,
 }
@@ -151,8 +155,8 @@ struct Task {
     /// Claude Code's file of a conversation of its was seen, in this run or an earlier one. `false` says
     /// only that it is not known.
     has_begun: bool,
-    /// Whether the account's folder holds a conversation that has begun.
-    conversation_is_there: bool,
+    conversation: InTheAccount,
+    account_check: Option<AccountCheck>,
     commit: Option<String>,
     started_at: i64,
     phase: Phase,
@@ -197,11 +201,12 @@ impl From<Refusal> for NotBegun {
 }
 
 impl StartedWork {
-    pub fn new(settings: Settings, host: Terminals, accounts: Accounts) -> Self {
+    pub fn new(settings: Settings, host: Terminals, accounts: Accounts, sign_ins: SignIns) -> Self {
         Self {
             settings,
             host,
             accounts,
+            sign_ins,
             most_time: MOST_TIME,
             held: Arc::default(),
         }
@@ -299,13 +304,9 @@ impl StartedWork {
             }
         };
         making.succeed(folder, set_up);
-        // With Git's own spelling of the folder, and with its conversation, which begins now.
+        // With Git's own spelling of the folder.
         self.keep(id);
-        let way = Way {
-            conversation: Conversation::First,
-            sends_message: true,
-        };
-        let opened = self.open_agent(id, ask.size, way);
+        let opened = self.open_agent(id, ask.size);
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
@@ -337,9 +338,6 @@ impl StartedWork {
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
         let project = Project::read(&ask.repository, &self.settings)?;
-        if account.is_some() {
-            self.check_shell(&project.top)?;
-        }
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
@@ -377,7 +375,8 @@ impl StartedWork {
             account,
             account_is_there: true,
             has_begun: false,
-            conversation_is_there: true,
+            conversation: InTheAccount::NotSeen,
+            account_check: None,
             commit: Some(project.from.commit.clone()),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
@@ -407,15 +406,14 @@ impl StartedWork {
 
     /// Claude Code again, in a new terminal of the task: its conversation where one is found, else a
     /// new one. That gets the message only where it is known that it was never sent: the person may
-    /// have changed the folder Claude Code keeps its conversations in. Returns the terminal's id.
+    /// have changed the folder Claude Code keeps its conversations in. Nothing starts where another
+    /// account would open than the task's. Returns the terminal's id.
     pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
         self.forget_sent_messages();
-        let folder = self.check_folder(id)?;
-        self.check_account(id, &folder)?;
-        let way = self.claim_agent(id)?;
-        // A spare is on the disk before Claude Code begins it.
-        self.keep(id);
-        Ok(self.open_agent(id, size, way)?)
+        self.check_folder(id)?;
+        self.check_account(id)?;
+        self.claim_agent(id)?;
+        Ok(self.open_agent(id, size)?)
     }
 
     /// The person's own shell in the task's folder, on its account, even where the folder of that is gone:
@@ -433,12 +431,8 @@ impl StartedWork {
         Ok(terminal)
     }
 
-    /// The place of the task's one agent, for the caller to fill: a second press finds it taken.
-    ///
-    /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
-    /// begun: Claude Code knows no such conversation and calls its id used. A broken settings file
-    /// looks the same from here, so the spare never replaces the first one's id.
-    fn claim_agent(&self, id: Uuid) -> Result<Way, Refusal> {
+    /// The place of the task's one agent, for [`Self::open_agent`] to fill: a second press finds it taken.
+    fn claim_agent(&self, id: Uuid) -> Result<(), Refusal> {
         let mut held = self.held();
         // Listed under the lock: a terminal opened since would be missing from an older list.
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -450,7 +444,26 @@ impl StartedWork {
             return Err(Refusal::AgentRuns);
         }
         task.is_opening = true;
+        Ok(())
+    }
+
+    /// How the agent is opened that opens now.
+    ///
+    /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
+    /// begun: Claude Code knows no such conversation and calls its id used. A broken settings file
+    /// looks the same from here, so the spare never replaces the first one's id.
+    fn choose_way(&self, id: Uuid) -> Result<Way, UnopenedAgent> {
+        let mut held = self.held();
+        if held.is_broken_off(id) {
+            return Err(UnopenedAgent::Ended);
+        }
+        let terminals = terminals::all(&self.host).unwrap_or_default();
+        let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
         let was_opened = std::mem::replace(&mut task.is_agent_opened, true);
+        if task.conversation == InTheAccount::Removed {
+            // The one that begins now was not seen yet.
+            (task.has_begun, task.conversation) = (false, InTheAccount::NotSeen);
+        }
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
         if is_stuck && !task.begun.contains(&task.session) {
@@ -467,13 +480,15 @@ impl StartedWork {
         })
     }
 
-    fn open_agent(&self, id: Uuid, size: Size, way: Way) -> Result<String, UnopenedAgent> {
+    /// Its caller claimed the place of the task's agent.
+    fn open_agent(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
+        self.check_who_is_signed_in(id)?;
+        let way = self.choose_way(id)?;
+        // Its conversations are on the disk before Claude Code begins one.
+        self.keep(id);
         let (folder, account, session, message) = {
             let mut held = self.held();
-            if held.is_broken_off(id) {
-                return Err(UnopenedAgent::Ended);
-            }
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.clone().filter(|_| way.sends_message);
             (
@@ -691,10 +706,8 @@ struct Making<'a> {
 impl Making<'_> {
     fn succeed(self, folder: PathBuf, set_up: Option<SetUp>) {
         let mut held = self.work.held();
-        let is_broken_off = held.is_broken_off(self.id);
         if let Some(task) = held.find(self.id) {
             task.phase = Phase::Ready;
-            task.is_agent_opened = !is_broken_off;
             task.folder = folder;
             task.set_up = set_up;
             // Its first agent comes next.
@@ -862,7 +875,8 @@ impl Task {
                 name: account.name.clone(),
                 folder: account.folder.clone(),
                 folder_is_there: self.account_is_there,
-                conversation_is_there: self.conversation_is_there,
+                conversation: self.conversation,
+                check: self.account_check.clone(),
             }),
             commit: self.commit.clone(),
             started_at: self.started_at,
@@ -881,7 +895,7 @@ impl Task {
                 && !runs_agent
                 && !is_elsewhere
                 && self.account_is_there
-                && self.conversation_is_there,
+                && self.conversation != InTheAccount::OtherFolder,
             holds_message: self.message.is_some() && !self.may_have_sent(all),
             conversation_not_found,
             unsent: self.message.clone().filter(|_| is_unsent),
@@ -909,7 +923,12 @@ mod elsewhere_tests {
             holds_conversation: |_, _, _| false,
             own_status_line: |_, _| panic!("no settings are read"),
         };
-        let work = StartedWork::new(settings, Terminals::default(), Accounts::default());
+        let work = StartedWork::new(
+            settings,
+            Terminals::default(),
+            Accounts::default(),
+            SignIns::default(),
+        );
         let why = Refusal::NotSupportedHere;
         let ask = Ask {
             id: Uuid::nil(),

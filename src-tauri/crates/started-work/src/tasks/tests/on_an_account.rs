@@ -3,7 +3,7 @@
 use agent_accounts::{Chosen, Limit, Refusal as AccountRefusal, SignedIn, Usage};
 
 use super::*;
-use crate::answers::EarlierRun;
+use crate::answers::{AccountCheck, EarlierRun, InTheAccount};
 
 impl Desk {
     /// An account of the list, signed in as `<name>@x`.
@@ -13,6 +13,7 @@ impl Desk {
         fs::write(folder.join(".claude.json"), "{}").unwrap();
         let accounts = &self.work.accounts;
         let found = accounts.found_one(&folder).unwrap();
+        fs::write(folder.join("who"), format!("{name}@x")).unwrap();
         let signed_in = SignedIn::As(Some(format!("{name}@x")));
         accounts.add(found.id, &signed_in).unwrap();
         found.id
@@ -142,7 +143,10 @@ fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     let no_conversation = account(AccountRefusal::NoConversation);
     assert_eq!(repick(&empty, SignedIn::Nobody), no_conversation);
     let now = Some("first@x".to_owned());
-    let other = account(AccountRefusal::OtherAccount { now: now.clone() });
+    let other = account(AccountRefusal::OtherAccount {
+        listed: Some("second@x".into()),
+        now: now.clone(),
+    });
     assert_eq!(repick(&moved, SignedIn::As(now)), other);
     repick(&moved, SignedIn::Nobody).unwrap();
 
@@ -200,6 +204,7 @@ fn nothing_is_made_for_an_account_that_cannot_be_opened() {
 
 /// Hands the status line of its settings what `<account's folder>.usage` holds, once `answer` is there.
 const TELLS_USAGE: &str = r#"#!/usr/bin/env node
+. "$HOME/bin/says-who"
 for one; do case $one in --sett*=*) settings=${one#*=} ;; esac; done
 until [ -e "$HOME/answer" ]; do sleep 0.01; done
 [ -z "$settings" ] || /bin/cat "$CLAUDE_CONFIG_DIR.usage" | /bin/sh -c "$(/usr/bin/plutil -extract statusLine.command raw -o - "$settings")" >> "$HOME/said/lines"
@@ -258,54 +263,254 @@ fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
     assert!(matches!(usage(accounts[1].0), Usage::Figures(_)));
 }
 
+impl Desk {
+    fn starts_with(&self, lines: &str) {
+        let text = format!("PATH=$HOME/bin:/usr/bin:/bin\n{lines}\n");
+        fs::write(self.at("home/.zshrc"), text).unwrap();
+    }
+
+    /// Presses Start on `account`, which must make the folder and start no agent.
+    #[track_caller]
+    fn refused_on(&self, account: Uuid) -> (Uuid, AccountRefusal) {
+        let ask = Ask {
+            account: AccountId::Own(account),
+            ..self.ask("fix login")
+        };
+        let before = self.said("calls");
+        let StartAnswer::WithoutAgent {
+            task,
+            why: UnopenedAgent::Account { why },
+        } = self.work.start(&Turns::of_the_app(), &ask)
+        else {
+            panic!("it started")
+        };
+        assert_eq!(self.said("calls"), before, "Claude Code was started");
+        assert_eq!(task.terminals, []);
+        assert!(task.folder.is_dir());
+        (task.id, why)
+    }
+
+    fn check_of(&self, id: Uuid) -> Option<AccountCheck> {
+        let rows = self.work.list().unwrap();
+        let row = rows.into_iter().find(|row| row.id == id).unwrap();
+        row.account.unwrap().check
+    }
+}
+
+/// Every way of a person's shell to have a `claude` of its own that got past reading its text.
+const OWN_WAYS: [&str; 5] = [
+    "alias claude=$HOME/mine",
+    "alias mine='CLAUDE_CONFIG_DIR=$HOME/private command claude'; alias claude=mine",
+    "in_private() { export CLAUDE_CONFIG_DIR=$HOME/private; }; claude() { in_private; command claude \"$@\"; }",
+    "fpath=($HOME/functions $fpath); autoload -Uz claude",
+    "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=$HOME/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }; export CLAUDE_CONFIG_DIR=$HOME/private",
+];
+
 #[test]
-fn a_chosen_account_is_refused_where_the_person_s_shell_decides_it_and_a_plain_start_goes_on() {
+fn a_task_opens_on_its_account_whatever_the_person_s_shell_makes_of_claude() {
+    for way in OWN_WAYS {
+        let desk = Desk::new();
+        let account = desk.account("first");
+        fs::create_dir(desk.at("home/private")).unwrap();
+        fs::create_dir(desk.at("home/functions")).unwrap();
+        let to_private = "CLAUDE_CONFIG_DIR=$HOME/private command claude \"$@\"\n";
+        fs::write(desk.at("home/functions/claude"), to_private).unwrap();
+        desk.write_program(
+            "home/mine",
+            "#!/bin/sh\nCLAUDE_CONFIG_DIR=$HOME/private exec claude \"$@\"\n",
+        );
+        desk.starts_with(way);
+        let task = desk.started_on(AccountId::Own(account));
+        desk.wait_for_began_in("first", task.session);
+        desk.press_enter(task.id);
+        desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+        desk.work.continue_task(task.id, SIZE).unwrap();
+        let resumed = format!("resume {}", task.session);
+        let calls = || desk.said("calls").unwrap();
+        until(|| calls().contains(&resumed), calls);
+        desk.wait_for_agent(task.id, Agent::Running);
+        let private = fs::read_dir(desk.at("home/private")).unwrap();
+        assert_eq!(private.count(), 0, "{way}");
+
+        let plain = desk.started_on(AccountId::Terminal);
+        desk.wait_for_began_in("home/private", plain.session);
+    }
+}
+
+#[test]
+fn a_script_on_the_search_path_that_opens_another_account_in_the_task_s_folder_starts_nothing() {
     let desk = Desk::new();
-    let account = AccountId::Own(desk.account("first"));
-    let task = desk.started_on(account);
+    let account = desk.account("first");
+    let started = desk.started_on(AccountId::Own(account));
+    desk.wait_for_began_in("first", started.session);
+    desk.press_enter(started.id);
+    desk.wait_for_agent(started.id, Agent::Ended { status: 0 });
+
+    fs::create_dir(desk.at("home/private")).unwrap();
+    fs::write(desk.at("home/private/who"), "kim@x").unwrap();
+    fs::create_dir(desk.at("home/scripts")).unwrap();
+    // Asked in the home folder, it names the right one.
+    desk.write_program(
+        "home/scripts/claude",
+        "#!/bin/sh\ncase $PWD in */shop*) export CLAUDE_CONFIG_DIR=$HOME/private ;; esac\nexec \"$HOME/bin/claude\" \"$@\"\n",
+    );
+    desk.starts_with("PATH=$HOME/scripts:$PATH");
+    let other = AccountRefusal::OtherAccount {
+        listed: Some("first@x".into()),
+        now: Some("kim@x".into()),
+    };
+    let (_, why) = desk.refused_on(account);
+    assert_eq!(why, other);
+    let before = desk.said("calls");
+    let refused = Err(Refusal::Account { why: other });
+    assert_eq!(desk.work.continue_task(started.id, SIZE), refused);
+    assert_eq!(desk.said("calls"), before, "Claude Code was started");
+    // The account is right everywhere else, so the list goes on naming it.
+    let row = desk.work.accounts.list(None).unwrap().accounts.remove(1);
+    assert_eq!(row.address.as_deref(), Some("first@x"));
+}
+
+#[test]
+fn a_refused_start_keeps_its_message_and_continue_sends_it_once_the_account_is_right() {
+    let desk = Desk::new();
+    let account = desk.account("first");
+    fs::write(desk.at("first/who"), "kim@x").unwrap();
+    let (id, why) = desk.refused_on(account);
+    let refused = AccountRefusal::OtherAccount {
+        listed: Some("first@x".into()),
+        now: Some("kim@x".into()),
+    };
+    assert_eq!(why, refused);
+    for _ in 0..2 {
+        let row = desk.work.list().unwrap().remove(0);
+        assert!(row.can_continue && row.holds_message);
+        let check = AccountCheck::Refused {
+            why: refused.clone(),
+        };
+        assert_eq!(row.account.unwrap().check, Some(check));
+        let again = desk.work.continue_task(id, SIZE);
+        let why = refused.clone();
+        assert_eq!(again, Err(Refusal::Account { why }));
+    }
+    fs::write(desk.at("first/who"), "first@x").unwrap();
+    desk.work.continue_task(id, SIZE).unwrap();
+    desk.wait_for_agent(id, Agent::Running);
+    until(|| desk.message_of(id).is_some(), String::new);
+    assert_eq!(desk.message_of(id).as_deref(), Some("fix login"));
+    assert_eq!(desk.check_of(id), None);
+    assert_eq!(desk.calls(), ["begin"]);
+}
+
+#[test]
+fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
+    let desk = Desk::new();
+    let account = desk.account("first");
+    let answers = |status: &str| {
+        let folder = r#""configDirectory": "'"$CLAUDE_CONFIG_DIR"'""#;
+        let told = format!(
+            "#!/usr/bin/env node\n[ \"$1\" = --version ] && {{ echo 2.1.358; exit 0; }}\n[ \"$1\" = auth ] && {{ echo '{{{status}, {folder}}}'; exit 0; }}\n"
+        );
+        desk.write_program("home/bin/claude", &format!("{told}{STAND_IN}"));
+    };
+    answers(
+        r#""loggedIn": true, "authMethod": "api_key_helper", "apiKeySource": "apiKeyHelper", "email": "first@x""#,
+    );
+    let name = Some("apiKeyHelper".into());
+    assert_eq!(desk.refused_on(account).1, AccountRefusal::KeyUsed { name });
+    answers(r#""loggedIn": "perhaps""#);
+    assert_eq!(desk.refused_on(account).1, AccountRefusal::NotKnown);
+    desk.write_program("home/bin/claude", "#!/bin/sh\necho 2.1.300\n");
+    assert_eq!(desk.refused_on(account).1, AccountRefusal::TooOld);
+
+    // As an installer of before left it: the program is known to an alias only.
+    fs::rename(desk.at("home/bin/claude"), desk.at("home/local")).unwrap();
+    desk.write_program("home/local", STAND_IN);
+    desk.starts_with("alias claude=$HOME/local");
+    let (id, why) = desk.refused_on(account);
+    assert_eq!(why, AccountRefusal::NoProgram);
+    let plain = desk.started_on(AccountId::Terminal);
+    desk.wait_for_begin(plain.id);
+
+    desk.write_program("home/bin/claude", STAND_IN);
+    fs::remove_file(desk.at("first/who")).unwrap();
+    desk.work.continue_task(id, SIZE).unwrap();
+    desk.wait_for_agent(id, Agent::Running);
+}
+
+#[test]
+fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
+    let desk = Desk::new();
+    let account = desk.account("first");
+    // Longer than any guess of before waited.
+    desk.starts_with("while [ ! -e $HOME/go ]; do sleep 0.05; done");
+    let start = {
+        let (work, ask) = (
+            desk.work.clone(),
+            Ask {
+                account: AccountId::Own(account),
+                ..desk.ask("fix login")
+            },
+        );
+        thread::spawn(move || work.start(&Turns::of_the_app(), &ask))
+    };
+    let row = || desk.work.list().unwrap().pop();
+    let is_checking = || {
+        let account = row().and_then(|row| row.account);
+        account.is_some_and(|own| own.check == Some(AccountCheck::Running))
+    };
+    until(is_checking, || format!("{:?}", row()));
+    let id = row().unwrap().id;
+    assert!(!row().unwrap().can_continue);
+    assert_eq!(desk.work.continue_task(id, SIZE), Err(Refusal::Busy));
+    let began = Instant::now();
+    assert_eq!(desk.work.end(&Turns::of_the_app(), id), Ok(OVER));
+    assert!(began.elapsed() < Duration::from_secs(1));
+    let answer = start.join().unwrap();
+    let why = UnopenedAgent::Ended;
+    assert!(
+        matches!(&answer, StartAnswer::WithoutAgent { why: told, .. } if *told == why),
+        "{answer:?}"
+    );
+    let row = row().unwrap();
+    assert!(row.can_continue && row.holds_message);
+    assert_eq!(row.account.unwrap().check, None);
+
+    let going_on = {
+        let work = desk.work.clone();
+        thread::spawn(move || work.continue_task(id, SIZE))
+    };
+    until(is_checking, String::new);
+    fs::write(desk.at("home/go"), "").unwrap();
+    going_on.join().unwrap().unwrap();
+    desk.wait_for_agent(id, Agent::Running);
+    assert_eq!(desk.calls(), ["begin"]);
+    assert_eq!(desk.said("asked").unwrap().lines().count(), 1);
+}
+
+#[test]
+fn a_task_whose_conversation_was_removed_begins_a_new_one_in_the_same_folder() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    let task = desk.started_on(AccountId::Own(account));
     desk.wait_for_began_in("first", task.session);
+    let row = |desk: &Desk| desk.work.list().unwrap().remove(0);
+    let conversation = |desk: &Desk| row(desk).account.unwrap().conversation;
+    assert_eq!(conversation(&desk), InTheAccount::There);
     desk.press_enter(task.id);
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    desk.restart();
+    fs::remove_file(desk.at("first").join(format!("began-{}", task.session))).unwrap();
+    assert_eq!(conversation(&desk), InTheAccount::Removed);
+    assert!(row(&desk).can_continue);
 
-    // By the folder it is in, as people with two accounts write it.
-    let by_folder = "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=$HOME/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }\n";
-    let startup = fs::read_to_string(desk.at("home/.zshrc")).unwrap();
-    fs::write(desk.at("home/.zshrc"), format!("{startup}{by_folder}")).unwrap();
-    let shell_decides = Refusal::Account {
-        why: AccountRefusal::ShellDecides,
-    };
-    let before = desk.said("calls");
-    let on = |account| {
-        let ask = Ask {
-            account,
-            ..desk.ask("fix logout")
-        };
-        desk.work.start(&Turns::of_the_app(), &ask)
-    };
-    let refused = StartAnswer::Refused {
-        why: shell_decides.clone(),
-    };
-    assert_eq!(on(account), refused);
-    let going_on = desk.work.continue_task(task.id, SIZE);
-    assert_eq!(going_on, Err(shell_decides.clone()));
-    assert_eq!(desk.said("calls"), before, "Claude Code was started");
-    assert_eq!(desk.work.list().unwrap().len(), 1);
-    fs::create_dir(desk.at("home/private")).unwrap();
-    let plain = desk.started_on(AccountId::Terminal);
-    desk.wait_for_began_in("home/private", plain.session);
-
-    // What only the tool's own answer showed holds as well, until it says otherwise.
-    fs::write(desk.at("home/.zshrc"), startup).unwrap();
-    let told = |signed_in: &SignedIn| {
-        desk.work.accounts.told(account, signed_in).unwrap();
-    };
-    told(&SignedIn::AsTheShellDecides);
-    assert_eq!(on(account), refused);
-    let going_on = desk.work.continue_task(task.id, SIZE);
-    assert_eq!(going_on, Err(shell_decides));
-    told(&SignedIn::As(Some("first@x".into())));
-    desk.work.continue_task(task.id, SIZE).unwrap();
-    desk.wait_for_agent(task.id, Agent::Running);
+    let id = row(&desk).id;
+    desk.work.continue_task(id, SIZE).unwrap();
+    desk.wait_for_began_in("first", task.session);
+    assert_eq!(conversation(&desk), InTheAccount::There);
+    assert!(row(&desk).conversation_not_found);
+    let session = task.session;
+    let calls = format!("begin {session}\nresume {session}\nbegin {session}\n");
+    assert_eq!(desk.said("calls").unwrap(), calls);
 }
 
 #[test]
@@ -326,7 +531,8 @@ fn a_begun_task_goes_on_only_where_the_account_s_folder_holds_its_conversation()
     for _ in 0..2 {
         let row = row(&desk);
         let own = row.account.unwrap();
-        assert!(own.folder_is_there && !own.conversation_is_there);
+        assert!(own.folder_is_there);
+        assert_eq!(own.conversation, InTheAccount::OtherFolder);
         assert!(!row.can_continue);
         let why = AccountRefusal::NoConversation;
         let refused = Err(Refusal::Account { why });
@@ -367,7 +573,8 @@ fn a_task_left_at_the_trust_question_goes_on_after_atlas_was_closed() {
 
     let row = desk.work.list().unwrap().remove(0);
     assert_eq!(row.from_earlier_run, Some(EarlierRun::AgentOpened));
-    assert!(row.can_continue && row.account.unwrap().conversation_is_there);
+    assert!(row.can_continue);
+    assert_eq!(row.account.unwrap().conversation, InTheAccount::NotSeen);
     desk.work.continue_task(row.id, SIZE).unwrap();
     desk.wait_for_began_in("first", task.session);
     assert_eq!(
@@ -383,20 +590,21 @@ fn a_kept_line_without_the_mark_is_not_known_to_have_begun_and_refuses_nothing()
     let task = desk.started_on(AccountId::Own(account));
     let began = desk.at("first").join(format!("began-{}", task.session));
     until(|| began.exists(), String::new);
-    let can_continue = |desk: &mut Desk| {
+    let conversation = |desk: &mut Desk| {
         desk.restart();
-        desk.work.list().unwrap()[0].can_continue
+        let row = desk.work.list().unwrap().remove(0);
+        row.account.unwrap().conversation
     };
-    assert!(can_continue(&mut desk));
+    assert_eq!(conversation(&mut desk), InTheAccount::There);
     fs::remove_file(began).unwrap();
-    assert!(!can_continue(&mut desk), "the mark was not kept");
+    assert_eq!(conversation(&mut desk), InTheAccount::Removed);
 
     let file = desk.at(&format!("home/kept/{}.json", task.session));
     let mut line: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     let mark = line.as_object_mut().unwrap().remove("hasBegun");
     assert_eq!(mark, Some(true.into()));
     fs::write(&file, line.to_string()).unwrap();
-    assert!(can_continue(&mut desk));
+    assert_eq!(conversation(&mut desk), InTheAccount::NotSeen);
 }
 
 #[test]

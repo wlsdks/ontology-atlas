@@ -19,7 +19,6 @@ use crate::environment::environment;
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
-use crate::sign_in::shell_decides;
 use crate::{Agent, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
 
 /// Terminals whose program ended are kept with their last output, the newest this many.
@@ -299,17 +298,6 @@ impl Terminals {
         silent
     }
 
-    /// Whether the person's shell, begun in `folder`, names the folder of an account itself as it opens
-    /// `claude`, so that one Atlas chooses may not be the one that opens. A shell that does not answer in
-    /// time says no.
-    pub fn shell_decides_the_account(&self, folder: &Path) -> bool {
-        #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(account) = &self.account {
-            return shell_decides(account, folder);
-        }
-        Account::of_this_person().is_some_and(|account| shell_decides(&account, folder))
-    }
-
     /// Removes what a run of Atlas that was cut off left in the temporary folder.
     pub fn clear_what_a_crash_left() {
         clear_left(&std::env::temp_dir());
@@ -381,7 +369,7 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
                 &marks,
             )?;
             environment.extend(told.variable);
-            environment.extend(of_the_line.into_iter().flatten());
+            environment.extend(of_the_line);
             (Kind::Claude, told.shell, Some(told.line))
         }
     };

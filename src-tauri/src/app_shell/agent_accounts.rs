@@ -9,9 +9,9 @@ use agent_accounts::{
     AccountId, Accounts, FoundFolder, Listed, Refusal, SignedIn, is_an_account_folder,
 };
 use serde::Serialize;
-use started_work::StartedWork;
+use started_work::{StartedWork, signed_in};
 use tauri::State;
-use terminal_host::{Answered, Question, SignIn, SignIns, Tool};
+use terminal_host::{Answered, Question, SignIns, Tool};
 use uuid::Uuid;
 
 use super::started_work::Told;
@@ -49,22 +49,11 @@ async fn waiting<T: Send + 'static>(
     waited.map_err(|error| error.to_string())
 }
 
-fn signed_in(answer: Option<&Answered>) -> SignedIn {
-    match answer {
-        Some(Answered::Program { sign_in, .. }) => match sign_in {
-            SignIn::SignedIn { address } => SignedIn::As(address.clone()),
-            SignIn::SignedOut => SignedIn::Nobody,
-            SignIn::ShellDecides => SignedIn::AsTheShellDecides,
-            SignIn::Key { .. } | SignIn::NotAsked | SignIn::Unclear => SignedIn::Unknown,
-        },
-        _ => SignedIn::Unknown,
-    }
-}
-
 fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
     let question = Question {
         tool: Tool::Claude,
         account: folder.map(Into::into),
+        folder: None,
     };
     sign_ins.ask(&question, PATIENCE)
 }
@@ -83,8 +72,11 @@ pub(crate) async fn agent_sign_in(
     waiting(move || {
         let account = account.unwrap_or_default();
         let ask = |account: Option<String>| {
-            let account = account.map(Into::into);
-            let question = Question { tool, account };
+            let question = Question {
+                tool,
+                account: account.map(Into::into),
+                folder: None,
+            };
             if afresh == Some(true) {
                 sign_ins.forget(&question);
             }
@@ -334,6 +326,7 @@ pub(crate) async fn agent_accounts_show_folder(account: Uuid) -> Result<Answer<(
 #[cfg(test)]
 mod tests {
     use serde_json::{json, to_value};
+    use terminal_host::SignIn;
 
     use super::*;
 
@@ -371,9 +364,34 @@ mod tests {
             to_value(Refusal::ListLost { why }).unwrap(),
             json!({ "is": "listLost", "why": "damaged" })
         );
-        let shell_decides = json!({ "is": "shellDecides" });
-        assert_eq!(to_value(Refusal::ShellDecides).unwrap(), shell_decides);
-        assert_eq!(to_value(SignIn::ShellDecides).unwrap(), shell_decides);
+        let shell_decides = SignIn::ShellDecides {
+            address: Some("b@x".into()),
+        };
+        assert_eq!(
+            to_value(shell_decides).unwrap(),
+            json!({ "is": "shellDecides", "address": "b@x" })
+        );
+        let name = Some("ANTHROPIC_API_KEY".into());
+        let refusals = [
+            Refusal::ShellDecides,
+            Refusal::NoProgram,
+            Refusal::TooOld,
+            Refusal::KeyUsed { name },
+            Refusal::OtherAccount {
+                listed: Some("a@x".into()),
+                now: None,
+            },
+        ];
+        assert_eq!(
+            to_value(refusals).unwrap(),
+            json!([
+                { "is": "shellDecides" },
+                { "is": "noProgram" },
+                { "is": "tooOld" },
+                { "is": "keyUsed", "name": "ANTHROPIC_API_KEY" },
+                { "is": "otherAccount", "listed": "a@x", "now": null },
+            ])
+        );
         let usage = agent_accounts::Usage::Figures(agent_accounts::Figures {
             five_hour: Some(agent_accounts::Limit {
                 percent: 43.5,

@@ -4,9 +4,9 @@ use std::process::Command;
 
 use super::*;
 
-/// What a shell says of `claude` whose startup file holds `startup`, where the program is `script`, or
-/// one that is no script.
-fn judged(shell: &str, startup: &str, script: Option<&str>) -> String {
+/// What `snippet` says of `claude` in a shell whose startup file holds `startup`, where the program is
+/// `script`, or one that is no script.
+fn judged(snippet: &str, shell: &str, startup: &str, script: Option<&str>) -> String {
     let home = tempfile::tempdir().unwrap();
     let program = home.path().join("claude");
     match script {
@@ -19,7 +19,7 @@ fn judged(shell: &str, startup: &str, script: Option<&str>) -> String {
         fs::write(home.path().join(file), text).unwrap();
     }
     let told = Command::new(shell)
-        .args(["-l", "-i", "-c", &format!("echo \"whose={WHOSE}\"")])
+        .args(["-l", "-i", "-c", &format!("echo \"whose={snippet}\"")])
         .env_clear()
         .env("HOME", home.path())
         .output()
@@ -91,9 +91,25 @@ fn only_a_claude_that_atlas_can_read_whole_is_claude_code_itself() {
         ),
     ];
     for shell in ["/bin/zsh", "/bin/bash"] {
-        for (whose, startup, script) in cases {
-            let told = judged(shell, startup, script);
-            assert_eq!(told, whose, "{shell} {startup} {script:?}");
+        for (opens, startup, script) in cases {
+            let told = judged(&whose(), shell, startup, script);
+            assert_eq!(told, opens, "{shell} {startup} {script:?}");
+        }
+    }
+}
+
+#[test]
+fn an_alias_says_nothing_of_the_program_on_the_search_path() {
+    let alias = "alias claude='claude --settings /mine.json'";
+    let cases = [
+        ("claude", alias, None),
+        ("claude", alias, Some("#!/usr/bin/env node\n")),
+        ("theirs", "", Some("#!/bin/sh\nexec mine \"$@\"")),
+    ];
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (opens, startup, script) in cases {
+            let told = judged(&what_is_on_the_path(), shell, startup, script);
+            assert_eq!(told, opens, "{shell} {startup} {script:?}");
         }
     }
 }

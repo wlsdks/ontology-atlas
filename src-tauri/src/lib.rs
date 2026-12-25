@@ -245,6 +245,7 @@ pub fn run() {
     }
 
     let terminals = terminal_host::Terminals::default();
+    let sign_ins = terminal_host::SignIns::default();
     let mut builder = tauri::Builder::default();
 
     // First plugin, as it requires: a second launch focuses the existing window, or two
@@ -325,11 +326,13 @@ pub fn run() {
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(terminals.clone())
-        .manage(terminal_host::SignIns::default())
+        // One for both, as two questions at once could renew one sign-in and lose it.
+        .manage(sign_ins.clone())
         .manage(started_work::StartedWork::new(
             STARTED_WORK,
             terminals,
             agent_accounts::Accounts::of_the_app(),
+            sign_ins,
         ))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())

@@ -19,7 +19,7 @@ use tempfile::TempDir;
 
 use crate::composed_folder::composed;
 use crate::opening::{Limit, StatusLine, Tell, Usage};
-use crate::own_claude::{CLAUDE_ITSELF, WHOSE};
+use crate::own_claude::{CLAUDE_ITSELF, what_is_on_the_path, whose};
 
 const FOLDER_PREFIX: &str = "atlas-status-line-";
 const SETTINGS_FILE: &str = "settings.json";
@@ -30,17 +30,20 @@ const LONGEST_WINDOW: Duration = Duration::from_hours(8 * 24);
 /// Claude Code draws its status line within a second of its start.
 const DRAWN_BY: Duration = Duration::from_secs(10);
 
-/// The line's variables: the settings file, and the folder whose settings it stands for.
+/// The line's variable for the settings file.
 const SETTINGS: &str = "ATLAS_SETTINGS";
-const SETTINGS_OF: &str = "ATLAS_SETTINGS_OF";
 
-/// Whether the file is handed over: only where the shell opens Claude Code itself and no startup file named
-/// another folder, whose status line Atlas did not read. Of two settings Claude Code takes the last, so
-/// one the person brings would be lost, and what it forbids with it.
-pub(crate) fn decides() -> String {
-    format!(
-        r#"atlas_settings=; [ "${{CLAUDE_CONFIG_DIR-}}" = "$ATLAS_SETTINGS_OF" ] && [ "{WHOSE}" = {CLAUDE_ITSELF} ] && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS ATLAS_SETTINGS_OF; "#
-    )
+/// Whether the file is handed over: only where Claude Code itself opens. Of two settings it takes the
+/// last, so one the person brings would be lost, and what it forbids with it. On the terminal's own
+/// account no startup file may have named a folder either, whose status line Atlas did not read.
+pub(crate) fn decides(has_account: bool) -> String {
+    let opens = if has_account {
+        format!(r#"[ "{}" = {CLAUDE_ITSELF} ]"#, what_is_on_the_path())
+    } else {
+        let whose = whose();
+        format!(r#"[ -z "${{CLAUDE_CONFIG_DIR-}}" ] && [ "{whose}" = {CLAUDE_ITSELF} ]"#)
+    };
+    format!("atlas_settings=; {opens} && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS; ")
 }
 pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_settings"}"#;
 
@@ -95,12 +98,12 @@ pub(crate) struct HandedOver {
 }
 
 impl HandedOver {
-    /// The variables are for the shell whose line has [`DECIDES`].
+    /// The variable is for the shell whose line has [`decides`].
     pub(crate) fn new(
         line: &StatusLine,
         account: Option<&Path>,
         home: &Path,
-    ) -> io::Result<(Self, [(&'static str, OsString); 2])> {
+    ) -> io::Result<(Self, (&'static str, OsString))> {
         let folder = tempfile::Builder::new()
             .prefix(FOLDER_PREFIX)
             .permissions(Permissions::from_mode(0o700))
@@ -119,11 +122,7 @@ impl HandedOver {
             .open(&file)?;
         opened.try_lock()?;
         opened.write_all(settings.to_string().as_bytes())?;
-        let read_in = account.map(|folder| folder.as_os_str().to_owned());
-        let variables = [
-            (SETTINGS, file.into_os_string()),
-            (SETTINGS_OF, read_in.unwrap_or_default()),
-        ];
+        let variable = (SETTINGS, file.into_os_string());
         let handed_over = Self {
             held: Mutex::new(Some(Held {
                 figures,
@@ -134,7 +133,7 @@ impl HandedOver {
             since: Instant::now(),
             has_told: AtomicBool::new(false),
         };
-        Ok((handed_over, variables))
+        Ok((handed_over, variable))
     }
 
     fn tell(&self, held: Option<&Held>) {

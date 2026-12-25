@@ -4,7 +4,7 @@ use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, StartedWork,
     Task, Uuid,
 };
-use crate::answers::{LostLine, OtherConversation, Place, Refusal};
+use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::masked_words::without_secrets;
@@ -282,7 +282,8 @@ impl Task {
             folder: line.worktree,
             account_is_there: line.account.is_none(),
             has_begun: line.has_begun,
-            conversation_is_there: true,
+            conversation: InTheAccount::NotSeen,
+            account_check: None,
             account: line.account,
             commit: None,
             started_at: line.started_at,

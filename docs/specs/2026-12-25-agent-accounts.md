@@ -66,14 +66,31 @@ means signed in; where the tool names none, as Codex, the word stands there. For
 names `~/.claude-*` and in the one place it already lists for terminal profiles, and takes any folder they choose. It keeps
 the path letter for letter, asks only when a person looks, one question at a time, and never ends one; the tool finishes.
 
-**The person's shell comes first.** Where an alias, a function or a script of theirs names an account's folder itself, perhaps
-by project, Atlas cannot know which account opens. It then says so (`shellDecides`) and names none.
+**A listed account opens past the person's shell.** A task on it starts the program itself with the folder named at the call,
+`env CLAUDE_CONFIG_DIR=<folder> claude`, so no alias, function or exported variable of theirs has a say. **Their own options do
+not apply there either**: what an alias adds, as `--model`, belongs in the account's settings. The terminal's own account opens
+exactly as typed; where their shell names a folder for it, Atlas says so (`shellDecides`) and names no address.
+
+**Asked before each start.** What is left is a `claude` on the search path that is itself a script. So before Start's agent and
+each Continue on a listed account, that same program is asked in the task's folder who is signed in. The same address, nobody
+signed in, or a first address starts it. Anything else starts nothing and says why: another account (both named), a key, no
+program, a version too old to ask, no clear answer in 30 s. The folder, the branch and the message stay, and Continue tries
+again and sends the message. The question adds one start of
+the person's shell and about 0.1 s for the tool, 0.4 s the first time (Claude Code 2.1.358, signed out and without a network; a
+signed-in answer was not measured).
+
+**What it cannot see.** `claude auth status` does not name a key that a project's own `.claude/settings.json` sets under `env`
+(`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`), before or after the folder is
+trusted; it does name `apiKeyHelper` and a provider switch there. Measured with 2.1.358, planted values and no network. Not
+seen: an interactive session that uses such a key. It is the project's own choice, applies only once the person trusted the
+folder, and holds in every terminal, not through Atlas; Claude Code's first lines name the billing. So no text of ours says that
+an account pays, only that a task opened with that sign-in.
 
 **How much of the plan is used, only as the tool says it** (slice 4). Atlas starts the agent of a task with a settings file of
 its own for that run. Its status line passes on four figures, the five-hour and the weekly percentage and when each starts
 anew, then runs the person's own line on the same data and shows what that prints. So Atlas reads their `statusLine` entry,
-and nothing else of those files, when a terminal opens. Where what their shell calls `claude` is more than Claude Code with
-plain options, as with `--settings` or a script of their own, Atlas hands over nothing. A figure is as of the last answer and says its time; it goes when its window starts anew. Codex's
+and nothing else of those files, when a terminal opens. Where the program is a script or, on the terminal's own account, what
+their shell calls `claude` is more than Claude Code with plain options, as with `--settings`, Atlas hands over nothing. A figure is as of the last answer and says its time; it goes when its window starts anew. Codex's
 own server answers the same (`account/rateLimits/read`), asked in slice 6 when a person looks.
 
 **What comes along is a checkbox they see.** `add.share`, on at first, with `shareWhat` and `apart` behind its mark. It links
@@ -91,8 +108,8 @@ Settings can hold a key that outranks the account, so they stay apart.
 4. When they open the box in Work, its line shows the tool, the account's name and its address: the project's, else the one
    with the radio. With one account, no Codex and nothing wrong, the tool alone. A pick is for this task (`once`) unless
    `keep` is pressed.
-5. When they press Start, the agent and the task's plain terminals open on that account. With two or more accounts the agent's
-   tab names it. Continue uses the same one for good; changing the project's account touches new tasks only.
+5. When they press Start, the folder is made, a listed account is checked (`taskAccount.checking`, and End stops it), and the
+   agent opens on it, as the task's plain terminals do. With two or more accounts the agent's tab names it. Continue uses the same one for good; changing the project's account touches new tasks only.
 6. When the agent has answered, the account's row in Agents shows both limits, when each starts anew and as of when. In Work
    one line above "This computer" shows them for the open task's account, or the box's: its name, `usageFiveHour`,
    `usageWeekly`. After an hour it is grey. Its time shows on hover, and a press opens Agents.
@@ -103,20 +120,30 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 
 | State | What the person sees | What they can do |
 |---|---|---|
-| Asking (*words only*) | the address last accepted, grey and without a dot; `checking` when there is none; after 20 s `noAnswer`. The row still fills when the answer comes | go on. Start pressed now waits up to 5 s, then opens |
+| Asking (*words only*) | the address last accepted, grey and without a dot; `checking` when there is none; after 20 s `noAnswer`. The row still fills when the answer comes | go on. Start asks anew |
+| Checking before a start, in a task (*words only*) | `taskAccount.checking` | End |
+| A start that the check refused, in a task (*words only*) | `taskAccount.notStarted`, with one of `notChecked`, `otherAccount`, `keyUsed`, `noProgram`, `tooOld`, `scriptDecides` | `tryAgain`, which is Continue; `manage` |
 | Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
 | The terminal's own account signed out, in Agents | hollow dot, `signedOut`, and nothing to press for now | sign in where they always do, or start: the tool asks. A press that opens a terminal comes with slice 5 |
 | Another account than the one last accepted | amber dot, the new address, `before`; `switched` in the list and under the box | `accept`; in the box `startSwitched`, or another account |
-| A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | Start goes on, on the key |
-| Their shell decides the account (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before; another account is refused with the same words |
+| A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
+| Their shell decides the terminal's account, or a script a listed one (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before |
 | Claude Code too old to ask, or its answer not readable (*words only*) | the grey address, and `updateToSee` or `notRead`; never `signedOut` | go on |
 | Usage in Agents (*words only*) | under the address, in the rail's own words: "5-hour limit: 43% used", "Resets 17:40", the same for the week, "as of 14:20" | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
 | Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
 | Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
 | Folder there, made anew without the task's conversation, in a task (*words only*) | `noConversation`, the path, `goneKept`; no Continue | the same |
+| The same folder, but Claude Code removed the conversation (*words only*) | `taskAccount.removed` | Continue: a new conversation in the same task |
 | The project's account left the list (*words only*) | the box's line reads the tool and `pick`; under it `pickOne`; Start is off | pick one: it becomes the project's, without `once` |
 | Looking for accounts; the largest case, 16 | `add.looking`; rows join from the top as each answers, and the pane scrolls; a signed-out folder is not listed | `add.use`, `add.chooseFolder` |
+
+Claude Code removes a conversation that was not used for a while: "The default is 30 days and the minimum is 1"
+(`cleanupPeriodDays`, https://code.claude.com/docs/en/claude-directory, read on 2026-12-25). Atlas takes a folder made after the
+task began, by its creation time, for another one.
+
+`noProgram` promises no way out: the installer puts `claude` in `~/.local/bin` but leaves the search path to the person
+(https://code.claude.com/docs/en/troubleshoot-install, read on 2026-12-25), so an update alone may not end it.
 
 **`repick` takes a folder** where the tool reports the same account, or nobody, as a moved folder always does; the tool then
 asks once. In a task the folder must also hold its conversation. Another account's folder is refused (`otherAccount`).
@@ -191,7 +218,10 @@ two Console sign-ins apart. A permission mode, start arguments and a trial messa
 
 ## Risks
 
-- **The wrong account opens**, because a shell file names a folder. So the agent's line sets it after those files.
+- **The wrong account opens**, because a shell file or a script names a folder. So the program is started past the shell, and
+  asked first.
+- **Nothing opens although all is well**, because `claude` is known to an alias only, as an older installer left it, or a shell
+  takes over 30 s. The row says so, and the terminal's own account stays offered.
 - **The address shown is not the account used**, because the tool reports a cached copy and another app can swap the sign-in.
   `add.elsewhereWhat` says it can lag, and nothing on screen says who is billed.
 - **A sign-in is lost and Atlas is blamed.** So questions are rare and never ended; before Claude Code 2.1.317 Atlas does not
@@ -234,3 +264,10 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
 - 2026-12-25: a review found that a shell function which picks the folder opened another account than the one shown. Now the
   person's shell comes first (`14172c8d`): no address, no usage and no choice there. Figures count only from a terminal opened
   after the last change of the sign-in, and Continue needs the conversation in the account's folder.
+- 2026-12-25: a second review opened a task on another account in five more ways: an alias to a script, an alias of an alias, a
+  function through a second one, one that zsh loads later, and a shell slower than the wait. Reading the person's shell is a guess, so
+  for listed accounts it went. The program is started past the shell, and asked before each start (`8f45d319`).
+- 2026-12-25: overturned: "A key outranks one account: Start goes on, on the key". A listed account now starts nothing then,
+  since another would pay than the account shown. The terminal's own still starts.
+- 2026-12-25: Continue was refused wherever the conversation's file was gone, so also after Claude Code's own 30 days. Now only
+  where the account's folder was made anew. Plan figures wait for no lock, and those from before the first known address are dropped.

@@ -81,19 +81,29 @@ impl Home {
 
     fn ask(&self, tool: Tool) -> Answered {
         let sign_ins = self.sign_ins(Limits::default());
-        let account = None;
-        sign_ins.ask(&Question { tool, account }, PATIENCE).unwrap()
+        sign_ins.ask(&asked(tool, None), PATIENCE).unwrap()
     }
 }
 
 const CLAUDE_ASKED: Question = Question {
     tool: Tool::Claude,
     account: None,
+    folder: None,
 };
 const CODEX_ASKED: Question = Question {
     tool: Tool::Codex,
     account: None,
+    folder: None,
 };
+
+fn asked(tool: Tool, account: Option<&str>) -> Question {
+    let account = account.map(Into::into);
+    Question {
+        tool,
+        account,
+        folder: None,
+    }
+}
 
 fn at_work() -> SignIn {
     SignIn::SignedIn {
@@ -153,18 +163,16 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
     for shell in SHELLS {
         let home = Home::new(shell);
         home.startup("export CLAUDE_CONFIG_DIR=of@the.file");
-        home.claude_that_says("sam@work.example", "'\"$CLAUDE_CONFIG_DIR\"'");
+        let folder = r#"'"$CLAUDE_CONFIG_DIR"'", "configDirectory": "'"$CLAUDE_CONFIG_DIR"'"#;
+        home.claude_that_says("sam@work.example", folder);
         let sign_ins = home.sign_ins(Limits::default());
-        let on = |account: Option<&str>| {
-            let account = account.map(Into::into);
-            let tool = Tool::Claude;
-            match sign_ins.ask(&Question { tool, account }, PATIENCE) {
-                Some(Answered::Program {
-                    sign_in: SignIn::SignedIn { address },
-                    ..
-                }) => address.unwrap(),
-                other => panic!("{other:?}"),
-            }
+        let on = |account: Option<&str>| match sign_ins.ask(&asked(Tool::Claude, account), PATIENCE)
+        {
+            Some(Answered::Program {
+                sign_in: SignIn::SignedIn { address },
+                ..
+            }) => address.unwrap(),
+            other => panic!("{other:?}"),
         };
         assert_eq!(on(Some("/one@work/")), "/one@work/", "{shell}");
         assert_eq!(on(Some("/one@work")), "/one@work", "{shell}");
@@ -172,45 +180,140 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
     }
 }
 
+/// Ways to name a folder that a person's own `claude` has, one step further each.
+const TO_PRIVATE: [&str; 6] = [
+    "alias claude='CLAUDE_CONFIG_DIR=/private claude'",
+    "alias mine='CLAUDE_CONFIG_DIR=/private command claude'\nalias claude=mine",
+    "alias claude=$HOME/mine",
+    "use_private() { export CLAUDE_CONFIG_DIR=/private; }\nclaude() { use_private; command claude \"$@\"; }",
+    "claude() { case $PWD in *work*) CLAUDE_CONFIG_DIR=/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }",
+    "[ -z \"$ZSH_VERSION\" ] || { fpath=($HOME/functions $fpath); autoload -Uz claude; alias -g claude='claude --verbose'; }",
+];
+
+impl Home {
+    /// A Claude Code whose address and folder are the ones it was opened on, and what [`TO_PRIVATE`] names.
+    fn claude_of_its_folder(&self) {
+        let told =
+            r#""email": "sam@'"$CLAUDE_CONFIG_DIR"'", "configDirectory": "'"$CLAUDE_CONFIG_DIR"'"#;
+        self.claude_that_says(r#""email": "sam@work.example"#, told);
+        let to_private = "CLAUDE_CONFIG_DIR=/private command claude \"$@\"\n";
+        fs::create_dir(self.at("functions")).unwrap();
+        fs::write(self.at("functions/claude"), to_private).unwrap();
+        self.tool(
+            "../mine",
+            "#!/bin/sh\nCLAUDE_CONFIG_DIR=/private exec claude \"$@\"\n",
+        );
+    }
+
+    fn sign_in_on(&self, question: &Question) -> SignIn {
+        match self.sign_ins(Limits::default()).ask(question, PATIENCE) {
+            Some(Answered::Program { sign_in, .. }) => sign_in,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
 #[test]
-fn no_account_is_named_where_the_person_s_shell_opens_another_one() {
+fn an_account_of_the_list_is_asked_past_every_alias_and_function() {
+    for shell in SHELLS {
+        for startup in TO_PRIVATE {
+            let home = Home::new(shell);
+            home.claude_of_its_folder();
+            home.startup(startup);
+            let on_it = SignIn::SignedIn {
+                address: Some("sam@/of/work".into()),
+            };
+            let told = home.sign_in_on(&asked(Tool::Claude, Some("/of/work")));
+            assert_eq!(told, on_it, "{shell} {startup}");
+        }
+    }
+}
+
+#[test]
+fn a_script_on_the_search_path_that_names_a_folder_says_whose_it_opens() {
+    for shell in SHELLS {
+        let home = Home::new(shell);
+        home.claude_of_its_folder();
+        fs::create_dir(home.at("work")).unwrap();
+        fs::create_dir(home.at("first")).unwrap();
+        let by_folder = "#!/bin/sh\ncase $PWD in */work) export CLAUDE_CONFIG_DIR=/private ;; esac\nexec \"$HOME/bin/claude\" \"$@\"\n";
+        home.tool("../first/claude", by_folder);
+        home.startup("PATH=$HOME/first:$PATH");
+        let at_home = asked(Tool::Claude, Some("/of/work"));
+        let address = |address: &str| Some(address.to_owned());
+        let on_it = SignIn::SignedIn {
+            address: address("sam@/of/work"),
+        };
+        assert_eq!(home.sign_in_on(&at_home), on_it, "{shell}");
+        let in_the_folder = Question {
+            folder: Some(home.at("work")),
+            ..at_home
+        };
+        let another = SignIn::ShellDecides {
+            address: address("sam@/private"),
+        };
+        assert_eq!(home.sign_in_on(&in_the_folder), another, "{shell}");
+    }
+}
+
+#[test]
+fn a_claude_that_is_only_an_alias_is_no_program_for_an_account_of_the_list() {
+    for shell in SHELLS {
+        let home = Home::new(shell);
+        home.tool("../mine", CLAUDE);
+        home.startup("alias claude=$HOME/mine");
+        let ask = |account| {
+            let sign_ins = home.sign_ins(Limits::default());
+            sign_ins
+                .ask(&asked(Tool::Claude, account), PATIENCE)
+                .unwrap()
+        };
+        assert_eq!(ask(Some("/of/work")), Answered::NoProgram, "{shell}");
+        let own = ask(None);
+        let is_at_work = matches!(&own, Answered::Program { sign_in, .. } if *sign_in == at_work());
+        assert!(is_at_work, "{shell} {own:?}");
+    }
+}
+
+#[test]
+fn the_terminal_s_own_account_is_named_only_where_its_shell_names_no_folder_by_itself() {
     let cases = [
         // Read in the alias or the function, so nothing is asked.
-        ("alias claude='CLAUDE_CONFIG_DIR=/private claude'", 0, true),
+        ("alias claude='CLAUDE_CONFIG_DIR=/private claude'", 0, None),
         (
             "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }",
             0,
-            true,
+            None,
         ),
         // Seen by what the tool says of its folder.
         (
             "private() { CLAUDE_CONFIG_DIR=/private command claude \"$@\"; }; claude() { private \"$@\"; }",
             1,
-            true,
+            Some("sam@/private"),
         ),
-        ("claude() { command claude \"$@\"; }", 1, false),
-        ("export CLAUDE_CONFIG_DIR=/private", 1, false),
     ];
     for shell in SHELLS {
-        for (startup, asked, decides) in cases {
+        for (startup, asked_times, address) in cases {
             let home = Home::new(shell);
-            let folder = r#""configDirectory": "'"$CLAUDE_CONFIG_DIR"'", "email""#;
-            home.claude_that_says("\"email\"", folder);
+            home.claude_of_its_folder();
             home.startup(startup);
-            let sign_ins = home.sign_ins(Limits::default());
-            let (tool, account) = (Tool::Claude, Some("/of/work/".into()));
-            let told = sign_ins.ask(&Question { tool, account }, PATIENCE);
-            let Some(Answered::Program { sign_in, .. }) = told else {
-                panic!("{shell} {startup}: {told:?}")
+            let expected = SignIn::ShellDecides {
+                address: address.map(Into::into),
             };
-            let expected = if decides {
-                SignIn::ShellDecides
-            } else {
-                at_work()
-            };
-            assert_eq!(sign_in, expected, "{shell} {startup}");
-            assert_eq!(home.asked(), asked, "{shell} {startup}");
+            assert_eq!(
+                home.sign_in_on(&CLAUDE_ASKED),
+                expected,
+                "{shell} {startup}"
+            );
+            assert_eq!(home.asked(), asked_times, "{shell} {startup}");
         }
+        let home = Home::new(shell);
+        home.claude_of_its_folder();
+        home.startup("claude() { command claude \"$@\"; }; export CLAUDE_CONFIG_DIR=/mine");
+        let own = SignIn::SignedIn {
+            address: Some("sam@/mine".into()),
+        };
+        assert_eq!(home.sign_in_on(&CLAUDE_ASKED), own, "{shell}");
     }
 }
 
@@ -408,6 +511,62 @@ fn startup_files_that_never_end_ask_no_tool() {
     let told = sign_ins.ask(&CLAUDE_ASKED, PATIENCE);
     assert_eq!(told, Some(Answered::NoShell));
     assert_eq!(home.asked(), 0);
+}
+
+#[test]
+fn a_shell_that_never_reads_its_startup_files_to_the_end_is_ended_by_force() {
+    for shell in SHELLS {
+        for never_ends in [
+            "while :; do echo aaaaaaaaaaaaaaaaaaaa; done",
+            "while :; do :; done",
+        ] {
+            let home = Home::new(shell);
+            home.tool("claude", CLAUDE);
+            home.startup(&format!(
+                "echo $$ > $HOME/pid; trap '' HUP TERM; {never_ends}"
+            ));
+            let sign_ins = home.sign_ins(Limits {
+                startup: Duration::from_secs(2),
+                ..Limits::default()
+            });
+            assert_eq!(
+                sign_ins.ask(&CLAUDE_ASKED, PATIENCE),
+                Some(Answered::NoShell)
+            );
+            let pid = fs::read_to_string(home.at("pid")).unwrap();
+            let runs = || {
+                let mut look = Command::new("/bin/kill");
+                look.args(["-0", pid.trim()]).stderr(Stdio::null());
+                look.status().unwrap().success()
+            };
+            until(&format!("the end of {shell} in {never_ends}"), || !runs());
+            assert_eq!(home.asked(), 0);
+        }
+    }
+}
+
+#[test]
+fn a_start_takes_no_answer_from_before_but_waits_for_a_question_that_runs() {
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", CLAUDE);
+    let sign_ins = home.sign_ins(Limits::default());
+    for times in 1..=2 {
+        sign_ins.forget_answered(&CLAUDE_ASKED);
+        sign_ins.ask(&CLAUDE_ASKED, PATIENCE).unwrap();
+        assert_eq!(home.asked(), times);
+    }
+    let slow = format!("{}\necho \"$*\"", waits_for("go"));
+    home.tool("claude", &CLAUDE.replace("echo \"$*\"", &slow));
+    for _ in 0..3 {
+        sign_ins.forget_answered(&CLAUDE_ASKED);
+        assert_eq!(
+            sign_ins.ask(&CLAUDE_ASKED, Duration::from_millis(300)),
+            None
+        );
+    }
+    fs::write(home.at("go"), "").unwrap();
+    sign_ins.ask(&CLAUDE_ASKED, PATIENCE).unwrap();
+    assert_eq!(home.asked(), 3, "a try asked beside the one before it");
 }
 
 const HOME_OF_THE_APP: &str = "ATLAS_TEST_SIGN_IN_HOME";

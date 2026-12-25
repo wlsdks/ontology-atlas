@@ -4,9 +4,9 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{Answered, Question, SignIn, Tool};
-use crate::claude_line::SET_CHOSEN_FOLDER;
+use crate::claude_line::{CLAUDE_ON_AN_ACCOUNT, TAKE_CHOSEN_FOLDER};
 use crate::composed_folder::is_the_same;
-use crate::own_claude::{OF_THE_SHELL, WHOSE};
+use crate::own_claude::{OF_THE_SHELL, ON_THE_PATH, whose};
 
 /// An address is no longer than this, whatever a tool says.
 const LONGEST_ADDRESS: usize = 320;
@@ -37,45 +37,44 @@ impl Name {
         let tell = |step: &str, value: &str| {
             format!(r#"builtin printf "%s" "{name}{step}:{value}{name}""#)
         };
-        let tool = asked.tool;
-        let (command, question) = match tool {
-            Tool::Claude => ("claude", "claude auth status"),
-            Tool::Codex => ("codex", "codex login status"),
+        let has_account = asked.account.is_some();
+        // The one on an account is the program a task on it starts.
+        let (command, question, finds) = match asked.tool {
+            Tool::Claude if has_account => {
+                (CLAUDE_ON_AN_ACCOUNT, "auth status", ON_THE_PATH.to_owned())
+            }
+            Tool::Claude => ("claude", "auth status", "command -v claude".into()),
+            Tool::Codex => ("codex", "login status", "command -v codex".into()),
         };
         let asks = format!(
-            "{}; atlas_told=$({question} </dev/null); atlas_left=$?; {}; {}; {}",
+            "{}; atlas_told=$({command} {question} </dev/null); atlas_left=$?; {}; {}; {}",
             tell("folder", "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"),
             tell("key", "${ANTHROPIC_AUTH_TOKEN:+ANTHROPIC_AUTH_TOKEN}"),
             tell("key", "${CLAUDE_CODE_OAUTH_TOKEN:+CLAUDE_CODE_OAUTH_TOKEN}"),
             tell("told", "$atlas_left:${atlas_told}"),
         );
-        let asks = match tool {
+        let of_the_shell = if has_account {
+            ":".into()
+        } else {
+            format!(
+                "atlas_whose={}; {}",
+                whose(),
+                tell("whose", "${atlas_whose}")
+            )
+        };
+        let asks = match asked.tool {
             Tool::Codex => asks,
             Tool::Claude => format!(
-                r#"atlas_whose={WHOSE}; {}; IFS=. read -r atlas_a atlas_b atlas_c <<< "${{atlas_version%%[!0-9.]*}}"; [ $((${{atlas_a:-0}} * 1000000 + ${{atlas_b:-0}} * 1000 + ${{atlas_c:-0}})) -ge {ASKED_SINCE} ] && [ "$atlas_whose" != {OF_THE_SHELL} ] && {{ {asks}; }}"#,
-                tell("whose", "${atlas_whose}"),
+                r#"{of_the_shell}; IFS=. read -r atlas_a atlas_b atlas_c <<< "${{atlas_version%%[!0-9.]*}}"; [ $((${{atlas_a:-0}} * 1000000 + ${{atlas_b:-0}} * 1000 + ${{atlas_c:-0}})) -ge {ASKED_SINCE} ] && [ "${{atlas_whose-}}" != {OF_THE_SHELL} ] && {{ {asks}; }}"#
             ),
         };
-        let account = match asked.account {
-            Some(_) => SET_CHOSEN_FOLDER,
-            None => ":",
-        };
+        let account = if has_account { TAKE_CHOSEN_FOLDER } else { ":" };
         format!(
-            r#"{BEFORE}; {account}; atlas_found=$(command -v {command}); {}; [ -z "$atlas_found" ] || {{ atlas_version=$({command} --version </dev/null); {}; {asks}; }}; {}"#,
+            r#"{BEFORE}; {account}; atlas_found=$({finds}); {}; [ -z "$atlas_found" ] || {{ atlas_version=$({command} --version </dev/null); {}; {asks}; }}; {}"#,
             tell("found", "${atlas_found}"),
             tell("version", "${atlas_version}"),
             tell("end", ""),
         )
-    }
-
-    /// The line that tells only whether the shell itself decides whose account opens.
-    pub(super) fn line_of_the_shell(&self) -> String {
-        let Self(name) = self;
-        format!(r#"{BEFORE}; builtin printf "%s" "{name}whose:{WHOSE}{name}{name}end:{name}""#)
-    }
-
-    pub(super) fn says_the_shell_decides(&self, shown: &[u8]) -> bool {
-        contains(shown, &format!("{0}whose:{OF_THE_SHELL}{0}", self.0))
     }
 
     /// Whether the shell read its startup files and runs the line: from here on the tool may run.
@@ -87,7 +86,7 @@ impl Name {
         contains(shown, &format!("{0}end:{0}", self.0))
     }
 
-    pub(super) fn answer(&self, tool: Tool, shown: &[u8]) -> Answered {
+    pub(super) fn answer(&self, asked: &Question, shown: &[u8]) -> Answered {
         let shown = String::from_utf8_lossy(shown);
         // Between two steps there is nothing, so a step is every second part. The last has no end.
         let mut parts: Vec<&str> = shown.split(self.0.as_str()).skip(1).step_by(2).collect();
@@ -109,9 +108,13 @@ impl Name {
             Some((status, told)) => {
                 let keys = parts.iter().filter_map(|part| part.strip_prefix("key:"));
                 let key = keys.map(str::trim).find(|key| !key.is_empty());
-                sign_in(tool, status, told, key, step("folder"))
+                let folder = step("folder").map(|folder| AskedIn {
+                    folder,
+                    is_of_the_list: asked.account.is_some(),
+                });
+                sign_in(asked.tool, status, told, key, folder)
             }
-            None if step("whose") == Some(OF_THE_SHELL) => SignIn::ShellDecides,
+            None if step("whose") == Some(OF_THE_SHELL) => SignIn::ShellDecides { address: None },
             None if step("end").is_some() => SignIn::NotAsked,
             None => SignIn::Unclear,
         };
@@ -149,13 +152,21 @@ struct ClaudeStatus {
     config_directory: Option<String>,
 }
 
-/// `asked_in` is the folder the shell had for the tool.
+/// The folder the shell had for the tool.
+#[derive(Clone, Copy)]
+struct AskedIn<'a> {
+    folder: &'a str,
+    /// Of an account of the list: nothing is taken for its answer that does not name its folder. Claude
+    /// Code does since 2.1.268.
+    is_of_the_list: bool,
+}
+
 fn sign_in(
     tool: Tool,
     status: &str,
     told: &str,
     key: Option<&str>,
-    asked_in: Option<&str>,
+    asked_in: Option<AskedIn<'_>>,
 ) -> SignIn {
     match (tool, status) {
         (Tool::Codex, "0") => SignIn::SignedIn { address: None },
@@ -165,18 +176,21 @@ fn sign_in(
     }
 }
 
-fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<&str>) -> Option<SignIn> {
+fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<AskedIn<'_>>) -> Option<SignIn> {
     // An alias may print a line of its own first.
     let object = told.get(told.find('{')?..)?;
     let status: ClaudeStatus = serde_json::Deserializer::from_str(object)
         .into_iter()
         .next()?
         .ok()?;
-    // What the shell calls `claude` may start something else that names a folder.
-    if let (Some(folder), Some(asked_in)) = (&status.config_directory, asked_in)
-        && !is_the_same(folder, asked_in.as_ref())
-    {
-        return Some(SignIn::ShellDecides);
+    let address = status.email.filter(|address| is_an_address(address));
+    // What opens as `claude` may start something else that names a folder.
+    match (&status.config_directory, asked_in) {
+        (Some(folder), Some(asked)) if !is_the_same(folder, asked.folder.as_ref()) => {
+            return Some(SignIn::ShellDecides { address });
+        }
+        (None, Some(asked)) if asked.is_of_the_list => return None,
+        _ => {}
     }
     if !status.logged_in {
         return Some(SignIn::SignedOut);
@@ -195,9 +209,7 @@ fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<&str>) -> Opti
         (Some("oauth_token"), _) => named(key),
         (_, Some(source @ ("ANTHROPIC_API_KEY" | "apiKeyHelper"))) => named(Some(source)),
         // A key the Console sign-in made is a sign-in too, and has another source.
-        _ => SignIn::SignedIn {
-            address: status.email.filter(|address| is_an_address(address)),
-        },
+        _ => SignIn::SignedIn { address },
     })
 }
 
@@ -263,10 +275,26 @@ mod tests {
     fn an_answer_about_another_folder_names_no_account() {
         let told =
             r#"{"loggedIn": true, "email": "sam@x.example", "configDirectory": "/of/private"}"#;
-        let in_the = |folder| sign_in(Tool::Claude, "0", told, None, Some(folder));
-        assert_eq!(in_the("/of/work"), SignIn::ShellDecides);
         let address = Some("sam@x.example".into());
-        assert_eq!(in_the("/of//private/"), SignIn::SignedIn { address });
+        let asked = |told, folder, is_of_the_list| {
+            let asked = AskedIn {
+                folder,
+                is_of_the_list,
+            };
+            sign_in(Tool::Claude, "0", told, None, Some(asked))
+        };
+        let another = SignIn::ShellDecides {
+            address: address.clone(),
+        };
+        let this_one = SignIn::SignedIn { address };
+        for listed in [true, false] {
+            assert_eq!(asked(told, "/of/work", listed), another);
+            assert_eq!(asked(told, "/of//private/", listed), this_one);
+        }
+        // Without a folder an answer is one of the terminal's own account only.
+        let told = r#"{"loggedIn": true, "email": "sam@x.example"}"#;
+        assert_eq!(asked(told, "/of/work", true), SignIn::Unclear);
+        assert_eq!(asked(told, "/of/work", false), this_one);
     }
 
     #[test]

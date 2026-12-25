@@ -3,6 +3,7 @@
 //! keychain item, and keeps the answer in memory only.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +14,6 @@ mod line;
 
 #[cfg(target_os = "macos")]
 pub use asking::SignIns;
-#[cfg(target_os = "macos")]
-pub(crate) use asking::shell_decides;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +28,8 @@ pub struct Question {
     /// The folder of one account of Claude Code's, letter for letter. No path, as two paths that differ
     /// by a slash at the end are equal and two sign-ins. None for the terminal's own.
     pub account: Option<OsString>,
+    /// Where it is asked, as a program may answer by its folder. None for the person's home.
+    pub folder: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,7 +42,8 @@ pub enum Answered {
     /// The shell knows no such command.
     NoProgram,
     Program {
-        /// None where the shell opens an alias or a function of the person's.
+        /// None where the shell opens an alias or a function of the person's. An account of the list opens
+        /// past those.
         path: Option<String>,
         version: Option<String>,
         sign_in: SignIn,
@@ -63,9 +65,11 @@ pub enum SignIn {
     SignedOut,
     /// A Claude Code whose question can lose a sign-in, or whose version could not be read.
     NotAsked,
-    /// The person's shell names the folder of an account itself as it opens the tool, so whose account a
-    /// terminal opens is not Atlas's to say.
-    ShellDecides,
+    /// What opens names the folder of an account itself, so whose account a terminal opens is not
+    /// Atlas's to say. `address` is who the tool then said is signed in, where it was asked.
+    ShellDecides {
+        address: Option<String>,
+    },
     /// The tool ended without an answer Atlas can read.
     Unclear,
 }
@@ -82,6 +86,8 @@ impl SignIns {
     }
 
     pub fn forget(&self, _question: &Question) {}
+
+    pub fn forget_answered(&self, _question: &Question) {}
 }
 
 #[cfg(test)]

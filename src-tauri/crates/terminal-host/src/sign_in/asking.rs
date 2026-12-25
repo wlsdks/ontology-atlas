@@ -20,9 +20,6 @@ use crate::terminals::{login_name, of_atlas};
 
 const LONGEST_ANSWER: usize = 256 * 1024;
 
-/// How long a start waits for the shell to say whose account it opens.
-const SHELL_ANSWERS_BY: Duration = Duration::from_secs(10);
-
 /// The questions to the tools. One runs at a time, because two at once may renew one sign-in and
 /// lose it, and what each told is shared for a while.
 #[derive(Clone, Default)]
@@ -40,7 +37,7 @@ struct Shared {
 struct Limits {
     /// How long an answer is shared.
     shared: Duration,
-    /// How long the startup files may take. Past it the terminal is closed, as no tool runs yet.
+    /// How long the startup files may take. Past it their shell is ended, as no tool runs yet.
     startup: Duration,
     /// How long a question holds back the next. It runs on, as none is ever ended.
     turn: Duration,
@@ -155,6 +152,15 @@ impl SignIns {
         held.questions.retain(|(asked, _)| asked != question);
     }
 
+    /// As [`Self::forget`], but one that runs is waited for: it began only now, and a second would come
+    /// after it.
+    pub fn forget_answered(&self, question: &Question) {
+        let Self(shared) = self;
+        let mut held = shared.held();
+        held.questions
+            .retain(|(asked, stands)| asked != question || matches!(stands, Stands::Asked(_)));
+    }
+
     /// Never waits for the lock, which its caller holds.
     fn begin(&self, question: &Question, number: Uuid) {
         let (shared, asked) = (Arc::clone(&self.0), question.clone());
@@ -191,22 +197,6 @@ impl SignIns {
     }
 }
 
-/// Whether the person's shell, begun in `folder`, names the folder of an account itself. It runs no tool.
-pub(crate) fn shell_decides(account: &Account, folder: &Path) -> bool {
-    let name = Name::new();
-    let line = name.line_of_the_shell();
-    let Some(mut started) = begun(account, folder, &line, None) else {
-        return false;
-    };
-    let shown = read_until_told(&started.atlas_side.file, &name, SHELL_ANSWERS_BY);
-    drop(started.atlas_side);
-    // A startup file may ignore that its terminal closed.
-    let _ = thread::Builder::new()
-        .name("shell that answered".into())
-        .spawn(move || started.program.wait());
-    shown.is_some_and(|shown| name.says_the_shell_decides(&shown))
-}
-
 fn begun(account: &Account, folder: &Path, line: &str, opens_in: Option<&Path>) -> Option<Started> {
     let mut variables = environment(account, folder, of_atlas);
     variables.extend(account_variables(opens_in, true));
@@ -227,13 +217,19 @@ fn put(account: &Account, question: &Question, startup: Duration, told: impl FnO
     let name = Name::new();
     let line = name.line(question);
     let opens_in = question.account.as_deref().map(Path::new);
-    let Some(mut started) = begun(account, &account.home, &line, opens_in) else {
+    let folder = question.folder.as_ref().unwrap_or(&account.home);
+    let Some(mut started) = begun(account, folder, &line, opens_in) else {
         return told(Answered::NoShell);
     };
     let shown = read_until_told(&started.atlas_side.file, &name, startup);
+    if matches!(shown, Shown::OnlyStartupFiles) {
+        // They may keep the hangup from it, and it would run for ever. No tool of the line runs yet.
+        let _ = started.program.kill();
+    }
     told(match shown {
-        Some(shown) => name.answer(question.tool, &shown),
-        None => Answered::Program {
+        Shown::Whole(shown) => name.answer(question, &shown),
+        Shown::OnlyStartupFiles => Answered::NoShell,
+        Shown::TooMuch => Answered::Program {
             path: None,
             version: None,
             sign_in: SignIn::Unclear,
@@ -243,15 +239,23 @@ fn put(account: &Account, question: &Question, startup: Duration, told: impl FnO
     let _ = started.program.wait();
 }
 
-/// What the shell showed from the first step on. None when that is more than any tool answers.
-fn read_until_told(mut terminal: &File, name: &Name, startup: Duration) -> Option<Vec<u8>> {
+enum Shown {
+    /// From the first step on.
+    Whole(Vec<u8>),
+    /// The time was over before the first step.
+    OnlyStartupFiles,
+    /// More than any tool answers.
+    TooMuch,
+}
+
+fn read_until_told(mut terminal: &File, name: &Name, startup: Duration) -> Shown {
     let until = Instant::now() + startup;
     let (mut shown, mut has_begun) = (Vec::new(), false);
     let mut buffer = [0; 4096];
     loop {
         let left = until.saturating_duration_since(Instant::now());
         if !has_begun && left.is_zero() {
-            return Some(Vec::new());
+            return Shown::OnlyStartupFiles;
         }
         let limit = Timespec {
             tv_sec: left.as_secs().cast_signed(),
@@ -260,19 +264,19 @@ fn read_until_told(mut terminal: &File, name: &Name, startup: Duration) -> Optio
         let mut sources = [PollFd::new(&terminal, PollFlags::IN)];
         let _ = poll(&mut sources, (!has_begun).then_some(&limit));
         match terminal.read(&mut buffer) {
-            Ok(0) => return Some(shown),
+            Ok(0) => return Shown::Whole(shown),
             Ok(read) => shown.extend(buffer.iter().take(read)),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
-            Err(_) => return Some(shown),
+            Err(_) => return Shown::Whole(shown),
         }
         has_begun = has_begun || name.has_begun(&shown);
         if has_begun && name.is_over(&shown) {
-            return Some(shown);
+            return Shown::Whole(shown);
         }
         if shown.len() > LONGEST_ANSWER {
             if has_begun {
-                return None;
+                return Shown::TooMuch;
             }
             // Only the start of a step can still matter of what a startup file showed.
             shown.drain(..shown.len() - 64);

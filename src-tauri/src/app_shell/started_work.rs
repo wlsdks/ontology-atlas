@@ -184,7 +184,8 @@ mod tests {
         }
         let _scope = EnforcedScope::granting(std::slice::from_ref(&shop));
         let (host, accounts) = (terminal_host::Terminals::default(), Accounts::default());
-        let work = StartedWork::new(crate::STARTED_WORK, host, accounts);
+        let sign_ins = terminal_host::SignIns::default();
+        let work = StartedWork::new(crate::STARTED_WORK, host, accounts, sign_ins);
         let Preview::Would { from, folder, .. } = work.preview(&shop, "fix login", None) else {
             panic!("it is granted")
         };

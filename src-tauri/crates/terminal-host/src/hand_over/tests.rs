@@ -160,8 +160,8 @@ fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
         own: None,
         tell: std::sync::Arc::new(|_| {}),
     };
-    let (held, variables) = HandedOver::new(&line, None, Path::new("/home")).unwrap();
-    let file = std::path::PathBuf::from(&variables[0].1);
+    let (held, (_, file)) = HandedOver::new(&line, None, Path::new("/home")).unwrap();
+    let file = std::path::PathBuf::from(&file);
     let folder = file.parent().unwrap();
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!((mode(folder), mode(&file)), (0o700, 0o600));

@@ -200,7 +200,10 @@ fn a_moved_folder_is_gone_until_it_is_picked_again_with_the_same_account_or_nobo
     let now = Some("other@x".to_owned());
     assert_eq!(
         accounts.repick(id, &moved, &SignedIn::As(now.clone())),
-        Err(Refusal::OtherAccount { now })
+        Err(Refusal::OtherAccount {
+            listed: Some("sam@x".into()),
+            now
+        })
     );
     assert_eq!(
         accounts.repick(id, &moved, &SignedIn::Unknown),
@@ -484,8 +487,7 @@ fn no_address_and_no_figure_is_shown_where_the_person_s_shell_decides_the_accoun
     let desk = Desk::new();
     let accounts = &desk.accounts;
     let id = desk.add("work", "sam@work");
-    let own = AccountId::Own(id);
-    for account in [AccountId::Terminal, own] {
+    for account in [AccountId::Terminal, AccountId::Own(id)] {
         accounts.told(account, &signed_in("sam@work")).unwrap();
         accounts.told_usage(account, now(), Some(figures(43.0, now())));
         let row = || {
@@ -500,13 +502,8 @@ fn no_address_and_no_figure_is_shown_where_the_person_s_shell_decides_the_accoun
             assert_eq!((row.address, row.shell_decides), (None, true));
             assert_eq!(row.usage, Usage::AfterAnswer);
         }
-        let is_open = accounts.to_open(account).map(|_| ());
-        let refused = Err(Refusal::ShellDecides);
-        assert_eq!(is_open, if account == own { refused } else { Ok(()) });
-
         accounts.told(account, &signed_in("sam@work")).unwrap();
         assert_eq!(row().address.as_deref(), Some("sam@work"));
-        assert!(accounts.to_open(account).is_ok());
     }
     let shell = &SignedIn::AsTheShellDecides;
     let found = accounts.found_one(&desk.account_folder("new")).unwrap();

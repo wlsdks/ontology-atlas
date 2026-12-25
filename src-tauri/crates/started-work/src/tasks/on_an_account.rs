@@ -9,6 +9,7 @@ use confined_files::epoch_milliseconds;
 use terminal_host::{StatusLine, Usage};
 
 use super::{OwnStatusLine, Path, Refusal, StartedWork, Uuid};
+use crate::answers::InTheAccount;
 use crate::terminals::{self, At};
 
 fn account_id(own: Option<Uuid>) -> AccountId {
@@ -105,16 +106,22 @@ impl StartedWork {
             let is_there = account.folder_is_there();
             let holds = self.settings.holds_conversation;
             let holds_it = is_there && holds(account.folder.as_ref(), &worktree, &conversations);
+            let is_of_later = |began| account.folder_was_made_after(began);
             let mut is_new = account != was;
             let is_kept = {
                 let mut held = self.held();
                 let Some(task) = held.find(id) else { continue };
                 self.accounts.is_of_a_task(&account.folder);
-                task.account = Some(account);
                 task.account_is_there = is_there;
                 is_new |= holds_it && !task.has_begun;
                 task.has_begun |= holds_it;
-                task.conversation_is_there = holds_it || !task.has_begun;
+                task.conversation = match (holds_it, task.has_begun) {
+                    (true, _) => InTheAccount::There,
+                    (false, false) => InTheAccount::NotSeen,
+                    (false, true) if is_of_later(task.started_at) => InTheAccount::OtherFolder,
+                    (false, true) => InTheAccount::Removed,
+                };
+                task.account = Some(account);
                 task.is_kept
             };
             if is_new && is_kept {
@@ -135,37 +142,19 @@ impl StartedWork {
         self.accounts.use_in_project(account, repository)
     }
 
-    /// Whether the task can go on with its account. That of the terminal is whichever the shell opens.
-    pub(super) fn check_account(&self, id: Uuid, folder: &Path) -> Result<(), Refusal> {
+    /// Whether the folder of the task's account lets it go on.
+    pub(super) fn check_account(&self, id: Uuid) -> Result<(), Refusal> {
         self.follow_accounts();
-        let refused = |why| Err(Refusal::Account { why });
-        let account = {
-            let mut held = self.held();
-            let task = held.find(id).ok_or(Refusal::Unknown)?;
-            if !task.account_is_there {
-                return refused(AccountRefusal::FolderGone);
-            }
-            if !task.conversation_is_there {
-                return refused(AccountRefusal::NoConversation);
-            }
-            task.account.as_ref().map(|account| account.id)
+        let mut held = self.held();
+        let task = held.find(id).ok_or(Refusal::Unknown)?;
+        let why = if !task.account_is_there {
+            AccountRefusal::FolderGone
+        } else if task.conversation == InTheAccount::OtherFolder {
+            AccountRefusal::NoConversation
+        } else {
+            return Ok(());
         };
-        match account {
-            Some(id) if self.accounts.is_of_the_shell(AccountId::Own(id)) => {
-                refused(AccountRefusal::ShellDecides)
-            }
-            Some(_) => self.check_shell(folder),
-            None => Ok(()),
-        }
-    }
-
-    /// Whether `claude` opens on the account Atlas chooses, in a shell that begins in `folder`.
-    pub(super) fn check_shell(&self, folder: &Path) -> Result<(), Refusal> {
-        if self.host.shell_decides_the_account(folder) {
-            let why = AccountRefusal::ShellDecides;
-            return Err(Refusal::Account { why });
-        }
-        Ok(())
+        Err(Refusal::Account { why })
     }
 
     /// How many tasks have a program running on this account.
@@ -219,6 +208,9 @@ impl StartedWork {
                 self.keep(id);
             }
             Err(why) => return Err(refused(why)),
+        }
+        if let Some(task) = self.held().find(id) {
+            task.account_check = None;
         }
         self.follow_accounts();
         Ok(())

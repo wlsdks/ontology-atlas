@@ -785,6 +785,78 @@ fn claude_code_opens_on_the_chosen_account_and_so_do_the_shells_of_the_task() {
 }
 
 #[test]
+fn a_chosen_account_opens_past_every_alias_and_function_and_the_terminal_s_own_through_them() {
+    let ways = [
+        (
+            "alias claude='CLAUDE_CONFIG_DIR=/private claude --mine'",
+            true,
+        ),
+        (
+            "alias mine='CLAUDE_CONFIG_DIR=/private command claude --mine'\nalias claude=mine",
+            true,
+        ),
+        ("alias claude='$HOME/bin/mine'", true),
+        (
+            "use_private() { export CLAUDE_CONFIG_DIR=/private; }\nclaude() { use_private; command claude --mine \"$@\"; }",
+            true,
+        ),
+        ("fpath=($HOME/functions $fpath); autoload -Uz claude", false),
+        (
+            "alias -g claude='claude --mine'; export CLAUDE_CONFIG_DIR=/private",
+            false,
+        ),
+    ];
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (way, is_for_both) in ways {
+            if !is_for_both && shell != "/bin/zsh" {
+                continue;
+            }
+            let mut desk = Desk::with(shell);
+            desk.program(
+                "claude",
+                "#!/bin/sh\necho \"on <$CLAUDE_CONFIG_DIR> with <$1>\"\n",
+            );
+            desk.program(
+                "mine",
+                "#!/bin/sh\nCLAUDE_CONFIG_DIR=/private exec claude --mine \"$@\"\n",
+            );
+            let functions = desk.account.home.join("functions");
+            fs::create_dir(&functions).unwrap();
+            let function = "CLAUDE_CONFIG_DIR=/private command claude --mine \"$@\"\n";
+            fs::write(functions.join("claude"), function).unwrap();
+            desk.starts_with(way);
+            let own = desk.open(Program::Claude(a_start()));
+            desk.watch(&own).wait_for("on </private> with <--mine>");
+            desk.chosen = Some("/of/work".into());
+            let session = Uuid::new_v4();
+            for (start, option) in [
+                (a_start(), "--session-id"),
+                (continued(session, ""), "--resume"),
+                (spare_of_none(), "--resume"),
+            ] {
+                let id = desk.open(Program::Claude(start));
+                let text = desk.watch(&id).wait_for("ready> ");
+                let on_it = format!("on </of/work> with <{option}>");
+                assert!(text.contains(&on_it), "{shell} {way}: {text}");
+                assert!(!text.contains("on </private>"), "{shell} {way}: {text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chosen_account_whose_claude_is_only_an_alias_leaves_with_127() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let mut desk = Desk::with(shell);
+        desk.starts_with("alias claude='echo mine'");
+        desk.chosen = Some("/of/work".into());
+        let id = desk.open(Program::Claude(a_start()));
+        let left = || desk.listed(&id).agent == Some(Agent::Left(127));
+        until("its status", left, || format!("{:?}", desk.listed(&id)));
+    }
+}
+
+#[test]
 fn an_empty_message_and_a_continued_session_start_claude_code_without_one() {
     let desk = Desk::with("/bin/zsh");
     desk.program("claude", STAND_IN);
@@ -1639,29 +1711,24 @@ fn a_claude_that_is_more_than_claude_code_or_opens_another_folder_is_handed_noth
 }
 
 #[test]
-fn the_shell_says_where_it_is_asked_that_it_decides_the_account() {
+fn a_chosen_account_is_handed_the_line_whatever_a_startup_file_says_and_a_script_is_not() {
     for shell in ["/bin/zsh", "/bin/bash"] {
-        let desk = Desk::with(shell);
-        desk.program("claude", "#!/bin/sh\n: > \"$HOME/ran\"\n");
-        let work = desk.work();
-        let decides = || crate::sign_in::shell_decides(&desk.account, &work);
-        assert!(!decides(), "{shell}");
-        desk.starts_with("case $PWD in *work) alias claude='CLAUDE_CONFIG_DIR=/x claude' ;; esac");
-        assert!(decides(), "{shell}");
-        let home = &desk.account.home;
-        assert!(!crate::sign_in::shell_decides(&desk.account, home));
-        assert!(!home.join("ran").exists(), "{shell}: a tool ran");
+        for startup in [
+            "export CLAUDE_CONFIG_DIR=/other",
+            "alias claude='claude --settings /mine.json'",
+        ] {
+            let mut desk = Desk::with(shell);
+            desk.draws_as("claude");
+            desk.chosen = Some(desk.account.home.join("of work"));
+            desk.starts_with(startup);
+            let (text, told) = draws(&mut desk, a_start());
+            assert!(!told.is_empty(), "{shell} {startup}: {text}");
+            desk.draws_as("real");
+            desk.program("claude", "#!/bin/sh\nexec real \"$@\"\n");
+            let (text, told) = draws(&mut desk, a_start());
+            assert!(told.is_empty(), "{shell} {startup}: {text}");
+        }
     }
-}
-
-#[test]
-fn a_chosen_account_is_handed_the_line_whatever_folder_a_startup_file_names() {
-    let mut desk = Desk::with("/bin/zsh");
-    desk.draws_as("claude");
-    desk.chosen = Some(desk.account.home.join("of work"));
-    desk.starts_with("export CLAUDE_CONFIG_DIR=/other");
-    let (text, told) = draws(&mut desk, a_start());
-    assert!(!told.is_empty(), "{text}");
 }
 
 #[test]

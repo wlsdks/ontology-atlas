@@ -1,6 +1,7 @@
 //! Which folders may hold an account. Only names are looked at.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use confined_files::ProbeFolder;
 
@@ -13,6 +14,11 @@ const FOLDER_PREFIX: &str = ".claude-";
 /// Whether Claude Code ran in `folder` before. The file is not opened.
 pub fn is_an_account_folder(folder: &Path) -> bool {
     ProbeFolder::open(folder).is_ok_and(|folder| folder.has_file(STATE_FILE))
+}
+
+/// None where the disk does not say.
+pub(crate) fn made_at(folder: &Path) -> Option<SystemTime> {
+    ProbeFolder::open(folder).ok()?.made_at()
 }
 
 /// The folders named `~/.claude-*`, by name.
