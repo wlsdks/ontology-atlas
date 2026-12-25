@@ -20,6 +20,8 @@ use answer_format::whitespace::{is_whitespace, trim};
 
 use crate::frontmatter::Value;
 use crate::loaded_document::LoadedDocument;
+use crate::matched_nodes::is_in_domain;
+use crate::reference_index::ReferenceIndex;
 use crate::schema::{GRAPH_ARRAY_KEYS, KNOWN_KINDS};
 
 const EQUALITY_KEYS: [&str; 5] = ["kind", "domain", "slug", "title", "created_by"];
@@ -394,8 +396,9 @@ impl QueryFilter {
         Ok(Self { root })
     }
 
-    pub fn matches(&self, document: &LoadedDocument) -> bool {
-        evaluate(&self.root, document)
+    /// `index` reads a domain in any form that names it.
+    pub fn matches(&self, document: &LoadedDocument, index: &ReferenceIndex<'_>) -> bool {
+        evaluate(&self.root, document, index)
     }
 
     /// The values the filter asks `key` to equal, in the order written. A comparison under a `NOT`
@@ -506,11 +509,15 @@ pub fn created_by_is(written: &str, asked: &str) -> bool {
     value_equals(written, asked)
 }
 
-fn evaluate(node: &Node, document: &LoadedDocument) -> bool {
+fn evaluate(node: &Node, document: &LoadedDocument, index: &ReferenceIndex<'_>) -> bool {
     match node {
-        Node::And(left, right) => evaluate(left, document) && evaluate(right, document),
-        Node::Or(left, right) => evaluate(left, document) || evaluate(right, document),
-        Node::Not(child) => !evaluate(child, document),
+        Node::And(left, right) => {
+            evaluate(left, document, index) && evaluate(right, document, index)
+        }
+        Node::Or(left, right) => {
+            evaluate(left, document, index) || evaluate(right, document, index)
+        }
+        Node::Not(child) => !evaluate(child, document, index),
         Node::Compare { key, equals, value } => {
             let actual = match key.as_str() {
                 "slug" => document.slug().to_string(),
@@ -522,6 +529,7 @@ fn evaluate(node: &Node, document: &LoadedDocument) -> bool {
             let same = match key.as_str() {
                 "kind" => kind_is(&actual, value),
                 "created_by" => created_by_is(&actual, value),
+                "domain" => value_equals(&actual, value) || is_in_domain(document, value, index),
                 _ => value_equals(&actual, value),
             };
             same == *equals

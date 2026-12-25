@@ -2,14 +2,15 @@
 //! question found no node, and a call that would help. Plain `kind`, `domain` and `since`
 //! narrowing carries no hint.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use answer_format::collation::compare_text;
 use answer_format::number;
 use answer_format::whitespace::trim;
 use serde::Serialize;
-use vault_document::frontmatter::Value;
-use vault_document::{DisplayTitle, LoadedDocument, QueryFilter, title_terms};
+use vault_document::{
+    DisplayTitle, LoadedDocument, QueryFilter, ReferenceIndex, is_in_domain, title_terms,
+};
 
 const NEAR_TITLES_LISTED: usize = 3;
 /// The share of the words of two titles that must be common for one to be named near the other.
@@ -50,34 +51,21 @@ pub fn for_filter(
     filter: &QueryFilter,
     filter_text: &str,
     documents: &[LoadedDocument],
+    index: &ReferenceIndex<'_>,
 ) -> ZeroRowsHint {
-    let mut nodes_by_kind: HashMap<String, usize> = HashMap::new();
-    let mut nodes_by_domain: HashMap<String, usize> = HashMap::new();
-    for document in documents {
-        let frontmatter = document.frontmatter();
-        if frontmatter.truthy("kind").is_none() {
-            continue;
-        }
-        *nodes_by_kind
-            .entry(frontmatter.get("kind").map_or_default(Value::display_text))
-            .or_default() += 1;
-        if let Some(Value::Text(domain)) = frontmatter
-            .get("domain")
-            .filter(|domain| domain.is_truthy())
-        {
-            *nodes_by_domain.entry(domain.clone()).or_default() += 1;
-        }
-    }
-    let kinds = filter
-        .required_values("kind")
-        .into_iter()
-        .map(str::to_lowercase);
-    let domains = filter
-        .required_values("domain")
-        .into_iter()
-        .map(str::to_string);
-    let missing_kinds = absent(kinds, &nodes_by_kind);
-    let missing_domains = absent(domains, &nodes_by_domain);
+    let nodes: Vec<&LoadedDocument> = documents
+        .iter()
+        .filter(|document| document.frontmatter().truthy("kind").is_some())
+        .collect();
+    let missing_kinds = absent(filter.required_values("kind"), |kind| {
+        nodes.iter().any(|node| {
+            let held = node.frontmatter().get("kind");
+            held.is_some_and(|held| held.display_text() == kind.to_lowercase())
+        })
+    });
+    let missing_domains = absent(filter.required_values("domain"), |domain| {
+        nodes.iter().any(|node| is_in_domain(node, domain, index))
+    });
     let example_call = ExampleCall {
         tool: "list_concepts",
         args: ExampleArguments::OneRow { limit: 1 },
@@ -107,17 +95,43 @@ pub fn for_filter(
 }
 
 /// The names, each once and in the order met, that no node carries.
-fn absent(wanted: impl Iterator<Item = String>, counts: &HashMap<String, usize>) -> Vec<String> {
+fn absent(wanted: Vec<&str>, is_carried: impl Fn(&str) -> bool) -> Vec<&str> {
     let mut seen = HashSet::new();
     wanted
-        .filter(|name| seen.insert(name.clone()))
-        .filter(|name| counts.get(name).copied().unwrap_or(0) == 0)
+        .into_iter()
+        .filter(|name| seen.insert(*name) && !is_carried(name))
         .collect()
 }
 
-/// The hint for `mentions` that no node says: the titles of `candidates` that share words with it.
-pub fn for_mentions(text: &str, candidates: &[&LoadedDocument]) -> ZeroRowsHint {
-    let near = near_titles(text, candidates);
+/// The hint for `mentions` that no node asked about says. `elsewhere` are the documents of the vault
+/// that say it, best first; with none, the titles of `every` document that share words with it.
+pub fn for_mentions(
+    text: &str,
+    elsewhere: &[&LoadedDocument],
+    every: &[&LoadedDocument],
+) -> ZeroRowsHint {
+    if let Some(best) = elsewhere.first() {
+        let slugs: Vec<&str> = elsewhere
+            .iter()
+            .take(NEAR_TITLES_LISTED)
+            .map(|document| document.slug())
+            .collect();
+        return ZeroRowsHint {
+            reason: format!("No node this call was narrowed to mentions \"{text}\"."),
+            suggestion: format!(
+                "{} other note(s) of the vault do: {}. Ask again without kind, domain, since or filter before adding a new one.",
+                elsewhere.len(),
+                slugs.join(", ")
+            ),
+            example_call: ExampleCall {
+                tool: "get_concepts",
+                args: ExampleArguments::ReadSlugs {
+                    slugs: vec![best.slug().to_string()],
+                },
+            },
+        };
+    }
+    let near = near_titles(text, every);
     if let Some(closest) = near.first() {
         let names: Vec<String> = near
             .iter()

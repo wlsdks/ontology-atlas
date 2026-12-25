@@ -27,6 +27,9 @@ pub fn vault_walk(notice: &WalkNotice) -> Option<VaultWalk> {
         )),
         None => {}
     }
+    if notice.met_unreadable_folder {
+        parts.push("a folder could not be read".to_string());
+    }
     if !notice.skipped_folders_with_notes.is_empty() {
         parts.push(format!(
             "the build output folders {} hold .md files the walk skips",
@@ -60,5 +63,11 @@ mod tests {
         assert_eq!(text["skippedFoldersWithNotes"][0], "build");
         assert!(walk.hint.contains("12 below the root"), "{}", walk.hint);
         assert!(walk.hint.contains("build"), "{}", walk.hint);
+        let unread = vault_walk(&WalkNotice {
+            met_unreadable_folder: true,
+            ..WalkNotice::default()
+        })
+        .expect("a notice");
+        assert!(unread.hint.contains("could not be read"), "{}", unread.hint);
     }
 }

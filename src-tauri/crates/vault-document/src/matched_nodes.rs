@@ -68,6 +68,14 @@ impl MatchFilter<'_> {
     }
 }
 
+/// Whether `document` says it is in the domain `wanted` names, in any form that names it.
+pub fn is_in_domain(document: &LoadedDocument, wanted: &str, index: &ReferenceIndex<'_>) -> bool {
+    matches!(
+        document.frontmatter().get("domain"),
+        Some(Value::Text(written)) if index.may_name_the_same(written, wanted)
+    )
+}
+
 /// The nodes that meet `filter`, in document order; the caller orders and pages them.
 pub fn match_nodes_from_files<'a>(
     documents: &'a [LoadedDocument],
@@ -99,7 +107,7 @@ pub fn match_nodes_from_files<'a>(
             let domain = document.frontmatter().get("domain");
             let in_domain = filter
                 .domain
-                .is_none_or(|wanted| matches!(domain, Some(Value::Text(text)) if text == wanted));
+                .is_none_or(|wanted| is_in_domain(document, wanted, index));
             let incoming = in_degree.get(document.slug()).copied().unwrap_or(0);
             if excluded.contains(&kind)
                 || filter.kind.is_some_and(|only| only != kind)

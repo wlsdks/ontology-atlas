@@ -184,7 +184,8 @@ pub fn path_drift(
 }
 
 /// Adds `suggestedPath` where exactly one source file shares the missing path's name, and never
-/// the missing path itself. The repository is walked only when something drifted.
+/// the missing path itself. The repository is walked only when something drifted, and one with more
+/// files than the walk lists gets no suggestion: a second file of that name may be among the rest.
 fn suggest_moves(drifts: &mut [Drift], source: &dyn SourceFiles) {
     if drifts.is_empty() {
         return;
@@ -198,6 +199,9 @@ fn suggest_moves(drifts: &mut [Drift], source: &dyn SourceFiles) {
         &|extension| is_module_extension(extension),
         &mut files,
     );
+    if files.len() >= SUGGESTION_WALK_FILES {
+        return;
+    }
     let mut by_base: HashMap<String, Vec<String>> = HashMap::new();
     for file in &files {
         let Ok(relative) = file.strip_prefix(source.root()) else {

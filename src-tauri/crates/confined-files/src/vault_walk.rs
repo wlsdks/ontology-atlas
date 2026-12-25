@@ -235,15 +235,14 @@ pub struct WalkNotice {
     pub partial: Option<WalkPartial>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped_folders_with_notes: Vec<String>,
-    /// [`WalkOutcome::met_unreadable_folder`], or a root that could not be listed; agents are not
-    /// told it, and `is_empty` is about what they are told.
+    /// [`WalkOutcome::met_unreadable_folder`], or a root that could not be listed.
     #[serde(skip)]
     pub met_unreadable_folder: bool,
 }
 
 impl WalkNotice {
     pub fn is_empty(&self) -> bool {
-        self.partial.is_none() && self.skipped_folders_with_notes.is_empty()
+        !self.missed_a_folder() && self.skipped_folders_with_notes.is_empty()
     }
 
     /// Whether the walk missed a folder by a limit or a refusal, not by its rule: a build output
