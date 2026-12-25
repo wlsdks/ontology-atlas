@@ -23,11 +23,15 @@ function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) =>
       case 'shellDecides':
         return t('scriptDecides');
       case 'tooOld':
+        return t('tooOld');
       case 'noProgram':
+        return t('noProgram');
       case 'noConversation':
+        return t('noConversation');
       case 'folderGone':
+        return t('folderGone');
       case 'notListed':
-        return t(why.is);
+        return t('notListed');
       default:
         return t('notChecked');
     }
