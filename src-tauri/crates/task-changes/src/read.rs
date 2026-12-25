@@ -9,7 +9,7 @@ use hardened_git::OperationInProgress;
 
 use crate::answer::{Extent, How, Kind, Lines, NotCounted, NotRead, Total};
 use crate::attributes::Attributes;
-use crate::base::BaseKey;
+use crate::base::{BaseKey, Bases};
 use crate::differences::{
     Difference, Differences, difference_of_untracked, differences, not_counted, unchanged,
 };
@@ -108,12 +108,12 @@ pub struct Kept {
 struct KeptWorktree {
     /// The question that last read it; 0 for none.
     read_by: u64,
-    bases: Option<(BaseKey, Vec<String>)>,
+    bases: Option<(BaseKey, Bases)>,
     read: Option<KeptRead>,
 }
 
 struct KeptRead {
-    bases: Vec<String>,
+    bases: Bases,
     state: State,
     proof: Proof,
     changes: Arc<Changes>,
@@ -213,7 +213,7 @@ impl Reading<'_> {
                 bases
             }
         };
-        if bases.is_empty() {
+        if bases.commits.is_empty() {
             return Err(NotRead::NoStart);
         }
         let (state, proof) = State::now(folder, &listing, self.request.limits.files);
@@ -285,11 +285,11 @@ impl Reading<'_> {
 
     fn compared(
         &self,
-        bases: &[String],
+        bases: &Bases,
         listing: &Listing,
         filters: &Filters,
     ) -> Result<Changes, NotRead> {
-        let (base, others) = bases.split_first().ok_or(NotRead::NoStart)?;
+        let (base, others) = bases.commits.split_first().ok_or(NotRead::NoStart)?;
         let (git, folder, limits) = (self.git, &*self.worktree.folder, self.request.limits);
         let mut found = differences(git, folder, base, filters)?;
         let from_others = others
@@ -376,6 +376,7 @@ impl Reading<'_> {
         let is_counted = |file: &FileChange| !matches!(file.lines, Lines::NotCounted { .. });
         let is_whole = past == 0
             && left_out == 0
+            && !bases.may_hide_own_work
             && listing.names == NewNames::Listed
             && listing.nests == Nests::Nothing
             && files.iter().all(is_counted);

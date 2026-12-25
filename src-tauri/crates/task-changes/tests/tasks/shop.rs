@@ -45,12 +45,16 @@ impl Shop {
 
     /// A worktree on a branch of its own, made at the newest commit of `main`.
     pub fn start(&mut self, task: &str) -> PathBuf {
-        let began_at = git(&self.main(), &["rev-parse", "main"]);
+        self.start_on(task, "main")
+    }
+
+    pub fn start_on(&mut self, task: &str, branch: &str) -> PathBuf {
+        let began_at = git(&self.main(), &["rev-parse", branch]);
         let folder = self.root.join(task);
         let place = folder.to_str().expect("text");
         git(
             &self.main(),
-            &["worktree", "add", "-q", "-b", task, place, "main"],
+            &["worktree", "add", "-q", "-b", task, place, branch],
         );
         self.ask(
             task,

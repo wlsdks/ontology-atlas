@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use task_changes::{Extent, Worktree};
+
 use crate::shop::{Shop, commit, git, names, write};
 
 /// How a branch comes into main.
@@ -121,31 +123,164 @@ fn another_task_that_lands_leaves_a_task_with_its_own_files() {
             takes_in(&shop, &task, taking);
             lands(&shop, &other, "other", landing);
             let case = format!("{taking:?}, then another lands {landing:?}");
-            assert_eq!(names(&shop.changes("task")), ["mine.ts"], "{case}");
+            let changes = shop.changes("task");
+            assert_eq!(names(&changes), ["mine.ts"], "{case}");
+            assert_eq!(changes.total.extent, Extent::Whole, "{case}");
 
             merges(&task, "main");
             let case = format!("{case}, and the task merges main");
-            assert_eq!(names(&shop.changes("task")), ["mine.ts"], "{case}");
+            let changes = shop.changes("task");
+            assert_eq!(names(&changes), ["mine.ts"], "{case}");
+            assert_eq!(changes.total.extent, Extent::Whole, "{case}");
+        }
+    }
+}
+
+/// What the task does with its own commits before it lands.
+#[derive(Debug, Clone, Copy)]
+enum Rewrites {
+    Nothing,
+    Amends,
+    ResetsAndCommits,
+    RebasesItsOwn,
+    RenamesTheBranch,
+}
+
+const REWRITES: [Rewrites; 4] = [
+    Rewrites::Amends,
+    Rewrites::ResetsAndCommits,
+    Rewrites::RebasesItsOwn,
+    Rewrites::RenamesTheBranch,
+];
+
+/// With `a1.ts` and `a2.ts` before it. Returns the name the branch has then.
+fn rewrites(task: &Path, how: Rewrites) -> &'static str {
+    commits(task, "a1.ts");
+    commits(task, "a2.ts");
+    match how {
+        Rewrites::Nothing => {}
+        Rewrites::Amends => {
+            git(task, &["commit", "-q", "--amend", "-m", "again"]);
+        }
+        Rewrites::ResetsAndCommits => {
+            git(task, &["reset", "-q", "--soft", "HEAD~1"]);
+            commit(task, "again");
+        }
+        Rewrites::RebasesItsOwn => {
+            git(task, &["rebase", "-q", "--force-rebase", "HEAD~2"]);
+        }
+        Rewrites::RenamesTheBranch => {
+            git(task, &["branch", "-m", "renamed"]);
+            return "renamed";
+        }
+    }
+    "task"
+}
+
+#[test]
+fn a_task_that_landed_keeps_its_files() {
+    let taken = TAKINGS.map(|taking| (taking, Rewrites::Nothing));
+    let rewritten = REWRITES.map(|rewrite| (Takes::MergesOnce, rewrite));
+    for landing in LANDINGS {
+        for (taking, rewrite) in taken.into_iter().chain(rewritten) {
+            let mut shop = Shop::new();
+            let task = shop.start("task");
+            takes_in(&shop, &task, taking);
+            let branch = rewrites(&task, rewrite);
+            lands(&shop, &task, branch, landing);
+            let case = format!("{taking:?}, {rewrite:?}, then it lands {landing:?}");
+            let changes = shop.changes("task");
+            assert_eq!(names(&changes), ["a1.ts", "a2.ts", "mine.ts"], "{case}");
+            // Main was moved to the task's commit, so it has its earlier ones through the task alone.
+            let extent = match landing {
+                Lands::ByFastForward => Extent::AtLeast,
+                Lands::ByMergeCommit | Lands::Squashed | Lands::Rebased => Extent::Whole,
+            };
+            assert_eq!(changes.total.extent, extent, "{case}");
         }
     }
 }
 
 #[test]
-fn a_task_that_landed_keeps_its_files_unless_main_moved_to_its_own_commit() {
-    for landing in LANDINGS {
-        for taking in TAKINGS {
-            let mut shop = Shop::new();
-            let task = shop.start("task");
-            takes_in(&shop, &task, taking);
-            lands(&shop, &task, "task", landing);
-            let shown: &[&str] = match landing {
-                Lands::ByFastForward => &[],
-                Lands::ByMergeCommit | Lands::Squashed | Lands::Rebased => &["mine.ts"],
-            };
-            let case = format!("{taking:?}, then it lands {landing:?}");
-            assert_eq!(names(&shop.changes("task")), shown, "{case}");
-        }
-    }
+fn what_another_branch_took_from_main_is_not_the_tasks() {
+    let mut shop = Shop::new();
+    let [helper, other, task] = ["helper", "other", "task"].map(|name| shop.start(name));
+    commits(&shop.main(), "of-main.ts");
+    commits(&helper, "helper.ts");
+    merges(&helper, "main");
+    commits(&task, "mine.ts");
+    merges(&task, "helper");
+    commits(&other, "other.ts");
+    lands(&shop, &other, "other", Lands::ByFastForward);
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["helper.ts", "mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::Whole);
+}
+
+/// The helper's work may have come into main by itself as well.
+#[test]
+fn a_helper_that_landed_with_the_task_is_left_out_and_the_total_says_so() {
+    let mut shop = Shop::new();
+    let [helper, task] = ["helper", "task"].map(|name| shop.start(name));
+    commits(&helper, "helper.ts");
+    commits(&task, "mine.ts");
+    merges(&task, "helper");
+    lands(&shop, &task, "task", Lands::ByMergeCommit);
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
+}
+
+#[test]
+fn work_that_landed_and_came_back_with_main_is_missing_from_the_total() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    commits(&task, "landed.ts");
+    lands(&shop, &task, "task", Lands::ByMergeCommit);
+    merges(&task, "main");
+    commits(&task, "mine.ts");
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
+}
+
+#[test]
+fn main_s_commits_that_a_rebase_copied_are_not_the_tasks() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    commits(&task, "mine.ts");
+    commits(&shop.main(), "main-1.ts");
+    merges(&task, "main");
+    git(&task, &["rebase", "-q", "--force-rebase", "HEAD~2"]);
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::Whole);
+
+    // Taking a merge back leaves nothing of it either.
+    let task = shop.start("takes-back");
+    commits(&task, "mine.ts");
+    commits(&shop.main(), "main-2.ts");
+    merges(&task, "main");
+    git(&task, &["reset", "-q", "--hard", "HEAD~1"]);
+    assert_eq!(names(&shop.changes("takes-back")), ["mine.ts"]);
+}
+
+#[test]
+fn a_task_begun_on_work_that_did_not_land_is_counted_from_there() {
+    let mut shop = Shop::new();
+    let other = shop.start("other");
+    commits(&other, "other.ts");
+    let task = shop.start_on("task", "other");
+    commits(&task, "mine.ts");
+    assert_eq!(names(&shop.changes("task")), ["mine.ts"]);
+
+    // The log of the branch tells it too.
+    let folder = task;
+    let began_at = None;
+    shop.ask("task", Ok(Worktree { folder, began_at }));
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::Whole);
 }
 
 /// Main has the commits of the first task and those of the task itself has, and neither has the other.
@@ -162,16 +297,22 @@ fn a_task_begun_on_another_or_merged_with_it_leaves_that_one_s_files_out() {
 }
 
 #[test]
-fn without_the_list_of_its_moves_a_task_shows_too_little_and_never_another_s_work() {
+fn without_its_logs_a_task_shows_too_little_and_never_another_s_work() {
     let mut shop = Shop::new();
     let other = shop.start("other");
     let task = shop.start("task");
     commits(&other, "other.ts");
     takes_in(&shop, &task, Takes::Rebases);
     lands(&shop, &other, "other", Lands::ByFastForward);
-    std::fs::remove_file(shop.main().join(".git/logs/refs/heads/task")).unwrap();
-    assert_eq!(names(&shop.changes("task")), ["mine.ts"]);
+    let kept = shop.main().join(".git");
+    std::fs::remove_file(kept.join("logs/refs/heads/task")).unwrap();
+    std::fs::remove_file(kept.join("worktrees/task/logs/HEAD")).unwrap();
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
 
     lands(&shop, &task, "task", Lands::ByMergeCommit);
-    assert_eq!(names(&shop.changes("task")), [""; 0]);
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), [""; 0]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
 }

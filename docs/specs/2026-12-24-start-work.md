@@ -410,3 +410,7 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   owner was not asked about it in these words.
 - 2026-12-25: that read and the list ask one function where a work's folder stands. The changes of a folder Git lists elsewhere
   are read there, and one of which nothing can be told is unreadable to the read, never gone.
+- 2026-12-25: that read counts from the newest commits main has that were not made in the task's worktree, as the log of its
+  `HEAD` tells. This replaces the three ways above. A task keeps its files when main is fast-forwarded to it, and an amend, a
+  reset, a rebase of its own commits and a renamed branch hide none. Main's commits that a rebase copied stay main's. Where Git does not tell the task's landed work from the
+  work of others, the total says at least.

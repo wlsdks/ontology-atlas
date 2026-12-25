@@ -1,30 +1,25 @@
-//! The commits a task's changes are counted from: what the task did not make itself.
+//! The commits a task's changes are counted from: the newest ones main has that the task did not make.
 //!
-//! It began at one commit. Later it may take in more of the main branch, by a merge, a rebase, a pull
-//! or a reset, and what came that way is not the task's. Such a commit is found in three ways, each of
-//! which misses what another finds:
+//! What the task made is told by the log of its worktree's `HEAD`, which names each commit, merge and
+//! rebase made there and outlives an amend, a reset and a rename of the branch. Of a task that did not
+//! land, main has no such commit, and the answer is Git's own merge base. The commits of a task that
+//! landed are stepped over to what they were made on. The commit the task began at counts as main's,
+//! for it may have begun on another's work.
 //!
-//! 1. The newest commit of the main branch's line of first parents that the task has. The task's own
-//!    commits are not on that line once it was merged there, so they still count.
-//! 2. What the task merged, where the main branch has it. When another task that had merged main is
-//!    then taken by a fast-forward, main's earlier commits leave its line of first parents.
-//! 3. Where the branch was moved to by anything but a commit, as its reflog says. After a rebase or a
-//!    fast-forward the task has main's commits on its own line, as if it had made them.
+//! Where several are left, none of which has the others, a file is the task's only when it differs
+//! from each of them.
 //!
-//! The newest of them all counts. Where several are, none of which has the others, a file is the
-//! task's only when it differs from each of them.
+//! The same is asked of what the worktree had before the branch was rewritten.
 //!
-//! A reflog that names no commit of main, as one Git has cleared, closes the last way. Then all that
-//! the task and the main branch share counts as main's, which may hide what the task did and never
-//! shows it another's work. The same goes for a main branch moved forward to the task's own last
-//! commit.
+//! What Git does not keep is not guessed in the task's favour: it shows too little then, and
+//! [`Bases::may_hide_own_work`] says so.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::git::{Git, NoAnswer, text};
 
-/// The most moves of a branch that are looked through.
+/// The most rows of a log that are looked through.
 const MOST_MOVES: usize = 1000;
 
 /// All that the answer hangs on: the same key has the same bases.
@@ -37,167 +32,257 @@ pub(crate) struct BaseKey {
     pub(crate) main_tips: Vec<String>,
 }
 
-struct Move {
-    to: String,
-    why: String,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Bases {
+    /// First those the branch has, then those it had before it was rewritten. Empty when nothing says where the branch began.
+    pub(crate) commits: Vec<String>,
+    pub(crate) may_hide_own_work: bool,
 }
 
+/// What the logs of the worktree and of its branch say.
+struct Made {
+    here: HashSet<String>,
+    start: Option<String>,
+    /// The worktree's log reaches back to where the branch began.
+    is_whole: bool,
+}
+
+/// Each commit with its parents.
+type Parents = HashMap<String, Vec<String>>;
+
 impl BaseKey {
-    /// None of them has another in its history. Empty when nothing says where the branch began.
-    pub(crate) fn bases(&self, git: &Git, folder: &Path) -> Result<Vec<String>, NoAnswer> {
-        let began_at = match &self.began_at {
-            Some(began_at) if has(git, folder, &self.head, began_at)? => Some(began_at.clone()),
-            _ => None,
-        };
-        if self.main_tips.is_empty() {
-            let shared = match (began_at, &self.began_at) {
-                (None, Some(gone)) => shared(git, folder, gone, &self.head)?,
-                (began_at, _) => began_at,
-            };
-            return Ok(shared.into_iter().collect());
+    pub(crate) fn bases(&self, git: &Git, folder: &Path) -> Result<Bases, NoAnswer> {
+        let made = self.made(git, folder)?;
+        let mut of_main = self.main_tips.clone();
+        of_main.extend(made.start.clone());
+        if of_main.is_empty() {
+            return Ok(Bases {
+                commits: Vec::new(),
+                may_hide_own_work: false,
+            });
         }
-        let mut found = Vec::new();
-        for tip in &self.main_tips {
-            found.extend(self.newest_of_line(git, folder, tip)?);
+        let mut walk = Walk::new(git, folder, &self.head, &of_main, &made)?;
+        let found = walk.newest_of_main(vec![self.head.clone()])?;
+        let mut commits = newest_of(git, folder, found)?;
+        // A rebase over a merge copies main's commits, and only the log tells that they were main's.
+        let mut once = walk.newest_of_main(made.here.iter().cloned().collect())?;
+        once.retain(|commit| !commits.contains(commit));
+        if !once.is_empty() {
+            once.sort_unstable();
+            let all = commits.iter().cloned().chain(once).collect();
+            let mut newest = newest_of(git, folder, all)?;
+            newest.retain(|commit| !commits.contains(commit));
+            commits.extend(newest);
         }
-        found.extend(began_at);
-        found.extend(self.merged_from_main(git, folder, &found)?);
-        found.extend(self.moved_to_main(git, folder)?);
-        newest_of(git, folder, found)
-    }
-
-    /// The newest commit on the line of first parents of `tip` that the branch has.
-    fn newest_of_line(
-        &self,
-        git: &Git,
-        folder: &Path,
-        tip: &str,
-    ) -> Result<Option<String>, NoAnswer> {
-        let not_in_the_branch = [
-            "rev-list",
-            "--first-parent",
-            "--parents",
-            tip,
-            &format!("^{}", self.head),
-        ];
-        let line = git.lines(folder, &not_in_the_branch)?;
-        let Some(oldest) = line.last() else {
-            return Ok(Some(tip.to_string()));
-        };
-        Ok(oldest.split(' ').nth(1).map(str::to_string))
-    }
-
-    /// What the merges on the branch's own line, since the commits `found`, brought from main.
-    fn merged_from_main(
-        &self,
-        git: &Git,
-        folder: &Path,
-        found: &[String],
-    ) -> Result<Vec<String>, NoAnswer> {
-        let mut asked = vec!["rev-list", "--first-parent", "--merges", "--parents"];
-        asked.push(&self.head);
-        let without: Vec<String> = found.iter().map(|commit| format!("^{commit}")).collect();
-        asked.extend(without.iter().map(String::as_str));
-        let rows = git.lines(folder, &asked)?;
-        let mut merged: Vec<String> = rows
+        let has_landed = walk.own.is_some();
+        let mut may_hide_own_work = false;
+        for base in commits
             .iter()
-            .flat_map(|row| row.split(' ').skip(2))
-            .map(str::to_string)
-            .collect();
-        if merged.is_empty() {
-            return Ok(merged);
+            .filter(|base| made.start.as_ref() != Some(*base))
+        {
+            may_hide_own_work |= !made.is_whole
+                || made.is_in(git, folder, base)?
+                || (has_landed && !made.others_have(git, folder, &of_main, base)?);
         }
-        let mut not_in_main = vec!["rev-list".to_string()];
-        not_in_main.extend(merged.iter().cloned());
-        not_in_main.extend(self.main_tips.iter().map(|tip| format!("^{tip}")));
-        let not_in_main = git.lines(folder, &not_in_main)?;
-        merged.retain(|commit| !not_in_main.contains(commit));
-        Ok(merged)
+        Ok(Bases {
+            commits,
+            may_hide_own_work,
+        })
     }
 
-    /// The last commit of the main branch that the task's branch was moved to, its first commit among
-    /// them; where the list names none, what it shares with each main branch.
-    fn moved_to_main(&self, git: &Git, folder: &Path) -> Result<Vec<String>, NoAnswer> {
-        let moves = self.moves(git, folder)?;
-        for to in moves.iter().filter_map(Move::brought) {
-            if has(git, folder, &self.head, to)? && self.main_has(git, folder, to)? {
-                return Ok(vec![to.to_string()]);
+    fn made(&self, git: &Git, folder: &Path) -> Result<Made, NoAnswer> {
+        let here = log_of(git, folder, "HEAD")?;
+        let of_the_branch = match &self.branch {
+            Some(branch) => log_of(git, folder, &format!("refs/heads/{branch}"))?,
+            None => Vec::new(),
+        };
+        let created = of_the_branch.last();
+        let created = created.filter(|(_, why)| why.starts_with("branch: Created"));
+        let mut start = None;
+        for known in [self.began_at.as_ref(), created.map(|(commit, _)| commit)] {
+            if let Some(commit) = known.filter(|_| start.is_none())
+                && is_there(git, folder, commit)?
+            {
+                start = Some(commit.clone());
             }
         }
-        let shared = self
-            .main_tips
-            .iter()
-            .map(|tip| shared(git, folder, tip, &self.head));
-        let shared: Result<Vec<Option<String>>, NoAnswer> = shared.collect();
-        Ok(shared?.into_iter().flatten().collect())
+        // Git makes a worktree with a row that gives no reason.
+        let first = here.last().filter(|(_, why)| why.is_empty());
+        let is_whole = first.is_some_and(|(commit, _)| start.as_ref() == Some(commit));
+        let rows = here.into_iter().chain(of_the_branch);
+        let here = rows.filter(|(_, why)| is_made(why));
+        Ok(Made {
+            here: here.map(|(commit, _)| commit).collect(),
+            start,
+            is_whole,
+        })
+    }
+}
+
+struct Walk<'a> {
+    git: &'a Git,
+    folder: &'a Path,
+    made: &'a Made,
+    not_landed: Parents,
+    /// Asked for once main has something that was made here.
+    own: Option<Parents>,
+}
+
+impl<'a> Walk<'a> {
+    fn new(
+        git: &'a Git,
+        folder: &'a Path,
+        head: &str,
+        of_main: &[String],
+        made: &'a Made,
+    ) -> Result<Self, NoAnswer> {
+        let mut newest = vec![head.to_string()];
+        newest.extend(made.here.iter().cloned());
+        Ok(Self {
+            git,
+            folder,
+            made,
+            not_landed: history(git, folder, &newest, of_main)?,
+            own: None,
+        })
     }
 
-    /// The newest first; none where Git keeps no list or cannot read it.
-    fn moves(&self, git: &Git, folder: &Path) -> Result<Vec<Move>, NoAnswer> {
-        let Some(branch) = &self.branch else {
-            return Ok(Vec::new());
-        };
-        let asked = [
-            "log",
-            "-g",
-            &format!("--max-count={MOST_MOVES}"),
-            "--format=%H %gs",
-            &format!("refs/heads/{branch}"),
-            "--",
-        ];
-        let (Some(0), printed) = git.ended(folder, &asked, None)? else {
-            return Ok(Vec::new());
-        };
-        let rows = text(&printed);
-        let moves = rows.lines().filter_map(|row| {
-            let (to, why) = row.split_once(' ')?;
-            Some(Move {
-                to: to.to_string(),
-                why: why.to_string(),
-            })
-        });
-        Ok(moves.collect())
+    /// Down from `open`, past all that main does not have and all that was made here.
+    fn newest_of_main(&mut self, mut open: Vec<String>) -> Result<Vec<String>, NoAnswer> {
+        let mut seen = HashSet::new();
+        let mut found = Vec::new();
+        while let Some(commit) = open.pop() {
+            if !seen.insert(commit.clone()) {
+                continue;
+            }
+            let parents = if let Some(parents) = self.not_landed.get(&commit) {
+                parents
+            } else if self.made.here.contains(&commit) {
+                let own = match &mut self.own {
+                    Some(own) => own,
+                    None => self.own.insert(self.made.parents(self.git, self.folder)?),
+                };
+                own.get(&commit).map_or(&[][..], Vec::as_slice)
+            } else {
+                found.push(commit);
+                continue;
+            };
+            open.extend(parents.iter().rev().cloned());
+        }
+        Ok(found)
+    }
+}
+
+impl Made {
+    fn parents(&self, git: &Git, folder: &Path) -> Result<Parents, NoAnswer> {
+        let mut asked = vec!["rev-list", "--no-walk", "--ignore-missing", "--parents"];
+        asked.extend(self.here.iter().map(String::as_str));
+        Ok(with_parents(&git.lines(folder, &asked)?))
     }
 
-    fn main_has(&self, git: &Git, folder: &Path, commit: &str) -> Result<bool, NoAnswer> {
-        for tip in &self.main_tips {
-            if has(git, folder, tip, commit)? {
+    /// Whether what was made here is in the history of `base`, which then hides it.
+    fn is_in(&self, git: &Git, folder: &Path, base: &str) -> Result<bool, NoAnswer> {
+        let known = history(git, folder, &[base.to_string()], self.start.as_slice())?;
+        Ok(self.here.iter().any(|commit| known.contains_key(commit)))
+    }
+
+    /// Whether main has `base` by a way that does not lead through what was made here. Else the task
+    /// may have brought it there, and with it a helper's work.
+    fn others_have(
+        &self,
+        git: &Git,
+        folder: &Path,
+        of_main: &[String],
+        base: &str,
+    ) -> Result<bool, NoAnswer> {
+        let newer = history(git, folder, of_main, &[base.to_string()])?;
+        let mut seen = HashSet::new();
+        let mut open: Vec<&str> = of_main.iter().map(String::as_str).collect();
+        while let Some(commit) = open.pop() {
+            if commit == base {
                 return Ok(true);
+            }
+            if !self.here.contains(commit)
+                && seen.insert(commit)
+                && let Some(parents) = newer.get(commit)
+            {
+                open.extend(parents.iter().map(String::as_str));
             }
         }
         Ok(false)
     }
 }
 
-impl Move {
-    /// The commit it brought from elsewhere. `None` for what the task made: a commit, one applied
-    /// again, or a merge, whose other parent the history names.
-    fn brought(&self) -> Option<&str> {
-        const MADE: [&str; 4] = ["commit", "cherry-pick", "revert", "am"];
-        if self.why.contains("(finish): ") {
-            return self.why.rsplit_once(" onto ").map(|(_, onto)| onto);
-        }
-        let is_made = MADE.iter().any(|made| self.why.starts_with(made));
-        (!is_made && !self.why.contains(": Merge made by ")).then_some(&self.to)
-    }
+/// Whether a row of a log tells of a commit made there, and not of one that was moved to.
+fn is_made(why: &str) -> bool {
+    const ALWAYS: [&str; 4] = ["commit", "cherry-pick", "revert", "am"];
+    /// The steps of a rebase, also of one that a pull runs, that write a commit.
+    const STEPS: [&str; 7] = [
+        "(pick)",
+        "(reword)",
+        "(edit)",
+        "(squash)",
+        "(fixup)",
+        "(continue)",
+        "(merge)",
+    ];
+    let (act, _) = why.split_once(": ").unwrap_or((why, ""));
+    let mut words = act.split(' ');
+    words.next().is_some_and(|word| ALWAYS.contains(&word))
+        || words.next_back().is_some_and(|step| STEPS.contains(&step))
+        || why.contains(": Merge made by ")
 }
 
-/// Whether `commit` is in the history of `newer`. One that Git has cleared away is not.
-fn has(git: &Git, folder: &Path, newer: &str, commit: &str) -> Result<bool, NoAnswer> {
-    let asked = ["merge-base", "--is-ancestor", commit, newer];
+/// The commits stood at and why, the newest first; none where Git keeps no log or cannot read it.
+fn log_of(git: &Git, folder: &Path, name: &str) -> Result<Vec<(String, String)>, NoAnswer> {
+    let asked = [
+        "log",
+        "-g",
+        &format!("--max-count={MOST_MOVES}"),
+        "--format=%H %gs",
+        name,
+        "--",
+    ];
+    let (Some(0), printed) = git.ended(folder, &asked, None)? else {
+        return Ok(Vec::new());
+    };
+    let rows = text(&printed);
+    let rows = rows.lines().filter_map(|row| row.split_once(' '));
+    Ok(rows
+        .map(|(commit, why)| (commit.to_string(), why.to_string()))
+        .collect())
+}
+
+/// What `newest` have in their history and `without` do not.
+fn history(
+    git: &Git,
+    folder: &Path,
+    newest: &[String],
+    without: &[String],
+) -> Result<Parents, NoAnswer> {
+    let mut asked = vec!["rev-list", "--ignore-missing", "--parents"];
+    asked.extend(newest.iter().map(String::as_str));
+    asked.push("--not");
+    asked.extend(without.iter().map(String::as_str));
+    Ok(with_parents(&git.lines(folder, &asked)?))
+}
+
+fn with_parents(rows: &[String]) -> Parents {
+    let rows = rows.iter().filter_map(|row| {
+        let mut names = row.split(' ').map(str::to_string);
+        Some((names.next()?, names.collect()))
+    });
+    rows.collect()
+}
+
+/// Git clears a commit away that no branch and no log names.
+fn is_there(git: &Git, folder: &Path, commit: &str) -> Result<bool, NoAnswer> {
+    let asked = ["cat-file", "-e", &format!("{commit}^{{commit}}")];
     Ok(git.ended(folder, &asked, None)?.0 == Some(0))
 }
 
-fn shared(git: &Git, folder: &Path, one: &str, other: &str) -> Result<Option<String>, NoAnswer> {
-    let (code, printed) = git.ended(folder, &["merge-base", one, other], None)?;
-    Ok((code == Some(0)).then(|| text(&printed).trim().to_string()))
-}
-
 /// Those of `commits` that no other has in its history, in their order.
-fn newest_of(git: &Git, folder: &Path, commits: Vec<String>) -> Result<Vec<String>, NoAnswer> {
-    let mut known = HashSet::new();
-    let mut commits = commits;
-    commits.retain(|commit| known.insert(commit.clone()));
+fn newest_of(git: &Git, folder: &Path, mut commits: Vec<String>) -> Result<Vec<String>, NoAnswer> {
     if commits.len() < 2 {
         return Ok(commits);
     }
