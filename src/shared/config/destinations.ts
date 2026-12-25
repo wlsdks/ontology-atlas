@@ -1,153 +1,284 @@
-import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
+import type navRailWords from '@/messages/en/navRail.json';
 
 /**
- * The destination registry: ids, default addresses and keyboard shortcuts as data, so the rail,
- * keyboard navigation and the shortcut sheet read one list. Labels and icons stay in the rail, and
- * the rail draws in `RAIL_ORDER`.
+ * The destinations, declared once: an entry of `DESTINATIONS` gives the rail its tile, the `G` keys their
+ * letter, the shortcut sheet and the palette their rows, and an address the tile it lights. Adding one is
+ * its entry, its words (`navRail`, the sheet's `goTo_<id>` and the palette's) and its view; the compiler
+ * names what is missing.
  *
  * Navigation uses a leader key (`G`, then a letter), as GitHub and Linear do: ⌘1–⌘9 are the
  * browser's tab switches, and bare letters are taken (`D`, `F`, `?`, `/`). The time window lets
  * a person press `G` and change their mind.
  */
 
-export const DESTINATION_IDS = [
-  // Where a person teaches the AI a job and has it done; only an organization folder shows it, first.
-  'teach',
-  // What might break, what is owed and what arrived this week; only an organization folder shows it, after Teach the AI.
-  'today',
-  // An organization folder's documents drawn as a graph; only an organization folder shows it, after Today.
-  'organizationMap',
-  // How one process of an organization runs, step by step; only an organization folder shows it, after its Map.
-  'flow',
-  // How a customer's organization runs; only an organization folder shows it, after Flow.
-  'organization',
-  // Whether each goal's number has moved, read over time; only an organization folder shows it.
-  'measures',
-  // What the engineer sends, drafted from the organization folder; only an organization folder shows it.
-  'deliverables',
-  // What waits for a person, from every agent and screen (Needs you); first on a codebase rail, which alone shows it.
-  'forYou',
-  'map',
-  'architecture',
-  // Ontology documents live inside Library; /docs is a link alias.
-  'library',
-  // Automation management owns schedules; execution context remains Map or Library.
-  'automations',
-  'projects',
-  // Agent setup: install and connect work with progress, kept out of the settings sheet. Every rail
-  // but the example's draws its tile.
-  'agents',
-  'changes',
-  // MCP lives on the Agents board: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
-  'git',
-  // The board of running sessions on a codebase rail: which agent session works in which worktree;
-  // it reads a repository, not the open folder.
-  'workStatus',
-] as const;
-
-/** `unverified` is Review's Unverified tab: a `G` key and a door, reached through the Review tile. */
-export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 'unverified';
+/** The kinds of folder a rail is drawn for; `none` is the rail without a folder. */
+type FolderKind = 'codebase' | 'wiki' | 'organization' | 'example' | 'none';
 
 /**
- * The rail's order: an organization folder's own screens, then what an agent works from and what
- * reads a code folder (Map, Harness, Domains, Wiki), then after a gap the loop of one piece of work
- * in time order (Needs you, the board, Review, Git: what waits on you, an agent works, you review,
- * you commit), then after another gap what is set up once (Agents,
- * and Automations last so its tile coming and going moves no other). `RAIL_GROUP` names each group.
- * Every id in `DESTINATION_IDS`, once.
+ * How a folder has a destination: with a tile, with one once a typed document exists (without one the
+ * screen has nothing to show, so the tile would be an empty door), or by its key and address alone.
  */
-export const RAIL_ORDER = [
-  'teach',
-  'today',
-  'organizationMap',
-  'flow',
-  'organization',
-  'measures',
-  'deliverables',
-  'map',
-  'architecture',
-  'projects',
-  'library',
-  'forYou',
-  'workStatus',
-  'changes',
-  'git',
-  'agents',
-  'automations',
-] as const satisfies ReadonlyArray<(typeof DESTINATION_IDS)[number]>;
+type Presence = 'tile' | 'tile-with-documents' | 'key';
 
-/** The rail's groups after the first, each drawn after a gap: the work loop, then what is set up once. */
-export const RAIL_GROUP: Partial<Record<DestinationId, 'loop' | 'setup'>> = {
-  forYou: 'loop',
-  workStatus: 'loop',
-  changes: 'loop',
-  git: 'loop',
-  agents: 'setup',
-  automations: 'setup',
-};
+interface Door {
+  /** The default address. Where context supplies another (a project's own page), that one wins. */
+  address: AppAddress;
+  /** The letter after the leader: the first letter, unless it collides, then another that still carries the meaning. */
+  key: string;
+  icon: AtlasIconName;
+}
+
+interface Destination extends Door {
+  /** Its name on the rail, a word of `navRail`. */
+  name: Exclude<keyof typeof navRailWords, 'hints' | 'usage'>;
+  /** The folders that have it; one it does not name never shows it. */
+  in: Partial<Record<FolderKind, Presence>>;
+  /** Its seat on the rail: the group, and the place among the tiles of that group. */
+  rail?: {
+    group: RailGroup;
+    place: number;
+    /** The tile says its job in one line (`navRail.hints.<id>`). */
+    hint?: true;
+    /** The tile counts something; the rail must say what (`BadgedDestinationId`). */
+    badge?: true;
+    /** The tile comes back while a run goes or its result is unread, in a folder that leaves it out. */
+    whileBusy?: true;
+  };
+  /** Without a tile of its own, the one its screen lights. */
+  lights?: string;
+  /** Addresses beside its own that light it: a screen under it, or an address that moved here. */
+  alsoAt?: readonly string[];
+}
+
+/**
+ * The rail's groups in order, a gap between two: an organization folder's own screens and what an agent
+ * works from, then the loop of one piece of work in time order (what waits on you, an agent works, you
+ * review, you commit), then what is set up once.
+ */
+const RAIL_GROUPS = ['read', 'loop', 'setup'] as const;
+type RailGroup = (typeof RAIL_GROUPS)[number];
+
+/** In the order the shortcut sheet and the palette list them; the rail orders by `rail`. */
+const DESTINATIONS = {
+  // Where a person teaches the AI a job and has it done.
+  teach: {
+    address: { to: '/$locale/teach/' },
+    // `t` belongs to Today, `e` to Measures, `a` to Agents and `c` to MCP; `h` is the letter of the word left.
+    key: 'h', icon: 'teach', name: 'teach',
+    in: { organization: 'tile' },
+    rail: { group: 'read', place: 1, hint: true },
+  },
+  // What might break, what is owed and what arrived this week.
+  today: {
+    address: { to: '/$locale/today/' },
+    key: 't', icon: 'today', name: 'today',
+    in: { organization: 'tile-with-documents' },
+    rail: { group: 'read', place: 2 },
+  },
+  // An organization folder's documents drawn as a graph: its map, so it takes the code map's name and
+  // drawing, and the two never share a rail.
+  organizationMap: {
+    address: { to: '/$locale/organization-map/' },
+    // `m` belongs to the code map; `n` for the nodes it draws.
+    key: 'n', icon: 'map', name: 'map',
+    in: { organization: 'tile-with-documents' },
+    rail: { group: 'read', place: 3 },
+  },
+  // How one process of an organization runs, step by step.
+  flow: {
+    address: { to: '/$locale/flow/' },
+    key: 'f', icon: 'flow', name: 'flow',
+    in: { organization: 'tile-with-documents' },
+    rail: { group: 'read', place: 4 },
+  },
+  // How a customer's organization runs. Files are added here, so its folder has no Wiki, whose screens
+  // promise wiki pages this folder has none of.
+  organization: {
+    address: { to: '/$locale/organization/' },
+    key: 'o', icon: 'organization', name: 'organization',
+    in: { organization: 'tile' },
+    rail: { group: 'read', place: 5 },
+  },
+  // Whether each goal's number has moved, read over time.
+  measures: {
+    address: { to: '/$locale/measures/' },
+    // `m` belongs to the code map; `e` is the next free letter of the word.
+    key: 'e', icon: 'measures', name: 'measures',
+    in: { organization: 'tile-with-documents' },
+    rail: { group: 'read', place: 6 },
+  },
+  // What the engineer sends, drafted from the organization folder.
+  deliverables: {
+    address: { to: '/$locale/deliverables/' },
+    // `d` belongs to Docs and `l` to Library; `v` is the next letter of the word.
+    key: 'v', icon: 'deliverables', name: 'deliverables',
+    in: { organization: 'tile-with-documents' },
+    rail: { group: 'read', place: 7 },
+  },
+  // What waits for a person, from every agent and screen (Needs you).
+  forYou: {
+    address: { to: '/$locale/for-you/' },
+    // `f` belongs to Flow; `y` for the you it waits on.
+    key: 'y', icon: 'forYou', name: 'forYou',
+    in: { codebase: 'tile' },
+    rail: { group: 'loop', place: 1, hint: true, badge: true },
+  },
+  map: {
+    address: { to: '/$locale/topology/' },
+    key: 'm', icon: 'map', name: 'map',
+    in: { codebase: 'tile', wiki: 'tile', example: 'tile' },
+    rail: { group: 'read', place: 8, hint: true },
+    // `/docs` is its Documents view.
+    alsoAt: ['/', '/docs', '/ontology/edit', '/ontology/studio'],
+  },
+  architecture: {
+    // Harness decides where it lands: the tab left open, or its arrival rule.
+    address: { to: '/$locale/architecture/' },
+    // `a` belongs to Agents; the second consonant keeps Architecture mnemonic.
+    key: 'r', icon: 'harness', name: 'architecture',
+    in: { codebase: 'tile' },
+    rail: { group: 'read', place: 9, hint: true },
+  },
+  library: {
+    address: { to: '/$locale/library/' },
+    key: 'l', icon: 'wiki', name: 'library',
+    in: { codebase: 'tile', wiki: 'tile', none: 'tile' },
+    rail: { group: 'read', place: 10, hint: true },
+  },
+  // Automation management owns schedules; execution context remains Map or Library. Last on the rail, so
+  // its tile coming and going moves no other. Without a tile it keeps its Folder settings row and run doors.
+  automations: {
+    address: { to: '/$locale/automations/' },
+    // `u` — automation is a management utility, and `a` belongs to Agents.
+    key: 'u', icon: 'automations', name: 'automations',
+    in: { codebase: 'key', wiki: 'tile', organization: 'tile-with-documents' },
+    rail: { group: 'setup', place: 2, whileBusy: true },
+  },
+  // Domains opens from Map's View menu.
+  projects: {
+    address: { to: '/$locale/projects/' },
+    key: 'p', icon: 'overview', name: 'projects',
+    in: { codebase: 'key', example: 'key' },
+    lights: 'map',
+    alsoAt: ['/project/'],
+  },
+  // Agent setup: install and connect work with progress, kept out of the settings sheet.
+  agents: {
+    address: { to: '/$locale/agents/' },
+    key: 'a', icon: 'agents', name: 'agents',
+    in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
+    rail: { group: 'setup', place: 1, hint: true, badge: true },
+    alsoAt: ['/mcp'],
+  },
+  changes: {
+    address: { to: '/$locale/changes/' },
+    key: 'b', icon: 'merged', name: 'changes',
+    in: { codebase: 'tile', example: 'tile', none: 'tile' },
+    rail: { group: 'loop', place: 3, hint: true },
+    alsoAt: ['/unknowns'],
+  },
+  git: {
+    address: { to: '/$locale/git/' },
+    key: 'g', icon: 'git', name: 'git',
+    in: { codebase: 'tile', wiki: 'tile', organization: 'tile' },
+    rail: { group: 'loop', place: 4, hint: true, badge: true },
+  },
+  // Which agent session works in which worktree; it reads a repository, not the open folder.
+  workStatus: {
+    address: { to: '/$locale/work-status/' },
+    // `w` for worktrees, the rows it draws.
+    key: 'w', icon: 'workshop', name: 'workStatus',
+    in: { codebase: 'tile', none: 'tile' },
+    rail: { group: 'loop', place: 2, hint: true },
+  },
+} as const satisfies Record<string, Destination>;
+
+/** Places inside a destination that keep a published `G` key and an address of their own. */
+const INNER_DOORS = {
+  // Ontology documents live inside Library; `/docs` is a link alias.
+  docs: { address: { to: '/$locale/docs/' }, key: 'd', icon: 'wiki', inside: 'library' },
+  // The Agents board's MCP lanes. `m` belongs to Map; `c` for the connectors it holds.
+  mcp: { address: { to: '/$locale/agents/', search: { tab: 'mcp' } }, key: 'c', icon: 'agents', inside: 'agents' },
+  // Review's Unverified tab. `q` for the questions it holds, kept from when it was its own destination.
+  unverified: { address: { to: '/$locale/changes/', search: { view: 'unverified' } }, key: 'q', icon: 'merged', inside: 'changes' },
+} as const satisfies Record<string, Door & { inside: RailDestinationId }>;
+
+/** A destination of its own, as the rail, the sheet and the palette name it. */
+export type RailDestinationId = keyof typeof DESTINATIONS;
+/** Whatever a `G` key opens: a destination, or a place inside one. */
+export type DestinationId = RailDestinationId | keyof typeof INNER_DOORS;
+
+type IdsWhoseSeat<Seat> = { [Id in RailDestinationId]: (typeof DESTINATIONS)[Id] extends { rail: Seat } ? Id : never }[RailDestinationId];
+/** The destinations whose tile counts something: the rail gives each its count. */
+export type BadgedDestinationId = IdsWhoseSeat<{ badge: true }>;
+/** The destinations whose tile says its job in one line. */
+type HintedDestinationId = IdsWhoseSeat<{ hint: true }>;
+
+const DECLARED: Readonly<Record<RailDestinationId, Destination & { lights?: RailDestinationId }>> = DESTINATIONS;
+const DOORS: Readonly<Record<DestinationId, Door>> = { ...DESTINATIONS, ...INNER_DOORS };
+
+const idsOf = <Id extends string>(entries: Readonly<Record<Id, unknown>>) => Object.keys(entries) as Id[];
+const eachDoor = <Value>(read: (door: Door) => Value) =>
+  Object.fromEntries(idsOf(DOORS).map((id) => [id, read(DOORS[id])])) as Record<DestinationId, Value>;
+
+export const DESTINATION_IDS: readonly RailDestinationId[] = idsOf(DESTINATIONS);
+export const DESTINATION_ADDRESS = eachDoor((door) => door.address);
+export const DESTINATION_KEY = eachDoor((door) => door.key);
+/** Each destination's drawing, so the rail, the palette and the settings doors show one icon per place. */
+export const DESTINATION_ICON = eachDoor((door) => door.icon);
+
+/** The tile a door is reached through: its own, or that of the destination it stands inside. */
+export function destinationOfDoor(id: DestinationId): RailDestinationId {
+  return id in INNER_DOORS ? INNER_DOORS[id as keyof typeof INNER_DOORS].inside : (id as RailDestinationId);
+}
+
+/** The word of `navRail` that names a destination, or the one a door stands inside. */
+export function destinationName(id: DestinationId): Destination['name'] {
+  return DECLARED[destinationOfDoor(id)].name;
+}
+
+/** The word of `navRail` that says a tile's job in one line; `null` for a tile whose name says it. */
+export function destinationHint(id: RailDestinationId): `hints.${keyof typeof navRailWords.hints}` | null {
+  return DECLARED[id].rail?.hint ? `hints.${id as HintedDestinationId}` : null;
+}
+
+/** The tile a destination's screen lights. */
+export function litTileOf(id: RailDestinationId): RailDestinationId {
+  return DECLARED[id].lights ?? id;
+}
+
+/** Every address prefix that lights a destination, the longest first, so `/organization-map` is not `/organization`. */
+const PLACES = DESTINATION_IDS.flatMap((id) => {
+  const own = (DECLARED[id].address.to ?? '').replace('/$locale', '').replace(/\/$/, '');
+  return [own, ...(DECLARED[id].alsoAt ?? [])].map((at) => ({ at, id }));
+}).sort((a, b) => b.at.length - a.at.length);
+
+/** The destination a path without its language belongs to; `null` for a page outside them. O(destinations). */
+export function destinationAt(path: string): RailDestinationId | null {
+  return PLACES.find(({ at }) => (at === '/' ? path === at : path.startsWith(at)))?.id ?? null;
+}
+
+/** The rail's order: by group, then by place. A folder draws the ones it has. */
+export const RAIL_ORDER: readonly RailDestinationId[] = RAIL_GROUPS.flatMap((group) =>
+  DESTINATION_IDS.filter((id) => DECLARED[id].rail?.group === group).sort((a, b) => DECLARED[a].rail!.place - DECLARED[b].rail!.place),
+);
 
 /**
  * The indexes of `ids` where a gap opens: where the group changes after a first tile. A tool group
  * of one tile joins the next one instead, so a lone tool never stands between two gaps.
  */
-export function railGroupStarts(ids: readonly DestinationId[]): ReadonlySet<number> {
-  const runs: number[] = [];
-  ids.forEach((id, index) => {
-    if (index === 0 || (RAIL_GROUP[id] ?? 'read') !== (RAIL_GROUP[ids[index - 1]!] ?? 'read')) runs.push(index);
-  });
+export function railGroupStarts(ids: readonly RailDestinationId[]): ReadonlySet<number> {
+  const groupOf = (index: number) => DECLARED[ids[index]!].rail?.group ?? 'read';
+  const runs = ids.flatMap((_, index) => (index === 0 || groupOf(index) !== groupOf(index - 1) ? [index] : []));
   const starts = new Set(runs.slice(1));
   runs.forEach((start, run) => {
     const next = runs[run + 1];
-    if (next !== undefined && next - start === 1 && RAIL_GROUP[ids[start]!]) starts.delete(next);
+    if (next !== undefined && next - start === 1 && groupOf(start) !== 'read') starts.delete(next);
   });
   return starts;
 }
-
-/** The destinations that open without a folder: their `G` keys answer, and the rail stays on them. */
-export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
-
-/**
- * The tiles a codebase folder's rail and the folderless rail leave out. Automations keeps its
- * address, `G` key, Folder settings row and run doors, and on it no tile is active. Domains keeps
- * its address and `G` key, opens from Map's View menu, and lights Map's tile.
- */
-const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'projects']);
-
-/** Of the tiles a rail leaves out, the one that comes back while `busy` names it: a run going or a result unread. */
-const BUSY_RETURNS: ReadonlySet<DestinationId> = new Set(['automations']);
-
-/** The rail drawn without a folder, on a destination that opens without one. */
-export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
-  [...FOLDER_OPTIONAL_DESTINATIONS].filter((id) => !OFF_CODEBASE_RAIL.has(id)),
-);
-
-/**
- * Default addresses. In one place the rail may supply a different one from context
- * (`docs` goes to a project's own workspace inside a project), and there the
- * rail's value wins — these are the defaults for when there is no context.
- */
-export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
-  teach: { to: '/$locale/teach/' },
-  today: { to: '/$locale/today/' },
-  organizationMap: { to: '/$locale/organization-map/' },
-  flow: { to: '/$locale/flow/' },
-  organization: { to: '/$locale/organization/' },
-  measures: { to: '/$locale/measures/' },
-  deliverables: { to: '/$locale/deliverables/' },
-  forYou: { to: '/$locale/for-you/' },
-  map: { to: '/$locale/topology/' },
-  architecture: { to: '/$locale/architecture/' },
-  docs: { to: '/$locale/docs/' },
-  projects: { to: '/$locale/projects/' },
-  agents: { to: '/$locale/agents/' },
-  mcp: { to: '/$locale/agents/', search: { tab: 'mcp' } },
-  library: { to: '/$locale/library/' },
-  unverified: { to: '/$locale/changes/', search: { view: 'unverified' } },
-  automations: { to: '/$locale/automations/' },
-  git: { to: '/$locale/git/' },
-  changes: { to: '/$locale/changes/' },
-  workStatus: { to: '/$locale/work-status/' },
-};
 
 /**
  * The Agents models tab (API keys, local runners, the external check and the record of what
@@ -161,82 +292,44 @@ export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', searc
  */
 export const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
 
-export const MCP_CONNECTORS_ADDRESS = withSearch(DESTINATION_ADDRESS.mcp, { mcp: 'connectors' });
+export const MCP_CONNECTORS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'mcp', mcp: 'connectors' } };
 
 export const NAV_LEADER_KEY = 'g';
 
-/** The letter after the leader — the first letter, unless it collides, in which case another letter that still carries the meaning. */
-export const DESTINATION_KEY: Record<DestinationId, string> = {
-  // `t` belongs to Today, `e` to Measures, `a` to Agents and `c` to MCP; `h` is the letter of the word left.
-  teach: 'h',
-  today: 't',
-  // `m` belongs to the code map, which never shares a rail with it; `n` for the nodes it draws.
-  organizationMap: 'n',
-  // `f` for the flow it draws.
-  flow: 'f',
-  organization: 'o',
-  // `m` belongs to the code map; `e` is the next free letter of the word.
-  measures: 'e',
-  // `d` belongs to Docs and `l` to Library; `v` is the next letter of the word.
-  deliverables: 'v',
-  // `f` belongs to Flow; `y` for the you it waits on.
-  forYou: 'y',
-  map: 'm',
-  // `a` belongs to Agents; the second consonant keeps Architecture mnemonic.
-  architecture: 'r',
-  docs: 'd',
-  projects: 'p',
-  agents: 'a',
-  // `m` belongs to Map; `c` for the connectors it holds.
-  mcp: 'c',
-  library: 'l',
-  // `q` for the questions it holds, kept from when Unverified was its own destination.
-  unverified: 'q',
-  // `u` — automation is a management utility, and `a` belongs to Agents.
-  automations: 'u',
-  git: 'g',
-  changes: 'b',
-  // `w` for worktrees, the rows it draws.
-  workStatus: 'w',
-};
-
 export const NAV_LEADER_WINDOW_MS = 1500;
 
-export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
-  ...Object.fromEntries(DESTINATION_IDS.map((id) => [DESTINATION_KEY[id], id])),
-  // Preserve the published shortcut and project-specific Docs href overrides.
-  d: 'docs',
-  // `g c` lands on the Agents board's MCP lanes (`?tab=mcp`).
-  c: 'mcp',
-  q: 'unverified',
-};
+export const DESTINATION_BY_KEY: Record<string, DestinationId> = Object.fromEntries(idsOf(DOORS).map((id) => [DESTINATION_KEY[id], id]));
 
-/**
- * The destinations of an organization folder, in its rail's order; a codebase folder never shows `teach`, `today`,
- * `flow`, `organization`, `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
- * pages this folder has none of.
- */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
+function destinationsIn(folder: FolderKind): ReadonlySet<RailDestinationId> {
+  return new Set(DESTINATION_IDS.filter((id) => DECLARED[id].in[folder]));
+}
 
-/** The destinations only an organization folder has. */
-const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
+function tilesIn(folder: FolderKind, documents = false, busy: ReadonlySet<DestinationId> = new Set()): ReadonlySet<RailDestinationId> {
+  const drawn = (id: RailDestinationId) => {
+    const presence = DECLARED[id].in[folder];
+    if (presence === undefined) return false;
+    return presence === 'tile' || (presence === 'tile-with-documents' && documents) || (DECLARED[id].rail?.whileBusy === true && busy.has(id));
+  };
+  return new Set(DESTINATION_IDS.filter(drawn));
+}
 
-/**
- * The tiles an organization folder's rail leaves out until a typed document exists: without one
- * each has nothing to show or work on, so it would be an empty door. Their addresses and `G` keys stay.
- */
-const NEEDS_ORGANIZATION_DOCUMENTS: ReadonlySet<DestinationId> = new Set(['today', 'organizationMap', 'flow', 'measures', 'deliverables', 'automations']);
+/** The destinations that open without a folder: their `G` keys answer, and the rail stays on them. */
+export const FOLDER_OPTIONAL_DESTINATIONS = destinationsIn('none');
 
-const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
+/** The rail drawn without a folder, on a destination that opens without one. */
+export const FOLDER_OPTIONAL_RAIL_DESTINATIONS = tilesIn('none');
 
 /**
  * Where the bundled example's `G` keys lead: what reads a codebase folder. Wiki, Agents, Harness and Git work
  * on a folder of one's own, which the example is not, and no agent waits in it, so no For you.
  */
-export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'projects']);
+export const EXAMPLE_DESTINATIONS = destinationsIn('example');
 
-export const EXAMPLE_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
-  [...EXAMPLE_DESTINATIONS].filter((id) => !OFF_CODEBASE_RAIL.has(id)),
+export const EXAMPLE_RAIL_DESTINATIONS = tilesIn('example');
+
+/** The destinations only an organization folder has. */
+export const ORGANIZATION_ONLY_DESTINATIONS: ReadonlySet<RailDestinationId> = new Set(
+  DESTINATION_IDS.filter((id) => Object.keys(DECLARED[id].in).every((folder) => folder === 'organization')),
 );
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
@@ -253,30 +346,26 @@ export function isWikiShape(shape: DestinationShape): boolean {
  * Map, whose start screen offers a first map from those documents. An
  * empty folder, or a folder with any code concept, earns the codebase rail.
  */
-export function destinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
-  if (!shape || shape.map) return new Set(CODEBASE_DESTINATIONS);
-  if (shape.organization) return new Set(ORGANIZATION_DESTINATIONS);
-  if (isWikiShape(shape)) return new Set<DestinationId>(['library', 'map', 'automations', 'agents', 'git']);
-  return new Set(CODEBASE_DESTINATIONS);
+function folderKindOf(shape: DestinationShape | null | undefined): FolderKind {
+  if (!shape || shape.map) return 'codebase';
+  if (shape.organization) return 'organization';
+  return isWikiShape(shape) ? 'wiki' : 'codebase';
+}
+
+/** What the open folder's `G` keys, shortcut sheet and palette reach, in the declared order. */
+export function destinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<RailDestinationId> {
+  return destinationsIn(folderKindOf(shape));
 }
 
 /**
- * The tiles the rail draws: `destinationsForVaultShape`, less `OFF_CODEBASE_RAIL` on the
- * codebase rail (a map, an empty folder or none) and less `NEEDS_ORGANIZATION_DOCUMENTS` on an
- * organization folder's until its first typed document. The wiki rail keeps its own.
- * A left-out destination in `busy`, one with a run going or a result unread, keeps its tile until
- * that settles, so a scheduled run never fails where no tile can say so.
+ * The tiles the rail draws. A left-out destination in `busy`, one with a run going or a result unread,
+ * keeps its tile until that settles, so a scheduled run never fails where no tile can say so.
  */
 export function railDestinationsForVaultShape(
   shape: DestinationShape | null | undefined,
-  busy: ReadonlySet<DestinationId> = new Set(),
-): ReadonlySet<DestinationId> {
-  const destinations = destinationsForVaultShape(shape);
-  if (shape && isWikiShape(shape)) return destinations;
-  const organization = shape && !shape.map && shape.organization;
-  if (organization && shape.organizationDocuments) return destinations;
-  const off = organization ? NEEDS_ORGANIZATION_DOCUMENTS : OFF_CODEBASE_RAIL;
-  return new Set([...destinations].filter((id) => !off.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
+  busy?: ReadonlySet<DestinationId>,
+): ReadonlySet<RailDestinationId> {
+  return tilesIn(folderKindOf(shape), shape?.organizationDocuments, busy);
 }
 
 /**

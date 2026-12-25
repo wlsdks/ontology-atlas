@@ -19,7 +19,7 @@ routes: []
   while a run is going or unread. Monitor and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
-  and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
+  and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `rail` in `DESTINATIONS` names the group and `railGroupStarts` places the gaps:
   a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
   tiles shows a one-line meaning (`navRail.hints.<id>`) to its right on hover and keyboard focus;
   leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts

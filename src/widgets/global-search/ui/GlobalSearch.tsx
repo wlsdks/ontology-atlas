@@ -38,7 +38,7 @@ import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, REASON_LINE_CLASS } from "../lib/match-reason";
 import { screensNamed, type SearchScreen } from "../lib/screen-matches";
-import { DESTINATION_ICON } from "@/shared/config/destination-icon";
+import { DESTINATION_ICON } from "@/shared/config/destinations";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
