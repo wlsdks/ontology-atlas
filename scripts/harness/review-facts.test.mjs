@@ -81,7 +81,7 @@ test('app crate grew counts shipped lines and new files by module, and leaves ou
     file('src-tauri/src/git/briefing/span.rs', 'A', 120, 0),
     file('src-tauri/src/git.rs', 'M', 2, 1),
     file('src-tauri/src/git/briefing/tests.rs', 'A', 900, 0),
-    file('src-tauri/src/llm/http.rs', 'M', 1, 40),
+    file('src-tauri/crates/model-calls/src/http.rs', 'M', 1, 40),
     file('src-tauri/crates/name-match/src/lib.rs', 'A', 50, 0),
   ]), [{ module: 'git', newFiles: 1, lines: 121 }]);
 });

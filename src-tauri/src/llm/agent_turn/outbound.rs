@@ -293,7 +293,7 @@ impl<'a> LoggedOutbound<'a> {
             Some(send.question),
             scope,
             send.body,
-            self.folder_side,
+            &|body| self.folder_side.replies_in(body),
         );
         let line = llm_audit::reserve(self.vault, draft, llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;

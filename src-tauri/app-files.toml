@@ -291,7 +291,7 @@ told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
 place = "app-data"
 base = "app_local_data_dir"
 path = "source-briefing/.ontology-atlas/llm-audit.jsonl"
-owner = "ontology_atlas::llm_audit"
+owner = "model_calls::llm_audit"
 written_by = ["append"]
 kind = "log"
 format = 1
@@ -310,7 +310,7 @@ format_of = "Git"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/model-f16.safetensors"
-owner = "ontology_atlas::llm::embed::builtin"
+owner = "model_calls::embed::builtin"
 written_by = ["ModelStore::convert_and_check"]
 kind = "derived"
 format_of = "safetensors"
@@ -318,7 +318,7 @@ format_of = "safetensors"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/tokenizer.json"
-owner = "ontology_atlas::llm::embed::builtin"
+owner = "model_calls::embed::builtin"
 written_by = ["ModelStore::convert_and_check"]
 kind = "derived"
 format_of = "Hugging Face tokenizers"
@@ -326,7 +326,7 @@ format_of = "Hugging Face tokenizers"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/manifest.json"
-owner = "ontology_atlas::llm::embed::builtin"
+owner = "model_calls::embed::builtin"
 written_by = ["ModelStore::convert_and_check", "ModelStore::note_opened"]
 kind = "derived"
 format = 1
@@ -335,14 +335,14 @@ newer_case = "a_newer_model_manifest_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/model-f16.safetensors.converting"
-owner = "ontology_atlas::llm::embed::builtin"
+owner = "model_calls::embed::builtin"
 written_by = ["ModelStore::convert_download"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "models/bge-m3/download/<file>.part"
-owner = "ontology_atlas::llm::embed::builtin::download"
+owner = "model_calls::embed::builtin::download"
 written_by = ["Downloader::one"]
 kind = "derived"
 format_of = "Hugging Face"
@@ -350,7 +350,7 @@ format_of = "Hugging Face"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/download/<file>"
-owner = "ontology_atlas::llm::embed::builtin::download"
+owner = "model_calls::embed::builtin::download"
 written_by = ["Downloader::one"]
 kind = "derived"
 format_of = "Hugging Face"
@@ -358,7 +358,7 @@ format_of = "Hugging Face"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/download/open-run.json"
-owner = "ontology_atlas::llm::embed::builtin::download"
+owner = "model_calls::embed::builtin::download"
 written_by = ["mark_open"]
 kind = "record"
 format = 1
@@ -486,7 +486,7 @@ cap = "4,000 lines"
 [[file]]
 place = "vault"
 path = "llm-audit.jsonl"
-owner = "ontology_atlas::llm_audit"
+owner = "model_calls::llm_audit"
 written_by = ["append"]
 kind = "log"
 format = 1

@@ -755,9 +755,9 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | M |
 
-| | **S39. The ground and the first crate leave** |
+| | **S39. What asks a model leaves** |
 |---|---|
-| Does | the four helpers go below `app_shell`; the leaves become the ground crate; `llm`, `llm_audit` and `secrets` leave whole. The size rule of [layers.md](layers.md) 4.4 starts with it, the first crate it can be held to. It is the pilot: it is measured before and after by the rows of [layers.md](layers.md) 4.4, and the series stops here if they fail |
+| Does | the helpers it needs go to the crates S32 names, one commit each; then the half of `llm` that the others stand on, `llm_audit` and `secrets` leave as `model-calls`. The commands stay in the app as thin wrappers, so names and rights do not change. It is the pilot: it is measured before and after by the rows of [layers.md](layers.md) 4.4, and the series stops here if they fail |
 | Needs | S38, and the measurement of which module costs a build most |
 | Fails today | one line changed in `llm` compiles the whole app before its test runs |
 | Rollback | revert, while nothing later stands on it |
@@ -768,16 +768,16 @@ start at once. S32 was dropped.
 | | **S40. The other ten crates leave, from the bottom** |
 |---|---|
 | Does | one crate a pull request, in the order of the table in [layers.md](layers.md) 4.4: `vault`, what is kept beside it, `git`, `library`, `upkeep`, the vault's agent, `acp`, `work_status`, the harness, the vault's screens. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it |
-| Needs | S39 passed |
+| Needs | S39 passed, its build times measured before and after, and the owner's word on whether to go on and in which order |
 | Fails today | the list of modules is not empty |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
 | Size | L |
 
-| | **S41. The three largest are cut inside** |
+| | **S41. The two largest are cut inside** |
 |---|---|
-| Does | the small helpers that tie files in circles go down (`valid_hash` of `git/briefing.rs`, three lines, ties the largest), then *Git review*, *model calls* and *work screen* part into about seven crates |
+| Does | the small helpers that tie files in circles go down (`valid_hash` of `git/briefing.rs`, three lines, ties the largest), then *Git review* and *work screen* part into about five crates |
 | Needs | the crate has left (S39, S40) |
 | Fails today | one line changed in *Git review* compiles 63,726 lines |
 | Rollback | last in, first out |
@@ -1576,3 +1576,11 @@ pass the door (S10).
   - The security review, the count of locks, threads and endless queues, and the tests on macOS and Windows follow the
     same word. Each was broken on purpose once, and each was caught.
   - Moved to S39: the size rule. No crate stands yet that it could be held to.
+- 2026-12-25: S39 as built, and two corrections of the design it came from.
+  - There is no ground crate. A crate for helpers that share nothing would be the bag the naming rule refuses, and S32 had
+    already said where each goes. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
+  - Only the lower half of `llm` left, 19,696 lines. The agent turn uses the vault's tools, so it goes with them.
+  - A stand-in of the key store is chosen by a feature that only the app's tests turn on. Under `cfg(test)` alone, as
+    before, the app's tests would have reached the person's own keychain once the store stood in another crate.
+  - The size rule waits for the first crate that is over it: this one is not.
+  - The owner decides on S40 from the measured times.

@@ -19,7 +19,7 @@ A request's end is a line of its own and is put into the request's row; lines of
 
 ## Excludes
 
-- Writing the log and approving a transfer. The writer (`src-tauri/src/llm_audit.rs`) only appends: a request's line before the send, and its end as a line that names the request's `id`.
+- Writing the log and approving a transfer. The writer (`src-tauri/crates/model-calls/src/llm_audit.rs`) only appends: a request's line before the send, and its end as a line that names the request's `id`.
 
 ## Uncertainty
 

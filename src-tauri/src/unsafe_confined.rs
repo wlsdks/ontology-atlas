@@ -1,5 +1,5 @@
-//! The crate's `unsafe` stays in `system_calls/` on every host, and that of `machine-calls` in its
-//! `macos` and `windows` modules. `#![deny(unsafe_code)]` in
+//! The crate's `unsafe` stays in `system_calls/` on every host, that of `machine-calls` in its
+//! `macos` and `windows` modules and that of `model-calls` in its `system_calls`. `#![deny(unsafe_code)]` in
 //! `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
 //! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
 //! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
@@ -257,6 +257,31 @@ fn machine_calls_writes_unsafe_code_only_in_its_two_system_modules() {
     assert!(
         outside.is_empty(),
         "[R-DOC-4] unsafe code outside machine-calls' system modules: {outside:?}"
+    );
+}
+
+#[test]
+fn model_calls_writes_unsafe_code_only_in_its_system_calls() {
+    let sources = sources_under("crates/model-calls/src");
+    let (_, root) = sources.iter().find(|(file, _)| file == "lib.rs").unwrap();
+    let root = without_spaces(root);
+    assert!(root.contains("#![deny(unsafe_code)]"), "[R-DOC-4]");
+    let opened = root
+        .split_once("#[expect(unsafe_code,")
+        .expect("[R-DOC-4]")
+        .1;
+    let (_, module) = opened.split_once(")]").unwrap();
+    assert!(module.starts_with("modsystem_calls;"), "[R-DOC-4]");
+    let file_of = |site: &String| site.split(':').next().unwrap().to_string();
+    let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
+    assert_eq!(levels, ["lib.rs"; 2], "[R-DOC-4] a module reopens the lint");
+    let (inside, outside): (Vec<String>, Vec<String>) = sites(&sources, "unsafe")
+        .into_iter()
+        .partition(|site| site.starts_with(CONFINED_FOLDER));
+    assert!(!inside.is_empty(), "the confined folder is read");
+    assert!(
+        outside.is_empty(),
+        "[R-DOC-4] unsafe code outside model-calls' {CONFINED_FOLDER}: {outside:?}"
     );
 }
 

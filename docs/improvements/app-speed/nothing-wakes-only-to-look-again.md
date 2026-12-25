@@ -19,7 +19,7 @@ sleeping and looking again.
 
 One shared clock, `src/shared/lib/render-timing/use-visible-clock.ts`, has no timer while the window
 is hidden and reads the time once when it returns. A thread that waits for another is now told when
-it is its turn; `src-tauri/src/llm/embed/turn_wait.rs` holds that.
+it is its turn; `src-tauri/crates/model-calls/src/embed/turn_wait.rs` holds that.
 
 ## What it saved
 

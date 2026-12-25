@@ -79,7 +79,8 @@ impl<'a> Source<'a> {
                 .collect(),
             names: modules
                 .iter()
-                .map(|module| (module.path.as_str(), Names::of(module, &known)))
+                .map(|module| module.path.as_str())
+                .zip(Names::of_all(modules, &known))
                 .collect(),
         }
     }

@@ -5,6 +5,6 @@
 
 pub(crate) use super::agent_turn::command::*;
 pub(crate) use super::agent_turn::compile::command::*;
-pub(crate) use super::chat::source::*;
 pub(crate) use super::requests::*;
+pub(crate) use super::source::*;
 pub(crate) use super::verify::*;

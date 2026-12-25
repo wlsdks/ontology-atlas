@@ -322,7 +322,45 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
     let headers =
         "use reqwest::header::{HeaderMap, LOCATION}; fn f() { reqwest::header::HeaderMap::new() }";
     assert_eq!(of("src/update_install.rs", headers), NONE);
-    assert_eq!(of("src/llm/http.rs", "use reqwest::Client;"), NONE);
+    assert_eq!(
+        of("crates/model-calls/src/http.rs", "use reqwest::Client;"),
+        NONE
+    );
+    let builder = "const _: fn(reqwest::ClientBuilder) = |_| {};";
+    assert_eq!(of("src/llm.rs", builder), NONE);
+    for (place, text) in [
+        ("src/llm.rs", "use reqwest::Client;"),
+        ("src/llm/verify.rs", builder),
+        ("crates/turn-engine/src/lib.rs", "use reqwest::Client;"),
+    ] {
+        only(
+            &of(place, text),
+            &format!("[T24] `{place}` names `reqwest`"),
+        );
+    }
+}
+
+#[test]
+fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
+    let of = |place: &str, text: &str| front_doors::past_the_lenders(&[planted_file(place, text)]);
+    for text in [
+        "use model_calls::logged::send_logged;",
+        "fn f() { ::model_calls::secrets::read_secret(\"openai\") }",
+        "use model_calls as calls;",
+    ] {
+        only(
+            &of("src/jev.rs", text),
+            "[T24] `src/jev.rs` names `model_calls`",
+        );
+        for lender in [
+            "src/llm.rs",
+            "src/llm/verify.rs",
+            "src/secrets.rs",
+            "src/lib.rs",
+        ] {
+            assert_eq!(of(lender, text), NONE);
+        }
+    }
 }
 
 #[test]

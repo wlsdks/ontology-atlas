@@ -235,11 +235,6 @@ pub(crate) fn is_rfc3339(text: &str) -> bool {
     Timestamp::parse(text).is_some()
 }
 
-/// Now as `2026-11-29T03:04:05.678Z`.
-pub(crate) fn now_millis_text() -> String {
-    Timestamp::now().to_millis_text()
-}
-
 /// Now as `2026-11-29T03:04:05.678901234+00:00` (see `Timestamp::to_text`).
 pub(crate) fn now_text() -> String {
     Timestamp::now().to_text()

@@ -10,6 +10,7 @@
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
+//! - [`no_console`]: a started program opens no console window on Windows.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
@@ -24,6 +25,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod macos;
+pub mod no_console;
 #[cfg(not(target_os = "macos"))]
 mod no_resources;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

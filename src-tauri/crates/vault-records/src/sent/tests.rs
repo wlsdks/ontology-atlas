@@ -1,8 +1,8 @@
 use super::*;
 use serde_json::{Value, json};
 
-/// Lines the app's own writer wrote (`llm_audit/tests.rs`, `llm/chat/tests.rs` and
-/// `llm/embed/tests/shared_reader.rs` hold it to them).
+/// Lines the app's own writer wrote (`llm_audit/tests.rs`, `chat/tests.rs` and
+/// `embed/tests/shared_reader.rs` in `model-calls` hold it to them).
 const FIXTURE: &str = include_str!("../../../../../tests/fixtures/llm-audit-log.sample.jsonl");
 
 fn read_with_its_end(log: &[u8], most: usize) -> (Value, LastLine) {

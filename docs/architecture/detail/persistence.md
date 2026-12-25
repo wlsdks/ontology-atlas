@@ -34,7 +34,7 @@ The helpers below exist and are right. The rules of this file make them the only
 | Replace by a new file beside the target: created with `create_new`, written, `sync_all`, the expectation checked, renamed, the folder flushed | VERIFIED `crates/confined-files/src/atomic_write.rs:1-4,310,334,359,369-376,384` |
 | A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,409,428` |
 | Temporary names in fixed shapes, each starting with a dot, and one recogniser the vault-open sweep removes debris by | VERIFIED `crates/confined-files/src/temporary_name.rs:1-14,30,62` |
-| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:144`; `src/directory_handles.rs:299-300` |
+| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `crates/model-calls/src/llm_audit/log_file.rs`; `crates/confined-files/src/directory_handles.rs` |
 | A log of acts: a line before and a line after, trimmed past a size | the act log, `crates/act-door`; Cleanup's own writer is gone |
 | The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
 
@@ -359,7 +359,7 @@ correct.**
 
 - A lock is never held across a wait on another program, a network call or a message to another
   actor. It is taken, the bytes are written, it is released.
-- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:144`,
+- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs`,
   `git/briefing/prs/cache/confined.rs:52`) move to the one helper with the deadline.
 - **A lock file is never deleted.** Deleting it while another program holds it gives two programs
   "the" lock.

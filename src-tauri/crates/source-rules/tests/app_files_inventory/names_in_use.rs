@@ -1,6 +1,7 @@
 //! Where the names of a module lead: its `use` lines, its own functions and its child modules.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use syn::visit::Visit;
 use syn::{Item, UseTree};
@@ -15,10 +16,26 @@ pub struct Names {
     own: BTreeSet<String>,
     imported: BTreeMap<String, String>,
     whole_modules: Vec<String>,
+    /// What each name a `use` line of a crate's root brings leads to, for the modules below that name
+    /// it through the root.
+    passed_on: Rc<BTreeMap<String, String>>,
 }
 
 impl Names {
-    pub fn of(module: &Module, known: &BTreeSet<&str>) -> Self {
+    /// The names of each of `modules`, which know what the roots of their crates pass on.
+    pub fn of_all(modules: &[Module], known: &BTreeSet<&str>) -> Vec<Self> {
+        let mut all: Vec<Self> = modules
+            .iter()
+            .map(|module| Self::of(module, known))
+            .collect();
+        let roots = Rc::new(all.iter().flat_map(Self::passes_on).collect());
+        for names in &mut all {
+            names.passed_on = Rc::clone(&roots);
+        }
+        all
+    }
+
+    fn of(module: &Module, known: &BTreeSet<&str>) -> Self {
         let below = format!("{}::", module.path);
         let children = known
             .range(below.as_str()..)
@@ -40,6 +57,7 @@ impl Names {
                 .collect(),
             imported: BTreeMap::new(),
             whole_modules: Vec::new(),
+            passed_on: Rc::default(),
         };
         let mut lines = UseLines(Vec::new());
         for item in &module.items {
@@ -67,6 +85,29 @@ impl Names {
         names.imported = imported;
         names.whole_modules = whole_modules;
         names
+    }
+
+    /// The names a crate's root brings, by the path others reach them by; none of another module.
+    fn passes_on(&self) -> BTreeMap<String, String> {
+        if self.module.contains("::") {
+            return BTreeMap::new();
+        }
+        let reached = |(name, full): (&String, &String)| {
+            let path = format!("{}::{name}", self.module);
+            (path != *full).then(|| (path, full.clone()))
+        };
+        self.imported.iter().filter_map(reached).collect()
+    }
+
+    /// `path` as it is called where it is defined, when it goes through a crate's root.
+    fn followed(&self, path: String) -> String {
+        let mut ends = path.match_indices("::").map(|(at, _)| at).skip(1);
+        let end = ends.next().unwrap_or(path.len());
+        let (through, rest) = path.split_at(end);
+        match self.passed_on.get(through) {
+            Some(full) => format!("{full}{rest}"),
+            None => path,
+        }
     }
 
     fn resolve(&self, parts: &[String]) -> String {
@@ -113,6 +154,9 @@ impl Names {
             );
         }
         meanings
+            .into_iter()
+            .map(|path| self.followed(path))
+            .collect()
     }
 }
 

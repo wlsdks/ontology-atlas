@@ -1,12 +1,8 @@
-use super::address::host_of;
+#[cfg(unix)]
+mod tool_replies;
+
 use std::fs;
 use std::path::Path;
-
-pub(super) fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::new(&format!("llm-verify-{tag}"));
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 #[test]
 fn no_command_here_hands_the_key_back_to_the_webview() {
@@ -15,6 +11,7 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     let mut files = vec![fs::read_to_string(root.join("llm.rs")).unwrap()];
     production_sources(&root.join("llm"), &mut files);
     files.push(fs::read_to_string(root.join("git/briefing/source_chat.rs")).unwrap());
+    production_sources(&root.join("../crates/model-calls/src"), &mut files);
     let mut signatures = Vec::new();
     for file in files {
         let source = format!("\n{}", file.replace("\r\n", "\n"));
@@ -72,15 +69,9 @@ fn production_sources(dir: &Path, out: &mut Vec<String>) {
 }
 
 #[test]
-fn the_recorded_host_is_derived_from_the_url_the_request_actually_uses() {
+fn a_request_names_the_app_s_own_version() {
     assert_eq!(
-        host_of("https://api.anthropic.com/v1/models?limit=1"),
-        "api.anthropic.com"
+        model_calls::http::USER_AGENT,
+        concat!("ontology-atlas/", env!("CARGO_PKG_VERSION"))
     );
-    assert_eq!(
-        host_of("https://api.openai.com/v1/models"),
-        "api.openai.com"
-    );
-    assert_eq!(host_of("https://example.com"), "example.com");
-    assert_eq!(host_of("https://example.com#frag"), "example.com");
 }
