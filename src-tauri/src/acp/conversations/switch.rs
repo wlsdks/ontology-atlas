@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use agent_programs::PROGRAMS;
-use confined_files::read_stored;
+use confined_files::{Kept, read_stored};
 use serde::Deserialize;
 
 const FILE: &str = "switches.json";
@@ -42,7 +42,7 @@ impl Switch {
 
     /// The programs that take the new path. A file nobody can read says nothing otherwise.
     pub(super) fn programs(self, data_folder: Option<&Path>) -> Vec<String> {
-        let mut said = data_folder.map(read).unwrap_or_default();
+        let mut said = data_folder.map_or_else(SwitchFile::default, read);
         let said = said.switches.remove(self.name()).unwrap_or_default();
         let takes = |id: &str| {
             let moved = self.moved_over().contains(&id);
@@ -61,8 +61,7 @@ fn read(data_folder: &Path) -> SwitchFile {
     match stored {
         Ok(stored) => stored
             .own()
-            .map(|file| file.into_inner())
-            .unwrap_or_default(),
+            .map_or_else(SwitchFile::default, Kept::into_inner),
         Err(error) => {
             log::warn!("the switches of Atlas were not read: {error}");
             SwitchFile::default()
@@ -76,8 +75,13 @@ mod tests {
 
     use super::*;
 
-    /// Every switch, with the slice that takes it out.
-    const TAKEN_OUT_BY: [(Switch, &str); 1] = [(Switch::ConversationsInApp, "S18")];
+    /// The slice that takes a switch out, and the switch after it. A new one does not compile until it is
+    /// here.
+    const fn taken_out_by(switch: Switch) -> (&'static str, Option<Switch>) {
+        match switch {
+            Switch::ConversationsInApp => ("S18", None),
+        }
+    }
 
     #[test]
     fn at_most_three_moves_go_on_at_once_and_each_names_a_slice_of_the_plan() {
@@ -86,8 +90,12 @@ mod tests {
             "/../docs/architecture/migration.md"
         );
         let plan = fs::read_to_string(plan).unwrap();
-        assert!(TAKEN_OUT_BY.len() <= 3);
-        for (switch, slice) in TAKEN_OUT_BY {
+        let first = Some(Switch::ConversationsInApp);
+        let switches: Vec<_> =
+            std::iter::successors(first, |switch| taken_out_by(*switch).1).collect();
+        assert!(switches.len() <= 3);
+        for switch in switches {
+            let (slice, _) = taken_out_by(switch);
             let says = format!("| | **{slice}. ");
             let name = switch.name();
             assert!(plan.contains(&says), "switch `{name}` names no slice");

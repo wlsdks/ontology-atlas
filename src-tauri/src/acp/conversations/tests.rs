@@ -131,6 +131,8 @@ struct App {
     written: mpsc::Receiver<Value>,
     listeners: mpsc::Receiver<(String, Listener)>,
     speaks: Option<(String, Listener)>,
+    /// What the program calls the conversation.
+    session: &'static str,
     vault: TestFolder,
     data: tempfile::TempDir,
     _granted: EnforcedScope,
@@ -175,6 +177,7 @@ impl App {
             written,
             listeners,
             speaks: None,
+            session: SESSION,
             vault,
             data,
             _granted: granted,
@@ -235,7 +238,7 @@ impl App {
         self.speaks = Some(self.listeners.recv_timeout(PATIENCE).unwrap());
         self.answers("initialize", &json!({ "protocolVersion": 1 }));
         let modes = json!({
-            "sessionId": SESSION,
+            "sessionId": self.session,
             "modes": {
                 "currentModeId": "default",
                 "availableModes": [{ "id": "default", "name": "Default" }],
@@ -291,7 +294,7 @@ impl App {
     }
 
     fn updates(&self, update: &Value) {
-        let params = json!({ "sessionId": SESSION, "update": update });
+        let params = json!({ "sessionId": self.session, "update": update });
         self.says(&json!({ "jsonrpc": "2.0", "method": "session/update", "params": params }));
     }
 
@@ -308,7 +311,7 @@ impl App {
         self.says(&json!({
             "jsonrpc": "2.0", "id": id, "method": "session/request_permission",
             "params": {
-                "sessionId": SESSION,
+                "sessionId": self.session,
                 "toolCall": call,
                 "options": [
                     { "optionId": "allow", "kind": "allow_once", "name": "Allow" },
@@ -504,6 +507,51 @@ fn every_write_asks_from_the_moment_the_person_says_so_in_what_begins_later_too(
     let card = app.card(&talk);
     app.presses(&talk, card, "reject").unwrap();
     assert_eq!(app.answered(7), "reject");
+}
+
+#[test]
+fn asking_before_every_write_reaches_each_turn_that_is_open() {
+    let mut app = App::new("asking-each");
+    let note = app.vault.join("note.md");
+    let one = app.opens(&app.start_asked());
+    app.asks(&one, "Go.").unwrap();
+    app.wants(5, "Write", &note);
+    assert_eq!(app.answered(5), "allow");
+    let first = app.speaks.take();
+    app.session = "of-the-other";
+    // Two open turns of one vault share no undo, so the second would ask anyway.
+    let vault = app.vault.join("inner");
+    std::fs::create_dir(&vault).unwrap();
+    let mut elsewhere = app.start_asked();
+    elsewhere["vaultPath"] = json!(vault);
+    let another = app.opens(&elsewhere);
+    app.asks(&another, "Go.").unwrap();
+    let its_note = vault.join("note.md");
+    app.wants(6, "Write", &its_note);
+    assert_eq!(app.answered(6), "allow");
+
+    app.cue("agents_asking", &json!({ "everyWrite": true }));
+    app.wants(7, "Write", &its_note);
+    app.card(&another);
+    // Kept: a program nobody listens to has ended.
+    let _second = std::mem::replace(&mut app.speaks, first);
+    app.session = SESSION;
+    app.wants(8, "Write", &note);
+    app.card(&one);
+}
+
+#[test]
+fn a_conversation_whose_task_fails_is_let_go_and_its_program_ended() {
+    let mut app = App::new("failed-task");
+    let talk = app.opens(&app.start_asked());
+    let fails = async { panic!("planted") };
+    let task = tauri::async_runtime::handle().inner().spawn(fails);
+    app.conversations.watch(talk.clone(), task);
+    until("its program ended", || {
+        let ended = app.programs.ended.lock().unwrap();
+        ended.iter().any(|session| session == "program-1")
+    });
+    assert!(app.conversations.get(&talk).is_none());
 }
 
 #[test]

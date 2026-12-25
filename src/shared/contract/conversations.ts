@@ -199,6 +199,10 @@ export type ContextFill = { usedTokens: Count, windowTokens: Count, };
 
 export type ConversationHeld = { conversation: string,
 /**
+ * The agent's own name for it, once told.
+ */
+session: string | null,
+/**
  * The window it was begun in.
  */
 window: string, runtime: string,

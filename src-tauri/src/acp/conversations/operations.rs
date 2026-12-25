@@ -6,6 +6,7 @@ mod generated_types_tests;
 pub(super) use agent_conversation::{
     AgentConversation, ConversationItem, ConversationShown, ProgramShown, RememberedShown,
 };
+pub(super) use agent_end::EndKeeps;
 pub(super) use request_answer::RequestAnswer;
 
 act_door::operations! {

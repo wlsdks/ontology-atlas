@@ -112,3 +112,23 @@ fn a_stop_of_a_turn_that_is_over_leaves_the_next_one_alone() {
         assert!(!app.wrote("session/cancel"));
     });
 }
+
+#[test]
+fn a_card_that_is_open_as_asking_is_switched_on_is_still_the_persons_to_allow() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        app.wants_to_write(7).await;
+        drop(app.question());
+        app.settle().await;
+        assert_eq!(app.shown.cards.len(), 1);
+        app.handle.ask(Asking::EveryWrite);
+        app.settle().await;
+        app.person_answers("allow", Rest::Asks).await;
+        assert_eq!(app.answers_written(), ["answer 7 allow"]);
+
+        app.wants_to_write(8).await;
+        app.judges().await;
+        assert!(app.allowed().is_none());
+    });
+}
