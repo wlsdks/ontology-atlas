@@ -62,7 +62,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 52] = [
+const FAMILY: [(&str, &[&str]); 53] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -535,6 +535,7 @@ const FAMILY: [(&str, &[&str]); 52] = [
         "changed-file",
         &["atlas-contract", "confined-files", "task-changes"],
     ),
+    ("control-tower", &["atlas-contract"]),
     // It starts no program, not even Git: nobody chose the folders it looks at.
     (
         "folder-projects",
