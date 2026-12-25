@@ -24,8 +24,6 @@
    - each Claude account's name, folder, address, uses and plan use, until
      taken off, and in its tasks;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
-   - the projects chosen in a picked folder: places, a hash of each, until the
-     folder is taken off;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
