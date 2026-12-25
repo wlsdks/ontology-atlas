@@ -186,7 +186,8 @@ Each is small and lands alone. Up to the last, everything stands behind one buil
 | | Holds | Ends when |
 |---|---|---|
 | 1 | the tower's answer as a crate of its own: what each source last said goes in; one state, one sentence's facts and the rows come out | criteria 1 and 3 as Rust tests |
-| 2 | what wakes it: changes in the session folders, then the list after 3 s, 30 s and 5 minutes of silence, over every granted project. With a decision record: today the list is read only while a screen that shows it is visible (`236a2b21`, `a4745bcf`, `surface-exceptions-workshop.md`) | no fixed clock; the second row of the budget on scripted sessions |
+| 2 | what wakes it: `session-signals` tells when a session's state changed and when a list is due (*Atlas at rest*, 3) | a real write on the disk is told; the times as Rust tests |
+| 2b | the two joined over every granted project, with nobody looking. A wait counts once its session's file was still for 1 s, so that one a hook answers never shows. With a decision record: today the list is read only while a screen that shows it is visible (`236a2b21`, `a4745bcf`, `surface-exceptions-workshop.md`) | no fixed clock; the second row of the budget on scripted sessions; criterion 1 |
 | 3 | `pnpm perf:app-open -- --rest`, its rows in `budgets.json` and the release check | it fails on a page or a clock put in on purpose |
 | 4 | the page given back: its place and unsent words kept by Rust, the time of the next schedule in Rust, WebKit's helpers ended, a start with no window | criterion 2 and *Atlas at rest* 1, 2 and 4 |
 | 5 | the compass in five states and the native menu, both from the answer | the icon changes only with the state |
