@@ -500,7 +500,7 @@ fn cited_diff(
     }
     answer.lines = out.lines;
     answer.cut = out.cut;
-    answer.diff = Some(out.kept);
+    answer.diff = Some(secret_text::patch_without_secrets(&out.kept));
     answer
 }
 

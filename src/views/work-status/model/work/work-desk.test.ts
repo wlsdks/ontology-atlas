@@ -165,6 +165,30 @@ describe('the desk', () => {
     expect(desk.read().reopened.size).toBe(0);
   });
 
+  it('takes a second press on Continue for the first until a list tells of the agent it opened', async () => {
+    const answers: (() => void)[] = [];
+    const stopped = { ...startedTask, terminals: [endedClaude] };
+    const list = vi.fn(async (): Promise<Told<StartedTask[]>> => ({ is: 'done', value: [stopped] }));
+    const { desk, link } = deskOver([stopped], { list });
+    await desk.refresh();
+    vi.mocked(link.continueTask).mockResolvedValueOnce({ is: 'done', value: 't2' }).mockResolvedValue({ is: 'refused', why: { is: 'agentRuns' } });
+    list.mockImplementation(() => new Promise((resolve) => void answers.push(() => resolve({ is: 'done', value: [{ ...startedTask, terminals: [{ ...claude, id: 't2' }] }] }))));
+    const presses = [desk.continueTask(startedTask.id), desk.continueTask(startedTask.id)];
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // The look that the screen takes on its own overtakes the one of the press.
+    const look = desk.refresh();
+    answers[0]!();
+    await Promise.all(presses);
+    await desk.continueTask(startedTask.id);
+    expect(desk.read().refusal).toBeNull();
+    expect(link.continueTask).toHaveBeenCalledTimes(1);
+    answers[1]!();
+    await look;
+    list.mockResolvedValue({ is: 'done', value: [stopped] });
+    await desk.continueTask(startedTask.id);
+    expect(link.continueTask, 'it can be pressed again once the list was told').toHaveBeenCalledTimes(2);
+  });
+
   it('asks once for a Continue pressed twice, so no refusal of the second press stays', async () => {
     const answers: ((told: Told<string>) => void)[] = [];
     const { desk, link } = deskOver([{ ...startedTask, holdsMessage: false }], { continueTask: vi.fn(() => new Promise<Told<string>>((answer) => answers.push(answer))) });

@@ -46,6 +46,7 @@ const FOR_TESTS: Record<string, string> = {
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
   'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor sets one (S16)',
+  'test-git-settings: write_stand_in': 'writes a small program that a test runs in place of Claude Code or Git; the crate is only ever a dev-dependency',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };

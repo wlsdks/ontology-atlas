@@ -533,7 +533,12 @@ const FAMILY: [(&str, &[&str]); 54] = [
     ),
     (
         "changed-file",
-        &["atlas-contract", "confined-files", "task-changes"],
+        &[
+            "atlas-contract",
+            "confined-files",
+            "secret-text",
+            "task-changes",
+        ],
     ),
     ("control-tower", &["atlas-contract"]),
     // It is told of changed names by the system and opens no file.

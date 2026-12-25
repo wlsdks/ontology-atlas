@@ -63,39 +63,6 @@ pub fn isolated_environment() -> Vec<(OsString, OsString)> {
     std::env::vars_os().collect()
 }
 
-/// Set only for a stand-in's first run, which then exits before its body.
-#[cfg(unix)]
-const STAND_IN_FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
-
-/// Writes `body` as a `/bin/sh` program at `path` and returns once it has run once. macOS checks a
-/// new program before its first run, and on a busy machine that check alone outlasts the 5 s a
-/// config read is given, so the stand-in runs here, its body skipped, before a test times a run.
-#[cfg(unix)]
-#[allow(
-    dead_code,
-    reason = "only the test that counts the git a run starts plants a stand-in; the other test \
-              files that share this module leave it unused"
-)]
-pub fn write_stand_in(path: &Path, body: &str) {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::write(
-        path,
-        format!("#!/bin/sh\n[ -n \"${STAND_IN_FIRST_RUN}\" ] && exit 0\n{body}\n"),
-    )
-    .expect("the stand-in is written");
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-        .expect("the stand-in is runnable");
-    let first_run = Command::new(path)
-        .env(STAND_IN_FIRST_RUN, "1")
-        .stdin(Stdio::null())
-        .output()
-        .expect("the stand-in runs");
-    assert!(
-        first_run.status.success(),
-        "the stand-in's first run failed"
-    );
-}
-
 /// An unhardened `git`, the weapon half of each test: it proves the fixture is live.
 pub fn plain_git(cwd: &Path, args: &[&str]) -> String {
     let output = Command::new("git")

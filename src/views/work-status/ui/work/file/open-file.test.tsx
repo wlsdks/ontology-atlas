@@ -26,7 +26,7 @@ vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) =>
   startedWorkChanges: async () => ({ kind: 'ok', value: lists.now }),
   startedWorkFile: async (_repository: string, _task: string, path: string) => ({ kind: 'ok', value: answers.get(path) }),
 }));
-const terminals = vi.hoisted(() => new Map<string, { heard: (() => void)[]; cursorRow: number; reached: string[] }>());
+const terminals = vi.hoisted(() => new Map<string, { heard: (() => void)[]; moves: (() => void)[]; cursorRow: number; reached: string[] }>());
 /** A terminal's field where the library's stands, and beside it the bar that looks for a word. */
 vi.mock('@/widgets/terminal', async (original) => ({
   ...(await original<object>()),
@@ -42,7 +42,7 @@ vi.mock('../desk', async () => {
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [first, second] }) });
   const open = (id: string) => {
-    const held = { heard: [] as (() => void)[], cursorRow: 40, reached: [] as string[] };
+    const held = { heard: [] as (() => void)[], moves: [] as (() => void)[], cursorRow: 40, reached: [] as string[] };
     terminals.set(id, held);
     return {
       id, library: { cols: 80, rows: 46 }, close: vi.fn(),
@@ -50,6 +50,7 @@ vi.mock('../desk', async () => {
       grid: () => ({ rowHeight: 18, rows: 46, cursorRow: held.cursorRow }),
       onGrid: () => () => undefined,
       onEnter: (listener: () => void) => { held.heard.push(listener); return () => void held.heard.splice(held.heard.indexOf(listener), 1); },
+      onMovedAlone: (_rows: () => number, listener: () => void) => { held.moves.push(listener); return () => void held.moves.splice(held.moves.indexOf(listener), 1); },
     };
   };
   return { workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
@@ -289,4 +290,18 @@ it('leaves room for a question that Atlas does not know of yet while the termina
   } finally {
     height.mockRestore();
   }
+});
+
+it('closes under a resting agent that goes on by itself, before Atlas reads that it does', async () => {
+  const { rerender } = await openFile(RESTS);
+  act(() => terminal().focus());
+  expect(text(), 'a resting agent asks nothing').not.toBeNull();
+  act(() => terminals.get('t-first')!.moves.forEach((listener) => listener()));
+  expect(text()).toBeNull();
+  // Its next answer ends another rest.
+  rerender(screenOf(agentAt({ ...RESTS, line: { ...RESTS.line!, endedAtMs: NOW - 1000 } as RunningAgent['line'] })));
+  fireEvent.click(fileRow('src/b.ts'));
+  await screen.findByText('the new text');
+  act(() => terminal().focus());
+  expect(text()).not.toBeNull();
 });
