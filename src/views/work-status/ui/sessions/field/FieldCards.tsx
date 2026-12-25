@@ -8,24 +8,13 @@ import { BranchName } from '../../BranchName';
 import { SessionTile } from '../../SessionTile';
 import { fitPath } from '../fit-words';
 import { useAgeWords } from '../use-age';
-import type { Mark, MarkPart } from './field-marks';
+import type { Mark } from './field-marks';
 
 const PATH_ROOM = 46;
 
 /** A session by its number, or the grey square of a worktree that is no one session's. */
 const Owner = ({ session, size }: { session: MonitorSession | null; size?: 16 | 18 }) =>
   session ? <SessionTile number={session.number} hue={session.hue} size={size} /> : <span aria-hidden className="mx-1.25 size-2 flex-none bg-[color:var(--work-unheld)]" />;
-
-interface Line { key: string; part: MarkPart; uncommitted: boolean; atMs: number | null }
-
-/** What each session did with the file, newest first. */
-function linesOf(parts: readonly MarkPart[]): Line[] {
-  const lines = parts.flatMap((part, index): Line[] => [
-    ...(part.uncommitted ? [{ key: `${index}:changed`, part, uncommitted: true, atMs: part.changedAtMs }] : []),
-    ...(part.readAtMs !== null || !part.uncommitted ? [{ key: `${index}:read`, part, uncommitted: false, atMs: part.readAtMs ?? part.openedAtMs }] : []),
-  ]);
-  return lines.sort((a, b) => (b.atMs ?? 0) - (a.atMs ?? 0));
-}
 
 export function FileCard({ mark, light, branchOf, nowMs }: { mark: Mark; light: FieldLight | null; branchOf: (worktreeId: string) => string; nowMs: number }) {
   const t = useTranslations('workStatus');
@@ -40,12 +29,12 @@ export function FileCard({ mark, light, branchOf, nowMs }: { mark: Mark; light: 
       </p>
       {light?.isNew ? <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('field.newFile')}</p> : null}
       <ul className="mt-1.5 grid gap-0.5">
-        {linesOf(mark.parts).map(({ key, part, uncommitted, atMs }) => (
-          <li key={key} className="flex h-5.5 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-            <Owner session={part.session} />
-            {t(uncommitted ? 'field.changed' : 'field.read')}
-            {part.session === null && part.worktreeId ? <BranchName branch={branchOf(part.worktreeId)} className="min-w-0 text-[color:var(--color-text-tertiary)]" /> : null}
-            {atMs === null ? null : <span className="ml-auto flex-none tabular-nums text-[color:var(--color-text-tertiary)]">{t(uncommitted ? 'field.changedAgo' : 'age.ago', { age: words(stepAgeOf(Math.min(atMs, nowMs), nowMs, 'active').text) })}</span>}
+        {mark.parts.map(({ session, path: file, worktreeId, atMs }) => (
+          <li key={`${worktreeId}:${file}`} className="flex h-5.5 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+            <Owner session={session} />
+            {t('field.changed')}
+            {session === null ? <BranchName branch={branchOf(worktreeId)} className="min-w-0 text-[color:var(--color-text-tertiary)]" /> : null}
+            {atMs === null ? null : <span className="ml-auto flex-none tabular-nums text-[color:var(--color-text-tertiary)]">{t('field.changedAgo', { age: words(stepAgeOf(Math.min(atMs, nowMs), nowMs, 'active').text) })}</span>}
           </li>
         ))}
       </ul>

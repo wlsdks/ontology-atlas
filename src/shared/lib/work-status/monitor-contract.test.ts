@@ -31,7 +31,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 600_000,
           endedAtMs: NOW_MS - 599_000,
           failed: false,
-          files: [{ worktreeId: 'feat-export-csv', path: 'src/export/rows.ts', act: 'read' }],
         },
         {
           seq: 0,
@@ -40,7 +39,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 120_000,
           endedAtMs: NOW_MS - 119_000,
           failed: false,
-          files: [{ worktreeId: 'feat-export-csv', path: 'src/export/csv.ts', act: 'change' }],
         },
         {
           seq: 1,
@@ -49,7 +47,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 45_000,
           endedAtMs: null,
           failed: false,
-          files: [],
         },
       ],
     },
@@ -66,7 +63,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 90_000,
           endedAtMs: NOW_MS - 80_000,
           failed: true,
-          files: [],
         },
       ],
     },
@@ -104,10 +100,6 @@ const LIGHTS: FieldLightsRead = {
     {
       dot: 0,
       path: 'src/export/csv.ts',
-      hands: [
-        { pid: 301, subagent: null, readAtMs: NOW_MS - 200_000, changedAtMs: NOW_MS - 119_000 },
-        { pid: 301, subagent: 1, readAtMs: NOW_MS - 240_000, changedAtMs: null },
-      ],
       uncommitted: [
         { worktreeId: 'feat-export-csv', changedAtMs: NOW_MS - 119_000 },
         { worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 700_000 },
@@ -118,15 +110,13 @@ const LIGHTS: FieldLightsRead = {
     {
       dot: 4,
       path: 'src/dates/format.ts',
-      hands: [{ pid: 302, subagent: null, readAtMs: NOW_MS - 400_000, changedAtMs: null }],
-      uncommitted: [],
+      uncommitted: [{ worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 400_000 }],
       isNew: false,
       isFolder: false,
     },
     {
       dot: 11,
       path: 'notes/',
-      hands: [],
       uncommitted: [{ worktreeId: 'feat-export-csv', changedAtMs: null }],
       isNew: true,
       isFolder: true,

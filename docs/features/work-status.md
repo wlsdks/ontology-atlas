@@ -268,9 +268,9 @@ count. Past five sessions a row is two lines with a count.
 No row moves, enters or grows while the pointer or focus is in the list, and for
 one second after; a new wait then shows as a button on the list's first line.
 While the list is scrolled, new steps wait behind **2 new steps**. An opened row
-holds the newest steps, the files read and not committed, each list opening to
-the last 15 minutes, its commits, its subagents and background jobs, and the map
-concepts that cite its files by path.
+holds the newest steps, opening to the last 15 minutes, the files not committed,
+its commits, its subagents and background jobs, and the map concepts that cite
+its files by path.
 
 **With no session on the page** the list and the field give way to what the last
 agents left behind; a finished session still listed counts as one. **No agent is
@@ -289,19 +289,16 @@ turns it on or reads it again.
 
 **The field**, at the right, is one dot for each file of the repository, all of
 one size, grouped by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
-so. The dot of a file a session certainly opened is lit in that session's colour:
-a disc when read, a square while it is not committed, a glow for the first minute, and
+so. The dot of a file not committed is lit as a square in the colour of the session
+that works in its worktree, with a glow for the first minute, and
 a ring when it is not committed in two worktrees, with **See 7 files** to list
-them. The words name worktrees, never who edited: Git does not say who. A step
-lights a file only when it ended without error, names it by a literal path, and
-Git tracks it; a variable, a wildcard, a loop or `|| true` lights nothing. A
+them. The words name worktrees, never who edited: Git does not say who. A
 worktree with no session, or shared by two, has grey squares.
 
-Pointing at a row leaves its session's lights alone. A lit dot names its file,
-who read it and where it is not committed; a press opens the session with that
-file marked. A grey dot's name is asked for only under the pointer. When a
-session's file was not read back 15 minutes, the heading says **steps known from
-09:21**; a worktree too large to draw is counted there too. Nothing is painted
+Pointing at a row leaves its session's lights alone. A lit dot names its file
+and where it is not committed; a press opens the session with that
+file marked. A grey dot's name is asked for only under the pointer. A worktree too
+large to draw is counted in the heading. Nothing is painted
 while nothing changes.
 
 ## Timeline

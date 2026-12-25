@@ -91,7 +91,7 @@ const trailOf = (endMs: number, samples: readonly SampleSession[]): StepTrailRea
     steps: COMMANDS.filter(([hand]) => hand === index)
       .toSorted((a, b) => b[1] - a[1])
       .map(([, from, to, line, kind, failed], seq) => ({
-        seq, tool: "Bash", startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false, files: [],
+        seq, tool: "Bash", startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false,
         line: { words: line.split(" "), description: null, scriptLines: null, kind },
       })),
   })),

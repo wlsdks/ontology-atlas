@@ -199,8 +199,7 @@ test.describe("Monitor's sessions", () => {
     const world = monitorWorld(nowMs, [gone, stays]);
     await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 1440, height: 900 });
     const line = { words: ["cat", "src/kept.ts"], description: null, scriptLines: null, kind: null };
-    const file = { worktreeId, path: "src/kept.ts", act: "read" as const };
-    await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false, files: [file] }] }] });
+    await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false }] }] });
     const opened = page.getByTestId("monitor-opened");
     await rowOf(page, gone.name).click();
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");

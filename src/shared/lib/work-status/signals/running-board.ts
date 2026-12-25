@@ -19,6 +19,7 @@ import type {
   WorktreeRow,
 } from '../tauri-work-status';
 import { compareText } from '../../locale-text/text-order';
+import { readStoredJson, writeStoredJson } from '../../preferences/preference-storage/browser-storage';
 import { RUN_CLOCK_SPAN_S } from './step-age';
 import { creditedFilesOf, type CreditedFiles } from './computer-table';
 import { sessionNameOf } from './session-name';
@@ -902,12 +903,24 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
 export const boardAgents = (board: RunningBoard): RunningAgent[] => board.groups.flatMap(group => group.agents);
 
 const seenListeners = new Set<() => void>();
-let seenKeys: ReadonlySet<string> = new Set();
+/** Past this many the oldest are not kept through a reload. */
+const SEEN_KEPT = 200;
+const SEEN_KEY = 'ontology-atlas:work-status:seen-finishes';
 
-/**
- * The finishes the person has looked at, in page memory only: a reload forgets them, so a finished
- * agent may show once more.
- */
+function storedSeen(): ReadonlySet<string> {
+  const stored = readStoredJson(SEEN_KEY, 'session');
+  return new Set(Array.isArray(stored) ? stored.filter(key => typeof key === 'string') : []);
+}
+
+function keepSeen(keys: ReadonlySet<string>) {
+  seenKeys = keys;
+  writeStoredJson(SEEN_KEY, [...keys].slice(-SEEN_KEPT), 'session');
+  seenListeners.forEach(listener => listener());
+}
+
+let seenKeys = storedSeen();
+
+/** The finishes the person has looked at. They stay through a reload of the page and go as Atlas quits. */
 export const runningSeen = {
   read: (): ReadonlySet<string> => seenKeys,
   subscribe(listener: () => void) {
@@ -918,11 +931,9 @@ export const runningSeen = {
   },
   mark(key: string) {
     if (seenKeys.has(key)) return;
-    seenKeys = new Set([...seenKeys, key]);
-    seenListeners.forEach(listener => listener());
+    keepSeen(new Set([...seenKeys, key]));
   },
   reset() {
-    seenKeys = new Set();
-    seenListeners.forEach(listener => listener());
+    keepSeen(new Set());
   },
 };

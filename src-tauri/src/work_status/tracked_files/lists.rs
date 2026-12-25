@@ -82,11 +82,6 @@ fn held_lists() -> MutexGuard<'static, Option<Lists>> {
 }
 
 /// The lists held now; empty until read, and 10 s after the last ask.
-#[cfg(any(target_os = "macos", all(test, not(windows))))]
-pub(in crate::work_status) fn current(root: &Path) -> Arc<TrackedFiles> {
-    held(root).files
-}
-
 pub(in crate::work_status) fn held(root: &Path) -> Lists {
     held_lists()
         .as_ref()
@@ -169,7 +164,7 @@ impl Lists {
             let Some(listing) = listing else {
                 if let Some(held) = held {
                     worktrees.push(held.clone());
-                    names.push((folder, id, Names::Kept));
+                    names.push((id, Names::Kept));
                 } else {
                     not_listed.push(id);
                 }
@@ -183,7 +178,7 @@ impl Lists {
                     read_at: now,
                     ..held.clone()
                 });
-                names.push((folder, id, Names::Kept));
+                names.push((id, Names::Kept));
                 continue;
             }
             changed = true;
@@ -193,7 +188,7 @@ impl Lists {
                 read_at: listed_lately.unwrap_or(now),
                 unlisted: listing.as_ref().err().copied(),
             });
-            names.push((folder, id, Names::Read(listing.unwrap_or_default())));
+            names.push((id, Names::Read(listing.unwrap_or_default())));
         }
         if !changed && worktrees.len() == self.worktrees.len() {
             return Self { not_listed, ..self };
