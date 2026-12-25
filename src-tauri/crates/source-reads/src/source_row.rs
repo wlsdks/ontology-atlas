@@ -3,7 +3,7 @@
 use confined_files::{FileStamp, sha256_digest};
 
 use crate::file_outline::OutlineDeclaration;
-use crate::kept_files::is_settled;
+use crate::kept_declarations::is_settled;
 use crate::opened_file::OpenedFile;
 use crate::refusal_reason::RefusalReason;
 use crate::selector::{ReadTarget, SourceReadSelector};
@@ -121,6 +121,14 @@ pub struct CallerSite {
     pub line: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Searched {
+    Nothing,
+    EveryFile,
+    /// The repository holds more source files than one walk lists.
+    FilesUpToTheLimit,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadRow {
     pub path: String,
@@ -146,6 +154,8 @@ pub struct ReadRow {
     pub context_omitted: Vec<OmittedPart>,
     pub callers: Vec<CallerSite>,
     pub deciding: Option<String>,
+    /// How much of the repository its callers and callees were looked for in.
+    pub searched: Searched,
     pub family: Option<String>,
     pub next: Option<NextRead>,
 }

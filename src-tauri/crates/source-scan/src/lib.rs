@@ -117,7 +117,7 @@ pub use import_scan::{
 pub use source_language::{SourceLanguage, extension_of, extension_of_file};
 pub use source_outline::{
     Declaration, DeclarationKind, OUTLINE_DECLARATION_LIMIT, Outline, outline_parsed,
-    outline_signature, outline_text,
+    outline_signature, outline_text, rust_impl_subject, rust_subject_of,
 };
 pub use source_scan_error::{ScanErrorCode, SourceScanError};
 pub use source_stamp::{GitSourceState, read_git_source_state};

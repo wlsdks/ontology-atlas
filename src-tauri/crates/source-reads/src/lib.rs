@@ -22,7 +22,7 @@ mod declaration_span;
 mod declaration_survey;
 mod file_outline;
 mod import_bindings;
-mod kept_files;
+mod kept_declarations;
 mod name_scans;
 mod opened_file;
 mod path_policy;
@@ -45,10 +45,10 @@ pub use selector::{
     MAX_SELECTORS, ReadTarget, SelectorRefusal, SourceReadSelector, parse_source_reads,
 };
 pub use session_reads::{ReadRange, ReadsUnder, SessionReads};
-pub use source_evidence::{AGGREGATE_TEXT_BYTES, read_source_evidence};
+pub use source_evidence::{AGGREGATE_TEXT_BYTES, ReadRequest, read_source_evidence};
 pub use source_lines::line_count;
 pub use source_reads_text::{fit_source_reads, render_source_reads};
 pub use source_row::{
     AskedFor, Callee, CallerSite, ContextPart, ContextRole, NextRead, OmittedPart, OutlineRow,
-    ReadRow, SourceEvidence, SourceRow,
+    ReadRow, Searched, SourceEvidence, SourceRow,
 };

@@ -4,6 +4,7 @@
 use serde::Serialize;
 
 use crate::citable_unit::{Unit, UnitPlace};
+use crate::office_xml::PartStop;
 use crate::read_units::{Checksums, cut_units};
 use crate::source_format::SourceFormat;
 use crate::unit_sink::UnitSink;
@@ -25,6 +26,9 @@ pub struct WholeSource {
     pub units: Vec<Unit>,
     /// Reading stopped partway, so the units hold only the part before it.
     pub stopped: bool,
+    /// Each part of a DOCX or XLSX that was not read to its end.
+    #[serde(skip)]
+    pub stops: Vec<PartStop>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -86,6 +90,7 @@ pub fn read_whole_source(bytes: &[u8], extension: &str) -> Result<WholeSource, U
         units: collector.units,
         stopped: cut.stopped(),
         note: cut.note(),
+        stops: cut.stops,
     })
 }
 

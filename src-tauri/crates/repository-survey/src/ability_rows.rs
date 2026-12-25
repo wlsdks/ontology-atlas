@@ -21,6 +21,7 @@ use crate::declaration_index::{DeclarationIndex, declaration_index};
 use crate::declaring_line::declaring_line;
 use crate::documented_abilities::{Documents, VocabularyFile, documented_abilities};
 use crate::entry_points::{EntryPoint, executable_name};
+use crate::entry_signals::RUST_MAIN_LINE;
 use crate::js_pattern::js_regex;
 use crate::jvm_file_facts::JvmFileFacts;
 use crate::jvm_rows::jvm_rows;
@@ -36,8 +37,11 @@ use crate::unit_collection::Collection;
 pub const ABILITY_LIMIT: usize = 120;
 const SCAN_UNITS: usize = 256 * 1024;
 
-static MAIN_LINE: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r#"^func main\(\)|^fn main\(\)|^if __name__ == ["']__main__["']"#));
+static MAIN_LINE: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(&format!(
+        r#"^func main\(\)|{RUST_MAIN_LINE}|^if __name__ == ["']__main__["']"#
+    ))
+});
 
 #[derive(Debug, Default)]
 pub struct AbilityRows {

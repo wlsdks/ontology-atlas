@@ -16,9 +16,11 @@ use crate::product_index::{DeclarationRow, ProductIndex};
 /// A spec answering to more files than this names no one module (`utils`).
 const MODULE_FILES: usize = 8;
 
+/// Adds `value` to the list of `key` once. All of one value's keys are added before the next value's,
+/// so a repeat can only be the last entry.
 fn push_unique(map: &mut HashMap<String, Vec<String>>, key: String, value: &str) {
     let list = map.entry(key).or_default();
-    if !list.iter().any(|held| held == value) {
+    if list.last().is_none_or(|held| held != value) {
         list.push(value.to_string());
     }
 }
@@ -26,7 +28,6 @@ fn push_unique(map: &mut HashMap<String, Vec<String>>, key: String, value: &str)
 pub struct DeclarationSurvey {
     /// name, and `*.name` for a `Receiver.name` method, to the declarations of it.
     index: HashMap<String, Vec<DeclarationRow>>,
-    by_path: HashMap<String, HashMap<String, Vec<DeclarationRow>>>,
     stems: HashMap<String, Vec<String>>,
     suffixes: HashMap<String, Vec<String>>,
     folders: HashMap<String, Vec<String>>,
@@ -48,33 +49,11 @@ impl DeclarationSurvey {
                 }
             }
         }
-        let mut by_path: HashMap<String, HashMap<String, Vec<DeclarationRow>>> = HashMap::new();
-        for (key, rows) in &index {
-            for row in rows {
-                by_path
-                    .entry(row.path.clone())
-                    .or_default()
-                    .entry(key.clone())
-                    .or_default()
-                    .push(row.clone());
-            }
-        }
-        let mut paths: Vec<&str> = products
-            .files
-            .iter()
-            .map(|file| file.path.as_str())
-            .collect();
-        let known: HashSet<&str> = paths.iter().copied().collect();
-        paths.extend(
-            by_path
-                .keys()
-                .map(String::as_str)
-                .filter(|path| !known.contains(path)),
-        );
         let mut stems = HashMap::new();
         let mut suffixes = HashMap::new();
         let mut folders = HashMap::new();
-        for path in paths {
+        for file in &products.files {
+            let path = file.path.as_str();
             push_unique(&mut folders, dirname(path), path);
             for stem in stems_of(path) {
                 push_unique(&mut stems, stem.clone(), path);
@@ -85,7 +64,6 @@ impl DeclarationSurvey {
         }
         Self {
             index,
-            by_path,
             stems,
             suffixes,
             folders,
@@ -119,29 +97,21 @@ impl DeclarationSurvey {
         list
     }
 
-    /// Declarations of `key` in `list`, by whichever side is smaller: the name's rows or the files.
+    /// Declarations of `key` in the files of `list`, in its order.
     pub fn rows_among(&self, list: &[String], key: &str) -> Vec<DeclarationRow> {
         if list.is_empty() {
             return Vec::new();
         }
-        let all = self.index.get(key).map_or(&[][..], Vec::as_slice);
-        if all.len() <= list.len() {
-            let set: HashSet<&str> = list.iter().map(String::as_str).collect();
-            return all
-                .iter()
-                .filter(|row| set.contains(row.path.as_str()))
-                .cloned()
-                .collect();
-        }
-        list.iter()
-            .flat_map(|path| {
-                self.by_path
-                    .get(path)
-                    .and_then(|names| names.get(key))
-                    .cloned()
-                    .unwrap_or_default()
-            })
-            .collect()
+        let place_of: HashMap<&str, usize> = list.iter().map(String::as_str).zip(0..).collect();
+        let mut rows: Vec<(usize, &DeclarationRow)> = self
+            .index
+            .get(key)
+            .into_iter()
+            .flatten()
+            .filter_map(|row| Some((*place_of.get(row.path.as_str())?, row)))
+            .collect();
+        rows.sort_by_key(|(place, _)| *place);
+        rows.into_iter().map(|(_, row)| row.clone()).collect()
     }
 
     /// Every file in one folder (a Go package).

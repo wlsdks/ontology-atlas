@@ -57,7 +57,7 @@ const VENDORED: [&str; 6] = [
     "third-party",
     "thirdparty",
 ];
-const TESTS: [&str; 11] = [
+const TESTS: [&str; 13] = [
     "__fixtures__",
     "__mocks__",
     "__tests__",
@@ -69,8 +69,9 @@ const TESTS: [&str; 11] = [
     "spec",
     "specs",
     "test",
+    "testdata",
+    "tests",
 ];
-const MORE_TESTS: [&str; 2] = ["testdata", "tests"];
 /// The last word of a folder that holds tests of one sort, such as `runtime-tests` or `web-e2e`.
 const TESTS_OF_A_SORT: [&str; 2] = ["e2e", "tests"];
 const BENCHMARKS: [&str; 5] = ["bench", "benches", "benchmark", "benchmarks", "gobench"];
@@ -106,6 +107,9 @@ static TEST_FILE: LazyLock<Regex> = LazyLock::new(|| {
         r"(?i)(?:^test_[^\n\r\x{2028}\x{2029}]+\.py$|_test\.(?:go|py)$|(?:^|_)tests?\.rs$|\.(?:test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|^conftest\.py$)",
     )
 });
+/// `CartTests.cs`, `CartTest.java`: a file named after the class of tests it holds.
+static TEST_CLASS_FILE: LazyLock<Regex> =
+    LazyLock::new(|| js_regex(r"[a-z0-9]Tests?\.(?:cs|java|kts?|swift|scala|groovy|php)$"));
 static BENCH_FILE: LazyLock<Regex> =
     LazyLock::new(|| js_regex(r"(?i)(?:_bench\.|^bench_|\.bench\.)"));
 static GENERATED_FILE: LazyLock<Regex> = LazyLock::new(|| {
@@ -180,12 +184,21 @@ fn holds(folders: &[String], names: &[&str]) -> bool {
         .any(|folder| names.contains(&folder.as_str()))
 }
 
-fn holds_tests_of_a_sort(folders: &[String]) -> bool {
-    folders.iter().any(|folder| {
-        folder
-            .rsplit_once(['-', '_'])
-            .is_some_and(|(_, last_word)| TESTS_OF_A_SORT.contains(&last_word))
-    })
+/// Whether a folder's name says it holds tests: a word of [`TESTS`], or one of a sort as each
+/// language writes it, such as `runtime-tests`, `Shop.Tests` or `ShopTests`.
+fn is_test_folder(name: &str) -> bool {
+    let lowered = name.to_lowercase();
+    let last_word_is = |separators: &[char], words: &[&str]| {
+        lowered
+            .rsplit_once(separators)
+            .is_some_and(|(_, last_word)| words.contains(&last_word))
+    };
+    TESTS.contains(&lowered.as_str())
+        || last_word_is(&['-', '_'], &TESTS_OF_A_SORT)
+        || last_word_is(&['.'], &["test", "tests"])
+        || name
+            .strip_suffix("Tests")
+            .is_some_and(|subject| subject.ends_with(|last: char| last.is_ascii_alphanumeric()))
 }
 
 /// Whether a program wrote the file, by its name or the banner in its first bytes.
@@ -205,10 +218,9 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     if is_generated(path, text) {
         return SourceClass::Generated;
     }
-    if holds(&folders, &TESTS)
-        || holds(&folders, &MORE_TESTS)
-        || holds_tests_of_a_sort(&folders)
+    if parts.iter().any(|folder| is_test_folder(folder))
         || TEST_FILE.is_match(name)
+        || TEST_CLASS_FILE.is_match(name)
     {
         return SourceClass::Test;
     }
@@ -338,6 +350,26 @@ mod tests {
             "Makefile",
         ] {
             assert!(!names_written_code(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn tests_are_known_by_the_names_dotnet_java_and_xcode_give_them() {
+        for path in [
+            "src/Shop.Tests/Cart.cs",
+            "src/Shop.UnitTests/Cart.cs",
+            "ShopTests/Cart.swift",
+            "src/Shop/CartTests.cs",
+            "shop/CartTest.java",
+        ] {
+            assert_eq!(class_of(path, ""), SourceClass::Test, "{path}");
+        }
+        for path in [
+            "src/Latest/Contest.cs",
+            "src/latest.kt",
+            "src/Greatests/a.cs",
+        ] {
+            assert_eq!(class_of(path, ""), SourceClass::Product, "{path}");
         }
     }
 }

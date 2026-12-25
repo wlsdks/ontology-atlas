@@ -4,12 +4,12 @@
 //! analysis never reach this file: `retired_arguments` refuses them first.
 
 use source_reads::{
-    fit_source_reads, parse_source_reads, read_source_evidence, render_source_reads,
+    ReadRequest, fit_source_reads, parse_source_reads, read_source_evidence, render_source_reads,
 };
 
 use super::argument_checks::{optional_boolean, optional_non_blank_text, optional_text_list};
 use super::import_scan_target::ScanTarget;
-use super::kept_survey::kept_survey;
+use super::kept_survey::{kept_survey, survey_if_current, vault_below};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
@@ -41,8 +41,13 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         // keys that exclude each other.
         let selectors = parse_source_reads(&selectors)
             .map_err(|refusal| ToolError::invalid(refusal.message))?;
-        let read = read_source_evidence(target.source_root(), &selectors, &ignore, &|| {
-            context.was_cancelled()
+        let read = read_source_evidence(&ReadRequest {
+            root: target.source_root(),
+            selectors: &selectors,
+            ignore: &ignore,
+            vault_exclusion: vault_below(target.root(), &context.config().vault_root),
+            current_survey: &|| survey_if_current(context, &target, &ignore),
+            cancelled: &|| context.was_cancelled(),
         });
         let evidence = fit_source_reads(&target.label, &read);
         context

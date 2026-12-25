@@ -1,5 +1,7 @@
 //! The one entry: the bytes of a raw source and its extension in, the window of citable units out.
 
+use std::borrow::Cow;
+
 use crate::citable_unit::Unit;
 use crate::docx_units::offer_docx_units;
 use crate::office_xml::PartStop;
@@ -43,15 +45,15 @@ pub(crate) enum Checksums {
 /// What a source was read as, besides the units its sink was offered.
 pub(crate) struct Cut {
     pub(crate) format: SourceFormat,
-    note: Option<String>,
-    stops: Vec<PartStop>,
+    notes: Vec<String>,
+    pub(crate) stops: Vec<PartStop>,
 }
 
 impl Cut {
     fn unread(format: SourceFormat, note: String) -> Self {
         Self {
             format,
-            note: Some(note),
+            notes: vec![note],
             stops: Vec::new(),
         }
     }
@@ -60,16 +62,27 @@ impl Cut {
         !self.stops.is_empty()
     }
 
-    /// The note and a note for each stop, in order, as one, or `None` when there are none.
+    /// The notes and one for each stop, in order, as one, or `None` when there are none.
     pub(crate) fn note(&self) -> Option<String> {
         let notes: Vec<String> = self
-            .note
+            .notes
             .iter()
             .cloned()
             .chain(self.stops.iter().map(PartStop::note))
             .collect();
         (!notes.is_empty()).then(|| notes.join(" "))
     }
+}
+
+/// The text of a file read as UTF-8, with a note when part of it is not.
+fn text_of<'a>(bytes: &'a [u8], notes: &mut Vec<String>) -> Cow<'a, str> {
+    let text = String::from_utf8_lossy(bytes);
+    if matches!(text, Cow::Owned(_)) {
+        notes.push(
+            "Part of the file is not UTF-8 text, and each byte sequence that could not be read is shown as U+FFFD: do not quote those places. Save the file as UTF-8 to read all of it.".to_string(),
+        );
+    }
+    text
 }
 
 /// Offers every unit of `bytes`, the file named `<something>.<extension>`, to `sink`; of an XLSX,
@@ -88,7 +101,7 @@ pub(crate) fn cut_units(
         );
         return Ok(Cut::unread(SourceFormat::Binary, note));
     }
-    let mut note = None;
+    let mut notes = Vec::new();
     let mut stops = Vec::new();
     match format {
         SourceFormat::Docx => {
@@ -98,7 +111,11 @@ pub(crate) fn cut_units(
                 .ok_or(UnitsError::MissingPart {
                     part: "word/document.xml",
                 })?;
-            note = offer_docx_units(&String::from_utf8_lossy(&document), sink, &mut stops);
+            notes.extend(offer_docx_units(
+                &String::from_utf8_lossy(&document),
+                sink,
+                &mut stops,
+            ));
         }
         SourceFormat::Xlsx => {
             let mut archive = ZipArchive::open(bytes, checksums)?;
@@ -110,13 +127,13 @@ pub(crate) fn cut_units(
             } else {
                 b','
             };
-            let unclosed = offer_table_units(&String::from_utf8_lossy(bytes), delimiter, sink);
-            note = unclosed.map(|line| {
+            let unclosed = offer_table_units(&text_of(bytes, &mut notes), delimiter, sink);
+            notes.extend(unclosed.map(|line| {
                 format!("Unclosed quoted record begins at physical line r{line}; its raw remainder was retained as one unit through EOF. This is not a full CSV/TSV validity check.")
-            });
+            }));
         }
-        SourceFormat::Text => offer_line_units(&String::from_utf8_lossy(bytes), sink),
-        SourceFormat::Html => offer_html_units(&String::from_utf8_lossy(bytes), sink),
+        SourceFormat::Text => offer_line_units(&text_of(bytes, &mut notes), sink),
+        SourceFormat::Html => offer_html_units(&text_of(bytes, &mut notes), sink),
         SourceFormat::Pdf => {
             return Ok(Cut::unread(
                 format,
@@ -134,7 +151,7 @@ pub(crate) fn cut_units(
     }
     Ok(Cut {
         format,
-        note,
+        notes,
         stops,
     })
 }

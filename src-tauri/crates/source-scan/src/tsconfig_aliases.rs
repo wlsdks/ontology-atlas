@@ -1,7 +1,8 @@
-//! The `compilerOptions.paths` aliases each TypeScript or JavaScript file is resolved with, read as
-//! the compiler reads them: the root `tsconfig.json` and its `extends` chain, and for a
-//! solution-style root (`references` and no `paths` of its own) the referenced project whose
-//! `files` or `include` cover the file.
+//! The `compilerOptions.paths` aliases and the `baseUrl` each TypeScript or JavaScript file is
+//! resolved with, read as the compiler reads them: the nearest `tsconfig.json` (else
+//! `jsconfig.json`) at or above the file and its `extends` chain, and for a solution-style config
+//! (`references` and no `paths` of its own) the referenced project whose `files` or `include` cover
+//! the file. A config that gives neither leaves the file to the next one above it.
 //!
 //! A child's `compilerOptions` win over its parent's key by key; `baseUrl`, `paths`, `files`,
 //! `include` and `exclude` stay relative to the config that declares them, and `${configDir}`
@@ -11,12 +12,13 @@
 //! looked at. A census answers for configs named `tsconfig*.json` or `jsconfig*.json` only, and
 //! for no `node_modules` package.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use answer_format::collation::compare_text;
-use confined_files::{is_credential_name, is_hidden_name};
+use confined_files::{is_credential_name, is_hidden_name, names_hidden_or_credential_file};
 
 use crate::config_json::Json;
 use crate::path_facts::{PathFacts, relative_slash, resolve_below};
@@ -27,7 +29,9 @@ use crate::script_resolution::is_absolute_specifier;
 pub const MAX_CONFIG_DEPTH: usize = 8;
 /// The most configs one scan looks for or reads, `package.json` files of an `extends` package
 /// included.
-pub const MAX_CONFIG_STEPS: usize = 256;
+pub const MAX_CONFIG_STEPS: usize = 4_096;
+/// The configs a folder may hold; the first one there governs it.
+const CONFIG_NAMES: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
 const CONFIG_DIR: &str = "${configDir}";
 /// What TypeScript leaves out when a config names no `exclude`.
@@ -63,6 +67,11 @@ impl PathAlias {
         }
     }
 
+    /// Whether it applies to every specifier, the packages outside the repository included.
+    pub fn is_catch_all(&self) -> bool {
+        self.pattern == "*"
+    }
+
     /// The paths `spec` maps to, in the order the targets are written, or `None` when the alias
     /// does not apply.
     pub fn candidates(&self, spec: &str) -> Option<Vec<PathBuf>> {
@@ -94,80 +103,137 @@ impl PathAlias {
     }
 }
 
-/// The alias sets of a repository and which one each file is resolved with.
+/// What one config says of the specifiers its files write.
 #[derive(Debug, Default)]
-pub struct TsconfigAliases {
-    /// Each set longest prefix first. Set 0 is the root config's own, possibly empty.
-    sets: Vec<Vec<PathAlias>>,
-    /// The projects a solution-style root references, in the order it lists them.
+pub struct AliasSet {
+    /// Longest prefix first.
+    paths: Vec<PathAlias>,
+    base_url: Option<PathBuf>,
+}
+
+impl AliasSet {
+    fn is_empty(&self) -> bool {
+        self.paths.is_empty() && self.base_url.is_none()
+    }
+
+    /// The alias that decides `spec` and the paths it maps to: the first that applies.
+    pub fn alias_for(&self, spec: &str) -> Option<(&PathAlias, Vec<PathBuf>)> {
+        self.paths
+            .iter()
+            .find_map(|alias| Some((alias, alias.candidates(spec)?)))
+    }
+
+    /// `spec` as a path from `baseUrl`.
+    pub fn below_base_url(&self, spec: &str) -> Option<PathBuf> {
+        let base = self.base_url.as_ref()?;
+        (!names_hidden_or_credential_file(spec)).then(|| resolve_below(base, spec))
+    }
+}
+
+/// The alias sets of a repository and which one each file is resolved with. Configs are read when
+/// a file below them is first asked about.
+pub struct TsconfigAliases<'facts, 'files> {
+    reader: RefCell<ConfigReader<'facts, 'files>>,
+    /// Set 0 is empty: the one of a file no config says anything about.
+    sets: RefCell<Vec<Rc<AliasSet>>>,
+    governing: RefCell<HashMap<PathBuf, Option<Rc<Governing>>>>,
+}
+
+/// The config of a folder, as its files meet it.
+struct Governing {
+    /// The projects a solution-style config references, in the order it lists them.
     projects: Vec<Project>,
     /// The set of a file no referenced project covers.
     uncovered: usize,
 }
 
-#[derive(Debug)]
 struct Project {
     scope: Scope,
     set: usize,
 }
 
-impl TsconfigAliases {
-    /// The set `file` (a `/`-separated path below the root) is resolved with: the first
-    /// referenced project that covers it, in the order the root lists them, as the language
-    /// server picks one.
+impl<'facts, 'files> TsconfigAliases<'facts, 'files> {
+    pub fn new(facts: &'facts PathFacts<'files>) -> Self {
+        Self {
+            reader: RefCell::new(ConfigReader::new(facts)),
+            sets: RefCell::new(vec![Rc::default()]),
+            governing: RefCell::default(),
+        }
+    }
+
+    /// The set `file` (a `/`-separated path below the root) is resolved with: that of the nearest
+    /// config that has one, and in a solution-style config that of the first referenced project
+    /// that covers the file, in the order it lists them, as the language server picks one.
     pub fn set_for(&self, file: &str) -> usize {
-        self.projects
+        let root = self.reader.borrow().facts.root();
+        let path = resolve_below(root, file);
+        path.ancestors()
+            .skip(1)
+            .take_while(|folder| folder.starts_with(root))
+            .filter_map(|folder| self.governing(folder))
+            .map(|config| {
+                config
+                    .projects
+                    .iter()
+                    .find(|project| project.scope.covers(file))
+                    .map_or(config.uncovered, |project| project.set)
+            })
+            .find(|set| !self.set(*set).is_empty())
+            .unwrap_or(0)
+    }
+
+    pub fn set(&self, set: usize) -> Rc<AliasSet> {
+        self.sets.borrow().get(set).cloned().unwrap_or_default()
+    }
+
+    fn add(&self, set: AliasSet) -> usize {
+        let mut sets = self.sets.borrow_mut();
+        sets.push(Rc::new(set));
+        sets.len() - 1
+    }
+
+    fn governing(&self, folder: &Path) -> Option<Rc<Governing>> {
+        if let Some(known) = self.governing.borrow().get(folder) {
+            return known.clone();
+        }
+        let config = self.read_governing(folder).map(Rc::new);
+        self.governing
+            .borrow_mut()
+            .insert(folder.to_path_buf(), config.clone());
+        config
+    }
+
+    fn read_governing(&self, folder: &Path) -> Option<Governing> {
+        let mut reader = self.reader.borrow_mut();
+        let path = CONFIG_NAMES
             .iter()
-            .find(|project| project.scope.covers(file))
-            .map_or(self.uncovered, |project| project.set)
+            .map(|name| folder.join(name))
+            .find(|path| reader.may_look_at(path) && reader.facts.is_file(path))?;
+        let config = reader.resolve(&path, &mut Vec::new())?;
+        let own = config.alias_set();
+        let mut projects = Vec::new();
+        if own.paths.is_empty() {
+            let mut referenced = Vec::new();
+            reader.collect_projects(&config, 1, &mut HashSet::from([path]), &mut referenced);
+            projects.extend(referenced.into_iter().map(|(scope, set)| Project {
+                scope,
+                set: self.add(set),
+            }));
+        }
+        // A file no project covers is one the compiler would check in an inferred project with no
+        // `paths` at all. It is still most likely written against the repository's aliases (a
+        // script beside the app, a config at the root), so it takes the first referenced project
+        // that has some, and only without one the config's own.
+        let uncovered = projects
+            .iter()
+            .map(|project| project.set)
+            .find(|set| !self.set(*set).is_empty())
+            .unwrap_or_else(|| self.add(own));
+        Some(Governing {
+            projects,
+            uncovered,
+        })
     }
-
-    /// The aliases of set `set`, longest prefix first.
-    pub fn aliases(&self, set: usize) -> &[PathAlias] {
-        self.sets.get(set).map_or(&[], Vec::as_slice)
-    }
-}
-
-/// The aliases of the repository at the root `facts` reads; none when it has no readable
-/// `tsconfig.json`.
-pub fn read_tsconfig_aliases(facts: &PathFacts<'_>) -> TsconfigAliases {
-    let mut reader = ConfigReader::new(facts);
-    let root_config = facts.root().join("tsconfig.json");
-    let Some(root) = reader.resolve(&root_config, &mut Vec::new()) else {
-        return TsconfigAliases::default();
-    };
-    let own = root.aliases();
-    if !own.is_empty() || root.references.is_empty() {
-        return TsconfigAliases {
-            sets: vec![own],
-            ..TsconfigAliases::default()
-        };
-    }
-    let mut seen = HashSet::from([root_config]);
-    let mut referenced = Vec::new();
-    reader.collect_projects(&root, 1, &mut seen, &mut referenced);
-    let mut aliases = TsconfigAliases {
-        sets: vec![own],
-        ..TsconfigAliases::default()
-    };
-    for (scope, set) in referenced {
-        aliases.sets.push(set);
-        aliases.projects.push(Project {
-            scope,
-            set: aliases.sets.len() - 1,
-        });
-    }
-    // A file no project covers is one the compiler would check in an inferred project with no
-    // `paths` at all. It is still most likely written against the repository's aliases (a
-    // script beside the app, a config at the root), so it takes the first referenced project
-    // that has some, and only without one the root's own.
-    aliases.uncovered = aliases
-        .projects
-        .iter()
-        .map(|project| project.set)
-        .find(|set| !aliases.aliases(*set).is_empty())
-        .unwrap_or(0);
-    aliases
 }
 
 /// A text of a config and the folder of the config that wrote it.
@@ -245,6 +311,18 @@ struct Config {
 }
 
 impl Config {
+    fn alias_set(&self) -> AliasSet {
+        AliasSet {
+            paths: self.aliases(),
+            base_url: self.base_url(),
+        }
+    }
+
+    fn base_url(&self) -> Option<PathBuf> {
+        let written = self.options.base_url.as_ref()?;
+        Some(self.place(&written.value, &written.folder))
+    }
+
     /// The aliases its `paths` declare, longest prefix first. A target is relative to `baseUrl`
     /// when one is set, else to the config that declares `paths`.
     fn aliases(&self) -> Vec<PathAlias> {
@@ -254,10 +332,7 @@ impl Config {
         let Some(entries) = paths.value.as_object() else {
             return Vec::new();
         };
-        let base = self.options.base_url.as_ref().map_or_else(
-            || paths.folder.clone(),
-            |base_url| self.place(&base_url.value, &base_url.folder),
-        );
+        let base = self.base_url().unwrap_or_else(|| paths.folder.clone());
         let mut aliases: Vec<PathAlias> = entries
             .iter()
             .filter_map(|(pattern, targets)| {
@@ -554,7 +629,7 @@ impl<'facts, 'files> ConfigReader<'facts, 'files> {
         config: &Config,
         depth: usize,
         seen: &mut HashSet<PathBuf>,
-        found: &mut Vec<(Scope, Vec<PathAlias>)>,
+        found: &mut Vec<(Scope, AliasSet)>,
     ) {
         if depth > MAX_CONFIG_DEPTH {
             return;
@@ -566,11 +641,11 @@ impl<'facts, 'files> ConfigReader<'facts, 'files> {
             let Some(project) = self.resolve(reference, &mut Vec::new()) else {
                 continue;
             };
-            let aliases = project.aliases();
-            if aliases.is_empty() && !project.references.is_empty() {
+            let set = project.alias_set();
+            if set.paths.is_empty() && !project.references.is_empty() {
                 self.collect_projects(&project, depth + 1, seen, found);
             } else {
-                found.push((project.scope(self.facts.root()), aliases));
+                found.push((project.scope(self.facts.root()), set));
             }
         }
     }
@@ -590,21 +665,17 @@ mod tests {
     use super::*;
     use crate::planted_tree::PlantedTree;
 
-    fn read(tree: &PlantedTree) -> (TsconfigAliases, PathBuf) {
+    /// The first path `spec` maps to for `file`, below the root.
+    fn mapped(tree: &PlantedTree, file: &str, spec: &str) -> Option<String> {
         let source = tree.source();
         let facts = PathFacts::new(&source);
-        (read_tsconfig_aliases(&facts), tree.root().to_path_buf())
-    }
-
-    /// The first path `spec` maps to for `file`, below the root.
-    fn mapped(aliases: &TsconfigAliases, root: &Path, file: &str, spec: &str) -> Option<String> {
-        let set = aliases.set_for(file);
-        aliases
-            .aliases(set)
-            .iter()
-            .find_map(|alias| alias.candidates(spec))
-            .and_then(|candidates| candidates.into_iter().next())
-            .and_then(|path| relative_slash(root, &path))
+        let aliases = TsconfigAliases::new(&facts);
+        let set = aliases.set(aliases.set_for(file));
+        let first = set
+            .alias_for(spec)
+            .and_then(|(_, candidates)| candidates.into_iter().next())
+            .or_else(|| set.below_base_url(spec))?;
+        relative_slash(tree.root(), &first)
     }
 
     #[test]
@@ -623,18 +694,14 @@ mod tests {
                 r#"{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["lib/*"] } } }"#,
             ),
         ]);
-        let (aliases, root) = read(&tree);
+        assert_eq!(mapped(&tree, "src/a.ts", "@/b").as_deref(), Some("src/b"));
         assert_eq!(
-            mapped(&aliases, &root, "src/a.ts", "@/b").as_deref(),
-            Some("src/b")
-        );
-        assert_eq!(
-            mapped(&aliases, &root, "tools/x.ts", "@/b").as_deref(),
+            mapped(&tree, "tools/x.ts", "@/b").as_deref(),
             Some("tools/lib/b")
         );
         // Excluded from the app and covered by no other project: the first project with paths.
         assert_eq!(
-            mapped(&aliases, &root, "src/a.test.ts", "@/b").as_deref(),
+            mapped(&tree, "src/a.test.ts", "@/b").as_deref(),
             Some("src/b")
         );
     }
@@ -652,15 +719,14 @@ mod tests {
                 r#"{ "compilerOptions": { "baseUrl": ".", "paths": { "~/*": ["src/*"], "${configDir}-root": ["${configDir}/main"] } } }"#,
             ),
         ]);
-        let (aliases, root) = read(&tree);
         // `paths` from the base, `baseUrl` from the child, relative to the child's folder.
         assert_eq!(
-            mapped(&aliases, &root, "web/a.ts", "~/b").as_deref(),
+            mapped(&tree, "web/a.ts", "~/b").as_deref(),
             Some("web/src/b")
         );
         // `${configDir}` is the folder of the config the chain started from.
         assert_eq!(
-            mapped(&aliases, &root, "web/a.ts", "${configDir}-root").as_deref(),
+            mapped(&tree, "web/a.ts", "${configDir}-root").as_deref(),
             Some("main")
         );
     }
@@ -678,11 +744,7 @@ mod tests {
                 r#"{ "extends": ["./a.json", "./tsconfig.json"] }"#,
             ),
         ]);
-        let (aliases, root) = read(&tree);
-        assert_eq!(
-            mapped(&aliases, &root, "src/a.ts", "@/x").as_deref(),
-            Some("src/x")
-        );
+        assert_eq!(mapped(&tree, "src/a.ts", "@/x").as_deref(), Some("src/x"));
     }
 
     #[test]
@@ -707,8 +769,7 @@ mod tests {
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str()))
             .collect();
-        let (aliases, _) = read(&PlantedTree::new(&planted));
-        assert!(aliases.aliases(aliases.set_for("a.ts")).is_empty());
+        assert_eq!(mapped(&PlantedTree::new(&planted), "a.ts", "@/b"), None);
     }
 
     #[test]
@@ -730,8 +791,8 @@ mod tests {
             1 << 20,
         );
         let facts = PathFacts::new(&source);
-        let aliases = read_tsconfig_aliases(&facts);
-        assert!(aliases.aliases(aliases.set_for("src/a.ts")).is_empty());
+        let aliases = TsconfigAliases::new(&facts);
+        assert_eq!(aliases.set_for("src/a.ts"), 0);
     }
 
     #[test]
@@ -759,18 +820,51 @@ mod tests {
                 r#"{ "compilerOptions": { "paths": { "~/*": ["./lib/*"] } } }"#,
             ),
         ]);
-        let (aliases, root) = read(&tree);
         // A subpath with `.json` added, and `${configDir}` naming the extending config's folder.
         assert_eq!(
-            mapped(&aliases, &root, "app/main.ts", "~/x").as_deref(),
+            mapped(&tree, "app/main.ts", "~/x").as_deref(),
             Some("app/src/x")
         );
         // A bare package through its `tsconfig` pointer; `paths` stay relative to the package
         // config that declares them.
         assert_eq!(
-            mapped(&aliases, &root, "tools/run.ts", "~/y").as_deref(),
+            mapped(&tree, "tools/run.ts", "~/y").as_deref(),
             Some("node_modules/shared-config/lib/y")
         );
+    }
+
+    /// The usual workspace: each application has its own config and the root has none that names it.
+    #[test]
+    fn a_file_is_resolved_with_the_nearest_config_that_has_aliases() {
+        let tree = PlantedTree::new(&[
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "paths": { "@/*": ["shared/*"] } } }"#,
+            ),
+            (
+                "apps/web/tsconfig.json",
+                r#"{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }"#,
+            ),
+            (
+                "apps/api/tsconfig.json",
+                r#"{ "compilerOptions": { "strict": true } }"#,
+            ),
+            (
+                "apps/old/jsconfig.json",
+                r#"{ "compilerOptions": { "baseUrl": "code" } }"#,
+            ),
+        ]);
+        for (file, spec, expected) in [
+            ("apps/web/src/deep/a.ts", "@/b", "apps/web/src/b"),
+            ("apps/api/a.ts", "@/b", "shared/b"),
+            ("apps/old/code/a.js", "views/b", "apps/old/code/views/b"),
+        ] {
+            assert_eq!(
+                mapped(&tree, file, spec).as_deref(),
+                Some(expected),
+                "{file}"
+            );
+        }
     }
 
     #[test]

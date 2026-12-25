@@ -58,6 +58,8 @@ impl DeclarationKind {
 pub struct Declaration {
     /// 1-based.
     pub line: usize,
+    /// The line its text ends on.
+    pub last_line: usize,
     pub kind: DeclarationKind,
     pub name: String,
     pub signature: String,
@@ -112,6 +114,7 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
             let line = at.start_position().row;
             outline.declarations.push(Declaration {
                 line: line + 1,
+                last_line: last_row(at) + 1,
                 kind,
                 name,
                 signature: outline_signature(lines.get(line).copied().unwrap_or("")),
@@ -121,6 +124,13 @@ pub fn outline_parsed(parsed: &ParsedSource<'_>) -> Outline {
         stack.extend(next.into_iter().rev());
     }
     finish(outline)
+}
+
+/// The last row that holds text of `node`: one that ends with a line break ends on the row before.
+fn last_row(node: Node<'_>) -> usize {
+    let end = node.end_position();
+    let ends_with_break = end.column == 0 && end.row > node.start_position().row;
+    end.row - usize::from(ends_with_break)
 }
 
 fn finish(mut outline: Outline) -> Outline {
@@ -495,6 +505,64 @@ fn rust<'tree>(
     }
 }
 
+/// What follows `impl` and its generics in the first line of a Rust `impl` block; `None` for any
+/// other line.
+fn after_impl_keyword(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    let after = line
+        .strip_prefix("unsafe ")
+        .map_or(line, str::trim_start)
+        .strip_prefix("impl")?;
+    if !after.starts_with(['<', ' ']) {
+        return None;
+    }
+    let after = after.trim_start();
+    if !after.starts_with('<') {
+        return Some(after);
+    }
+    let mut depth = 0usize;
+    let mut before = ' ';
+    for (index, character) in after.char_indices() {
+        match character {
+            '<' => depth += 1,
+            // The arrow of `Fn() -> T` closes nothing.
+            '>' if before != '-' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return after.get(index + 1..).map(str::trim_start);
+        }
+        before = character;
+    }
+    None
+}
+
+/// The type a Rust `impl` block adds to, given its first line: `Cart` for
+/// `impl<T> fmt::Display for shop::Cart<T> {`.
+pub fn rust_impl_subject(line: &str) -> Option<&str> {
+    after_impl_keyword(line).map(rust_subject_of)
+}
+
+/// The type an outline's Rust declaration adds to, given its name: `Cart` for `Cart`, `Cart<T>` and
+/// `fmt::Display for shop::Cart<T>`.
+pub fn rust_subject_of(name: &str) -> &str {
+    let name = name.split(" where ").next().unwrap_or(name);
+    let subject = name
+        .rsplit_once(" for ")
+        .map_or(name, |(_, subject)| subject);
+    let borrowed = subject.trim_start_matches('&');
+    let without_lifetime = borrowed
+        .strip_prefix('\'')
+        .and_then(|rest| rest.split_once(' '))
+        .map_or(borrowed, |(_, rest)| rest);
+    let named = without_lifetime
+        .trim_start_matches("mut ")
+        .trim_start_matches("dyn ");
+    let ends = |character: char| !(":._".contains(character) || character.is_alphanumeric());
+    let path = named.split(ends).next().unwrap_or(named);
+    path.rsplit("::").next().unwrap_or(path)
+}
+
 /// `Display for Foo` for `impl<T> Display for Foo<T> {`: what the impl is for, as it is written.
 fn rust_impl_name(parsed: &ParsedSource<'_>, node: Node<'_>) -> String {
     let header_end = node
@@ -505,32 +573,7 @@ fn rust_impl_name(parsed: &ParsedSource<'_>, node: Node<'_>) -> String {
         .get(node.start_byte()..header_end)
         .unwrap_or("")
         .trim();
-    let after_keyword = header
-        .strip_prefix("unsafe")
-        .map_or(header, str::trim_start)
-        .strip_prefix("impl")
-        .unwrap_or(header)
-        .trim_start();
-    let without_generics = if after_keyword.starts_with('<') {
-        let mut depth = 0usize;
-        let mut end = 0usize;
-        for (index, character) in after_keyword.char_indices() {
-            match character {
-                '<' => depth += 1,
-                '>' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        end = index + 1;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        after_keyword.get(end..).unwrap_or("").trim_start()
-    } else {
-        after_keyword
-    };
+    let without_generics = after_impl_keyword(header).unwrap_or(header);
     without_generics
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -851,5 +894,25 @@ const LIMIT: u32 = 3;
         let outline = outline_text(SourceLanguage::JavaScript, &source).expect("parsed");
         assert_eq!(outline.declarations.len(), OUTLINE_DECLARATION_LIMIT);
         assert!(outline.truncated);
+    }
+
+    #[test]
+    fn an_impl_names_the_type_it_adds_to() {
+        for (line, subject) in [
+            ("impl Cart {", Some("Cart")),
+            (
+                "unsafe impl<T: Into<String>> Send for Cart<T> {",
+                Some("Cart"),
+            ),
+            (
+                "impl<F: Fn() -> u8> From<F> for shop::Cart<F> where F: Copy {",
+                Some("Cart"),
+            ),
+            ("impl Read for &'a mut Cart<'a> {", Some("Cart")),
+            ("impl dyn Shop {", Some("Shop")),
+            ("implement();", None),
+        ] {
+            assert_eq!(rust_impl_subject(line), subject, "{line}");
+        }
     }
 }

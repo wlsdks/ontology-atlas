@@ -3,13 +3,14 @@
 //!
 //! Relative specifiers are tried against the extensions TypeScript tries (and a `.js` specifier
 //! finds the `.ts` source beside it, as NodeNext writes them); the repository's declared workspace
-//! packages, the `paths` of the config that covers the importing file ([`crate::tsconfig_aliases`])
-//! and the `@/` convention come next; anything else is a package. Each distinct specifier is
+//! packages, the `paths` and the `baseUrl` of the config that covers the importing file
+//! ([`crate::tsconfig_aliases`]) and the `@/` convention come next; anything else is a package. Each distinct specifier is
 //! resolved once per scan and alias set.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use crate::config_json::Json;
 use crate::import_edges::{Findings, UnresolvedReason};
@@ -19,8 +20,10 @@ use crate::source_walk::IgnoredNames;
 use crate::tsconfig_aliases::TsconfigAliases;
 use crate::workspace_packages::WorkspacePackage;
 
-const RESOLVE_EXTENSIONS: [&str; 8] =
-    [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".cts"];
+/// A declaration file comes last: the code beside it says more.
+const RESOLVE_EXTENSIONS: [&str; 9] = [
+    ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".cts", ".d.ts",
+];
 
 /// The place a specifier leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,28 +40,27 @@ enum Placement {
 
 pub struct ScriptResolver<'facts, 'files> {
     facts: &'facts PathFacts<'files>,
-    aliases: TsconfigAliases,
+    aliases: TsconfigAliases<'facts, 'files>,
     workspace: Vec<WorkspacePackage>,
     relative: RefCell<HashMap<(PathBuf, String), Option<PathBuf>>>,
     /// The alias set of each importing file.
     alias_sets: RefCell<HashMap<String, usize>>,
     /// What a specifier leads to under each alias set.
     named: RefCell<HashMap<(usize, String), Placement>>,
+    /// The `package.json` of each package asked about.
+    manifests: RefCell<HashMap<PathBuf, Option<Rc<Json>>>>,
 }
 
 impl<'facts, 'files> ScriptResolver<'facts, 'files> {
-    pub fn new(
-        facts: &'facts PathFacts<'files>,
-        aliases: TsconfigAliases,
-        workspace: Vec<WorkspacePackage>,
-    ) -> Self {
+    pub fn new(facts: &'facts PathFacts<'files>, workspace: Vec<WorkspacePackage>) -> Self {
         Self {
             facts,
-            aliases,
+            aliases: TsconfigAliases::new(facts),
             workspace,
             relative: RefCell::default(),
             alias_sets: RefCell::default(),
             named: RefCell::default(),
+            manifests: RefCell::default(),
         }
     }
 
@@ -117,7 +119,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         if let Some(known) = self.relative.borrow().get(&key) {
             return known.clone();
         }
-        let found = resolve_relative(self.facts, spec, directory);
+        let found = resolve_candidate(self.facts, &resolve_below(directory, spec));
         self.relative.borrow_mut().insert(key, found.clone());
         found
     }
@@ -202,15 +204,23 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         }
     }
 
-    fn entry_candidates(&self, package_root: &Path, subpath: &str) -> Vec<PathBuf> {
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        let manifest = self
+    fn manifest_of(&self, package_root: &Path) -> Option<Rc<Json>> {
+        let mut manifests = self.manifests.borrow_mut();
+        if let Some(known) = manifests.get(package_root) {
+            return known.clone();
+        }
+        let text = self
             .facts
             .files()
-            .read_text(&package_root.join("package.json"))
-            .ok()
-            .and_then(|text| Json::parse(&text));
-        if let Some(manifest) = &manifest {
+            .read_text(&package_root.join("package.json"));
+        let manifest = text.ok().and_then(|text| Json::parse(&text)).map(Rc::new);
+        manifests.insert(package_root.to_path_buf(), manifest.clone());
+        manifest
+    }
+
+    fn entry_candidates(&self, package_root: &Path, subpath: &str) -> Vec<PathBuf> {
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if let Some(manifest) = self.manifest_of(package_root) {
             if subpath.is_empty() {
                 for field in ["source", "module", "main", "types"] {
                     if let Some(entry) = manifest.get(field).and_then(Json::as_text) {
@@ -232,18 +242,22 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         candidates
     }
 
-    /// The `paths` of alias set `set` (the first alias that matches decides), then the `@/`
-    /// convention.
+    /// The `paths` of alias set `set` (the first alias that matches decides), its `baseUrl`, then
+    /// the `@/` convention. A specifier that only an alias for everything matched may still be a
+    /// package.
     fn alias_placement(&self, set: usize, spec: &str) -> Placement {
-        for alias in self.aliases.aliases(set) {
-            let Some(candidates) = alias.candidates(spec) else {
-                continue;
-            };
-            for base in candidates {
-                if let Some(resolved) = resolve_candidate(self.facts, &base) {
-                    return Placement::File(resolved);
-                }
-            }
+        let set = self.aliases.set(set);
+        let alias = set.alias_for(spec);
+        let mapped = alias
+            .iter()
+            .flat_map(|(_, candidates)| candidates.iter().cloned());
+        if let Some(found) = mapped
+            .chain(set.below_base_url(spec))
+            .find_map(|base| resolve_candidate(self.facts, &base))
+        {
+            return Placement::File(found);
+        }
+        if alias.is_some_and(|(alias, _)| !alias.is_catch_all()) {
             return Placement::Missing;
         }
         let Some(sub_path) = spec.strip_prefix("@/") else {
@@ -278,13 +292,16 @@ pub(crate) fn is_absolute_specifier(spec: &str) -> bool {
             && spec.as_bytes().first().is_some_and(u8::is_ascii_alphabetic))
 }
 
-/// The file `base` names: itself, with an extension, or the index of the folder it names.
+/// The file `base` names: itself, with an extension, or the index of the folder it names. A `.js`
+/// name also finds the `.ts` source beside it, since NodeNext writes the runtime name in the
+/// source.
 fn resolve_candidate(facts: &PathFacts<'_>, base: &Path) -> Option<PathBuf> {
     if facts.is_file(base) {
         return Some(base.to_path_buf());
     }
+    let source_base = strip_runtime_extension(base);
     for extension in RESOLVE_EXTENSIONS {
-        let candidate = with_suffix(base, extension);
+        let candidate = with_suffix(&source_base, extension);
         if facts.is_file(&candidate) {
             return Some(candidate);
         }
@@ -306,23 +323,6 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut text = path.as_os_str().to_os_string();
     text.push(suffix);
     PathBuf::from(text)
-}
-
-/// A relative specifier. A `.js` specifier also finds the `.ts` source beside it, since
-/// TypeScript's NodeNext writes the runtime name in the source.
-fn resolve_relative(facts: &PathFacts<'_>, spec: &str, directory: &Path) -> Option<PathBuf> {
-    let base = resolve_below(directory, spec);
-    if facts.is_file(&base) {
-        return Some(base);
-    }
-    let source_base = strip_runtime_extension(&base);
-    for extension in RESOLVE_EXTENSIONS {
-        let candidate = with_suffix(&source_base, extension);
-        if facts.is_file(&candidate) {
-            return Some(candidate);
-        }
-    }
-    index_of_folder(facts, &base)
 }
 
 fn strip_runtime_extension(path: &Path) -> PathBuf {
@@ -382,8 +382,7 @@ mod tests {
     fn resolve(repo: &PlantedTree, from: &str, spec: &str) -> Findings {
         let source = repo.source();
         let facts = PathFacts::new(&source);
-        let aliases = crate::tsconfig_aliases::read_tsconfig_aliases(&facts);
-        let resolver = ScriptResolver::new(&facts, aliases, Vec::new());
+        let resolver = ScriptResolver::new(&facts, Vec::new());
         let mut findings = Findings::default();
         let import = ScriptImport {
             specifier: spec.to_string(),
@@ -491,6 +490,38 @@ mod tests {
         assert_eq!(
             target(&resolve(&repo, "src/views/home.tsx", "@/shared/ui")),
             Some("src/shared/ui.ts")
+        );
+    }
+
+    #[test]
+    fn a_config_that_maps_everything_or_sets_a_base_url_leaves_packages_outside() {
+        let repo = repo(&[
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "baseUrl": "src", "paths": { "*": ["../types/*"], "@/*": ["*"] } } }"#,
+            ),
+            ("types/legacy.d.ts", ""),
+            ("src/components/button.tsx", ""),
+            ("src/a.ts", ""),
+        ]);
+        for (spec, file) in [
+            ("legacy", "types/legacy.d.ts"),
+            ("components/button", "src/components/button.tsx"),
+            ("@/components/button.js", "src/components/button.tsx"),
+        ] {
+            assert_eq!(
+                target(&resolve(&repo, "src/a.ts", spec)),
+                Some(file),
+                "{spec}"
+            );
+        }
+        assert_eq!(
+            resolve(&repo, "src/a.ts", "react").external[0].spec,
+            "react"
+        );
+        assert_eq!(
+            resolve(&repo, "src/a.ts", "@/gone").unresolved[0].reason,
+            UnresolvedReason::AliasNotFound
         );
     }
 }

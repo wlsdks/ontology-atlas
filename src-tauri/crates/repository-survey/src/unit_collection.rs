@@ -222,16 +222,15 @@ fn walk_source_files(
         })
     };
     let mut found: Vec<(String, PathBuf)> = Vec::new();
+    let mut truncated = false;
     let mut visit = |entry: &Entry<'_>| {
-        if found.len() >= MAX_FILES {
-            return Flow::Stop;
-        }
         if entry.kind == EntryKind::File {
+            if found.len() >= MAX_FILES {
+                truncated = true;
+                return Flow::Stop;
+            }
             if let Some(relative) = relative_below(&root, entry.path) {
                 found.push((relative, entry.path.to_path_buf()));
-            }
-            if found.len() >= MAX_FILES {
-                return Flow::Stop;
             }
         }
         Flow::Continue
@@ -243,7 +242,6 @@ fn walk_source_files(
         &admit,
         &mut visit,
     );
-    let truncated = found.len() >= MAX_FILES;
     (found, truncated)
 }
 

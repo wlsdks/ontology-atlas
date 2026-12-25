@@ -10,7 +10,9 @@ use crate::opened_file::OpenedFile;
 use crate::read_environment::ReadEnvironment;
 use crate::refusal_reason::RefusalReason;
 use crate::selector::{MAX_LINES, ReadTarget, SourceReadSelector};
-use crate::source_row::{AskedFor, NextRead, OutlineRow, ReadRow, ServedVersion, SourceRow};
+use crate::source_row::{
+    AskedFor, NextRead, OutlineRow, ReadRow, Searched, ServedVersion, SourceRow,
+};
 use crate::symbol_context::{CONTEXT_BYTES, symbol_context};
 
 pub const RANGE_BYTES: usize = 8 * 1024;
@@ -182,6 +184,11 @@ pub fn read_one(
         ReadTarget::Symbol { symbol, .. } if declaration.is_some() => Some(symbol.clone()),
         _ => None,
     };
+    let searched = match &context {
+        None => Searched::Nothing,
+        Some(_) if environment.products().is_partial => Searched::FilesUpToTheLimit,
+        Some(_) => Searched::EveryFile,
+    };
     let (direct_callees, parts, omitted, callers, deciding) = match context {
         Some(found) => (
             Some(found.callees),
@@ -219,6 +226,7 @@ pub fn read_one(
         context_omitted: omitted,
         callers,
         deciding,
+        searched,
         family: None,
         next,
     }))

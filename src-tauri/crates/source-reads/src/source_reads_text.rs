@@ -8,7 +8,9 @@ use repository_survey::{SURVEY_RESPONSE_CHARS, repo_text};
 
 use crate::read_one::outline_line;
 use crate::refusal_reason::RefusalReason;
-use crate::source_row::{AskedFor, NextRead, OutlineRow, ReadRow, SourceEvidence, SourceRow};
+use crate::source_row::{
+    AskedFor, NextRead, OutlineRow, ReadRow, Searched, SourceEvidence, SourceRow,
+};
 
 fn short_repo_text(value: &str) -> String {
     repo_text(value, 160)
@@ -211,6 +213,9 @@ fn read_lines(row: &ReadRow) -> Vec<String> {
     }
     if let Some(deciding) = &row.deciding {
         lines.push(format!("Deciding: {deciding}"));
+    }
+    if row.searched == Searched::FilesUpToTheLimit {
+        lines.push("Searched in part: the repository holds more source files than one walk lists, so callers and callees in the rest are missing here.".to_string());
     }
     if !row.request_complete {
         lines.push("Cut: the requested lines stopped at the 8 KiB range limit.".to_string());

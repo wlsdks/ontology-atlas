@@ -84,6 +84,11 @@ fn survey_of(cache: &SurveyCache, folder: &Path) -> Arc<Survey> {
     survey_asked(cache, folder, &asked())
 }
 
+fn current_survey(cache: &SurveyCache, folder: &Path) -> Option<Arc<Survey>> {
+    let root = root_of(folder);
+    cache.survey_if_current(&root, &DiskSource::new(&root, 1024 * 1024), &asked())
+}
+
 fn lines_of(survey: &Survey, path: &str) -> Option<usize> {
     survey
         .collection
@@ -107,9 +112,12 @@ fn an_untouched_repository_keeps_its_survey_and_a_rewritten_tracked_file_replace
     assert!(Arc::ptr_eq(&first, &survey_of(&cache, &top)));
 
     plant(&top, "src/a.ts", TWO_LINES);
+    assert!(current_survey(&cache, &top).is_none(), "no survey is made");
     let second = survey_of(&cache, &top);
     assert!(!Arc::ptr_eq(&first, &second));
     assert_eq!(lines_of(&second, "src/a.ts"), Some(2));
+    let current = current_survey(&cache, &top).expect("the kept one");
+    assert!(Arc::ptr_eq(&second, &current));
 }
 
 #[test]

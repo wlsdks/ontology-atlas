@@ -1,17 +1,20 @@
 //! The product files of a repository and what each declares, from the walk the breadth map uses
 //! (no link, no hidden or credential file, no ignored folder), so a symbol read can say which
-//! file a callee is in and where its callers are. Walked once per call and only when a symbol
-//! read needs it; the declarations are the ones the survey's single read of each file produced.
+//! file a callee is in and where its callers are. Taken from the survey the server keeps, or walked
+//! once for a call when there is none; the declarations are the ones the survey's single read of each file produced.
 
-use std::sync::Arc;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
 
-use confined_files::{DiskSource, SourceRoot};
+use confined_files::{DiskSource, SourceFiles, SourceRoot};
 use repository_survey::{
-    CollectOptions, SurveyFiles, SurveyedFile, collect_source_units, git_ignored_paths,
+    CollectOptions, Collection, SurveyFiles, SurveyedFile, collect_source_units, git_ignored_paths,
 };
 
 use crate::file_outline::{OutlineDeclaration, OutlineKind, is_line_scanned};
-use crate::kept_files::{kept_line_scanned_declarations, kept_text};
+use crate::kept_declarations::kept_line_scanned_declarations;
+use crate::opened_file::MAX_FILE_BYTES;
 
 /// A survey reads a file this large as code; a larger one is data.
 const SURVEY_FILE_BYTES: usize = 1024 * 1024;
@@ -31,6 +34,8 @@ pub struct ProductFile {
 
 pub struct ProductIndex {
     pub files: Vec<ProductFile>,
+    /// The walk stopped at its file limit, so files are missing here.
+    pub is_partial: bool,
     root: SourceRoot,
 }
 
@@ -44,12 +49,8 @@ fn declarations_of(file: &SurveyedFile, root: &SourceRoot) -> Vec<DeclarationRow
         file.reading
             .iter()
             .flat_map(|read| &read.declarations)
-            .map(|declaration| OutlineDeclaration {
-                line: declaration.line,
-                kind: declaration.kind.into(),
-                name: declaration.name.clone(),
-                signature: declaration.signature.clone(),
-            })
+            .cloned()
+            .map(OutlineDeclaration::from)
             .collect()
     };
     declared
@@ -65,19 +66,25 @@ fn declarations_of(file: &SurveyedFile, root: &SourceRoot) -> Vec<DeclarationRow
 }
 
 impl ProductIndex {
-    pub fn walk(root: &SourceRoot, extra_ignore: &[String]) -> Self {
+    pub fn walk(
+        root: &SourceRoot,
+        extra_ignore: &[String],
+        vault_exclusion: Option<String>,
+    ) -> Self {
         let survey_disk = DiskSource::new(root, SURVEY_FILE_BYTES);
-        let survey_files = SurveyFiles::new(&survey_disk);
-        let git_ignored = git_ignored_paths(root.as_path());
         let collection = collect_source_units(
-            &survey_files,
+            &SurveyFiles::new(&survey_disk),
             &CollectOptions {
                 ignore: extra_ignore,
-                vault_exclusion: None,
-                git_ignored: &git_ignored,
-                earlier_files: &std::collections::HashMap::new(),
+                vault_exclusion,
+                git_ignored: &git_ignored_paths(root.as_path()),
+                earlier_files: &HashMap::new(),
             },
         );
+        Self::of(&collection, root)
+    }
+
+    pub fn of(collection: &Collection, root: &SourceRoot) -> Self {
         let files = collection
             .product_files_listed()
             .map(|file| ProductFile {
@@ -87,12 +94,24 @@ impl ProductIndex {
             .collect();
         Self {
             files,
+            is_partial: collection.truncated,
             root: root.clone(),
         }
     }
 
     /// The text of one product file, empty past the size a read opens or when unreadable.
-    pub fn text_of(&self, path: &str) -> Arc<str> {
-        kept_text(&self.root, path)
+    pub fn text_of(&self, path: &str) -> String {
+        let absolute = absolute_below(&self.root, path);
+        DiskSource::new(&self.root, MAX_FILE_BYTES)
+            .read_text(&absolute)
+            .map_or_else(|_| String::new(), Cow::into_owned)
     }
+}
+
+/// `path`, `/`-separated below `root`, as the disk names it.
+pub fn absolute_below(root: &SourceRoot, path: &str) -> PathBuf {
+    path.split('/')
+        .fold(root.as_path().to_path_buf(), |folder, part| {
+            folder.join(part)
+        })
 }

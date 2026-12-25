@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use confined_files::{EntryKind, ProbeFolder, has_no_git_entry, is_repository_top_of, real_path};
-use hardened_git::{GitInvocation, run_git};
+use hardened_git::{GitInvocation, GitOutput, run_git};
 use sha2::{Digest, Sha256};
 
 use crate::composed_name::composed;
@@ -30,27 +30,33 @@ pub struct GitState {
     pub files: Vec<String>,
 }
 
-fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, ProbeError> {
+fn output_of(root: &Path, args: &[&str]) -> Result<GitOutput, ProbeError> {
     let owned: Vec<String> = args
         .iter()
         .map(|argument| (*argument).to_string())
         .collect();
     let mut invocation = GitInvocation::new(root, &owned);
     invocation.max_output = GIT_MAX_OUTPUT;
-    let output = run_git(invocation)?;
-    if output.success() {
-        return Ok(output.stdout);
-    }
-    let detail = output
-        .stderr_text()
+    Ok(run_git(invocation)?)
+}
+
+fn failure_of(output: &GitOutput) -> ProbeError {
+    let message = output.stderr_text();
+    let detail = message
         .lines()
         .find(|line| !line.trim().is_empty())
         .unwrap_or("unknown git error")
-        .trim()
-        .to_string();
-    Err(ProbeError::Git(format!(
-        "git source inspection failed: {detail}"
-    )))
+        .trim();
+    ProbeError::Git(format!("git source inspection failed: {detail}"))
+}
+
+fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, ProbeError> {
+    let output = output_of(root, args)?;
+    if output.success() {
+        Ok(output.stdout)
+    } else {
+        Err(failure_of(&output))
+    }
 }
 
 /// Why the repository around a folder does not stand for its code. The words are this program's own:
@@ -248,11 +254,15 @@ fn hash_changed_file(
     Ok(())
 }
 
-fn head_commit(root: &Path) -> String {
-    run(root, &["rev-parse", "--quiet", "--verify", "HEAD"]).map_or_else(
-        |_| NO_COMMITS_YET.to_string(),
-        |bytes| String::from_utf8_lossy(&bytes).trim().to_string(),
-    )
+/// The commit `HEAD` names. Git answers a branch with no commit yet by its code alone; any other
+/// failure says nothing about the branch.
+fn head_commit(root: &Path) -> Result<String, ProbeError> {
+    let output = output_of(root, &["rev-parse", "--quiet", "--verify", "HEAD"])?;
+    match output.code {
+        Some(0) => Ok(output.stdout_text().trim().to_string()),
+        Some(1) => Ok(NO_COMMITS_YET.to_string()),
+        _ => Err(failure_of(&output)),
+    }
 }
 
 pub fn inspect_git_state(
@@ -261,7 +271,7 @@ pub fn inspect_git_state(
 ) -> Result<GitState, ProbeError> {
     let root = folder.path();
     let index = index_lines(root, excluded)?;
-    let revision = head_commit(root);
+    let revision = head_commit(root)?;
     let status = filter_status(
         &run(
             root,

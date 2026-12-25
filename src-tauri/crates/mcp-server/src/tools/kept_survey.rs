@@ -15,7 +15,7 @@ const SURVEY_FILE_BYTES: usize = 1024 * 1024;
 
 /// The folder the vault lies in below `root`, `/`-separated; `None` when the vault is the root or
 /// outside it.
-fn vault_below(root: &std::path::Path, vault_root: &std::path::Path) -> Option<String> {
+pub fn vault_below(root: &std::path::Path, vault_root: &std::path::Path) -> Option<String> {
     let below = vault_root.strip_prefix(root).ok()?;
     let parts: Vec<String> = below
         .components()
@@ -63,6 +63,19 @@ pub fn survey_from_disk(
     context.survey_cache().survey(
         target.source_root(),
         &files,
+        &asked_of(context, target, ignore),
+    )
+}
+
+/// The kept survey of the target when it is still true, for a call that can do without one.
+pub fn survey_if_current(
+    context: &CallContext<'_>,
+    target: &ScanTarget,
+    ignore: &[String],
+) -> Option<Arc<Survey>> {
+    context.survey_cache().survey_if_current(
+        target.source_root(),
+        &target.source_with_limit(SURVEY_FILE_BYTES),
         &asked_of(context, target, ignore),
     )
 }

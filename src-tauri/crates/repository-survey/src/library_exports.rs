@@ -129,6 +129,12 @@ fn start_list(
     }
 }
 
+/// A line of Python without its comment. No import and no `__all__` holds a text a `#` could be part
+/// of.
+fn before_comment(line: &str) -> &str {
+    line.split('#').next().unwrap_or(line)
+}
+
 /// The import and export statements of an entry file, read in one forward pass: a list that opens
 /// on one line is carried to the line that closes it, and dropped past 200 lines or 500 names, or
 /// when another statement starts first.
@@ -136,7 +142,8 @@ fn export_statements(text: &str, python: bool) -> Vec<Statement> {
     let mut statements = Vec::new();
     let mut open: Option<OpenList> = None;
     for raw in bounded_lines(text) {
-        let line = trim_end(&raw);
+        let code = if python { before_comment(&raw) } else { &raw };
+        let line = trim_end(code);
         let starts = if python {
             PY_STARTS.is_match(line)
         } else {
@@ -616,5 +623,13 @@ mod tests {
         assert_eq!(posix_join("a/b", "../c"), "a/c");
         assert_eq!(posix_join(".", "./x"), "x");
         assert_eq!(posix_join("a", "../../x"), "../x");
+    }
+
+    #[test]
+    fn a_comment_beside_a_name_is_no_part_of_it() {
+        let text = "from .a import A  # noqa: F401\nfrom .b import (  # ours)\n    B,  # old, kept\n    C,\n)\n";
+        let statements = export_statements(text, true);
+        let names: Vec<_> = statements.iter().map(|row| row.names.join(" ")).collect();
+        assert_eq!(names, ["A", "B C"]);
     }
 }
