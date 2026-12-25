@@ -135,6 +135,11 @@ impl ConfinedPath {
         crate::stable_read::stamp_of(&self.path)
     }
 
+    /// Whether it is kept in the cloud and not on this disk, so that reading it would download it.
+    pub fn is_only_in_the_cloud(&self) -> bool {
+        crate::probe_folder::is_only_in_the_cloud(&self.path)
+    }
+
     /// The stamp of each file now, in the order given, as [`ConfinedPath::stamp`] says it for one.
     /// Files listed together in one folder are asked about together, which costs a fraction of one
     /// look per file.

@@ -89,6 +89,18 @@ pub(crate) fn is_openable_url(url: &str) -> bool {
 #[cfg(target_os = "macos")]
 const OPEN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15);
 
+/// The page of the system's settings where a person allows an app the folders that macOS guards.
+#[cfg(target_os = "macos")]
+const FOLDER_SETTINGS: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
+
+#[cfg(target_os = "macos")]
+fn show_folder_settings() -> Result<(), String> {
+    let mut command = open_command();
+    command.arg(FOLDER_SETTINGS);
+    finished_opening(command, OPEN_DEADLINE)
+}
+
 /// The one place that names `open`, which the hidden test app replaces (`scripts/walk`).
 #[cfg(any(target_os = "macos", test))]
 fn open_command() -> Command {

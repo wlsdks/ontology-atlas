@@ -35,6 +35,8 @@ export interface StartBox {
   /** The task it starts: one id for every press in it, and a failed row's own when that row is started again. */
   id: string;
   text: string;
+  /** The project the person chose for it, by its folder; `null` before they did. */
+  project: string | null;
   /** The branch the person typed; `null` takes the one shown. */
   branch: string | null;
   areOptionsOpen: boolean;
@@ -139,7 +141,7 @@ export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null
 
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -363,20 +365,24 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, project }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
   const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
 
+  /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
+  const askedAbout = new Map<string, string>();
+
   async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
+    askedAbout.set(key, repositoryPath);
     const asked = boxOf(state.boxes, key, taskOf(key));
     const preview = await link.preview(requestOf(asked, repositoryPath));
     const box = boxOf(state.boxes, key, taskOf(key));
-    if (box.id === asked.id && box.text === asked.text && box.branch === asked.branch) editBox(key, { preview });
+    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.project === asked.project) editBox(key, { preview });
     return preview;
   }
 

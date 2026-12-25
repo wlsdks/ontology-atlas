@@ -17,7 +17,7 @@ import {
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
 import { useIdleFolderPictures } from '../model/use-idle-folder-pictures';
 import { useFoldedFolders } from '../model/use-folded-folders';
-import { folderCountsLabel } from './folder-counts-label';
+import { rowContentsLabel } from './folder-counts-label';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { FolderPathLine } from './FolderPathLine';
 import { ForgetFolderButton, ForgetFolderQuestion } from './ForgetFolderButton';
@@ -188,7 +188,7 @@ export function DoorRecentVaultList({
   }, []);
 
   const namesakes = new Map<string, (string | null)[]>();
-  for (const row of listed) namesakes.set(row.name, [...(namesakes.get(row.name) ?? []), row.path]);
+  for (const row of listed) namesakes.set(row.name, [...(namesakes.get(row.name) ?? []), row.place]);
 
   return (
     <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="@container/door-list flex min-h-0 flex-col gap-1.5">
@@ -199,7 +199,7 @@ export function DoorRecentVaultList({
               <DoorRecentVaultRow
                 key={row.key}
                 row={row}
-                place={recentVaultPlace(row.path, namesakes.get(row.name) ?? [])}
+                place={recentVaultPlace(row.place, namesakes.get(row.name) ?? [])}
                 holders={holdersOf(namesakes.get(row.name) ?? [])}
                 active={row.key === activeKey}
                 nowMs={nowMs}
@@ -275,7 +275,7 @@ function DoorRecentVaultRow({
   const unreached = row.reachability === 'unknown';
   /* A folder not reached has no count to trust, whatever it last held. */
   const counts = unreached ? null : row.counts;
-  const contents = folderCountsLabel(counts, t);
+  const contents = rowContentsLabel({ projects: row.projects, counts }, t);
   const organization = counts?.organization;
   // With no document it is counted in jobs, 0 among them, as its stage says.
   const isOfJobs = organization !== undefined && organization.documents === 0;
@@ -283,7 +283,7 @@ function DoorRecentVaultRow({
   const unit = number === null ? null : t(isOfJobs ? 'jobUnit' : organization ? 'organizationUnit' : 'conceptUnit', { count: number });
   const forgettable = !row.isCurrent;
   const forget = useArmedPress(() => onForget(row.record), () => removalNote(row.record));
-  const openAriaLabel = [t('openFolder', { name: row.name }), row.path, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]
+  const openAriaLabel = [t('openFolder', { name: row.name }), row.place, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]
     .filter(Boolean)
     .join(' · ');
 
@@ -306,7 +306,7 @@ function DoorRecentVaultRow({
         disabled={busy}
         aria-label={openAriaLabel}
         aria-current={active ? 'true' : undefined}
-        title={row.path ? displayFolderPath(row.path) : undefined}
+        title={row.place ? displayFolderPath(row.place) : undefined}
         className={controlClass({
           shape: 'row',
           className: cn(ROW_GRID, 'min-h-[3.25rem] rounded-chip py-1.5', active ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]'),
@@ -369,7 +369,7 @@ function DoorRecentVaultRow({
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}
       <div className="absolute inset-y-0 right-1.5 flex items-center">
         {forgettable ? (
-          <ForgetFolderButton name={row.name} path={row.path} busy={busy} forget={forget} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
+          <ForgetFolderButton name={row.name} path={row.place} busy={busy} forget={forget} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
         ) : null}
       </div>
       </div>

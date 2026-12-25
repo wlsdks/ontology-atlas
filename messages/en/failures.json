@@ -237,5 +237,10 @@
   "fix-worktree-partly-deleted": "Only a part of the worktree could be deleted. The rest and the branch are still there. Close any program that uses a file in it, then try again.",
   "fix-worktree-locked": "This worktree is locked in Git, so Atlas left it alone. Unlock it with git worktree unlock, then try again.",
   "fix-worktree-in-use": "Atlas could not move this worktree aside to delete it, so it deleted nothing. Close any program that uses a file in it, then try again.",
-  "fix-new-files-kept": "Something was saved in this worktree while Atlas was deleting it. Atlas kept that and the branch, and the rest is deleted. Look again to see what is left."
+  "fix-new-files-kept": "Something was saved in this worktree while Atlas was deleting it. Atlas kept that and the branch, and the rest is deleted. Look again to see what is left.",
+  "projects-not-chosen-before": "Nothing was opened or closed: no projects of this folder are open any more. Pick the folder again to choose from it.",
+  "projects-not-listed": "This project is not in the list any more, so nothing changed. Look through the folder again, then choose.",
+  "projects-all-gone": "Nothing was opened. The project is not at its place: it was moved or deleted, its disk is not connected, or Atlas may not read it.",
+  "projects-holds-the-folder": "That folder holds the folder you are choosing projects from, so opening it would open every project in it. Pick a single project.",
+  "projects-listed-already": "The folder you picked is already open as another project, so nothing changed. Pick the folder where this project stands now."
 }

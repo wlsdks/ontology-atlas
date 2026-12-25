@@ -17,6 +17,18 @@ const LINKS_FOLLOWED: usize = 40;
 pub(crate) struct ListedFolder {
     pub(crate) place: PathBuf,
     pub(crate) code: MapCode,
+    pub(crate) by: ListedBy,
+}
+
+/// What stands for a folder on the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListedBy {
+    Row,
+    /// A row whose projects were chosen: only their choice grants them, and the folder is granted
+    /// nothing, so a removal records neither.
+    RowOfChoices,
+    /// The choice in a picked folder, without a row of its own.
+    Choice,
 }
 
 /// The code folders a map reads.
@@ -86,11 +98,13 @@ impl TakenOff<'_> {
     /// read code from; but none the person still lists.
     pub(super) fn vaults<'a>(&self, roots: impl IntoIterator<Item = &'a Path>) -> Narrowing {
         let (taken, left): (Vec<&Path>, Vec<&Path>) = roots.into_iter().partition(|root| {
-            !self.is_listed_still(root) && (self.holds_a_removed(root) || self.is_code_let_go(root))
+            !self.is_listed_still(root)
+                && (self.holds_a_removed(root) || self.is_code_of_a_row_let_go(root))
         });
         let added = self
             .staying
             .iter()
+            .filter(|folder| folder.by == ListedBy::Row)
             .map(|folder| comparable(&folder.place))
             .filter(|place| {
                 covers(taken.iter().copied(), place) && !covers(left.iter().copied(), place)
@@ -117,7 +131,24 @@ impl TakenOff<'_> {
     }
 
     pub(super) fn holds_a_removed(&self, root: &Path) -> bool {
-        self.leaving().any(|folder| is_within(root, &folder.place))
+        self.leaving().any(|folder| match folder.by {
+            ListedBy::Row => is_within(root, &folder.place),
+            // No root above it granted it.
+            ListedBy::RowOfChoices => comparable(root) == comparable(&folder.place),
+            // One at it is of a pick of its own, which a map in it may still stand for.
+            ListedBy::Choice => {
+                comparable(root) == comparable(&folder.place) && !self.has_a_row_in(root)
+            }
+        })
+    }
+
+    fn has_a_row_in(&self, root: &Path) -> bool {
+        (self.staying.iter())
+            .any(|folder| folder.by == ListedBy::Row && is_within(root, &folder.place))
+    }
+
+    fn is_code_of_a_row_let_go(&self, root: &Path) -> bool {
+        self.leaving().any(|folder| folder.by == ListedBy::Row) && self.is_code_let_go(root)
     }
 
     fn is_code_let_go(&self, root: &Path) -> bool {
@@ -129,9 +160,9 @@ impl TakenOff<'_> {
     }
 
     fn is_listed_still(&self, root: &Path) -> bool {
-        self.staying
-            .iter()
-            .any(|folder| comparable(&folder.place) == comparable(root))
+        self.staying.iter().any(|folder| {
+            folder.by != ListedBy::Choice && comparable(&folder.place) == comparable(root)
+        })
     }
 
     /// The removed folders, but one that another row lists by another name.

@@ -32,6 +32,10 @@ export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
 const BAR_TITLE =
   'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
 
+/** A screen above this one, named before it and pressed to go there. */
+export const TITLE_BAR_CRUMB =
+  '-mx-1.5 shrink-0 whitespace-nowrap rounded-chip px-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]' as const;
+
 /**
  * The one title bar of a workbench page, `--app-title-bar-height` tall: the open folder's switcher
  * and the page's name read as a breadcrumb, a fact on their baseline, and the page's actions on the
@@ -51,6 +55,7 @@ export function PageHeaderBar({
   actions,
   door,
   columns,
+  isOverFolders = false,
   tabsTestId,
   titleClassName,
   titleAs: Title = 'h1',
@@ -73,13 +78,16 @@ export function PageHeaderBar({
    * words that open one stand in its icon's name alone.
    */
   columns?: { from: number; content: ReactNode };
+  /** The page shows several folders at once, so the one in front is not named before its title. */
+  isOverFolders?: boolean;
   tabsTestId?: string;
   titleClassName?: string;
   /** `p` where the pane below already owns the page's one h1. */
   titleAs?: 'h1' | 'p';
   className?: string;
 }) {
-  const crumb = useFolderCrumb('bar');
+  const folder = useFolderCrumb('bar');
+  const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta));
@@ -97,7 +105,7 @@ export function PageHeaderBar({
     <>
       <TitleBarFrame className={className}>
         <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
-          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only' : 'shrink-0')}>
+          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
             {crumb ? (
               <>
                 <FolderCrumbSeat crumb={crumb} />
@@ -110,7 +118,7 @@ export function PageHeaderBar({
                   type="button"
                   data-testid={parent.testId}
                   onClick={parent.onOpen}
-                  className="-mx-1.5 shrink-0 whitespace-nowrap rounded-chip px-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+                  className={TITLE_BAR_CRUMB}
                 >
                   {parent.label}
                 </button>

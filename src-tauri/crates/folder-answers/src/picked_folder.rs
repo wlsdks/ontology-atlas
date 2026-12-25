@@ -3,11 +3,14 @@
 //! a name alone: a module called `atlas` with a README is no map, and a `projects` folder in a
 //! repository does not make the repository one.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use confined_files::{ListedName, VAULT_NOTE_MAX_BYTES, VaultRoot, vault_walk_skips_folder};
+use confined_files::{
+    ConfinedPath, ListedName, VAULT_NOTE_MAX_BYTES, VaultRoot, vault_walk_skips_folder,
+};
 use organization_documents::DocumentType;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
@@ -76,6 +79,58 @@ const FINDER_FILE: &str = ".DS_Store";
 const MAX_NOTES_READ: usize = 200;
 pub(crate) const MAX_NAMES: usize = 4000;
 
+/// How much text one look for a map may read.
+struct Allowance {
+    /// Of one note; a longer one is passed over.
+    each: u64,
+    left: Cell<u64>,
+    /// Whether a note that is only in the cloud is read, which downloads it.
+    downloads: bool,
+    /// Whether one was passed over for that.
+    has_left_some: Cell<bool>,
+}
+
+/// No map was found, and notes that would have to be downloaded were not looked at.
+#[derive(Debug, PartialEq, Eq)]
+pub struct InTheCloud;
+
+impl Allowance {
+    /// For the one folder the person picked and waits for, as every other reader of notes.
+    const fn of_a_pick() -> Self {
+        Self {
+            each: VAULT_NOTE_MAX_BYTES,
+            left: Cell::new(u64::MAX),
+            downloads: true,
+            has_left_some: Cell::new(false),
+        }
+    }
+
+    /// For one of many folders that nobody pressed. A concept is far shorter than this.
+    const fn beside_others() -> Self {
+        Self {
+            each: 256 * 1024,
+            left: Cell::new(8 * 1024 * 1024),
+            downloads: false,
+            has_left_some: Cell::new(false),
+        }
+    }
+
+    fn may_open(&self, note: &ConfinedPath) -> bool {
+        let is_left = !self.downloads && note.is_only_in_the_cloud();
+        self.has_left_some.update(|before| before || is_left);
+        !is_left
+    }
+
+    fn takes(&self, size: u64) -> bool {
+        let left = self.left.get();
+        let is_allowed = size <= self.each && size <= left;
+        if is_allowed {
+            self.left.set(left - size);
+        }
+        is_allowed
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -98,17 +153,31 @@ pub fn read_picked_folder(root: &VaultRoot) -> PickedFolder {
     let top = names_in(root, "");
     let is_code = is_code(root, &top);
     let atlas = new_map_folder(root);
-    let map = map_place(root, &top).or_else(|| {
+    let allowance = Allowance::of_a_pick();
+    let map = map_place(root, &top, &allowance).or_else(|| {
         // The folder Create made, before its first note: picking the project again goes on in it.
         // Documents with an empty folder of that name wait for nothing.
         (is_code && atlas == NewMapFolder::Empty).then(|| MAP_PLACES[0].to_string())
     });
     PickedFolder {
         is_code,
-        map_elsewhere: map.is_none().then(|| map_elsewhere(root, &top)).flatten(),
+        map_elsewhere: (map.is_none())
+            .then(|| map_elsewhere(root, &top, &allowance))
+            .flatten(),
         atlas_taken: map.as_deref() != Some(MAP_PLACES[0]) && atlas == NewMapFolder::Taken,
         map,
     }
+}
+
+/// [`PickedFolder::map`] of a folder that is looked at beside many others: the same places and the same
+/// signs, at most 8 MB of notes read in all, and none downloaded.
+pub fn map_beside_others(root: &VaultRoot) -> Result<Option<String>, InTheCloud> {
+    let allowance = Allowance::beside_others();
+    let map = map_place(root, &names_in(root, ""), &allowance);
+    if map.is_none() && allowance.has_left_some.get() {
+        return Err(InTheCloud);
+    }
+    Ok(map)
 }
 
 /// What stands where a new map would be made.
@@ -129,7 +198,7 @@ fn new_map_folder(root: &VaultRoot) -> NewMapFolder {
     }
 }
 
-fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
+fn map_place(root: &VaultRoot, top: &[ListedName], allowance: &Allowance) -> Option<String> {
     // The folder's own concepts come first: a map may hold a folder called `atlas` of its own.
     let own = NOTE_FOLDERS
         .iter()
@@ -138,13 +207,14 @@ fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
                 .any(|entry| entry.is_folder && entry.name == **folder)
         })
         .map(|folder| (*folder, true));
-    if holds_map_notes(root, std::iter::once(("", false)).chain(own)) {
+    if holds_map_notes(root, std::iter::once(("", false)).chain(own), allowance) {
         return Some(String::new());
     }
     MAP_PLACES
         .iter()
         .find(|place| {
-            holds_map_notes(root, std::iter::once((**place, true))) || holds_records(root, place)
+            holds_map_notes(root, std::iter::once((**place, true)), allowance)
+                || holds_records(root, place)
         })
         .copied()
         .or_else(|| holds_records(root, "").then_some(""))
@@ -154,7 +224,7 @@ fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
 /// The first folder, in name order, that files a map's notes as a map does: in `domains`,
 /// `capabilities` and the like right below it. One with a build of its own is a project instead.
 /// Looks directly below the picked folder, then in its `docs`.
-fn map_elsewhere(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
+fn map_elsewhere(root: &VaultRoot, top: &[ListedName], allowance: &Allowance) -> Option<String> {
     let beside = top.iter().map(|entry| (entry, String::new()));
     let documents = names_in(root, DOCUMENT_FOLDERS[0]);
     let in_documents = documents
@@ -172,7 +242,11 @@ fn map_elsewhere(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
                 .map(|entry| below(folder, &entry.name))
                 .collect();
             !holds_build_file(&names)
-                && holds_map_notes(root, filed.iter().map(|path| (path.as_str(), true)))
+                && holds_map_notes(
+                    root,
+                    filed.iter().map(|path| (path.as_str(), true)),
+                    allowance,
+                )
         })
 }
 
@@ -187,7 +261,11 @@ fn holds_records(root: &VaultRoot, folder: &str) -> bool {
 
 /// Whether a note in one of `folders` says it is a map's, each with whether its subfolders count.
 /// A project below that has its own build file, or its own place for a map, answers for itself.
-fn holds_map_notes<'a>(root: &VaultRoot, folders: impl Iterator<Item = (&'a str, bool)>) -> bool {
+fn holds_map_notes<'a>(
+    root: &VaultRoot,
+    folders: impl Iterator<Item = (&'a str, bool)>,
+    allowance: &Allowance,
+) -> bool {
     let mut pending: VecDeque<(String, bool)> = folders
         .map(|(folder, deep)| (folder.to_string(), deep))
         .collect();
@@ -214,7 +292,7 @@ fn holds_map_notes<'a>(root: &VaultRoot, folders: impl Iterator<Item = (&'a str,
                 }
             } else if is_note_file(&entry.name) {
                 notes_left -= 1;
-                if is_map_note(root, &path) {
+                if is_map_note(root, &path, allowance) {
                     return true;
                 }
             }
@@ -241,14 +319,17 @@ pub fn is_a_build_file(name: &str) -> bool {
 }
 
 /// A concept, the map's own README, or an organization document: what the note's own frontmatter says.
-fn is_map_note(root: &VaultRoot, path: &str) -> bool {
+fn is_map_note(root: &VaultRoot, path: &str, allowance: &Allowance) -> bool {
     let Some(file) = root.confined_file(Path::new(path)) else {
         return false;
     };
+    if !allowance.may_open(&file) {
+        return false;
+    }
     // The same bound as every other reader of notes: this look runs before the folder is opened.
     let is_readable = file
         .stamp()
-        .is_ok_and(|stamp| stamp.is_some_and(|stamp| stamp.size() <= VAULT_NOTE_MAX_BYTES));
+        .is_ok_and(|stamp| stamp.is_some_and(|stamp| allowance.takes(stamp.size())));
     if !is_readable {
         return false;
     }
@@ -364,6 +445,40 @@ mod tests {
 
     fn map_of(files: &[(&str, &str)]) -> Option<String> {
         picked(files).map
+    }
+
+    #[test]
+    fn beside_others_a_map_is_found_past_long_notes_that_are_not_read() {
+        let long = format!("---\nkind: domain\n---\n{}", "word ".repeat(60_000));
+        let sent = |files: Vec<(String, &str)>| {
+            use base64::Engine;
+            let files: Vec<SentFile> = (files.into_iter())
+                .map(|(relative_path, text)| SentFile {
+                    relative_path,
+                    mtime_ms: 1,
+                    bytes: Some(base64::engine::general_purpose::STANDARD.encode(text)),
+                })
+                .collect();
+            SentFolder::new(&files).expect("files")
+        };
+        let found = |files| map_beside_others(sent(files).root());
+        let domain = ("atlas/domains/pay.md".to_string(), CONCEPT);
+        assert_eq!(
+            found(vec![("export.md".into(), &long), domain.clone()]),
+            Ok(Some("atlas".into()))
+        );
+        assert_eq!(found(vec![("export.md".into(), &long)]), Ok(None));
+        // Together they are more than may be read, whatever each one is.
+        let prose = "word ".repeat(50_000);
+        let exports = || (0..40).map(|at| (format!("export-{at}.md"), prose.as_str()));
+        assert_eq!(
+            found(exports().chain([domain]).collect()),
+            Ok(Some("atlas".into()))
+        );
+        let full = format!("---\nkind: domain\n---\n{prose}");
+        let filed = ("atlas/domains/pay.md".to_string(), full.as_str());
+        assert_eq!(found(vec![filed.clone()]), Ok(Some("atlas".into())));
+        assert_eq!(found(exports().chain([filed]).collect()), Ok(None));
     }
 
     #[test]

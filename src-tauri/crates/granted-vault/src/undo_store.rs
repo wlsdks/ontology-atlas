@@ -99,6 +99,13 @@ pub(crate) fn forget(root: &Path) -> Result<(), String> {
     })
 }
 
+/// As [`forget`], of a place that now leads to another folder, whose store stays.
+pub(crate) fn forget_at(place: &Path) -> Result<(), String> {
+    stores_root().map_or(Ok(()), |stores| {
+        UndoStore::forget(stores, place).map_err(|error| error.to_string())
+    })
+}
+
 /// Every folder left the list: no row is there to delete a store by.
 pub(crate) fn forget_every() -> Result<(), String> {
     stores_root().map_or(Ok(()), |stores| {

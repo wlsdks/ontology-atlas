@@ -33,6 +33,7 @@ answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
+folder-projects = { path = "../folder-projects" }
 machine-calls = { path = "../machine-calls" }
 model-calls = { path = "../model-calls" }
 project-source = { path = "../project-source" }

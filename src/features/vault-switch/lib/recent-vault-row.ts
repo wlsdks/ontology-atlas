@@ -33,6 +33,10 @@ export interface RecentVaultRow {
   key: string;
   name: string;
   path: string | null;
+  /** Where the folder it names stands: `path`, or the picked folder of several projects. */
+  place: string | null;
+  /** How many projects open with it; null for a folder that is opened alone. */
+  projects: number | null;
   counts: RecentVaultCounts | null;
   lastAccessedAt: number;
   reachability: RecentVaultReachability;
@@ -68,11 +72,14 @@ export function buildRecentVaultRows({
 }): RecentVaultRow[] {
   return records.map((record) => {
     const key = recentVaultRowKey(record);
+    const folder = record.choice && record.choice.count > 1 ? record.choice : null;
     return {
       record,
       key,
-      name: record.name || record.handle?.name || key,
+      name: folder?.name ?? (record.name || record.handle?.name || key),
       path: record.desktopRootPath ?? null,
+      place: folder?.folder ?? record.desktopRootPath ?? null,
+      projects: folder?.count ?? null,
       counts: countsOfFolder(record),
       lastAccessedAt: record.lastAccessedAt,
       reachability: reachability[key] ?? 'unknown',

@@ -237,5 +237,10 @@
   "fix-worktree-partly-deleted": "工作树只删除了一部分，其余内容和分支都还在。请关闭正在使用其中文件的程序，然后重试。",
   "fix-worktree-locked": "这个工作树在 Git 中已被锁定，因此 Atlas 保持原样。请用 git worktree unlock 解锁，然后重试。",
   "fix-worktree-in-use": "Atlas 未能在删除前将这个工作树移到一旁，因此没有删除任何内容。请关闭正在使用其中文件的程序，然后重试。",
-  "fix-new-files-kept": "在 Atlas 删除这个工作树期间，有新内容保存到其中。Atlas 保留了这些内容和分支，其余已删除。请重新查看还剩下什么。"
+  "fix-new-files-kept": "在 Atlas 删除这个工作树期间，有新内容保存到其中。Atlas 保留了这些内容和分支，其余已删除。请重新查看还剩下什么。",
+  "projects-not-chosen-before": "这个文件夹里已经没有打开的项目，因此没有做任何更改。请重新选择文件夹。",
+  "projects-not-listed": "这个项目已不在列表中，因此没有做任何更改。请重新查看文件夹后再选择。",
+  "projects-all-gone": "项目不在原来的位置，因此没有打开任何内容。它可能已被移动或删除、磁盘未连接，或者 Atlas 无法读取该文件夹。",
+  "projects-holds-the-folder": "您选择的文件夹包含当前正在挑选项目的文件夹，打开它会打开其中的所有项目。请选择单个项目的文件夹。",
+  "projects-listed-already": "您选择的文件夹已作为另一个项目打开，因此没有做任何更改。请选择这个项目现在所在的文件夹。"
 }

@@ -281,6 +281,30 @@ pub fn footprint_mib(pid: u32) -> Option<(f64, f64)> {
     ))
 }
 
+/// How often a process woke a processor that rested, since it started. Activity Monitor's Idle Wake Ups
+/// is the same count over a second.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn wakeups(pid: u32) -> Option<u64> {
+    let info = resource_usage_v2(pid)?;
+    Some(
+        info.ri_pkg_idle_wkups
+            .saturating_add(info.ri_interrupt_wkups),
+    )
+}
+
+/// The app macOS holds answerable for a process: for one of WebKit's, the app whose page it serves,
+/// though it is no child of it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn answerable_for(pid: u32) -> Option<u32> {
+    unsafe extern "C" {
+        fn responsibility_get_pid_responsible_for_pid(pid: libc::pid_t) -> libc::pid_t;
+    }
+    let pid = raw(pid)?;
+    // SAFETY: libSystem's own function; it takes and returns a process id and keeps nothing.
+    let answerable = unsafe { responsibility_get_pid_responsible_for_pid(pid) };
+    u32::try_from(answerable).ok().filter(|pid| *pid > 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{listening_tcp_ports, login_parent, own_uid, short_record, text_of};

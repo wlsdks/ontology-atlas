@@ -130,8 +130,8 @@ const DESTINATIONS = {
     key: 'm', icon: 'map', name: 'map',
     in: { codebase: 'tile', wiki: 'tile', example: 'tile' },
     rail: { group: 'read', place: 8, hint: true },
-    // `/docs` is its Documents view.
-    alsoAt: ['/', '/docs', '/ontology/edit', '/ontology/studio'],
+    // `/docs` is its Documents view, `/all-projects` the small maps of what is open together.
+    alsoAt: ['/', '/all-projects', '/docs', '/ontology/edit', '/ontology/studio'],
   },
   architecture: {
     // Harness decides where it lands: the tab left open, or its arrival rule.
