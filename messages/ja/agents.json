@@ -328,7 +328,7 @@
     "noAnswer": "シェルが{seconds}秒以内に応答しませんでした。シェルの設定ファイルに時間がかかると起こります。",
     "signedOut": "サインインしていません",
     "updateToSee": "Claude Codeをアップデートするとアカウントが表示されます",
-    "notRead": "アカウントを確認できませんでした",
+    "notRead": "アカウントを確認できません",
     "shellDecides": "アカウントはシェルの設定で決まります",
     "key": "API key",
     "endsSoon": "サインインは{date}に切れます",

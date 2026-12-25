@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
-import { chatLaneOf } from './agent-paths';
 import { chatAgentListOf } from './chat-agents';
 
 /** As detection answers: a program found on this computer has its path. */

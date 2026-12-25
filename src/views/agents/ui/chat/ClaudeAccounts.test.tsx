@@ -2,10 +2,11 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { AccountList, AccountTold, KnownAccount, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { AccountList, AccountRow, AccountTold, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
+import { waitFor } from '@/tests/helpers/wait-for';
 
 import en from '../../../../../messages/en.json';
 import { chatAgentListOf } from '../../model/chat-agents';
@@ -17,11 +18,11 @@ vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
 }));
 
 const words = en.agents.accounts;
-const [home, work] = twoAccounts.accounts as [KnownAccount, KnownAccount];
+const [home, work] = twoAccounts.accounts as [AccountRow, AccountRow];
 const later = Date.now() + 3_600_000;
-const used = (five: number, week: number): KnownAccount['usage'] =>
+const used = (five: number, week: number): AccountRow['usage'] =>
   ({ is: 'figures', fiveHour: { percent: five, resetsAt: later }, weekly: { percent: week, resetsAt: later }, readAt: Date.now() });
-const listOf = (...accounts: KnownAccount[]) => async (): Promise<AccountTold<AccountList>> => ({ is: 'done', value: { accounts, chosen: null } });
+const listOf = (...accounts: AccountRow[]) => async (): Promise<AccountTold<AccountList>> => ({ is: 'done', value: { accounts, chosen: null } });
 const says = (signIn: unknown, more: object = {}) => ({ ...signedInAtWork, signIn, ...more }) as SignInSeen;
 const who = (at: Record<string, SignInSeen>) => async (_tool: string, id?: string) => at[id ?? 'computer'] ?? signedInAtWork;
 const atHome = says({ is: 'signedIn', address: 'sam@home.example' });
@@ -84,11 +85,14 @@ it.each([
 });
 
 it('takes the new account of a folder only at the press', async () => {
-  await show({ whoIsSignedIn: who({ computer: atHome, [workAccount]: says({ is: 'signedIn', address: 'kim@else.example' }, { before: 'sam@work.example' }) }) });
-  expect(link.now.accept).not.toHaveBeenCalled();
+  const taken: string[] = [];
+  await show({
+    accept: async (id) => { taken.push(id); return { is: 'done', value: null }; },
+    whoIsSignedIn: who({ computer: atHome, [workAccount]: says({ is: 'signedIn', address: 'kim@else.example' }, { before: 'sam@work.example' }) }),
+  });
+  expect(taken).toEqual([]);
   await press(within(row(workAccount)).getByTestId('agents-account-accept'));
-  expect(link.now.accept).toHaveBeenCalled();
-  expect(link.now.accept.mock.calls[0]![0]).toBe(workAccount);
+  expect(taken).toEqual([workAccount]);
 });
 
 it('sends a signed-out terminal to `claude`, and asks again by itself when the person comes back', async () => {
@@ -171,5 +175,6 @@ it('adds an account already signed in, and closes once none is left', async () =
   const before = lists;
   await press(screen.getByTestId('agents-add-found'));
   expect(lists).toBeGreaterThan(before);
-  expect(screen.queryByTestId('agents-found-account')).not.toBeInTheDocument();
+  // The dialog leaves with its last picture still in it.
+  await waitFor(() => expect(screen.queryByTestId('agents-found-account')).not.toBeInTheDocument());
 });
