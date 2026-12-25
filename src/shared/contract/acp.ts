@@ -1,7 +1,7 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface AgentsOperations {
+export interface AcpOperations {
   /** Whether what a hosted agent asks before a tool call goes without a card. */
   agent_request_verdict: { kind: 'fetch'; input: AgentRequestVerdictInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }

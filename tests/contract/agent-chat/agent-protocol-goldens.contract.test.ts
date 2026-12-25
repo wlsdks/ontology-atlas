@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CLAUDE_AFTER_THE_ANSWER, CLAUDE_HISTORY, CODEX_HISTORY } from '../../fixtures/acp-session-load';
 import { createLibraryBridge } from '../../helpers/library-bridge';
 import { ASKS } from '../../../src/features/acp-session/model/permissions/request-verdict';
-import type { HostedVerdict } from '../../../src/shared/contract/agents';
+import type { HostedVerdict } from '../../../src/shared/contract/acp';
 import { LONGEST_LINE_BYTES, Trace, type Json } from './agent-protocol-trace';
 
 /**

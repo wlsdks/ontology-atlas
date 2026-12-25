@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { HostedVerdict } from '@/shared/contract/agents';
+import type { HostedVerdict } from '@/shared/contract/acp';
 
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import { atlasToolMode } from './permissions/atlas-tool-policy';

@@ -1,4 +1,4 @@
-//! `src/shared/contract/agents.ts` is written from this domain's operations and committed; this
+//! `src/shared/contract/acp.ts` is written from this domain's operations and committed; this
 //! test fails while the two differ.
 
 use std::path::Path;
@@ -7,12 +7,12 @@ use atlas_contract::page_types::PageTypes;
 
 use super::*;
 
-const GENERATED: &str = "src/shared/contract/agents.ts";
+const GENERATED: &str = "src/shared/contract/acp.ts";
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types";
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let page = PageTypes::new("AgentsOperations");
+    let page = PageTypes::new("AcpOperations");
     let generated = with_listed(page).text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")

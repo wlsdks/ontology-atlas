@@ -1,4 +1,4 @@
-import type { AgentsOperations, HostedVerdict } from '@/shared/contract/agents';
+import type { AcpOperations, HostedVerdict } from '@/shared/contract/acp';
 import { call } from '@/shared/lib/atlas-client/call';
 
 import type { ActiveTurn } from '../turns/acp-turn';
@@ -6,7 +6,7 @@ import type { AcpPermissionRequest } from './permission-request';
 
 declare module '@/shared/lib/atlas-client/call' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
-  interface Operations extends AgentsOperations {}
+  interface Operations extends AcpOperations {}
 }
 
 export const ASKS: HostedVerdict = { kind: 'asks' };

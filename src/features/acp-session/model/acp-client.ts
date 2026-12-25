@@ -17,7 +17,7 @@ import { leastAsking, modeToldBy, readSessionChoices, type AcpSessionChoices } f
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import { readToldWork, TOLD_WORK_METHOD, type ToldWork } from './turns/told-work';
-import type { HostedVerdict } from '@/shared/contract/agents';
+import type { HostedVerdict } from '@/shared/contract/acp';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {

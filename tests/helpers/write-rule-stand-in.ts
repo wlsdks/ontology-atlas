@@ -1,4 +1,4 @@
-import type { AgentRequestVerdictInput, HostedVerdict } from '@/shared/contract/agents';
+import type { AgentRequestVerdictInput, HostedVerdict } from '@/shared/contract/acp';
 
 import { atlasToolMode } from '../../src/features/acp-session/model/permissions/atlas-tool-policy';
 import { invokeOf, type OperationFakes } from './fake-operations';

@@ -1,6 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { HostedVerdict } from '@/shared/contract/agents';
+import type { HostedVerdict } from '@/shared/contract/acp';
 import { isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 

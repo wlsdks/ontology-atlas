@@ -8,7 +8,7 @@ use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
 use crate::vault::initialize_undo_store;
-use crate::vault::operations::asked_page_tests::Page;
+use crate::vault::AskedPage as Page;
 use crate::workarounds::fix_worktree::FixStarts;
 
 const ASKED: &str = "agent_request_verdict";

@@ -7,7 +7,7 @@ import { readSlashCommands } from '../../../src/features/acp-session/model/sessi
 import { createSessionReplay, isToldUpdate } from '../../../src/features/acp-session/model/session-updates/session-replay';
 import type { AcpEvent } from '../../../src/features/acp-session/model/conversation/acp-events';
 import { ASKS } from '../../../src/features/acp-session/model/permissions/request-verdict';
-import type { HostedVerdict } from '../../../src/shared/contract/agents';
+import type { HostedVerdict } from '../../../src/shared/contract/acp';
 import { readUsageUpdate } from '../../../src/features/acp-session/model/session-updates/usage-update';
 
 export type Json = Record<string, unknown>;

@@ -221,7 +221,7 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     if (!sessions.has(sessionId)) return Promise.resolve(null);
     if (command === "acp_send") agentAnswer(sessionId, String(args.line ?? "{}"));
     if (command === "acp_fix_agent_start") return Promise.resolve(fix?.agentStart ?? null);
-    return Promise.resolve(command === "agent_request_verdict" ? { kind: "asks" } : null);
+    return Promise.resolve(null);
   };
 
   const wrap = (inner: Internals): Internals => ({
