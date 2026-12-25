@@ -3,7 +3,7 @@
 use super::super::commands;
 use super::super::search::cut_to_cap;
 use super::*;
-use crate::grants::EnforcedScope;
+use granted_vault::EnforcedScope;
 use model_calls::meaning::MAX_PASSAGE_CHARS;
 
 fn shown(root: &Path) -> String {

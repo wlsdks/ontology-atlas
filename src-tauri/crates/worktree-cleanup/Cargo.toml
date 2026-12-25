@@ -39,7 +39,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
 serde_json = "1.0.157"
 test-acts = { path = "../test-acts" }
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 time = { version = "0.3.47", default-features = false, features = ["std"] }
 tokio = { version = "1.53.3", features = ["rt-multi-thread"] }

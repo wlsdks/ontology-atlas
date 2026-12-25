@@ -9,7 +9,7 @@ use folder_answers::picked_folder::MAP_PLACES;
 use folder_projects::{Desk, NotForgotten};
 
 use super::grants::{keep_chosen_project, place_of};
-use super::index::{Known, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder};
+use super::taking_off::{Known, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder};
 
 /// As [`forget_folder`]. What a picked folder still has open stays, whichever row goes. When one could
 /// not be taken, the choice stays, and with it the row to try again by.
@@ -18,6 +18,7 @@ pub(super) fn forget(
     root_path: &str,
     rows: &[String],
     forget_history: impl Fn(&Path) -> io::Result<()>,
+    delete_index: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let taken = desk.forget(Path::new(root_path), |leaving| {
         let folders_of_choices = leaving.other_folders.as_deref();
@@ -26,7 +27,9 @@ pub(super) fn forget(
             folders_of_choices,
             chosen: &leaving.elsewhere,
         };
-        let forget = |folder: &str, known| forget_folder(folder, &staying, known, &forget_history);
+        let forget = |folder: &str, known| {
+            forget_folder(folder, &staying, known, &forget_history, &delete_index)
+        };
         let Some(projects) = &leaving.projects else {
             return forget(root_path, Known::ByItsGrant);
         };
@@ -88,6 +91,15 @@ mod tests {
     use crate::{
         EnforcedScope, GrantedVault, allow_as_one, allow_chosen_projects, may_open_project,
     };
+
+    fn forget(
+        desk: &Desk,
+        root_path: &str,
+        rows: &[String],
+        forget_history: impl Fn(&Path) -> io::Result<()>,
+    ) -> Result<(), String> {
+        super::forget(desk, root_path, rows, forget_history, |_| Ok(()))
+    }
 
     /// `dev` with two projects, both opened, and `work` that holds one of its own.
     fn opened(folder: &TestFolder) -> Desk {
@@ -228,7 +240,10 @@ mod tests {
         let desk = opened(&folder);
         let shop = folder.join("dev/shop");
         std::fs::write(shop.join("a.md"), "sneezeweed").unwrap();
-        let files = crate::index::markdown_files(&shop).unwrap().files;
+        let files = [vault_index::ListedFile {
+            path: "a.md".into(),
+            stamp: None,
+        }];
         let (progress, check) = (vault_index::Progress::default(), vault_index::Check::Always);
         vault_index::sync_listed(&shop, &files, &progress, check).unwrap();
         // An index with a file that Atlas did not write is left in place, and says so.
@@ -238,8 +253,16 @@ mod tests {
             std::fs::write(index.join("mine.txt"), "").unwrap();
         }
         assert!(vault_index::delete(Some(&shop)).is_err());
+        let refused = std::cell::Cell::new(false);
+        let delete_index = |root: &Path| {
+            let deleted = vault_index::delete(Some(root)).map_err(|error| error.to_string());
+            refused.set(refused.get() || deleted.is_err());
+            deleted
+        };
         let dev = said(&folder.join("dev"));
-        assert_eq!(forget(&desk, &dev, &[], |_| Ok(())), Ok(()));
+        let forgotten = super::forget(&desk, &dev, &[], |_| Ok(()), delete_index);
+        assert_eq!(forgotten, Ok(()));
+        assert!(refused.get());
         drop(scope);
         assert_eq!(granted(&folder), ["work/tool"]);
     }

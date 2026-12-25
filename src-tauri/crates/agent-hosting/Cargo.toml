@@ -75,7 +75,7 @@ dunce = "1.0"
 project-source = { path = "../project-source" }
 rfc3339-time = { path = "../rfc3339-time" }
 test-acts = { path = "../test-acts" }
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["test-util"] }
 # Writes the TypeScript of the messages the page reads; MIT.

@@ -572,6 +572,7 @@ dependencies = [
  "open-folder",
  "serde",
  "serde_json",
+ "shown-changes",
  "source-scan",
  "tauri",
  "test-folder",
@@ -2878,7 +2879,6 @@ dependencies = [
  "agent-file-scan",
  "agent-undo",
  "analysis-archive-format",
- "answer-format",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -2932,6 +2932,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "shown-changes",
  "source-scan",
  "tauri",
  "tempfile",
@@ -4701,7 +4702,6 @@ dependencies = [
  "answer-format",
  "atlas-contract",
  "automations",
- "base64 0.23.1",
  "changed-file",
  "command-pool",
  "confined-files",
@@ -4721,7 +4721,6 @@ dependencies = [
  "hardened-git",
  "icu_collator",
  "icu_provider",
- "libc",
  "log",
  "machine-calls",
  "machine-facts",
@@ -4778,7 +4777,7 @@ dependencies = [
  "vault-archives",
  "vault-index",
  "vault-screens",
- "windows-sys 0.101.0",
+ "vault-search",
  "work-screen",
  "workarounds",
  "zip",
@@ -7215,7 +7214,9 @@ dependencies = [
  "confined-files",
  "dunce",
  "machine-calls",
+ "rustix",
  "tempfile",
+ "tokio",
  "vault-index",
 ]
 
@@ -8086,6 +8087,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "shown-changes",
  "tauri",
  "tempfile",
  "test-folder",
@@ -8096,6 +8098,27 @@ dependencies = [
  "uuid",
  "vault-document",
  "vault-edit",
+ "vault-index",
+]
+
+[[package]]
+name = "vault-search"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
  "vault-index",
 ]
 

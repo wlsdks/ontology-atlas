@@ -7,7 +7,7 @@ use super::super::failure::{During, ModelFailedDetail, ModelStep, failure_detail
 use super::super::job::UPDATE_QUIET;
 use super::held::{shown, stopped_in_an_earlier_launch};
 use super::*;
-use crate::grants::EnforcedScope;
+use granted_vault::EnforcedScope;
 
 /// How the built-in model is missing: never fetched, or a download cut off at 40 %.
 #[derive(Clone, Copy, Debug)]

@@ -39,7 +39,7 @@ tokio = { version = "1.53.3", features = ["sync", "time"] }
 [dev-dependencies]
 tauri = { version = "2.13.1", default-features = false, features = ["test", "wry"] }
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
 ts-rs = "12.0.1"

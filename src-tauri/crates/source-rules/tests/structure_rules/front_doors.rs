@@ -27,13 +27,13 @@ const UPDATER_CHECK: &str = "src/app_shell/update_install.rs";
 const MODEL_CALLS: &str = "model_calls";
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it.
-const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
+const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
     ("agent-hosting", &["fetch", "http", "secrets"]),
     (
         "git-history",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],
     ),
-    ("granted-vault", &["llm_audit", "meaning"]),
+    ("granted-vault", &["llm_audit"]),
     (
         "vault-agent",
         &[
@@ -49,6 +49,7 @@ const TAKEN_BY_CRATES: [(&str, &[&str]); 4] = [
             "verify",
         ],
     ),
+    ("vault-search", &["meaning"]),
 ];
 /// The library that keeps the opened folders.
 const GRANTED_VAULT: &str = "granted_vault";

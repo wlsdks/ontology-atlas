@@ -2,7 +2,7 @@
 #![deny(unsafe_code)]
 #![cfg_attr(
     test,
-    allow(
+    expect(
         clippy::disallowed_methods,
         clippy::disallowed_types,
         reason = "a test starts a program and may wait on it: the test runner ends one that hangs"

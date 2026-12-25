@@ -15,10 +15,10 @@ use machine_facts::{Listing, ProcessFacts};
 use crate::load::holder::{Holder, holder_of};
 use crate::load::ports::{frees_its_ports, is_agents_own};
 use crate::operations::{ServerStop, ServerStopFailure, ServerStopInput, ServerStopped};
-use crate::process_signal::{StopTarget, Stops, look, target_now};
+use crate::process_signal::{StopTarget, Stops, target_now};
 use crate::this_computer::ThisComputer;
 use agents_at_work::asked_repository::AskedRepository;
-use agents_at_work::computer::Computer;
+use agents_at_work::computer::{Computer, running_now};
 use agents_at_work::repository_refused::RepositoryRefused;
 use git_calls::worktree_places::worktree_folders;
 
@@ -57,7 +57,7 @@ impl ThisComputer {
         let acp_pids = self.running.agent_pids();
         // The last read, so that nothing but the comparison stands between it and the signal.
         let computer = &*self.stops.computer;
-        let listing = look(computer).map_err(|_| ServerStopFailure::ProcessesUnread)?;
+        let listing = running_now(computer).map_err(|_| ServerStopFailure::ProcessesUnread)?;
         if !listing
             .births
             .get(&pid)
@@ -177,7 +177,7 @@ fn has_ended(stops: &Stops, server: &StopTarget) -> Option<bool> {
     let mut has_ended = None;
     for _ in 0..LOOKS_FOR_ITS_END {
         stops.sender.pause();
-        if let Ok(listing) = look(&*stops.computer) {
+        if let Ok(listing) = running_now(&*stops.computer) {
             has_ended = Some(!listing.has(server.birth.key));
             if has_ended == Some(true) {
                 break;
@@ -192,7 +192,7 @@ fn has_ended(stops: &Stops, server: &StopTarget) -> Option<bool> {
 fn still_there(computer: &dyn Computer, found: &Found) -> Option<ServerStopped> {
     let server = &found.server;
     let own = computer.listening_ports(server.pid);
-    let listing = look(computer).ok();
+    let listing = running_now(computer).ok();
     if listing
         .as_ref()
         .is_some_and(|now| !now.has(server.birth.key))
@@ -239,7 +239,7 @@ fn after_its_end(
     if let Some(ports) = started_again {
         return ServerStopped::Again { ports };
     }
-    let Ok(listing) = look(computer) else {
+    let Ok(listing) = running_now(computer) else {
         return ServerStopped::EndedUnchecked;
     };
     let ports = held_by(computer, listing.processes.iter(), &found.server.ports);
@@ -254,7 +254,7 @@ fn after_its_end(
 /// server was found. O(processes × ancestor chain).
 fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -> Vec<u16> {
     let Found { server, beside, .. } = found;
-    let Ok(listing) = look(computer) else {
+    let Ok(listing) = running_now(computer) else {
         return vec![];
     };
     if !listing.has(server.session_birth.key) {

@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use super::{StopTarget, Surroundings, look, target_now};
+use super::{StopTarget, Surroundings, target_now};
 use crate::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
+use agents_at_work::computer::running_now;
 use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
@@ -58,7 +59,7 @@ fn is_as_offered(
     acp_pids: &[u32],
 ) -> bool {
     let computer = mac.computer();
-    let found = look(&computer)
+    let found = running_now(&computer)
         .ok()
         .and_then(|listing| target_now(&computer, &listing, offered.pid, worktrees, acp_pids));
     assert_eq!(computer.listings(), 1);

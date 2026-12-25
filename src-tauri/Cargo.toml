@@ -82,6 +82,7 @@ members = [
   "crates/tower-watch",
   "crates/model-calls",
   "crates/granted-vault",
+  "crates/vault-search",
   "crates/connected-code",
   "crates/git-calls",
   "crates/git-review",
@@ -189,7 +190,7 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
-test-folder = { path = "crates/test-folder" }
+test-folder = { path = "crates/test-folder", features = ["one-build"] }
 # Conversations whose programs a test speaks for, and no keychain. No build that ships has them
 # (`crates/agent-hosting/src/acp/isolation/keychain.rs`).
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
@@ -278,8 +279,6 @@ reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no
 # it when no default exists. Its HTTPS is the `rustls-no-provider` named on reqwest above, while
 # both link one reqwest (`src/app_shell/update_install.rs` checks that).
 tauri-plugin-updater = { version = "2.14.1", default-features = false }
-# The copy tauri-plugin-updater links: the search desk and the document list send bit sets as base64.
-base64 = "0.23"
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `app_shell/update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"
@@ -330,6 +329,8 @@ model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
 # `vault`.
 granted-vault = { path = "crates/granted-vault" }
+# The index and the vectors of an opened folder, and what asks them; the root alone names it.
+vault-search = { path = "crates/vault-search" }
 # Checked reads inside the code folder connected to a vault: `lib.rs` names its two modules.
 connected-code = { path = "crates/connected-code" }
 # Every run of Git, which repository a folder is in and whose turn it is: `lib.rs` names it.
@@ -390,10 +391,7 @@ url = "2"
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
 dirs = "7"
 
-# Unix process-group termination also clears descendants of failed ACP probes.
-# libc is already in the resolved dependency graph.
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
 # Owned-descriptor `openat`, `Dir`, `statat`, `linkat`, `renameat`, `unlinkat` and `flock`, and the
 # process calls (`kill`, `getuid`, `getrlimit`), as safe functions. Already in the graph (1.1.6,
 # through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
@@ -440,11 +438,6 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the
-# workspace crates that name it share it. A handle's own information, which std does not expose.
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside

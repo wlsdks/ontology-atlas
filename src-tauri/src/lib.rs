@@ -121,7 +121,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-use vault::VaultWatcherState;
+use vault::{VaultWatcherState, WatchListeners};
 
 // A release whose keys go to the store in memory would lose each of them as it quits.
 #[cfg(not(any(test, debug_assertions)))]
@@ -482,10 +482,15 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::telling(open_vault::folder_changed))
+        .manage(VaultWatcherState::telling(WatchListeners {
+            note_watching: vault_search::launch::note_watching,
+            note_changes: vault_search::launch::note_changes,
+            tell_held: open_vault::folder_changed,
+        }))
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
             chosen_projects,
         })
@@ -790,22 +795,22 @@ pub fn run() {
             project_source::screen::measure_project_source,
             project_source::continuity::inspect_project_source_continuity,
             vault::commands::list_vault_directory,
-            vault::commands::vault_index_status,
-            vault::commands::vault_index_sync,
-            vault::commands::vault_index_search,
-            vault::commands::vault_index_clear,
+            vault_search::commands::vault_index_status,
+            vault_search::commands::vault_index_sync,
+            vault_search::commands::vault_index_search,
+            vault_search::commands::vault_index_clear,
             vault::commands::vault_index_forget,
             vault::commands::last_place_read,
             vault::commands::last_place_write,
-            vault::commands::vault_vectors_probe,
-            vault::commands::vault_vectors_status,
-            vault::commands::vault_vectors_prepare,
-            vault::commands::vault_vectors_stop,
-            vault::commands::vault_vectors_warm,
-            vault::commands::vault_vectors_search,
-            vault::commands::vault_vectors_delete,
-            vault::commands::vault_vectors_delete_model,
-            vault::commands::vault_vectors_reveal_model,
+            vault_search::commands::vault_vectors_probe,
+            vault_search::commands::vault_vectors_status,
+            vault_search::commands::vault_vectors_prepare,
+            vault_search::commands::vault_vectors_stop,
+            vault_search::commands::vault_vectors_warm,
+            vault_search::commands::vault_vectors_search,
+            vault_search::commands::vault_vectors_delete,
+            vault_search::commands::vault_vectors_delete_model,
+            vault_search::commands::vault_vectors_reveal_model,
             vault::commands::read_vault_text_file,
             vault::commands::read_vault_binary_file,
             source_search::search_source_units,
@@ -1049,7 +1054,7 @@ pub fn run() {
             work_status::build_output::stop_on_exit(app_handle);
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
-            vault::launch::stop_all_on_exit();
+            vault_search::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
             // Before the terminals: a start that is cut short clears what it made.
@@ -1495,9 +1500,13 @@ mod startup_tests {
     fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
         let code = shipped_code();
         let hooks = [
-            "VaultWatcherState::telling(open_vault::folder_changed))",
+            "VaultWatcherState::telling(WatchListeners{\
+             note_watching:vault_search::launch::note_watching,\
+             note_changes:vault_search::launch::note_changes,\
+             tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
+             delete_search_index:vault_search::launch::delete_index,\
              clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\

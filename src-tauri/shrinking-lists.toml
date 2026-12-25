@@ -466,7 +466,6 @@ area_edges = [
   "git-review -> git-calls",
   "git-review -> granted-vault",
   "git-review -> shown-changes",
-  "granted-vault -> model-calls",
   "gray-area -> document-recheck",
   "gray-area -> git-calls",
   "gray-area -> granted-vault",
@@ -487,6 +486,8 @@ area_edges = [
   "vault-screens -> document-recheck",
   "vault-screens -> git-calls",
   "vault-screens -> granted-vault",
+  "vault-search -> granted-vault",
+  "vault-search -> model-calls",
   "work-screen -> agents-at-work",
   "work-screen -> build-output-clearing",
   "work-screen -> computer-load",
@@ -534,7 +535,7 @@ unowned_reads = [
 
 waits = [
   "queue without a bound: git_calls::runner #1",
-  "queue without a bound: granted_vault::index #1",
+  "queue without a bound: vault_search::index #1",
   "queue without a bound: agent_hosting::acp::install::child_run #1",
   "queue without a bound: gray_area::rpc #1",
   "queue without a bound: vault_screens::source_search #1",
@@ -548,10 +549,10 @@ waits = [
   "queue without a bound: vault_agent::vault_agent_tools #1",
   "static lock: git_calls::running::RUNNING",
   "static lock: granted_vault::grants::REGISTRY",
-  "static lock: granted_vault::index::ENTRIES",
+  "static lock: vault_search::index::ENTRIES",
   "static lock: granted_vault::last_place::LOCK",
   "static lock: granted_vault::library_collections::WRITE_LOCK",
-  "static lock: granted_vault::vectors::APP",
+  "static lock: vault_search::vectors::APP",
   "static lock: granted_vault::write::REPLACING",
   "static lock: model_calls::embed::BATCH_IN_FLIGHT",
   "static lock: model_calls::embed::builtin::BUSY",
@@ -616,11 +617,11 @@ waits = [
   "static lock: vault_agent::llm::agent_turn::outbound::SENDING",
   "static lock: vault_agent::vault_agent_tools::CONVERSATIONS",
   "thread start: git_calls::runner #1",
-  "thread start: granted_vault::index #1",
-  "thread start: granted_vault::index #2",
-  "thread start: granted_vault::vectors #1",
-  "thread start: granted_vault::vectors::job::pass #1",
-  "thread start: granted_vault::vectors::job::schedule #1",
+  "thread start: vault_search::index #1",
+  "thread start: vault_search::index #2",
+  "thread start: vault_search::vectors #1",
+  "thread start: vault_search::vectors::job::pass #1",
+  "thread start: vault_search::vectors::job::schedule #1",
   "thread start: granted_vault::watch #1",
   "thread start: model_calls::embed::builtin::client #1",
   "thread start: model_calls::embed::builtin::client::connection #1",
@@ -647,7 +648,7 @@ waits = [
 ]
 
 kind_names = [
-  "crates/granted-vault/src/vectors/types.rs",
+  "crates/vault-search/src/vectors/types.rs",
   "crates/vault-index/tests/common",
 ]
 
@@ -705,8 +706,8 @@ mod_files = [
 
 named_events = [
   "agent_harness::harness_improve::runtime::commands: CHANGED_EVENT",
-  "granted_vault::index: INDEX_UPDATED_EVENT",
-  "granted_vault::vectors: STATUS_EVENT",
+  "vault_search::index: INDEX_UPDATED_EVENT",
+  "vault_search::vectors: STATUS_EVENT",
   "granted_vault::watch: vault-changed",
   "agent_hosting::acp::runtime: ACP_INSTALL_PROGRESS_EVENT",
   "ontology_atlas::app_shell::deep_link: INSTALL_LINK_EVENT",

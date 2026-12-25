@@ -24,8 +24,8 @@ fn of_places(places: &[&str]) -> Vec<String> {
 #[test]
 fn a_file_or_folder_named_for_a_kind_is_named() {
     only(
-        &of_places(&["crates/granted-vault/src/vectors/types.rs"]),
-        "[R-NAME-2] `crates/granted-vault/src/vectors/types.rs` is named for a kind: name it for what its types \
+        &of_places(&["crates/vault-search/src/vectors/types.rs"]),
+        "[R-NAME-2] `crates/vault-search/src/vectors/types.rs` is named for a kind: name it for what its types \
          describe",
     );
     for place in [
@@ -345,7 +345,7 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
 fn a_crate_takes_of_the_model_calls_what_its_line_names() {
     let of = |place: &str, text: &str| front_doors::past_its_line(&[planted_file(place, text)]);
     let (vault, review) = (
-        "crates/granted-vault/src/grants.rs",
+        "crates/vault-search/src/vectors.rs",
         "crates/git-history/src/briefing.rs",
     );
     let whole = "model_calls under another name or whole";

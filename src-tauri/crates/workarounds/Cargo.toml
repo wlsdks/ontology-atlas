@@ -53,7 +53,7 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Stor
 [dev-dependencies]
 source-scan = { path = "../source-scan" }
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "time"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below

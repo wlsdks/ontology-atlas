@@ -14,11 +14,23 @@ domain = "shared"
 [lib]
 doctest = false
 
+# Every crate cut from the app asks for this in its tests. Cargo builds a crate anew for each set of
+# switches it is asked with, so what one of them needs of a crate they share stands here and not in its
+# own manifest: `one_build_of_the_app.rs` in `source-rules` compares them.
+[features]
+one-build = ["dep:rustix", "dep:tokio"]
+
 [dependencies]
 confined-files = { path = "../confined-files" }
 vault-index = { path = "../vault-index" }
 dunce = "1.0"
 tempfile = "3"
+# A clock a test may stop, and the signals the agent programs are ended by.
+tokio = { version = "1.53.3", features = ["signal", "test-util"], optional = true }
+
+# What `terminal-host` asks for, which some of them reach and others do not.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["event", "pipe", "pty", "stdio", "termios"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
 machine-calls = { path = "../machine-calls" }

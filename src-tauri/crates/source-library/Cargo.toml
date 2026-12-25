@@ -44,7 +44,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 # The folder an imported copy is read back in, as the app opens one.
 open-folder = { path = "../open-folder" }
 tempfile = "3"
-test-folder = { path = "../test-folder" }
+test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 ts-rs = "12.0.1"
 # The hooks every area crate asks for, so that their tests share one build of the crates below

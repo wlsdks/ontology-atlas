@@ -5,7 +5,7 @@ use super::super::commands;
 use super::super::job::{UPDATE_LATEST, UPDATE_QUIET};
 use super::super::models::Sources;
 use super::*;
-use crate::grants::EnforcedScope;
+use granted_vault::EnforcedScope;
 use model_calls::meaning::ModelStage;
 
 pub(super) fn shown(root: &Path) -> String {
