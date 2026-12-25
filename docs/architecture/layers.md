@@ -368,6 +368,10 @@ not seconds; the first crates that left this way are measured below. Known pract
 `src-tauri/shrinking-lists.toml` (R17), written once with the edges of the crates still to leave. Where the table has an edge
 that the list does not, the list holds. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
 
+A crate cut out of an area states `cut_from = "<that area>"` in its manifest, and names the area that left the app, never another part.
+Its line may join the list where the area already had that edge, or inside the area; an edge to a third area is refused as before. The
+edges between the parts stand on the list one by one, and no two parts, nor the area and a part that stands on it, may stand on each other.
+
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
