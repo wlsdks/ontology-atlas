@@ -100,7 +100,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding }: {
             : agent.state === 'missing' ? <ConnectAgent />
               : (
                 <div className="flex flex-none items-center gap-2">
-                  <RunRepair repair={failure?.repair ?? null} onSignedIn={() => void folder.begin()}>
+                  <RunRepair repair={failure?.repair ?? null}>
                     <Button size="sm" variant={failure?.repair ? 'outline' : undefined} disabled={!canBegin} onClick={begin} data-testid="teach-begin">{t(failure ? 'tryAgain' : 'first.begin')}</Button>
                   </RunRepair>
                 </div>

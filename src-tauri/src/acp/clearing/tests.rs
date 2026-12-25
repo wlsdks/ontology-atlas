@@ -242,8 +242,7 @@ fn a_waiting_sign_in_ends_before_the_first_deletion() {
     });
 }
 
-/// Nothing brings the sign-in back while it is being deleted: not a press, and not the copy a
-/// conversation start makes.
+/// Nothing brings the sign-in back while it is being deleted.
 #[test]
 fn the_sign_in_is_held_while_it_is_deleted() {
     let app = App::default();
@@ -252,7 +251,10 @@ fn the_sign_in_is_held_while_it_is_deleted() {
         app.clear(|| {
             scope.spawn(|| {
                 let _login = isolation::hold_login("claude-acp");
-                assert!(deleted.load(Ordering::SeqCst), "copied over a deletion");
+                assert!(
+                    deleted.load(Ordering::SeqCst),
+                    "signed in during a deletion"
+                );
             });
             std::thread::sleep(Duration::from_millis(200));
             deleted.store(true, Ordering::SeqCst);
@@ -274,12 +276,14 @@ fn no_question_to_claude_runs_while_its_login_is_deleted() {
         base.join("app/agent-config/claude-acp"),
     );
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+    for file in [".credentials.json", ".atlas-signed-in-here"] {
+        std::fs::write(folder.join(file), "{}").unwrap();
+    }
     let (asked, go, answered) = (base.join("asked"), base.join("go"), base.join("answered"));
     crate::test_program::write_stand_in(
         &cli,
         &format!(
-            "echo >> {asked}\nwhile [ ! -e {go} ]; do /bin/sleep 0.01; done\n/usr/bin/touch {answered}\necho '{{\"loggedIn\":true}}'",
+            "echo >> {asked}\nwhile [ ! -e {go} ]; do /bin/sleep 0.01; done\n/usr/bin/touch {answered}",
             asked = asked.display(),
             go = go.display(),
             answered = answered.display()

@@ -1,3 +1,5 @@
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
@@ -17,8 +19,8 @@ export interface SetupStep {
   commands: string[];
 }
 
-/** Rust's `CurrentLogin`: the sign-in a chat started now would use, and whose it is. */
-export type SetupSignIn = 'signed-out' | 'app' | 'terminal' | 'computer';
+/** Rust's `CurrentLogin`: whether a chat started now is signed in. `computer`: this computer has a sign-in of its own, and Atlas's folder may hold one beside it (`removes.signIn`). */
+export type SetupSignIn = 'signed-out' | 'app' | 'computer';
 
 /**
  * Rust's `RuntimeFact`: `update` is a Node.js of Atlas's own from before its pin moved, `unusable` one of the
@@ -35,7 +37,7 @@ export interface SetupPlan {
     signIn: SetupSignIn;
     atlasInstalled: boolean;
     /** What Remove would take now. `unknown`: the keychain does not say whether it holds a sign-in. */
-    removes: { program: boolean; node: boolean; signIn: 'app' | 'copied' | 'none' | 'unknown' };
+    removes: { program: boolean; node: boolean; signIn: 'app' | 'none' | 'unknown' };
     /** A past chat's file is on this computer. */
     pastChats: boolean;
   };
@@ -101,10 +103,10 @@ export async function stopSetup(runtimeId: string): Promise<void> {
  * The app folder's browser sign-in; rejects when it ends without signing in. Resolves to false when it
  * ended well and `claude`, asked at once, still says signed out; no answer from it is not that.
  */
-export async function signInForTheApp(runtimeId: string): Promise<boolean> {
+export async function signInForTheApp(runtimeId: string, way: SignInWay): Promise<boolean> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
-  const checks = await invoke<{ id: string; state: string }[]>('acp_repair', { runtimeId, checkId: 'login' });
+  const checks = await invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId: 'login', way });
   return !checks.some((check) => check.id === 'login' && check.state === 'problem');
 }
 
@@ -125,12 +127,23 @@ export interface RemovedSetup {
   /** Why Atlas's Node.js, or an older copy of it, stayed. */
   nodeKept: { because: 'anotherAgent'; runtimeId: string } | { because: 'inUse' } | null;
   chatsEnded: boolean;
+  /** Set here, never by Rust: only the sign-in went, and whether chats are signed out now. */
+  signedOut?: 'done' | 'computer' | 'unknown';
 }
 
 export async function removeSetup(runtimeId: string): Promise<RemovedSetup> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
   return invoke<RemovedSetup>('acp_setup_remove', { runtimeId });
+}
+
+/** Ends the sign-in of Atlas's own folder and the open chats on it; programs, past chats and the terminal's sign-in stay. Rust then asks again, since the computer may be signed in some other way. */
+export async function signOutOfTheApp(runtimeId: string): Promise<RemovedSetup> {
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('unsupported');
+  const checks = await invoke<AcpCheck[]>('acp_reset_connection', { runtimeId });
+  const login = checks.find((check) => check.id === 'login')?.state;
+  return { nodeKept: null, chatsEnded: false, signedOut: login === 'problem' ? 'done' : login === 'ok' ? 'computer' : 'unknown' };
 }
 
 /** Whose answer stopped a download: Node.js's own site, or the npm registry this computer uses. */

@@ -43,13 +43,13 @@ describe('the gate: what is said and what is applied must match', () => {
     const lib = readFileSync(join(ROOT, 'src-tauri/src/acp/session.rs'), 'utf8');
     const acp = readAcpRust(ROOT);
     const start = lib.slice(lib.indexOf('fn acp_start('), lib.indexOf('fn acp_permission_verdict('));
-    // The login probe spawns from its own function; slice that function or the gate measures a wrapper
-    // that starts no process.
-    const probe = acp.slice(
-      acp.indexOf('fn run_login_probe('),
-      acp.indexOf('pub(crate) fn real_probe()'),
-    );
-    expect(probe, 'could not find where the login check starts the process').toContain('command.spawn()');
+    // The question is built in one function and run by another, which starts the command as it was built.
+    const question = readFileSync(join(ROOT, 'src-tauri/src/acp/isolation/current_login.rs'), 'utf8');
+    const probe = question.slice(question.indexOf('fn question_about('));
+    const runner = acp.slice(acp.indexOf('fn run_to_its_end('));
+    expect(probe, 'could not find where the login check builds its command').toContain('["auth", "status"]');
+    expect(runner, 'could not find where the login check starts the process').toContain('command.spawn()');
+    expect(runner.slice(0, runner.indexOf('command.spawn()')), 'the run changes the environment the question was given').not.toMatch(/\.envs?\(|env_clear/);
 
     expect(start, 'if only the real session inherits the parent environment as is, the login verdict and the run diverge').toContain(
       'apply_runtime_environment',
