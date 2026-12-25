@@ -925,7 +925,7 @@ fn a_slow_git_still_names_the_base() {
     repo.commit(&ahead, "a.md");
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
-    crate::test_git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
+    test_git_settings::git_that_waits(&stand_ins, "--verify", "2");
     let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(30));
     let read = read_within(&repo, Duration::from_secs(30));
     assert_eq!(read.base_branch.as_deref(), Some("main"));
@@ -949,7 +949,7 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
     let budget = Duration::from_secs(2);
     let without = |hung_on: &str| {
         repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
-        crate::test_git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
+        test_git_settings::git_that_never_finishes(&stand_ins, hung_on);
         let _installed = crate::test_git::stand_in::install(&stand_ins, budget);
         read_repository(&repo.main, &[], &Agents::default(), &Budget::of(budget))
     };

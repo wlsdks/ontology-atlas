@@ -47,7 +47,8 @@ const FOR_TESTS: Record<string, string> = {
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
   'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor sets one (S16)',
   'test-git-settings: place_program': 'places a small program under a name the kernel then tells of it; the crate is only ever a dev-dependency',
-  'test-git-settings: write_stand_in': 'writes a small program that a test runs in place of Claude Code or Git; the crate is only ever a dev-dependency',
+  'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
+  'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
@@ -191,7 +192,7 @@ describe('unread Rust code', () => {
     expect(testDependencies('[features]\ntest-hooks = ["dep:serde_json", "confined-files/test-hooks"]\n')).toEqual(['serde_json']);
     expect(testDependencies('[features]\ntypescript = ["dep:ts-rs"]\n')).toEqual([]);
     const gitCalls = path.join(WORKSPACE, 'crates/git-calls');
-    expect(isNamedForTests(gitCalls, 'test-git-settings')).toBe(true);
+    expect(isNamedForTests(gitCalls, 'serde_json')).toBe(true);
     expect(isNamedForTests(gitCalls, 'rustix')).toBe(false);
   });
 

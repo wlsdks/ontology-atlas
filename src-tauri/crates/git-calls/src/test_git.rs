@@ -66,32 +66,5 @@ impl PlantedPipe {
 /// alone, so reads on other threads keep the real program.
 #[cfg(unix)]
 pub mod stand_in {
-    use std::path::Path;
-
     pub use crate::stand_in::{Guard, install};
-
-    /// A `git` in `folder` that runs a minute when an argument is `hung_on`, and is the real one
-    /// for every other run, so Atlas's own config pre-reads before a read still answer.
-    pub fn git_that_never_finishes(folder: &Path, hung_on: &str) {
-        let hangs = format!("[ \"$argument\" = '{hung_on}' ] && exec sleep 60");
-        write_git(folder, &hangs);
-    }
-
-    /// The real `git`, after `seconds` when an argument is `slow_on`.
-    pub fn git_that_waits(folder: &Path, slow_on: &str, seconds: &str) {
-        let waits = format!("[ \"$argument\" = '{slow_on}' ] && sleep {seconds}");
-        write_git(folder, &waits);
-    }
-
-    fn write_git(folder: &Path, for_each_argument: &str) {
-        let real_path = std::env::var("PATH").expect("a search path");
-        test_git_settings::write_stand_in(
-            &folder.join("git"),
-            &format!(
-                "for argument in \"$@\"; do {for_each_argument}; done\n\
-                 PATH='{}' exec git \"$@\"",
-                real_path.replace('\'', "'\\''")
-            ),
-        );
-    }
 }

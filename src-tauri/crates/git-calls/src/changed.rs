@@ -66,7 +66,7 @@ mod tests {
 
         let stand_ins = folder.join("stand-ins");
         fs::create_dir_all(&stand_ins).unwrap();
-        stand_in::git_that_never_finishes(&stand_ins, "atlas.made");
+        test_git_settings::git_that_never_finishes(&stand_ins, "atlas.made");
         {
             let _installed = stand_in::install(&stand_ins, Duration::from_secs(1));
             assert_eq!(ended(&set), Changed::CannotTell(false));

@@ -41,6 +41,39 @@ pub fn write_stand_in(path: &Path, body: &str) {
     }
 }
 
+/// A `git` in `folder` that runs a minute when an argument is `hung_on`, and is the real one
+/// for every other run, so Atlas's own config pre-reads before a read still answer.
+///
+/// # Panics
+///
+/// As [`write_stand_in`].
+pub fn git_that_never_finishes(folder: &Path, hung_on: &str) {
+    let hangs = format!("[ \"$argument\" = '{hung_on}' ] && exec sleep 60");
+    write_git(folder, &hangs);
+}
+
+/// The real `git`, after `seconds` when an argument is `slow_on`.
+///
+/// # Panics
+///
+/// As [`write_stand_in`].
+pub fn git_that_waits(folder: &Path, slow_on: &str, seconds: &str) {
+    let waits = format!("[ \"$argument\" = '{slow_on}' ] && sleep {seconds}");
+    write_git(folder, &waits);
+}
+
+fn write_git(folder: &Path, for_each_argument: &str) {
+    let real_path = std::env::var("PATH").expect("a search path");
+    write_stand_in(
+        &folder.join("git"),
+        &format!(
+            "for argument in \"$@\"; do {for_each_argument}; done\n\
+             PATH='{}' exec git \"$@\"",
+            real_path.replace('\'', "'\\''")
+        ),
+    );
+}
+
 /// Places `bash` at `path` under that file's name. The kernel names a script after its shell, so a test
 /// about a process's name needs a program that is none. It has run once, to its end, when this
 /// returns: `syspolicyd`, which checks it, has crashed in the second a new program was killed. One that

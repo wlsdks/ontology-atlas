@@ -755,7 +755,7 @@ fn stuck_on(hung_on: &str) -> (crate::test_support::Scratch, stand_in::Guard) {
     let scratch = crate::test_support::Scratch::new("stuck-git");
     let programs = scratch.work.join(".git/stand-ins");
     fs::create_dir_all(&programs).unwrap();
-    stand_in::git_that_never_finishes(&programs, hung_on);
+    test_git_settings::git_that_never_finishes(&programs, hung_on);
     let installed = stand_in::install(&programs, Duration::from_secs(1));
     (scratch, installed)
 }
