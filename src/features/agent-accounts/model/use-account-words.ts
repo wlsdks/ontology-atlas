@@ -86,6 +86,8 @@ export function useAccountWords(nowMs: number) {
         return t('folderGone');
       case 'notKnown':
         return t('notRead');
+      case 'shellDecides':
+        return t('shellDecides');
       case 'nameEmpty':
       case 'notListed':
         return t(`refused.${why.is}`);

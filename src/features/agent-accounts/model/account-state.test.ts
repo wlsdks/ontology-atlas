@@ -39,6 +39,13 @@ describe('which account a press may choose', () => {
     expect(canOpen({ computer: seen({ is: 'shellDecides' }), [workAccount]: signedInAtWork })).toEqual([true, false]);
   });
 
+  it('holds what the shell decided last until it is asked again, without an address or usage', () => {
+    const list = [{ ...rows[0]!, shellDecides: true, address: null }, rows[1]!];
+    expect(states({}, list).accounts[0]).toMatchObject({ signIn: { is: 'shellDecides' }, usage: null });
+    expect(canOpen({}, list)).toEqual([true, false]);
+    expect(states({ computer: signedInAtWork }, list).accounts[0]!.signIn).toMatchObject({ is: 'signedIn' });
+  });
+
   it('none where one key runs them all, which is said once', () => {
     const key = seen({ is: 'key', name: 'ANTHROPIC_API_KEY' });
     const all = states({ computer: key, [workAccount]: key });

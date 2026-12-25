@@ -5,10 +5,10 @@ export type SignIn =
   /** The tool uses this setting before any sign-in, so its name stands in the address's place. Null where the tool names none. */
   | { is: 'key'; name: string | null }
   | { is: 'signedOut' }
-  /** The person's own shell settings name the account, so Atlas can open no other one there. */
-  | { is: 'shellDecides' }
   /** A Claude Code before 2.1.317, whose question can lose a sign-in, or one whose version could not be read. */
   | { is: 'notAsked' }
+  /** An alias, a function or a script of the person's names an account's folder itself, perhaps by the project. Show no address. */
+  | { is: 'shellDecides' }
   /** The tool ended without an answer Atlas can read. Never say signed out. */
   | { is: 'unclear' };
 
@@ -38,9 +38,11 @@ export type AccountRefusal =
   | { is: 'notSignedIn' }
   /** The tool did not say who is signed in there: no answer, a key it uses first, or a version Atlas does not ask. */
   | { is: 'notKnown' }
+  /** The person's shell decides the account, so another would open than the one chosen. The terminal's own still opens. */
+  | { is: 'shellDecides' }
   /** `now` is null where the tool names no address. */
   | { is: 'otherAccount'; now: string | null }
-  /** The folder does not hold the task's conversation. */
+  /** The folder does not hold the task's conversation, so the task does not go on with it. */
   | { is: 'noConversation' }
   | { is: 'inUse'; count: number }
   | { is: 'tooMany'; most: number }
@@ -82,8 +84,10 @@ export interface AccountRow {
   /** Null for the terminal's own account, as is `folder`. */
   name: string | null;
   folder: string | null;
-  /** The address last accepted, to show while the tool is asked. */
+  /** The address last accepted, to show while the tool is asked. Null while `shellDecides`. */
   address: string | null;
+  /** What the last `whoIsSignedIn` of this account said. False before one. */
+  shellDecides: boolean;
   folderIsThere: boolean;
   opensNewTasks: boolean;
   /** The folders of the projects that have this account for their own. */
@@ -118,10 +122,14 @@ export interface AgentAccountsLink {
    * nothing, and one question runs at a time. `account` counts for Claude Code only.
    *
    * Null after 20 seconds without an answer. The tool is still asked: call again to wait for it.
+   *
+   * With `afresh` no answer from before is given. Only after the person signed in or out, or pressed to
+   * check. It waits for a question that runs, so after a null call again without it.
    */
   whoIsSignedIn(
     tool: 'claude' | 'codex',
     account?: AccountId,
+    how?: { afresh?: boolean },
   ): Promise<SignInSeen | { is: 'refused'; why: AccountRefusal } | null>;
   /**
    * Each call reads the usage anew and asks no tool, so a screen that shows it may call again.

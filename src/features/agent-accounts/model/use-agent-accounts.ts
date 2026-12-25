@@ -37,6 +37,8 @@ export interface AgentAccounts {
   showFolder: (id: string) => void;
   /** After an account was added elsewhere on the screen. */
   lookAgain: () => void;
+  /** Asks past every answer from before: only after the person signed in or out, or pressed to check. */
+  lookAfresh: () => void;
 }
 
 const CODEX = 'codex';
@@ -46,10 +48,9 @@ const USAGE_MS = 60_000;
 /**
  * The accounts new tasks can open with, for a screen a person looks at: the list first, which asks nobody, then each
  * account's tool one after another from the top, and Codex last. Null where Work opens no terminals: a system other
- * than macOS, a browser, or an app built without Work.
+ * than macOS, or a browser.
  */
 export function useAgentAccounts({ claude = true, codex = false }: { claude?: boolean; codex?: boolean } = {}): AgentAccounts | null {
-  const on = import.meta.env.ATLAS_PUBLIC_WORK_SCREEN === 'on';
   const [supported, setSupported] = useState(true);
   const [told, setTold] = useState<AccountTold<AccountList> | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer | undefined>>({});
@@ -75,11 +76,17 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     return list;
   }, []);
   const lookAgain = useCallback(() => setRound((last) => last + 1), []);
+  /** How often a fresh look was wanted, and which of them each account was last asked for: a round cut short still owes the rest. */
+  const wanted = useRef(0);
+  const askedFor = useRef<Record<string, number>>({});
+  const lookAfresh = useCallback(() => {
+    wanted.current += 1;
+    lookAgain();
+  }, [lookAgain]);
 
   useEffect(() => onAcpRuntimesChanged(lookAgain), [lookAgain]);
 
   useEffect(() => {
-    if (!on) return undefined;
     let left = false;
     let stop: (() => void) | undefined;
     const look = async () => {
@@ -88,7 +95,12 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       const ids = list?.is === 'done' ? list.value.accounts.filter((row) => row.folderIsThere).map((row) => row.id) : [];
       stop = askInTurn(
         codex ? [...ids, CODEX] : ids,
-        (key) => (key === CODEX ? agentAccountsLink.whoIsSignedIn('codex') : agentAccountsLink.whoIsSignedIn('claude', key)),
+        (key) => {
+          // Once for each look: after a late answer the same question is waited for, not put anew.
+          const afresh = (askedFor.current[key] ?? 0) < wanted.current;
+          askedFor.current[key] = wanted.current;
+          return key === CODEX ? agentAccountsLink.whoIsSignedIn('codex', undefined, { afresh }) : agentAccountsLink.whoIsSignedIn('claude', key, { afresh });
+        },
         (key, answer) => {
           if (typeof answer === 'object' && answer.is === 'notSupportedHere') setSupported(false);
           // What was found before stays while the tool takes its time to say it again.
@@ -101,14 +113,14 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       left = true;
       stop?.();
     };
-  }, [on, claude, codex, round, readList]);
+  }, [claude, codex, round, readList]);
 
   const readAt = useRef(nowMs);
   useEffect(() => {
-    if (!on || !claude || readAt.current === nowMs) return;
+    if (!claude || readAt.current === nowMs) return;
     readAt.current = nowMs;
     void readList();
-  }, [on, claude, nowMs, readList]);
+  }, [claude, nowMs, readList]);
 
   const running = useRef(false);
   const run = useCallback(
@@ -135,7 +147,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   );
 
   const read = useMemo(() => (told?.is === 'done' ? accountsOf(told.value.accounts, answers, nowMs) : null), [told, answers, nowMs]);
-  if (!on || !supported) return null;
+  if (!supported) return null;
   return {
     list: read ? { is: 'read', ...read } : told?.is === 'refused' ? { is: 'lost', why: told.why } : { is: 'reading' },
     program: programOf(answers[terminalAccount]),
@@ -159,5 +171,6 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     }),
     showFolder: (id) => void run('showFolder', id, () => agentAccountsLink.showFolder(id)),
     lookAgain,
+    lookAfresh,
   };
 }

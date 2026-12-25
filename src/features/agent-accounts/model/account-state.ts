@@ -53,7 +53,8 @@ export interface AccountState {
   /** Whether a press may make new tasks open on it. */
   canOpenNewTasks: boolean;
   usedIn: string[];
-  usage: ShownUsage;
+  /** Null where the shell decides the account, since the figures would be another one's. */
+  usage: ShownUsage | null;
 }
 
 const OLD_AFTER_MS = 3_600_000;
@@ -108,7 +109,12 @@ export function accountsOf(
   answers: Readonly<Record<string, Answer | undefined>>,
   nowMs: number,
 ): { accounts: AccountState[]; keyOfAll: string | null } {
-  const signIns = rows.map((row): AccountSignIn => (row.folderIsThere ? signInOf(answers[row.id], row.address) : { is: 'folderGone' }));
+  const signIns = rows.map((row): AccountSignIn => {
+    if (!row.folderIsThere) return { is: 'folderGone' };
+    const signIn = signInOf(answers[row.id], row.address);
+    // What the last question found holds until the account is asked again.
+    return signIn.is === 'asking' && row.shellDecides ? { is: 'shellDecides' } : signIn;
+  });
   const keys = signIns.filter((signIn) => signIn.is !== 'folderGone').map((signIn) => (signIn.is === 'key' ? signIn.name : null));
   const first = keys[0] ?? null;
   const keyOfAll = keys.length > 1 && keys.every((key) => key === first) ? first : null;
@@ -126,7 +132,7 @@ export function accountsOf(
       // Shell settings that name an account win over the one Atlas would set, so only the terminal's own still opens.
       canOpenNewTasks: keyOfAll === null && signIn.is !== 'folderGone' && (isComputer || (signIn.is !== 'shellDecides' && terminals?.is !== 'shellDecides')),
       usedIn: row.usedIn,
-      usage: usageOf(row.usage, nowMs),
+      usage: signIn.is === 'shellDecides' ? null : usageOf(row.usage, nowMs),
     };
   });
   return { accounts, keyOfAll };

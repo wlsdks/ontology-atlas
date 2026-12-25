@@ -18,7 +18,7 @@ const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) 
 /** A tool that answers when the test says so, and remembers who was asked. */
 function heldTool() {
   const asked: { id: string; answer: (seen: SignInSeen | null) => Promise<void> }[] = [];
-  const whoIsSignedIn = (tool: string, id?: string) =>
+  const whoIsSignedIn = (tool: string, id?: string, _how?: { afresh?: boolean }) =>
     new Promise<SignInSeen | null>((resolve) => {
       asked.push({ id: id ?? tool, answer: async (seen) => { resolve(seen); await settle(); } });
     });
@@ -42,11 +42,9 @@ const press = async (what: () => void) => {
 };
 
 beforeEach(() => {
-  vi.stubEnv('ATLAS_PUBLIC_WORK_SCREEN', 'on');
   link.now = scriptedAgentAccounts();
 });
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -106,6 +104,27 @@ describe('asking', () => {
     expect(accounts(view)[0]!.signIn, 'a late second answer hides no first one').toMatchObject({ is: 'signedIn' });
   });
 
+  it('asks past older answers once when the person checks, also when that look is cut short', async () => {
+    vi.useFakeTimers();
+    const tool = heldTool();
+    const whoIsSignedIn = vi.fn(tool.whoIsSignedIn);
+    link.now = scriptedAgentAccounts({ whoIsSignedIn });
+    const view = await show();
+    const freshOf = () => whoIsSignedIn.mock.calls.map(([, id, how]) => [id, how?.afresh]);
+    await tool.asked[0]!.answer(signedInAtWork);
+    await tool.asked[1]!.answer(signedInAtWork);
+    expect(freshOf()).toEqual([['computer', false], [workAccount, false]]);
+    whoIsSignedIn.mockClear();
+    await press(() => view.result.current!.lookAfresh());
+    act(() => announceAcpRuntimesChanged());
+    await settle();
+    expect(freshOf()).toEqual([['computer', true], ['computer', false]]);
+    await tool.asked[3]!.answer(null);
+    await tool.asked[4]!.answer(signedInAtWork);
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(freshOf().slice(2)).toEqual([[workAccount, true], ['computer', false]]);
+  });
+
   it('says that the list is lost, never that there are no accounts', async () => {
     link.now = scriptedAgentAccounts({ list: async () => ({ is: 'refused', why: { is: 'listLost', why: 'damaged' } }) });
     expect((await show()).result.current!.list).toEqual({ is: 'lost', why: { is: 'listLost', why: 'damaged' } });
@@ -115,8 +134,6 @@ describe('asking', () => {
 
   it('is nothing where Work opens no terminals, and asks nobody there', async () => {
     link.now = scriptedAgentAccounts({ list: async () => ({ is: 'refused', why: { is: 'notSupportedHere' } }) });
-    expect((await show({ codex: true })).result.current).toBeNull();
-    vi.stubEnv('ATLAS_PUBLIC_WORK_SCREEN', '');
     expect((await show({ codex: true })).result.current).toBeNull();
     expect(link.now.whoIsSignedIn).not.toHaveBeenCalled();
   });

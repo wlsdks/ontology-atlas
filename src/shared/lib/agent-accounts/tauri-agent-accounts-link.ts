@@ -14,7 +14,7 @@ async function call<T>(command: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const agentAccountsLink: AgentAccountsLink = {
-  whoIsSignedIn: (tool, account) => call('agent_sign_in', { tool, account }),
+  whoIsSignedIn: (tool, account, how) => call('agent_sign_in', { tool, account, afresh: how?.afresh }),
   list: (repositoryPath) => call('agent_accounts_list', { repositoryPath }),
   find: () => call('agent_accounts_find'),
   chooseFolder: (dialogTitle) => call('agent_accounts_choose_folder', { dialogTitle }),

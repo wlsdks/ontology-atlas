@@ -8,7 +8,7 @@ import { twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-acco
 
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
-import { accountsOf, type AccountSignIn } from './account-state';
+import { accountsOf, type AccountSignIn, type ShownUsage } from './account-state';
 import { useAccountWords } from './use-account-words';
 
 const NOW = Date.UTC(2026, 11, 25, 5, 40);
@@ -52,19 +52,20 @@ it('says each refusal in its own words', () => {
   expect(said({ is: 'inUse', count: 2 })).toContain('2 tasks are running');
   expect(said({ is: 'otherAccount', now: 'c@x' })).toContain('c@x');
   expect(said({ is: 'otherAccount', now: null })).toBe('This folder belongs to another account.');
+  expect(said({ is: 'shellDecides' })).toBe('Your shell settings decide the account');
   expect(said({ is: 'tooMany', most: 16 })).toContain('16');
   expect(said({ is: 'listLost', why: 'writtenByNewerAtlas' })).toContain('Update Atlas');
 });
 
 it('gives each limit its name, figure and reset, and an old one its time', () => {
   const words = wordsIn('ko');
-  expect(words.usage(work!.usage)).toEqual({
+  expect(words.usage(work!.usage!)).toEqual({
     limits: [
       { name: '5시간', percent: '43%', resets: '오후 5:40에 초기화' },
       { name: '주간', percent: '12%', resets: expect.stringContaining('오전 9:00에 초기화') },
     ],
     asOf: null,
   });
-  expect(words.usage({ ...work!.usage, isOld: true } as typeof work.usage)).toMatchObject({ asOf: '오후 2:20 기준' });
-  expect(words.usage(computer!.usage)).toEqual({ sentence: '답을 받으면 사용량이 보여요' });
+  expect(words.usage({ ...work!.usage, isOld: true } as ShownUsage)).toMatchObject({ asOf: '오후 2:20 기준' });
+  expect(words.usage(computer!.usage!)).toEqual({ sentence: '답을 받으면 사용량이 보여요' });
 });
