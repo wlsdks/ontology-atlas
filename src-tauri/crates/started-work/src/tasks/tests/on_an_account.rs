@@ -611,6 +611,43 @@ fn a_kept_line_without_the_mark_is_not_known_to_have_begun_and_refuses_nothing()
 }
 
 #[test]
+fn a_task_put_back_has_its_account_and_still_knows_that_its_conversation_began() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    let task = desk.started_on(AccountId::Own(account));
+    desk.wait_for_began_in("first", task.session);
+    desk.restart();
+    let id = desk.work.list().unwrap().remove(0).id;
+    let file = desk.at(&format!("home/kept/{}.json", task.session));
+    let kept = || {
+        let text = fs::read(&file).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&text).unwrap()
+    };
+    let before = kept();
+    assert_eq!(before["account"]["name"], "first@x");
+    assert_eq!(before["hasBegun"], true);
+    desk.work.set_aside(id).unwrap();
+    // Nothing the list looks at meanwhile writes the line again.
+    desk.work.list().unwrap();
+    assert!(!file.exists());
+    desk.work.put_back(id).unwrap();
+    assert_eq!(kept(), before);
+
+    // A name given on the list meanwhile is the one it comes back with.
+    desk.work.set_aside(id).unwrap();
+    desk.work.accounts.rename(account, "Work").unwrap();
+    desk.work.list().unwrap();
+    assert!(!file.exists());
+    desk.work.put_back(id).unwrap();
+    desk.restart();
+    let row = desk.work.list().unwrap().remove(0);
+    assert!(row.can_continue);
+    let own = row.account.unwrap();
+    assert_eq!((own.id, own.name.as_str()), (account, "Work"));
+    assert_eq!(own.conversation, InTheAccount::There);
+}
+
+#[test]
 fn a_project_gets_an_account_only_where_the_person_gave_its_folder() {
     let mut desk = Desk::new();
     let account = AccountId::Own(desk.account("first"));
