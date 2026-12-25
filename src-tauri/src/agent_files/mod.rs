@@ -66,7 +66,7 @@ fn folder_of_vault(root: &Path, vault_path: &str) -> Option<String> {
 }
 
 /// Scans the repository bound to `project_slug` in the vault at `vault_path`, or with no project the
-/// one opened around the vault. The page sends no source path. O(the agent files read, and their bytes).
+/// one opened around the vault, else the vault when it is code itself. The page sends no source path. O(the agent files read, and their bytes).
 fn scan_repository(
     vault_path: &str,
     project_slug: Option<&str>,

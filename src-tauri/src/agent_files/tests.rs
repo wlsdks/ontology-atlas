@@ -135,7 +135,11 @@ fn a_map_without_a_connection_reads_only_the_project_opened_around_it() {
 #[test]
 fn a_code_folder_opened_as_it_is_reads_its_own_files() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-as-is");
-    let (code, notes, hidden) = (base.join("shop"), base.join("notes"), base.join(".cache/shop"));
+    let (code, notes, hidden) = (
+        base.join("shop"),
+        base.join("notes"),
+        base.join(".cache/shop"),
+    );
     for folder in [&code, &notes, &hidden] {
         fs::create_dir_all(folder).unwrap();
         put(folder, "AGENTS.md", "# Guide\n");
@@ -151,12 +155,23 @@ fn a_code_folder_opened_as_it_is_reads_its_own_files() {
     let paths: Vec<_> = read.files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(paths, ["AGENTS.md"]);
     assert!(!serde_json::to_string(&read).unwrap().contains(SECRET));
-    assert!(!code.join(".ontology-atlas").exists(), "nothing is recorded");
+    assert!(
+        !code.join(".ontology-atlas").exists(),
+        "nothing is recorded"
+    );
 
     assert_eq!(scan(&notes).unwrap_err(), nothing_to_read, "notes alone");
-    assert_eq!(scan(&hidden).unwrap_err(), nothing_to_read, "below a hidden folder");
+    assert_eq!(
+        scan(&hidden).unwrap_err(),
+        nothing_to_read,
+        "below a hidden folder"
+    );
     put(&code, ".ontology-atlas/project-sources.json", "damaged");
-    assert_eq!(scan(&code).unwrap_err(), nothing_to_read, "a record says which");
+    assert_eq!(
+        scan(&code).unwrap_err(),
+        nothing_to_read,
+        "a record says which"
+    );
 }
 
 /// One entry more than the scan of the other tabs lists in a folder: Experiments keeps the 2,000

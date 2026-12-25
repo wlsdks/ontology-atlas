@@ -1,5 +1,5 @@
-//! Read-only harness files of a vault project's one bound folder. The page never sends a source
-//! path; a scan derives the root once and checks every request and its link target.
+//! Read-only harness files of a vault project's one bound folder, or of the code opened with a map
+//! that has no connection. The page names a vault and never a source path; a scan derives the root once and checks every request and its link target.
 
 mod experiments;
 pub(crate) mod read;
