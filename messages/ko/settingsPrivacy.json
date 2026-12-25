@@ -34,7 +34,7 @@
     "local-runner": "로컬 모델 서버",
     "jev": "외부 모델 리뷰",
     "tool-downloads": "코딩 에이전트 설치",
-    "adapter-packages": "ACP 어댑터 패키지",
+    "adapter-packages": "에이전트 연결 도구 받기",
     "connectors": "MCP 서버",
     "git-remote": "Git 푸시·풀·원격 확인",
     "coding-tools": "코딩 에이전트",

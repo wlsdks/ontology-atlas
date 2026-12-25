@@ -111,9 +111,6 @@
     "installing": "아무것도 지우지 않았어요. 아직 {agent} 설치 중이에요. 끝나면 다시 눌러 주세요.",
     "failedSignIn": "Claude 로그인을 지우지 못했고, 나머지도 남아 있어요. 열려 있던 대화는 끝났어요. 다시 눌러 주세요.",
     "done": "지웠어요. 지난 대화는 남겨 두었어요.",
-    "heldBoth": "Atlas가 준비한 Claude Code와 로그인",
-    "heldNodeSignIn": "Atlas가 준비한 Node.js와 로그인",
-    "heldPrograms": "Atlas가 Claude용으로 설치한 프로그램",
     "title": "Atlas가 준비한 것을 지울까요?",
     "bodySignIn": "열려 있는 대화는 끝나요. 다음에 여기서 Claude와 대화하려면 다시 로그인해야 해요.",
     "cancel": "그대로 두기",
@@ -129,7 +126,6 @@
     "staysPrograms": "지난 대화는 남아요. 직접 설치한 Claude Code도 그대로예요.",
     "waitingKeychain": "키체인의 응답을 기다리고 있어요. macOS가 암호를 물으면 입력해 주세요.",
     "failedKeychain": "키체인이 허용하지 않아 Claude 로그인을 지우지 못했고, 나머지도 남아 있어요. 열려 있던 대화는 끝났어요. 다시 눌러 보고, macOS가 암호를 물으면 입력해 주세요.",
-    "heldFiles": "Atlas 폴더에 있는 Claude 파일",
     "bodyFiles": "Atlas 폴더에 있는 설정 같은 Claude 파일을 지워요. 열려 있는 대화는 끝나요."
   },
   "ownSignIn": {
@@ -144,7 +140,6 @@
     "open": "에이전트에서 연결하기"
   },
   "signOut": {
-    "row": "대화용 Claude 로그인",
     "action": "로그아웃…",
     "title": "대화용 Claude에서 로그아웃할까요?",
     "stays": "지난 대화와 터미널의 로그인은 그대로예요.",

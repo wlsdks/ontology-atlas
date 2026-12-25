@@ -4,7 +4,7 @@ import { AGENT_CLIENTS } from '@/entities/vault-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { chatLaneOf } from './agent-paths';
-import { chatAgentListOf, chatStepsOf, nextStepOf, selectedEntryOf } from './chat-agents';
+import { chatAgentListOf, nextStepOf, selectedEntryOf } from './chat-agents';
 
 /** As detection answers: a program found on this computer has its path. */
 const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
@@ -20,7 +20,7 @@ function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<Ac
 const ids = (entries: readonly { id: string }[]) => entries.map((entry) => entry.id);
 
 describe('chat agent list', () => {
-  it('splits by presence and leads each group with the MCP targets, then the featured, then registry order', () => {
+  it('puts the ones on this computer first, and leads each part with the MCP targets, then the featured, then registry order', () => {
     const list = chatAgentListOf(
       [
         runtime('zeta', 'ready'),
@@ -33,17 +33,15 @@ describe('chat agent list', () => {
       AGENT_CLIENTS,
       true,
     );
-    expect(ids(list.here)).toEqual(['claude-acp', 'codex-acp', 'zeta']);
-    expect(ids(list.available)).toEqual(['cursor', 'gemini', 'alpha']);
-    expect(list.here[0]!.label).toBe('Claude');
-    expect(list.here[2]!.client).toBeNull();
+    expect(ids(list.chats)).toEqual(['claude-acp', 'codex-acp', 'zeta', 'cursor', 'gemini', 'alpha']);
+    expect(list.chats[0]!.label).toBe('Claude');
+    expect(list.chats[2]!.client).toBeNull();
   });
 
   it('counts an agent as on this computer only when its program is', () => {
     // An adapter waiting on Node.js with no program of its own: the detail would say "not found".
-    const list = chatAgentListOf([runtime('gemini', 'node-missing', { cliPath: null })], AGENT_CLIENTS, true);
-    expect(ids(list.here)).toEqual([]);
-    expect(ids(list.available)).toEqual(['gemini']);
+    const list = chatAgentListOf([runtime('gemini', 'node-missing', { cliPath: null }), runtime('zeta', 'ready')], AGENT_CLIENTS, true);
+    expect(ids(list.chats)).toEqual(['zeta', 'gemini']);
   });
 
   it('sets apart the agents no install brings into a chat here, installed or not', () => {
@@ -52,11 +50,10 @@ describe('chat agent list', () => {
       AGENT_CLIENTS,
       true,
     );
-    expect(ids(list.here)).toEqual(['claude-acp']);
-    expect(ids(list.available)).toEqual([]);
-    expect(ids(list.notHere)).toEqual(['gemini', 'zeta']);
+    expect(ids(list.chats)).toEqual(['claude-acp']);
+    expect(ids(list.others)).toEqual(['gemini', 'zeta']);
     // Installed or not, the row says the one thing true of it here, never "Install needed".
-    expect(new Set(list.notHere.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
+    expect(new Set(list.others.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
   });
 
   it('keeps a selection that still exists, else falls back to the first on this computer, then the first of all', () => {
@@ -64,37 +61,14 @@ describe('chat agent list', () => {
     expect(selectedEntryOf(list, 'gemini')?.id).toBe('gemini');
     expect(selectedEntryOf(list, 'gone')?.id).toBe('zeta');
     expect(selectedEntryOf(chatAgentListOf([runtime('gemini', 'cli-missing')], AGENT_CLIENTS, true), null)?.id).toBe('gemini');
-    expect(selectedEntryOf({ here: [], available: [], notHere: [] }, null)).toBeNull();
-  });
-});
-
-describe('steps to a chat', () => {
-  const stepsOf = (state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}, loginChecked = true) =>
-    chatStepsOf(chatLaneOf(runtime('claude-acp', state, extra), loginChecked));
-  const states = (steps: ReturnType<typeof chatStepsOf>) => steps?.map((step) => step.state);
-
-  it('stands at chat once ready, at sign-in while signed out or unconfirmed, at install while absent', () => {
-    expect(states(stepsOf('ready'))).toEqual(['done', 'done', 'current']);
-    expect(states(stepsOf('login-needed'))).toEqual(['done', 'current', 'todo']);
-    expect(states(stepsOf('login-unknown'))).toEqual(['done', 'current', 'todo']);
-    expect(states(stepsOf('cli-missing'))).toEqual(['current', 'todo', 'todo']);
-    expect(states(stepsOf('node-missing'))).toEqual(['current', 'todo', 'todo']);
-  });
-
-  it('notes only the steps reached, never one still to come', () => {
-    expect(stepsOf('login-needed')?.map((step) => step.note)).toEqual(['found', 'signIn', null]);
-    expect(stepsOf('node-missing')?.map((step) => step.note)).toEqual(['needsNode', null, null]);
-  });
-
-  it('has no steps for an agent the app cannot chat with', () => {
-    expect(stepsOf('ready', { isolated: false })).toBeNull();
+    expect(selectedEntryOf({ chats: [], others: [] }, null)).toBeNull();
   });
 });
 
 describe('next step', () => {
   it('names one thing to do for each lane', () => {
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'ready'), true), false)).toBe('chat');
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), false), false)).toBe('checking');
+    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'ready'), true), false)).toBeNull();
+    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), false), false)).toBeNull();
     expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), true), false)).toBe('loginUnconfirmed');
     expect(nextStepOf(chatLaneOf(runtime('codex-acp', 'node-missing'), true), false)).toBe('needsNode');
     expect(nextStepOf(chatLaneOf(runtime('gemini', 'cli-unknown', { website: 'https://example.com' }), true), false)).toBe('cantDetect');
@@ -106,9 +80,7 @@ describe('next step', () => {
     expect(nextStepOf(codex, false)).toBe('signInGuide');
   });
 
-  it('installs into the app only where the lane offers it, else points to the guide', () => {
-    const here = chatLaneOf(runtime('gemini', 'cli-missing', { isolated: false, installable: true }), true);
-    expect(nextStepOf(here, false)).toBe('installHere');
+  it('points an agent to install to its own guide', () => {
     expect(nextStepOf(chatLaneOf(runtime('gemini', 'cli-missing', { website: 'https://example.com' }), true), false)).toBe('installGuide');
   });
 

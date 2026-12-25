@@ -4,10 +4,6 @@
     "expansion": "MCP (Model Context Protocol)",
     "explanation": "コーディングエージェントが、このフォルダのような外部のツールやデータを読み書きするための標準の方式です。"
   },
-  "acp": {
-    "expansion": "ACP (Agent Client Protocol)",
-    "explanation": "Atlasのようなアプリがコーディングエージェントと会話をし、あなたの答えが必要な場面では尋ねるための標準的な方法です。"
-  },
   "apiKey": {
     "expansion": "API key (Application Programming Interface key)",
     "explanation": "モデルの提供元が発行する秘密の文字列で、プログラムがあなたのアカウントでモデルを呼び出せるようにします。"

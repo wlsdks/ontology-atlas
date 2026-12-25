@@ -1,7 +1,7 @@
 {
   "workspace": {
     "aria": "智能体和模型视图",
-    "agents": "对话智能体",
+    "agents": "智能体",
     "mcp": "MCP 连接",
     "models": "模型"
   },
@@ -14,7 +14,7 @@
       "loginUnconfirmed": "登录未确认",
       "noInAppChat": "无应用内对话 · 通过 MCP 连接",
       "noAcp": "无应用内对话",
-      "signIn": "需要登录",
+      "signIn": "未登录",
       "checking": "正在检查",
       "cantDetect": "无法检测",
       "install": "未安装",
@@ -26,7 +26,6 @@
     "chatAction": {
       "chat": "打开对话",
       "signInGuide": "登录方法",
-      "install": "安装",
       "installGuide": "安装方法",
       "check": "检查并修复",
       "chatName": "打开对话（{agent}）"
@@ -59,9 +58,6 @@
       "copyConfig": "复制配置",
       "copyConfigName": "复制配置（{agent}）：粘贴到 {path}",
       "copyCommand": "复制命令"
-    },
-    "line": {
-      "found": "已在这台电脑上找到"
     },
     "server": {
       "title": "这个文件夹的 MCP 服务器",
@@ -213,77 +209,36 @@
     }
   },
   "chat": {
-    "lede": "选择在地图旁对话的智能体，并做好准备。",
     "listLabel": "编程智能体",
-    "here": "在这台电脑上",
-    "available": "安装后可用",
-    "notHere": "此应用中暂时无法对话",
-    "hereEmpty": "还没有在这台电脑上找到智能体",
     "detecting": "正在这台电脑上查找智能体…",
     "empty": {
       "title": "还没有可对话的智能体",
       "body": "可以在这里安装 Claude 并完成登录。如果已经装有智能体，请重新查找。"
     },
     "website": "网站",
-    "stepsTitle": "准备对话",
-    "steps": {
-      "install": "安装",
-      "signIn": "登录",
-      "chat": "对话"
-    },
-    "stepState": {
-      "done": "已完成",
-      "current": "当前步骤",
-      "todo": "待完成"
-    },
     "signedIn": "已登录",
-    "mcpTitle": "在智能体的终端中",
     "toMcp": "打开 MCP 连接",
-    "nextEyebrow": "下一步",
     "next": {
-      "chat": {
-        "title": "可以开始对话",
-        "body": "在地图旁的对话面板中，直接围绕这个文件夹工作。"
-      },
       "loginUnconfirmed": {
-        "title": "无法确认登录状态",
         "body": "打开对话即可知道是否已登录。如果卡住，连接检查会找出原因。"
       },
-      "checking": {
-        "title": "正在确认登录状态",
-        "body": "下一步稍后会显示在这里。"
-      },
       "signInTerminal": {
-        "title": "在终端中登录",
         "body": "{agent} 直接使用终端的登录。用下面的命令登录后，点击“重新查找智能体”。"
       },
       "signInGuide": {
-        "title": "登录",
         "body": "按照 {agent} 的说明登录后，点击“重新查找智能体”。"
       },
-      "installHere": {
-        "title": "安装到应用文件夹",
-        "body": "运行前会先显示固定的命令。不会改动这台电脑的其他位置。"
-      },
       "installGuide": {
-        "title": "安装",
         "body": "按照 {agent} 的说明安装后，点击“重新查找智能体”。"
       },
       "cantDetect": {
-        "title": "无法确认能否运行",
         "body": "查看安装说明；如果已经安装，点击“重新查找智能体”。"
       },
       "needsNode": {
-        "title": "需要 Node.js",
         "body": "“检查并修复”会把 Node.js 安装到应用文件夹，并校验下载文件的哈希。"
       },
       "needsUv": {
-        "title": "需要 uv",
         "body": "“检查并修复”会显示缺少什么，并当场修复应用能修复的部分。"
-      },
-      "detecting": {
-        "title": "正在这台电脑上查找",
-        "body": "下一步稍后会显示在这里。"
       },
       "noChat": {
         "title": "暂无应用内对话",
@@ -293,31 +248,30 @@
     "command": "在终端中运行的命令",
     "copyCommand": "复制",
     "copyCommandName": "复制命令：{command}",
-    "factsTitle": "这个智能体",
     "details": "详细信息",
     "facts": {
-      "launch": "运行方式",
-      "program": "程序",
-      "adapter": "适配器",
+      "adapter": "连接工具",
       "guard": "写入确认",
       "license": "许可证",
       "proprietary": "专有软件",
       "verified": "Atlas 验证",
-      "npx": "npm 包 (npx)",
-      "uvx": "Python 包 (uvx)",
-      "binary": "可执行文件",
       "notFound": "在这台电脑上未找到",
       "guardOn": "经过应用的权限确认",
       "guardOff": "在应用的权限确认之外运行",
-      "verifiedYes": "已验证",
       "verifiedNo": "尚未验证",
       "none": "无"
     },
-    "mcpBody": "智能体在自己的终端中读写这个文件夹的概念，与应用内对话分开连接。",
     "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。",
-    "showNotHere": "显示 {count} 个暂时无法对话的智能体",
-    "hideNotHere": "收起暂时无法对话的智能体",
-    "signedInComputer": "使用这台电脑的登录"
+    "ownSignIn": "与终端分开登录",
+    "terminalSignIn": "与终端相同的登录",
+    "needsAccount": "需要 Claude 付费方案或 Anthropic Console 账户。",
+    "pickWay": "选择后会打开浏览器",
+    "waiting": "请在浏览器中完成登录",
+    "waitingNext": "完成后会自动继续",
+    "stop": "停止",
+    "others": "其他 {count} 个智能体",
+    "hideOthers": "收起其他智能体",
+    "more": "{agent} 对话的更多操作"
   },
   "mcp": {
     "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",

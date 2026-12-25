@@ -111,9 +111,6 @@
     "installing": "何も削除していません。まだ{agent}をインストールしています。終わったらもう一度押してください。",
     "failedSignIn": "Claudeのサインインを削除できず、ほかも残っています。開いていた会話は終了しました。もう一度押してください。",
     "done": "削除しました。過去の会話は残してあります。",
-    "heldBoth": "Atlasが準備したClaude Codeとサインイン",
-    "heldNodeSignIn": "Atlasが準備したNode.jsとサインイン",
-    "heldPrograms": "AtlasがClaude用にインストールしたプログラム",
     "title": "Atlasが準備したものを削除しますか？",
     "bodySignIn": "開いている会話は終了します。次にここでClaudeと会話するときは、もう一度サインインが必要です。",
     "cancel": "そのままにする",
@@ -129,7 +126,6 @@
     "staysPrograms": "過去の会話は残ります。ご自身でインストールしたClaude Codeもそのままです。",
     "waitingKeychain": "キーチェーンの応答を待っています。macOSにパスワードを求められたら、入力してください。",
     "failedKeychain": "キーチェーンの許可が得られず、Claudeのサインインを削除できませんでした。ほかも残っています。開いていた会話は終了しました。もう一度押し、macOSにパスワードを求められたら入力してください。",
-    "heldFiles": "Atlasのフォルダ内のClaudeのファイル",
     "bodyFiles": "Atlasのフォルダ内の、設定などClaudeのファイルを削除します。開いている会話は終了します。"
   },
   "ownSignIn": {
@@ -144,7 +140,6 @@
     "open": "エージェントで接続"
   },
   "signOut": {
-    "row": "会話用のClaudeのサインイン",
     "action": "サインアウト…",
     "title": "会話用のClaudeからサインアウトしますか？",
     "stays": "過去の会話とターミナルのサインインはそのままです。",

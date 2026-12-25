@@ -111,8 +111,8 @@ someone else signs in there, `switched` says so. A folder signed in to another a
 
 The words are in `messages/{en,ko}`: `agents.json` (`accounts`), `workStatus.json` (`taskAccount`) and `agentSetup.json`
 (`ownSignIn`); Japanese and Chinese are drafts. The box takes `switched`, `before` and `keyUsed` from `accounts`. Slice 1
-rewrites the lines that say a Claude chat uses the terminal's sign-in, and those that call the chat Claude Code. Slice 2 makes
-`agents.workspace.agents` "Agents" and `agents.chat.showNotHere` "{count} other agents".
+rewrites the lines that say a Claude chat uses the terminal's sign-in, and those that call the chat Claude Code. The redrawn page made
+`agents.workspace.agents` "Agents" and `agents.chat.others` "{count} other agents".
 
 An account taken off by mistake is put back (`putBack`); its folder was not touched. One a running task uses cannot be taken
 off (`inUse`). `signOut` is only for Atlas's folders, after one question, by the tool's own command; the conversations stay.
@@ -208,3 +208,7 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used, and stays until
   the person presses a sign-in: that deletes it first, since `claude` could sign it out and it may be the terminal's, or starts none. A
   waiting chat opens whenever Agents finds Claude signed in, also from a terminal. Slice 3 has to decide on `consoleWarn` again.
+- 2026-12-25: the Agents page was redrawn before slice 2, since a card per fact left no place for accounts. A list on the frame's
+  ground, one page of lines, and a section per question. Built first: the chat's section with every state of slice 1, and Details,
+  which took Check connection, the website and Remove. The section of the accounts new tasks open with comes with slice 2.
+  Taken out: the setup steps, the logos, the page's introduction and the card that repeated the MCP tab.

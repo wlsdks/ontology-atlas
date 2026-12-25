@@ -3,13 +3,14 @@ import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
 
-import { Chip, IconButton } from '@/shared/ui/controls/controls';
+import { Chip } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
+import { TextPress } from '@/shared/ui/controls/text-press';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, keptAnOlderSignIn, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -47,9 +48,9 @@ export function useAgentDoctor(
   runtimeId: string,
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
-  /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
-  { iconOnly = false, signsInOnAgents = false, onChecked }: {
-    iconOnly?: boolean;
+  { asText = false, signsInOnAgents = false, onChecked }: {
+    /** Check and Reconnect as words in a row of words. */
+    asText?: boolean;
     /** The check only leads to Agents for a sign-in: nobody signs in inside a chat. */
     signsInOnAgents?: boolean;
     /** What a check the person asked for found. */
@@ -246,31 +247,15 @@ export function useAgentDoctor(
     [checks],
   );
 
-  const scanButton = iconOnly ? (
+  const scanButton = asText ? (
     <>
-      <IconButton
-        size="sm"
-        tone="secondary"
-        hoverInk="strong"
-        label={busy === 'scan' ? t('scanning') : t('scan')}
-        data-testid="agent-doctor-scan"
-        disabled={busy !== null}
-        onClick={() => void run()}
-      >
-        <Stethoscope size={ICON_SIZE.sm} aria-hidden />
-      </IconButton>
+      <TextPress data-testid="agent-doctor-scan" disabled={busy !== null} onClick={() => void run()}>
+        {busy === 'scan' ? t('scanning') : t('scan')}
+      </TextPress>
       {reconnectOffered ? (
-        <IconButton
-          size="sm"
-          tone="secondary"
-          hoverInk="strong"
-          label={busy === 'reset' ? t('resetting') : t('reset')}
-          data-testid="agent-doctor-reset"
-          disabled={busy !== null}
-          onClick={() => void reset()}
-        >
-          <RotateCcw size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
+        <TextPress data-testid="agent-doctor-reset" disabled={busy !== null} onClick={() => void reset()}>
+          {busy === 'reset' ? t('resetting') : t('reset')}
+        </TextPress>
       ) : null}
     </>
   ) : (

@@ -1077,7 +1077,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight, and an agent whose command still runs (`work_status_left_running`), outlives the screen that asked for it |
-| `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
+| `src/views/agents/` | The one ACP surface a user can reach today: each agent's page and MCP lanes drawn from pure state tables (`model/agent-paths.ts`; `model/chat-state.ts` for an agent whose chats sign in for themselves) |
 
 Three properties are structural rather than incidental. The registry is a
 committed snapshot, so no ACP code path touches the network at runtime. A
