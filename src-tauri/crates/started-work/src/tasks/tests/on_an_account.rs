@@ -272,10 +272,10 @@ fn whoever_signs_in_inside_a_task_leaves_no_figure_at_the_account_it_is_listed_o
     fs::write(desk.at("home/answer"), "").unwrap();
     let id = desk.account("work-account");
     let account = AccountId::Own(id);
-    let talk = desk.at("work-account/projects/-shop/a.jsonl");
+    let conversation = desk.at("work-account/projects/-shop/a.jsonl");
     let resets_at = epoch_milliseconds(SystemTime::now()) / 1000 + 3600;
     let usage = format!(
-        r#"{{"transcript_path":{talk:?},"rate_limits":{{"five_hour":{{"used_percentage":91,"resets_at":{resets_at}}}}}}}"#
+        r#"{{"transcript_path":{conversation:?},"rate_limits":{{"five_hour":{{"used_percentage":91,"resets_at":{resets_at}}}}}}}"#
     );
     fs::write(desk.at("work-account.usage"), usage).unwrap();
     let row = |desk: &Desk| {
