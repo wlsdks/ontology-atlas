@@ -38,8 +38,9 @@ switching the Mac off.
 
 Seven tests need a program that is no script, since the system names a script after its shell. They copied one,
 four of them the test program itself (320 MB, checked for 1.8 s). Some killed the copy and deleted its file at
-once. After the Mac was started again, the service came back in the very second such a copy was killed, three
-times. **That these tests cause the crash is likely, not proven:** trying it on purpose could freeze the Mac again.
+once. After the Mac was started again, the service crashed five times in an hour, each time in the very second
+such a copy was killed, by the crash reports of both. While the repaired tests ran it did not crash. **That is
+strong evidence, not a proof:** causing it on purpose could freeze the Mac again.
 
 `place_program` now places a copy of `bash` (2 MB) and runs it once to its end before the test has it. The copy
 is signed anew: macOS kills a copy of its own programs that still has Apple's signature, so three of the tests
