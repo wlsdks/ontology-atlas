@@ -157,8 +157,7 @@ impl Conversation {
     }
 
     fn call_told(&mut self, call: &ToolCall) {
-        let name = (self.adapter.tool_name)(call);
-        let row = CallRow::read(Told::Live, call, name.as_deref());
+        let row = CallRow::read(Told::Live, call, &self.adapter);
         let is_cut = matches!(row.output, Some(CallOutput::Preview { .. }));
         self.add_row(RowBody::Call {
             call: Box::new(row),
@@ -181,8 +180,7 @@ impl Conversation {
         let Some((row, shown)) = self.view().rows.call(id) else {
             return;
         };
-        let name = (self.adapter.tool_name)(call);
-        let mut patch = CallPatch::between(shown, call, name.as_deref());
+        let mut patch = CallPatch::between(shown, call, &self.adapter);
         // An agent reports a call that a stop cut off as failed, also one that wrote its file.
         let is_cut_off = self
             .turn
@@ -190,7 +188,8 @@ impl Conversation {
             .is_some_and(super::turn::Turn::is_stopping)
             || self.allowed.is_cut_off(id)
             || shown.state == CallState::Interrupted;
-        if patch.state == Some(CallState::Failed) && is_cut_off {
+        let is_not_done = matches!(patch.state, Some(CallState::Failed | CallState::Refused));
+        if is_not_done && is_cut_off {
             patch.state = Some(CallState::Cancelled);
         }
         let is_over = patch.state.as_ref().is_some_and(CallState::is_over);

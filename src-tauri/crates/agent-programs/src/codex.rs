@@ -29,6 +29,7 @@ pub(crate) const PROGRAM: Program = Program {
         opens_in: OpensIn::AskingMode,
         // It takes the change, says so, and goes on writing unasked until the turn ends.
         running_turn: RunningTurn::GoesOnUnasked,
+        never_ran,
         requests: Requests {
             title: TitleIs::MaybeAName,
             told_call,
@@ -64,6 +65,17 @@ fn server_call(input: &Json) -> Option<ServerCall> {
         tool: word_of("tool")?,
         arguments,
     })
+}
+
+/// A refused command is told as failed, live and in the history, and its exit has no code: one that
+/// failed has its own, and one stopped while it ran has -1.
+fn never_ran(call: &ToolCall) -> bool {
+    let exit = call
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.member("terminal_exit"));
+    let code = exit.and_then(|exit| exit.member("exit_code"));
+    code.is_some_and(|code| code.is_null())
 }
 
 /// Any other question of a server has an id of its own, no call, and the server beside it.

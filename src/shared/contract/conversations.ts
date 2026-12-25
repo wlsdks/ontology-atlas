@@ -149,7 +149,7 @@ export type CallRow = { call: ToolCallId | null, title: string, kind: ToolKind, 
  */
 files: Array<File>, output: CallOutput | null, told: Told, };
 
-export type CallState = { "kind": "pending" } | { "kind": "in-progress" } | { "kind": "completed" } | { "kind": "failed" } | { "kind": "cancelled" } | { "kind": "interrupted" } | { "kind": "other", word: string, };
+export type CallState = { "kind": "pending" } | { "kind": "in-progress" } | { "kind": "completed" } | { "kind": "failed" } | { "kind": "refused" } | { "kind": "cancelled" } | { "kind": "interrupted" } | { "kind": "other", word: string, };
 
 /**
  * A question a person answers.
