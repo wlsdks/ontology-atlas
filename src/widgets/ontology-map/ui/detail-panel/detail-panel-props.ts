@@ -1,3 +1,4 @@
+import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import type { RefObject } from "react";
 import type { ProjectSourceView, ProposalConfidence } from "@/shared/lib/project-source/project-source-protocol";
 import type { ConceptReach } from "../../model/concept-reach";
@@ -165,6 +166,8 @@ export interface OntologyMapDetailPanelProps {
     /** The cited file that changed or left its path after the document was written. */
     changedEvidence?: { path: string; gone: boolean } | null;
   };
+  /** Naming a code file by hand; drawn only while there is no `codeRow`. */
+  codeLink?: ConceptCodeLink | null;
   /** Quiet this panel's filled control while another surface owns the primary next step. */
   suppressPrimaryAction?: boolean;
   onClose: () => void;

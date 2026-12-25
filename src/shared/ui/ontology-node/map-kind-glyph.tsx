@@ -31,12 +31,26 @@ function hexPoints(cx: number, cy: number, r: number): string {
 
 export const MAP_KIND_GLYPH_SIZE = 15;
 
+/** How far each silhouette stands in from the top of its box, at `MAP_KIND_GLYPH_SIZE`. */
+const INSET: Record<OntologyMapRenderableKind, number> = { project: 1.2, domain: 3.4, capability: 1.6, element: 2.4 };
+
+/** How far a mark drawn with a `strokeWidth` of its own reaches up and down from its centre. */
+export function mapKindGlyphReach(kind: OntologyMapRenderableKind, size: number): number {
+  return size / 2 - INSET[kind] * insetScale(kind, size);
+}
+
+/** The two square silhouettes keep their proportions as they grow; the round ones only touch their box. */
+function insetScale(kind: OntologyMapRenderableKind, size: number): number {
+  return kind === "domain" || kind === "element" ? size / MAP_KIND_GLYPH_SIZE : 1;
+}
+
 export function OntologyMapKindGlyph({
   kind,
   size = MAP_KIND_GLYPH_SIZE,
   className,
   glyphSet,
   tone,
+  strokeWidth,
 }: {
   kind: string;
   size?: number;
@@ -44,6 +58,8 @@ export function OntologyMapKindGlyph({
   glyphSet?: GlyphSet;
   /** `recent` strokes the silhouette in the map's recent-change ink, the state the map draws on the same shape. */
   tone?: "recent";
+  /** For a mark drawn larger than a list's: its own stroke, with the silhouette's proportions kept. */
+  strokeWidth?: number;
 }) {
   const preferredSet = useGlyphSet();
   const activeSet = glyphSet ?? preferredSet;
@@ -67,11 +83,12 @@ export function OntologyMapKindGlyph({
   const common = {
     fill: line ? "none" : `var(--map-node-fill-${resolved})`,
     stroke: strokeColor,
-    strokeWidth: line ? 1 : 1.25,
+    strokeWidth: strokeWidth ?? (line ? 1 : 1.25),
     vectorEffect: "non-scaling-stroke" as const,
   };
   const s = size;
   const c = s / 2;
+  const k = strokeWidth === undefined ? 1 : insetScale(resolved, s);
   return (
     <svg
       width={s}
@@ -84,14 +101,14 @@ export function OntologyMapKindGlyph({
       className={className ?? "shrink-0"}
     >
       {resolved === "project" ? (
-        <polygon points={hexPoints(c, c, c - 1.2)} {...common} />
+        <polygon points={hexPoints(c, c, c - INSET.project)} {...common} />
       ) : resolved === "domain" ? (
-        <rect x={1} y={3.4} width={s - 2} height={s - 6.8} rx={1.6} {...common} />
+        <rect x={1} y={INSET.domain * k} width={s - 2} height={s - 2 * INSET.domain * k} rx={1.6 * k} {...common} />
       ) : resolved === "capability" ? (
-        <circle cx={c} cy={c} r={c - 1.6} {...common} />
+        <circle cx={c} cy={c} r={c - INSET.capability} {...common} />
       ) : (
         <g>
-          <rect x={2.4} y={2.4} width={s - 4.8} height={s - 4.8} rx={1.4} {...common} />
+          <rect x={INSET.element * k} y={INSET.element * k} width={s - 2 * INSET.element * k} height={s - 2 * INSET.element * k} rx={1.4 * k} {...common} />
           {/* The via-hole dot: filled in the geometric set, stroked in the line set. */}
           {line ? (
             <circle cx={c} cy={c} r={1.5} fill="none" stroke={strokeColor} strokeWidth={1} vectorEffect="non-scaling-stroke" />

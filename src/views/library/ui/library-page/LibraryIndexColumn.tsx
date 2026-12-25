@@ -114,14 +114,14 @@ export function LibraryIndexColumn({
       inert={indexFolded}
       style={foldMoves ? INDEX_FOLD_TRANSITION : undefined}
       className={cn(
-        "flex w-full min-w-0 min-h-0 flex-col overflow-hidden bg-[color:var(--color-panel)] flex-none border-[color:var(--color-border-soft)]",
-        indexFolded ? "w-0" : "w-[var(--docs-list-width)] border-r",
+        "flex w-full min-w-0 min-h-0 flex-col overflow-hidden bg-[color:var(--color-canvas)] flex-none",
+        indexFolded ? "w-0" : "w-[var(--docs-list-width)]",
       )}
     >
       {/* Held at the open column's width, so a fold slides the rows out of view instead of rewrapping them. */}
       <div
         style={foldMoves ? INDEX_ROWS_FADE : undefined}
-        className={cn("flex min-h-0 w-full flex-1 flex-col min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "opacity-0")}
+        className={cn("flex min-h-0 w-full flex-1 flex-col min-w-[var(--docs-list-width)]", indexFolded && "opacity-0")}
       >
         <div ref={setSearchHost} data-testid="library-search-host" className="min-w-0 flex-none px-3 pt-4" />
         <div
@@ -131,7 +131,7 @@ export function LibraryIndexColumn({
           style={indexMask ? { maskImage: indexMask, WebkitMaskImage: indexMask } : undefined}
           className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         >
-          {indexSegment === "wiki" ? <StrandedDocumentRows documents={stranded} selectedSlug={opened?.kind === "wiki" ? opened.slug : null} addressOf={addressOfPage} className="border-b-0 px-2 pt-1.5 pb-0" /> : null}
+          {indexSegment === "wiki" ? <StrandedDocumentRows documents={stranded} selectedSlug={opened?.kind === "wiki" ? opened.slug : null} addressOf={addressOfPage} className="border-b-0 pt-1.5 pb-0 pl-2" /> : null}
           <LibrarySection
             model={model}
             searchHost={searchHost}

@@ -1,5 +1,6 @@
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
+import { pageRowClass } from "@/shared/ui/page-ground";
 
 export interface IndexRowProps {
   title: string;
@@ -37,7 +38,7 @@ export function IndexRow({ title, detail, isNews = false, date, attention, selec
       aria-label={label}
       aria-current={selected ? "page" : undefined}
       title={label}
-      className="grid h-11 flex-none grid-cols-[10px_minmax(0,1fr)_auto] grid-rows-[20px_16px] content-center gap-x-2 gap-y-0 px-2 py-0"
+      className={cn("grid h-11 flex-none grid-cols-[10px_minmax(0,1fr)_auto] grid-rows-[20px_16px] content-center gap-x-2 gap-y-0 px-2 py-0", pageRowClass(selected, "pr-4.5"))}
     >
       {attention ? (
         <span aria-hidden className="col-start-1 row-start-1 size-1.5 place-self-center rounded-full bg-[color:var(--color-status-warning)]" />

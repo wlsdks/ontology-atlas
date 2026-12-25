@@ -595,3 +595,110 @@ fn a_folder_the_window_let_go_is_not_answered_for_from_what_was_kept() {
     folders.forget_window(window);
     assert_eq!(ask(second), Err("stale-open".to_string()));
 }
+
+/// The folder the code of a concept in `map` is looked for in.
+fn code_folder(map: &Path) -> ConceptCodeFolder {
+    let code = CodeSources::of_any(map);
+    code.folder(rows(map).source_of("capabilities/new", &code.choice))
+}
+
+fn connect(map: &Path, folders: &[&Path]) {
+    let bindings: Vec<_> = folders
+        .iter()
+        .map(|folder| {
+            serde_json::json!({
+                "projectSlug": "shop", "sourceId": "any", "rootPath": folder, "kind": "git",
+                "boundAt": "2026-12-24T00:00:00.000Z",
+            })
+        })
+        .collect();
+    let record = serde_json::json!({ "contractVersion": 1, "bindings": bindings });
+    std::fs::create_dir_all(map.join(".ontology-atlas")).unwrap();
+    std::fs::write(
+        map.join(".ontology-atlas/project-sources.json"),
+        record.to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_concept_without_code_is_told_which_folder_its_file_would_be_in() {
+    let desk = crate::test_folder::TestFolder::canonical("concept-code-folder");
+    let ready = |root: &Path, is_compared| ConceptCodeFolder::Ready {
+        root: root.to_string_lossy().into_owned(),
+        is_compared,
+    };
+    let [map, plain, code, other] = ["map", "plain", "code", "other"].map(|name| desk.join(name));
+    for (file, text) in [
+        ("shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
+        (
+            "capabilities/new.md",
+            "---\nkind: capability\ntitle: New\n---\n",
+        ),
+    ] {
+        let file = map.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    for folder in [&plain, &code, &other] {
+        std::fs::create_dir_all(folder).unwrap();
+        crate::vault::grant_source_root(folder);
+    }
+    test_git_settings::repository(&code, &[]);
+    test_git_settings::repository(&other, &[]);
+    assert_eq!(code_folder(&map), ConceptCodeFolder::Unconnected);
+
+    connect(&map, &[&code]);
+    assert_eq!(code_folder(&map), ready(&code, false), "no Git dates notes");
+    test_git_settings::repository(&map, &[]);
+    assert_eq!(code_folder(&map), ready(&code, true));
+    connect(&map, &[&plain]);
+    assert_eq!(code_folder(&map), ready(&plain, false), "no Git dates it");
+    connect(&map, &[&desk.join("moved-away")]);
+    assert_eq!(code_folder(&map), ConceptCodeFolder::Unread);
+    connect(&map, &[&code, &other]);
+    assert_eq!(code_folder(&map), ConceptCodeFolder::Unread, "one of two");
+    connect(&map, &[&code, &plain]);
+    assert_eq!(code_folder(&map), ConceptCodeFolder::Unread, "one of two");
+    let hidden = code.join(".aws");
+    std::fs::create_dir(&hidden).unwrap();
+    connect(&map, &[&hidden]);
+    assert_eq!(
+        code_folder(&map),
+        ConceptCodeFolder::Unread,
+        "named by the record, never picked"
+    );
+
+    std::fs::remove_dir_all(map.join(".ontology-atlas")).unwrap();
+    assert_eq!(
+        code_folder(&map),
+        ready(&map, true),
+        "the repository around"
+    );
+}
+
+#[test]
+fn a_file_git_ignores_or_another_repository_holds_can_never_be_compared() {
+    let root = crate::test_folder::TestFolder::canonical("can-be-committed");
+    test_git_settings::repository(&root, &[]);
+    commit(
+        &root,
+        1,
+        &[(".gitignore", "dist\n"), ("src/[a] 재고.ts", "1\n")],
+    );
+    for (path, can) in [
+        ("src/[a] 재고.ts", true),
+        ("src/new.ts", true),
+        ("dist/app.js", false),
+        ("inner/lib.ts", false),
+    ] {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "1\n").unwrap();
+        if path.starts_with("inner") {
+            test_git_settings::repository(&root.join("inner"), &[]);
+            commit(&root.join("inner"), 2, &[("lib.ts", "1\n")]);
+        }
+        assert_eq!(crate::git::can_be_committed(&root, path), can, "{path}");
+    }
+}

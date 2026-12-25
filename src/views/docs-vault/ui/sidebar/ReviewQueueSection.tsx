@@ -2,6 +2,8 @@ import type { useTranslations } from "use-intl";
 import { ListChecks } from "lucide-react";
 import { useUntoldPhrase, type ToReviewCounts } from "@/features/vault-ontology";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { cn } from "@/shared/lib/cn";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { controlClass } from "@/shared/ui/control-class";
 import { Link } from "@/shared/ui/routing/link";
 
@@ -25,7 +27,7 @@ export function ReviewQueueSection({ toReview, t }: ReviewQueueSectionProps) {
     <section
       data-testid="docs-review-queue"
       data-review-count={toReview.kind === "due" ? toReview.total : undefined}
-      className="flex-none border-b border-[color:var(--color-overlay-2)] px-0.5 py-1"
+      className="flex-none py-1 pl-0.5"
     >
       <Link
         to="/$locale/changes/"
@@ -36,7 +38,7 @@ export function ReviewQueueSection({ toReview, t }: ReviewQueueSectionProps) {
           size: "md",
           tone: "muted",
           hoverSurface: "lift",
-          className: "gap-1.5 rounded-chip text-body tabular-nums",
+          className: cn("gap-1.5 rounded-chip text-body tabular-nums", pageRowClass(false)),
         })}
       >
         <ListChecks size={ICON_SIZE.sm} aria-hidden className="shrink-0" />

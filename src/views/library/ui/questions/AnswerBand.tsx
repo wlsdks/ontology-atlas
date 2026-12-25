@@ -70,7 +70,7 @@ export function AnswerBand({ state, bandRef, ...drawn }: Drawn & {
   return (
     <DocumentBandFold exiting={exiting}>
       <div ref={bandRef} className="pt-6">
-        <DocumentBand className="overflow-hidden p-0">
+        <DocumentBand className="overflow-hidden p-0 @max-[37rem]:p-0">
           <div
             ref={hostRef}
             tabIndex={-1}
@@ -203,7 +203,7 @@ function Row({ sentence, line, titles = [], act, isRunning = false, failure }: {
   failure?: string;
 }) {
   return (
-    <div className="flex min-h-15.5 items-center gap-4 px-10 py-2">
+    <div className="flex min-h-15.5 items-center gap-4 px-10 @max-[37rem]:px-8 py-2">
       <div className="min-w-0 flex-1 break-keep" role={failure === undefined ? undefined : "alert"} data-failure-detail={failure || undefined}>
         <p className="flex items-center gap-2 text-body-lg leading-body text-[color:var(--color-text-primary)]">
           {isRunning ? <RunningRing /> : null}
@@ -260,7 +260,7 @@ function ReadyBody({ ready, onRewrite, busy, onUse, onKeep, onSeeSaved, knownOri
   });
   const cited = { knownOriginalPaths, onCitationPress };
   return (
-    <div className="break-keep px-10 pt-6 pb-5">
+    <div className="break-keep px-10 @max-[37rem]:px-8 pt-6 pb-5">
       {sentences ? (
         <>
           <p data-testid="answer-band-read" className="text-body leading-body text-[color:var(--color-text-secondary)]">{read}</p>

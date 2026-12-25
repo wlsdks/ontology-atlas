@@ -13,7 +13,7 @@ import { VaultImage } from './VaultImage';
 const HEADING_CLASS = {
   h1: 'group relative mt-0 mb-6 text-display font-[var(--font-weight-strong)] leading-display text-[color:var(--color-text-primary)]',
   // No section gap above a first-line heading; the Library draws the title in its own header.
-  h2: 'group relative mt-10 mb-3 text-title font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)] first:mt-0',
+  h2: 'group relative mt-10 mb-3 text-title font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)] first:mt-3',
   h3: 'group relative mt-6 mb-2 text-title font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',
   h4: 'group relative mt-5 mb-2 text-reading font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',
   h5: 'group relative mt-4 mb-1 text-body font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',

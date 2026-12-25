@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates, useToReviewCounts, useUntoldPhrase } from "@/features/vault-ontology";
+import { hasUnreadCodeFolder, useCodeFolders, useMapEvidenceStates, useToReviewCounts, useUntoldPhrase } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineState } from "./recheck-line-counts";
@@ -27,7 +27,8 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
   const counts = useToReviewCounts(nodes, evidence);
-  const state = recheckLineState(counts, evidence.availability, readiness.state);
+  const folders = useCodeFolders(vaultHandle !== null);
+  const state = recheckLineState(counts, evidence.availability, readiness.state, folders && hasUnreadCodeFolder(folders));
   if (state.kind === "hidden") return null;
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
   const untold = state.untold > 0 ? untoldPhrase(state.untold) : null;
