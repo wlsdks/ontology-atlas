@@ -101,7 +101,8 @@ impl RuleStore {
         }
     }
 
-    #[cfg(all(test, target_os = "macos"))]
+    #[cfg(test)]
+    #[cfg(target_os = "macos")]
     pub(super) fn file(&self) -> Option<PathBuf> {
         self.path.clone()
     }
