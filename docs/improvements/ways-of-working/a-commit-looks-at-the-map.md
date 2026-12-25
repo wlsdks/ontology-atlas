@@ -54,5 +54,5 @@ Our own trial.
 
 ## Commits or pull requests
 
-The trial and the replay are in the research on rules against small models of the same day, which comes
-with pull request #5285.
+Pull request #5292. The first twelve trials and the replay are in the
+[research](../../research/2026-12-25-rules-against-small-models.md) of the same day.
