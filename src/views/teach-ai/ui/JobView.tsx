@@ -142,7 +142,7 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
       )}
       {talk && agent.id && wasTalk ? (
         <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden')} data-testid="teach-talk-page">
-          <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
+          <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} jobPath={jobPath} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
           {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto max-xl:hidden">{column}</div> : null}
         </div>
       ) : null}

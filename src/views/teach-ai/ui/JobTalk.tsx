@@ -9,10 +9,11 @@ import type { TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 
 /** The agent's own conversation in this folder, with the job's name and the ban on guessing typed and not sent. */
-export function JobTalk({ folder, workId, job, talk, agent, runtimeId, isShown }: {
+export function JobTalk({ folder, workId, job, jobPath, talk, agent, runtimeId, isShown }: {
   folder: TeachFolder;
   workId: string;
   job: string;
+  jobPath: string | null;
   talk: Talk;
   agent: TeachAgent;
   runtimeId: string;
@@ -38,7 +39,7 @@ export function JobTalk({ folder, workId, job, talk, agent, runtimeId, isShown }
       runtimeId={runtimeId}
       runtimeLabel={agent.name}
       vaultRoot={folder.rootPath}
-      systemPromptAppendix={jobTalkAppendix(t('rules.add'))}
+      systemPromptAppendix={jobTalkAppendix(t('rules.add'), jobPath)}
       askDoor={DESTINATION_ADDRESS.teach}
       mcpServers={agent.mcpServers}
       resumeLatest={false}
