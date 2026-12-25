@@ -442,7 +442,10 @@ fn what_is_outside_the_vault_waits_for_the_person_and_one_press_answers_it() {
     );
     app.presses(&talk, card, "allow").unwrap();
     assert_eq!(app.answered(7), "allow");
-    assert_eq!(app.presses(&talk, card, "reject"), refused("request-not-open"));
+    assert_eq!(
+        app.presses(&talk, card, "reject"),
+        refused("request-not-open")
+    );
     let log = app.log();
     assert!(
         !log.contains("elsewhere"),

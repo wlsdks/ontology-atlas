@@ -246,6 +246,20 @@ fn a_late_stop_of_an_earlier_turn_takes_back_no_stop_of_this_one() {
 }
 
 #[test]
+fn a_stop_of_a_turn_there_never_was_hides_no_later_stop() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        let turn = app.asks("Go.").await;
+        app.handle.stop(TurnId::told(u32::MAX));
+        app.settle().await;
+        assert!(!app.wrote("session/cancel"));
+        app.handle.stop(turn);
+        app.settle().await;
+        assert!(app.wrote("session/cancel"));
+    });
+}
+
+#[test]
 fn leaving_a_plan_is_shown_as_more_than_a_read() {
     still(async {
         let mut app = Played::resting(Asking::ByTheRule).await;

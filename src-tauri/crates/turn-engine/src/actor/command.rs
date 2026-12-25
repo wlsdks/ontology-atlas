@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use tokio::sync::oneshot;
 use turn_judge::Asking;
 
@@ -18,6 +21,21 @@ pub(super) struct Pressing {
 impl Pressing {
     pub(super) const fn new(asking: Asking) -> Self {
         Self { asking, stop: None }
+    }
+}
+
+/// The last turn that was opened. Told before anybody is told of the turn, so a stop of a later one names
+/// none there ever was.
+#[derive(Debug, Clone, Default)]
+pub(super) struct LastTurn(Arc<AtomicU32>);
+
+impl LastTurn {
+    pub(super) fn is(&self, turn: TurnId) {
+        self.0.store(turn.number(), Ordering::Release);
+    }
+
+    pub(super) fn has_opened(&self, turn: TurnId) -> bool {
+        turn.number() <= self.0.load(Ordering::Acquire)
     }
 }
 

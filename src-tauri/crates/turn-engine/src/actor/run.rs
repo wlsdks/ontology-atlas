@@ -9,7 +9,9 @@ use turn_judge::{
 };
 
 use super::ProgramLines;
-use super::command::{Command, FromProgram, LineId, Lost, PersonAnswer, Pressing, Reached, Rest};
+use super::command::{
+    Command, FromProgram, LastTurn, LineId, Lost, PersonAnswer, Pressing, Reached, Rest,
+};
 use super::host::{
     AllowTaken, HeldIn, Host, JudgedAnswer, Judging, Says, TurnTerms, UndoStep, UndoTaken,
     WhatTurnDid,
@@ -39,6 +41,7 @@ pub(super) struct Actor<H> {
     /// Weak: a conversation nobody else reaches ends.
     to_itself: mpsc::WeakSender<Command>,
     mailbox: Mailbox<Pressing, Command, FromProgram>,
+    last_turn: LastTurn,
     asking: Asking,
     /// Of the request being taken.
     terms: Option<Box<TurnTerms>>,
@@ -78,6 +81,7 @@ impl<H: Host> Actor<H> {
         host: H,
         to_itself: mpsc::WeakSender<Command>,
         mut mailbox: Mailbox<Pressing, Command, FromProgram>,
+        last_turn: LastTurn,
     ) -> Self {
         let asking = mailbox.cell().asking;
         Self {
@@ -86,6 +90,7 @@ impl<H: Host> Actor<H> {
             host,
             to_itself,
             mailbox,
+            last_turn,
             asking,
             terms: None,
             turn: None,
@@ -215,7 +220,9 @@ impl<H: Host> Actor<H> {
             }
             Command::Prompt(request, terms, told) => {
                 self.terms = Some(terms);
-                let _ = told.send(self.conversation.prompt(request));
+                let sent = self.conversation.prompt(request);
+                self.last_turn.is(self.conversation.last_turn());
+                let _ = told.send(sent);
             }
             Command::Answer(answer, told) => {
                 let _ = told.send(self.answer(&answer));
@@ -243,6 +250,7 @@ impl<H: Host> Actor<H> {
     }
 
     fn do_what_follows(&mut self, now: Instant) {
+        self.last_turn.is(self.conversation.last_turn());
         while let Some(effect) = self.conversation.next_effect() {
             match effect {
                 Effect::Write(said) => self.write(&said),

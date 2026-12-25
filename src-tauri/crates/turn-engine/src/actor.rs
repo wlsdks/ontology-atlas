@@ -31,7 +31,7 @@ use crate::conversation::{
 use crate::limits::WAITING_COMMANDS;
 use agent_programs::Adapter;
 use agent_protocol::{ModeId, ModelId};
-use command::{Command, Pressing};
+use command::{Command, LastTurn, Pressing};
 use run::Actor;
 
 /// The conversation is no longer held: it was closed, or its task failed.
@@ -42,6 +42,7 @@ pub struct Gone;
 #[derive(Debug, Clone)]
 pub struct ConversationHandle {
     pressing: watch::Sender<Pressing>,
+    last_turn: LastTurn,
     commands: mpsc::Sender<Command>,
 }
 
@@ -69,16 +70,19 @@ pub fn hold(
     let (address, mailbox) = Mailbox::new(Pressing::new(asking), WAITING_COMMANDS);
     let Address { cell, commands } = address;
     let to_itself = commands.downgrade();
+    let last_turn = LastTurn::default();
     let actor = Actor::new(
         held_in,
         Conversation::new(adapter),
         host,
         to_itself,
         mailbox,
+        last_turn.clone(),
     );
     Held {
         handle: ConversationHandle {
             pressing: cell,
+            last_turn,
             commands,
         },
         ends: on.spawn(actor.run()),
@@ -92,11 +96,14 @@ impl ProgramLines {
 }
 
 impl ConversationHandle {
-    /// Stops this turn and no later one: a late word on an earlier turn takes back no stop. It is taken before anything that waits, and nobody has to
+    /// Stops this turn and no later one: a late word on an earlier turn takes back no stop, and one on a
+    /// turn there never was counts for nothing. It is taken before anything that waits, and nobody has to
     /// wait for it.
     pub fn stop(&self, turn: TurnId) {
-        self.pressing
-            .send_modify(|pressing| pressing.stop = pressing.stop.max(Some(turn)));
+        if self.last_turn.has_opened(turn) {
+            self.pressing
+                .send_modify(|pressing| pressing.stop = pressing.stop.max(Some(turn)));
+        }
     }
 
     /// The person's setting, which counts from the next answer to the program on. Switched on, it
