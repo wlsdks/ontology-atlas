@@ -32,7 +32,7 @@ pub(crate) struct Taken {
 pub(crate) struct RemovalsTold {
     /// In the order they were asked.
     removals: Vec<Taken>,
-    /// Recorded permissions that would be left with every row gone. Absent when this build cannot tell:
+    /// Recorded permissions and choices that would be left with every row gone. Absent when this build cannot tell:
     /// a newer Atlas wrote one of the records.
     unlisted: Option<Count>,
     /// Whether undo history that clearing everything was to delete is still there.
@@ -312,15 +312,26 @@ pub(super) fn tell(
             unchecked,
         });
     }
+    // The page has one row for a choice, at a project that is open with it.
+    let has_row = |one: &Chosen| {
+        let at = |place: &Path| {
+            one.open
+                .iter()
+                .any(|open| confined_files::is_within(open, place))
+        };
+        (listed.iter()).any(|row| folders.rows.get(row).is_some_and(|row| at(&row.place)))
+    };
     let mut left = before;
     let mut staying: Vec<&String> = listed.iter().collect();
     for row in listed {
         staying.retain(|left| *left != row);
         folders.take(row, &staying, &mut left);
     }
+    let choices = (left.choices.as_ref()).map(|all| all.iter().filter(|one| !has_row(one)).count());
+    let unlisted = (left.recorded.count().zip(choices)).map(|(recorded, chosen)| recorded + chosen);
     Ok(RemovalsTold {
         removals: told,
-        unlisted: (left.recorded.count()).map(|count| Count::of(count as u64)),
+        unlisted: unlisted.map(|count| Count::of(count as u64)),
         undo_left: super::undo_store::is_clearing_unfinished(),
     })
 }

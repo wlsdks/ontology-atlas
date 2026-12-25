@@ -943,7 +943,15 @@ pub(super) fn forget_folder(
         ));
     }
     super::last_place::forget(&root);
-    delete_indexes(Some(&crate::verbatim::as_once_canonical(&root)))
+    let deleted = delete_indexes(Some(&crate::verbatim::as_once_canonical(&root)));
+    if known == Known::ByItsGrant {
+        return deleted;
+    }
+    // The other projects of the choice, and the choice, go all the same: the index is swept later.
+    if let Err(why) = deleted {
+        log::warn!("the index of a project that left the list stays for now: {why}");
+    }
+    Ok(())
 }
 
 /// The Improve history first: it is refused, with nothing deleted, while the file that says whose a

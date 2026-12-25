@@ -574,7 +574,7 @@ export type RemovalsTold = {
  */
 removals: Array<Taken>,
 /**
- * Recorded permissions that would be left with every row gone. Absent when this build cannot tell:
+ * Recorded permissions and choices that would be left with every row gone. Absent when this build cannot tell:
  * a newer Atlas wrote one of the records.
  */
 unlisted: Count | null,

@@ -573,6 +573,49 @@ fn what_was_open_before_never_takes_the_place_of_a_folder_picked_meanwhile() {
 }
 
 #[test]
+fn of_two_folders_in_front_soon_after_each_other_the_later_one_is_open_again() {
+    let (planted, _) = chosen();
+    for name in ["other/late", "other/x"] {
+        planted.repository(name, "", &[]);
+    }
+    let first = started(&planted);
+    first.begin(&planted.at("other"));
+    looked(&first);
+    let both = places(&planted, &["other/late", "other/x"]);
+    first.open(&both).expect("opens");
+    settled(&first);
+
+    let desk = Desk::new(Needs {
+        home: || None,
+        may_open: wakes_for_late,
+        allow: |_| {},
+        allow_as_one: |_| {},
+        open: |_| None,
+    });
+    desk.keep_in(&planted.at("records"));
+    desk.begin_reopening(planted.at("dev/a"));
+    desk.begin_reopening(planted.at("other/x"));
+    assert_eq!(names(&settled(&desk).projects), ["late", "x"]);
+}
+
+#[test]
+fn choosing_again_after_a_look_that_was_stopped_looks_anew() {
+    let (planted, dev) = chosen();
+    let (desk, _) = reopened(&planted, &dev);
+    desk.begin_choosing();
+    let before = desk.seen(0).number;
+    desk.stop();
+    desk.begin_choosing();
+    let seen = wait_for(|| Some(desk.seen(0)).filter(|seen| seen.is_over && seen.number > before));
+    let Some(folder_projects::Look::Several { found }) = seen.look else {
+        panic!("several projects");
+    };
+    assert!(
+        matches!(found.stage, folder_projects::Stage::Done { ended } if ended == folder_projects::Ended::Whole)
+    );
+}
+
+#[test]
 fn choosing_again_twice_looks_through_the_folder_once() {
     let (planted, dev) = chosen();
     let (desk, _) = reopened(&planted, &dev);

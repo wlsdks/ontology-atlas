@@ -69,8 +69,33 @@ struct Held {
 
     open: Option<OpenState>,
     open_number: u32,
+    /// Grows with every folder in front that is asked about: of two, the later one is answered.
+    reopening: u32,
     /// Where the person showed that a lost project stands, by the place it was lost from.
     shown: Option<(PathBuf, Sighting)>,
+}
+
+/// What stood when the page asked for the choice of the folder in front.
+struct Asked {
+    reopening: u32,
+    open_number: u32,
+    look: Arc<AtomicBool>,
+}
+
+impl Asked {
+    fn of(held: &Held) -> Self {
+        Self {
+            reopening: held.reopening,
+            open_number: held.open_number,
+            look: Arc::clone(&held.is_stopped),
+        }
+    }
+
+    fn still_stands(&self, held: &Held) -> bool {
+        self.reopening == held.reopening
+            && self.open_number == held.open_number
+            && Arc::ptr_eq(&self.look, &held.is_stopped)
+    }
 }
 
 /// What a folder that leaves the list takes with it.
@@ -245,7 +270,8 @@ impl Desk {
         let folder = open.kept.folder.clone();
         let is_looked_through = {
             let held = self.held();
-            !held.is_over && !held.is_picked && held.folder.as_ref() == Some(&folder)
+            let is_looking = !held.is_over && !held.is_stopped.load(Ordering::Relaxed);
+            is_looking && !held.is_picked && held.folder.as_ref() == Some(&folder)
         };
         // A second press waits for the look of the first.
         if !is_looked_through {
@@ -338,27 +364,22 @@ impl Desk {
     /// Opens what was open in `folder`, which the person picked again, without a question, and looks
     /// behind them for what moved and what is new.
     pub fn reopen(&self, folder: &Path) -> Result<(), NotOpened> {
-        self.reopen_as(folder, true)
+        self.reopen_as(folder, None)
     }
 
-    fn reopen_as(&self, folder: &Path, is_picked: bool) -> Result<(), NotOpened> {
+    /// `asked` is what stood when the page asked, or `None` where the person did.
+    fn reopen_as(&self, folder: &Path, asked: Option<&Asked>) -> Result<(), NotOpened> {
         let before = self.chosen_in(folder)?;
-        let now = || {
-            let held = self.held();
-            (held.open_number, Arc::clone(&held.is_stopped))
-        };
-        let (number, look) = now();
         let there = self.there_of(before.open().map(Path::to_path_buf), folder);
         let _turn = self.turn();
-        let (number_now, look_now) = now();
         // The disk took its time, and what the person picked or opened meanwhile stands.
-        if !is_picked && (number != number_now || !Arc::ptr_eq(&look, &look_now)) {
+        if asked.is_some_and(|asked| !asked.still_stands(&self.held())) {
             return Err(NotOpened::NotChosenBefore);
         }
         let kept = self.chosen_in(folder)?;
         let is_kept = self.choices.is_saved(folder);
         self.show(kept.clone(), &there, Followed::default(), is_kept);
-        self.look(folder, Some(kept), is_picked);
+        self.look(folder, Some(kept), asked.is_none());
         Ok(())
     }
 
@@ -373,11 +394,18 @@ impl Desk {
     /// has it.
     pub fn begin_reopening(&self, in_front: PathBuf) {
         let desk = self.clone();
+        let asked = {
+            let mut held = self.held();
+            held.reopening += 1;
+            Asked::of(&held)
+        };
         std::thread::spawn(move || {
             let folder = desk.choices.around(&in_front);
-            let reopened = folder.map(|folder| desk.reopen_as(&folder, false));
-            if !matches!(reopened, Some(Ok(()))) {
-                desk.held().open_number += 1;
+            let reopened = folder.map(|folder| desk.reopen_as(&folder, Some(&asked)));
+            let mut held = desk.held();
+            // A later question says itself when it is answered.
+            if !matches!(reopened, Some(Ok(()))) && held.reopening == asked.reopening {
+                held.open_number += 1;
             }
         });
     }
@@ -575,7 +603,7 @@ impl Desk {
     pub fn read_project(&self, path: &Path) -> Result<VaultRoot, NotOpened> {
         self.has_open(path)?;
         let is_itself = (self.needs.may_open)(path);
-        let opened = is_itself.then(|| (self.needs.open)(path)).flatten();
+        let opened = is_itself.then(|| self.open_itself(path)).flatten();
         opened.ok_or(NotOpened::AllGone)
     }
 
@@ -589,7 +617,15 @@ impl Desk {
         let place = path.join(inside);
         let is_in_it = real_path(&place).is_ok_and(|real| is_within(path, &real));
         let opened = is_in_it.then(|| (self.needs.open)(&place)).flatten();
+        let opened = opened.filter(|root| is_within(path, root.path()));
         opened.ok_or(NotOpened::AllGone)
+    }
+
+    /// A link may have taken its place since it was looked at.
+    fn open_itself(&self, path: &Path) -> Option<VaultRoot> {
+        let opened = (self.needs.open)(path)?;
+        let is_itself = is_within(path, opened.path()) && is_within(opened.path(), path);
+        is_itself.then_some(opened)
     }
 
     /// Follows what moved in the open folder, once a look through it has ended.

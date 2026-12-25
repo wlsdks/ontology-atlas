@@ -162,7 +162,7 @@ pub(crate) struct TestIndexRoot(());
 /// How many holders are live now.
 static INDEX_HOLDERS: Mutex<usize> = Mutex::new(0);
 
-fn index_root() -> &'static Path {
+pub(crate) fn index_root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
         let root = tempfile::Builder::new()

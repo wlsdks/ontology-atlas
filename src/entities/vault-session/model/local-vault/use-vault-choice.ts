@@ -37,7 +37,7 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
-import { listFolders, pathsOf, recordsOf } from './rows-by-choice';
+import { foldersOf, listFolders, pathsOf, recordsOf } from './rows-by-choice';
 import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
@@ -358,14 +358,15 @@ export function useVaultChoice({
       const isGone = (path: string) => forgotten.some((record) => record.desktopRootPath === path);
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
-        const paths = pathsOf(record);
+        const paths = recordsOf(record).flatMap(({ desktopRootPath }) => desktopRootPath ?? []);
         if (record.desktopRootPath) {
           try {
             const staying = (await listedPaths()).filter((path) => !paths.includes(path) && !isGone(path));
             // The choice of several goes with what Atlas keeps of each of them.
-            await forgetVaultIndex(record.choice?.folder ?? record.desktopRootPath, staying);
+            for (const folder of record.choice ? foldersOf(record) : [record.desktopRootPath]) await forgetVaultIndex(folder, staying);
           } catch (error) {
-            const where = leftOver(error);
+            // A choice opens its projects at the next launch, so its row stays wherever it may still be there.
+            const where = leftOver(error) ?? (record.choice ? 'others' : null);
             if (where) listed[where].push(record);
             // A folder whose permission is nowhere to be found leaves the list all the same.
             if (where && where !== 'permissionNotFound') continue;
@@ -469,6 +470,9 @@ export function useVaultChoice({
           }
           return;
         }
+        // The replacement is the one in front from here on, and its facts are written with its own record.
+        if (isStoredGone) await putLocalFsHandle({ ...record, id: CURRENT_LOCAL_FS_HANDLE_ID });
+        if (!isCurrent()) return;
         /*
          * Stamped only once the folder answers, so a missing folder keeps its real last use. Not
          * awaited: an extra await delays the vault past the map's `?edit=` deeplink consumption.

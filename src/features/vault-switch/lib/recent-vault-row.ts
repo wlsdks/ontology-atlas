@@ -72,13 +72,14 @@ export function buildRecentVaultRows({
 }): RecentVaultRow[] {
   return records.map((record) => {
     const key = recentVaultRowKey(record);
+    const folder = record.choice && record.choice.count > 1 ? record.choice : null;
     return {
       record,
       key,
-      name: record.choice?.name ?? (record.name || record.handle?.name || key),
+      name: folder?.name ?? (record.name || record.handle?.name || key),
       path: record.desktopRootPath ?? null,
-      place: record.choice?.folder ?? record.desktopRootPath ?? null,
-      projects: record.choice?.count ?? null,
+      place: folder?.folder ?? record.desktopRootPath ?? null,
+      projects: folder?.count ?? null,
       counts: countsOfFolder(record),
       lastAccessedAt: record.lastAccessedAt,
       reachability: reachability[key] ?? 'unknown',

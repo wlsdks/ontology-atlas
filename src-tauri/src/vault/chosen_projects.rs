@@ -204,6 +204,46 @@ mod tests {
         assert_eq!(desk.reopen(&folder.join("dev")), Ok(()));
     }
 
+    /// The index folders that hold `word`.
+    fn indexes_with(top: &Path, word: &str) -> Vec<PathBuf> {
+        let entries = std::fs::read_dir(top).unwrap().flatten();
+        let (folders, files): (Vec<_>, Vec<_>) =
+            entries.map(|one| one.path()).partition(|one| one.is_dir());
+        let holds = |file: &PathBuf| {
+            let bytes = std::fs::read(file).unwrap_or_default();
+            bytes.windows(word.len()).any(|at| at == word.as_bytes())
+        };
+        let mut found: Vec<PathBuf> = folders
+            .iter()
+            .flat_map(|folder| indexes_with(folder, word))
+            .collect();
+        found.extend(files.iter().any(holds).then(|| top.to_path_buf()));
+        found
+    }
+
+    #[test]
+    fn an_index_that_stays_keeps_neither_a_project_nor_the_choice() {
+        let folder = TestFolder::indexed("chosen-projects-index");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let shop = folder.join("dev/shop");
+        std::fs::write(shop.join("a.md"), "sneezeweed").unwrap();
+        let files = crate::vault::index::markdown_files(&shop).unwrap().files;
+        let (progress, check) = (vault_index::Progress::default(), vault_index::Check::Always);
+        vault_index::sync_listed(&shop, &files, &progress, check).unwrap();
+        // An index with a file that Atlas did not write is left in place, and says so.
+        let indexes = indexes_with(crate::test_folder::index_root(), "sneezeweed");
+        assert!(!indexes.is_empty());
+        for index in &indexes {
+            std::fs::write(index.join("mine.txt"), "").unwrap();
+        }
+        assert!(vault_index::delete(Some(&shop)).is_err());
+        let dev = said(&folder.join("dev"));
+        assert_eq!(forget(&desk, &dev, &[], |_| Ok(())), Ok(()));
+        drop(scope);
+        assert_eq!(granted(&folder), ["work/tool"]);
+    }
+
     #[test]
     fn everything_forgotten_leaves_no_choice() {
         let folder = TestFolder::canonical("chosen-projects-none");
@@ -586,7 +626,8 @@ mod tests {
         let told = told_and_taken(&folder, &desk, &["dev", "dev/shop/atlas"], "dev");
         let map = said(&folder.join("dev/shop/atlas"));
         assert_eq!(told["removals"][0]["maps"], serde_json::json!([map]));
-        assert_eq!(told["unlisted"], 0);
+        // Nothing on the list stands for `work`, whose project a launch would open all the same.
+        assert_eq!(told["unlisted"], 1);
         drop(scope);
         let _next = launch(&folder);
         assert!(is_vault_granted(&folder.join("dev/shop/atlas")));
