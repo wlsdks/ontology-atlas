@@ -9,17 +9,17 @@ import type { OrganizationOperations } from '@/shared/contract/organization';
 import type { ConversationsOperations } from '@/shared/contract/conversations';
 import type { CutOffActsOperations } from '@/shared/contract/cut-off-acts';
 import type { WorkChangesOperations } from '@/shared/contract/work-changes';
-import type { ProjectsFolderOperations } from '@/shared/contract/projects-folder';
+import type { ProjectsFolderActs, ProjectsFolderOperations } from '@/shared/contract/projects-folder';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
 export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations, ConversationsOperations, CutOffActsOperations, OrganizationOperations, WorkChangesOperations, ProjectsFolderOperations {}
 
-/** Empty here: the wrapper of each domain adds its generated map of acts (`declare module`). */
+/** The wrapper of each domain adds its generated map of acts (`declare module`); one without a wrapper joins here. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
-export interface Acts {}
+export interface Acts extends ProjectsFolderActs {}
 
-/** Empty here, as `Acts`: each domain adds its generated map of streams. */
+/** Empty here: each domain adds its generated map of streams. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it
 export interface Streams {}
 
