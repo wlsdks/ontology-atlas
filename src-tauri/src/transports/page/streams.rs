@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use act_door::{Attachment, Failure, StreamAsk};
+use act_door::{Attachment, Defect, Failure, StreamAsk, Unwritten};
 use serde::Deserialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, Invoke, InvokeBody, JavaScriptChannelId, Response};
@@ -9,6 +9,9 @@ use tauri::{AppHandle, Manager, Runtime};
 
 /// The frame that tells a page its stream has ended, so it attaches anew or learns why it cannot.
 const END: &str = r#"{"kind":"end"}"#;
+
+/// How many streams one window may hold open. Each may hold a window of Q27 and one large body.
+const OPEN_AT_MOST: usize = 32;
 
 /// The attachments of every window. The app forgets those of a page that is gone.
 #[derive(Default)]
@@ -73,6 +76,10 @@ pub(super) fn answer<R: Runtime>(invoke: &Invoke<R>, ask: StreamAsk) -> Result<R
             let attachment = Arc::new(attachment);
             // Held until the attachment is in it: one that ends at once takes itself out.
             let mut open = streams.open();
+            let of_window = open.keys().filter(|open| open.window == place.window);
+            if of_window.count() >= OPEN_AT_MOST {
+                return Err(Defect::TooManyStreams.into());
+            }
             let carrying = tauri::async_runtime::spawn(carry(
                 webview.app_handle().clone(),
                 invoke.message.command().to_string(),
@@ -145,7 +152,10 @@ async fn carry<R: Runtime>(
             }
             Ok(None) => {}
             // The error may quote what the stream tells.
-            Err(_) => log::error!("the present of {stream} does not write as JSON"),
+            Err(Unwritten::Unwritable(_)) => {
+                log::error!("the present of {stream} does not write as JSON");
+            }
+            Err(Unwritten::Panicked) => log::error!("the present of {stream} panicked"),
         }
         // A window that is gone hears no end.
         let _ = frames.send(told(END));

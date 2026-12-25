@@ -23,13 +23,11 @@ struct OnWay {
     bytes: usize,
 }
 
-/// A body too large to send whole, held until it is acknowledged or its reader has stopped.
+/// A body too large to send whole, held until it is acknowledged.
 #[derive(Debug)]
 struct Marked {
     at: Position,
     body: Arc<str>,
-    /// The newest item there was when a part of it was last read.
-    last_read: Position,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -52,9 +50,10 @@ impl Window {
         self.told
     }
 
-    /// `None` while the window has no room for it.
-    pub(super) fn item(&mut self, at: Position, body: Arc<str>) -> Option<String> {
+    /// The item after the last one told. `None` while the window has no room for it.
+    pub(super) fn item(&mut self, body: Arc<str>) -> Option<String> {
         let has_room = self.on_way_bytes + cost_of(&body) <= UNACKNOWLEDGED_BYTES;
+        let at = self.told.unwrap_or_default().next();
         has_room.then(|| self.send(Kind::Item, at, body))
     }
 
@@ -76,11 +75,7 @@ impl Window {
             return format!(r#"{{"kind":"{kind}","at":{at},"body":{body}}}"#);
         }
         let size = body.len();
-        self.marked = Some(Marked {
-            at,
-            body,
-            last_read: at,
-        });
+        self.marked = Some(Marked { at, body });
         format!(r#"{{"kind":"marker","of":"{kind}","at":{at},"bytes":{size}}}"#)
     }
 
@@ -94,26 +89,21 @@ impl Window {
         self.marked.take_if(|marked| marked.at <= through);
     }
 
-    pub(super) fn part(&mut self, at: Position, from: usize, newest: Position) -> Option<Vec<u8>> {
-        let marked = self.marked.as_mut().filter(|marked| marked.at == at)?;
-        marked.last_read = newest;
+    /// Whether a body is still to be read, which an end would cut off.
+    pub(super) fn is_being_read(&self) -> bool {
+        self.marked.is_some()
+    }
+
+    pub(super) fn part(&self, at: Position, from: usize) -> Option<Vec<u8>> {
+        let marked = self.marked.as_ref().filter(|marked| marked.at == at)?;
         let rest = marked.body.as_bytes().get(from..)?;
         let part = rest.get(..UNACKNOWLEDGED_BYTES).unwrap_or(rest);
         (!part.is_empty()).then(|| part.to_vec())
     }
 
-    pub(super) fn last_read(&self) -> Option<Position> {
-        self.marked.as_ref().map(|marked| marked.last_read)
-    }
-
     #[cfg(test)]
     pub(super) fn held_bytes(&self) -> usize {
         self.marked.as_ref().map_or(0, |marked| marked.body.len())
-    }
-
-    /// Its reader has read nothing of the marked body while a whole log of items went by.
-    pub(super) fn let_go(&mut self) {
-        self.marked = None;
     }
 }
 

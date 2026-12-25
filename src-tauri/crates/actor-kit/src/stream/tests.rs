@@ -1,8 +1,10 @@
 use std::convert::Infallible;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
-use atlas_contract::{Operation, Stream, wire};
+use atlas_contract::{Operation, Stream, WireOutput, wire};
 use proptest::prelude::*;
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 use tokio::runtime::Builder;
 use tokio::task::{JoinHandle, yield_now};
@@ -15,6 +17,8 @@ mod page;
 use page::Page;
 
 const LARGE_BYTES: usize = UNACKNOWLEDGED_BYTES + 10_000;
+/// A title no fold takes.
+const PANICS: &str = "panics";
 const HANG_DETECTOR: Duration = Duration::from_secs(20);
 
 /// Every line there is, with the text of the last one.
@@ -24,8 +28,31 @@ struct Shelf;
 #[derive(Debug, Clone, Default, PartialEq)]
 struct ShelfNow {
     books: Vec<u32>,
-    last_title: String,
+    last_title: Title,
 }
+
+#[derive(Debug, Clone, PartialEq)]
+enum Title {
+    Read(String),
+    Panics,
+}
+
+impl Default for Title {
+    fn default() -> Self {
+        Self::Read(String::new())
+    }
+}
+
+impl Serialize for Title {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Read(title) => serializer.serialize_str(title),
+            Self::Panics => panic!("a present that cannot be written"),
+        }
+    }
+}
+
+impl WireOutput for Title {}
 
 #[wire(output)]
 #[derive(Debug, Clone)]
@@ -51,7 +78,8 @@ impl Stream for Shelf {
 
     fn fold(present: &mut ShelfNow, item: Book) {
         present.books.push(item.number);
-        present.last_title = item.title;
+        assert_ne!(item.title, PANICS, "a fold broke off halfway");
+        present.last_title = Title::Read(item.title);
     }
 }
 
@@ -144,10 +172,7 @@ proptest! {
             prop_assert!(bytes <= 4 * UNACKNOWLEDGED_BYTES || items == 1);
         }
         for page in &mut pages {
-            if page.catches_up().is_err() {
-                *page = library.page();
-                page.catches_up().expect("a fresh attachment is told all");
-            }
+            page.catches_up();
             prop_assert_eq!(page.shown(), library.present());
         }
     }
@@ -164,7 +189,7 @@ fn a_page_that_never_acknowledges_costs_no_more_than_its_window() {
     assert!(page.on_way_bytes() <= UNACKNOWLEDGED_BYTES);
     assert!(library.kept_bytes().0 <= 4 * UNACKNOWLEDGED_BYTES);
     assert_eq!(page.held_bytes(), 0);
-    page.catches_up().unwrap();
+    page.catches_up();
     assert_eq!(page.shown(), library.present());
     assert_eq!(page.snapshots(), 2, "one at first, one past what is kept");
 }
@@ -177,7 +202,7 @@ fn a_short_stop_goes_on_with_the_next_item_and_no_snapshot() {
         library.put(100_000);
         page.is_sent_what_fits();
     }
-    page.catches_up().unwrap();
+    page.catches_up();
     assert_eq!(page.shown(), library.present());
     assert_eq!(page.snapshots(), 1);
 }
@@ -186,7 +211,7 @@ fn a_short_stop_goes_on_with_the_next_item_and_no_snapshot() {
 fn a_body_over_the_window_is_marked_and_read_in_parts() {
     let mut library = Library::new();
     let mut page = library.page();
-    page.catches_up().unwrap();
+    page.catches_up();
     library.put(3 * UNACKNOWLEDGED_BYTES);
     let marker = page.next().unwrap();
     assert_eq!(marker["kind"], "marker");
@@ -207,22 +232,60 @@ fn a_body_over_the_window_is_marked_and_read_in_parts() {
 }
 
 #[test]
-fn a_marked_body_nobody_reads_is_let_go_and_one_being_read_is_kept() {
+fn what_was_published_before_the_owner_goes_is_told_before_the_end() {
+    for last in [5, LARGE_BYTES] {
+        let mut library = Library::new();
+        let (mut page, mut unread) = (library.page(), library.page());
+        page.catches_up();
+        library.put(5);
+        library.put(last);
+        let present = library.present();
+        drop(library);
+        for page in [&mut page, &mut unread] {
+            page.catches_up();
+            assert_eq!(page.shown(), present);
+            assert!(page.is_ended());
+        }
+    }
+}
+
+#[test]
+fn the_end_waits_for_a_body_being_read() {
     let mut library = Library::new();
+    let mut page = library.page();
+    page.catches_up();
     library.put(LARGE_BYTES);
-    let (mut stopped, mut reading) = (library.page(), library.page());
-    for page in [&mut stopped, &mut reading] {
-        assert_eq!(page.next().unwrap()["of"], "snapshot");
-    }
-    for _ in 0..30 {
-        library.put(100_000);
-        assert!(stopped.next().is_none());
-        assert!(reading.next().is_none());
-        assert!(reading.part(1, 0).is_some());
-    }
-    assert_eq!(stopped.held_bytes(), 0);
-    assert!(stopped.part(1, 0).is_none(), "it attaches again");
-    assert!(reading.held_bytes() > LARGE_BYTES);
+    drop(library);
+    assert_eq!(page.next().unwrap()["kind"], "marker");
+    assert!(page.next().is_none() && !page.is_ended());
+    page.catches_up();
+    assert!(page.is_ended());
+}
+
+#[test]
+fn a_fold_that_panics_ends_the_stream_and_its_half_present_is_never_told() {
+    let mut library = Library::new();
+    let mut page = library.page();
+    page.catches_up();
+    library.put(5);
+    let title = PANICS.to_string();
+    let publish = || library.owner.publish(Book { number: 2, title });
+    assert!(catch_unwind(AssertUnwindSafe(publish)).is_err());
+    assert!(page.is_ended() && page.next().is_none());
+    assert!(library.page().is_ended());
+    let title = String::new();
+    let refused = library.owner.publish(Book { number: 3, title });
+    assert!(matches!(refused, Err(Unpublished::Ended)));
+}
+
+#[test]
+fn a_present_that_panics_as_it_is_written_is_an_error_to_its_reader() {
+    let owner = StreamOwner::<Shelf>::new(ShelfNow {
+        last_title: Title::Panics,
+        ..ShelfNow::default()
+    });
+    let page: Attachment = owner.attach().into();
+    assert!(matches!(page.due(), Err(Unwritten::Panicked)));
 }
 
 #[test]
@@ -263,13 +326,15 @@ fn a_waiting_reader_is_woken_by_an_item_an_acknowledgement_and_the_end() {
         assert!(told(item).await.is_some());
 
         let ended = waits_for_the_next(&page).await;
-        drop(library);
+        let title = PANICS.to_string();
+        let publish = || library.owner.publish(Book { number: 0, title });
+        assert!(catch_unwind(AssertUnwindSafe(publish)).is_err());
         assert!(told(ended).await.is_none());
         assert!(page.next().await.unwrap().is_none());
     });
 }
 
-type Next = JoinHandle<Result<Option<String>, serde_json::Error>>;
+type Next = JoinHandle<Result<Option<String>, Unwritten>>;
 
 /// Returns once the reader sleeps.
 async fn waits_for_the_next(page: &Arc<Attachment>) -> Next {

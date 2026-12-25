@@ -54,6 +54,10 @@ async function keepAttached<Name extends keyof Streams>(name: Name, input: Sent<
 // eslint-disable-next-line no-restricted-syntax -- only the reader's own close rejects it, and the loop then ends
 const pause = (ms: number, closed: AbortSignal) => sleep(ms, closed).catch(() => {});
 
+/** Rust frees the callback of a channel it was given; of a refused open it made none. Tauri types no way to do it. */
+const freeCallback = (channel: Channel<Frame>) =>
+  (globalThis as { __TAURI_INTERNALS__?: { unregisterCallback: (id: number) => void } }).__TAURI_INTERNALS__?.unregisterCallback(channel.id);
+
 /** One attachment, from its snapshot to its end. It is known to Rust by the id of its channel. */
 function attach<Name extends keyof Streams>(name: Name, input: Sent<Streams[Name]['input']>, reader: StreamReader<Name>, closed: AbortSignal): Promise<Ended<Name>> {
   let tellsEnd!: (ended: Ended<Name>) => void;
@@ -132,7 +136,10 @@ function attach<Name extends keyof Streams>(name: Name, input: Sent<Streams[Name
 
   closed.addEventListener('abort', close);
   void ask<null, Streams[Name]['code']>(name, { ask: 'open', input, frames }).then((reply) => {
-    if (reply.kind === 'failed') end({ kind: 'refused', failure: reply.failure });
+    if (reply.kind === 'failed') {
+      freeCallback(frames);
+      end({ kind: 'refused', failure: reply.failure });
+    }
     opens(reply.kind === 'ok');
   });
   return ending;

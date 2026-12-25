@@ -800,7 +800,8 @@ only under load). Starting again from a snapshot is the one path, and it is run 
 
 **Limit.** Tauri's `Channel` puts messages in order itself and says nothing of one that never comes: a
 frame over 8 KiB, which the page fetches, whose fetch fails leaves the stream still until it is opened
-again. A reload is not such a case, since it ends the attachment.
+again. A reload is not such a case, since it ends the attachment. It can leave the frames over 8 KiB that the
+old page had not fetched, up to 256 KiB for each attachment, in Tauri's queue until the window closes.
 
 **Held by.** The client's property test (`open-stream.test.ts`): for any interleaving of frames lost,
 swapped or repeated, ends and reattachments, the screen's fold equals the owner's present. The owner's

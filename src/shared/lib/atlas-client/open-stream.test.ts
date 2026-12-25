@@ -141,6 +141,23 @@ describe('a stream read through the typed fake', () => {
   });
 });
 
+describe('the callback Tauri keeps for a channel', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is freed for each refused opening, which Rust never had a channel of', async () => {
+    const unregisterCallback = vi.fn();
+    vi.stubGlobal('__TAURI_INTERNALS__', { unregisterCallback });
+    let refusals = 2;
+    const busy = { code: 'act-busy', class: 'not-now', retry: { kind: 'after', afterMs: 10 } } as const;
+    native.invoke.mockImplementation(invokeOf({ shelf_books: { open: (_, tell) => ((refusals -= 1) < 0 ? tell.snapshot([1]) : { refused: busy }) } }));
+    openStream('shelf_books', { shelf: 'hall' }, screen().reader);
+    await settled();
+    const channels = native.invoke.mock.calls.filter(([, sent]) => sent.ask === 'open').map(([, sent]) => sent.frames.id);
+    expect(channels).toHaveLength(3);
+    expect(unregisterCallback.mock.calls.flat()).toEqual(channels.slice(0, 2));
+  });
+});
+
 describe('what an attachment cannot go on after', () => {
   const answers = (table: Record<string, unknown>) => native.invoke.mockImplementation((_, { ask }: { ask: string }) => Promise.resolve(table[ask] ?? null));
   const send = (frame: object) => native.invoke.mock.calls.findLast(([, sent]) => sent.ask === 'open')![1].frames.onmessage(frame);

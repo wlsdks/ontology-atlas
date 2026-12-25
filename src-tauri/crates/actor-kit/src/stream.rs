@@ -1,5 +1,6 @@
 use std::fmt;
 use std::marker::PhantomData;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use atlas_contract::Stream;
@@ -18,7 +19,8 @@ mod window;
 pub(crate) const UNACKNOWLEDGED_BYTES: usize = 256 * 1024;
 
 /// The one owner of what a stream tells: the present, and the items that made it so. It tells no
-/// attachment anything itself, so none can slow it. Dropped, the stream ends for every attachment.
+/// attachment anything itself, so none can slow it. Dropped, the stream ends for every attachment once it
+/// has been told what was published.
 pub struct StreamOwner<S: Stream>(Arc<Owned<S>>);
 
 /// One reader of a stream, which the opener of `S` hands to whoever asked.
@@ -51,14 +53,34 @@ impl fmt::Display for Position {
     }
 }
 
+/// Why an item was not taken.
+#[derive(Debug, thiserror::Error)]
+pub enum Unpublished {
+    #[error("the item does not write as JSON")]
+    Unwritable(#[from] serde_json::Error),
+    #[error("a fold of this stream panicked, so its present is not whole")]
+    Ended,
+}
+
+/// Why the present was not told.
+#[derive(Debug, thiserror::Error)]
+pub enum Unwritten {
+    #[error("the present does not write as JSON")]
+    Unwritable(#[from] serde_json::Error),
+    #[error("folding an item into the present, or writing it, panicked")]
+    Panicked,
+}
+
 struct Owned<S: Stream> {
+    /// Poisoned by a `fold` that panicked, its present is not whole: the stream has ended.
     told: Mutex<Told<S>>,
     /// Wakes every attachment: something was published, acknowledged or ended.
     changed: watch::Sender<()>,
 }
 
 struct Told<S: Stream> {
-    /// Shared with a snapshot being written, so the lock is held for no longer than a pointer's copy.
+    /// Shared with each snapshot being written, so a reader holds the lock for a pointer's copy alone.
+    /// An item published meanwhile copies the whole present first, under the lock.
     present: Arc<S::Snapshot>,
     log: Log,
     life: Life,
@@ -83,15 +105,14 @@ impl<S: Stream> StreamOwner<S> {
     }
 
     /// Folds `item` into the present and keeps it for the attachments. An item that does not write as
-    /// JSON is refused, and nothing changes.
-    pub fn publish(&self, item: S::Item) -> Result<(), serde_json::Error> {
+    /// JSON is refused, and nothing changes. A `fold` that panics ends the stream.
+    pub fn publish(&self, item: S::Item) -> Result<(), Unpublished> {
         let text = serde_json::to_string(&item)?;
-        {
-            let mut told = lock(&self.0.told);
-            S::fold(Arc::make_mut(&mut told.present), item);
-            told.log.push(text.into());
-        }
-        self.0.changed.send_replace(());
+        // Declared before the lock, so the attachments wake after it is free, or poisoned.
+        let _wakes = Wakes(&self.0.changed);
+        let mut told = self.0.told.lock().map_err(|_| Unpublished::Ended)?;
+        S::fold(Arc::make_mut(&mut told.present), item);
+        told.log.push(text.into());
         Ok(())
     }
 
@@ -107,8 +128,19 @@ impl<S: Stream> StreamOwner<S> {
 
 impl<S: Stream> Drop for StreamOwner<S> {
     fn drop(&mut self) {
-        lock(&self.0.told).life = Life::Ended;
-        self.0.changed.send_replace(());
+        let _wakes = Wakes(&self.0.changed);
+        if let Ok(mut told) = self.0.told.lock() {
+            told.life = Life::Ended;
+        }
+    }
+}
+
+/// Wakes every attachment as it is dropped.
+struct Wakes<'a>(&'a watch::Sender<()>);
+
+impl Drop for Wakes<'_> {
+    fn drop(&mut self) {
+        self.0.send_replace(());
     }
 }
 
@@ -120,32 +152,32 @@ impl<S> From<Attached<S>> for Attachment {
 
 /// What an attachment reads of its owner, whichever stream it is.
 trait Owner: Send + Sync {
-    fn after(&self, told: Position) -> After;
-    fn newest(&self) -> Position;
+    /// What follows the place a reader was told, `None` before its first snapshot.
+    fn after(&self, told: Option<Position>) -> After;
     /// The present as JSON, and its place.
-    fn snapshot(&self) -> Result<(Position, String), serde_json::Error>;
+    fn snapshot(&self) -> Result<(Position, String), Unwritten>;
     fn changed(&self) -> &watch::Sender<()>;
 }
 
 impl<S: Stream> Owner for Owned<S> {
-    fn after(&self, position: Position) -> After {
-        let told = lock(&self.told);
-        match told.life {
-            Life::Running => told.log.after(position),
-            Life::Ended => After::Ended,
+    fn after(&self, position: Option<Position>) -> After {
+        let Ok(told) = self.told.lock() else {
+            return After::Ended;
+        };
+        let after = position.map_or(After::NotKept, |position| told.log.after(position));
+        match (after, told.life) {
+            (After::Nothing, Life::Ended) => After::Ended,
+            (after, _) => after,
         }
     }
 
-    fn newest(&self) -> Position {
-        lock(&self.told).log.newest()
-    }
-
-    fn snapshot(&self) -> Result<(Position, String), serde_json::Error> {
+    fn snapshot(&self) -> Result<(Position, String), Unwritten> {
         let (at, present) = {
-            let told = lock(&self.told);
+            let told = self.told.lock().map_err(|_| Unwritten::Panicked)?;
             (told.log.newest(), Arc::clone(&told.present))
         };
-        Ok((at, serde_json::to_string(&*present)?))
+        let written = catch_unwind(AssertUnwindSafe(|| serde_json::to_string(&*present)));
+        Ok((at, written.map_err(|_| Unwritten::Panicked)??))
     }
 
     fn changed(&self) -> &watch::Sender<()> {
@@ -163,8 +195,9 @@ enum Due {
 
 impl Attachment {
     /// The next frame, as the JSON a page reads: the present, an item, or a marker for a body too large
-    /// to send whole. `None` once the owner has ended the stream. One caller at a time.
-    pub async fn next(&self) -> Result<Option<String>, serde_json::Error> {
+    /// to send whole. `None` once the stream has ended, and its reader has acknowledged a body it was
+    /// reading. One caller at a time.
+    pub async fn next(&self) -> Result<Option<String>, Unwritten> {
         let mut changed = self.owner.changed().subscribe();
         loop {
             match self.due()? {
@@ -185,32 +218,21 @@ impl Attachment {
     }
 
     /// The bytes from `from` of the body marked at `position`, at most [`UNACKNOWLEDGED_BYTES`]. `None`
-    /// when it is no longer held, and the reader attaches again.
+    /// when no such body is marked.
     pub fn part(&self, position: Position, from: usize) -> Option<Vec<u8>> {
-        let newest = self.owner.newest();
-        lock(&self.window).part(position, from, newest)
+        lock(&self.window).part(position, from)
     }
 
-    fn due(&self) -> Result<Due, serde_json::Error> {
+    fn due(&self) -> Result<Due, Unwritten> {
         let mut window = lock(&self.window);
-        let told = window.told();
-        let after = self.owner.after(told.unwrap_or_default());
-        if matches!(after, After::Ended) {
-            return Ok(Due::End);
-        }
-        if let Some(read) = window.last_read()
-            && matches!(self.owner.after(read), After::NotKept)
-        {
-            window.let_go();
-        }
-        let frame = match (told, after) {
-            (Some(_), After::Nothing) => None,
-            (Some(told), After::Item(body)) => window.item(told.next(), body),
-            _ if window.has_room_for_a_snapshot() => {
+        let frame = match self.owner.after(window.told()) {
+            After::Ended if !window.is_being_read() => return Ok(Due::End),
+            After::Item(body) => window.item(body),
+            After::NotKept if window.has_room_for_a_snapshot() => {
                 let (at, body) = self.owner.snapshot()?;
                 Some(window.snapshot(at, body.into()))
             }
-            _ => None,
+            After::Nothing | After::Ended | After::NotKept => None,
         };
         Ok(frame.map_or(Due::Nothing, Due::Frame))
     }

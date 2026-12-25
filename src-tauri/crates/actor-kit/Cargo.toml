@@ -19,12 +19,14 @@ doctest = false
 atlas-contract = { path = "../atlas-contract" }
 # An item of a stream is written once, for every attachment; the writer the workspace already uses.
 serde_json = "1.0.157"
+thiserror = "2"
 # The blocking pool, the semaphore and the timer of the runtime Tauri already starts.
 tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
 # Draws the interleavings a stream must survive; the workspace already tests with it. MIT or Apache-2.0.
 proptest = "1"
+serde = "1"
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "test-util"] }
 
 [lints]

@@ -15,10 +15,6 @@ pub(super) struct Page {
     snapshots: usize,
 }
 
-/// The body it was reading is no longer held, so it attaches again.
-#[derive(Debug)]
-pub(super) struct Gone;
-
 impl Page {
     pub(super) fn of(attachment: Attachment) -> Self {
         Self {
@@ -38,6 +34,11 @@ impl Page {
         let read: Value = serde_json::from_str(&frame).unwrap();
         self.inbox.push_back((read.clone(), frame.len()));
         Some(read)
+    }
+
+    /// Asked of a page that has caught up: a frame still due would be lost.
+    pub(super) fn is_ended(&self) -> bool {
+        matches!(self.attachment.due(), Ok(Due::End))
     }
 
     pub(super) fn is_sent_what_fits(&mut self) {
@@ -117,19 +118,19 @@ impl Page {
         self.handed_on.clear();
     }
 
-    pub(super) fn catches_up(&mut self) -> Result<(), Gone> {
+    pub(super) fn catches_up(&mut self) {
         loop {
             self.is_sent_what_fits();
             let Some((kind, at, size)) = self.first() else {
                 if self.handed_on.is_empty() {
-                    return Ok(());
+                    return;
                 }
                 self.acknowledges();
                 continue;
             };
             if kind == "marker" {
                 while self.reading.len() < size {
-                    let part = self.part(at, self.reading.len()).ok_or(Gone)?;
+                    let part = self.part(at, self.reading.len()).unwrap();
                     self.reading.extend(part);
                 }
             }

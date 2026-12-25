@@ -1,10 +1,11 @@
 //! A stream asked by the page, through the test runtime's own channels and replies.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use act_door::{Attached, CatalogueBuilder, Opens, StreamOwner};
-use atlas_contract::{FailureClass, FailureCode, Operation, Stream, lists_codes, wire};
+use atlas_contract::{FailureClass, FailureCode, Operation, Stream, WireOutput, lists_codes, wire};
+use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 use tauri::ipc::CallbackFn;
 use tauri::test::MockRuntime;
@@ -72,6 +73,7 @@ impl Opens<ShelfBooks> for Shelves {
 
 fn register(app: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) {
     catalogue.stream::<ShelfBooks>(app.state::<Shelves>().inner().clone());
+    catalogue.stream::<TornBooks>(app.state::<Shelves>().inner().clone());
 }
 
 impl Page {
@@ -134,6 +136,45 @@ impl Page {
             .unwrap();
         assert!(!waited.1.timed_out(), "fewer than {count} frames came");
         of_channel(&waited.0)
+    }
+}
+
+/// A present that panics as it is written.
+struct TornBooks;
+
+#[wire(input)]
+struct TornBooksInput {}
+
+#[derive(Clone)]
+struct Torn;
+
+impl Serialize for Torn {
+    fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        panic!("a present that cannot be written")
+    }
+}
+
+impl WireOutput for Torn {}
+
+impl Operation for TornBooks {
+    const NAME: &'static str = "torn_books";
+    const SUMMARY: &'static str = "Nothing: its present cannot be written.";
+}
+
+impl Stream for TornBooks {
+    const NEVER_WAITS: &'static str = "it is in memory";
+    type Input = TornBooksInput;
+    type Snapshot = Torn;
+    type Item = String;
+    type Failure = NoShelf;
+
+    fn fold(_: &mut Torn, _: String) {}
+}
+
+impl Opens<TornBooks> for Shelves {
+    fn open(&self, _: TornBooksInput) -> Result<Attached<TornBooks>, NoShelf> {
+        static OWNER: LazyLock<StreamOwner<TornBooks>> = LazyLock::new(|| StreamOwner::new(Torn));
+        Ok(OWNER.attach())
     }
 }
 
@@ -213,6 +254,32 @@ fn an_attachment_ends_with_its_page_its_close_or_its_owner() {
         page.opens(11),
         Err(json!({ "code": "no-shelf", "class": "changed", "retry": { "kind": "never" } }))
     );
+}
+
+#[test]
+fn a_present_that_panics_as_it_is_written_ends_the_attachment_and_leaves_nothing_open() {
+    let page = Page::at_a_shelf();
+    let open = json!({ "ask": "open", "input": {}, "frames": "__CHANNEL__:7" });
+    let replied = page.send("torn_books", open);
+    assert!(replied.recv_timeout(HANG_DETECTOR).is_ok());
+    assert_eq!(page.frames(7, 1), [json!({ "kind": "end" })]);
+    assert_eq!(page.acknowledges(7, 0), Ok(json_text("false")));
+}
+
+#[test]
+fn a_window_opens_no_more_than_its_share_and_one_closed_makes_room() {
+    let page = Page::at_a_shelf();
+    for channel in 1..=32 {
+        assert_eq!(page.opens(channel), Ok(json_text("null")));
+    }
+    assert_eq!(
+        page.opens(33),
+        Err(json!({ "code": "atlas-defect", "class": "defect", "retry": { "kind": "never" } }))
+    );
+    assert_eq!(page.acknowledges(33, 0), Ok(json_text("false")));
+    page.asks(json!({ "ask": "close", "attachment": 1 }))
+        .unwrap();
+    assert_eq!(page.opens(33), Ok(json_text("null")));
 }
 
 #[test]

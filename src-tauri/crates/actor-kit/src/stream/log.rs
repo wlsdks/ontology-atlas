@@ -21,6 +21,7 @@ pub(super) enum After {
     Nothing,
     Item(Arc<str>),
     NotKept,
+    /// Nothing, now and later.
     Ended,
 }
 
