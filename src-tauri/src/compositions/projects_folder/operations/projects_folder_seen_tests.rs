@@ -1,8 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use atlas_contract::Query;
-use folder_projects::{Desk, Look, Seen};
+use folder_projects::{Desk, Look, Needs, Seen};
 use serde_json::json;
 
 use super::ProjectsFolderSeen;
@@ -11,7 +11,13 @@ use crate::test_folder::TestFolder;
 use crate::vault::{EnforcedScope, GrantedSource, GrantedVault, folder_to_look_through};
 
 fn picking() -> ProjectsFolder {
-    ProjectsFolder::new(Desk::new(|| None), folder_to_look_through)
+    ProjectsFolder::new(
+        Desk::new(Needs {
+            home: || None,
+            allow: <[PathBuf]>::to_vec,
+        }),
+        folder_to_look_through,
+    )
 }
 
 fn seen(desk: &Desk, after: u32) -> Seen {
@@ -45,7 +51,7 @@ fn projects_folder_seen_answers_what_it_is_asked() {
     let asked: <ProjectsFolderSeen as Query>::Input =
         serde_json::from_value(json!({ "after": 0 })).unwrap();
     assert_eq!(asked.after, 0);
-    picking.look_through(&folder.join("")).unwrap();
+    picking.enter(&folder.join("")).unwrap();
     let last = to_the_end(picking.desk());
     let told = serde_json::to_value(&last).unwrap();
     assert_eq!(told["look"]["kind"], "several", "{told}");
@@ -58,12 +64,12 @@ fn a_look_through_a_folder_grants_nothing_in_it() {
     let folder = two_projects();
     let _scope = EnforcedScope::granting(&[]);
     let picking = picking();
-    let picked = picking.look_through(&folder.join("")).unwrap();
+    let picked = picking.enter(&folder.join("")).unwrap();
     let Some(Look::Several { found }) = to_the_end(picking.desk()).look else {
         panic!("two projects");
     };
     let shown = found.projects.iter().map(|project| project.path.clone());
-    for path in shown.chain([picked]) {
+    for path in shown.chain([picked.folder]) {
         assert!(GrantedVault::named(&path).is_err(), "{path}");
         assert!(GrantedSource::named(&path).is_err(), "{path}");
     }
@@ -74,7 +80,7 @@ fn a_disk_is_refused_before_it_is_looked_through() {
     let picking = picking();
     let folder = std::env::temp_dir();
     let disk: &Path = folder.ancestors().last().unwrap();
-    let refused = picking.look_through(disk).unwrap_err();
+    let refused = picking.enter(disk).unwrap_err();
     assert_eq!(refused, "vault-root-rejected:filesystem-root");
     assert_eq!(seen(picking.desk(), 0).number, 0);
 }

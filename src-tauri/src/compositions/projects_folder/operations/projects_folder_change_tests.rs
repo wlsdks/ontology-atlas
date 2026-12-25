@@ -1,0 +1,44 @@
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use act_door::{CatalogueBuilder, Door};
+use folder_projects::{Desk, Needs};
+use serde_json::json;
+
+use super::ProjectsFolderChange;
+use crate::act_crash_tests::Scene;
+use crate::test_folder::TestFolder;
+
+pub(crate) fn projects_in(folder: &TestFolder) -> (Desk, PathBuf) {
+    for project in ["shop", "blog"] {
+        let git = folder.join("dev").join(project).join(".git");
+        std::fs::create_dir_all(&git).unwrap();
+        std::fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+    let desk = Desk::new(Needs {
+        home: || None,
+        allow: <[PathBuf]>::to_vec,
+    });
+    std::fs::create_dir_all(folder.join("records")).unwrap();
+    desk.keep_in(&folder.join("records"));
+    desk.begin(&folder.join("dev"));
+    let began = Instant::now();
+    while !desk.seen(0).is_over {
+        assert!(began.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    (desk, folder.join("dev"))
+}
+
+pub(crate) fn change_scene(door: Door) -> Scene {
+    let folder = TestFolder::canonical("projects-folder-change");
+    let (desk, dev) = projects_in(&folder);
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<ProjectsFolderChange>(desk);
+    Scene {
+        catalogue,
+        input: json!({ "change": { "kind": "only", "paths": [dev.join("shop")] } }),
+        flips: folder.join("records/chosen-projects.json"),
+        keeps: Box::new(folder),
+    }
+}

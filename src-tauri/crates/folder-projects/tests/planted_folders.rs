@@ -6,6 +6,8 @@
 )]
 #![expect(clippy::panic, reason = "a test fails by panicking")]
 
+#[path = "planted/chosen.rs"]
+mod chosen;
 #[path = "planted/cost.rs"]
 mod cost;
 #[path = "planted/desk.rs"]

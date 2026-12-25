@@ -210,11 +210,21 @@ pub(crate) fn find_repositories_with(find: RepositoryOf) {
 /// The repo root a granted vault lives in, for the source allowlist. Runs a hardened
 /// git command, so it stays off the registry lock.
 fn repo_root_of(path: &Path) -> Option<PathBuf> {
+    // A checkout is its own repository, and its own grant covers it. Asking Git would start a program
+    // for each of forty projects at every launch.
+    if is_checkout(path) {
+        return None;
+    }
     let Some(find) = REPOSITORY_OF.get() else {
         log::error!("a vault is granted without its repository: the lookup is not set");
         return None;
     };
     find(path)
+}
+
+fn is_checkout(folder: &Path) -> bool {
+    let git = folder.join(".git");
+    git.is_file() || git.join("HEAD").is_file()
 }
 
 /// What a launch grants again: each vault with the repository it lives in, and each
@@ -411,6 +421,21 @@ pub(crate) fn grant_picked_root(root: &Path) {
     with_registry(|registry| {
         let root = registry.admit(&canonical, repo);
         registry.picked.insert(root);
+    });
+}
+
+/// Grants and records projects the person chose in a folder they picked: real places past the picker's
+/// refusals. The picked folder itself is granted nothing.
+pub(crate) fn grant_chosen_projects(projects: &[PathBuf]) {
+    let with_repository: Vec<_> = (projects.iter())
+        .map(|project| (project, repo_root_of(project)))
+        .collect();
+    with_registry(|registry| {
+        for (project, repo) in with_repository {
+            let root = registry.admit(project, repo);
+            registry.unrecorded_vaults.insert(root);
+        }
+        log_not_saved("vault", registry.persist());
     });
 }
 
@@ -1050,6 +1075,20 @@ mod tests {
 
         let reg = restored_from(&store, &source_store);
         assert!(!reg.is_source_granted(&kept));
+    }
+
+    #[test]
+    fn a_checkout_is_its_own_repository_and_git_is_not_asked_about_it() {
+        let base = tmp("checkout");
+        for folder in ["shop/.git", "shop/docs", "odd/.git"] {
+            std::fs::create_dir_all(base.join(folder)).unwrap();
+        }
+        std::fs::write(base.join("shop/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        find_repositories_with(|path| Some(path.to_path_buf()));
+        assert_eq!(repo_root_of(&base.join("shop")), None);
+        for folder in ["shop/docs", "odd"] {
+            assert!(repo_root_of(&base.join(folder)).is_some(), "{folder}");
+        }
     }
 
     #[test]

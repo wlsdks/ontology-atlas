@@ -4,10 +4,19 @@
 export interface ProjectsFolderOperations {
   /** Looks through the picked folder again, as after the person allowed it. */
   projects_folder_look_again: { kind: 'cue'; input: ProjectsFolderLookAgainInput; output: null; code: never };
+  /** The projects of a picked folder that are open together, where that is newer than the page's answer. */
+  projects_folder_opened: { kind: 'query'; input: ProjectsFolderOpenedInput; output: OpenedSeen; code: never };
+  /** Opens the projects that were open in a folder picked before, as after a restart. */
+  projects_folder_reopen: { kind: 'cue'; input: ProjectsFolderReopenInput; output: null; code: never };
   /** What is newer of the look through the picked folder than the answer the page has. */
   projects_folder_seen: { kind: 'query'; input: ProjectsFolderSeenInput; output: Seen; code: never };
   /** Ends the look through the picked folder with what it has. */
   projects_folder_stop: { kind: 'cue'; input: ProjectsFolderStopInput; output: null; code: never };
+}
+
+export interface ProjectsFolderActs {
+  /** Opens or closes projects of the picked folder, and keeps the choice for the next time. */
+  projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
 }
 
 export type Ended = "whole" | "stopped" | "too-many" | "too-slow";
@@ -55,6 +64,53 @@ export type Look = { "kind": "whole" } | { "kind": "inside", path: string, name:
  */
 export type Moment = string;
 
+export type OpenProject = { name: string,
+/**
+ * No other project of the folder has it.
+ */
+path: string,
+/**
+ * The folders between the picked one and this, with `/`; the whole place of its folder where it
+ * lies outside.
+ */
+above: string,
+/**
+ * Not at its place: deleted, moved where it was not found, or its disk is not there.
+ */
+isGone: boolean, };
+
+export type Opened = {
+/**
+ * The folder the person picked.
+ */
+folder: string, projects: Array<OpenProject>,
+/**
+ * Those of `projects` that Atlas found at another place than they were left at.
+ */
+moved: Array<OpenProject>,
+/**
+ * Those that were not there at the last choice, until the person opens one or turns it down.
+ */
+new: Array<OpenProject>,
+/**
+ * Whether moved and new ones are still looked for.
+ */
+isLooking: boolean,
+/**
+ * The choice is on the disk, so the folder opens like this next time.
+ */
+isKept: boolean, };
+
+export type OpenedSeen = {
+/**
+ * As [`crate::Seen`]'s.
+ */
+number: number,
+/**
+ * `null` where nothing newer is known, or no folder of several projects is open.
+ */
+opened: Opened | null, };
+
 export type Project = { name: string,
 /**
  * No other project of the look has it.
@@ -81,7 +137,26 @@ isHere: boolean,
  */
 isTicked: boolean, facts: Facts, };
 
+/**
+ * Each path is one the look or the open choice told.
+ */
+export type ProjectsChange = { "kind": "only", paths: Array<string>, } | { "kind": "open", path: string, } | { "kind": "close", path: string, };
+
+export type ProjectsFolderChangeInput = { change: ProjectsChange, };
+
 export type ProjectsFolderLookAgainInput = Record<symbol, never>;
+
+export type ProjectsFolderOpenedInput = {
+/**
+ * The number of the answer the page has; 0 before the first.
+ */
+after: number, };
+
+export type ProjectsFolderReopenInput = {
+/**
+ * A folder picked before, as the answer to its pick spells it.
+ */
+folder: string, };
 
 export type ProjectsFolderSeenInput = {
 /**

@@ -749,7 +749,11 @@ pub(crate) struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
     pub clear_kept_indexes: fn(&tauri::AppHandle),
+    pub chosen_projects: fn(&tauri::AppHandle) -> folder_projects::Desk,
 }
+
+/// How a refusal begins where no list grants the folder.
+pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
 /// undo store, its workaround weeks and the Harness Improve history of the repositories at it are deleted at once,
@@ -760,7 +764,8 @@ pub(crate) struct KeptOfFolders {
 /// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the list
 /// when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index alone
 /// does not hold it there, as one left behind goes after two weeks. Without `root_path`, every grant
-/// goes that a record holds, a row or none, and every undo store.
+/// goes that a record holds, a row or none, and every undo store. A picked folder of several projects
+/// takes those opened from it (`super::chosen_projects`).
 #[tauri::command]
 pub(crate) async fn vault_index_forget(
     app: tauri::AppHandle,
@@ -772,7 +777,9 @@ pub(crate) async fn vault_index_forget(
         forget_improve_history,
         forget_workaround_weeks,
         clear_kept_indexes,
+        chosen_projects,
     } = *kept;
+    let chosen = chosen_projects(&app);
     let handle = app.clone();
     let forget_history = move |root: &Path| {
         forget_workaround_weeks(&handle, &crate::verbatim::as_once_canonical(root));
@@ -780,8 +787,13 @@ pub(crate) async fn vault_index_forget(
     };
     run_blocking(move || {
         let forgotten = match root_path {
-            Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
-            None => forget_every_grant(),
+            Some(root_path) => super::chosen_projects::forget(
+                &chosen,
+                &root_path,
+                staying_root_paths,
+                forget_history,
+            ),
+            None => super::chosen_projects::forget_everything(&chosen),
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);
@@ -855,7 +867,7 @@ pub(super) fn forget_folder(
     }
     if !is_listed {
         return Err(crate::coded_error::coded(
-            "folder-permission-not-found",
+            PERMISSION_NOT_FOUND,
             "no recorded folder grants it",
         ));
     }

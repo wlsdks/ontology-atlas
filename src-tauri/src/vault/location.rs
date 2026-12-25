@@ -70,6 +70,23 @@ pub(crate) fn folder_to_look_through(picked: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Lets Atlas open each of `projects`, now and after a restart, and answers those it let. One that is
+/// gone, that a link took the place of, or that no picker accepts is not among them.
+pub(crate) fn allow_chosen_projects(projects: &[PathBuf]) -> Vec<PathBuf> {
+    let is_itself = |project: &&PathBuf| {
+        let real = confined_files::real_path(project).is_ok_and(|real| real == **project);
+        real && project.is_dir() && vault_root_rejection(project).is_none()
+    };
+    let allowed: Vec<PathBuf> = projects.iter().filter(is_itself).cloned().collect();
+    if !allowed.is_empty() {
+        grants::grant_chosen_projects(&allowed);
+    }
+    for project in &allowed {
+        super::undo_store::chosen_again(project);
+    }
+    allowed
+}
+
 /// The person picked `resolved`, a real path past the picker's refusals.
 pub(super) fn choose(resolved: &Path) {
     grants::grant_picked_root(resolved);

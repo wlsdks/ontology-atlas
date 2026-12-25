@@ -354,6 +354,8 @@ shell_commands = [
   "concept_code_file_pick",
   "log_webview_error",
   "open_external_url",
+  "projects_folder_add",
+  "projects_folder_find",
   "projects_folder_pick",
   "quit_question_answered",
   "quit_words_held",

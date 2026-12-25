@@ -203,6 +203,20 @@ The twenty-second, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`
 
 Another file, or a folder nobody picked, needs a record.
 
+## The projects chosen in a picked folder
+
+The twenty-third, until the window lands behind `ATLAS_PUBLIC_SEVERAL_PROJECTS`:
+
+| | |
+|---|---|
+| Write | `chosen-projects.json` in app data: of each picked folder its place, and of each project found there its place, a hash of its Git log's first line, and whether it is open |
+| When | on a press of Open, Close or No thanks, on a project shown in the system's panel, and when a look at an open folder ends |
+| Granted | each opened project alone, never the picked folder; one that moved, when it is gone from its place and one other place in the picked folder has its hash |
+| Gone | with the folder's row in the app's list, and its projects' grants with it |
+| Never | a path the page names that no look, panel or earlier choice gave; an address, a name or a line of a log |
+| Gate | `crates/folder-projects/tests/planted/chosen.rs`; `src-tauri/src/vault/chosen_projects.rs`; `only_the_chosen_projects_are_granted_and_nothing_beside_or_above_them` |
+| Record | `4bc6e789` |
+
 ## Exports: a file the person saves
 
 The nineteenth:

@@ -1,7 +1,8 @@
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use atlas_contract::Gives;
-use folder_projects::{Desk, Look};
+use folder_projects::{Desk, Look, Needs};
 
 use super::{ProjectsFolderLookAgain, ProjectsFolderLookAgainInput};
 use crate::test_folder::TestFolder;
@@ -17,7 +18,10 @@ fn to_the_end(desk: &Desk) -> Option<Look> {
 
 #[test]
 fn projects_folder_look_again_finds_what_came_since_and_does_nothing_without_a_pick() {
-    let desk = Desk::new(|| None);
+    let desk = Desk::new(Needs {
+        home: || None,
+        allow: <[PathBuf]>::to_vec,
+    });
     let again = || Gives::<ProjectsFolderLookAgain>::give(&desk, ProjectsFolderLookAgainInput {});
     assert_eq!(again(), Ok(()));
     assert_eq!(desk.seen(0).number, 0);

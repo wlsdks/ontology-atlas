@@ -60,6 +60,16 @@ newer_case = "a_newer_last_places_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "chosen-projects.json"
+owner = "folder_projects::kept"
+written_by = ["write"]
+kind = "record"
+format = 1
+cap = "64 folders, a line for each project a look finds in one"
+newer_case = "a_newer_choice_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-accounts/accounts.json"
 owner = "agent_accounts::account_list"
 written_by = ["change"]

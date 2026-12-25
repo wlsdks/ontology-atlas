@@ -64,7 +64,7 @@ impl Planted {
         } else {
             self.at(below)
         };
-        look_in(&looking(&folder), &mut |_| {})
+        look_in(&looking(&folder), &mut |_| {}).look
     }
 
     /// What a look says that found no project.
@@ -94,6 +94,7 @@ pub fn looking(folder: &Path) -> Looking {
         home: folder.parent().map(Path::to_path_buf),
         now_ms: NOW_MS,
         is_stopped: Arc::new(AtomicBool::new(false)),
+        is_chosen_before: false,
     }
 }
 

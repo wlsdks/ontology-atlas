@@ -46,10 +46,10 @@ fn a_folder_inside_a_project_names_that_project() {
         path: planted.at("shop").to_string_lossy().into_owned(),
         name: "shop".into(),
     };
-    assert_eq!(look_in(&inside, &mut |_| {}), shop);
+    assert_eq!(look_in(&inside, &mut |_| {}).look, shop);
     // A repository of the person's settings in their own folder holds none of their projects.
     inside.home = Some(planted.at("shop"));
-    let look = look_in(&inside, &mut |_| {});
+    let look = look_in(&inside, &mut |_| {}).look;
     assert!(matches!(look, Look::Nothing { .. }), "{look:?}");
 }
 
@@ -62,7 +62,7 @@ fn a_home_that_is_named_through_a_link_is_the_same_home() {
     std::os::unix::fs::symlink(planted.at("home"), planted.at("alias")).expect("a link");
     let mut picked = looking(&planted.at("home/dev"));
     picked.home = Some(planted.at("alias"));
-    let look = look_in(&picked, &mut |_| {});
+    let look = look_in(&picked, &mut |_| {}).look;
     assert!(matches!(look, Look::Nothing { .. }), "{look:?}");
 }
 
@@ -104,7 +104,8 @@ fn a_look_that_is_stopped_ends_with_what_it_has() {
     let look = look_in(&looking, &mut |_| {
         told += 1;
         stop.store(true, Ordering::Relaxed);
-    });
+    })
+    .look;
     let Look::Several { found } = look else {
         panic!("{look:?}");
     };

@@ -30,6 +30,16 @@ pub enum Look {
     Gone,
 }
 
+impl Look {
+    pub(crate) fn of(found: Found) -> Self {
+        if found.projects.is_empty() {
+            Self::Nothing { found }
+        } else {
+            Self::Several { found }
+        }
+    }
+}
+
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {

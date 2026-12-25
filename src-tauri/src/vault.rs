@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod another_writer;
 pub(crate) mod asked_vault;
+mod chosen_projects;
 pub(crate) mod commands;
 mod connectors_change;
 mod create;
@@ -55,7 +56,7 @@ pub(crate) use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub(crate) use grants::{is_source_granted, is_vault_granted};
 /// The real place of a folder picked to be looked through, which grants nothing.
-pub(crate) use location::folder_to_look_through;
+pub(crate) use location::{allow_chosen_projects, folder_to_look_through};
 #[cfg(test)]
 pub(crate) use operations::asked_page_tests::Page as AskedPage;
 /// Whether the disk may be asked about a path that a file or the page names.

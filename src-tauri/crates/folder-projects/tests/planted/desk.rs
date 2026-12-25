@@ -1,8 +1,9 @@
 //! The desk a page asks, over and over, until the look is over.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use folder_projects::{Desk, Look, Seen};
+use folder_projects::{Desk, Look, Needs, Seen};
 
 use crate::plant::Planted;
 
@@ -24,7 +25,10 @@ fn an_answer_is_told_once_and_a_new_folder_takes_the_place_of_the_old_one() {
     planted.repository("two/a", "", &[]);
     planted.repository("two/b", "", &[]);
     planted.folder("none/x");
-    let desk = Desk::new(|| None);
+    let desk = Desk::new(Needs {
+        home: || None,
+        allow: <[PathBuf]>::to_vec,
+    });
     desk.begin_again();
     assert_eq!(desk.seen(0).look, None);
 

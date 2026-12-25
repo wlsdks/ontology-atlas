@@ -172,9 +172,17 @@ fn register_operations<R: tauri::Runtime>(
     );
 }
 
+fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
+    let folder = app.state::<app_shell::projects_folder::ProjectsFolder>();
+    folder.desk().clone()
+}
+
 fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
     app_shell::projects_folder::ProjectsFolder::new(
-        folder_projects::Desk::new(home::home_folder),
+        folder_projects::Desk::new(folder_projects::Needs {
+            home: home::home_folder,
+            allow: vault::allow_chosen_projects,
+        }),
         vault::folder_to_look_through,
     )
 }
@@ -390,6 +398,7 @@ pub fn run() {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
             clear_kept_indexes: git::clear_kept_indexes,
+            chosen_projects,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -470,6 +479,9 @@ pub fn run() {
                 if let Some(home) = crate::home::home_folder() {
                     accounts.look_in(home, terminal_profiles::terminal_profile_homes);
                 }
+                app.state::<app_shell::projects_folder::ProjectsFolder>()
+                    .desk()
+                    .keep_in(&store);
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
@@ -605,6 +617,8 @@ pub fn run() {
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::projects_folder::projects_folder_add,
+            app_shell::projects_folder::projects_folder_find,
             app_shell::projects_folder::projects_folder_pick,
             app_shell::started_work::started_work_preview,
             app_shell::started_work::started_work_start,
@@ -1326,7 +1340,7 @@ mod startup_tests {
             "VaultWatcherState::telling(open_vault::folder_changed))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             clear_kept_indexes:git::clear_kept_indexes,})",
+             clear_kept_indexes:git::clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
