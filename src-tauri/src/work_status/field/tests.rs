@@ -12,8 +12,7 @@ use super::{FieldFolder, FieldRead, FieldStatus, FolderKind};
 use crate::work_status::activity::uncommitted::{
     Change, Uncommitted, UncommittedFile, UncommittedLists,
 };
-use crate::work_status::step_trail::OpenedFile;
-use crate::work_status::tracked_files::{Act, Lists, Unlisted};
+use crate::work_status::tracked_files::{Lists, Unlisted};
 
 const SIZE: (u32, u32) = (932, 754);
 
@@ -397,10 +396,10 @@ fn names_git_did_not_list_say_so_until_it_does() {
     let read = field.answer();
     assert_eq!((read.status, read.generation), (FieldStatus::Failed, 0));
     assert!(read.left_out.is_empty() && read.positions.is_empty());
-    assert_eq!(field.lights(0, None, &[]).generation, 0);
+    assert_eq!(field.lights(0, None).generation, 0);
 
     let mut field = then(field, &repository());
-    let lights = field.lights(0, None, &[]);
+    let lights = field.lights(0, None);
     assert!(lights.generation > 0, "the page asks the field again");
 }
 
@@ -448,19 +447,8 @@ fn uncommitted(worktrees: &[Changed<'_>]) -> Arc<UncommittedLists> {
     Arc::new(lists)
 }
 
-fn opened(path: &str, pid: u32, subagent: Option<u32>, act: Act, at_ms: i64) -> OpenedFile {
-    OpenedFile {
-        worktree_id: "csv".into(),
-        path: path.into(),
-        pid,
-        subagent,
-        act,
-        at_ms,
-    }
-}
-
 #[test]
-fn a_light_says_which_hands_opened_it_and_where_it_is_not_committed() {
+fn a_light_says_in_which_worktrees_it_is_not_committed_the_last_changed_first() {
     let changed = uncommitted(&[
         (
             "main",
@@ -479,37 +467,17 @@ fn a_light_says_which_hands_opened_it_and_where_it_is_not_committed() {
     ]);
     let mut field = Field::default().followed(lists(&repository()), changed, shape(SIZE));
     let generation = field.answer().generation;
-    let acts = [
-        opened("src/main.ts", 7, Some(1), Act::Read, 90),
-        opened("src/main.ts", 7, None, Act::Change, 80),
-        opened("src/main.ts", 7, None, Act::Read, 60),
-        opened("src/main.ts", 7, None, Act::Read, 40),
-        opened("docs/file-0001.ts", 8, None, Act::Read, 20),
-        opened("not/on/the/field.ts", 8, None, Act::Read, 95),
-    ];
-    let read = field.lights(generation, None, &acts);
+    let read = field.lights(generation, None);
     assert!(read.whole);
     let paths: Vec<_> = read
         .lights
         .iter()
         .map(|light| light.path.as_str())
         .collect();
-    assert_eq!(
-        paths,
-        ["src/main.ts", "docs/file-0001.ts", "drafts/", "README.md"]
-    );
+    assert_eq!(paths, ["src/main.ts", "drafts/", "README.md"]);
 
     let main = &read.lights[0];
     assert_eq!(main.dot, dot_of(&field, "src/main.ts"));
-    let hands: Vec<_> = main
-        .hands
-        .iter()
-        .map(|one| (one.hand.subagent, one.read_at_ms, one.changed_at_ms))
-        .collect();
-    assert_eq!(
-        hands,
-        [(Some(1), Some(90), None), (None, Some(60), Some(80))]
-    );
     let not_committed: Vec<_> = main
         .uncommitted
         .iter()
@@ -517,8 +485,8 @@ fn a_light_says_which_hands_opened_it_and_where_it_is_not_committed() {
         .collect();
     assert_eq!(not_committed, [("csv", Some(70)), ("main", Some(50))]);
     assert!(!main.is_new && !main.is_folder);
-    assert!(read.lights[2].is_new && read.lights[2].is_folder);
-    assert_eq!(read.lights[3].uncommitted[0].changed_at_ms, None);
+    assert!(read.lights[1].is_new && read.lights[1].is_folder);
+    assert_eq!(read.lights[2].uncommitted[0].changed_at_ms, None);
 }
 
 #[test]
@@ -550,7 +518,7 @@ fn only_an_untracked_or_added_file_is_new_and_a_worktree_counts_once_a_light() {
     let mut field = Field::default().followed(lists(&names), changed, shape(SIZE));
     assert!(!places(&field).contains_key("docs/gone.ts"));
     let generation = field.answer().generation;
-    let read = field.lights(generation, None, &[]);
+    let read = field.lights(generation, None);
     let lights: Vec<_> = read
         .lights
         .iter()
@@ -569,66 +537,68 @@ fn only_an_untracked_or_added_file_is_new_and_a_worktree_counts_once_a_light() {
     );
 }
 
+/// The same page asks again once `files` are what is not committed in `main`.
+fn changing(field: Field, files: &[(&str, i64)]) -> Field {
+    let files: Vec<_> = files
+        .iter()
+        .map(|(path, at)| (*path, Change::Edited, Some(*at)))
+        .collect();
+    let changed = uncommitted(&[("main", &files)]);
+    field.followed(lists(&repository()), changed, shape(SIZE))
+}
+
 #[test]
 fn an_answer_carries_only_what_changed_since_the_one_before() {
-    let mut field = field_of(&repository(), SIZE);
+    let (main, readme, note) = (
+        ("src/main.ts", 10),
+        ("README.md", 20),
+        ("notes/file-0001.ts", 30),
+    );
+    let mut field = changing(Field::default(), &[main, readme]);
     let generation = field.answer().generation;
-    let main = opened("src/main.ts", 7, None, Act::Read, 10);
-    let readme = opened("README.md", 7, None, Act::Read, 20);
-    let note = opened("notes/file-0001.ts", 7, None, Act::Read, 30);
-    let first = field.lights(generation, None, &[main.clone(), readme.clone()]);
+    let first = field.lights(generation, None);
     assert_eq!((first.whole, first.lights.len()), (true, 2));
 
-    let same = field.lights(
-        generation,
-        Some(first.serial),
-        &[main.clone(), readme.clone()],
-    );
+    let same = field.lights(generation, Some(first.serial));
     assert!(!same.whole && same.lights.is_empty() && same.gone.is_empty());
     assert_eq!(same.serial, first.serial);
 
-    let next = field.lights(
-        generation,
-        Some(first.serial),
-        &[note.clone(), main.clone()],
-    );
+    let mut field = changing(field, &[note, main]);
+    let next = field.lights(generation, Some(first.serial));
     assert_eq!(next.lights.len(), 1);
     assert_eq!(next.lights[0].path, "notes/file-0001.ts");
     assert_eq!(next.gone, ["README.md"]);
-    let missed = field.lights(
-        generation,
-        Some(first.serial),
-        &[note.clone(), main.clone()],
-    );
+    let missed = field.lights(generation, Some(first.serial));
     assert_eq!(
         (missed.lights.len(), missed.gone.len()),
         (1, 1),
         "asked again"
     );
 
-    let back = field.lights(generation, Some(next.serial), &[note, main, readme]);
+    let mut field = changing(field, &[note, main, readme]);
+    let back = field.lights(generation, Some(next.serial));
     assert_eq!(back.lights.len(), 1);
     assert!(back.gone.is_empty());
 
     for stale in [None, Some(0), Some(first.serial - 1), Some(u64::MAX)] {
-        let whole = field.lights(generation, stale, &[]);
+        let whole = field.lights(generation, stale);
         assert!(whole.whole && whole.gone.is_empty(), "{stale:?}");
     }
 }
 
 #[test]
 fn an_older_generation_gets_no_light_and_the_next_answer_is_whole() {
-    let mut field = field_of(&repository(), SIZE);
+    let mut field = changing(Field::default(), &[("src/main.ts", 10)]);
     let before = field.answer().generation;
-    let main = [opened("src/main.ts", 7, None, Act::Read, 10)];
-    let first = field.lights(before, None, &main);
+    let first = field.lights(before, None);
     let mut names = repository();
     names.push("docs/new.ts".into());
-    let mut field = then(field, &names);
-    let old = field.lights(before, Some(first.serial), &main);
+    let changed = uncommitted(&[("main", &[("src/main.ts", Change::Edited, Some(10))])]);
+    let mut field = field.followed(lists(&names), changed, shape(SIZE));
+    let old = field.lights(before, Some(first.serial));
     assert!(old.generation > before);
     assert!(!old.whole && old.lights.is_empty());
-    let new = field.lights(old.generation, Some(first.serial), &main);
+    let new = field.lights(old.generation, Some(first.serial));
     assert!(new.whole);
     assert_eq!(new.lights[0].dot, dot_of(&field, "src/main.ts"));
 }
@@ -647,7 +617,7 @@ fn at_most_two_thousand_files_are_lit_and_a_longer_uncommitted_list_is_left_out(
         .insert("csv".into(), Arc::new(Uncommitted::TooMany));
     let mut field = Field::default().followed(lists(&names), Arc::new(changed), shape(SIZE));
     let generation = field.answer().generation;
-    let read = field.lights(generation, None, &[]);
+    let read = field.lights(generation, None);
     assert_eq!((read.lights.len(), read.more), (2000, 500));
     assert_eq!(read.lights[0].path, "src/2499.ts");
     assert_eq!(read.left_out, ["csv"]);
@@ -684,7 +654,7 @@ mod planted {
     use crate::work_status::activity::{self, WorktreeActivity};
     use crate::work_status::field::FieldLightsRead;
     use crate::work_status::field::held::{self, ASKING, forget_unless_asked, names};
-    use crate::work_status::tracked_files::current;
+    use crate::work_status::tracked_files;
 
     fn unhurried() -> Budget {
         Budget::of(Duration::from_mins(1))
@@ -795,11 +765,10 @@ mod planted {
         assert_eq!(named(u32::MAX), Some(vec![]));
         assert_eq!(names(&main, field.generation + 1, 0), None);
         assert_eq!(names(&csv, field.generation, 0), None, "another repository");
-        let opened = csv.join("src/file-01.ts");
-        assert!(current(&main).resolve(&opened).is_some());
+        assert!(tracked_files::held(&main).any_read());
 
         forget_unless_asked();
-        assert!(current(&main).resolve(&opened).is_none());
+        assert!(!tracked_files::held(&main).any_read());
         assert_eq!(named(0), None);
         let after = lights(&main, field.generation, Some(lit.serial)).expect("answers");
         assert_eq!((after.generation, after.lights.len()), (0, 0));

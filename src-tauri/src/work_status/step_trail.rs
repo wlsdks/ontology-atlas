@@ -13,7 +13,6 @@ use serde::Serialize;
 
 use super::agent_sessions::plain_text::PlainText;
 use super::command_line::StepKind;
-use super::tracked_files::Act;
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use held::Held;
 #[cfg(target_os = "macos")]
@@ -30,27 +29,6 @@ pub(crate) const WINDOW_MS: i64 = 15 * 60 * 1000;
 pub(crate) struct HandKey {
     pub(crate) pid: u32,
     pub(crate) subagent: Option<u32>,
-}
-
-/// A tracked file a step certainly opened.
-#[derive(Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct StepFile {
-    pub(crate) worktree_id: String,
-    /// Relative to that worktree, in Git's `/` spelling.
-    pub(crate) path: String,
-    pub(crate) act: Act,
-}
-
-/// Leaves out the names, so no log line, error or panic message can carry them.
-impl std::fmt::Debug for StepFile {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("StepFile")
-            .field("act", &self.act)
-            .finish_non_exhaustive()
-    }
 }
 
 /// `StepLine` without `full`: a trail never carries a whole command.
@@ -87,8 +65,6 @@ pub(crate) struct TrailStep {
     pub(crate) started_at_ms: i64,
     pub(crate) ended_at_ms: Option<i64>,
     pub(crate) failed: bool,
-    /// At most 20; empty when it named none, or none for certain, or it failed.
-    pub(crate) files: Vec<StepFile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -119,28 +95,6 @@ pub(crate) struct StepTrailRead {
     pub(crate) gone: Vec<HandKey>,
 }
 
-/// A tracked file one hand opened, for the field's lights.
-#[derive(Clone, PartialEq, Eq)]
-pub(super) struct OpenedFile {
-    pub(super) worktree_id: String,
-    pub(super) path: String,
-    pub(super) pid: u32,
-    pub(super) subagent: Option<u32>,
-    pub(super) act: Act,
-    pub(super) at_ms: i64,
-}
-
-/// Leaves out the names, so no log line, error or panic message can carry them.
-impl std::fmt::Debug for OpenedFile {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("OpenedFile")
-            .field("pid", &self.pid)
-            .field("act", &self.act)
-            .finish_non_exhaustive()
-    }
-}
-
 #[cfg(target_os = "macos")]
 static HELD: Mutex<held::Held> = Mutex::new(held::Held::new());
 
@@ -149,28 +103,12 @@ fn held() -> MutexGuard<'static, held::Held> {
     HELD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Newest first, the last 15 minutes, of hands that left too; empty while steps are off. Reads
-/// memory only.
-pub(super) fn opened_files(root: &Path) -> Vec<OpenedFile> {
-    #[cfg(target_os = "macos")]
-    {
-        let tracked = super::tracked_files::current(root);
-        held().opened(root, &tracked, super::agent_sessions::now_ms())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = root;
-        vec![]
-    }
-}
-
 /// What changed since the answer of serial `since`; `None` while steps are off or not asked for,
 /// before their first read, and on every system but macOS. Reads memory only.
 pub(super) fn read(root: &Path, since: Option<u64>) -> Option<StepTrailRead> {
     #[cfg(target_os = "macos")]
     {
-        let tracked = super::tracked_files::current(root);
-        held().read(root, &tracked, since)
+        held().read(root, since)
     }
     #[cfg(not(target_os = "macos"))]
     {

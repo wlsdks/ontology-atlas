@@ -10,7 +10,7 @@ import { NO_LIGHTS, useField, withLights } from './use-field';
 const native = vi.hoisted(() => ({ readField: vi.fn<ReadOf<'work_status_field'>>(), readFieldLights: vi.fn<ReadOf<'work_status_field_lights'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status-field', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
-const light = (path: string, dot = 1): FieldLight => ({ dot, path, hands: [], uncommitted: [], isNew: false, isFolder: false });
+const light = (path: string, dot = 1): FieldLight => ({ dot, path, uncommitted: [], isNew: false, isFolder: false });
 const lights = (patch: Partial<FieldLightsRead> = {}): FieldLightsRead => ({ generation: 1, serial: 1, whole: true, lights: [light('a.ts')], gone: [], more: 0, leftOut: [], ...patch });
 const field = (generation: number, patch: Partial<FieldRead> = {}): FieldRead => ({ status: 'read', generation, files: 2, filesPerDot: 1, folders: [], leaves: [], positions: '', leftOut: [], ...patch });
 const ASK = { root: '/repo', worktreeIds: ['main'], width: 900, height: 700 };

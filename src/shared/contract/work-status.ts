@@ -471,9 +471,9 @@ export type FieldLeaf = { firstDot: number, dots: number, pitch: number, };
  */
 export type FieldLight = { dot: number, path: string,
 /**
- * Newest act first, one entry a hand.
+ * Newest change first, one entry a worktree.
  */
-hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
+uncommitted: Array<FieldUncommitted>,
 /**
  * Not in Git yet.
  */
@@ -482,8 +482,6 @@ isNew: boolean,
  * A new folder that is a repository of its own, drawn as one dot.
  */
 isFolder: boolean, };
-
-export type FieldLightHand = { readAtMs: number | null, changedAtMs: number | null, pid: number, subagent: number | null, };
 
 export type FieldLightsRead = {
 /**
@@ -779,20 +777,6 @@ stepCpuCores?: number | null, };
 export type SnapshotStatus = "ready" | Unread;
 
 /**
- * A tracked file a step certainly opened.
- */
-export type StepFile = { worktreeId: string,
-/**
- * Relative to that worktree, in Git's `/` spelling.
- */
-path: string, act: StepFileAct, };
-
-/**
- * What a step did to a file it opened.
- */
-export type StepFileAct = "read" | "change";
-
-/**
  * A step's kind, from its command's words alone and only when certain. The page's `compiling`
  * comes from program names, never from here.
  */
@@ -893,11 +877,7 @@ export type TrailStep = {
  * Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
  * numbers.
  */
-seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean,
-/**
- * At most 20; empty when it named none, or none for certain, or it failed.
- */
-files: Array<StepFile>, };
+seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean, };
 
 /**
  * Why nothing was read of a repository.
