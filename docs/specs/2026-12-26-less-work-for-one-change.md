@@ -166,6 +166,9 @@ The owner's terms of 2026-12-26: neither today's design nor one that others made
 
 ## Revisions
 
+- 2026-12-26: H4 measured ([the post](../experiments/2026-12-26-what-cutting-the-app-crate-bought.md)): 0.21 of the time and 0.12
+  of the instructions inside a crate that left, not a tenth. A real change now compiles 58 units where it compiled 10,
+  so what makes an edit low down compile every crate above it is the next cause to look for.
 - 2026-12-26: first results and the bench added. H2 alone halves the time; the order stays.
 - 2026-12-26: H6 no longer shares one build folder. Cargo compares file times, so a worktree that takes its turn can
   build nothing and run another one's code; our own test of 2026-12-19 met it too.

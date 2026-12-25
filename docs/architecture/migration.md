@@ -799,7 +799,7 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | L |
 
-**How S38 to S41 are judged.** Written on 2026-12-26, before the first area left, so that the result cannot choose
+**How S38 to S41 are judged.** Written on 2026-12-26, when a pilot alone (`model-calls`) had left, so that the result cannot choose
 its own measure. *Before* is `e02cdc8fae`, the last commit with every module in the app crate; *after* is `main`
 when S41 has landed. Both are built in turn on the same quiet machine, three rounds each, and counted in
 processor instructions beside the seconds. The `tech-writer` writes one post in `docs/experiments/`, also when a
@@ -817,6 +817,11 @@ The replay over lines in [layers.md](layers.md) 4.4 warns of the likely limit: w
 a typical change compiles as much as before.
 The owner asks for nine tenths less (2026-12-26). The crates alone do not promise that for a real change, so what else
 it takes is looked for before the remaining areas are cut, and a result between the two marks is reported as what it is.
+
+**The result** (2026-12-26, [the post](../experiments/2026-12-26-what-cutting-the-app-crate-bought.md)): work inside an area went from
+10.4 to 2.1 s, between the marks; a real change builds the app no quicker, a feature is no cheaper, and nothing is lost. A build from
+nothing takes 6 % more instructions for the app and 20 % more for the tests after it, so that row fails: no further crate is cut for
+speed until it is back within its mark.
 
 ### What a slice that moves a family must show
 
