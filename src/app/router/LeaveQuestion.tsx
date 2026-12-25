@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
-import { answerQuit, followQuitAsks, tellQuitAsks } from '@/shared/lib/desktop-shell/tauri-quit';
+import { answerQuit, followQuitAsks, tellQuitAsks } from './tauri-quit';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
 import { nothingRunning, runningThings, subscribeRunning } from '@/shared/lib/navigation/running-things';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';

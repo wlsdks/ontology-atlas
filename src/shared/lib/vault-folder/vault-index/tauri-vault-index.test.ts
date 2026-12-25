@@ -10,13 +10,8 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
-import {
-  clearVaultIndex,
-  searchVaultIndex,
-  syncVaultIndex,
-  vaultIndexPreference,
-  vaultIndexStatus,
-} from './tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
+import { clearVaultIndex, searchVaultIndex, syncVaultIndex, vaultIndexStatus } from './tauri-vault-index';
 
 afterEach(() => {
   tauriApiMock.runtimeAvailable = false;

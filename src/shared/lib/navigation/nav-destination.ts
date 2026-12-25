@@ -1,56 +1,9 @@
 import { routing } from '@/i18n/routing';
+import { destinationAt, type RailDestinationId } from '@/shared/config/destinations';
 
-export type AppNavDestinationId =
-  | "teach"
-  | "today"
-  | "organizationMap"
-  | "flow"
-  | "organization"
-  | "measures"
-  | "deliverables"
-  | "forYou"
-  | "map"
-  | "architecture"
-  | "docs"
-  | "library"
-  | "automations"
-  | "projects"
-  | "agents"
-  | "mcp"
-  | "git"
-  | "changes"
-  | "unverified"
-  | "workStatus";
-
-/**
- * `AppNavRail` and every other surface must agree on the active destination. `/ontology/edit` and
- * `/ontology/studio` fold into `map`, `/unknowns` into `changes`; other redirects match nothing.
- */
-export function resolveActiveNavDestination(pathname: string): AppNavDestinationId | null {
-  const path = stripLocalePrefix(pathname || "/");
-  if (path.startsWith("/ontology/edit") || path.startsWith("/ontology/studio"))
-    return "map";
-  if (path.startsWith("/architecture")) return "architecture";
-  if (path.startsWith("/git")) return "git";
-  if (path.startsWith("/changes")) return "changes";
-  if (path.startsWith("/work-status")) return "workStatus";
-  if (path.startsWith("/agents")) return "agents";
-  if (path.startsWith("/mcp")) return "mcp";
-  if (path.startsWith("/library")) return "library";
-  if (path.startsWith("/unknowns")) return "changes";
-  if (path.startsWith("/teach")) return "teach";
-  if (path.startsWith("/today")) return "today";
-  if (path.startsWith("/for-you")) return "forYou";
-  if (path.startsWith("/organization-map")) return "organizationMap";
-  if (path.startsWith("/organization")) return "organization";
-  if (path.startsWith("/flow")) return "flow";
-  if (path.startsWith("/measures")) return "measures";
-  if (path.startsWith("/deliverables")) return "deliverables";
-  if (path.startsWith("/automations")) return "automations";
-  if (path.startsWith("/docs")) return "map";
-  if (path.startsWith("/projects") || path.startsWith("/project/")) return "projects";
-  if (path === "/" || path.startsWith("/topology")) return "map";
-  return null;
+/** The destination an address lights, for the rail and every other surface. A redirect that lights none matches nothing. */
+export function resolveActiveNavDestination(pathname: string): RailDestinationId | null {
+  return destinationAt(stripLocalePrefix(pathname || "/"));
 }
 
 /**

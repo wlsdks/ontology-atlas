@@ -2,20 +2,13 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { listen } from '@tauri-apps/api/event';
 import type { RemovalsTold } from '@/shared/contract/vault';
 import { call } from '@/shared/lib/atlas-client/call';
-import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 
 /**
  * The installed app's search index of every Markdown file (`src-tauri/crates/vault-index`). It
  * lives in the OS cache folder, holds only what can be rebuilt from the files, and never leaves
  * the computer. The web has none and every call here answers `null`, so search covers titles.
  */
-
-/** Held in localStorage and sent with every command; off means no index files exist. */
-export const vaultIndexPreference = definePreference({
-  key: 'ontology-atlas:vault-index:v1',
-  values: ['on', 'off'] as const,
-  fallback: 'on',
-});
 
 /**
  * `partial`: ready over the part of the folder the walk reached before its limit. `unavailable`: the

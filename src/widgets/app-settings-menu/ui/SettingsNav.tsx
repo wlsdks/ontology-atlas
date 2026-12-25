@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 
 import { SETTINGS_CATALOG } from '../model/catalog';
 import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';

@@ -6,7 +6,7 @@ import {
   DESTINATION_KEY,
   NAV_LEADER_KEY,
   destinationsForVaultShape,
-  type DestinationId,
+  type RailDestinationId,
 } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
@@ -28,6 +28,7 @@ import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/naviga
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
+import type searchWords from "@/messages/en/searchWidgets.json";
 import {
   SHORTCUT_SCOPES,
   sectionVisible,
@@ -56,7 +57,7 @@ interface ShortcutRow {
   keys: ShortcutKey[];
   labelKey: string;
   /** The destination the row goes to: listed only while the open folder's rail shows it. */
-  destination?: DestinationId;
+  destination?: RailDestinationId;
   /** The catalogue `labelKey` is read from when the row's words belong to the surface it opens. */
   labelIn?: "topology.workarounds";
   /** A key only the installed app answers: the website's sheet leaves it out. */
@@ -105,13 +106,16 @@ const GLOSSARY_TERMS = [
   "nodeNumber",
 ] as const;
 
+/** Typed by the catalogue, so a destination without its sentence does not compile. */
+const goToKey = (id: RailDestinationId): keyof (typeof searchWords)["shortcuts"]["rows"] => `goTo_${id}`;
+
 /**
  * Navigation rows generated from `DESTINATION_KEY`, so the sheet cannot advertise keys that do not
  * exist.
  */
 const DESTINATION_ROWS: ShortcutRow[] = DESTINATION_IDS.map((id) => ({
   keys: [NAV_LEADER_KEY.toUpperCase(), DESTINATION_KEY[id].toUpperCase()],
-  labelKey: `goTo_${id}`,
+  labelKey: goToKey(id),
   destination: id,
 }));
 
