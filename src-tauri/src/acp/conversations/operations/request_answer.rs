@@ -6,12 +6,13 @@ use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 use tauri::async_runtime::block_on;
-use turn_engine::{AllowTaken, Answered, AskId, CallDoes, JudgedAnswer, PersonAnswer, Rest};
-
+use turn_engine::{
+    AllowTaken, Answered, AskId, CallDoes, Delivery, JudgedAnswer, PersonAnswer, Rest, Taken,
+};
 use turn_judge::Allowed;
 
 use crate::acp::conversations::Conversations;
-use crate::acp::conversations::held::{HeldConversation, locked};
+use crate::acp::conversations::held::{HeldConversation, ProgramSeen, locked};
 use crate::acp::conversations::operations::agent_start::LONGEST_NAME;
 use crate::acp::conversations::undo::Behind;
 
@@ -39,7 +40,14 @@ enum Answer {
 }
 
 #[derive(PartialEq, Eq)]
-pub(crate) enum RequestAnswerSeen {
+pub(crate) struct RequestAnswerSeen {
+    /// `None` where the conversation is gone, which its `look` refuses.
+    program: Option<ProgramSeen>,
+    answers: Answers,
+}
+
+#[derive(PartialEq, Eq)]
+enum Answers {
     /// This card is open. What it shows never changes.
     Card {
         id: AskId,
@@ -140,25 +148,32 @@ impl Performs<RequestAnswer> for Conversations {
     ) -> Result<RequestAnswerSeen, RequestAnswerFailure> {
         let conversation = self.get(&target.conversation);
         let conversation = conversation.ok_or(RequestAnswerFailure::ConversationGone)?;
-        match &target.answer {
-            Answer::OfTheJudge(_) => Ok(RequestAnswerSeen::ProvenThere),
+        let answers = match &target.answer {
+            Answer::OfTheJudge(_) => Answers::ProvenThere,
             Answer::OfThePerson(answer) => {
                 let card = conversation.card(answer.ask);
                 let card = card.ok_or(RequestAnswerFailure::NotOpen)?;
-                Ok(RequestAnswerSeen::Card {
+                Answers::Card {
                     id: card.id,
                     allows: card.allows_by(&answer.option),
-                })
+                }
             }
-        }
+        };
+        Ok(RequestAnswerSeen {
+            program: Some(conversation.program_seen()),
+            answers,
+        })
     }
 
     /// Never the option itself, which is the program's own text.
     fn recorded(target: &RequestAnswerTarget, seen: &RequestAnswerSeen) -> Record {
-        let record = Record::default().name("conversation", &target.conversation);
+        let program = seen.program.as_ref();
+        let record = program.map_or_else(Record::default, |program| {
+            program.recorded(&target.conversation)
+        });
         match &target.answer {
             Answer::OfThePerson(_) => {
-                let is_allow = matches!(seen, RequestAnswerSeen::Card { allows: true, .. });
+                let is_allow = matches!(seen.answers, Answers::Card { allows: true, .. });
                 record.name("answer", if is_allow { "allow" } else { "not-allow" })
             }
             Answer::OfTheJudge(judged) => match &*locked(judged) {
@@ -205,13 +220,15 @@ fn answered(
         // The person was asked, so it goes on without an undo too.
         before_it_writes(conversation, card.call.as_ref());
     }
-    match block_on(conversation.handle.answer(answer.clone())) {
-        Ok(Answered::Taken) => Became::Done(()),
-        Ok(Answered::NotOffered) => Became::NotDone(RequestAnswerFailure::NotOffered),
-        Ok(Answered::NotAsked | Answered::AlreadySo(_) | Answered::LeftToPerson) => {
+    let Ok(taken) = block_on(conversation.handle.answer(answer.clone())) else {
+        return Became::NotDone(RequestAnswerFailure::ConversationGone);
+    };
+    match taken.answer {
+        Answered::Taken => delivered(taken),
+        Answered::NotOffered => Became::NotDone(RequestAnswerFailure::NotOffered),
+        Answered::NotAsked | Answered::AlreadySo(_) | Answered::LeftToPerson => {
             Became::NotDone(RequestAnswerFailure::NotOpen)
         }
-        Err(_) => Became::NotDone(RequestAnswerFailure::ConversationGone),
     }
 }
 
@@ -231,11 +248,21 @@ fn allowed(
             return Became::NotDone(RequestAnswerFailure::NotUndoable);
         }
     }
-    match block_on(conversation.handle.allow(judged)) {
-        Ok(AllowTaken::Sent) => Became::Done(()),
-        Ok(AllowTaken::JudgedAgain) => Became::NotDone(RequestAnswerFailure::JudgedAgain),
-        Ok(AllowTaken::NotSent(_)) => Became::NotDone(RequestAnswerFailure::NotOpen),
-        Err(_) => Became::NotDone(RequestAnswerFailure::ConversationGone),
+    let Ok(taken) = block_on(conversation.handle.allow(judged)) else {
+        return Became::NotDone(RequestAnswerFailure::ConversationGone);
+    };
+    match taken.answer {
+        AllowTaken::Sent => delivered(taken),
+        AllowTaken::JudgedAgain => Became::NotDone(RequestAnswerFailure::JudgedAgain),
+        AllowTaken::NotSent(_) => Became::NotDone(RequestAnswerFailure::NotOpen),
+    }
+}
+
+fn delivered<T>(answer: Taken<T>) -> Became<(), RequestAnswerFailure> {
+    match block_on(answer.delivery()) {
+        Delivery::Reached => Became::Done(()),
+        Delivery::NotSent => Became::NotDone(RequestAnswerFailure::NotOpen),
+        Delivery::Unknown => Became::Unknown,
     }
 }
 
@@ -243,10 +270,15 @@ impl PerformsProven<RequestAnswer> for Conversations {
     type Proof = JudgedAnswer;
 
     fn proven(&self, judged: JudgedAnswer) -> (RequestAnswerTarget, RequestAnswerSeen) {
+        let held = self.get(judged.conversation());
+        let seen = RequestAnswerSeen {
+            program: held.map(|held| held.program_seen()),
+            answers: Answers::ProvenThere,
+        };
         let target = RequestAnswerTarget {
             conversation: judged.conversation().to_string(),
             answer: Answer::OfTheJudge(Box::new(Mutex::new(Some(judged)))),
         };
-        (target, RequestAnswerSeen::ProvenThere)
+        (target, seen)
     }
 }

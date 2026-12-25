@@ -4,7 +4,7 @@ use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 use tauri::async_runtime::block_on;
-use turn_engine::NotChosen;
+use turn_engine::{Delivery, NotChosen};
 
 use crate::acp::conversations::Conversations;
 use crate::acp::conversations::held::ProgramSeen;
@@ -99,8 +99,8 @@ impl Performs<AgentChoice> for Conversations {
         held.ok_or(AgentChoiceFailure::ConversationGone)
     }
 
-    fn recorded(target: &AgentChoiceTarget, _: &ProgramSeen) -> Record {
-        let record = Record::default().name("conversation", &target.conversation);
+    fn recorded(target: &AgentChoiceTarget, seen: &ProgramSeen) -> Record {
+        let record = seen.recorded(&target.conversation);
         // Never which: the name is the program's own text.
         let of = match &target.of {
             Choice::Model(_) => "model",
@@ -121,11 +121,17 @@ impl Performs<AgentChoice> for Conversations {
             Choice::Model(model) => block_on(held.handle.choose_model(model.clone())),
             Choice::Mode(mode) => block_on(held.handle.choose_mode(mode.clone())),
         };
-        match taken {
-            Ok(Ok(())) => Became::Done(()),
-            Ok(Err(NotChosen::NotOpen)) => Became::NotDone(AgentChoiceFailure::NotOpen),
-            Ok(Err(NotChosen::MayNotAsk)) => Became::NotDone(AgentChoiceFailure::MayNotAsk),
-            Err(_) => Became::NotDone(AgentChoiceFailure::ConversationGone),
+        let Ok(taken) = taken else {
+            return Became::NotDone(AgentChoiceFailure::ConversationGone);
+        };
+        match taken.answer {
+            Ok(()) => match block_on(taken.delivery()) {
+                Delivery::Reached => Became::Done(()),
+                Delivery::NotSent => Became::NotDone(AgentChoiceFailure::NotOpen),
+                Delivery::Unknown => Became::Unknown,
+            },
+            Err(NotChosen::NotOpen) => Became::NotDone(AgentChoiceFailure::NotOpen),
+            Err(NotChosen::MayNotAsk) => Became::NotDone(AgentChoiceFailure::MayNotAsk),
         }
     }
 

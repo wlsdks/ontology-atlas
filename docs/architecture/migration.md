@@ -1488,4 +1488,8 @@ pass the door (S10).
   - A reload of the page ends the undo of the page's own turns, and not of a conversation the app holds.
   - The tests press the acts as the page does, with a stand-in program and the app's own judge, undo and log.
     They found that a stop of a turn there never was hid every later stop.
+  - An act is done once the program has its line, no longer when the engine took it: the crash test of every
+    act found a request logged as done that no program had. A line that was lost is told as unknown, and a
+    request whose turn ended before it went as `prompt-stopped`. This is point (4) of S17, met early.
+  - A line of these acts says which agent program it was and marks the project, never by its path.
   - Not built: the page's side, with the switch for each program.

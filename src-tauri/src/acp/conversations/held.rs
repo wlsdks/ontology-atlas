@@ -1,10 +1,11 @@
 //! Which conversations the app holds, and what each is reached by.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use act_door::{Door, StreamOwner};
+use act_door::{Door, Record, StreamOwner};
 use tauri::{AppHandle, Manager, Runtime};
 use turn_engine::{AskId, Asking, Card, ConversationHandle, Standing};
 
@@ -105,11 +106,34 @@ impl RunningProgram {
 
 /// Which program would hear it. Another start would have replaced the one a press was made for.
 #[derive(PartialEq, Eq)]
-pub(crate) struct ProgramSeen(Option<String>);
+pub(crate) struct ProgramSeen {
+    program: Option<String>,
+    runtime_id: String,
+    vault: String,
+}
+
+impl ProgramSeen {
+    pub(super) fn recorded(&self, conversation: &str) -> Record {
+        recorded(conversation, &self.runtime_id, &self.vault)
+    }
+}
+
+/// What a line of the act log says of a conversation, by which a later Atlas can tell which agent it was
+/// and in which project.
+pub(super) fn recorded(conversation: &str, runtime_id: &str, vault: &str) -> Record {
+    Record::default()
+        .name("name", runtime_id)
+        .name("conversation", conversation)
+        .in_repository(Path::new(vault))
+}
 
 impl HeldConversation {
     pub(super) fn program_seen(&self) -> ProgramSeen {
-        ProgramSeen(self.program.get().map(|program| program.session))
+        ProgramSeen {
+            program: self.program.get().map(|program| program.session),
+            runtime_id: self.runtime_id.clone(),
+            vault: self.vault.clone(),
+        }
     }
 
     pub(super) fn card(&self, id: AskId) -> Option<Arc<Card>> {

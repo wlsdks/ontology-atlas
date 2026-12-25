@@ -5,6 +5,7 @@ use tokio::sync::oneshot;
 use turn_judge::Asking;
 
 use super::ProgramLines;
+use super::delivery::Taken;
 use super::host::{AllowTaken, JudgedAnswer, Says, TurnTerms, UndoTaken};
 use crate::conversation::{
     AlreadyRuns, Answered, AskId, Beginning, NotChosen, NotSent, ProgramEnd, Request, TurnId,
@@ -89,12 +90,12 @@ pub(super) enum Command {
     Prompt(
         Request,
         Box<TurnTerms>,
-        oneshot::Sender<Result<TurnId, NotSent>>,
+        oneshot::Sender<Taken<Result<TurnId, NotSent>>>,
     ),
-    Answer(PersonAnswer, oneshot::Sender<Answered>),
-    Allow(Box<JudgedAnswer>, oneshot::Sender<AllowTaken>),
-    ChooseModel(ModelId, oneshot::Sender<Result<(), NotChosen>>),
-    ChooseMode(ModeId, oneshot::Sender<Result<(), NotChosen>>),
+    Answer(PersonAnswer, oneshot::Sender<Taken<Answered>>),
+    Allow(Box<JudgedAnswer>, oneshot::Sender<Taken<AllowTaken>>),
+    ChooseModel(ModelId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
+    ChooseMode(ModeId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
     /// The ones below answer what the conversation had its host do; `None` is a host that let the
     /// question go.
     Judged(AskId, Option<Box<Says>>),

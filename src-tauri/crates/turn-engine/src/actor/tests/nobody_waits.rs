@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::played::{Did, Played, still, terms};
+use super::played::{Did, Played, answer_of, still, terms};
 use crate::actor::*;
 use crate::conversation::tests::{beginning, request};
 use crate::conversation::{CallDoes, Closing, EndBecause, Phase, Resume, Standing};
@@ -63,7 +63,7 @@ fn a_judge_or_a_door_that_says_nothing_leaves_the_question_to_the_person() {
         let slow = app.allowed().expect("an allow");
         later(&mut app, JUDGE_ANSWER).await;
         assert_eq!(app.shown.cards.len(), 2);
-        let taken = app.handle.allow(slow).await;
+        let taken = answer_of(app.handle.allow(slow).await);
         assert_eq!(taken, Ok(AllowTaken::NotSent(Answered::LeftToPerson)));
         assert!(app.answers_written().is_empty());
     });
@@ -74,7 +74,7 @@ fn a_request_waits_for_its_undo_only_so_long_and_its_writes_ask() {
     still(async {
         let mut app = Played::resting(Asking::ByTheRule).await;
         let sent = app.handle.prompt(request("Go."), terms()).await;
-        assert!(sent.unwrap().is_ok());
+        assert!(sent.unwrap().answer.is_ok());
         app.settle().await;
         later(&mut app, UNDO_ANSWER).await;
         assert!(app.wrote("session/prompt"));
@@ -173,7 +173,7 @@ fn an_allow_waits_for_the_lines_before_it_and_can_be_taken_back_till_then() {
                 app.handle.stop(turn);
                 app.settle().await;
                 let closed = Answered::AlreadySo(Closing::Stopped);
-                let taken = carried.await.unwrap();
+                let taken = answer_of(carried.await.unwrap());
                 assert_eq!(taken, Ok(AllowTaken::NotSent(closed)));
                 assert_eq!(app.answers_written(), ["answer 7 cancelled"]);
             } else {
@@ -181,7 +181,7 @@ fn an_allow_waits_for_the_lines_before_it_and_can_be_taken_back_till_then() {
                     line.send(()).unwrap();
                 }
                 app.settle().await;
-                assert_eq!(carried.await.unwrap(), Ok(AllowTaken::Sent));
+                assert_eq!(answer_of(carried.await.unwrap()), Ok(AllowTaken::Sent));
                 assert_eq!(app.answers_written(), ["answer 7 allow"]);
             }
         });

@@ -1,7 +1,7 @@
 //! Conversations the app holds, asked and pressed as the page does it. The program is a stand-in; the
 //! judge, the undo, the act log and the vault are the app's own.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -26,6 +26,8 @@ use crate::vault::{EnforcedScope, begin_turn, initialize_undo_store, store_of};
 use crate::work_status::acts_in_tests::Acts;
 use crate::workarounds::fix_worktree::FixStarts;
 
+pub(crate) mod scenes;
+
 /// Long for what takes milliseconds, on a machine that builds at the same time.
 const PATIENCE: Duration = Duration::from_secs(20);
 /// Its own name for the conversation.
@@ -49,6 +51,31 @@ struct StandIn {
     written: mpsc::Sender<Value>,
     listeners: mpsc::Sender<(String, Listener)>,
     ended: Arc<Mutex<Vec<String>>>,
+    leaves: Arc<Mutex<Option<Mark>>>,
+}
+
+/// What a program is reached by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    Start,
+    Line,
+    End,
+}
+
+/// A file that is there once a program was reached.
+struct Mark {
+    by: Reach,
+    file: PathBuf,
+}
+
+impl StandIn {
+    fn reached(&self, by: Reach) {
+        if let Some(mark) = &*locked(&self.leaves)
+            && mark.by == by
+        {
+            std::fs::write(&mark.file, "").unwrap();
+        }
+    }
 }
 
 impl AgentsOfTheApp for StandIn {
@@ -70,6 +97,7 @@ impl Programs for StandIn {
         let session = format!("program-{number}");
         let folder = Path::new(&asked.cwd);
         self.agents.sessions.run_in(&session, folder, None);
+        self.reached(Reach::Start);
         let (listeners, named) = (self.listeners.clone(), session.clone());
         Ok(HeldProgram {
             session,
@@ -81,11 +109,16 @@ impl Programs for StandIn {
 
     fn send(&self, _: &str, line: String) -> Sent {
         let written = self.written.send(serde_json::from_str(&line).unwrap());
-        Box::pin(async move { written.map_err(|_| "acp-gone".to_string()) })
+        let itself = self.clone();
+        Box::pin(async move {
+            itself.reached(Reach::Line);
+            written.map_err(|_| "acp-gone".to_string())
+        })
     }
 
     fn end(&self, session: &str) -> Result<(), String> {
         self.ended.lock().unwrap().push(session.to_string());
+        self.reached(Reach::End);
         Ok(())
     }
 }
@@ -123,6 +156,7 @@ impl App {
             written: says,
             listeners: listens,
             ended: Arc::default(),
+            leaves: Arc::default(),
         };
         let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
         let conversations = Conversations::begun_with(NeedsOfConversations {
@@ -252,11 +286,7 @@ impl App {
     }
 
     fn asks(&self, conversation: &str, text: &str) -> Done {
-        let asked = json!({
-            "conversation": conversation, "text": text, "shown": null, "author": "person",
-            "readsOnly": false, "isOnTheOrganization": false,
-        });
-        self.act("agent_prompt", &asked)
+        self.act("agent_prompt", &asked_for(conversation, text))
     }
 
     fn updates(&self, update: &Value) {
@@ -353,6 +383,13 @@ impl App {
         };
         files.map(text).collect()
     }
+}
+
+fn asked_for(conversation: &str, text: &str) -> Value {
+    json!({
+        "conversation": conversation, "text": text, "shown": null, "author": "person",
+        "readsOnly": false, "isOnTheOrganization": false,
+    })
 }
 
 fn until(what: &str, mut is_so: impl FnMut() -> bool) {
