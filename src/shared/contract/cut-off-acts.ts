@@ -3,7 +3,7 @@
 
 export interface CutOffActsOperations {
   /** The changes Atlas has no ending for: it closed before it could record one. */
-  acts_cut_off: { kind: 'fetch'; input: ActsCutOffInput; output: Array<CutOffAct>; code: 'act-busy' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation' };
+  acts_cut_off: { kind: 'fetch'; input: ActsCutOffInput; output: Array<CutOffAct>; code: 'act-busy' | 'act-cut-off' | 'act-on-record' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation' };
 }
 
 export type ActLineId = string;

@@ -254,7 +254,12 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
         (named, ending) => panic!("[T21] {act} at {at}: {named:?}, ended {ending:?}"),
     };
     let again = next.ask(act, &json!({ "ask": "press", "id": pressed.request }));
-    assert_eq!(again, Err("offer-expired"), "[T21] {act} at {at}");
+    let receipt = match left {
+        Left::NothingBegun => "offer-expired",
+        Left::CutOffBefore | Left::CutOffAfter => "act-cut-off",
+        Left::Finished => "act-on-record",
+    };
+    assert_eq!(again, Err(receipt), "[T21] {act} at {at}");
     let is_as_it_was = pressed.has_happened() == has_happened;
     assert!(is_as_it_was, "[T21] {act} at {at}: the next Atlas acted");
     (has_died, left)

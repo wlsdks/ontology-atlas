@@ -148,8 +148,11 @@ impl Atlas {
     }
 }
 
-fn not_done(code: &str, class: &str, retry: &Value) -> Value {
-    json!({ "kind": "not-done", "failure": { "code": code, "class": class, "retry": retry } })
+/// As the press of `offer` tells it: by the one id that is on its lines too.
+fn not_done(offer: &Value, code: &str, class: &str) -> Value {
+    let retry = json!({ "kind": "never" });
+    let failure = json!({ "code": code, "class": class, "retry": retry, "requestId": offer["id"] });
+    json!({ "kind": "not-done", "failure": failure })
 }
 
 /// How each target ended: its kind, or the code of what stopped it.

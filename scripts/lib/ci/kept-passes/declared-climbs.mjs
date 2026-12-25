@@ -18,6 +18,12 @@
 const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
+  'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
+    why: 'looks for the ids of agent programs in the shipped source of the app crate and of the page',
+    climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
+    reads: ['src', 'src-tauri/src'],
+    notRead: ['tests'],
+  },
   [`${boundary}/src/absorbed_file.rs`]: {
     why: 'folds names and prints a relative link; it opens nothing by them',
     climbs: ['folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],

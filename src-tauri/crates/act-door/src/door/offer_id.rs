@@ -12,6 +12,10 @@ impl OfferId {
         Self(Uuid::new_v4())
     }
 
+    pub(crate) fn uuid(self) -> Uuid {
+        self.0
+    }
+
     /// Reads what a caller sends back, as an act that puts back what another one did.
     pub fn parse(text: &str) -> Option<Self> {
         Uuid::parse_str(text).ok().map(Self)
