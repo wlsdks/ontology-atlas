@@ -8,22 +8,13 @@
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
+#[cfg(target_os = "linux")]
+use machine_calls::bundled_server::bundled_binary_name;
+use machine_calls::bundled_server::{is_built, resolve_bundled_binary};
 use serde::Serialize;
 
 #[cfg(all(unix, any(target_os = "linux", test)))]
 mod stable_copy;
-
-/// Must match `MCP_BINARY_NAME` in `scripts/lib/packaging/mcp-binary.mjs`; Tauri's `externalBin`
-/// bakes it into Contents/MacOS.
-const MCP_BINARY_NAME: &str = "ontology-atlas-mcp";
-
-fn bundled_binary_name() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "ontology-atlas-mcp.exe"
-    } else {
-        MCP_BINARY_NAME
-    }
-}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,16 +23,6 @@ pub struct BundledServer {
     pub available: bool,
     /// Diagnostic; the UI shows it verbatim.
     pub reason: Option<String>,
-}
-
-/// A sibling of the app executable; `tauri dev` copies it next to the dev executable.
-pub(crate) fn resolve_bundled_binary() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe()
-        .map_err(|e| format!("could not resolve the app executable: {e}"))?;
-    let dir = exe
-        .parent()
-        .ok_or_else(|| String::from("the app executable has no parent directory"))?;
-    Ok(dir.join(bundled_binary_name()))
 }
 
 /// Set by the AppImage runtime to the AppImage file's own path and to its mounted folder.
@@ -74,12 +55,6 @@ fn runs_as_appimage(
                 .starts_with(APPIMAGE_MOUNT_PREFIX)
         });
     appimage.is_some_and(|path| !path.is_empty()) && (inside_appdir || inside_mount)
-}
-
-/// Whether a program lies at `path`. A development build of the app carries an empty stand-in for a
-/// server nobody built (`build.rs`), which is no program.
-pub(crate) fn is_built(path: &std::path::Path) -> bool {
-    std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
 }
 
 /// Async: an AppImage's first Connect copies the program, which must not hold the window.
@@ -174,18 +149,6 @@ fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf,
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_empty_stand_in_is_no_built_program() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let program = folder.path().join(MCP_BINARY_NAME);
-        assert!(!is_built(&program));
-        std::fs::write(&program, "").expect("a stand-in");
-        assert!(!is_built(&program));
-        std::fs::write(&program, "program").expect("a program");
-        assert!(is_built(&program));
-        assert!(!is_built(folder.path()));
-    }
 
     #[test]
     fn only_an_appimage_this_executable_runs_from_moves_the_path() {
