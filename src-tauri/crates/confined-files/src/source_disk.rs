@@ -362,13 +362,26 @@ fn open_in_place(real: &Path) -> io::Result<File> {
 
 /// What is at `real`, a path with every link resolved: a link there was planted since, and is
 /// nothing this source shows.
-fn entry_in_place(real: &Path) -> Option<std::fs::Metadata> {
-    if cfg!(windows) {
-        return std::fs::metadata(real).ok();
+fn entry_in_place(real: &Path) -> Result<Option<std::fs::Metadata>, SourceReadError> {
+    let found = if cfg!(windows) {
+        std::fs::metadata(real)
+    } else {
+        std::fs::symlink_metadata(real)
+    };
+    match found.map_err(|error| read_failure(&error)) {
+        Ok(found) => Ok(Some(found).filter(|found| cfg!(windows) || !found.is_symlink())),
+        Err(SourceReadError::Absent) => Ok(None),
+        Err(refused) => Err(refused),
     }
-    std::fs::symlink_metadata(real)
-        .ok()
-        .filter(|found| !found.is_symlink())
+}
+
+/// What a failed look at a file says of it: nothing is there, or it is there and was not read.
+fn read_failure(error: &std::io::Error) -> SourceReadError {
+    if says_nothing_is_there(error) {
+        SourceReadError::Absent
+    } else {
+        SourceReadError::Refused(Refusal::Unreadable)
+    }
 }
 
 impl SourceFiles for DiskSource {
@@ -384,7 +397,7 @@ impl SourceFiles for DiskSource {
         else {
             return Ok(None);
         };
-        Ok(entry_in_place(&real).map(|found| kind_of(found.file_type())))
+        Ok(entry_in_place(&real)?.map(|found| kind_of(found.file_type())))
     }
 
     fn link_kind(&self, path: &Path) -> Result<Option<EntryKind>, SourceReadError> {
@@ -406,10 +419,8 @@ impl SourceFiles for DiskSource {
         else {
             return Ok(false);
         };
-        Ok(
-            place.is_listed_file
-                || entry_in_place(&place.real).is_some_and(|found| found.is_file()),
-        )
+        Ok(place.is_listed_file
+            || entry_in_place(&place.real)?.is_some_and(|found| found.is_file()))
     }
 
     fn read_text(&self, path: &Path) -> Result<Cow<'_, str>, SourceReadError> {
@@ -425,7 +436,7 @@ impl SourceFiles for DiskSource {
             .confine(&checked, true)
             .map_err(SourceReadError::Refused)?
             .ok_or(SourceReadError::Absent)?;
-        let file = open_in_place(&real).map_err(|_| SourceReadError::Absent)?;
+        let file = open_in_place(&real).map_err(|error| read_failure(&error))?;
         let facts = facts_of(&file)
             .ok()
             .filter(|facts| facts.regular)
@@ -434,7 +445,7 @@ impl SourceFiles for DiskSource {
         let limit = u64::try_from(self.max_file_bytes).unwrap_or(u64::MAX);
         file.take(limit.saturating_add(1))
             .read_to_end(&mut bytes)
-            .map_err(|_| SourceReadError::Absent)?;
+            .map_err(|error| read_failure(&error))?;
         if bytes.len() > self.max_file_bytes {
             return Err(SourceReadError::Refused(Refusal::FileOverSizeLimit));
         }
@@ -446,7 +457,7 @@ impl SourceFiles for DiskSource {
         self.stamped_device?;
         let checked = self.address(path).ok()?;
         let real = self.confine(&checked, true).ok()??;
-        entry_in_place(&real)?;
+        entry_in_place(&real).ok()??;
         self.stamp_of(facts_at(&real).ok()?)
     }
 
@@ -460,7 +471,7 @@ impl SourceFiles for DiskSource {
             if error.kind() == std::io::ErrorKind::NotADirectory {
                 SourceReadError::Refused(Refusal::DirectoryUnavailable)
             } else {
-                SourceReadError::Absent
+                read_failure(&error)
             }
         })?;
         let mut names = Some(ListedNames::default());
@@ -604,9 +615,23 @@ mod tests {
         std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).expect("close");
         let denied = std::fs::read_dir(&closed).is_err();
         let answer = tree.source.kind(&closed.join("deeper/a.ts"));
+        let listing = tree.source.list_directory(&closed);
         std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o755)).expect("open");
         if denied {
             assert_eq!(refusal(answer), Refusal::Unreadable);
+            assert_eq!(refusal(listing), Refusal::Unreadable);
+        }
+    }
+
+    #[test]
+    fn a_file_the_system_will_not_open_is_refused_not_absent() {
+        use std::os::unix::fs::PermissionsExt;
+        let tree = tree();
+        let closed = tree.root.join("closed.ts");
+        std::fs::write(&closed, "x").expect("file");
+        std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).expect("close");
+        if std::fs::read(&closed).is_err() {
+            assert_eq!(refusal(tree.source.read_text(&closed)), Refusal::Unreadable);
         }
     }
 

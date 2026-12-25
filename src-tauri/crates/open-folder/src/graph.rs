@@ -2,6 +2,7 @@
 //! relation uses that no note defines, and one relation per pair and type. `ontology-graph` compiles
 //! what agents read.
 
+use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
@@ -14,7 +15,7 @@ use vault_document::frontmatter::{Frontmatter, Scalar, Value};
 use crate::concept_name::{code_path_name, display_title, slug_characters, slugify_name};
 use crate::holders::{Holding, holders};
 use crate::rows::{ConceptRow, DocumentRow, FolderCensus, RelationRow, RelationType};
-use vault_document::tail_of;
+use vault_document::{Names, ReferenceIndex, tail_of};
 
 /// The frontmatter keys a note's relations are read from, with the notes on why.
 const RELATION_KEYS: [&str; 11] = [
@@ -378,28 +379,15 @@ fn named_concept(
     }
 }
 
-/// Why the note relates to `to`, from its `relation_notes`: a key names the target by its whole
-/// name, the last part of it, or either spelled as a title.
-fn reason<'a>(notes: &'a IndexMap<String, Scalar>, to: &str) -> Option<&'a str> {
-    let name = to.rsplit(':').next().unwrap_or(to);
-    notes.iter().find_map(|(reference, why)| {
-        let Scalar::Text(why) = why else { return None };
-        let why = trim(why);
-        let last = tail_of(reference);
-        let names_it = reference == name
-            || last == name
-            || slug_characters(reference).eq(name.chars())
-            || (!last.is_empty() && slug_characters(last).eq(name.chars()));
-        (names_it && !why.is_empty()).then_some(why)
-    })
-}
-
-/// What a reference may name a note by, and the concept it names. A name two notes claim names
-/// neither: it is never guessed.
-#[derive(Clone, Copy)]
-enum Claim {
-    One(u32),
-    Many,
+/// Whether `reference` spells the name in the concept id `id`: whole, by its last part, or either
+/// as a title.
+fn spells_the_name_of(reference: &str, id: &str) -> bool {
+    let name = id.rsplit(':').next().unwrap_or(id);
+    let last = tail_of(reference);
+    reference == name
+        || last == name
+        || slug_characters(reference).eq(name.chars())
+        || (!last.is_empty() && slug_characters(last).eq(name.chars()))
 }
 
 /// One relation as a note states it.
@@ -420,7 +408,8 @@ enum Target {
 struct Assembly<'a> {
     concepts: Vec<ConceptRow>,
     by_id: HashMap<Arc<str>, u32>,
-    aliases: HashMap<&'a str, Claim>,
+    /// The notes that have a concept, by every name a reference may give them.
+    names: ReferenceIndex<'a, u32>,
     own_concepts: Vec<Option<u32>>,
     each_note_has_its_concept: bool,
     relations: Vec<RelationRow>,
@@ -438,7 +427,7 @@ impl<'a> Assembly<'a> {
         let mut assembly = Self {
             concepts: Vec::with_capacity(notes.len()),
             by_id: HashMap::with_capacity(notes.len()),
-            aliases: HashMap::with_capacity(notes.len() * 2),
+            names: ReferenceIndex::of_names([]),
             own_concepts: Vec::with_capacity(notes.len()),
             each_note_has_its_concept: true,
             relations: Vec::new(),
@@ -451,6 +440,14 @@ impl<'a> Assembly<'a> {
             let position = concept.map(|concept| assembly.add_own(note, concept));
             assembly.own_concepts.push(position);
         }
+        let concepts = notes.iter().zip(&assembly.own_concepts);
+        assembly.names = ReferenceIndex::of_names(concepts.filter_map(|(note, position)| {
+            Some(Names {
+                slug: Cow::Borrowed(&*note.slug),
+                declared: note.frontmatter.text("slug").map(Cow::Borrowed),
+                target: (*position)?,
+            })
+        }));
         assembly
     }
 
@@ -465,7 +462,7 @@ impl<'a> Assembly<'a> {
             .entry(concept.kind.clone())
             .or_default() += 1;
         self.census.source_concept_count += 1;
-        let position = match self.by_id.get(&concept.id).copied() {
+        match self.by_id.get(&concept.id).copied() {
             Some(taken) => {
                 self.each_note_has_its_concept = false;
                 if let Some(held) = self.concepts.get_mut(taken as usize) {
@@ -474,23 +471,7 @@ impl<'a> Assembly<'a> {
                 taken
             }
             None => self.push(concept),
-        };
-        let declared = note.frontmatter.text("slug").unwrap_or_default();
-        for alias in [&*note.slug, tail_of(&note.slug), declared] {
-            let alias = trim(alias);
-            if alias.is_empty() {
-                continue;
-            }
-            self.aliases
-                .entry(alias)
-                .and_modify(|claim| {
-                    if !matches!(claim, Claim::One(held) if *held == position) {
-                        *claim = Claim::Many;
-                    }
-                })
-                .or_insert(Claim::One(position));
         }
-        position
     }
 
     fn push(&mut self, concept: ConceptRow) -> u32 {
@@ -503,13 +484,8 @@ impl<'a> Assembly<'a> {
 
     /// The relations `note` states and the concept each names, as far as the notes alone tell.
     fn stated_by<'n>(&self, at: usize, note: &'n DocumentRow) -> Vec<Stated<'n>> {
-        let own_id = self
-            .own_concepts
-            .get(at)
-            .copied()
-            .flatten()
-            .and_then(|own| self.id_at(own));
-        let (Some(own_id), Some(kind)) = (own_id, kind_of(&note.frontmatter)) else {
+        let own = self.own_concepts.get(at).copied().flatten();
+        let (Some(_), Some(kind)) = (own, kind_of(&note.frontmatter)) else {
             return Vec::new();
         };
         let reasons = note
@@ -519,14 +495,7 @@ impl<'a> Assembly<'a> {
         references(&note.frontmatter)
             .filter_map(|(key, reference)| {
                 let target = self.target(key, reference, kind)?;
-                let label = reasons.and_then(|reasons| {
-                    let to = match (key, &target) {
-                        (RelationKey::Domain, _) => own_id.clone(),
-                        (_, Target::Concept(position)) => self.id_at(*position)?,
-                        (_, Target::Named(id)) => id.clone(),
-                    };
-                    reason(reasons, &to)
-                });
+                let label = reasons.and_then(|reasons| self.reason(reasons, reference, &target));
                 Some(Stated {
                     key,
                     reference,
@@ -646,11 +615,40 @@ impl<'a> Assembly<'a> {
             .map(|concept| concept.id.clone())
     }
 
+    /// Why a note relates to `target`, which it writes as `reference`, from its `relation_notes`: the
+    /// note under the same name, else under another that means the same concept. A name that means
+    /// another concept is never taken for it.
+    fn reason<'n>(
+        &self,
+        notes: &'n IndexMap<String, Scalar>,
+        reference: &str,
+        target: &Target,
+    ) -> Option<&'n str> {
+        let said = |why: &'n Scalar| match why {
+            Scalar::Text(why) => Some(trim(why)).filter(|why| !why.is_empty()),
+            _ => None,
+        };
+        if let Some(why) = notes.get(trim(reference)).and_then(said) {
+            return Some(why);
+        }
+        notes.iter().find_map(|(name, why)| {
+            let means_it = match (self.names.resolve(name), target) {
+                (Some(named), Target::Concept(position)) => named == *position,
+                (Some(_), Target::Named(_)) => false,
+                (None, Target::Concept(position)) => self
+                    .id_at(*position)
+                    .is_some_and(|id| spells_the_name_of(name, &id)),
+                (None, Target::Named(id)) => spells_the_name_of(name, id),
+            };
+            means_it.then_some(why).and_then(said)
+        })
+    }
+
     /// `None` for a name that could be nobody's.
     fn target(&self, key: RelationKey, reference: &str, note_kind: &str) -> Option<Target> {
-        if let Some(Claim::One(position)) = self.aliases.get(trim(reference)) {
+        if let Some(position) = self.names.resolve(reference) {
             return (key.may_have_no_id() || slug_characters(reference).next().is_some())
-                .then_some(Target::Concept(*position));
+                .then_some(Target::Concept(position));
         }
         id_of_reference(key, reference, note_kind).map(|id| Target::Named(id.into()))
     }

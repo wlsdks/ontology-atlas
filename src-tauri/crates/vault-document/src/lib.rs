@@ -108,7 +108,7 @@ pub use title_heading::{first_heading, recorded_titles};
 pub use uncertainty_items::{UncertaintyItem, UnknownState, is_not_mapped_line, uncertainty_items};
 pub use validation::{Issue, Severity, validate_document, validate_frontmatter};
 pub use vault_issues::{
-    DuplicateClaims, VaultIssueCounts, VaultIssues, VaultNote, count_vault_issues,
+    DuplicateClaims, TreeParents, VaultIssueCounts, VaultIssues, VaultNote, count_vault_issues,
 };
 pub use vault_names::VaultNames;
 pub use walk_notice::{VaultWalk, vault_walk};

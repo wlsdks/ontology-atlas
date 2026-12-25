@@ -26,6 +26,9 @@ pub enum Severity {
     Warning,
 }
 
+/// The code of a node that lacks a field only the tree reads: each names its parent.
+pub(crate) const MISSING_EXPECTED_FIELD: &str = "missing-expected-field";
+
 /// One finding about a document: a code an agent branches on, how serious it is, and the sentence
 /// that says what to do. A finding counted rather than shown carries no sentence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -190,7 +193,7 @@ fn push_kind_issues(frontmatter: &Frontmatter, issues: &mut Vec<Issue>) {
     }
     for key in missing_expected_fields(text, frontmatter) {
         issues.push(Issue::warning(
-            "missing-expected-field",
+            MISSING_EXPECTED_FIELD,
             format!(
                 "`{key}:` is empty: a kind={text} node needs it to find its parent in the tree."
             ),

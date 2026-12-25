@@ -7,11 +7,9 @@ use answer_format::whitespace::trim;
 use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
 use vault_document::frontmatter::{Frontmatter, LineFault, ReadEntry, Value};
-use vault_document::schema::kind_absent_by_contract;
 use vault_document::{
-    DuplicateClaims, Issue, ReferenceIndex, Severity, VaultIssues, VaultNote, tail_of,
+    DuplicateClaims, Issue, ReferenceIndex, Severity, TreeParents, VaultIssues, VaultNote, tail_of,
 };
-use vault_validation::contained_slugs;
 
 use super::problem_counts::{
     JudgedRow, body_issues, claims_to_be_a_concept, folder_index, frontmatter_issues,
@@ -165,15 +163,8 @@ pub(super) fn document_problems(
     let whole_folder = VaultIssues::about(&folder, &index, &[&*note.slug], &duplicates);
     let shared = whole_folder.for_slug(&note.slug).iter();
     found.extend(shared.filter(|issue| issue.code != DANGLING).cloned());
-    let is_contained = notes.iter().any(|row| {
-        let contained = contained_slugs(&row.frontmatter);
-        contained.iter().any(|slug| **slug == *note.slug)
-    });
-    found.retain(|issue| {
-        let parent_answers = is_contained && issue.code == "missing-expected-field";
-        let contract_answers = issue.code == "missing-kind" && kind_absent_by_contract(&note.slug);
-        !(parent_answers || contract_answers)
-    });
+    let parents = TreeParents::of(&folder, &index);
+    found.retain(|issue| !parents.takes_back(&note.slug, issue));
 
     let (errors, warnings): (Vec<_>, Vec<_>) = found
         .into_iter()

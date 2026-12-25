@@ -11,12 +11,10 @@ use std::time::{Duration, Instant};
 use hardened_git::{BlobAt, CommitId, RepoPath, Repository};
 use sha2::{Digest, Sha256};
 use vault_document::frontmatter::{Frontmatter, Margin};
+use vault_document::schema::CONTAINMENT_KEYS;
 use vault_document::{Document, RawShape};
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
-
-/// The keys through which a parent holds what is below it.
-pub const CONTAINMENT_KEYS: [&str; 4] = ["contains", "capabilities", "elements", "domains"];
 
 /// Most revisions read for one node; the oldest are dropped.
 pub const MAX_REVISIONS: usize = 40;

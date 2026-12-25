@@ -54,11 +54,12 @@ pub struct VaultCounts {
 
 impl VaultCounts {
     fn of(documents: &[LoadedDocument]) -> Self {
-        let counted = count_vault_issues(documents, &ReferenceIndex::new(documents));
+        let index = ReferenceIndex::new(documents);
+        let counted = count_vault_issues(documents, &index);
         Self {
             errors: counted.errors,
             warnings: counted.warnings,
-            census: kind_census(documents),
+            census: kind_census(documents, &index),
         }
     }
 }

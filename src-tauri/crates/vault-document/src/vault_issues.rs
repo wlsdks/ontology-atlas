@@ -10,8 +10,8 @@ use crate::frontmatter::Frontmatter;
 use crate::loaded_document::LoadedDocument;
 use crate::reference_index::ReferenceIndex;
 use crate::relations::neighbor_refs;
-use crate::schema::{kind_absent_by_contract, node_uid_issue};
-use crate::validation::{Issue, Severity};
+use crate::schema::{CONTAINMENT_KEYS, kind_absent_by_contract, node_uid_issue};
+use crate::validation::{Issue, MISSING_EXPECTED_FIELD, Severity};
 
 /// A note as the vault-wide findings read it, whoever holds it.
 pub trait VaultNote {
@@ -314,23 +314,12 @@ pub fn count_vault_issues(
     for (slug, issues) in &whole_vault {
         by_slug.entry(slug).or_default().extend(issues);
     }
-    let parented = parented_slugs(documents);
+    let parents = TreeParents::of(documents, index);
     let mut counts = VaultIssueCounts::default();
     for (slug, issues) in &by_slug {
-        let is_parented = parented.contains(slug);
-        let kind_absent_by_design = kind_absent_by_contract(slug);
         let errors_before = counts.errors;
         for issue in issues {
-            if is_parented
-                && issue.code == "missing-expected-field"
-                && issue
-                    .message
-                    .as_deref()
-                    .is_some_and(|text| text.starts_with("`domain:`"))
-            {
-                continue;
-            }
-            if kind_absent_by_design && issue.code == "missing-kind" {
+            if parents.takes_back(slug, issue) {
                 continue;
             }
             match issue.severity {
@@ -343,18 +332,32 @@ pub fn count_vault_issues(
     counts
 }
 
-/// The slugs another node contains, which therefore have a tree parent.
-fn parented_slugs(documents: &[impl VaultNote]) -> HashSet<&str> {
-    let mut parented = HashSet::new();
-    for document in documents {
-        for key in ["contains", "capabilities", "elements", "domains"] {
-            for reference in document.frontmatter().list(key).unwrap_or_default() {
-                let reference = trim(reference);
-                if !reference.is_empty() {
-                    parented.insert(reference);
-                }
+/// The notes another note contains, which therefore have a parent in the tree though they name none
+/// themselves.
+pub struct TreeParents<'a> {
+    contained: HashSet<&'a str>,
+}
+
+impl<'a> TreeParents<'a> {
+    pub fn of(documents: &[impl VaultNote], index: &ReferenceIndex<'a>) -> Self {
+        let mut contained = HashSet::new();
+        for document in documents {
+            for key in CONTAINMENT_KEYS {
+                let named = document.frontmatter().list(key).unwrap_or_default();
+                contained.extend(named.iter().filter_map(|name| index.resolve(name)));
             }
         }
+        Self { contained }
     }
-    parented
+
+    /// Whether the whole vault answers `issue`, which reading the note `slug` alone found: a node
+    /// that names no parent has one, or a wiki page or an organization document carries no `kind:`
+    /// by contract.
+    pub fn takes_back(&self, slug: &str, issue: &Issue) -> bool {
+        match issue.code {
+            MISSING_EXPECTED_FIELD => self.contained.contains(slug),
+            "missing-kind" => kind_absent_by_contract(slug),
+            _ => false,
+        }
+    }
 }
