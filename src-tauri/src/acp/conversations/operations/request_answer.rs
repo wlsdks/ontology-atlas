@@ -250,6 +250,9 @@ fn allowed(
             return Became::NotDone(RequestAnswerFailure::NotUndoable);
         }
     }
+    if conversation.is_ending() {
+        return Became::NotDone(RequestAnswerFailure::NotOpen);
+    }
     let Ok(taken) = block_on(conversation.handle.allow(judged)) else {
         return Became::NotDone(RequestAnswerFailure::ConversationGone);
     };

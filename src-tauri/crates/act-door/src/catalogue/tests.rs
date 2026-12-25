@@ -481,6 +481,24 @@ fn a_failure_tells_whether_and_when_asking_again_can_help() {
 }
 
 #[test]
+fn a_failure_is_told_by_the_id_of_its_own_ask() {
+    let (caller, another) = (MINT.caller(), MINT.caller());
+    assert_ne!(caller.request(), another.request());
+    let failure = library().dispatch(&caller, "shelf_books", &json!({}));
+    let told = json!(failure.unwrap_err().told_of(caller.request()));
+    assert_eq!(
+        told,
+        json!({
+            "code": "unknown-operation",
+            "class": "invalid",
+            "retry": { "kind": "never" },
+            "requestId": caller.request().to_string(),
+        }),
+        "[R-ERR-4] this reply has no request id: take it from the Ask"
+    );
+}
+
+#[test]
 fn a_read_that_says_no_pause_is_asked_for_again_in_a_minute() {
     assert_eq!(<ReaderThread as Fetch>::ASK_AGAIN, Duration::from_mins(1));
 }

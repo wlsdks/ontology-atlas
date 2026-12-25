@@ -1,14 +1,14 @@
 use std::io;
 use std::sync::Arc;
 
-use atlas_contract::{Act, DoorCode, FailureCode, OperationFailure, Retry};
+use atlas_contract::{Act, DoorCode, FailureCode};
 use serde::Serialize;
 use serde_json::Value;
 
 use super::caught::{caught, let_go};
 use super::{Door, NoRecord, OfferId};
-use crate::act_log::{BegunBy, Change, LineStands};
-use crate::{Became, EffectOf, Failure, Performs, Record, Turn};
+use crate::act_log::{BegunBy, Change, LineStands, UNKNOWN};
+use crate::{Became, EffectOf, Failure, Performs, Record, ToldFailure, Turn};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
 /// and found as it was offered. Only the door makes one. With `LineFollows` for its `Line` the disk had
@@ -64,7 +64,7 @@ pub(crate) struct Ended {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 enum How {
     Done { did: Value },
-    NotDone { failure: OperationFailure },
+    NotDone { failure: ToldFailure },
     Unknown,
 }
 
@@ -110,13 +110,10 @@ struct Outcome {
 
 impl Outcome {
     /// The offer is spent, so the same press never can: only a new offer helps.
-    fn not_done(failure: &impl FailureCode) -> Self {
+    fn not_done(offer: OfferId, failure: &impl FailureCode) -> Self {
         Self {
             ended: How::NotDone {
-                failure: OperationFailure {
-                    retry: Retry::Never,
-                    ..Failure::refused(failure).told()
-                },
+                failure: Failure::refused(failure).told_of(offer.into()).for_good(),
             }
             .into(),
             word: failure.code(),
@@ -126,17 +123,17 @@ impl Outcome {
         }
     }
 
-    fn last(code: DoorCode) -> Self {
+    fn last(offer: OfferId, code: DoorCode) -> Self {
         Self {
             stops_the_rest: Some(code),
-            ..Self::not_done(&code)
+            ..Self::not_done(offer, &code)
         }
     }
 
     fn unknown(stops_the_rest: Option<DoorCode>) -> Self {
         Self {
             ended: How::Unknown.into(),
-            word: "unknown",
+            word: UNKNOWN,
             after: Record::default(),
             stops_the_rest,
             disk_error: None,
@@ -165,8 +162,20 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
         // A change before this one may have let its turn go and not been given it again.
         let has_no_turn = || (!turn.is_held()).then_some(DoorCode::Busy);
         let outcome = match stopped.or_else(|| door.closing()).or_else(has_no_turn) {
-            Some(code) => Outcome::last(code),
-            None => make_one::<A, P>(door, turn, performer, Change { offer, n, by }, target, seen),
+            Some(code) => Outcome::last(offer, code),
+            None => make_one::<A, P>(
+                door,
+                turn,
+                performer,
+                Change {
+                    offer,
+                    n,
+                    of: targets.len(),
+                    by,
+                },
+                target,
+                seen,
+            ),
         };
         stopped = outcome.stops_the_rest;
         tell(Step {
@@ -188,7 +197,7 @@ fn make_one<A: Act, P: Performs<A>>(
     seen: &P::Seen,
 ) -> Outcome {
     let Some(will) = caught(|| P::recorded(target, seen)) else {
-        return Outcome::last(DoorCode::AtlasDefect);
+        return Outcome::last(change.offer, DoorCode::AtlasDefect);
     };
     let written = door.with_log(|log| log.will(change, A::NAME, &will));
     let mut outcome = match written {
@@ -210,7 +219,7 @@ fn make_one<A: Act, P: Performs<A>>(
             }
             None => Outcome {
                 disk_error: no_record.cause,
-                ..Outcome::last(no_record.code)
+                ..Outcome::last(change.offer, no_record.code)
             },
         },
     };
@@ -253,14 +262,14 @@ fn look_and_perform<A: Act, P: Performs<A>, Line>(
     let now = match caught(|| performer.look(target)) {
         Some(Ok(now)) => now,
         Some(Err(failure)) => {
-            return caught(move || Outcome::not_done(&failure))
-                .unwrap_or_else(|| Outcome::last(DoorCode::AtlasDefect));
+            return caught(move || Outcome::not_done(change.offer, &failure))
+                .unwrap_or_else(|| Outcome::last(change.offer, DoorCode::AtlasDefect));
         }
-        None => return Outcome::last(DoorCode::AtlasDefect),
+        None => return Outcome::last(change.offer, DoorCode::AtlasDefect),
     };
     let outcome = match caught(|| now == *seen) {
         Some(true) => match door.closing() {
-            Some(code) => Outcome::last(code),
+            Some(code) => Outcome::last(change.offer, code),
             None => perform::<A, P, _>(
                 performer,
                 effect,
@@ -273,8 +282,8 @@ fn look_and_perform<A: Act, P: Performs<A>, Line>(
                 },
             ),
         },
-        Some(false) => Outcome::not_done(&DoorCode::TargetChanged),
-        None => Outcome::last(DoorCode::AtlasDefect),
+        Some(false) => Outcome::not_done(change.offer, &DoorCode::TargetChanged),
+        None => Outcome::last(change.offer, DoorCode::AtlasDefect),
     };
     let_go(now);
     outcome
@@ -285,6 +294,7 @@ fn perform<A: Act, P: Performs<A>, Line>(
     effect: EffectOf<A, P, Line>,
     cleared: Cleared<'_, P::Target, P::Seen, Line>,
 ) -> Outcome {
+    let offer = cleared.press();
     let made = caught(|| match effect(performer, cleared) {
         Became::Done(did) => {
             let (word, after) = (P::word(&did), P::recorded_after(&did));
@@ -296,7 +306,7 @@ fn perform<A: Act, P: Performs<A>, Line>(
                 disk_error: None,
             })
         }
-        Became::NotDone(failure) => Some(Outcome::not_done(&failure)),
+        Became::NotDone(failure) => Some(Outcome::not_done(offer, &failure)),
         Became::Unknown => Some(Outcome::unknown(None)),
     });
     made.flatten()

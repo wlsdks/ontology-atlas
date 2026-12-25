@@ -3,15 +3,21 @@
 use agent_protocol::{Json, Meta, PermissionRequest, ToolCall};
 use serde_json::Value;
 
-use crate::Program;
 use crate::asking::ServerCall;
 use crate::conversation::{Adapter, OpensIn, RunningTurn};
 use crate::modes::{ModeHabits, ModeNews};
 use crate::requests::{Requests, TitleIs, ToldCall, word};
+use crate::{Program, SignsIn};
 
 pub(crate) const PROGRAM: Program = Program {
     id: "codex-acp",
     name: "Codex",
+    provider: "OpenAI",
+    command: "codex",
+    // It reads the terminal's own file through a link, so only its sign-in there helps.
+    signs_in: SignsIn::InATerminal("codex login"),
+    settings_make_it_ask: false,
+    reads_servers_from: Some("codex-config"),
     adapter: Adapter {
         modes: ModeHabits {
             news: ModeNews::MaybeNone,

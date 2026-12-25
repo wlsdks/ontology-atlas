@@ -5522,6 +5522,9 @@ dependencies = [
 [[package]]
 name = "secret-text"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "security-framework"

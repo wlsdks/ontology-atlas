@@ -4,7 +4,7 @@
 
 use agent_programs::{
     Adapter, AskedFor, ModeHabits, ModeKind, ModeNews, NamedIn, NobodyTold, OpensIn, Program,
-    Requests, RunningTurn, Stated, adapter_of,
+    Requests, RunningTurn, SignsIn, Stated, adapter_of,
 };
 use agent_protocol::{ModeChoice, ModeId, PermissionRequest};
 use serde_json::{Value, json};
@@ -14,6 +14,11 @@ use serde_json::{Value, json};
 const LANTERN: Program = Program {
     id: "lantern-acp",
     name: "Lantern",
+    provider: "Lamp",
+    command: "lantern",
+    signs_in: SignsIn::InATerminal("lantern in"),
+    settings_make_it_ask: false,
+    reads_servers_from: None,
     adapter: Adapter {
         modes: ModeHabits {
             news: ModeNews::MaybeNone,

@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use act_door::{Claim, Drained};
 use atlas_contract::DoorCode;
-use serde_json::json;
 
 use crate::{Atlas, RUNTIME, endings, not_done};
 
@@ -29,7 +28,7 @@ fn a_quit_ends_the_change_in_hand_and_begins_no_other() {
     let told = RUNTIME.block_on(running).unwrap();
     let closing = "app-closing";
     assert_eq!(endings(told.clone()), ["done", closing, closing, closing]);
-    let never = not_done(closing, "outside", &json!({ "kind": "never" }));
+    let never = not_done(&offer, closing, "outside");
     assert_eq!(told.as_ref().unwrap()[1], never);
     assert_eq!((atlas.effects(), atlas.log().len()), (1, 2));
     assert_eq!(atlas.pressed(&unpressed), Err(closing));

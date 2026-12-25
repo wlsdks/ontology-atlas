@@ -99,7 +99,10 @@ One reply type serves every caller: the page, the turn socket, a run and the too
 Between the page and Rust a read does not carry it: the call resolves with the bare value and rejects
 with the `failure` object, and the page's one `call` builds the reply below from either
 ([acts.md](../acts.md), section 2). A read's failure holds `code`, `class` and `retry`;
-`details` come with the first failure whose sentence needs a value, and `requestId` with the last part of S10. Field names
+`details` come with the first failure whose sentence needs a value. `requestId` is the id of the ask; the press
+of an offer goes by the id of that offer. The app log has the id of every press that failed, and of a read
+the first failure in a row with that code: a development build logs the later ones too, a released one does
+not. No screen shows the id yet. Field names
 are camelCase and a union is tagged with `kind`, like every wire type (`validation-and-config.md`).
 
 ```jsonc
@@ -159,7 +162,7 @@ pub enum Outcome<F> {
 |---|---|---|---|---|
 | `invalid` | the caller: change the input | no | never | `unknown-operation`, `invalid-input`, `request-id-reused` |
 | `not-allowed` | the person: grant something; or nobody, ever | no | never | `not-allowed` |
-| `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `tool-changed` |
+| `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `act-on-record`, `act-cut-off`, `tool-changed` |
 | `superseded` | nobody: a newer request answers instead | no | never | `superseded` |
 | `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `act-busy`, `deadline-passed`, `starting` |
 | `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas`, `app-closing` |
@@ -242,8 +245,8 @@ person's own screen.
 
 ### 3.3 The request id
 
-**R-ERR-4. Every ask has one request id, and it is on everything that ask causes.** The page mints
-it per ask; a run derives it; the dispatcher mints one for a caller that gave none. It is on the
+**R-ERR-4. Every ask has one request id, and it is on everything that ask causes.** The page's
+transport mints it per ask; a run derives it. It is on the
 reply, on every log line of that ask and on the act log's lines (`observability.md`). "Copy
 details" on any failure copies the code, the failure class, the request id and the app's version.
 
@@ -420,7 +423,7 @@ The form, which the 22 sentences of `failures` already follow (`messages/en.json
 *Held by.* `coded-failure-sentences.contract.test.ts`: every code of the catalogue, of the door and of
 the page's own list has a sentence in all four locales, or a row in
 `coded-failures-read-elsewhere.json` that says who reads it instead; a sentence no code uses is named.
-Not built: the agent line (S17), the details (the first failure that needs one), and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
+Not built: the agent line (S17a), the details (the first failure that needs one), and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
 
 ## 9. The page, by failure class
 
