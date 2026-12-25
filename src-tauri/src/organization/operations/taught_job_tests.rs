@@ -321,6 +321,11 @@ fn another_name_is_answered_as_a_whole_file_and_writes_nothing() {
         ask("organization/rules/gone.md", "Any"),
         Err(json!("job-missing"))
     );
+    let indented = before
+        .replace("\ntype:", "\n  type:")
+        .replace("\ntitle:", "\n  title:");
+    std::fs::write(page.vault.join(PATH), indented).unwrap();
+    assert_eq!(ask(PATH, "Any"), Err(json!("job-title-shape")));
     std::fs::write(page.vault.join(PATH), "no job").unwrap();
     assert_eq!(ask(PATH, "Any"), Err(json!("job-unreadable")));
 }

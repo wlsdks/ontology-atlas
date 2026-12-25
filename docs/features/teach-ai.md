@@ -99,12 +99,13 @@ Before the first job the panel holds one field and nothing else.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
   page. A file or a part of one that cannot be read says so with a press that opens
-  the file, and nothing asks to delete it: it may hold two people's rules after a
-  merge.
+  the file, and nothing asks to delete that file or that part: it may hold two
+  people's rules after a merge.
 - **Another name, or taking a job away.** A press on the open job's tab opens
   **Rename** and **Remove job** under it. A new name changes the title in the
   job's file, which keeps its place and its rules; a name another job has is
-  refused, and what was typed stays. A removal says what goes and which file, and
+  refused, and what was typed stays. A removal says what goes, any part of
+  the file that could not be read included, and which file it deletes, and
   takes the file only while it still is what it was when the question opened;
   with unsaved words on that file in the editor it is refused. The next job then
   opens. Neither is offered for a file that cannot be read.

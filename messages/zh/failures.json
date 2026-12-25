@@ -185,6 +185,7 @@
   "jobs-unreadable": "无法读取存放工作的 organization/rules 文件夹。请检查此文件夹的访问权限，然后重试。",
   "job-name": "工作名称为空、太长，或包含 [[ 或 ]]。请修改名称，然后重试。",
   "job-name-taken": "已有同名的工作。请输入其他名称。",
+  "job-title-shape": "这个文件里名称的写法不同，无法在这里修改。请打开文件修改 title。",
   "organization-job-name": "AI 起的名称无法使用。请重新描述这项工作，从头开始。",
   "job-sentence": "还没有写下关于此工作的内容。请用一句话描述，然后重试。",
   "organization-job-sentence": "还没有写下关于此工作的内容。请用一句话描述，然后重试。",

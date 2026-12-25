@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, cleanup, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, renderHook, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it } from 'vitest';
 
@@ -8,7 +8,7 @@ import { VaultConflictError } from '@/entities/vault-session';
 import { pressNewestUndo, ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
-import { newWork } from './job-work';
+import { newCase, newWork } from './job-work';
 import { TeachFolder, type TeachCalls } from './teach-folder';
 import { useJobActs, type JobFiles } from './use-job-acts';
 
@@ -21,13 +21,14 @@ let shops = 0;
 async function shop(text = 'old name') {
   shops += 1;
   const disk = new Map([[PATH, text]]);
+  let answers = Promise.resolve();
   const over = (path: string, seen: string) => {
     if (disk.get(path) !== seen) throw new VaultConflictError(path, 1, 2);
   };
   const files: JobFiles = {
     look: async (path) => ({ text: disk.get(path)! }),
     replace: async (path, next, seen) => { over(path, seen); disk.set(path, next); },
-    remove: async (path, seen) => { over(path, seen); disk.delete(path); },
+    remove: async (path, seen) => { over(path, seen); disk.delete(path); await answers; },
     restore: async (path, back) => { if (disk.has(path)) throw new Error('exists'); disk.set(path, back); },
     isAsLeft: async (path, left) => (disk.get(path) ?? null) === left,
   };
@@ -41,7 +42,7 @@ async function shop(text = 'old name') {
   await folder.arrive();
   const { result } = renderHook(() => useJobActs(folder, files), { wrapper: Around });
   const id = folder.get().open!;
-  return { disk, folder, result, id };
+  return { disk, folder, result, id, calls, answerAfter: (wait: Promise<void>) => { answers = wait; } };
 }
 const undoLast = async ({ result }: Awaited<ReturnType<typeof shop>>) => act(async () => void await result.current.undo(result.current.last!));
 
@@ -95,6 +96,52 @@ it('writes over nothing that came since when it is undone, and offers that Undo 
   expect(set.disk.get(PATH)).toBe('made anew');
   expect(screen.getByText(words.undo.changedSince)).toBeTruthy();
   expect(set.result.current.last).toBeNull();
+});
+
+it('owes the Undo of a deleted file also when a list read meanwhile dropped the job', async () => {
+  const set = await shop();
+  set.disk.set('organization/rules/b.md', 'other');
+  await set.folder.reread();
+  let answer = () => {};
+  set.answerAfter(new Promise((resolve) => { answer = resolve; }));
+  const removing = set.result.current.remove(set.id, set.result.current.lookAt(set.id));
+  await waitFor(() => expect(set.disk.has(PATH)).toBe(false));
+  await set.folder.open(set.folder.get().works!.find(({ id }) => id !== set.id)!.id);
+  await set.folder.reread();
+  expect(set.folder.work(set.id)).toBeNull();
+  await act(async () => { answer(); expect(await removing).toBeNull(); });
+  await undoLast(set);
+  expect(set.disk.get(PATH)).toBe('old name');
+  expect(set.folder.get().open).toBe(set.id);
+});
+
+it('brings back the results of a job whose very file somebody else brought back first', async () => {
+  const set = await shop();
+  set.folder.update(set.id, (work) => ({ ...work, field: 'half typed', cases: [newCase(1, 'x')] }));
+  await act(async () => void await set.result.current.remove(set.id, set.result.current.lookAt(set.id)));
+  set.disk.set(PATH, 'old name');
+  await set.folder.reread();
+  await undoLast(set);
+  expect(set.folder.get().works).toHaveLength(1);
+  expect(set.folder.work(set.id)).toMatchObject({ field: 'half typed', cases: [{ text: 'x' }] });
+});
+
+it('removes a job only once what is being kept in it is kept, and then not over a file nobody was asked about', async () => {
+  const set = await shop();
+  const work = newWork('new', 'Refunds', null);
+  await act(async () => void await set.folder.putBack({ work: { ...work, sentence: 'Answer refunds' }, at: 0 }));
+  let land = () => {};
+  set.calls.keep = async (_, { job }) => {
+    await new Promise<void>((resolve) => { land = resolve; });
+    set.disk.set('organization/rules/r.md', 'Refunds');
+    return { jobPath: 'organization/rules/r.md', name: job.kind === 'new' ? job.name : '', number: 1, receipt: { created: [], changed: [] } };
+  };
+  const keeping = set.folder.keep('new', { kind: 'sentence' }, { decidedBy: 'Owner', typedBy: 'Owner' });
+  await waitFor(() => expect(land.length).toBe(0));
+  const removing = set.result.current.remove('new', set.result.current.lookAt('new'));
+  await act(async () => { await Promise.resolve(); land(); await keeping; expect(await removing).toBe(words.remove.changed); });
+  expect(set.disk.has('organization/rules/r.md')).toBe(true);
+  expect(set.folder.work('new')).toMatchObject({ file: 'there' });
 });
 
 it('changes no file for a job nothing is kept of', async () => {

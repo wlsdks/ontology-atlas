@@ -2,10 +2,11 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
-import { handRefusalOf, isFileChanged } from '@/shared/lib/organization/hand-write-failure';
+import { FILE_CHANGED, handRefusalOf, isFileChanged } from '@/shared/lib/organization/hand-write-failure';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { organizationErrorCode } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
 
@@ -33,7 +34,7 @@ export function useWhyNot(): (key: 'keepFailed' | 'saveFailed' | 'remove.failed'
   const knownFailure = useKnownFailure();
   return useCallback((key, error) => {
     // A file that is no text is one more that cannot be read.
-    const reason = knownFailure(organizationErrorCode(error) === 'organization-not-utf8' ? 'organization-job-not-readable' : error);
+    const reason = knownFailure(organizationErrorCode(error) === 'organization-not-utf8' ? 'organization-job-not-readable' : error instanceof ChangedOnDiskError ? FILE_CHANGED : error);
     return t(key, { reason: reason ?? '' }).trim();
   }, [knownFailure, t]);
 }

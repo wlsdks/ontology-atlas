@@ -167,6 +167,7 @@
     "rules": "Its {count, plural, one {# rule goes} other {# rules go}} too.",
     "wordsAndResults": "What you wrote and the results go too.",
     "words": "What you wrote goes too.",
+    "unread": "{count, plural, one {# part} other {# parts}} of its file that could not be read will go too.",
     "atWork": "The work under way stops.",
     "undoable": "You can undo this right after.",
     "file": "This deletes the file {path}.",

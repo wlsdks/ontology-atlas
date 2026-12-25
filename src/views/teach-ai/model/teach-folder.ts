@@ -136,6 +136,8 @@ export class TeachFolder {
   private readonly listeners = new Set<() => void>();
   /** The controller of each job's run; the first screen's under `null`. */
   private readonly running = new Map<string | null, AbortController>();
+  /** What a person said that is on its way into a job's file. */
+  private readonly keeping = new Map<string, Promise<unknown>>();
   /** What was kept of each job since the page began, for a result that was on its way then. */
   private readonly touches = new Map<string, Touch[]>();
   private ids = 0;
@@ -334,25 +336,31 @@ export class TeachFolder {
     this.update(id, (work) => ({ ...work, name }));
   }
 
+  /** The job and its place in the list, as they stand. */
+  standing(id: string): JobRemoval | null {
+    const works = this.state.works ?? [];
+    const at = works.findIndex((work) => work.id === id);
+    return works[at] ? { work: works[at], at } : null;
+  }
+
   /**
    * Takes the job out of the list, once its file is gone, and opens the one after it, else the one
    * before; with none left the first screen stands. What it was doing stops and waits with it.
    */
   takeOut(id: string): JobRemoval | null {
     this.stop(id);
-    const works = this.state.works ?? [];
-    const at = works.findIndex((work) => work.id === id);
-    const work = works[at];
-    if (!work) return null;
+    const taken = this.standing(id);
+    if (!taken) return null;
+    const { work, at } = taken;
     // A list on its way was read while the file stood.
     this.listing += 1;
-    const others = works.filter((other) => other.id !== id);
+    const others = this.state.works!.filter((other) => other.id !== id);
     const next = others[at] ?? others[at - 1] ?? null;
     const isOpen = this.state.open === id;
     this.set({ works: others, open: isOpen ? next?.id ?? null : this.state.open });
     if (work.jobPath) forgetJob(this.rootPath, work.jobPath);
     if (isOpen && next) void this.open(next.id);
-    return { work, at };
+    return taken;
   }
 
   /** Puts a job back as it stood, once its file stands again, and opens it. What it was doing waits for a press. */
@@ -659,7 +667,22 @@ export class TeachFolder {
    * Keeps what a person said in the job's file and does the cases it touches again. A file that went
    * is written again first. `null` when there was nothing to keep; rejects when nothing was kept.
    */
-  async keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
+  keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
+    const kept = this.keepNow(id, asSaid, by);
+    this.keeping.set(id, kept);
+    const over = () => {
+      if (this.keeping.get(id) === kept) this.keeping.delete(id);
+    };
+    void kept.then(over, over);
+    return kept;
+  }
+
+  /** Waits for what is being kept in the job's file: a removal beside it would leave the file, or lose its Undo. */
+  async settled(id: string): Promise<void> {
+    await Promise.allSettled([this.keeping.get(id)]);
+  }
+
+  private async keepNow(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
     const numbers = await this.writeAgain(id);
     const work = this.work(id);
     if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;

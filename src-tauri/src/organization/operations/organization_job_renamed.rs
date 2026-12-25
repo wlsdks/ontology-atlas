@@ -36,6 +36,8 @@ pub(crate) enum RenameFailure {
     JobName,
     /// Another job of the folder has it.
     JobNameTaken,
+    /// The file writes its title in a way that does not read back under the new name.
+    JobTitleShape,
 }
 
 #[lists_codes]
@@ -45,13 +47,14 @@ impl FailureCode for RenameFailure {
             Self::Job(failure) => failure.code(),
             Self::JobName => "job-name",
             Self::JobNameTaken => "job-name-taken",
+            Self::JobTitleShape => "job-title-shape",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
             Self::Job(failure) => failure.class(),
-            Self::JobName | Self::JobNameTaken => FailureClass::Invalid,
+            Self::JobName | Self::JobNameTaken | Self::JobTitleShape => FailureClass::Invalid,
         }
     }
 }
@@ -62,7 +65,7 @@ impl From<KeepRefusal> for RenameFailure {
             KeepRefusal::Name => Self::JobName,
             KeepRefusal::NameTaken => Self::JobNameTaken,
             KeepRefusal::NoJob => Self::Job(JobFailure::JobMissing),
-            // A file whose title is written in a way that does not read back under the new name.
+            KeepRefusal::ReadBack => Self::JobTitleShape,
             _ => Self::Job(JobFailure::JobUnreadable),
         }
     }

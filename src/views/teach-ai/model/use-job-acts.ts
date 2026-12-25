@@ -37,7 +37,7 @@ export function useJobFiles(rootPath: string): JobFiles {
       await withinAppWriteWindow(rootPath, () => replaceFile(file, text, { text: over }));
     },
     remove: (path, text) => deleteDoc(slugOfJob(path), { expectedText: withoutByteOrderMark(text) }),
-    restore: async (path, text) => void await createDoc(slugOfJob(path), text, { isRestore: true }),
+    restore: async (path, text) => void await createDoc(slugOfJob(path), text, { isRestore: true, isEdit: false }),
     isAsLeft: (path, left) => isStillAsLeft(handle, path, left),
   }), [createDoc, deleteDoc, handle, rootPath]);
 }
@@ -70,6 +70,12 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     keepLastWrite(lastKey, null);
   }, [lastKey, toast]);
 
+  /** Runs `write` unless the file already reads as wanted: Git or a sync client may have been first. */
+  const putThere = useCallback(async (path: string, text: string, write: () => Promise<void>) => {
+    const now = await files.look(path);
+    if (!('text' in now) || now.text !== text) await write();
+  }, [files]);
+
   const undo = useCallback((change: JobChange) => undoOnce(change, async () => {
     toast.dismiss(lastKey);
     const forget = () => {
@@ -77,10 +83,10 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     };
     try {
       if (isRemoval(change)) {
-        if (change.file) await files.restore(change.file.path, change.file.text);
+        if (change.file) await putThere(change.file.path, change.file.text, () => files.restore(change.file!.path, change.file!.text));
         await folder.putBack(change);
       } else {
-        if (change.file) await files.replace(change.file.path, change.file.before, change.file.after);
+        if (change.file) await putThere(change.file.path, change.file.before, () => files.replace(change.file!.path, change.file!.before, change.file!.after));
         folder.callIt(change.workId, change.from);
       }
     } catch (error) {
@@ -95,7 +101,7 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
     toast.show(t('undo.done'), 'success');
     settleFocus();
     return true;
-  }), [files, folder, knownFailure, lastKey, settleFocus, t, toast]);
+  }), [files, folder, knownFailure, lastKey, putThere, settleFocus, t, toast]);
 
   const offerUndo = useCallback((message: string, change: JobChange) => {
     keepLastWrite(lastKey, change);
@@ -125,16 +131,21 @@ export function useJobActs(folder: TeachFolder, files: JobFiles) {
   /** `null` once the job is gone, else why not. `seen` is what `lookAt` answered as the question opened. */
   const remove = useCallback(async (workId: string, seen: Promise<FileLook> | null): Promise<string | null> => {
     try {
-      const path = folder.work(workId)?.jobPath ?? null;
+      await folder.settled(workId);
+      const standing = folder.standing(workId);
+      if (!standing) return null;
       let file: Removed['file'] = null;
-      if (path !== null && seen !== null) {
+      if (hasFile(standing.work)) {
+        const path = standing.work.jobPath;
+        // Its file came after the question.
+        if (seen === null) return t('remove.changed');
         // Words typed on the file elsewhere and not yet saved would go with it.
         if (editorHoldsText(folder.rootPath, path)) return t('remove.unsaved');
         file = { path, text: textLookedAt(await seen) };
         await files.remove(path, file.text);
       }
-      const removal = folder.takeOut(workId);
-      if (removal) offerUndo(t('undo.removed'), { ...removal, file });
+      // A list read meanwhile may have dropped the job with its file, yet its Undo is owed.
+      offerUndo(t('undo.removed'), { ...(folder.takeOut(workId) ?? standing), file });
       return null;
     } catch (error) {
       // The page shows what stands now before the removal is asked for again.

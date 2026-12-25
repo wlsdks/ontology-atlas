@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { Button, Surface, TabBar } from '@/shared/ui';
+import { Button, Surface, TabBar, useToast } from '@/shared/ui';
 import { RowList } from '@/shared/ui/controls/row-list';
 import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
 import { Input } from '@/shared/ui/fields/input';
@@ -53,6 +53,7 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onO
 }) {
   const t = useTranslations('teachAi');
   const intent = useFocusIntent();
+  const toast = useToast();
   const menuId = useId();
   /** The job whose menu is open: another job on screen has its own closed. */
   const [menuOf, setMenuOf] = useState<string | null>(null);
@@ -60,6 +61,12 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onO
   // What a file that cannot be read says is not known, so neither is what a change of it would leave.
   const hasMenu = (job: JobWork) => job.file !== 'unreadable';
   const isMenuOpen = work !== null && hasMenu(work) && menuOf === work.id;
+  // Another job opened over it: what the act on the first one answers may not take the focus back.
+  if (menuOf !== null && menuOf !== open && works.some(({ id }) => id === menuOf)) setMenuOf(null);
+  const asking = useRef(menuOf);
+  useLayoutEffect(() => {
+    asking.current = menuOf;
+  });
   const toTab = () => intent.focus(() => strip.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]'), { preventScroll: true });
   const say = (name: string, atWork: Progress | null): Partial<TabBarItem> => (atWork ? { count: t('jobs.progress', atWork), ariaLabel: t('jobs.atWork', { job: name, ...atWork }) } : {});
   const items: TabBarItem[] = works.map((work) => {
@@ -92,8 +99,12 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onO
             if (isToTab) toTab();
           }}
           onDone={() => {
+            if (asking.current !== work.id) return;
             setMenuOf(null);
             toTab();
+          }}
+          onRefused={(why) => {
+            if (asking.current !== work.id) toast.show(why, 'error');
           }}
         />
       ) : null}

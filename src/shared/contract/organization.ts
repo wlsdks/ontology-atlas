@@ -7,7 +7,7 @@ export interface OrganizationOperations {
   /** What an agent program answered to one request so far: results, questions and refused lines. */
   organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
   /** The file of a taught job as it would read under another name; it writes nothing. */
-  organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What to send to an agent program to try or do a job, with every case masked. */
   organization_job_request: { kind: 'fetch'; input: OrganizationJobRequestInput; output: JobPrompt; code: 'job-missing' | 'job-name' | 'job-sentence' | 'job-unreadable' | 'jobs-unreadable' | 'no-cases' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The jobs a person taught the AI in one folder, and the files that do not read as one. */

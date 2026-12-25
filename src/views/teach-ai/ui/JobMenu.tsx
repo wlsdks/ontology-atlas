@@ -22,6 +22,7 @@ import { FIELD_GROUND, TERTIARY, Warning } from './teach-parts';
 /** The longest name, as Rust has it (`HAND_TITLE_MAX_CHARS`). */
 const NAME_MAX = 120;
 const REFUSAL_ID = 'teach-rename-refusal';
+const GOES_ID = 'teach-remove-goes';
 
 type Step = { kind: 'menu' } | { kind: 'rename' } | { kind: 'remove'; seen: Promise<FileLook> | null };
 
@@ -38,7 +39,7 @@ function placeUnder(strip: HTMLElement, box: HTMLElement): number {
  * What can be done with the open job itself, in one box under its tab: a menu, and in its place the
  * field for another name or the question before a removal. Escape and a press outside change nothing.
  */
-export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
+export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone, onRefused }: {
   id: string;
   isOpen: boolean;
   work: JobWork;
@@ -47,6 +48,8 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
   /** Left without a change; `toTab` when the person did not press somewhere else. */
   onClose: (toTab: boolean) => void;
   onDone: () => void;
+  /** Nothing was changed: `why` is on the box, unless the person went to another job meanwhile. */
+  onRefused: (why: string) => void;
 }) {
   const t = useTranslations('teachAi');
   const [step, setStep] = useState<Step>({ kind: 'menu' });
@@ -91,6 +94,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
     const why = await act;
     setIsBusy(false);
     if (why === null) onDone();
+    else onRefused(why);
     return why;
   };
   const remove = async (seen: Promise<FileLook> | null) => {
@@ -117,6 +121,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
       origin="top left"
       role={isMenu ? 'menu' : step.kind === 'rename' ? 'group' : 'alertdialog'}
       aria-label={isMenu ? t('jobs.menu', { job: work.name }) : step.kind === 'rename' ? t('name.press') : t('remove.question', { job: work.name })}
+      aria-describedby={step.kind === 'remove' ? GOES_ID : undefined}
       data-testid="teach-job-menu"
       data-step={step.kind}
       {...transientSurface('anchored')}
@@ -198,13 +203,15 @@ function Remove({ work, isBusy, onCancel, onRemove }: Asked & { onRemove: () => 
   const t = useTranslations('teachAi');
   const [why, setWhy] = useState<string | null>(null);
   const count = standingRules(work).filter((rule) => !rule.isJobSentence).length;
+  const unread = work.rules?.notRead.length ?? 0;
   const hasResults = work.cases.length > 0;
   const goes = count > 0 ? hasResults ? 'remove.rulesAndResults' : 'remove.rules' : hasResults ? 'remove.wordsAndResults' : 'remove.words';
   return (
     <div className="motion-swap-in">
       <p className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{t('remove.question', { job: work.name })}</p>
-      <div className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">
+      <div id={GOES_ID} className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">
         <p>{t(goes, { count })}</p>
+        {unread > 0 ? <p>{t('remove.unread', { count: unread })}</p> : null}
         {work.run ? <p>{t('remove.atWork')}</p> : null}
         <p>{t('remove.undoable')}</p>
       </div>

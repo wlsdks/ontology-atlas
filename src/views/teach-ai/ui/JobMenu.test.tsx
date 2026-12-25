@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ToastProvider } from '@/shared/ui';
+
 import messages from '../../../../messages/ko.json';
 import { newCase, newWork, type JobWork } from '../model/job-work';
 import type { JobActs } from '../model/use-job-acts';
@@ -13,13 +15,17 @@ const words = messages.teachAi;
 function show(over: Partial<JobWork> = {}, acts: Partial<JobActs> = {}) {
   const given = { rename: vi.fn(async () => null as string | null), lookAt: vi.fn(() => null), remove: vi.fn(async () => null as string | null), ...acts };
   const works = [{ ...newWork('a', 'Quotes', 'q.md'), ...over }, newWork('b', 'Refunds', 'r.md')];
-  render(
+  const strip = createRef<HTMLDivElement>();
+  const page = (open: string) => (
     <IntlProvider locale="ko" messages={messages}>
+     <ToastProvider>
       <button type="button">elsewhere</button>
-      <JobTabs works={works} open="a" isAdding={false} first={{ text: '', run: null, trouble: null }} strip={createRef()} acts={given} onOpen={() => undefined} onOpenNew={() => undefined} />
-    </IntlProvider>,
+      <JobTabs works={works} open={open} isAdding={false} first={{ text: '', run: null, trouble: null }} strip={strip} acts={given} onOpen={() => undefined} onOpenNew={() => undefined} />
+     </ToastProvider>
+    </IntlProvider>
   );
-  return given;
+  const { rerender } = render(page('a'));
+  return { ...given, goTo: (open: string) => rerender(page(open)) };
 }
 const tab = (name = 'Quotes') => screen.getByRole('tab', { name });
 const openMenu = (row: string) => {
@@ -87,11 +93,13 @@ it('says a refused name under the field, keeps what was typed, and takes the wor
 it('says what a removal takes, removes only what stood as it asked, and stays when that failed', async () => {
   const [seen, now] = [Promise.resolve({ text: 'x' }), Promise.resolve({ text: 'y' })];
   const remove = vi.fn(async () => 'No.' as string | null);
-  show({ rules: null, sentence: 'Write quotes', cases: [newCase(1, 'x')] }, { lookAt: vi.fn(() => now).mockReturnValueOnce(seen), remove });
+  const unread = { line: 9, text: '## 2. A teammate', reason: 'number-used-twice' as const };
+  show({ rules: { jobPath: 'q.md', name: 'Quotes', rules: [], notRead: [unread] }, sentence: 'Write quotes', cases: [newCase(1, 'x')] }, { lookAt: vi.fn(() => now).mockReturnValueOnce(seen), remove });
   openMenu(words.remove.press);
   const question = screen.getByRole('alertdialog');
   expect(question.textContent).toContain(words.remove.wordsAndResults);
   expect(question.textContent).toContain('q.md');
+  expect(document.getElementById(question.getAttribute('aria-describedby')!)!.textContent).toContain(words.remove.unread.replace('{count}', '1'));
   expect(document.activeElement).toBe(screen.getByRole('button', { name: words.cancel }));
   await press(words.remove.confirm);
   expect(remove).toHaveBeenCalledWith('a', seen);
@@ -101,4 +109,19 @@ it('says what a removal takes, removes only what stood as it asked, and stays wh
   await press(words.remove.confirm);
   expect(remove).toHaveBeenLastCalledWith('a', now);
   expect(tab().getAttribute('aria-expanded')).toBe('false');
+});
+
+it('leaves the focus where a person went meanwhile, and still says why nothing was removed', async () => {
+  for (const why of [null, 'No.']) {
+    let answer: (why: string | null) => void = () => undefined;
+    const { goTo } = show({}, { remove: () => new Promise((resolve) => { answer = resolve; }) });
+    openMenu(words.remove.press);
+    await press(words.remove.confirm);
+    goTo('b');
+    screen.getByText('elsewhere').focus();
+    await act(async () => answer(why));
+    expect(document.activeElement).toBe(screen.getByText('elsewhere'));
+    if (why) expect(await screen.findByText(why)).toBeTruthy();
+    cleanup();
+  }
 });
