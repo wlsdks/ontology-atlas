@@ -60,7 +60,8 @@ terminals on the right, under
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it; the file's head says so, as a button.
   Beside the typing it closes as soon as Atlas knows that the agent could ask, and
-  until then 22 rows of the terminal stay free for a question. A control that
+  until then 22 rows of the terminal stay free for a question,
+  fewer in a terminal of under 26 rows. A control that
   reorders or hides letters is drawn as its number, such as `U+202E`. Its foot counts the changed
   lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
   shows up to 3,000 changed lines, and a file that may hold a secret gets a
