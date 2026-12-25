@@ -297,8 +297,8 @@ impl Definite for Moment {}
 /// break of the rules is not judged. `src-tauri/shrinking-lists.toml` holds their names.
 #[macro_export]
 macro_rules! spelled_before_the_rules {
-    (input: $($input:ty),+ $(,)?; output: $($output:ty),+ $(,)?) => {
-        $(impl $crate::WireInput for $input {})+
+    (input: $($input:ty),* $(,)?; output: $($output:ty),+ $(,)?) => {
+        $(impl $crate::WireInput for $input {})*
         $(
             impl $crate::WireOutput for $output {}
             impl $crate::Definite for $output {}
