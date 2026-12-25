@@ -780,6 +780,7 @@ pub fn run() {
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
+    work_status::build_output::watch_from_now_on(app.handle());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
     #[cfg(target_os = "macos")]

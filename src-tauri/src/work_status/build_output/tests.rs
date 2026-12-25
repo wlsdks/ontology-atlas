@@ -23,6 +23,7 @@ use tauri::Manager;
 use super::BuildOutput;
 use super::computer::Computer;
 use super::measuring::figure_of;
+use super::rule::RuleStore;
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::catalogue_of;
@@ -49,6 +50,8 @@ struct StandIn {
     other_volume: Mutex<Option<PathBuf>>,
     /// What the disk says is free, whatever goes, and for how many more reads.
     stuck_at: Mutex<Option<(u64, u64)>>,
+    /// What else fills the disk.
+    taken: AtomicU64,
     /// Done as each folder's size is read.
     at_size: Mutex<Option<AtSize>>,
 }
@@ -74,7 +77,7 @@ impl Computer for StandIn {
         let real = machine_calls::disk::volume(path)?;
         let mut contents = HashSet::new();
         contents_below(&self.folder, &mut contents);
-        let mut free = DISK - contents.len() as u64 * FILE_BYTES;
+        let mut free = DISK - contents.len() as u64 * FILE_BYTES - self.taken.load(SeqCst);
         if let Some((stuck_at, left)) = &mut *self.stuck_at.lock().unwrap()
             && *left > 0
         {
@@ -178,9 +181,14 @@ fn desk() -> Desk {
         is_apfs: AtomicBool::new(true),
         other_volume: Mutex::default(),
         stuck_at: Mutex::default(),
+        taken: AtomicU64::new(0),
         at_size: Mutex::default(),
     });
-    let build_output = BuildOutput::on(Some(computer.clone()), Duration::from_millis(300));
+    let build_output = BuildOutput::on(
+        Some(computer.clone()),
+        Duration::from_millis(300),
+        RuleStore::in_folder(Some(folder.join("app-data"))),
+    );
     let app = tauri::test::mock_app();
     app.manage(build_output.clone());
     let turns = Turns::shared_with_nobody();
@@ -975,7 +983,8 @@ fn it_is_offered_on_a_mac_s_own_disk_alone() {
     let refused = desk.offer("incremental").unwrap_err();
     assert_eq!(refused["code"], "build-output-not-offered");
 
-    let elsewhere = BuildOutput::on(None, Duration::ZERO).read(&desk.main(), true);
+    let elsewhere =
+        BuildOutput::on(None, Duration::ZERO, RuleStore::in_folder(None)).read(&desk.main(), true);
     let told = serde_json::to_value(elsewhere).unwrap();
     assert_eq!(told, json!({ "kind": "not-offered", "why": "system" }));
 }
@@ -1026,4 +1035,177 @@ fn a_figure_nobody_asks_after_or_of_another_repository_is_given_up() {
     }
     assert!(desk.read(false)["figure"].is_null(), "nobody asked");
     assert!(!desk.at_rest(true)["figure"].is_null());
+}
+
+/// A disk with this many GB free, each file of the desk standing for one.
+fn with_free(desk: &Desk, gigabytes: u64) {
+    desk.computer.taken.store(0, SeqCst);
+    let untaken = desk.computer.volume(&desk.main()).unwrap().free;
+    let taken = untaken - gigabytes * 1_000_000_000;
+    desk.computer.taken.store(taken, SeqCst);
+}
+
+impl Desk {
+    /// Through the door, as the page does it.
+    fn set_rule(&self, amount: &Value) -> Result<Value, Value> {
+        let input = json!({ "repositoryPath": self.main(), "amount": amount });
+        let offer = self.ask(
+            "build_output_rule_set",
+            &json!({ "ask": "offer", "input": input }),
+        )?;
+        self.ask(
+            "build_output_rule_set",
+            &json!({ "ask": "press", "id": offer["id"] }),
+        )
+    }
+
+    /// One look of the watch, which no test starts.
+    fn check(&self) {
+        let door = self.app.state::<Door>().inner().clone();
+        self.build_output
+            .check_all(&door, &|| Running::of(self.app.handle()));
+    }
+
+    fn rule(&self) -> Value {
+        self.read(false)["rule"].clone()
+    }
+
+    fn begun_by_the_rule(&self) -> Vec<String> {
+        let lines = self.log().into_iter();
+        lines
+            .filter(|line| line["by"] == "rule")
+            .map(|line| line["will"]["step"].as_str().unwrap().to_string())
+            .collect()
+    }
+}
+
+#[test]
+fn nothing_goes_by_itself_until_a_person_sets_the_rule() {
+    let desk = desk();
+    let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+    with_free(&desk, 1);
+    desk.check();
+    assert!(profile.join("incremental").exists());
+    let rule = desk.rule();
+    assert_eq!(rule["keepsFree"], Value::Null);
+    assert_eq!(rule["choices"], json!(["gb100", "gb200", "gb300"]));
+    assert_eq!(rule["checkedAt"], Value::Null);
+
+    desk.set_rule(&json!("gb100")).unwrap();
+    assert_eq!(desk.rule()["keepsFree"], "gb100");
+    desk.set_rule(&Value::Null).unwrap();
+    desk.check();
+    assert!(profile.join("incremental").exists(), "switched off again");
+}
+
+#[test]
+fn it_clears_under_the_amount_alone() {
+    let desk = desk();
+    let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+    desk.set_rule(&json!("gb100")).unwrap();
+    with_free(&desk, 101);
+    desk.check();
+    assert!(profile.join("incremental").exists(), "at 101");
+    assert_ne!(desk.rule()["checkedAt"], Value::Null);
+    with_free(&desk, 99);
+    desk.check();
+    assert!(!profile.join("incremental").exists(), "at 99");
+    assert!(profile.join("deps").exists(), "step one was enough");
+    assert_eq!(desk.begun_by_the_rule(), ["incremental"]);
+    let ending = &desk.at_rest(false)["lastClear"]["ending"];
+    assert_eq!(ending["kind"], "cleared");
+}
+
+#[test]
+fn it_ends_as_soon_as_the_amount_is_free_with_the_longest_unused_gone() {
+    let desk = desk();
+    let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
+    desk.set_rule(&json!("gb100")).unwrap();
+    with_free(&desk, 99);
+    desk.check();
+    assert!(!oldest.join("incremental").exists());
+    assert!(newer.join("incremental").exists());
+}
+
+#[test]
+fn every_folder_gives_its_cheap_part_before_any_goes_whole() {
+    let desk = desk();
+    let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
+    desk.set_rule(&json!("gb100")).unwrap();
+    // Two of the four `incremental` files short of the amount, and one more.
+    with_free(&desk, 95);
+    desk.check();
+    assert!(!newer.join("incremental").exists());
+    assert!(!oldest.join("deps").exists(), "one whole folder was enough");
+    assert!(newer.join("deps").exists());
+    let steps = desk.begun_by_the_rule();
+    assert_eq!(steps[..3], ["incremental", "incremental", "whole-profile"]);
+}
+
+#[test]
+fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
+    let desk = desk();
+    let busy = built(&desk.main().join("target/debug"), Duration::ZERO);
+    desk.set_rule(&json!("gb100")).unwrap();
+    with_free(&desk, 60);
+    desk.check();
+    assert_eq!(desk.rule()["isRunningOut"], false, "over half is free");
+    with_free(&desk, 40);
+    desk.set_rule(&json!("gb200")).unwrap();
+    desk.check();
+    assert_eq!(desk.rule()["isRunningOut"], true);
+    assert!(busy.join("incremental").exists());
+    assert!(desk.begun_by_the_rule().is_empty());
+    with_free(&desk, 300);
+    desk.check();
+    assert_eq!(desk.rule()["isRunningOut"], false);
+}
+
+#[test]
+fn a_disk_that_does_not_answer_leaves_the_time_of_the_last_check() {
+    let desk = desk();
+    desk.set_rule(&json!("gb100")).unwrap();
+    desk.check();
+    let before = desk.rule()["checkedAt"].clone();
+    std::thread::sleep(Duration::from_millis(5));
+    desk.computer.is_apfs.store(false, SeqCst);
+    desk.check();
+    desk.computer.is_apfs.store(true, SeqCst);
+    assert_eq!(desk.rule()["checkedAt"], before);
+    std::thread::sleep(Duration::from_millis(5));
+    desk.check();
+    assert_ne!(desk.rule()["checkedAt"], before);
+}
+
+#[test]
+fn a_repository_taken_off_the_list_is_left_alone() {
+    let desk = desk();
+    let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+    desk.set_rule(&json!("gb100")).unwrap();
+    with_free(&desk, 1);
+    let _elsewhere = crate::vault::EnforcedScope::granting(&[]);
+    desk.check();
+    assert!(profile.join("incremental").exists());
+}
+
+#[test]
+fn an_amount_this_disk_is_not_offered_is_refused() {
+    let desk = desk();
+    let refused = desk.set_rule(&json!("gb25")).unwrap_err();
+    assert_eq!(refused["code"], "build-output-no-such-amount");
+    assert!(desk.set_rule(&json!("gb1")).is_err());
+    assert_eq!(desk.rule()["keepsFree"], Value::Null);
+}
+
+#[test]
+fn the_choice_has_its_line_and_no_path_in_it() {
+    let desk = desk();
+    desk.set_rule(&json!("gb200")).unwrap();
+    let log = desk.log();
+    assert_eq!(log[0]["act"], "build_output_rule_set");
+    assert_eq!(log[0]["will"]["before-gb"], 0);
+    assert_eq!(log[0]["will"]["keep-free-gb"], 200);
+    assert!(!log[0].to_string().contains("main"), "{}", log[0]);
 }

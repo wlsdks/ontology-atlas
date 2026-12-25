@@ -41,6 +41,8 @@ export interface WorkStatusOperations {
 export interface WorkStatusActs {
   /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
   build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+  /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
+  build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
   /** Asks one development server that an agent session started to end, and says whether it did. */
   server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
@@ -167,6 +169,16 @@ unknown: number, };
 export type AgentTool = "claudeCode" | "codex";
 
 /**
+ * An amount of free space a person can have kept.
+ */
+export type Amount = "gb25" | "gb50" | "gb100" | "gb200" | "gb300";
+
+/**
+ * An [`Amount`], as the page is told it.
+ */
+export type AmountKept = "gb25" | "gb50" | "gb100" | "gb200" | "gb300";
+
+/**
  * The base branch a caller names, unchecked: whoever hands it to Git refuses one that could be read
  * as an option or a path.
  */
@@ -237,7 +249,11 @@ clearing: BuildOutputClearing | null,
 /**
  * The last clear since Atlas started, `null` before the first.
  */
-lastClear: LastBuildOutputClear | null, };
+lastClear: LastBuildOutputClear | null,
+/**
+ * `null` where what the person chose could not be read.
+ */
+rule: BuildOutputRuleTold | null, };
 
 export type BuildOutputReadInput = { repositoryPath: AskedRepository,
 /**
@@ -245,6 +261,38 @@ export type BuildOutputReadInput = { repositoryPath: AskedRepository,
  * free space alone; a figure nobody asks after for 15 seconds is given up.
  */
 readsFigure: boolean, };
+
+/**
+ * What the rule of a repository is from now on.
+ */
+export type BuildOutputRuleSet = { keepsFree: AmountKept | null, };
+
+export type BuildOutputRuleSetInput = { repositoryPath: AskedRepository,
+/**
+ * One of the amounts the read offers; `null` switches the rule off.
+ */
+amount?: Amount | null, };
+
+/**
+ * Whether Atlas clears by itself in this repository, and how that goes.
+ */
+export type BuildOutputRuleTold = {
+/**
+ * Under how much free space it clears; `null` while the rule is off, as it is until a person sets it.
+ */
+keepsFree: AmountKept | null,
+/**
+ * The amounts to choose from on this disk.
+ */
+choices: Array<AmountKept>,
+/**
+ * When the disk was last asked, about once a minute; `null` before the first time.
+ */
+checkedAt: Moment | null,
+/**
+ * Nothing safe is left to clear and less than half the amount is free.
+ */
+isRunningOut: boolean, };
 
 /**
  * How much a press clears.

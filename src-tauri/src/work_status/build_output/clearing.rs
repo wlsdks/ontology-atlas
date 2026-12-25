@@ -121,6 +121,10 @@ impl BuildOutput {
     }
 
     fn told_as_ended(&self, root: &Path, ending: ClearEnding) {
+        // A rule that finds nothing says nothing: what it or a press cleared before stands.
+        if self.1.is_some() && ending == ClearEnding::NothingToClear {
+            return;
+        }
         let mut now = self.now();
         let told = now.repositories.entry(root.to_path_buf()).or_default();
         told.last_clear = Some(LastBuildOutputClear {
@@ -136,6 +140,9 @@ impl Folder {
         self.press.begin();
         if self.press.of.phase() != Some(ClearPhase::Clearing) {
             return Err(FolderNotCleared::Stopped);
+        }
+        if self.press.of.has_made_room(self.press.free()) {
+            return Err(FolderNotCleared::Stays);
         }
         self.check()
     }
