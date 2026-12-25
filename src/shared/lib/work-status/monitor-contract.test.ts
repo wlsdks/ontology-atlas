@@ -31,7 +31,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 600_000,
           endedAtMs: NOW_MS - 599_000,
           failed: false,
-          files: [{ worktreeId: 'feat-export-csv', path: 'src/export/rows.ts', act: 'read' }],
         },
         {
           seq: 0,
@@ -40,7 +39,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 120_000,
           endedAtMs: NOW_MS - 119_000,
           failed: false,
-          files: [{ worktreeId: 'feat-export-csv', path: 'src/export/csv.ts', act: 'change' }],
         },
         {
           seq: 1,
@@ -49,7 +47,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 45_000,
           endedAtMs: null,
           failed: false,
-          files: [],
         },
       ],
     },
@@ -66,7 +63,6 @@ const TRAIL: StepTrailRead = {
           startedAtMs: NOW_MS - 90_000,
           endedAtMs: NOW_MS - 80_000,
           failed: true,
-          files: [],
         },
       ],
     },
@@ -104,10 +100,6 @@ const LIGHTS: FieldLightsRead = {
     {
       dot: 0,
       path: 'src/export/csv.ts',
-      hands: [
-        { pid: 301, subagent: null, readAtMs: NOW_MS - 200_000, changedAtMs: NOW_MS - 119_000 },
-        { pid: 301, subagent: 1, readAtMs: NOW_MS - 240_000, changedAtMs: null },
-      ],
       uncommitted: [
         { worktreeId: 'feat-export-csv', changedAtMs: NOW_MS - 119_000 },
         { worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 700_000 },
@@ -118,15 +110,13 @@ const LIGHTS: FieldLightsRead = {
     {
       dot: 4,
       path: 'src/dates/format.ts',
-      hands: [{ pid: 302, subagent: null, readAtMs: NOW_MS - 400_000, changedAtMs: null }],
-      uncommitted: [],
+      uncommitted: [{ worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 400_000 }],
       isNew: false,
       isFolder: false,
     },
     {
       dot: 11,
       path: 'notes/',
-      hands: [],
       uncommitted: [{ worktreeId: 'feat-export-csv', changedAtMs: null }],
       isNew: true,
       isFolder: true,
@@ -146,9 +136,9 @@ const LOAD: LoadRead = {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
-    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', processes: 1, folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
-    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
-    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', processes: 2, folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
+    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
+    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
+    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
   ],
   outsidePrograms: {
     programs: [

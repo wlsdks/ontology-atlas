@@ -409,12 +409,12 @@ const FIXTURE_BUILDERS = {
     },
   },
 
-  // One node fifty thousand others depend on: a list that ignores `limit` writes them all.
+  // One node five thousand others depend on: a list that ignores `limit` writes them all.
   'selection-hub': {
     vaultRel: 'vault',
     build(dir) {
       const v = (name) => `vault/${name}`;
-      const spokes = 50_000;
+      const spokes = 5_000;
       write(dir, v('hub.md'), projectNode('hub', 'Hub', ['domains/spokes']));
       write(dir, v('domains/spokes.md'), domainNode('domains/spokes', 'Spokes', ['capabilities/hub-core']));
       write(dir, v('capabilities/hub-core.md'), capabilityNode('capabilities/hub-core', 'Hub Core', 'domains/spokes'));

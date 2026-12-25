@@ -4,7 +4,7 @@
 
 use agent_writes::{
     Arguments, Asking, Because, Copies, HostedRequest, HostedVerdict, OpenedFolders, Placed,
-    Review, ToolCall, ToolName, TurnRemovals, Undo, WriteVerdict,
+    Review, ToolCall, ToolName, TurnRemovals, Undo, WriteVerdict, first_path,
 };
 use serde_json::{Value, json};
 
@@ -50,7 +50,7 @@ fn told(verdict: HostedVerdict) -> Value {
 
 fn hosted(request: &HostedRequest<'_>, vault: Option<&str>, project: Option<&str>) -> Value {
     let opened = OpenedFolders::new(vault.unwrap_or_default(), project);
-    told(request.verdict(&opened, |_| Copies::EveryFile))
+    told(request.write_verdict(&opened, |_| Copies::EveryFile))
 }
 
 fn answer_to(tool: &str, arguments: &Arguments, place: &Value) -> Value {
@@ -63,6 +63,7 @@ fn answer_to(tool: &str, arguments: &Arguments, place: &Value) -> Value {
             kind: Some("other"),
             review,
             path: None,
+            listed: &[],
             placed: Placed::Elsewhere,
             arguments,
             atlas_server: Some("atlas-vault"),
@@ -167,6 +168,7 @@ fn every_request_answers_what_the_page_answered() {
                 _ => Review::Permission,
             },
             path: text("filePath"),
+            listed: &[],
             placed: match text("pathVerdict") {
                 Some("allow-inside-vault") => Placed::InVault,
                 _ => Placed::Elsewhere,
@@ -247,6 +249,7 @@ fn removal(arguments: &Arguments, removals: TurnRemovals) -> HostedRequest<'_> {
         kind: Some("other"),
         review: Review::OntologyWrite,
         path: None,
+        listed: &[],
         placed: Placed::Elsewhere,
         arguments,
         atlas_server: Some("atlas-vault"),
@@ -260,7 +263,7 @@ fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
     let opened = OpenedFolders::new("/vault", None);
     let confirmed = arguments(&json!({ "slug": "capabilities/old", "confirm": true }));
     let verdict = |removals| {
-        removal(&confirmed, removals).verdict(&opened, |_| panic!("a removal edits no file"))
+        removal(&confirmed, removals).write_verdict(&opened, |_| panic!("a removal edits no file"))
     };
     let applies = HostedVerdict::Applies {
         target: "delete_concept".to_string(),
@@ -279,7 +282,7 @@ fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
     let dry_run = arguments(&json!({ "slug": "capabilities/old" }));
     assert_eq!(
         removal(&dry_run, TurnRemovals::Counted { so_far: 5 })
-            .verdict(&opened, |_| Copies::EveryFile),
+            .write_verdict(&opened, |_| Copies::EveryFile),
         HostedVerdict::Applies {
             target: "delete_concept".to_string(),
             removes: None,
@@ -301,10 +304,10 @@ fn a_hosted_edit_waits_when_no_undo_copies_its_file() {
     };
     let opened = OpenedFolders::new("/vault", None);
     assert_eq!(
-        edit.verdict(&opened, |_| Copies::NotEvery),
+        edit.write_verdict(&opened, |_| Copies::NotEvery),
         HostedVerdict::Asks
     );
-    let applies = edit.verdict(&opened, |file| {
+    let applies = edit.write_verdict(&opened, |file| {
         assert_eq!(file, "/vault/a.md");
         Copies::EveryFile
     });
@@ -364,7 +367,6 @@ fn every_step_of_a_map_build_applies_in_both_shapes_a_hosted_agent_sends() {
             "rename_concept",
             json!({ "oldSlug": slug, "newKind": "element", "domain": "domains/billing", "confirm": true }),
         ),
-        ("validate_vault", json!({})),
         (
             "connect_project_source",
             json!({ "projectSlug": "project" }),
@@ -388,15 +390,16 @@ fn every_step_of_a_map_build_applies_in_both_shapes_a_hosted_agent_sends() {
         let name = format!("mcp__atlas-vault__{tool}");
         HostedRequest {
             tool: Some(&name),
+            path: first_path(&given),
             kind: Some(kind),
             name_is,
             review: match tool {
-                "analyze_repo_structure" | "infer_imports" | "validate_vault" => Review::Permission,
+                "analyze_repo_structure" | "infer_imports" => Review::Permission,
                 _ => Review::OntologyWrite,
             },
             ..removal(&given, TurnRemovals::Counted { so_far: 0 })
         }
-        .verdict(&opened, |_| Copies::NotEvery)
+        .write_verdict(&opened, |_| Copies::NotEvery)
     };
     for (kind, name_is) in [("other", ToolName::Stated), ("execute", ToolName::Verified)] {
         for (tool, given) in &steps {

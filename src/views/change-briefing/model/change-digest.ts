@@ -222,13 +222,14 @@ function pickNotable(changes: readonly DigestChange[]): NotableChange[] {
  * Groups by the label in each title, or by top-level directory when under half the titles carry one;
  * the seven largest are named and the rest join one last group. O(changes × paths + groups log groups).
  */
-export function buildChangeDigest(commits: readonly BriefingCommit[], conceptsByPath: ReadonlyMap<string, readonly string[]>, conceptDocuments: ReadonlySet<string> = new Set(), isLookedAt: (path: string) => boolean = () => true): ChangeDigest {
+export function buildChangeDigest(commits: readonly BriefingCommit[], conceptsByPath: ReadonlyMap<string, readonly string[]>, conceptDocuments: ReadonlySet<string> = new Set(), isLookedAt: (path: string) => boolean = () => true, isHistoryCut = false): ChangeDigest {
   const changes: DigestChange[] = commits.map(commit => ({
     commit,
     number: pullRequestNumber(commit.subject),
     files: new Set(commit.paths).size,
     concepts: [...new Set(commit.paths.flatMap(path => conceptsByPath.get(path) ?? []))],
-    notLookedAt: !commit.paths.every(isLookedAt),
+    /* The read leaves out the files of the commit a shallow clone cannot compare. */
+    notLookedAt: !commit.paths.every(isLookedAt) || (isHistoryCut && commit.paths.length === 0),
     editsDocuments: commit.paths.some(path => conceptDocuments.has(path)),
     type: commitType(commit.subject, commit.message),
   }));

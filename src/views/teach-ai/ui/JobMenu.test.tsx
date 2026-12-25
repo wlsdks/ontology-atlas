@@ -15,17 +15,18 @@ const words = messages.teachAi;
 function show(over: Partial<JobWork> = {}, acts: Partial<JobActs> = {}) {
   const given = { rename: vi.fn(async () => null as string | null), lookAt: vi.fn(() => null), remove: vi.fn(async () => null as string | null), ...acts };
   const works = [{ ...newWork('a', 'Quotes', 'q.md'), ...over }, newWork('b', 'Refunds', 'r.md')];
+  const onCopy = vi.fn();
   const strip = createRef<HTMLDivElement>();
   const page = (open: string) => (
     <IntlProvider locale="ko" messages={messages}>
      <ToastProvider>
       <button type="button">elsewhere</button>
-      <JobTabs works={works} open={open} isAdding={false} first={{ text: '', run: null, trouble: null }} strip={strip} acts={given} onOpen={() => undefined} onOpenNew={() => undefined} />
+      <JobTabs works={works} open={open} isAdding={false} first={{ text: '', run: null, trouble: null }} strip={strip} acts={given} onCopy={onCopy} onOpen={() => undefined} onOpenNew={() => undefined} />
      </ToastProvider>
     </IntlProvider>
   );
   const { rerender } = render(page('a'));
-  return { ...given, goTo: (open: string) => rerender(page(open)) };
+  return { ...given, onCopy, goTo: (open: string) => rerender(page(open)) };
 }
 const tab = (name = 'Quotes') => screen.getByRole('tab', { name });
 const openMenu = (row: string) => {
@@ -44,7 +45,7 @@ it('opens under the job on screen alone, and never from a double click that open
   expect(screen.queryByRole('menu')).toBeNull();
   fireEvent.click(tab());
   expect(screen.getByRole('menu')).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: words.name.press }));
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: words.copy.press }));
   fireEvent.click(tab());
   expect(tab().getAttribute('aria-expanded')).toBe('false');
 });
@@ -54,6 +55,19 @@ it('is not offered on a job whose file cannot be read', () => {
   fireEvent.click(tab());
   expect(screen.queryByRole('menu')).toBeNull();
   expect(tab().hasAttribute('aria-haspopup')).toBe(false);
+});
+
+it('copies the rules of a job that has a file and goes back to its tab, and offers no copy of one without', () => {
+  const { onCopy } = show();
+  openMenu(words.copy.press);
+  expect(onCopy).toHaveBeenCalledWith('q.md');
+  expect(tab().getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(tab());
+  cleanup();
+  show({ jobPath: null });
+  fireEvent.click(tab());
+  expect(screen.queryByRole('menuitem', { name: words.copy.press })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: words.name.press }));
 });
 
 it('leaves by Escape with the focus on the tab, and by a press elsewhere, with nothing changed', () => {

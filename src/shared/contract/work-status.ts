@@ -14,7 +14,7 @@ export interface WorkStatusOperations {
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-  /** What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went. */
+  /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
   /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
   work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
@@ -71,7 +71,7 @@ folder: Array<PlainText>, load: SessionLoad, };
 
 export type AgentSessionRow = {
 /**
- * The worktree the session's own folder lies in.
+ * The worktree the session's own folder lies in, or the task under `inTasks`.
  */
 worktreeId: string, pid: number,
 /**
@@ -116,7 +116,12 @@ readSerial: number,
  * Absent when the ask already held `readSerial`: nothing changed since. Absent from every
  * `refused` answer.
  */
-rows?: Array<AgentSessionRow>, };
+rows?: Array<AgentSessionRow>,
+/**
+ * The sessions in the folder of a task Atlas started that is no worktree of the repository
+ * asked for, each with its task's id as `worktreeId`. Absent with `rows`, and when none is.
+ */
+inTasks?: Array<AgentSessionRow>, };
 
 /**
  * How the last read of the list went: what the status line says beside its switch.
@@ -204,6 +209,11 @@ export type AskedRepository = string;
  * does not answer would freeze the window.
  */
 export type AskedVault = string;
+
+/**
+ * `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
+ */
+export type Attached = { attach: number, cols: number, rows: number, };
 
 export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
 
@@ -461,9 +471,9 @@ export type FieldLeaf = { firstDot: number, dots: number, pitch: number, };
  */
 export type FieldLight = { dot: number, path: string,
 /**
- * Newest act first, one entry a hand.
+ * Newest change first, one entry a worktree.
  */
-hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
+uncommitted: Array<FieldUncommitted>,
 /**
  * Not in Git yet.
  */
@@ -472,8 +482,6 @@ isNew: boolean,
  * A new folder that is a repository of its own, drawn as one dot.
  */
 isFolder: boolean, };
-
-export type FieldLightHand = { readAtMs: number | null, changedAtMs: number | null, pid: number, subagent: number | null, };
 
 export type FieldLightsRead = {
 /**
@@ -679,10 +687,6 @@ name: PlainText | null,
  */
 script: PlainText | null,
 /**
- * How many processes the row stands for; more than one is never a session's and has no Stop.
- */
-processes: number,
-/**
  * The name of its working folder, after the name of one above it when that tells more; empty
  * when there is none to show.
  */
@@ -696,7 +700,8 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * The process a stop names, with the start and the ports of this row; none: no Stop for it.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it, as
+ * for every row of more than one process.
  */
 stopPid: number | null, };
 
@@ -771,20 +776,6 @@ groups: Array<LoadGroup>,
 stepCpuCores?: number | null, };
 
 export type SnapshotStatus = "ready" | Unread;
-
-/**
- * A tracked file a step certainly opened.
- */
-export type StepFile = { worktreeId: string,
-/**
- * Relative to that worktree, in Git's `/` spelling.
- */
-path: string, act: StepFileAct, };
-
-/**
- * What a step did to a file it opened.
- */
-export type StepFileAct = "read" | "change";
 
 /**
  * A step's kind, from its command's words alone and only when certain. The page's `compiling`
@@ -887,11 +878,7 @@ export type TrailStep = {
  * Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
  * numbers.
  */
-seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean,
-/**
- * At most 20; empty when it named none, or none for certain, or it failed.
- */
-files: Array<StepFile>, };
+seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean, };
 
 /**
  * Why nothing was read of a repository.
@@ -904,7 +891,11 @@ export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktre
 
 export type WorkStatusActivityStampsInput = { repositoryPath: AskedRepository, baseBranch?: AskedBranch | null, };
 
-export type WorkStatusAgentSessionsInput = { repositoryPath: AskedRepository,
+export type WorkStatusAgentSessionsInput = {
+/**
+ * None asks for the started tasks alone, where the page has no repository to read.
+ */
+repositoryPath?: AskedRepository | null,
 /**
  * The serial of the answer the page holds, a plain integer and nothing else: an answer that
  * has not changed since comes without rows.

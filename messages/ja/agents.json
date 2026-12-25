@@ -1,7 +1,7 @@
 {
   "workspace": {
     "aria": "エージェントとモデルの表示",
-    "agents": "会話エージェント",
+    "agents": "エージェント",
     "mcp": "MCP接続",
     "models": "モデル"
   },
@@ -14,7 +14,7 @@
       "loginUnconfirmed": "サインイン未確認",
       "noInAppChat": "アプリ内チャットなし・MCPで接続",
       "noAcp": "アプリ内チャットなし",
-      "signIn": "要サインイン",
+      "signIn": "未サインイン",
       "checking": "確認中",
       "cantDetect": "検出できません",
       "install": "未インストール",
@@ -26,7 +26,6 @@
     "chatAction": {
       "chat": "チャットを開く",
       "signInGuide": "サインイン方法",
-      "install": "インストール",
       "installGuide": "インストール方法",
       "check": "確認して直す",
       "chatName": "チャットを開く（{agent}）"
@@ -59,9 +58,6 @@
       "copyConfig": "設定をコピー",
       "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます",
       "copyCommand": "コマンドをコピー"
-    },
-    "line": {
-      "found": "このコンピュータで見つかりました"
     },
     "server": {
       "title": "このフォルダのMCPサーバ",
@@ -213,77 +209,36 @@
     }
   },
   "chat": {
-    "lede": "マップの横で会話するエージェントを選び、準備します。",
     "listLabel": "コーディングエージェント",
-    "here": "このコンピューターにある",
-    "available": "インストールすると使える",
-    "notHere": "このアプリではまだ会話できません",
-    "hereEmpty": "このコンピューターで見つかったエージェントはまだありません",
     "detecting": "このコンピューターでエージェントを探しています…",
     "empty": {
       "title": "会話できるエージェントがまだありません",
       "body": "ここからClaudeをインストールしてサインインまでできます。すでにエージェントがある場合は、もう一度探してください。"
     },
     "website": "ウェブサイト",
-    "stepsTitle": "会話までの準備",
-    "steps": {
-      "install": "インストール",
-      "signIn": "サインイン",
-      "chat": "会話"
-    },
-    "stepState": {
-      "done": "完了",
-      "current": "現在のステップ",
-      "todo": "残りのステップ"
-    },
     "signedIn": "サインイン済み",
-    "mcpTitle": "エージェントのターミナルで",
     "toMcp": "MCP接続を開く",
-    "nextEyebrow": "次にすること",
     "next": {
-      "chat": {
-        "title": "会話を開けます",
-        "body": "マップ横の会話パネルで、このフォルダーを使ってすぐ作業できます。"
-      },
       "loginUnconfirmed": {
-        "title": "サインインを確認できませんでした",
         "body": "会話を開けばサインイン済みかすぐわかります。止まったら接続確認が原因を探します。"
       },
-      "checking": {
-        "title": "サインイン状態を確認中",
-        "body": "まもなく次のステップがここに表示されます。"
-      },
       "signInTerminal": {
-        "title": "ターミナルでサインインします",
         "body": "{agent}はターミナルのサインインをそのまま使います。下のコマンドでサインインしてから「エージェントを再検出」を押します。"
       },
       "signInGuide": {
-        "title": "サインインします",
         "body": "{agent}の案内どおりにサインインしてから「エージェントを再検出」を押します。"
       },
-      "installHere": {
-        "title": "アプリのフォルダーにインストールします",
-        "body": "実行する固定コマンドを先に表示します。このコンピューターのほかの場所は変えません。"
-      },
       "installGuide": {
-        "title": "インストールします",
         "body": "{agent}の案内どおりにインストールしてから「エージェントを再検出」を押します。"
       },
       "cantDetect": {
-        "title": "実行できるか確認できませんでした",
         "body": "インストール案内を確認するか、インストール済みなら「エージェントを再検出」を押します。"
       },
       "needsNode": {
-        "title": "Node.jsが必要です",
         "body": "「確認して直す」でアプリのフォルダーにNode.jsをインストールし、ダウンロードのハッシュを確認します。"
       },
       "needsUv": {
-        "title": "uvが必要です",
         "body": "「確認して直す」が足りないものを示し、アプリが直せるものはその場で直します。"
-      },
-      "detecting": {
-        "title": "このコンピューターで検出中",
-        "body": "まもなく次のステップがここに表示されます。"
       },
       "noChat": {
         "title": "アプリ内の会話はまだありません",
@@ -293,30 +248,31 @@
     "command": "ターミナルで実行するコマンド",
     "copyCommand": "コピー",
     "copyCommandName": "コマンドをコピー：{command}",
-    "factsTitle": "このエージェント",
     "details": "詳細",
     "facts": {
-      "launch": "実行方式",
-      "program": "プログラム",
-      "adapter": "アダプタ",
+      "adapter": "接続ツール",
       "guard": "書き込み確認",
       "license": "ライセンス",
       "proprietary": "プロプライエタリ",
       "verified": "Atlasでの検証",
-      "npx": "npmパッケージ（npx）",
-      "uvx": "Pythonパッケージ（uvx）",
-      "binary": "実行ファイル",
       "notFound": "このコンピューターで見つかりません",
       "guardOn": "アプリの権限確認を通ります",
       "guardOff": "アプリの権限確認の外で動きます",
-      "verifiedYes": "検証済み",
       "verifiedNo": "未検証",
       "none": "なし"
     },
-    "mcpBody": "エージェントが自分のターミナルからこのフォルダーのコンセプトを読み書きします。アプリ内の会話とは別に接続します。",
     "mcpNone": "AtlasはこのエージェントのMCP設定ファイルを書きません。エージェントの案内どおりにこのフォルダーのMCPサーバーを追加します。",
-    "showNotHere": "まだ会話できないエージェント{count}件を表示",
-    "hideNotHere": "まだ会話できないエージェントを隠す"
+    "ownSignIn": "ターミナルとは別のサインイン",
+    "terminalSignIn": "ターミナルと同じサインイン",
+    "needsAccount": "Claudeの有料プランかAnthropic Consoleのアカウントが必要です。",
+    "pickWay": "選ぶとブラウザが開きます",
+    "waiting": "ブラウザでサインインを終えてください",
+    "waitingNext": "終えると自動で次に進みます",
+    "stop": "やめる",
+    "others": "ほかのエージェント{count}件",
+    "hideOthers": "ほかのエージェントを隠す",
+    "more": "{agent}のチャットのその他の操作",
+    "errorDetails": "エラーの内容"
   },
   "mcp": {
     "lede": "一度接続すれば、コーディングエージェントが自分のターミナルで作業する前にこのマップを読みます。",
@@ -359,7 +315,7 @@
     "usedInMany": "{count}件のプロジェクトで使用",
     "computer": "ターミナルのアカウント",
     "menu": "{name}のメニュー",
-    "chatRow": "地図の横のチャット",
+    "chatRow": "マップ横のチャット",
     "chatOwn": "別にサインイン済み",
     "program": "プログラム",
     "change": "変更",

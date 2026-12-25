@@ -34,6 +34,11 @@ not affiliated with, sponsored by, or endorsed by any of them. It names them onl
 to say what it interoperates with, which is the accurate way to describe an
 integration and the only reason they appear.
 
+Git and the Git logo are either registered trademarks or trademarks of Software
+Freedom Conservancy, Inc., corporate home of the Git Project, in the United States
+and/or other countries. Atlas runs the `git` a person has installed; it carries
+none of Git's code, changes nothing in it, and does not use its logo.
+
 Names are one thing and marks are another. A service's own glyph appears only
 where that service's published brand guideline was read and permits monochrome
 use to show an integration; every other row falls back to a generic connector

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import type { AgentSessionRow, AgentSessionsRead, AgentSteps, AgentSubagents } from '@/shared/contract/work-status';
-import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
+import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, STARTED_TASKS_ALONE, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
@@ -28,6 +28,15 @@ describe('useAgentSessions', () => {
     await settle(SESSIONS_ASK_MS * 3);
     expect(native.readAgentSessions).toHaveBeenCalledTimes(4);
     expect(native.setAgentSessionsRead.mock.calls).toEqual([[true]]);
+  });
+
+  it('asks for the started tasks alone without a repository, and hands over their sessions apart', async () => {
+    const inTasks = [{ worktreeId: 'task-1', pid: 9, state: 'waitingApproval' as const }];
+    native.readAgentSessions.mockResolvedValue({ ...WAITING, rows: [], inTasks });
+    const { result } = renderHook(() => useAgentSessions(STARTED_TASKS_ALONE, true));
+    await settle(0);
+    expect(native.readAgentSessions).toHaveBeenLastCalledWith(null, null, false);
+    expect(result.current).toMatchObject({ status: 'read', rows: [], inTasks });
   });
 
   it('says the read failed, keeping its rows, when the runtime refuses an ask', async () => {

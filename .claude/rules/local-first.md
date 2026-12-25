@@ -1,27 +1,28 @@
 # No Atlas server: what stays on disk, what leaves
 
-> Auto-loaded. Layer 1: choose one Markdown folder and begin; `forbidden.md`
-> owns Layer 2. Public copy never says "local-first" (`4ec978df`).
+> Auto-loaded. `forbidden.md` owns Layer 2. Public copy never says "local-first" (`4ec978df`).
 
 ## Layer 1 promises
 
 1. **Start without a gate.** `pnpm desktop:dev` opens a usable first screen;
    no login or access check.
-2. **Choose a folder and continue.** The app opens a Markdown folder into the
+2. **Choose a folder.** The app opens a Markdown folder into the
    map and editing; the website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, the app's index;
-   - each folder's last map place, lost without harm;
+   - each folder's last place: map, Merged; lost without harm;
    - agent chats, which Remove and Reconnect keep;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
    - a started work's worktree, beside its repository, and its branch, until
      the person removes them;
-   - one line per started work (`hosted-agent-terminal` names its parts) until
-     it is taken off the list or Git no longer lists its worktree;
+   - a line per started work (repository, worktree, branch, what the work was
+     in at most 80 characters, the name if the person typed one, tool,
+     conversation ids, start time) until the person takes it off the list or its
+     folder is gone and Git no longer lists it;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
@@ -37,13 +38,13 @@
   and logs each transfer locally.
 - ACP, external MCP and agents in terminals talk to their own provider; never claim
   `.ontology-atlas/llm-audit.jsonl` covers that traffic.
+- Never send vault data without the user knowing.
 
 ## While writing code
 
-- Use vault files alone: what seems to need a backend is Markdown on disk.
 - File access goes in Rust (`src-tauri/src/open_vault/`); only
-  `src/shared/lib/open-vault/` calls it, and the page reads no note.
-- Frontmatter is the schema; no second canonical store. IndexedDB holds only
+  `src/shared/lib/open-vault/` calls it.
+- No second canonical store. IndexedDB holds only
   folder records (path, counts, kind, map picture), preferences live in
   localStorage, the derived index only what files recompute: no user
   state, edits, approvals or drafts. The files on disk win.

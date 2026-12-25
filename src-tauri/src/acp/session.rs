@@ -5,7 +5,8 @@
 pub(crate) mod agent_process;
 mod ending;
 pub(crate) mod fix_scope;
-pub(crate) mod permission_verdict;
+pub(crate) mod hosted_agents;
+pub(crate) mod placement;
 mod registry;
 mod requests;
 mod runtime_removal;
@@ -21,19 +22,17 @@ pub(crate) use runtime_removal::BusyChat;
 pub(crate) use stream::AcpStreamEvent;
 
 use crate::acp;
+use crate::acp::launch::codex_config::{self, VaultServer};
 use crate::vault::{GrantedVault, vault_root_rejection};
 use crate::{connectors, git};
 #[cfg(test)]
 use machine_calls::process_key::ProcessKey;
-use permission_verdict::{
-    command_reads_inside_project, permission_verdict_for_session, verdict_wire_name,
-};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use stream::{AcpStream, DEAD_SESSION_WINDOW, LineWatch, spawn_acp_line_pump};
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 
 /// How long a line waits for its agent to read it: as long as the screen waits for an answer
 /// (`CALL_TIMEOUT_MS` in `acp-client.ts`), so its "not responding" message stays true.
@@ -69,15 +68,16 @@ fn adapter_command(
 )]
 #[tauri::command(async)]
 pub(crate) fn acp_start(
-    app: AppHandle,
     webview: tauri::Webview,
     sessions: State<'_, AcpSessions>,
     runtime_id: String,
     cwd: String,
     fix_id: Option<String>,
+    vault_server_asks: bool,
     on_event: AcpStream,
 ) -> Result<String, String> {
     crate::blocking::in_place(|| {
+        let app = webview.app_handle();
         // Read before the slow work below, so a reload during it is seen at registration.
         let page = sessions.page_of(webview.label());
         let (root, fix) = match fix_id {
@@ -90,7 +90,7 @@ pub(crate) fn acp_start(
                 (root.into_path(), None)
             }
             Some(fix_id) => {
-                let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;
+                let (folder, fix) = fix_scope::begin(app, &runtime_id, fix_id, &cwd)?;
                 (folder, Some(fix))
             }
         };
@@ -199,9 +199,25 @@ pub(crate) fn acp_start(
             &spawned.path_env,
         );
         command.env(isolation_env, isolation_dir);
-        if let Some(start) = fix.as_ref().and_then(|fix| fix.agent.as_ref()) {
-            command.envs(start.env.iter().map(|(name, value)| (name, value)));
+        let fix_agent = fix.as_ref().and_then(|fix| fix.agent.as_ref());
+        let mut told = fix_agent.map_or_else(Vec::new, |start| start.env.clone());
+        if runtime_id == "codex-acp" {
+            let server = if vault_server_asks {
+                VaultServer::Handed
+            } else {
+                VaultServer::NotHanded
+            };
+            let program = app
+                .try_state::<codex_config::FindServerProgram>()
+                .and_then(|find| find.0(app));
+            codex_config::AtlasServers {
+                handed: server,
+                program: program.as_deref(),
+                project_settings: &codex_config::project_settings(&root),
+            }
+            .add_to(&mut told);
         }
+        command.envs(told);
 
         let (mut child, key) = acp::session::agent_process::start(&mut command)
             .map_err(|err| format!("spawn-failed:{err}"))?;
@@ -348,41 +364,6 @@ pub(crate) fn acp_start(
 
         Ok(session_id)
     })
-}
-
-/// Off the main thread: for a fix session the answer reads the fix again from Git.
-#[tauri::command(async)]
-pub(crate) fn acp_permission_verdict(
-    sessions: State<'_, AcpSessions>,
-    starts: State<'_, crate::workarounds::fix_worktree::FixStarts>,
-    session_id: String,
-    file_path: Option<String>,
-) -> String {
-    crate::blocking::in_place(|| {
-        let verdict =
-            permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
-        verdict_wire_name(verdict).to_string()
-    })
-}
-
-/// `allow-inside-code-folder` when a shell command only reads inside the session's code folder or
-/// vault (`shell_lookup`), else `ask`. `cwd` is where the adapter says it runs; without one it runs
-/// in the vault, the session's working folder.
-#[tauri::command]
-pub(crate) fn acp_command_verdict(
-    sessions: State<'_, AcpSessions>,
-    session_id: String,
-    command: String,
-    cwd: Option<String>,
-) -> String {
-    use acp::session::permission_verdict::PermissionVerdict;
-    let reads = command_reads_inside_project(&sessions, &session_id, &command, cwd.as_deref());
-    verdict_wire_name(if reads {
-        PermissionVerdict::AllowInsideCodeFolder
-    } else {
-        PermissionVerdict::Ask
-    })
-    .to_string()
 }
 
 /// How the screen starts the agent of fix session `session_id` so its commands run in the agent's

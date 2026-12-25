@@ -34,13 +34,13 @@ interface Job {
   atWork: Progress | null;
 }
 
-const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.name, asks: work.id !== open && openQuestions(work).length > 0, atWork: work.id === open ? null : progressOf(work) });
+const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.name, asks: work.id !== open && (openQuestions(work).length > 0 || work.talk?.state === 'asks'), atWork: work.id === open ? null : progressOf(work) });
 
 /** Whether the job without a name has its tab: it is on screen, it works, or something is to be read about it. */
 export const listsNewJob = (isAdding: boolean, first: FirstScreen) => isAdding || first.run !== null || first.trouble !== null;
 
-/** The jobs of the folder, last used first. */
-export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onOpenNew }: {
+/** The jobs of the folder, each in one place by its name. */
+export function JobTabs({ works, open, isAdding, first, strip, acts, onCopy, onOpen, onOpenNew }: {
   works: readonly JobWork[];
   /** `NEW_JOB` while the first screen stands. */
   open: string;
@@ -48,6 +48,7 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onO
   first: FirstScreen;
   strip: RefObject<HTMLDivElement | null>;
   acts: Pick<JobActs, 'rename' | 'lookAt' | 'remove'>;
+  onCopy: (jobPath: string) => void;
   onOpen: (id: string) => void;
   onOpenNew: () => void;
 }) {
@@ -94,6 +95,7 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onOpen, onO
           work={work}
           strip={strip}
           acts={acts}
+          onCopy={onCopy}
           onClose={(isToTab) => {
             setMenuOf(null);
             if (isToTab) toTab();

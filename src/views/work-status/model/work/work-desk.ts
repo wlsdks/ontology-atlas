@@ -1,5 +1,5 @@
 import { sleep } from '@/shared/lib/scheduling/sleep';
-import type { StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { SessionHue } from '../monitor-view';
 
@@ -17,6 +17,9 @@ export interface DeskParts<Shown extends DeskTerminal> {
   end: (terminal: string) => Promise<void>;
   /** Whether a program runs in the terminal beside the shell itself; `null` where the system does not say. */
   runsProgram: (terminal: string) => Promise<boolean | null>;
+  /** The colours a reload of the page left, by task. */
+  hues?: Readonly<Record<string, SessionHue>>;
+  keepHues?: (hues: Readonly<Record<string, SessionHue>>) => void;
   now: () => number;
   newId: () => string;
 }
@@ -59,6 +62,13 @@ export interface DeskState {
   answered: ReadonlySet<string>;
   /** Agent terminals whose session Claude Code's own list has named. */
   begun: ReadonlySet<string>;
+  /** Agent terminals in whose conversation an answer was seen. */
+  answeredBack: ReadonlySet<string>;
+  /**
+   * Agent terminals Continue opened that were given nothing to do yet. The answer before may have been cut
+   * short, which nothing says, so such an agent is not said to have finished.
+   */
+  reopened: ReadonlySet<string>;
   /** When this page first saw a task's agent gone, by task. */
   endedAtMs: Readonly<Record<string, number>>;
   /** Since when a task's agent is seen starting, by task. */
@@ -69,12 +79,16 @@ export interface DeskState {
   boxes: Readonly<Record<string, StartBox>>;
   /** Tasks the person ended while they were being started, until the list says they are over. */
   stopping: ReadonlySet<string>;
-  /** When a task was taken off the list, by task. Rust forgets it only once it can no longer be put back. */
+  /** When a task was taken off the list, by task. Its kept line went then; Rust forgets the task once it can no longer be put back. */
   takenOffAtMs: Readonly<Record<string, number>>;
   /** Programs that outlived their task's End, by task. */
   stillRun: Readonly<Record<string, number>>;
   /** Why the last press on a task did nothing. */
   refusal: { task: string; why: StartedWorkRefusal } | null;
+  /** Kept tasks of an earlier run that could not be read, so the list lacks them. */
+  lost: readonly LostLine[];
+  /** The person pressed to clear the damaged ones, and at least one stayed. */
+  isLostKeptOn: boolean;
 }
 
 /** `open` when the box for a new task is shown. */
@@ -116,20 +130,21 @@ export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask
 /** Whether something of the task would end with it, so that End has something to do. */
 export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.terminals.some(({ isRunning }) => isRunning);
 
-/** What would go with the app: every terminal, and every sentence that no agent was given. */
-export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number; holdsWords: boolean } {
+/** Rust could write no note of the task, so the next run of Atlas does not list it. Where its folder is lost, that says more. */
+export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
+
+/** What would go with the app: every terminal, every sentence that no agent was given, and every task it could not keep. */
+export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; holdsWords: boolean; notKept: number } {
   const listed = tasks ?? [];
   return {
     terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
     holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.phase.is === 'making'),
   };
 }
 
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
-
-/** No terminal of it was opened since Atlas started, so when it stopped is not known. */
-export const isLeftFromBefore = (task: StartedTask): boolean => task.phase.is === 'ready' && task.terminals.length === 0;
 
 /** Whether the task's own stage offers Continue: under what its agent last showed, or where no terminal is left. */
 export function stageContinues(task: StartedTask, shown: DeskState['shown']): boolean {
@@ -140,12 +155,17 @@ export function stageContinues(task: StartedTask, shown: DeskState['shown']): bo
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, hues: huesBefore = {}, keepHues, now, newId }: DeskParts<Shown>) {
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
-  const hues = new Map<string, SessionHue>();
+  const hues = new Map<string, SessionHue>(Object.entries(huesBefore));
   let lastLook: ListLook | null = null;
+  /** The terminal the person last typed in, until something else on the screen has the focus. */
+  let focused: string | null = null;
+  /** Terminals Claude Code left that were closed; Rust lists them on, with what they last showed. */
+  const closed = new Set<string>();
+  const tidied = new Set<string>();
   const numbers = new Map<string, number>();
   let seen: ReadonlyMap<string, AgentDoing> = new Map();
   let lookedAtMs = -Infinity;
@@ -164,7 +184,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return opened;
   }
 
-  function take(tasks: readonly StartedTask[]) {
+  function take(told: readonly StartedTask[]) {
+    const isClosed = ({ id }: TaskTerminal) => closed.has(id);
+    const tasks = closed.size === 0 ? told : told.map((task) => (task.terminals.some(isClosed) ? { ...task, terminals: task.terminals.filter((terminal) => !isClosed(terminal)) } : task));
     const listed = new Set(tasks.flatMap((task) => task.terminals.map(({ id }) => id)));
     for (const [id, held] of terminals) {
       if (listed.has(id)) continue;
@@ -205,7 +227,55 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const turn = (asked += 1);
     const told = await link.list();
     // An answer that a later question overtook says what was, not what is.
-    if (turn === asked && told.is === 'done') take(told.value);
+    if (turn !== asked) return;
+    if (told.is === 'done') take(told.value);
+    // Another system has no task, which is known, and not still being asked.
+    else if (told.why.is === 'notSupportedHere' && state.tasks === null) take([]);
+  }
+
+  async function readLost() {
+    const told = await link.lost();
+    if (told.is === 'done' && (told.value.length > 0 || state.lost.length > 0)) set({ lost: told.value });
+  }
+
+  /** One press after another, so a task put back at once does not lose its line to the press before. */
+  let moving: Promise<unknown> = Promise.resolve();
+  async function move(id: string, ask: (task: string) => Promise<Told<null>>) {
+    const press = () => ask(id);
+    // One that failed holds up none after it; its own caller hears of it.
+    const turn = moving.then(press, press);
+    moving = turn;
+    const told = await turn;
+    if (told.is === 'refused') {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+    }
+    await refresh();
+  }
+  /** Rust forgets the task; from here on nothing puts it back. */
+  const forget = (id: string) => move(id, link.takeOff);
+
+  async function closeTerminal(id: string) {
+    const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);
+    if (terminal?.isRunning !== false) await end(id).catch(async (problem: unknown) => { await refresh(); throw problem; });
+    if (terminal?.kind === 'claude') closed.add(id);
+    await refresh();
+  }
+
+  /**
+   * Continue opens Claude Code in a terminal of its own, so what it left before is closed once an answer
+   * stands in the conversation: before that Atlas may not know yet that it was not found. One in whose shell the
+   * person went on stays, and so does the last one where the conversation was not found: it shows what was said.
+   */
+  async function tidy(task: StartedTask) {
+    const now = agentTerminalOf(task);
+    if (!now || !runsAgent(now) || !state.answeredBack.has(now.id)) return;
+    const left = task.terminals.filter((terminal) => terminal.kind === 'claude' && terminal !== now && !runsAgent(terminal));
+    for (const { id } of task.conversationNotFound ? left.slice(0, -1) : left) {
+      if (tidied.has(id) || state.shown[task.id] === id) continue;
+      tidied.add(id);
+      if (await runsNothing([id])) await closeTerminal(id);
+    }
   }
 
   const sizeOf = (task: string): TerminalSize => {
@@ -217,7 +287,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   };
 
   /** Opens one more terminal of a task and gives it the typing focus: the person pressed for it. */
-  async function openAnother(task: string, ask: (task: string, size: TerminalSize) => Promise<Told<string>>) {
+  async function openAnother(task: string, ask: (task: string, size: TerminalSize) => Promise<Told<string>>): Promise<string | null> {
     const told = await ask(task, sizeOf(task));
     if (told.is === 'refused') {
       set({ refusal: { task, why: told.why } });
@@ -226,6 +296,21 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (state.open === task) terminal(told.value).focus();
     }
     await refresh();
+    return told.is === 'done' ? told.value : null;
+  }
+
+  async function continueTask(id: string) {
+    const task = taskOf(id);
+    // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
+    const isReopened = task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
+    const terminal = await openAnother(id, link.continueTask);
+    if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
+  }
+
+  const without = (from: ReadonlySet<string>, gone: string): ReadonlySet<string> => (from.has(gone) ? new Set([...from].filter((id) => id !== gone)) : from);
+
+  function showTerminal(task: string, id: string) {
+    set({ shown: { ...state.shown, [task]: id } });
   }
 
   const taskOf = (id: string) => state.tasks?.find((task) => task.id === id);
@@ -310,20 +395,6 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     }
   }
 
-  async function forget(id: string) {
-    const told = await link.takeOff(id);
-    if (told.is === 'refused') {
-      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
-      set({ takenOffAtMs, refusal: { task: id, why: told.why } });
-    }
-    await refresh();
-  }
-
-  /** What was taken off the list goes for good: a line of it left on the disk would bring it back. */
-  async function forgetTakenOff() {
-    await Promise.all(Object.keys(state.takenOffAtMs).map(forget));
-  }
-
   return {
     editBox,
     previewBox,
@@ -336,21 +407,31 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
       await refresh();
     },
-    async rename(id: string, name: string) {
-      const told = await link.rename(id, name);
-      if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
-      await refresh();
-    },
-    /** The row makes room for the way back; `forget` follows once that is gone. */
-    takeOff(id: string) {
+    /** The row makes room for the way back; `forget` follows once that is gone. However Atlas ends before, the task is off the list. */
+    async takeOff(id: string) {
       set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
+      await move(id, link.setAside);
     },
-    putBack(id: string) {
+    async putBack(id: string) {
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, open: id });
+      await move(id, link.putBack);
     },
     forget,
-    forgetTakenOff,
+    /** Answers with why the name was not taken. The list says it as Rust kept it, without its secrets. */
+    async rename(id: string, name: string): Promise<StartedWorkRefusal | null> {
+      const told = await link.rename(id, name);
+      await refresh();
+      return told.is === 'refused' ? told.why : null;
+    },
+    readLost,
+    /** Removes the notes that cannot be read. One a newer Atlas wrote is that Atlas's to read. */
+    async clearLost() {
+      const damaged = state.lost.flatMap(({ id, why }) => (why === 'damaged' && id !== null ? [id] : []));
+      const told = await Promise.all(damaged.map((id) => link.takeOff(id)));
+      set({ isLostKeptOn: told.some(({ is }) => is === 'refused') });
+      await readLost();
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -359,21 +440,30 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     refresh,
     terminal,
     openTask(open: string) {
-      if (open !== state.open) set({ open, isPlaced: true, refusal: null });
+      // Why this very task could not be changed is what the person opens it to read.
+      if (open !== state.open) set({ open, isPlaced: true, refusal: state.refusal?.task === open ? state.refusal : null });
       else if (!state.isPlaced) set({ isPlaced: true });
     },
-    /** The screen is left, and the way back of a row with it; coming back settles anew what opens. */
-    leave() {
+    /** The screen is left; coming back settles anew what opens. */
+    async leave() {
       set({ isPlaced: false });
-      void forgetTakenOff();
+      // The way back stood on the screen, so what was taken off goes now: kept, it would be listed after a restart.
+      for (const id of Object.keys(state.takenOffAtMs)) await forget(id);
     },
-    showTerminal(task: string, id: string) {
-      set({ shown: { ...state.shown, [task]: id } });
+    showTerminal,
+    keepFocus(terminal: string | null) {
+      focused = terminal;
     },
+    focused: () => focused,
     openTerminal: (task: string) => openAnother(task, link.openTerminal),
-    continueTask: (task: string) => openAnother(task, link.continueTask),
-    async closeTerminal(id: string) {
-      await end(id).finally(refresh);
+    continueTask,
+    closeTerminal,
+    async tidyTabs() {
+      for (const task of state.tasks ?? []) await tidy(task);
+    },
+    /** An answer was seen in the conversation of `terminal`, so it has gone on. */
+    sawAnswer(terminal: string) {
+      if (!state.answeredBack.has(terminal)) set({ answeredBack: new Set(state.answeredBack).add(terminal) });
     },
     /**
      * What each task's agent does at one look of Monitor. Work goes on through a pause in looking: only the
@@ -388,32 +478,39 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const startingSinceMs: Record<string, number> = {};
       const workingSinceMs: Record<string, number> = {};
       const begun = new Set(state.begun);
+      let { reopened } = state;
       for (const [id, does] of doing) {
         const task = state.tasks?.find((listed) => listed.id === id);
         const terminal = task && agentTerminalOf(task);
         if (terminal && (does === 'works' || does === 'rests')) begun.add(terminal.id);
+        if (terminal && does === 'works') reopened = without(reopened, terminal.id);
         if (does === 'starts') startingSinceMs[id] = state.startingSinceMs[id] ?? atMs;
         const before = state.workingSinceMs[id];
         if ((does === 'works' || does === 'runs') && before !== undefined) workingSinceMs[id] = before;
         else if (does === 'works' && isContinued && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
       }
-      if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size) return;
-      set({ startingSinceMs, workingSinceMs, begun });
+      if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size && reopened === state.reopened) return;
+      set({ startingSinceMs, workingSinceMs, begun, reopened });
     },
     enterPressed(id: string) {
-      if (!state.answered.has(id)) set({ answered: new Set(state.answered).add(id) });
+      if (!state.answered.has(id) || state.reopened.has(id)) set({ answered: new Set(state.answered).add(id), reopened: without(state.reopened, id) });
     },
     /** Which of its task's terminals of one kind it is. */
     numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
-    /** A task keeps its colour after its session has left Monitor's list. */
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
     keepLook(look: ListLook) {
+      // A name was typed for the branch of one project, where another may need or have a different one.
+      if (lastLook && lastLook.root !== look.root && boxOf(state.boxes, NEW_TASK).branch !== null) editBox(NEW_TASK, { branch: null });
       lastLook = look;
     },
+    /** A task keeps its colour after its session has left Monitor's list, or is read where it has none. */
     hueOf: (task: string): SessionHue => hues.get(task) ?? null,
     keepHue(task: string, hue: SessionHue) {
+      if (hue === null || hues.get(task) === hue) return;
       hues.set(task, hue);
+      const listed = [...hues].filter(([id]) => taskOf(id) !== undefined);
+      keepHues?.(Object.fromEntries(listed));
     },
   };
 }

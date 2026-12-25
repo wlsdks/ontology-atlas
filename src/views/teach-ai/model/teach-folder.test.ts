@@ -193,6 +193,81 @@ describe('a new job', () => {
   });
 });
 
+describe('finding what is not known of a job that is there', () => {
+  /** A job kept with its sentence alone, and the run that looks for what it leaves open. */
+  async function finding() {
+    const set = stage({ Quotes: ['Write quotes'] });
+    await set.folder.arrive();
+    const find = () => void set.folder.find(set.work().id);
+    find();
+    return { ...set, find, first: await set.turn(0) };
+  }
+
+  it('makes cases up inside the job, under its own name and from its own sentence', async () => {
+    const set = stage({ Quotes: ['Write quotes'] });
+    const said = vi.spyOn(set.calls, 'first');
+    await set.folder.arrive();
+    const { id } = set.work();
+    void set.folder.find(id);
+    void set.folder.find(id);
+    const first = await set.turn(0);
+    expect(set.work()).toMatchObject({ cases: [], run: { cases: [1, 2, 3, 4] } });
+    first.say({ job: { ...JOB, name: 'Another name' }, questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax'])] });
+    await waitFor(() => expect(set.work().cases).toHaveLength(1));
+    first.end();
+    await waitFor(() => expect(set.work().run).toBeNull());
+    expect(said.mock.calls).toEqual([['/shop', 'Write quotes']]);
+    expect(set.folder.get().works).toHaveLength(1);
+    expect(set.work()).toMatchObject({ id, name: 'Quotes', jobPath: 'Quotes', madeUp: true, failed: false, opened: 1, asked: { about: 'Tax' }, fieldOpen: false });
+  });
+
+  it('goes back to the job as it was when stopped, and starts again', async () => {
+    const { folder, work, first, find, turn } = await finding();
+    folder.stop(work().id);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ run: null, failed: false, cases: [] });
+    find();
+    await turn(1);
+    expect(work().run).not.toBeNull();
+  });
+
+  it('says that no answer came, and tries again', async () => {
+    const { work, first, find, turn } = await finding();
+    first.end('failed');
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, madeUp: true, noAnswer: { error: 'x' } }));
+    find();
+    await turn(1);
+    expect(work()).toMatchObject({ failed: false });
+  });
+
+  it('says why the job is not given to an AI, beside the sentence that was asked about', async () => {
+    const { work, first } = await finding();
+    first.say({ job: { ...JOB, stop: { why: 'It picks people.', instead: null } } });
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: false, declined: { sentence: 'Write quotes', why: { kind: 'refused' } } }));
+    expect(first.signal.aborted).toBe(true);
+  });
+
+  it('is over once a real text is handed over, and its field stays open while one is typed', async () => {
+    const { folder, work, first, turn } = await finding();
+    folder.update(work().id, (now) => ({ ...now, field: 'Half a request' }));
+    first.say({ job: JOB, cases: [result(1, 'a')] });
+    await waitFor(() => expect(work()).toMatchObject({ fieldOpen: true, field: 'Half a request' }));
+    void folder.doField(work().id);
+    await turn(1);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ madeUp: false, cases: [{ text: 'Half a request' }] });
+  });
+
+  it('ends when a text is refused, which is then said of the text', async () => {
+    const { folder, work, calls, first } = await finding();
+    calls.cases = () => Promise.resolve({ kind: 'failed', failure: new Error('x') as never });
+    folder.update(work().id, (now) => ({ ...now, field: 'a' }));
+    await folder.doField(work().id);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ run: null, failed: true, madeUp: false, field: 'a' });
+  });
+});
+
 describe('an answer', () => {
   it('stands at once in every waiting blank, is kept with the sentence, and does those cases again', async () => {
     const { folder, work, turn, kept, first } = await begun();
@@ -249,6 +324,13 @@ describe('an answer', () => {
     await waitFor(() => expect(work()).toMatchObject({ run: null, left: [], failed: false }));
     expect(work().cases.map(({ result }) => result?.text)).toEqual(['A', 'b', 'C', 'd']);
     expect(turns).toHaveLength(2);
+  });
+
+  it('does the latest cases again after a rule no case asked for, and takes it back with its words', async () => {
+    const { folder, work, turn } = await tried();
+    const kept = await folder.keep(work().id, { kind: 'add', about: 'Added by hand', words: 'Delivery is $3' }, OWNER);
+    expect(numbersOf(await turn(1))).toEqual([1, 2]);
+    expect(kept).toMatchObject({ typed: { key: 'add', words: 'Delivery is $3' } });
   });
 
   it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
@@ -877,16 +959,18 @@ describe('a job in use', () => {
     expect(folder.get().works).toHaveLength(1);
   });
 
-  it('opens the last one used, with the others behind it', async () => {
-    preference.used = ['Mail'];
+  it('opens the last one used, and every job keeps its place', async () => {
+    preference.used = ['Quotes'];
     const { folder, work } = stage(FILES());
     await folder.arrive();
-    expect(work().name).toBe('Mail');
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Mail', 'Quotes']);
-    await folder.open(folder.get().works![1]!.id);
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Mail', 'Quotes']);
+    const names = () => folder.get().works?.map(({ name }) => name);
+    expect(work().name).toBe('Quotes');
+    expect(names()).toEqual(['Mail', 'Quotes']);
+    await folder.open(folder.get().works![0]!.id);
     await folder.arrive();
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Quotes', 'Mail']);
+    await folder.open(folder.get().works![1]!.id);
+    await folder.arrive();
+    expect(names()).toEqual(['Mail', 'Quotes']);
   });
 
   it('does thirty pasted cases in two requests and offers what a stop left', async () => {
@@ -1219,6 +1303,21 @@ describe('a job itself', () => {
     }
     expect(names()).toEqual(['A', 'B', 'C']);
     expect(preference.used[0]).toBe('B');
+  });
+
+  it('keeps its conversation when its file goes, and says that a turn it was taken out in has ended', async () => {
+    const { folder, files, idOf } = await three();
+    const talk = { nonce: 1, sessionId: 's1', state: 'writing' } as const;
+    const id = idOf('B');
+    folder.update(id, (work) => ({ ...work, talk }));
+    const [file] = [files.B!];
+    delete files.B;
+    await folder.reread();
+    expect(folder.work(id)).toMatchObject({ file: 'gone', talk });
+    const removal = folder.takeOut(id)!;
+    files.B = file;
+    await folder.putBack(removal);
+    expect(folder.work(id)!.talk).toEqual({ ...talk, state: 'ended' });
   });
 
   it('taken out while it works stops, and comes back with its results, its words and what was left', async () => {

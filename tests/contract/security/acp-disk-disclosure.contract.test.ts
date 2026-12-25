@@ -12,7 +12,7 @@ import { readAcpRust } from '../../helpers/read-acp-rust';
  * is gone.
  */
 
-const PANEL = 'src/views/agents/ui/chat/ChatAgentsTab.tsx';
+const PANEL = 'src/views/agents/ui/chat/AgentDetails.tsx';
 
 function read(path: string): string {
   return readFileSync(path, 'utf8');

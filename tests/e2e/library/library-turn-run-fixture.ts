@@ -203,7 +203,7 @@ export async function startWritingTurn(
   await tapBridge(page);
   const harness = await installLibraryWorkHarness(page, {
     files: TURN_FILES, writeMode: options.writeMode ?? "ask",
-    ...(options.writeMode === "auto" ? { askBeforeEveryWrite: false, pathVerdict: "allow-inside-vault" } : {}),
+    ...(options.writeMode === "auto" ? { askBeforeEveryWrite: false, placed: "in-vault" } : {}),
   });
   await openFolderFromFirstRun(page, options.locale ?? "en");
   await rail(page).getByTestId("app-nav-rail-item-library").click();

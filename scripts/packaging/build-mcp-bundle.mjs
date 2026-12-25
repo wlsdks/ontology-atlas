@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  BUNDLE_LICENCE_FILES,
   bundleManifest,
   bundleProgramPath,
   bundleProgramsByPlatform,
@@ -85,7 +86,9 @@ function stage(programs, pkg) {
     chmodSync(selector, 0o755);
   }
   // manifest.json and the image label both say MIT; the artifact should carry the licence that claim refers to.
-  copyFileSync(path.join(ROOT, 'LICENSE'), path.join(stageDir, 'server', 'LICENSE'));
+  for (const file of BUNDLE_LICENCE_FILES) {
+    copyFileSync(path.join(ROOT, file), path.join(stageDir, 'server', path.basename(file)));
+  }
   writeFileSync(
     path.join(stageDir, 'manifest.json'),
     `${JSON.stringify(bundleManifest({ version: pkg.version, description: pkg.description, triples: programs.map(({ triple }) => triple) }), null, 2)}\n`,

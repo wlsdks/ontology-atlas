@@ -724,6 +724,8 @@ None.
 
 ## Revisions
 
+- 2026-12-25: *what landed by concept* leaves landing 5: Review › Merged opens on it
+  ([spec](2026-12-25-merged-since-you-last-looked.md)).
 - 2026-12-22: first draft, from the framing the lead accepted and the owner's two messages of the same day. It takes the order of work, the bar, the commit form
   and Discard's put back over from the earlier spec.
 - 2026-12-22: Accounts moved forward as landing 1d. The tabs are named; the second stands for any folder with documents.

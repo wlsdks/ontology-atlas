@@ -161,7 +161,7 @@ test("the concept sets list closes alone and hands the keyboard back", async ({ 
 });
 
 test("What this screen reads hands the keyboard back to its button", async ({ page }) => {
-  await openWorkStatus(page, [working("feat/one", CLAUDE)]);
+  await openWorkStatus(page, [working("feat/one", CLAUDE)], {}, { view: "worktrees" });
   const opener = page.getByTestId("work-status-reads-open");
   await opener.focus();
   await page.keyboard.press("Enter");

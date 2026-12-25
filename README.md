@@ -32,7 +32,7 @@ agent reads it before a task and proposes updates after; you keep, correct or
 reject each change as a Markdown diff.
 
 - **Your agent starts with context.** Claude Code, Codex, Cursor and Antigravity read the concepts, code paths, dependencies and open questions a task touches, over MCP.
-- **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git like the code.
+- **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git® like the code.
 - **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back, while commands and riskier writes wait for you.
 - **It says what it does not know.** A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown, never as safe.
 
@@ -83,7 +83,7 @@ Also in a code folder:
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
 - **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
 - **Needs you** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [Needs you](docs/features/for-you.md)
-- **Monitor** shows which agent needs you, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet. Press `g` then `w`. [Monitor](docs/features/work-status.md)
+- **Work** is where you hand a task to Claude Code in a folder and branch of its own (on a Mac), and see which agent needs you, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet. Press `g` then `w`. [Work](docs/features/work-status.md)
 
 ### FDE: a map of a customer's organization
 

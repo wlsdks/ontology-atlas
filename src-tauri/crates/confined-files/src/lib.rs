@@ -111,7 +111,9 @@ pub use real_paths::{
 };
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
-pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};
+pub use set_aside::{
+    SET_ASIDE_KEPT, prune_set_aside, remove_copies_of, remove_left_temporaries, set_aside,
+};
 pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
@@ -138,7 +140,9 @@ pub use stored_format::{
     FormatStanding, format_standing, frontmatter_tag_is_newer, json_tag_is_newer, number_standing,
     reads_as_newer, reads_as_newer_tag, tag_standing, written_by_newer_atlas,
 };
-pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
+pub use stored_record::{
+    Kept, StoredError, StoredRecord, read_stored, remove_stored, replace_stored,
+};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name, next_unguessable_temporary_name,

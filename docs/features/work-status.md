@@ -8,11 +8,12 @@ routes: [/work-status]
 
 # Work status
 
-**Monitor** answers, for one Git repository in the installed app: which agent
+**Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. It has been Monitor since 2026-12-22 on a
-codebase folder's rail (`g w`), and was Running, Agents and Workshop before; the
-route, the code and these documents keep the name Work status. A contract test
+busy, and what is not merged yet. On a Mac it is also where a person hands a task
+to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
+(`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
+code keep the name Work status, and this document calls the four tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -22,6 +23,22 @@ rules for a waiting row come from
 [the Running spec](../specs/2026-12-21-running-tab.md), and the reads from
 [the first spec](../specs/2026-11-21-work-status-destination.md) and
 [the live round](../specs/2026-11-25-work-status-live.md).
+
+## Tasks handed to an agent
+
+On a Mac the address with no view opens the tasks instead of the Sessions tab
+([the spec](../specs/2026-12-24-start-work.md)). A person says what to do; Atlas
+makes a folder and a branch for it and starts Claude Code there in a terminal.
+The list holds each task with the agents started elsewhere, and says which one
+needs the person. After Atlas quits, a task stays listed, and **Continue** opens
+Claude Code again in its folder; the words promise the earlier conversation only
+where one is known. A folder that is not at its place may have been moved or
+deleted, which Git cannot tell apart: the path is shown to put it back at, and
+the branch that holds the commits. With no folder open, the
+[first screen](./first-run.md) counts the tasks and leads here.
+
+On Linux and Windows the Sessions tab stays, with a line that tasks start on a
+Mac only.
 
 ## Four tabs, one computer
 
@@ -35,7 +52,7 @@ rules for a waiting row come from
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
 after a hide the last figures stay dim with their age until the next read. A
-press on CPU or memory opens Resources, and one on a port opens its row there.
+press on CPU or memory opens Resources, and one on a port opens its row there and rings it until the person moves on.
 Red means the computer is overloaded, by the rule under Load. On the other three
 tabs an amber button names the session that has waited longest and opens it.
 
@@ -175,6 +192,11 @@ session list, and on macOS Monitor reads it:
   Atlas could not read which programs run. A switch that did not reach the app is
   sent again before each ask, and until then the read counts as failed. Where the list is never
   read, on Windows and Linux, the answer stays `unsupported`.
+- **Whose.** Sessions in the repository's worktrees. In a build with Work, also
+  those in the folder of a task Atlas started whose terminal is open here,
+  whichever project is shown: Work alone draws them, on the task's own row.
+  Rust takes the folders from its own list; the page sends none
+  ([the decision](../records/decisions/2026-12-25-work-reads-its-own-tasks-in-any-project-96a5599f-9c14-49cf-92c5-775b32cf7c8e.md)).
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A
@@ -246,9 +268,9 @@ count. Past five sessions a row is two lines with a count.
 No row moves, enters or grows while the pointer or focus is in the list, and for
 one second after; a new wait then shows as a button on the list's first line.
 While the list is scrolled, new steps wait behind **2 new steps**. An opened row
-holds the newest steps, the files read and not committed, each list opening to
-the last 15 minutes, its commits, its subagents and background jobs, and the map
-concepts that cite its files by path.
+holds the newest steps, opening to the last 15 minutes, the files not committed,
+its commits, its subagents and background jobs, and the map concepts that cite
+its files by path.
 
 **With no session on the page** the list and the field give way to what the last
 agents left behind; a finished session still listed counts as one. **No agent is
@@ -267,19 +289,16 @@ turns it on or reads it again.
 
 **The field**, at the right, is one dot for each file of the repository, all of
 one size, grouped by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
-so. The dot of a file a session certainly opened is lit in that session's colour:
-a disc when read, a square while it is not committed, a glow for the first minute, and
+so. The dot of a file not committed is lit as a square in the colour of the session
+that works in its worktree, with a glow for the first minute, and
 a ring when it is not committed in two worktrees, with **See 7 files** to list
-them. The words name worktrees, never who edited: Git does not say who. A step
-lights a file only when it ended without error, names it by a literal path, and
-Git tracks it; a variable, a wildcard, a loop or `|| true` lights nothing. A
+them. The words name worktrees, never who edited: Git does not say who. A
 worktree with no session, or shared by two, has grey squares.
 
-Pointing at a row leaves its session's lights alone. A lit dot names its file,
-who read it and where it is not committed; a press opens the session with that
-file marked. A grey dot's name is asked for only under the pointer. When a
-session's file was not read back 15 minutes, the heading says **steps known from
-09:21**; a worktree too large to draw is counted there too. Nothing is painted
+Pointing at a row leaves its session's lights alone. A lit dot names its file
+and where it is not committed; a press opens the session with that
+file marked. A grey dot's name is asked for only under the pointer. A worktree too
+large to draw is counted in the heading. Nothing is painted
 while nothing changes.
 
 ## Timeline
@@ -341,23 +360,31 @@ A clear of its own is told in a message on whatever screen is open (**Build cach
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
 toolbar figure stands under a tenth of the disk.
 
-Then the ports: listening TCP only, of this account only. A row is one server,
-with every port it listens on, and says four things. What: for a Node.js or Python
-program the file name of the script it runs (`vite.js`), and **Node.js** or
-**Python** when there is none to tell (`python -m`, `node -e`, an option Atlas does
-not know, a program that renamed itself, as Next.js does); else the program's or
-app's name, an app's also for a Node.js or Python it brought along. Where: the last name of the folder it runs in, after its
-worktree's (`main-5/web`), and after a folder above it when two rows would read
-alike (`shop/web`, `blog/web`); the home folder, `/`, a temporary folder itself
-and a name that looks like a secret show nothing. Whose: a session, **Agent
-outside this repository** when the agent's own folder lies in no worktree of this
-one, **An agent** for any other this page does not list, **macOS**, or **Outside
-sessions**. How long the program has run, from a day on in whole days. Sessions
-stand first, then agents outside, programs with a folder, apps and macOS. Rows
-get lower so that the list ends on the page; past eight ports a row counts the
-rest. A program's child that listens on the same port has no row of its own.
-Programs outside sessions that run a script of one name in one folder for one holder,
-started within a minute, share a row that counts them (**2 programs**) and gives the older time.
+Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
+grey plate with every port it listens on, then what it is, how long it has run and for whom. A
+server is every port a session or an agent holds, and outside them a program that runs a
+script, or Node.js, Python or Java in a folder of its own or without an app's name. The bar
+leads with where: the last name of the folder it runs in, after its worktree's
+(`main-5/web`), and after a folder above it when two rows would read alike (`shop/web`,
+`blog/web`); the home folder, `/`, a temporary folder itself and a name that looks like a
+secret show nothing. Under it stands what: for a Node.js or Python program the file name of
+the script it runs (`vite.js`), and **Node.js** or **Python** when there is none to tell
+(`python -m`, `node -e`, an option Atlas does not know, a program that renamed itself, as
+Next.js does); else the program's or app's name, an app's also for a Node.js or Python it
+brought along. Without a folder to name, what leads. Whose: a session by its numbered tile, the
+only colour here, and its name; **Agent outside this repository** when the agent's own folder
+lies in no worktree of this one; **An agent** for any other this page does not list; or
+**Outside sessions**. The time is how long the program has run, from a day on in whole days.
+Sessions' servers stand first, then those of agents outside, then the others. Past eight
+ports a bar counts the rest. A program's child that listens on the same port has no row of
+its own. Programs outside sessions that run a script of one name in one folder for one
+holder, started within a minute, share a bar that gives the older time.
+
+**Apps and macOS** follow in a second block of small cells, by lowest port: one for each app name, with
+the ports of all its processes, **macOS** beside a system program, the oldest time, and
+a folder when one has a name to show. More than three ports take a cell of two columns, and past seven it names
+six and counts the rest. No cell has a Stop. Why:
+[the decision](../records/decisions/2026-12-25-monitor-draws-servers-as-bars-and-apps-as-cells-ab6dd8ed-614a-423f-af00-19f6d17f5a0d.md).
 
 Then the programs of each session. **Agents in other folders** follow, one row for
 each agent and folder: the folder's name, its cores and memory with everything it
@@ -372,14 +399,14 @@ and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-serve
 
 **Stop server** stands on a port only when a session's agent started the server
 through a shell, and it is Node.js, Python or Java; never under an Atlas
-conversation, or under an agent outside this repository. The row itself then asks
-**Stop the server on :4400, :24678?**, naming every port, and says what
+conversation, or under an agent outside this repository. The bar then asks, under a
+first line that stays where it was, **Stop the server on :4400, :24678?**, naming every port, and says what
 stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
 fewer included, and else says that nothing was stopped and why. A server that shares a
-port with another of its session has no Stop. After 5 seconds the row says one of these, for
+port with another of its session has no Stop. After 5 seconds the row says one of these in place of its line, for
 60 seconds, and names only the ports still held: stopped; still running; still running with its
 port closed, as a server that waits for its last visitor, with its memory; stopped while another
 program uses the port; or started again, by one that did not listen there before. Memory below
@@ -415,7 +442,7 @@ and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
 The choices are kept in the app's storage, the app holds each one too and reads
 nothing a switch covers until the page has sent it, and
-Settings › Monitor has the same switches.
+Settings › Work has the same switches.
 
 | Switched off | What stays |
 |---|---|

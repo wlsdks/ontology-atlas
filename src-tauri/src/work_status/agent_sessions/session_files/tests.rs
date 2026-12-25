@@ -1,5 +1,3 @@
-mod field_lights;
-
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -1298,7 +1296,10 @@ mod steps_lease {
         drop(guard);
         let ask = |steps| {
             sessions_read(
-                &plants.repo,
+                &crate::work_status::agent_sessions::Folders {
+                    root: Some(plants.repo.clone()),
+                    tasks: Vec::new(),
+                },
                 Some(std::slice::from_ref(&process)),
                 &plants.repo,
                 None,
@@ -1529,10 +1530,7 @@ fn a_deeper_stretch_gives_steps_and_ends_and_no_planted_text() {
     );
     let text = format!("{row} {rows:?}");
     assert!(!text.contains(PLANTED), "{text}");
-    assert_eq!(
-        lead(&follower).file.trail.opened(),
-        [plants.repo.join("b.rs"), plants.repo.join("src/a.rs")]
-    );
+    assert_eq!(step_words(&recent[0]), ["b.rs"]);
 
     opened::take();
     read_at(&plants, &mut follower, plants.now_ms);
@@ -1692,12 +1690,11 @@ fn all_sessions_together_hold_at_most_5000_steps() {
     );
 }
 
-/// Acceptance criterion 4, from the files to the page's answer: a session and its subagent, the
-/// tracked files their steps opened, and nothing planted, no whole command and no tool-use id.
+/// Acceptance criterion 4, from the files to the page's answer: a session and its subagents, and
+/// nothing planted, no whole command and no tool-use id.
 #[test]
 fn a_trail_answers_each_hand_and_carries_nothing_planted() {
     use crate::work_status::step_trail::Held;
-    use crate::work_status::tracked_files::TrackedFiles;
     let plants = plant("trail");
     let input = json!({"command": "cat src/lib.rs notes.txt", "description": "Show it"});
     plants.scratch.append(
@@ -1716,23 +1713,12 @@ fn a_trail_answers_each_hand_and_carries_nothing_planted() {
     assert_eq!(hands.len(), 5, "the lead and the four running");
     let mut held = Held::new();
     held.publish(&plants.repo, hands, plants.now_ms);
-    let tracked = TrackedFiles::from_names(vec![(
-        plants.repo.clone(),
-        "main".into(),
-        vec!["src/lib.rs".into(), "src/a.rs".into()],
-    )]);
-    let read = held.read(&plants.repo, &tracked, None).expect("a trail");
+    let read = held.read(&plants.repo, None).expect("a trail");
     let text = format!(
         "{} {read:?}",
         serde_json::to_string(&read).expect("serializes")
     );
-    for secret in [
-        PLANTED,
-        SESSION_ID,
-        "toolu_",
-        "notes.txt\",\"worktreeId",
-        "full",
-    ] {
+    for secret in [PLANTED, SESSION_ID, "toolu_", "full"] {
         assert!(!text.contains(secret), "{secret} reached {text}");
     }
     assert!(
@@ -1746,9 +1732,8 @@ fn a_trail_answers_each_hand_and_carries_nothing_planted() {
         .and_then(|steps| steps.last())
         .expect("a step");
     assert_eq!(
-        last["files"],
-        json!([{"worktreeId": "main", "path": "src/lib.rs", "act": "read"}]),
-        "the one Git tracks"
+        last["line"]["words"],
+        json!(["cat", "src/lib.rs", "notes.txt"])
     );
     let printed = format!("{:?}", follower.known_hands(&key(), PID));
     assert!(

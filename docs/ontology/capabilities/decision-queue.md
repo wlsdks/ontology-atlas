@@ -10,7 +10,7 @@ elements: []
 path: src/views/for-you/ui/ForYouPage.tsx
 created_by: "agent:claude-code"
 dependencies: [capabilities/agent-session-monitor, capabilities/harness-self-improvement, capabilities/recorded-unknowns]
-relation_notes: { capabilities/recorded-unknowns: "Its question and reserved rows come from the same walk over recorded Uncertainty lines, src-tauri/crates/vault-document/src/for_you.rs calling recorded_unknowns.", capabilities/agent-session-monitor: "A session waiting for approval or an answer is a row here only as Monitor's session reading reports it.", capabilities/harness-self-improvement: "Memory proposals listed here are the ones Improve makes, and Keep pressed here is Improve's own write." }
+relation_notes: { capabilities/recorded-unknowns: "Its question and reserved rows come from the same walk over recorded Uncertainty lines, src-tauri/crates/vault-document/src/for_you.rs calling recorded_unknowns.", capabilities/agent-session-monitor: "A session waiting for approval or an answer is a row here only as Work's session reading reports it.", capabilities/harness-self-improvement: "Memory proposals listed here are the ones Improve makes, and Keep pressed here is Improve's own write." }
 ---
 
 Gathers in one queue what only the person can decide in the open folder, so nothing waits unseen on another screen.

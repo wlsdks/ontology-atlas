@@ -6,6 +6,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+pub(crate) mod codex_registrations;
 mod codex_toml;
 pub(crate) mod runtimes;
 pub(crate) mod secrets;

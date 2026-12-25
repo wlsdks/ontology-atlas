@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-import { rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { CATALOGUE_CHECK_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
 
@@ -21,11 +21,20 @@ const CRATE_TESTS = /^pnpm rust:test(?: -p [a-z0-9_-]+)+$/;
 const APP_PACKAGE = 'ontology-atlas';
 const APP_SOURCE = 'src-tauri/src/';
 const APP_MODULE = /^src-tauri\/src\/([a-z0-9_]+)(?:\/|\.rs$)/;
+/** A module inside one of the app's: `git/document.rs` and everything under `git/document/`. */
+const APP_PART = /^src-tauri\/src\/([a-z0-9_]+)\/(?!mod\.rs$)([a-z0-9_]+)(?:\/|\.rs$)/;
 const CRATE_FOLDER = /^src-tauri\/crates\/([^/]+)\//;
 /** The crate root declares modules and holds none of its own to name. */
 const ROOT_MODULES = new Set(['lib', 'main']);
 /** Code or a condition for macOS alone. No pull request tests it; main's whole run does, up to four hours after the merge. */
 const MACOS_CODE = /\btarget_os\s*=\s*"macos"/;
+
+/** The parts of the catalogue's check that a run with both of these does anyway (17 s of 25, 2026-12-25). */
+const holdsCatalogueParts = (rows) => rows.some(({ command }) => command === 'pnpm test:contracts')
+  && rows.some(({ command }) => /^cargo test .*--test structure_rules\b/.test(command));
+
+/** `layout_tests.rs` is often the `tests` of `layout`, by `#[path]`, so a name with that ending asks for both. */
+const testsOf = (module) => (module.endsWith('_tests') ? [`${module.slice(0, -'_tests'.length)}::`, `${module}::`] : [`${module}::`]);
 
 const isUnitSweep = (row) => row.importGraph === true;
 
@@ -58,9 +67,11 @@ function dependentCrates(root, folder) {
 /**
  * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
  * 2,950 tests take minutes, the modules it is in. A changed file with macOS code also brings what
- * uses it directly: the app modules that name its module or crate, and the crates built on its crate.
- * A data file of a crate, such as the MCP tool list, brings the app modules that compile it in and
- * their direct users. O(app source bytes) once.
+ * uses it directly: the parts of the app's modules that name its module or crate, and the crates built
+ * on its crate. A part is a module inside a module: one file of `git` that names `vault` brings
+ * `git::document`, not the tests of all of `git`, which take half of the app's time. A data file of a
+ * crate, such as the MCP tool list, brings the app modules that compile it in and their direct users.
+ * O(app source bytes) once.
  */
 export function localRustRows(paths, { root = process.cwd(), readersOf = rustReadersOf } = {}) {
   const row = rustCrateTestRow(paths, { readManifest: (path) => readFileSync(join(root, path), 'utf8'), readersOf });
@@ -68,6 +79,7 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
   const crates = new Set([...row.command.matchAll(/-p ([a-z0-9_-]+)/g)].map(([, name]) => name));
   const withApp = crates.delete(APP_PACKAGE);
   const modules = new Set();
+  const parts = new Set();
   const users = [];
   const crateData = [];
   for (const path of paths) {
@@ -101,15 +113,16 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
     }
     for (const { path, text } of sources) {
       const module = APP_MODULE.exec(path)?.[1];
-      if (module && !ROOT_MODULES.has(module) && !modules.has(module) && users.some((uses) => uses(text))) modules.add(module);
+      if (module && !ROOT_MODULES.has(module) && !modules.has(module) && users.some((uses) => uses(text))) parts.add(APP_PART.exec(path)?.slice(1).join('::') ?? module);
     }
   }
   const rows = [];
   if (crates.size > 0) {
     rows.push({ command: `pnpm rust:test ${[...crates].sort().map((name) => `-p ${name}`).join(' ')}`, reason: 'the tests of each Rust crate the change is in', paths: row.paths });
   }
+  for (const part of parts) if (!part.includes('::') || !parts.has(part.split('::')[0])) modules.add(part);
   if (modules.size > 0) {
-    rows.push({ command: `pnpm rust:test -p ${APP_PACKAGE} ${[...modules].sort().map((name) => `${name}::`).join(' ')}`, reason: 'the app\'s tests in the modules the change is in, with the direct users of macOS code', paths: row.paths });
+    rows.push({ command: `pnpm rust:test -p ${APP_PACKAGE} ${[...new Set([...modules].flatMap(testsOf))].sort().join(' ')}`, reason: 'the app\'s tests in the modules the change is in, with the parts that use its macOS code directly', paths: row.paths });
   }
   return rows;
 }
@@ -158,6 +171,9 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     commands = commands.flatMap((row) => (row === rust ? here : [row]));
     leftToCi.push({ what: 'the Rust tests of the portable crates that use a changed one', where: 'Rust Checks' });
     leftToMain = 'the Rust tests of other app modules and of the other crates that use a changed one';
+  }
+  if (holdsCatalogueParts(commands)) {
+    commands = commands.map((row) => (row.command === CATALOGUE_CHECK_COMMAND ? { ...row, command: `${CATALOGUE_CHECK_COMMAND} -- --own` } : row));
   }
   return { ...suggestions, commands, leftToCi, leftToMain };
 }

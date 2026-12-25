@@ -31,7 +31,7 @@ export type StartedWorkRefusal =
   /** Another box is starting the same words in the same repository. */
   | { is: 'alreadyStarting' }
   | { is: 'tooManyTerminals'; most: number }
-  /** No task has this id any more. */
+  /** No task of this run of Atlas has this id any more. */
   | { is: 'unknown' }
   /** Its folder or its agent is being started. */
   | { is: 'busy' }
@@ -41,6 +41,13 @@ export type StartedWorkRefusal =
   | { is: 'terminalsRun' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
+  /** See `FolderPlace`: `moved`, `notItsCheckout`, `unfinished`, `unknown`. */
+  | { is: 'folderMoved'; to: string }
+  | { is: 'folderReplaced' }
+  | { is: 'folderUnfinished' }
+  | { is: 'folderUnknown' }
+  /** The kept line of the work could not be removed, so the work stays listed. */
+  | { is: 'lineStays'; reason: string }
   /** The disk did not take the change, so nothing changed. */
   | { is: 'notSaved' }
   /** The system started no terminal; `reason` is its own, in English. */
@@ -94,21 +101,47 @@ export interface TaskTerminal {
 /** `stopped`: by the person's End. `busy`: another change of this repository did not end in time, and nothing was begun. */
 export type SetUpEnd = 'failed' | 'timedOut' | 'stopped' | 'busy';
 
+/** Where a work's folder stands now, as Git and the disk say it. Only `there` can be continued. */
+export type FolderPlace =
+  | { is: 'there' }
+  /** Not on the disk. `branchIsThere`: the branch with its commits is still in the repository. */
+  | { is: 'gone'; branchIsThere: boolean }
+  /** Git lists the work's branch in a worktree at `to`. Claude Code would not find its conversation there. */
+  | { is: 'moved'; to: string }
+  /** Something else stands at the folder's path, or Git does not list it any more. */
+  | { is: 'notItsCheckout' }
+  /** Atlas or the computer ended while Git wrote the files. */
+  | { is: 'unfinished' }
+  /** Git's list could not be read whole, or holds a worktree that may be this one. Never say it is gone. */
+  | { is: 'unknown' }
+  /** The repository was moved or removed, or its disk is not there. Nothing is known of the folder. */
+  | { is: 'repositoryNotFound' }
+  /** The person took the repository off Atlas's folders, so nothing is asked about it. */
+  | { is: 'notGranted' };
+
+/** A kept line that cannot be shown. The work's folder and branch are as they were. */
+export interface LostLine {
+  /** `takeOff` with it removes a damaged one. Null where no line could be looked for. */
+  id: string | null;
+  /** `writtenByNewerAtlas`: kept for that Atlas, and `takeOff` refuses it. `unreadable`: the system did not hand it over. */
+  why: 'damaged' | 'writtenByNewerAtlas' | 'unreadable';
+}
+
 export interface StartedTask {
-  /** The id its box was opened with. */
+  /** The id its box was opened with; after a restart of Atlas that of its first conversation. */
   id: string;
   /** The id of its Claude Code session. Continue may go over to a second one, and back once the first is found. */
   session: string;
   /** The top of the repository it was started in. */
   repository: string;
-  /** The first line of what was typed; of a task an earlier run started, the few words that were kept of it. */
+  /** The first line of what was typed; after a restart its first sentence, 80 characters at most, secrets masked. */
   title: string;
-  /** The name the person gave it. */
+  /** The name the person gave the work, secrets masked. */
   name: string | null;
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */
   folder: string;
-  /** The commit the branch began at; null when Git no longer says so. */
+  /** The commit the branch began at. Null after a restart where Git's history of the branch no longer has it. */
   commit: string | null;
   startedAt: number;
   phase:
@@ -116,25 +149,39 @@ export interface StartedTask {
     | { is: 'ready' }
     /** Git made no folder. `said` is the end of what it printed. The row stays until it is taken off or started again. */
     | { is: 'failed'; ended: SetUpEnd; said: string[]; left: LeftBehind };
+  /**
+   * Null for a work this run of Atlas started. `noAgentOpened`: Atlas was closed first, so the message was never
+   * sent and the set-up may be unfinished; Continue then opens Claude Code for the first time.
+   */
+  fromEarlierRun: 'agentOpened' | 'noAgentOpened' | null;
+  /** Null until Git made a folder; the list has always looked. */
+  place: FolderPlace | null;
+  /** Whether the work is listed again after a restart of Atlas. */
+  isKept: boolean;
   /** What earlier failed tries of the same box made and could not clear away; each names something. */
   leftBefore: LeftBehind[];
   /** The repository's own set-up did not end well, with its last lines; the folder is good. */
   setUp: { ended: SetUpEnd; said: string[] } | null;
   /** In the order they were opened. A plain shell that ended is gone; an agent's terminal stays, with what it last showed. */
   terminals: TaskTerminal[];
+  /**
+   * The work's conversation that `session` is not, where it has two: `claude --resume <session>` in the
+   * folder opens it. Without `hasBegun` it may be empty; that is known only of this run of Atlas.
+   */
+  otherConversation: { session: string; hasBegun: boolean } | null;
   /** Whether Continue would start an agent now. */
   canContinue: boolean;
   /** Whether Continue would send the first message: only while it is known that it never was. */
   holdsMessage: boolean;
   /**
-   * `notFound`: Continue opened Claude Code without the first message, since that may have been sent, and Claude
-   * Code did not go on with the task's first conversation. `neverBegan`: an earlier Atlas ended before any agent
-   * was opened, so the set-up may be unfinished and the message is gone.
+   * Continue opened Claude Code without the first message, since that may have been sent, and Claude
+   * Code did not go on with the task's first conversation.
    */
-  conversation: 'usual' | 'notFound' | 'neverBegan';
+  conversationNotFound: boolean;
   /**
    * The whole first message where Atlas sends it no more by itself: of a failed start, to fill the box
-   * again, and of a conversation that was not found and is not known to have begun. Else null.
+   * again, and until a conversation is known to have begun, where none was found or no agent runs any
+   * more. It may have been sent then. Else null.
    */
   unsent: string | null;
 }
@@ -176,8 +223,8 @@ export interface StartRequest {
 }
 
 /**
- * Work started from a sentence, held by Rust. A task comes back after a restart, without its terminals. A call rejects only when the app itself
- * fails; every refusal is an answer.
+ * Work started from a sentence, held by Rust. After a restart of Atlas each kept work is listed as `ready`
+ * without a terminal. A call rejects only when the app itself fails; every refusal is an answer.
  */
 export interface StartedWorkLink {
   /** Writes nothing, and is quick enough to ask at every pause in typing. */
@@ -189,6 +236,10 @@ export interface StartedWorkLink {
    */
   start(box: string, request: StartRequest, size: TerminalSize): Promise<StartAnswer>;
   list(): Promise<Told<StartedTask[]>>;
+  /** The kept lines that could not be read, and so are not in `list`. */
+  lost(): Promise<Told<LostLine[]>>;
+  /** One line of 80 characters at most, else `tooLong`; an empty name takes it away. */
+  rename(task: string, name: string): Promise<Told<null>>;
   /** Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`. The terminal's id. */
   continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
@@ -198,8 +249,10 @@ export interface StartedWorkLink {
    * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
    */
   end(task: string): Promise<Told<EndAnswer>>;
-  /** An empty name gives the task its own words back. */
-  rename(task: string, name: string): Promise<Told<null>>;
-  /** Forgets the task and its message; folder and branch stay. There is no way to put it back. */
+  /** Removes its kept line, so no restart lists it, while the row can still be put back. */
+  setAside(task: string): Promise<Told<null>>;
+  /** Writes the line that `setAside` removed. */
+  putBack(task: string): Promise<Told<null>>;
+  /** Forgets the task, its message and its kept line; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }

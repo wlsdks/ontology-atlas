@@ -1,22 +1,26 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Plug, TriangleAlert } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
+import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { slugOfJob } from '../model/job-work';
+import { slugOfJob, type Declined, type WorkRun } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
+import { useSeconds } from './use-seconds';
 
 export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 /** The name of a part of the page. */
 export const SECTION_WORD = 'text-body leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
+/** What is open, and from the wide window on the rules beside it. */
+export const COLUMNS = 'grid grid-cols-[minmax(0,40rem)] px-8 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12';
 export const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 /** A field on this page is cut into the plane it stands on. */
 export const FIELD_GROUND = [
@@ -94,6 +98,27 @@ export function StopButton({ onStop, size = 'sm' }: { onStop: () => void; size?:
       {t('stop')}
     </Button>
   );
+}
+
+/** A first run that has brought no case yet, with how long it is at it. */
+export function Working({ run }: { run: WorkRun }) {
+  const t = useTranslations('teachAi');
+  const seconds = useSeconds(run.startedAt);
+  return (
+    <p className="flex min-w-0 items-center gap-2.5 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
+      <span aria-hidden className="motion-writing-dot" />
+      {run.downloadedMb !== null ? t('downloading', { mb: run.downloadedMb }) : t('first.working', { seconds })}
+    </p>
+  );
+}
+
+/** Why a job gets no made-up case, and what would. */
+export function useDeclinedWords(): (declined: Declined) => string {
+  const t = useTranslations('teachAi');
+  const locale = useLocale();
+  return (declined) => (declined.kind === 'refused'
+    ? t('first.refused', { reason: declined.stop.why, instead: declined.stop.instead ?? '' }).trim()
+    : t('first.needs', { thing: declined.thing, josa: locale === 'ko' ? josa(declined.thing, 'subject') : '' }));
 }
 
 /** Stands where the press that would send stands, while no program can take it: the page works with Claude alone. */

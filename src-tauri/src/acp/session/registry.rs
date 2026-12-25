@@ -226,6 +226,25 @@ impl AcpSessions {
         .map(drop)
     }
 
+    /// A session with no process behind it, working in `folder`, for the fix when there is one.
+    #[cfg(test)]
+    pub(in crate::acp) fn run_in(
+        &self,
+        session_id: &str,
+        folder: &std::path::Path,
+        fix: Option<fix_scope::FixSession>,
+    ) {
+        let session = NewSession {
+            runtime_id: "claude-acp".to_string(),
+            key: ProcessKey::fixture(36),
+            page: self.page_of("main"),
+            vault_root: folder.to_path_buf(),
+            fix,
+        };
+        self.insert_session(session_id.to_string(), session, std::io::sink())
+            .expect("the session is registered");
+    }
+
     /// The session ends as on Stop, with no process behind it.
     #[cfg(test)]
     pub(crate) fn end_stand_in(&self, session_id: &str) -> Result<(), String> {

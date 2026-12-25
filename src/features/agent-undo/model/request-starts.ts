@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 
@@ -32,7 +32,7 @@ const subscribe = (listener: () => void) => {
  */
 export function useRequestStart(key: string | null, changes: UndoConversationChanges | null, running: boolean) {
   const current = useSyncExternalStore(subscribe, () => (key === null ? UNSEEN : seen.get(key) ?? UNSEEN), () => UNSEEN);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (key === null || changes === null) return;
     if (running && !current.running) update(key, { running: true, start: requestStartOf(changes), chosen: null });
     if (!running && current.running) update(key, { running: false });

@@ -7,7 +7,7 @@
 
 #[cfg(test)]
 mod another_writer;
-mod asked_vault;
+pub(crate) mod asked_vault;
 pub(crate) mod commands;
 mod connectors_change;
 mod create;
@@ -20,6 +20,7 @@ mod last_place;
 pub(crate) mod launch;
 mod library_collections;
 mod location;
+mod merged_looks;
 mod newer_sidecars;
 mod note_texts;
 mod opened_project;
@@ -53,6 +54,8 @@ pub(crate) use grants::holds_a_vault_root;
 pub(crate) use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub(crate) use grants::{is_source_granted, is_vault_granted};
+#[cfg(test)]
+pub(crate) use operations::asked_page_tests::Page as AskedPage;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub(crate) use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.
@@ -71,6 +74,11 @@ pub(crate) use location::just_start_container;
 pub(crate) use opened_project::{opened_project, project_root};
 /// The code folder the vault's own record connects to a project, with its grant asked or not yet.
 pub(crate) use project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
+
+// Where did a person stop reading?
+
+/// The merged changes last seen on one branch, and where this visit's list starts.
+pub(crate) use merged_looks::{Look, Looks, looks_at};
 
 // Changes a person makes. An agent's open turn is told, so its undo leaves them.
 

@@ -120,12 +120,13 @@ function stepsOf(line) {
 test('add runs none of the slow steps and pr runs every one of them once', () => fixture(({ root, at, commitIn, sh, slice }) => {
   const deleted = 'scripts/desktop/desktop-doctor.mjs';
   const rust = 'src-tauri/crates/mcp-server/src/main.rs';
+  const manifest = 'src-tauri/crates/mcp-server/Cargo.toml';
   mkdirSync(join(root, dirname(deleted)), { recursive: true });
   commitIn(root, deleted, 'old\n', 'a file the slice deletes');
   sh('push', '-q', 'origin', 'main');
   const { path } = start(makeGit(root), 'topic', { now: NOW, exec: idle });
   const { dir } = slice('feat/a', 'package.json', '{}\n');
-  for (const file of [rust, 'tests/e2e/app-shell/title-band-moves-window.spec.ts']) {
+  for (const file of [rust, manifest, 'tests/e2e/app-shell/title-band-moves-window.spec.ts']) {
     mkdirSync(join(dir, dirname(file)), { recursive: true });
     commitIn(dir, file, '\n', file);
   }

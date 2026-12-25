@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +17,7 @@ const stop = vi.mocked(stopServer);
 
 const ROOT = '/sample/repo';
 const server = (pid: number) => ({ pid, startSecond: 41, ports: [3000], sessionPid: 7 });
-const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
+const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
@@ -43,6 +43,7 @@ beforeEach(() => {
   top = 100;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, top, 150, 28));
   stop.mockReset();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
   act(forgetPorts);
@@ -51,7 +52,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
+const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 const words = () => screen.getAllByTestId('monitor-port').map(row => row.textContent);
 
 describe('a row', () => {
@@ -62,27 +63,28 @@ describe('a row', () => {
       line(5173, 4, 11),
       outside([3000], { holder: 'outsideAgent', folder: 'storefront', ...ago(hour + 8 * 60_000) }),
       outside([3001], { holder: 'agent', ...ago(12_000) }),
-      outside([3110, 3111], { script: 'serve-built-folder.mjs', processes: 2, folder: 'needs-context', ...ago(2 * hour) }),
+      outside([3110, 3111], { script: 'serve-built-folder.mjs', folder: 'needs-context', ...ago(2 * hour) }),
       outside([5000, 7000], { holder: 'macos', tool: 'other', name: 'AirPlay Receiver', ...ago(49 * hour) }),
       outside([11434], { tool: 'other', name: 'Ollama', ...ago(24 * hour) }),
       outside([9229]),
     ]));
     expect(words()).toEqual([
-      ':5173Node.jssample-44Sample session 4running 41 minStop server',
-      ':3000Node.jsstorefrontAgent outside this repositoryrunning 1 h 8 min',
-      ':3001Node.jsAn agentrunning 12 s',
-      ':3110:3111serve-built-folder.mjs2 programsneeds-contextOutside sessionsrunning 2 h',
-      ':9229Node.jsOutside sessions',
-      ':11434OllamaOutside sessionsover 1 day',
-      ':5000:7000AirPlay ReceivermacOSover 2 days',
+      '5173sample-4Node.jsrunning 41 min4Sample session 4Stop server',
+      '3000storefrontNode.jsrunning 1 h 8 minAgent outside this repository',
+      '3001Node.jsrunning 12 sAn agent',
+      '31103111needs-contextserve-built-folder.mjsrunning 2 hOutside sessions',
+      '9229Node.jsOutside sessions',
+      '50007000AirPlay ReceivermacOSover 2 days',
+      '11434Ollamaover 1 day',
     ]);
+    expect(within(screen.getByRole('list', { name: 'Apps and macOS' })).getAllByTestId('monitor-port')).toHaveLength(2);
   });
 
   it('names eight ports and counts the rest, all of them in its tooltip and its spoken name', () => {
-    render(list([outside(Array.from({ length: 11 }, (_, index) => 4000 + index))]));
+    render(list([outside(Array.from({ length: 11 }, (_, index) => 4000 + index), { script: 'serve.mjs' })]));
     const more = screen.getByTestId('monitor-more-ports');
-    expect(more.title).toBe(':4008 :4009 :4010');
-    expect(more.textContent).toBe('+3:4008 :4009 :4010');
+    expect(more.title).toBe('4008 4009 4010');
+    expect(more.textContent).toBe('+34008 4009 4010');
   });
 });
 
@@ -96,8 +98,15 @@ describe('a server on several ports', () => {
     expect(question()!.textContent).toContain('Stop the server on :4400, :24678?');
   });
 
+  it('keeps its first line while the question stands under it', () => {
+    render(list([vite]));
+    press(buttons()[0]!);
+    const row = screen.getByTestId('monitor-port');
+    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsrunning 41 min1Sample session 1/);
+    expect(row.contains(question())).toBe(true);
+  });
+
   it('is found by any of them from the toolbar', () => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
     render(list([line(3000, 2, 12), vite], true, { port: 24678 }));
     expect(document.activeElement).toBe(screen.getAllByTestId('monitor-port')[0]);
   });
@@ -105,7 +114,6 @@ describe('a server on several ports', () => {
 
 describe('a port pressed in the toolbar', () => {
   it('takes focus on every press, the second of the same port too, and on no read between', () => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
     const first = { port: 5173 };
     const { rerender } = render(list(LINES, true, first));
     const row = screen.getAllByTestId('monitor-port')[1]!;

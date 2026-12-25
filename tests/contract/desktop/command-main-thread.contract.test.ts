@@ -83,12 +83,11 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
  * become async, and the list may only shrink (`MAIN_THREAD_DEBT_BASELINE`).
  */
 const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
-  { file: 'acp/session.rs', fn: 'acp_command_verdict', because: 'resolves paths and reads the project binding file' },
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
   { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
   { file: 'vault/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
 ];
-const MAIN_THREAD_DEBT_BASELINE = 5;
+const MAIN_THREAD_DEBT_BASELINE = 3;
 
 /** Both hand the worker on; the second also makes a quit wait for the body. */
 const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;

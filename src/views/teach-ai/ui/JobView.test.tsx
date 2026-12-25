@@ -1,12 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
+import type { JobEntry } from '@/shared/contract/organization';
 
 import messages from '../../../../messages/ko.json';
+import { newTalk } from '../model/job-talk';
 import { newCase, newWork, withOneOpen, type JobWork, type TaughtCase } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
+import { keepSignature } from '@/shared/lib/preferences/taught-job-preference';
 import type { KeepRules } from '../model/use-keep-rules';
 import { JobView } from './JobView';
 import { NotRead } from './teach-parts';
@@ -108,6 +111,22 @@ it('holds no words of a rule that was only looked at', () => {
   expect([work.panel, work.drafts]).toEqual([null, {}]);
 });
 
+it('takes a rule no case asked for, and keeps the words when that is called off', async () => {
+  const keep = vi.fn(() => Promise.resolve(null));
+  keepSignature('/shop', 'Owner');
+  show([], { jobPath: 'q.md', file: 'there' }, { keep });
+  const press = screen.getByTestId('teach-add-rule');
+  fireEvent.click(press);
+  const field = () => screen.getByRole('textbox', { name: words.rules.add });
+  fireEvent.change(field(), { target: { value: 'Delivery is $3' } });
+  fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
+  expect(press).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(press);
+  expect(field()).toHaveValue('Delivery is $3');
+  await act(async () => screen.getByTestId('teach-keep').click());
+  expect(keep).toHaveBeenCalledWith('a', { kind: 'add', about: words.rules.addedAbout, words: 'Delivery is $3' }, { decidedBy: 'Owner', typedBy: 'Owner' });
+});
+
 it('opens the file that cannot be read, from its job and from the list of such files', () => {
   show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable' });
   fireEvent.click(screen.getByTestId('teach-open-file'));
@@ -116,10 +135,85 @@ it('opens the file that cannot be read, from its job and from the list of such f
   expect(navigate.mock.calls).toEqual(['Quotes', 'Mail'].map((name) => [docsVaultAddress({ slug: `organization/rules/${name}` })]));
 });
 
-it('says why a text was not handed over in a job with no case yet', () => {
-  show([], { field: 'a', failed: true, refusal: new Error('x') });
+const rule = (number: number, about: string, text: string, isJobSentence = false): JobEntry =>
+  ({ number, about, question: null, words: text, decidedBy: 'Owner', typedBy: 'Owner', day: '2026-12-24', isJobSentence, replaces: null });
+const kept = (...more: JobEntry[]): Partial<JobWork> => ({ rules: { jobPath: 'q.md', name: 'Quotes', rules: [rule(1, 'Quotes', 'Write quotes', true), ...more], notRead: [] } });
+
+describe('a job at rest', () => {
+  it('shows its sentence, the field and its other rules, and no list of cases', () => {
+    show([], kept(rule(2, 'Tax', 'It is in.'), rule(3, 'Delivery', 'It is $3.')));
+    expect(screen.queryByTestId('teach-list')).toBeNull();
+    expect(screen.getByTestId('teach-sentence')).toHaveTextContent('Write quotes');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: words.case.received }));
+    expect(screen.getAllByTestId('teach-rule').map((row) => row.textContent)).toEqual([expect.stringContaining('It is $3.'), expect.stringContaining('It is in.')]);
+    expect(screen.queryByTestId('teach-find')).toBeNull();
+  });
+
+  it('says why a text was not handed over until the text changes', () => {
+    show([], { ...kept(), field: 'a', failed: true, refusal: new Error('x') });
+    expect(screen.getByTestId('teach-refused')).toHaveTextContent(words.case.refused);
+    fireEvent.change(screen.getByRole('textbox', { name: words.case.received }), { target: { value: 'ab' } });
+    expect(screen.queryByTestId('teach-refused')).toBeNull();
+    expect(screen.getByTestId('teach-run')).toBeEnabled();
+  });
+
+  it('corrects its sentence in its place, and gives the focus back when that is called off', async () => {
+    show([], { ...kept(), field: 'a' });
+    fireEvent.click(screen.getByTestId('teach-sentence'));
+    const field = within(screen.getByTestId('teach-panel')).getByRole('textbox', { name: words.wrong.question });
+    expect(field).toHaveValue('Write quotes');
+    expect(screen.queryByTestId('teach-sentence')).toBeNull();
+    await act(async () => void fireEvent.keyDown(field, { key: 'Escape' }));
+    expect(document.activeElement).toBe(screen.getByTestId('teach-sentence'));
+  });
+
+  it('takes a corrected sentence back beside it', () => {
+    const undo = vi.fn();
+    const last = { workId: 'a', rule: 1 } as KeepRules['last'];
+    show([], kept(), { undo, last });
+    fireEvent.click(screen.getByTestId('teach-undo'));
+    expect(undo.mock.calls).toEqual([[last]]);
+  });
+
+  it('offers to find what the agent does not know, and says how that went', () => {
+    show([], kept());
+    expect(screen.getByTestId('teach-find')).toHaveTextContent(words.first.begin);
+    cleanup();
+    show([], { ...kept(), madeUp: true, run: { startedAt: Date.now(), caseAt: 0, downloadedMb: null, cases: [1, 2, 3, 4], queue: [] } });
+    expect(screen.getByTestId('teach-stop')).toBeInTheDocument();
+    expect(screen.queryByTestId('teach-find')).toBeNull();
+    cleanup();
+    show([], { ...kept(), madeUp: true, failed: true });
+    expect(screen.getByTestId('teach-find')).toHaveTextContent(words.tryAgain);
+    expect(screen.queryByTestId('teach-refused')).toBeNull();
+    cleanup();
+    show([], { ...kept(), madeUp: true, declined: { sentence: 'Write quotes', why: { kind: 'refused', stop: { why: 'It picks people.', instead: null } } } });
+    expect(screen.getByTestId('teach-finding')).toHaveTextContent('It picks people.');
+    expect(screen.queryByTestId('teach-find')).toBeNull();
+    cleanup();
+    show([], { ...kept(), madeUp: true, declined: { sentence: 'An older one', why: { kind: 'needs', thing: 'a table' } } });
+    expect(screen.getByTestId('teach-find')).toBeInTheDocument();
+  });
+
+  it('claims nothing of rules before the file is read', () => {
+    show([]);
+    expect(screen.queryByTestId('teach-finding')).toBeNull();
+  });
+
+  it('gives its place to the case that was handed over, and takes no press while it goes', () => {
+    show([], { ...kept(), field: 'a request' });
+    act(() => folder.update('a', (now) => ({ ...now, field: '', cases: [newCase(1, 'a request')] })));
+    expect(screen.getByTestId('teach-letter')).toBeInTheDocument();
+    const leaving = screen.getByTestId('teach-rest');
+    expect(leaving.closest('[inert]')).not.toBeNull();
+    expect(within(leaving).getByRole('textbox', { name: words.case.received, hidden: true })).toHaveValue('a request');
+  });
+});
+
+it('tries again beside a conversation to find what it could not', () => {
+  show([], { ...kept(), madeUp: true, failed: true, talk: newTalk() });
   expect(screen.getByTestId('teach-run-failed')).toBeInTheDocument();
-  expect(screen.queryByTestId('teach-results')).toBeNull();
+  expect(screen.getByRole('button', { name: words.tryAgain })).toBeInTheDocument();
 });
 
 it('says that results go with the app once a real case has one, and of no made-up case', () => {

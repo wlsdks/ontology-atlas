@@ -71,7 +71,7 @@ stays in this file.
 │ │                          tabs                        │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
-│ ├─ /work-status            Monitor: sessions ·         │
+│ ├─ /work-status            Work: tasks · sessions ·    │
 │ │                          timeline · resources ·      │
 │ │                          worktrees                   │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
@@ -959,7 +959,7 @@ two people (or an agent and a person) edit at once,
 first: it names the bytes the agent read, and the write is refused when the file
 holds others or when none was sent.
 
-Four things are deliberately **not** shared. The "last opened vault" record:
+Five things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its
 last read and a small picture of its last map for the first screen, both recomputed from the files
 on every read and dropped when the folder leaves the list). The map's last place per folder:
@@ -971,7 +971,11 @@ map's place keys on the address (`src/shared/lib/navigation/last-place.ts`) and 
 view, at most eight folders. The page sends it 150 ms after a camera gesture, at once on a place
 change, and puts it back on the bare map address before the first frame of the next run
 (`src/views/root-entry/model/use-last-place-arrival.ts`); `vault_index_forget` deletes it with the
-folder's record. It is written by Rust because web storage may not reach disk before Cmd+Q. API keys: they live in the operating
+folder's record. It is written by Rust because web storage may not reach disk before Cmd+Q. The commit last seen
+on Merged: `merged-looks/<format>/merged-looks.json` beside it (`src-tauri/src/vault/merged_looks.rs`), for at most 64
+folders and 16 branches in each, keyed by hashes of the folder and of the repository with its branch, holding the last three
+looks as a commit and a time. It is written through the same command, no answer about the map rests on it, and it goes with the folder's
+record. API keys: they live in the operating
 system's credential store, app only. UI preferences: localStorage, among them
 the seat a person sits in for each organization folder, which Today reads
 (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
@@ -1070,14 +1074,14 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | Module | Owns |
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `sign_in`, `sign_in_question`, `current_login`, `copied_sign_in`, `keychain`, `login_lock`, `removal`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config, Claude's own sign-in and Codex's link to its login file, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
-| `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
+| `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The four Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`) and the four `acp://*` events; `acp/session/placement.rs` and `shell_lookup.rs` say where the files of a request lie, for the operation `agent_request_verdict` (`acp/operations/`), whose rule is the crate `agent-writes`; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
 | `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpAgents`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight, and an agent whose command still runs (`work_status_left_running`), outlives the screen that asked for it |
-| `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
+| `src/views/agents/` | The one ACP surface a user can reach today: each agent's page and MCP lanes drawn from pure state tables (`model/agent-paths.ts`; `model/chat-state.ts` for an agent whose chats sign in for themselves) |
 
 Three properties are structural rather than incidental. The registry is a
 committed snapshot, so no ACP code path touches the network at runtime. A
@@ -1549,7 +1553,8 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               Monitor (formerly Workshop, Agents, Running; tile and `g w`): the sessions at
+/work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): on a Mac the
+                           tasks handed to agents, each in its own terminal; the sessions at
                            work in the repository, the files they work in, this computer's
                            load and ports, and every worktree
                            (docs/specs/2026-12-22-work-monitor.md). `?view=` opens Timeline,
@@ -1634,7 +1639,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs you (`/for-you`), Monitor (`/work-status`), Review and Git, then
+Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
 after another gap Agents (`/agents`, agent setup) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
@@ -1644,7 +1649,7 @@ which list shows comes from the open folder's files (`VaultShape`, sent with the
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations tile: the page opens by address and by `g u`, with no tile active, and a
 scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
-opens without one keeps a rail of Wiki, Monitor, Review and Agents
+opens without one keeps a rail of Wiki, Work, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with wiki pages, or with

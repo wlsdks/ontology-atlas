@@ -16,7 +16,7 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: string | null = null) {
+function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: string | null = null, isReopened = false) {
   const monitor = monitorOf();
   const claimFocus = vi.fn(() => true);
   const list = (shown: WorkRow[], inFront: string | null = null) => (
@@ -29,8 +29,8 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: stri
         isNewShown={false}
         inFront={inFront}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
-        spellOf={() => ({ doing: 'rests', sinceMs: null })}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
+        spellOf={() => ({ doing: 'rests', sinceMs: null, isReopened })}
         repositoryOf={() => null}
         nameOf={(row) => row.key}
         hueOf={() => null}
@@ -102,6 +102,18 @@ it('marks what ended unseen and writes its name as strongly as a chosen one, unl
   show([at('idle')]);
   expect(screen.getByTestId('work-task-state').querySelector('.rounded-full')).toBeNull();
   expect(name()).toContain('--color-text-secondary');
+});
+
+it('calls an agent that Continue opened and nobody has written to yet neither finished nor idle', () => {
+  const at = (state: RunningAgent['state']) => taskRow({ ...sessionOf(1, { state }), group: 'idle' } as ListRow);
+  const { show } = drawList([at('idle')], vi.fn(), null, true);
+  const said = () => screen.getByTestId('work-task-state');
+  expect(said()).toHaveTextContent(/^Opened again$/);
+  show([at('finished')]);
+  expect(said()).toHaveTextContent(/^Opened again$/);
+  expect(screen.getByText(startedTask.id).className).toContain('--color-text-secondary');
+  show([at('working')]);
+  expect(said()).toHaveTextContent(/^Working/);
 });
 
 it.each([[null, 1], [startedTask.id, 0]])('offers Continue in the row only where the stage does not (%s)', (continuesThere, times) => {

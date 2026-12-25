@@ -1,23 +1,23 @@
 /**
  * Line-delimited JSON-RPC ACP client; of what an agent sends it reads `session/request_permission`,
  * `$/cancel_request`, `session/update` and what the agent says of its own work (`turns/told-work.ts`).
- * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
+ * Never pick `allow_always` for the user (it grants the directory); what goes without asking is decided in Rust.
  */
 
 import { atlasToolMode } from './permissions/atlas-tool-policy';
-import { shellCommandOf } from './permissions/shell-command';
 import {
   createMcpToolCorrelation,
   isMcpToolApproval,
   type CorrelatedMcpToolContext,
 } from './permissions/mcp-tool-correlation';
-import { cancelledOutcome, autoAllowOption, permissionOutcome, selectedOutcome } from './permissions/permission-answer';
+import { cancelledOutcome, permissionOutcome, selectedOutcome } from './permissions/permission-answer';
 import { toPermissionRequest, type AcpPermissionRequest } from './permissions/permission-request';
+import { ASKS } from './permissions/request-verdict';
 import { leastAsking, modeToldBy, readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import { readToldWork, TOLD_WORK_METHOD, type ToldWork } from './turns/told-work';
-import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
+import type { HostedVerdict } from '@/shared/contract/acp';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {
@@ -41,9 +41,8 @@ export interface AcpClientHandlers {
   tellsModeChanges?: boolean;
   /** The vault MCP server wired into the session: only its read tools are auto-allowed; omitted, the classification is off. */
   vaultMcpServerName?: string;
-  verdict: (filePath: string | null) => Promise<AcpPermissionVerdict>;
-  /** Rust's verdict on a shell command (`acp_command_verdict`); omitted, every command asks. */
-  commandVerdict?: (command: string, cwd: string | null) => Promise<AcpPermissionVerdict>;
+  /** Rust's rule on the request (`requestVerdict`). Only a read of the open folder is answered here by it. */
+  verdict: (request: AcpPermissionRequest) => Promise<HostedVerdict>;
   /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. `withdrawn` aborts when the agent takes the question back; no answer is sent then. */
   askUser: (request: AcpPermissionRequest, withdrawn: AbortSignal) => Promise<string | null>;
   /**
@@ -230,21 +229,15 @@ export function createAcpClient(
       return;
     }
 
-    const atlasMode = atlasToolMode(
-      request.toolName,
-      handlers.vaultMcpServerName ?? '',
-    );
-    const ontologyWrite = atlasMode === 'write';
+    const isOntologyWrite = atlasToolMode(request.toolName, handlers.vaultMcpServerName ?? '') === 'write';
+    const asked: AcpPermissionRequest = isOntologyWrite ? { ...request, reviewKind: 'ontology-write' } : request;
     /*
      * Answer even when the check fails: a rejected IPC would leave the request unanswered.
      * Undecidable falls through to asking.
      */
-    let verdict: AcpPermissionVerdict = 'ask';
+    let verdict = ASKS;
     try {
-      const shell = shellCommandOf(request);
-      verdict = shell
-        ? (await handlers.commandVerdict?.(shell.command, shell.cwd)) ?? 'ask'
-        : await handlers.verdict(request.filePath);
+      verdict = await handlers.verdict(asked);
     } catch (error) {
       handlers.onProtocolNotice?.(`verdict-failed: ${String(error)}`);
     }
@@ -253,21 +246,19 @@ export function createAcpClient(
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
       return;
     }
-    const autoAllow = autoAllowOption(request, atlasMode, verdict);
-    if (autoAllow) {
+    // Never `allow_always`: that grants the folder. A look into the code folder waits for its turn,
+    // since a round may refuse what lies outside the vault.
+    const allowOnce = request.options.find((option) => option.kind === 'allow_once');
+    if (allowOnce && verdict.kind === 'reads' && verdict.place === 'open-folder') {
       handlers.onAutoAllowed?.(request);
-      write({ jsonrpc: '2.0', id, result: selectedOutcome(autoAllow.optionId) });
+      write({ jsonrpc: '2.0', id, result: selectedOutcome(allowOnce.optionId) });
       return;
     }
 
     // An Atlas write, any non-read tool, access outside the vault, or an unknown path: ask the person.
     let chosen: string | null = null;
     try {
-      chosen = await handlers.askUser({
-        ...request,
-        pathVerdict: verdict,
-        ...(ontologyWrite ? { reviewKind: 'ontology-write' as const } : {}),
-      }, withdrawn);
+      chosen = await handlers.askUser(asked, withdrawn);
     } catch {
       chosen = null; // a failure while asking is a rejection
     }

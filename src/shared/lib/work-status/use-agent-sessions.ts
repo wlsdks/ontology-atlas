@@ -23,6 +23,8 @@ export type SessionListStatus = AgentSessionsReadStatus | 'off' | 'late' | 'atla
 
 export interface SessionListRead {
   rows: readonly AgentSessionRow[];
+  /** The sessions of tasks Atlas started outside the repository, each with its task's id as `worktreeId`. */
+  inTasks: readonly AgentSessionRow[];
   status: SessionListStatus;
   /** When the shown rows were answered, for since when a session says what it says; 0 before any. */
   readAtMs: number;
@@ -41,9 +43,11 @@ export interface SessionListWatch {
 type HeldRead = { root: string | null } & SessionListRead;
 
 const NO_ROWS: readonly AgentSessionRow[] = [];
-const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, status: 'pending', readAtMs: 0 };
-const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
-const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
+/** Asks for the started tasks alone, where there is no repository to read. */
+export const STARTED_TASKS_ALONE = '';
+const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, inTasks: NO_ROWS, status: 'pending', readAtMs: 0 };
+const OFF: SessionListRead = { rows: NO_ROWS, inTasks: NO_ROWS, status: 'off', readAtMs: 0 };
+const PENDING: SessionListRead = { rows: NO_ROWS, inTasks: NO_ROWS, status: 'pending', readAtMs: 0 };
 
 /** The choice of names as sent, and whether it reached Rust. */
 interface NamesSent {
@@ -97,7 +101,7 @@ export function useAgentSessions(
   }, [namesOn]);
 
   useEffect(() => {
-    if (!root || !enabled) return;
+    if (root === null || !enabled) return;
     let cancelled = false;
     /** Rust answers no ask before it hears "on". */
     const list = createSwitchedRead(() => setAgentSessionsRead(true), SESSIONS_ASK_MS);
@@ -119,7 +123,7 @@ export function useAgentSessions(
       if (document.visibilityState === 'visible') {
         const reply = await list.ask(async () => {
           if (!(await areNamesTold())) return 'unsent';
-          return cancelled ? 'unwanted' : readAgentSessions(root, heldSerial, stepsRef.current);
+          return cancelled ? 'unwanted' : readAgentSessions(root === STARTED_TASKS_ALONE ? null : root, heldSerial, stepsRef.current);
         });
         if (cancelled || reply.kind === 'unwanted') return;
         if (reply.kind !== 'ok') {
@@ -135,12 +139,12 @@ export function useAgentSessions(
           const answer = reply.value;
           const atMs = Date.now();
           watch?.noteAnswer(atMs);
-          const { rows } = answer;
+          const { rows, inTasks = NO_ROWS } = answer;
           if (rows && answer.readSerial !== heldSerial) {
             // Asked before the page hid and answered long after: its steps would stay for the rest of the hide.
             const isLate = isForgotten();
             heldSerial = isLate ? null : answer.readSerial;
-            setRead({ root, rows: isLate ? rows.map(withoutSteps) : rows, status: answer.status, readAtMs: atMs });
+            setRead({ root, rows: isLate ? rows.map(withoutSteps) : rows, inTasks: isLate ? inTasks.map(withoutSteps) : inTasks, status: answer.status, readAtMs: atMs });
           }
         }
       }
@@ -148,7 +152,7 @@ export function useAgentSessions(
     };
     const forgetSteps = () => {
       heldSerial = null;
-      setRead((held) => ({ ...held, rows: held.rows.map(withoutSteps) }));
+      setRead((held) => ({ ...held, rows: held.rows.map(withoutSteps), inTasks: held.inTasks.map(withoutSteps) }));
     };
     const onVisibility = () => {
       forgetting?.();
@@ -177,7 +181,7 @@ export function useAgentSessions(
     };
   }, [root, enabled, watch]);
 
-  const named = useMemo(() => (namesOn ? read : { ...read, rows: read.rows.map(withoutName) }), [read, namesOn]);
+  const named = useMemo(() => (namesOn ? read : { ...read, rows: read.rows.map(withoutName), inTasks: read.inTasks.map(withoutName) }), [read, namesOn]);
   if (!enabled) return OFF;
   return read.root === root && root !== null ? named : PENDING;
 }

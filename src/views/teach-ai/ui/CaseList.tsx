@@ -11,6 +11,7 @@ import { RowList } from '@/shared/ui/controls/row-list';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { caseState, earlierCases, latestCases, withOpened, type CaseState, type JobWork, type TaughtCase } from '../model/job-work';
+import { TALK } from '../model/job-talk';
 import { rowLines } from '../model/row-lines';
 import type { TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
@@ -18,13 +19,14 @@ import { CaseField } from './CaseField';
 import type { ChangeWork } from './change-work';
 import { ListHead } from './ListHead';
 import { StateWords } from './StateWords';
+import { TalkRow } from './TalkRow';
 import { FOCUS_RING } from './teach-parts';
 
 /** The row of the case `id`, for a focus that follows a press. */
 export const rowKey = (id: number) => `row:${id}`;
 
 /** Every case of the job, with the field for real work over them. The open one runs into the page beside it. */
-export function CaseList({ folder, work, agent, fieldStands, isSettled, change, focus, onRun, onEnter }: {
+export function CaseList({ folder, work, agent, fieldStands, isSettled, change, focus, onRun, onEnter, onTalk }: {
   folder: TeachFolder;
   work: JobWork;
   agent: TeachAgent;
@@ -36,6 +38,8 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
   onRun: () => void;
   /** Goes from a row to its letter. */
   onEnter: (id: number) => void;
+  /** Opens the job's conversation; `null` while nothing here can hold one. */
+  onTalk: (() => void) | null;
 }) {
   const t = useTranslations('teachAi');
   const cases = latestCases(work);
@@ -106,8 +110,13 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
           />
         </RowDisclosure>
       </div>
+      {onTalk ? (
+        <div className="flex-none pt-2 pl-2">
+          <TalkRow talk={work.talk} isOpen={work.opened === TALK} onOpen={onTalk} />
+        </div>
+      ) : null}
       {/* A text that could not be handed over leaves no case, and why is said here. */}
-      {cases.length > 0 || work.failed ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} /> : null}
+      {cases.length > 0 || work.failed || work.run || work.declined ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} onFind={() => void folder.find(work.id)} /> : null}
       {cases.length > 0 ? (
         <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 scroll-pb-11 overflow-y-auto overscroll-contain">
           <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pl-2" onWalk={(element) => open(Number(element.dataset.case))}>

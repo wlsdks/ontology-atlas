@@ -91,7 +91,7 @@ const trailOf = (endMs: number, samples: readonly SampleSession[]): StepTrailRea
     steps: COMMANDS.filter(([hand]) => hand === index)
       .toSorted((a, b) => b[1] - a[1])
       .map(([, from, to, line, kind, failed], seq) => ({
-        seq, tool: "Bash", startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false, files: [],
+        seq, tool: "Bash", startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false,
         line: { words: line.split(" "), description: null, scriptLines: null, kind },
       })),
   })),
@@ -118,9 +118,8 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
     if (activity) activity.commits = agosS.map((agoS, index) => ({ hash: `${sample.pid}c${index}`, subject: "fix(walk): keep the first step in view", at: Math.floor(END_MS / 1000) - agoS }));
   }
   const sessions = world.sessions.map((session, index) => ({ ...session, toolUses: usesOf(index, END_MS) }));
-  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, width: 1440, height: 900, ...options });
+  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, view: "timeline", width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
-  await page.getByTestId("monitor-tab-timeline").click();
   await expect(page.getByTestId("timeline-chart")).toBeVisible();
   await page.clock.pauseAt(startMs + 1000);
   if (hidden) {
