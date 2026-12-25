@@ -10,11 +10,12 @@ fn cited(concept: &str) -> PlaceOf {
     }
 }
 
-/// `Payment` cites `src/pay.ts` and `src/card.ts`; `src/near.ts` and `src/near-too.ts` only lie
-/// beside `Cart`.
+/// `Payment` cites `src/pay.ts` and `src/card.ts`, and `Cart` cites `src/basket.ts`; `src/near.ts` and
+/// `src/near-too.ts` only lie in the module of `Cart`.
 fn map(files: &[Vec<String>]) -> Vec<Option<PlaceOf>> {
     let place = |names: &Vec<String>| match names.first().map(String::as_str) {
         Some("src/pay.ts" | "src/card.ts") => Some(cited("Payment")),
+        Some("src/basket.ts") => Some(cited("Cart")),
         Some("src/near.ts" | "src/near-too.ts") => Some(PlaceOf::ModuleOf {
             concept: "Cart".into(),
             note: "cart.md".into(),
@@ -61,6 +62,7 @@ fn tasks_share_a_concept_or_a_file_and_never_a_folder_alone() {
         ("plain too", "src/other.ts"),
         ("near", "src/near.ts"),
         ("near too", "src/near-too.ts"),
+        ("cites", "src/basket.ts"),
         ("cart", "src/cart.ts"),
         ("cart too", "src/cart.ts"),
     ] {
@@ -77,7 +79,7 @@ fn tasks_share_a_concept_or_a_file_and_never_a_folder_alone() {
         ]
     );
     assert_eq!(places(&told, "pays")[0].of, cited("Payment"));
-    for alone in ["plain", "plain-too", "near", "near-too"] {
+    for alone in ["plain", "plain-too", "near", "near-too", "cites"] {
         assert_eq!(shared(&told, alone), [], "{alone}");
     }
     // One path, where neither task has a concept.

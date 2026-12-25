@@ -78,6 +78,23 @@ fn a_task_merged_into_main_still_shows_its_work() {
 }
 
 #[test]
+fn an_old_branch_merged_into_main_later_leaves_the_count_where_it_was() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    shop.git(&shop.main(), &["checkout", "-q", "-b", "old"]);
+    write(&shop.main(), "old.ts", "old\n");
+    shop.commit(&shop.main(), "old");
+    shop.git(&shop.main(), &["checkout", "-q", "main"]);
+    write(&shop.main(), "of-main.ts", "main\n");
+    shop.commit(&shop.main(), "main moved");
+    write(&task, "mine.ts", "mine\n");
+    shop.commit(&task, "mine");
+    shop.git(&task, &["merge", "-q", "--no-edit", "main"]);
+    shop.git(&shop.main(), &["merge", "-q", "--no-edit", "old"]);
+    assert_eq!(names(&shop.changes("task")), ["mine.ts"]);
+}
+
+#[test]
 fn a_branch_whose_beginning_was_forgotten_is_counted_from_main() {
     let mut shop = Shop::new();
     let task = shop.start("task");
