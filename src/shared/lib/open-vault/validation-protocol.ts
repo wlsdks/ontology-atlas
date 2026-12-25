@@ -180,7 +180,11 @@ path: string,
 /**
  * In the order the document cites them.
  */
-ranges: Array<CodeRange>, };
+ranges: Array<CodeRange>,
+/**
+ * The document's `path:` names this very file, so taking `path:` out takes the file away.
+ */
+isOwn: boolean, };
 
 /**
  * Lines of the entry file, both ends included.

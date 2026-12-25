@@ -31,6 +31,8 @@ pub struct CodeEntry {
     pub path: String,
     /// In the order the document cites them.
     pub ranges: Vec<CodeRange>,
+    /// The document's `path:` names this very file, so taking `path:` out takes the file away.
+    pub is_own: bool,
 }
 
 /// The note whose entry is asked for, as the folder holds it; its file is read after.
@@ -72,7 +74,8 @@ pub(super) fn code_entry(frontmatter: &Frontmatter, body: &str) -> Option<CodeEn
     let declared = stated
         .map(|path| normalized(path))
         .filter(|path| !path.is_empty());
-    let path = match declared {
+    let is_one_path = matches!(frontmatter.get("path"), Some(Value::Text(_)));
+    let path = match declared.clone() {
         Some(declared) => {
             let is_inside = |path: &str| {
                 path.strip_prefix(declared.as_str())
@@ -88,7 +91,12 @@ pub(super) fn code_entry(frontmatter: &Frontmatter, body: &str) -> Option<CodeEn
         .filter(|(cited, _)| *cited == path)
         .map(|(_, range)| range)
         .collect();
-    Some(CodeEntry { path, ranges })
+    let is_own = is_one_path && declared.as_ref() == Some(&path);
+    Some(CodeEntry {
+        path,
+        ranges,
+        is_own,
+    })
 }
 
 /// One form for a path: forward slashes, no `./` or trailing slash, NFC.

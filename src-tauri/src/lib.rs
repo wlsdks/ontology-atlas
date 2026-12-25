@@ -357,6 +357,7 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(CONCEPT_CODE)
         .manage(terminals.clone())
         .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
@@ -538,6 +539,7 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::concept_code_file::concept_code_file_pick,
             app_shell::terminal::terminal_attach,
             app_shell::terminal::terminal_detach,
             app_shell::terminal::terminal_write,
@@ -903,6 +905,22 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     },
     have_begun: work_status::begun_among,
 };
+
+const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
+    app_shell::concept_code_file::ConceptCode {
+        folder: |webview, at, slug| {
+            Box::pin(async move {
+                let folders = webview.state::<open_vault::HeldFolders>();
+                let at = open_vault::OpenVaultIdentity {
+                    open_id: at.open_id,
+                    revision: at.revision,
+                };
+                open_vault::concept_code_folder(&folders, webview.label(), at, slug).await
+            })
+        },
+        path_in: code_reader::linked_file::path_in,
+        can_be_committed: git::can_be_committed,
+    };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
     if step == Shutdown::None {
