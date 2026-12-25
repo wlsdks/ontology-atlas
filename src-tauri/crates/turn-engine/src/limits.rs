@@ -13,3 +13,13 @@ pub(crate) const CALL_ANSWER: Duration = Duration::from_secs(45); // not a budge
 /// A change of mode touches only the program's own state, and writes may go unasked until it is
 /// answered.
 pub(crate) const MODE_ANSWER: Duration = Duration::from_secs(5); // not a budget: past it the turn is stopped
+/// How long a stopped turn may take to end before its program is ended.
+pub(crate) const STOP_ANSWER: Duration = Duration::from_secs(5); // Q47
+
+/// Past this a tool's answer is kept as its length, its hash and its count.
+pub(crate) const KEPT_OUTPUT_LETTERS: usize = 64 * 1024; // not a budget: a row needs no more than the count
+/// The files a call may name on its row.
+pub(crate) const CALLED_FILES: usize = 2000; // not a budget: as many as one question about files may name
+pub(crate) const CALLED_FILE_BYTES: usize = 1024; // not a budget: the longest path the open folder reads
+pub(crate) const PLAN_ENTRIES: usize = 100; // not a budget: a longer plan is no plan a person follows
+pub(crate) const PLAN_ENTRY_LETTERS: usize = 2000; // not a budget: as for the entries

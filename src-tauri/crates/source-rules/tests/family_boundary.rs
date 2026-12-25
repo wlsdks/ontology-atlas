@@ -90,7 +90,10 @@ const FAMILY: [(&str, &[&str]); 46] = [
         &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
     ),
     // Reads and writes lines: the pipe they cross is not its own.
-    ("turn-engine", &["serde", "serde_json", "whole-characters"]),
+    (
+        "turn-engine",
+        &["iso-time", "serde", "serde_json", "whole-characters"],
+    ),
     (
         "agent-writes",
         &["atlas-contract", "confined-files", "serde_json"],

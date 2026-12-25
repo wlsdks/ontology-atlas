@@ -2,6 +2,6 @@
 
 pub(crate) mod client;
 #[cfg(test)]
-mod goldens;
+pub(crate) mod goldens;
 pub(crate) mod question;
 pub(crate) mod wire;
