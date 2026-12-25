@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::fault_points::{Operation, flush, perform, write_whole};
+use crate::free_name::rename_to_free_name;
 use crate::literal_path::literal_path;
 use crate::modified_time::{ModifiedTime, reading_text};
 use crate::os_error::{IoFailure, OsErrorCode};
@@ -342,26 +343,46 @@ impl StagedFile {
         conflict: Option<ConflictReport<'_>>,
     ) -> Result<(), WriteError> {
         let path = &self.target;
+        let is_create = matches!(expectation, Expectation::Absent);
+        let refusal = || match conflict {
+            Some(report) => WriteError::Conflict(VaultConflict {
+                slug: report.slug.to_string(),
+                expected_modified: report.expected_modified,
+                current_modified: modified_time_of(path),
+            }),
+            None if is_create => WriteError::Appeared(vec![path.clone()]),
+            None => WriteError::ChangedOnDisk(vec![path.clone()]),
+        };
         if changed_on_disk(path, expectation) {
-            return Err(match conflict {
-                Some(report) => WriteError::Conflict(VaultConflict {
-                    slug: report.slug.to_string(),
-                    expected_modified: report.expected_modified,
-                    current_modified: modified_time_of(path),
-                }),
-                None if matches!(expectation, Expectation::Absent) => {
-                    WriteError::Appeared(vec![path.clone()])
-                }
-                None => WriteError::ChangedOnDisk(vec![path.clone()]),
-            });
+            return Err(refusal());
         }
         perform(Operation::Rename, path, || {
-            std::fs::rename(literal_path(&self.temporary), literal_path(path))
+            let (from, to) = (literal_path(&self.temporary), literal_path(path));
+            if !is_create {
+                return std::fs::rename(from, to);
+            }
+            match rename_to_free_name(&from, &to) {
+                // A link that leads nowhere holds no file to lose: the new one takes its place.
+                Err(error) if is_taken(&error) && to.is_symlink() && !to.exists() => {
+                    std::fs::rename(from, to)
+                }
+                renamed => renamed,
+            }
         })
-        .map_err(WriteError::io("rename", path))?;
+        .map_err(|error| {
+            if is_create && is_taken(&error) {
+                refusal()
+            } else {
+                WriteError::io("rename", path)(error)
+            }
+        })?;
         self.placed = true;
         Ok(())
     }
+}
+
+fn is_taken(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::AlreadyExists
 }
 
 /// Flushes the folder that holds `path` where the platform allows, best effort: a failure there

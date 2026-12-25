@@ -19,8 +19,9 @@ use crate::repository::READ_TIMEOUT;
 use crate::stopped_by_filter::checked_output;
 use crate::without_a_start::{Known, known};
 
-/// How often a run is looked at while it prints nothing and has not ended.
-const POLL_INTERVAL: Duration = Duration::from_millis(2);
+/// How long a stop or a deadline may go unseen. The end of a run is not waited for by this clock: its
+/// output closes then, which wakes the wait at once.
+const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 /// The waits between two looks at a `git` that closed its output and is about to end: the first is
 /// far under what a run takes, and one that goes on after all is soon looked at no more often than

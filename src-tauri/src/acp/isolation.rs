@@ -32,6 +32,8 @@ pub(crate) use sign_in_question::{ANSWER_WAIT, About, StillAsked, ask, hold_ques
 
 use std::path::{Path, PathBuf};
 
+use confined_files::{FolderFlush, write_file_durably};
+
 use super::registry::chat_eligible;
 
 /// Only measured executors: guessed env vars or credential files silently break login.
@@ -341,10 +343,24 @@ fn prepare_folder(
     } else {
         isolated_claude_settings()
     };
-    std::fs::write(dir.join(spec.settings_file), settings)
+    keep_settings(&dir.join(spec.settings_file), &settings)
         .map_err(|err| format!("settings-write-failed:{err}"))?;
 
     Ok((spec, dir))
+}
+
+/// Every conversation with an agent reads this one file, so one that starts must never find it empty or
+/// half written: it holds what the agent may not read.
+fn keep_settings(file: &Path, settings: &str) -> std::io::Result<()> {
+    let is_ours = !file.is_symlink()
+        && std::fs::read(file).is_ok_and(|on_disk| on_disk == settings.as_bytes());
+    if is_ours {
+        return Ok(());
+    }
+    if let FolderFlush::Failed(error) = write_file_durably(file, settings.as_bytes())? {
+        log::warn!("[acp] wrote the agent's settings but could not flush their folder: {error}");
+    }
+    Ok(())
 }
 
 pub(crate) fn config_env_for(runtime_id: &str) -> Option<&'static str> {

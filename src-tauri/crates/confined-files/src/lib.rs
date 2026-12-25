@@ -34,6 +34,7 @@ pub mod fault_points;
 #[cfg(unix)]
 pub mod folder_entries;
 mod format_folders;
+mod free_name;
 #[cfg(windows)]
 mod held_folder;
 mod held_profile;
