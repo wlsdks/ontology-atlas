@@ -64,7 +64,7 @@
     }
   },
   "empty": "没有代理文件",
-  "emptyBody": "这里没有 AGENTS.md、CLAUDE.md、.claude/rules 之类的文件，也没有 hook 或检查脚本。代理开始处理这个仓库时什么也没读到。",
+  "emptyBody": "这里没有 AGENTS.md、CLAUDE.md、.claude/rules 之类的文件，也没有在会话开始时运行的 hook。代理开始处理这个仓库时什么也没读到。",
   "emptyAsk": "请智能体编写 AGENTS.md",
   "emptyAskPrompt": "这个仓库没有 AGENTS.md 之类的智能体说明。请先了解它如何构建、测试以及目录如何划分，再为根目录起草一份简短的 AGENTS.md：如何构建、测试和运行，以及修改时要遵守的规则。只写你在文件中确认过的内容。保存之前先给我看。",
   "emptySetUp": "准备智能体",

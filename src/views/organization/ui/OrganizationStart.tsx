@@ -1,24 +1,21 @@
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
-import { Plug, Plus } from 'lucide-react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useState, type ReactNode } from 'react';
+import { Plus } from 'lucide-react';
+import { useTranslations } from 'use-intl';
 
-import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import type { JobList } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
-import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { askForJob } from '@/shared/lib/organization/job-request';
 import type { FolderRead } from '@/shared/lib/organization/use-folder-read';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { StopButton } from '@/shared/ui/controls/stop-button';
 import { Link } from '@/shared/ui/routing/link';
 import { BAND_CELL, BAND_LEFT, BAND_LINE, BAND_PRESS, SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AddByHandLink, WaitingSourceRows } from '@/widgets/organization-claim';
 
-import { readingStep } from '../model/reading-progress';
 import { composed, listedFiles } from '../model/start-body';
+import { ConnectAgent, StopReading, usePressInPlace, useReadingWords, type StartReading } from './reading-press';
 
 /** The columns follow the page, not the window: the open conversation narrows the page. */
 const BAND = 'grid grid-cols-[18.75rem_minmax(0,1fr)] @[76rem]/organization-page:grid-cols-[22.5rem_minmax(0,1fr)] @[96rem]/organization-page:grid-cols-[25rem_minmax(0,1fr)]';
@@ -34,17 +31,6 @@ const FILES_SHOWN = 5;
 const FILES_SHOWN_READING = 8;
 
 const GIVES = [['who', 'whoIs'], ['decisions', 'decisionsAre'], ['promises', 'promisesAre'], ['differ', 'differIs']] as const;
-
-export interface StartReading {
-  /** The files it was sent, in their order; `null` for one that ran on while the page was closed. */
-  sent: readonly string[] | null;
-  /** The composed paths of those it has read. */
-  read: ReadonlySet<string>;
-  /** How many documents it has written. */
-  written: number;
-  /** `ending`: the turn is over and the folder is read again. */
-  phase: 'running' | 'asking' | 'stopping' | 'ending';
-}
 
 interface Props {
   rootPath: string | null;
@@ -158,35 +144,14 @@ export function OrganizationStart(props: Props) {
 /** One sentence on what becomes of the files, and the one press that is next. */
 function NextAct({ rootPath, agent, agentMissing, blockedReason, waiting, toSend, reading, isOver, files, readPress, onAdd, onStop }: Props & { files: number }) {
   const t = useTranslations('organization');
-  const tTeach = useTranslations('teachAi');
-  const tCard = useTranslations('workCard');
-  const locale = useLocale();
-  // A line that stands alone elsewhere ends without a full stop: it gets one when a sentence follows.
-  const [stop, space] = locale === 'ja' || locale === 'zh' ? ['。', ''] : ['.', ' '];
-  const inOne = (first: string | null, next: string | null) => (first && next ? `${first}${/[.。]$/u.test(first) ? '' : stop}${space}${next}` : first ?? next ?? '');
-
+  const words = useReadingWords(agent);
   const press = reading ? 'stop' : files === 0 ? 'add' : agentMissing ? 'connect' : 'read';
   const slot = usePressInPlace(press);
-
-  const step = ({ sent, read, written }: StartReading & { sent: readonly string[] }) => {
-    switch (readingStep({ sent: sent.length, read: read.size, written })) {
-      case 'written': return t('readingWritten', { count: written });
-      case 'allRead': return t('readingAllRead');
-      case 'reading': return read.size > 0 ? t('start.readingProgress', { agent, count: sent.length, read: read.size }) : t('readingSources', { count: sent.length });
-    }
-  };
-  const progress = (now: StartReading) => {
-    if (now.phase === 'stopping') return tCard('turn.stoppingTitle', { agent });
-    const { sent } = now;
-    if (sent === null) return now.phase === 'asking' ? t('start.readingAsks', { agent }) : t('readingTitle');
-    const next = files - sent.length;
-    return inOne(now.phase === 'asking' ? t('start.readingAsks', { agent }) : step({ ...now, sent }), next > 0 ? t('start.waitNext', { count: next }) : null);
-  };
   const says = isOver ? t('start.dropOver')
-    : reading ? progress(reading)
+    : reading ? words.progress(reading, files)
       : files === 0 ? t(agentMissing ? 'start.copyOnlyNoAgent' : 'start.copyOnly')
         : agentMissing ? t('start.noReader')
-          : blockedReason ?? inOne(toSend.length < waiting.length ? t('readScope', { count: toSend.length, rest: waiting.length - toSend.length }) : null, t('start.sentTo', { agent }));
+          : blockedReason ?? words.inOne(toSend.length < waiting.length ? t('readScope', { count: toSend.length, rest: waiting.length - toSend.length }) : null, t('start.sentTo', { agent }));
   return (
     <div className="flex min-h-10 min-w-0 items-center gap-6">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -194,45 +159,12 @@ function NextAct({ rootPath, agent, agentMissing, blockedReason, waiting, toSend
         <p id="organization-read-blocked" role="status" data-testid="organization-start-says" className={cn('min-w-0 text-body leading-body text-pretty', isOver ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>{says}</p>
       </div>
       <div {...slot} className="flex-none">
-        {press === 'stop' ? <StopButton label={tTeach('stop')} testId="organization-stop" onStop={onStop} disabled={reading?.phase === 'stopping' || reading?.phase === 'ending'} />
+        {reading ? <StopReading reading={reading} onStop={onStop} />
           : press === 'add' ? <Button size="sm" aria-haspopup="dialog" disabled={rootPath === null} onClick={onAdd} data-testid="organization-add-sources-stage">{t('addSources')}</Button>
-            : press === 'connect' ? (
-              <Link {...AGENTS_CHAT_ADDRESS} data-testid="organization-agent-setup" className={buttonVariants({ size: 'sm' })}>
-                <Plug size={ICON_SIZE.sm} aria-hidden />
-                {t('start.connect')}
-              </Link>
-            ) : readPress}
+            : press === 'connect' ? <ConnectAgent /> : readPress}
       </div>
     </div>
   );
-}
-
-/**
- * The presses take turns in one place. When the one a person pressed gives way to the next, the focus
- * goes to that one, also after the dialog it had opened closes.
- */
-function usePressInPlace(press: string) {
-  const ref = useRef<HTMLDivElement>(null);
-  const isHeld = useRef(false);
-  const focus = useFocusIntent();
-  const last = useRef(press);
-  useEffect(() => {
-    if (last.current === press) return;
-    last.current = press;
-    if (!isHeld.current) return;
-    focus.focus(() => (document.activeElement?.closest('[role="dialog"]') ? null : ref.current?.querySelector<HTMLElement>('button, a')));
-  }, [focus, press]);
-  return {
-    ref,
-    onFocus: () => {
-      isHeld.current = true;
-    },
-    onBlur: ({ target, relatedTarget }: FocusEvent<HTMLDivElement>) => {
-      // A press that can no longer act loses the focus by itself.
-      const isTaken = target.matches(':disabled') || relatedTarget?.closest('[role="dialog"]');
-      if (!isTaken) isHeld.current = false;
-    },
-  };
 }
 
 /** The jobs taught in this folder, which need no source: each opens in Teach the AI. */

@@ -11,3 +11,5 @@ export const SECTION_WORD = 'text-body leading-label font-[var(--font-weight-emp
 /** A press under the name of its band. */
 export const BAND_PRESS = controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' });
 export const BAND_CELL = 'bg-[color:var(--color-canvas)] ring-1 ring-inset ring-[color:var(--color-border-strong)]';
+/** An act of the whole body, at the end of the strip over it. */
+export const STRIP_PRESS = controlClass({ shape: 'segment', size: 'lg', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'min-h-8 flex-none gap-2 px-2.5 whitespace-nowrap' });

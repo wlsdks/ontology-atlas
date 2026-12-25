@@ -34,6 +34,8 @@ pub(crate) struct Record {
     pub(crate) uses: Vec<ToolUse>,
     /// With steps: a user record's tool results.
     pub(crate) results: Vec<ToolResult>,
+    /// An assistant record that uses no tool: words to the person, or a thought.
+    pub(crate) is_answer: bool,
     /// With steps: an assistant record's input, cache-read and cache-creation tokens, summed.
     pub(crate) context_tokens: Option<u64>,
 }
@@ -110,6 +112,7 @@ pub(crate) fn read_record(line: &[u8], steps: bool) -> Option<Record> {
             record.model = message.model;
             record.context_tokens = message.usage.and_then(Usage::context_tokens);
             if let Some(content) = content {
+                record.is_answer = content.tool_uses == 0;
                 record.tool_uses = content.tool_uses;
                 record.uses = content.uses;
             }

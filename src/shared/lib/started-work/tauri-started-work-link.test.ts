@@ -4,8 +4,10 @@ const native = vi.hoisted(() => ({ invoke: vi.fn(), tauri: true }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => native.tauri }));
 
+import type { StartedWorkChangesOutput } from '@/shared/contract/work-changes';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 import { plannedStart, startedTask } from './started-work.fixture';
-import { startedWorkLink } from './tauri-started-work-link';
+import { startedWorkChanges, startedWorkLink } from './tauri-started-work-link';
 
 const request = { repositoryPath: '/code/shop', message: 'fix login', branch: null };
 const size = { cols: 80, rows: 24 };
@@ -45,6 +47,15 @@ describe('startedWorkLink', () => {
       ['started_work_put_back', { task }],
       ['started_work_take_off', { task }],
     ]);
+  });
+
+  it('asks for the changes of the tasks and hands the answer on', async () => {
+    const answer: StartedWorkChangesOutput = { kind: 'read', tasks: [], map: 'read' };
+    const asked = vi.fn(() => answer);
+    native.invoke.mockImplementation(invokeOf({ started_work_changes: asked }));
+    const map = { openId: 1, revision: 3, look: 0 };
+    await expect(startedWorkChanges('/code/shop', map)).resolves.toEqual({ kind: 'ok', value: answer });
+    expect(asked).toHaveBeenCalledWith({ repositoryPath: '/code/shop', map });
   });
 
   it('answers outside the app that no work starts here', async () => {

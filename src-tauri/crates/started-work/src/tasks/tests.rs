@@ -20,6 +20,7 @@ use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 mod coming_back;
+mod folders;
 mod on_an_account;
 
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -292,10 +293,12 @@ impl Desk {
     }
 
     /// What a hook or filter does to say that it began, and then waits until a test says go.
+    /// Only as long as this test runs: Git goes on after a test that is killed, and so would this.
     fn waits(&self) -> String {
         format!(
-            "touch '{}'; while [ ! -e '{}' ]; do sleep 0.05; done",
+            "touch '{}'; while kill -0 {} && [ ! -e '{}' ]; do sleep 0.05; done",
             self.at("began").display(),
+            std::process::id(),
             self.at("go").display()
         )
     }
@@ -403,7 +406,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.branch, "결제-화면-고쳐-줘");
     assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
-    assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
+    assert_eq!(task.title, "결제 화면 \"고쳐\" 줘");
     assert_eq!(task.commit.as_ref(), Some(&fetched));
 
     desk.wait_for_begin(task.id);

@@ -9,6 +9,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 export const TYPE_RAMP_STEPS = [
   'caption',
   'label',
+  'code',
   'body',
   'body-lg',
   'title',
@@ -29,6 +30,7 @@ export const TYPE_RAMP_STEPS = [
 export const LEADING_RAMP_STEPS = [
   'caption',
   'label',
+  'code',
   'body',
   'body-lg',
   'title',

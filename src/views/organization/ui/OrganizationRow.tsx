@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { holderOf, ownSummary, standingAnswers } from '@/widgets/organization-claim';
@@ -47,7 +48,8 @@ export function OrganizationRow({
   relationLabel: (says: string) => string;
 }) {
   const t = useTranslations('organization');
-  const answerText = (value: string) => (documents.has(value) ? titleOf(value) : value);
+  const dayWords = useDayWords();
+  const answerText = (value: string) => (documents.has(value) ? titleOf(value) : dayWords(value));
   switch (row.kind) {
     case 'differ': {
       const answers = standingAnswers(documents.get(row.slug), row.says);
@@ -58,7 +60,7 @@ export function OrganizationRow({
             {answers.map((answer, index) => (
               <span key={`${answer.to ?? answer.answer}\u0000${index}`} className="flex min-w-0 items-baseline gap-2">
                 {index > 0 ? <span aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]">≠</span> : null}
-                <span className="min-w-0 truncate">{answer.answer}</span>
+                <span className="min-w-0 truncate">{dayWords(answer.answer)}</span>
               </span>
             ))}
           </span>
@@ -101,7 +103,7 @@ export function OrganizationRow({
                 relationLabel,
                 nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
                 holderUnread: t('unread.holder'),
-                ruledOut: (date) => t('ruledOut', { date }),
+                ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
               })}
           </span>
           <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
@@ -113,7 +115,7 @@ export function OrganizationRow({
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="min-w-0 truncate">{titleOf(row.slug)}</span>
           <span className={`flex min-w-0 flex-wrap gap-x-2 ${DIM}`}>
-            <span className="tabular-nums">{t('due', { date: row.due })}</span>
+            <span className="tabular-nums">{t('due', { date: dayWords(row.due) })}</span>
             <span className="tabular-nums text-[color:var(--color-organization-past-due)]">{t('daysLate', { count: daysSince(row.due) })}</span>
             {promisedBy ? <span className="min-w-0 truncate">{promisedBy}</span> : null}
           </span>

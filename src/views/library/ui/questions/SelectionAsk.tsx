@@ -205,7 +205,7 @@ export function SelectionAsk({
         onExited={onExited}
         {...transientSurface("anchored")}
         aria-label={t("ask.title")}
-        className="flex h-9 max-w-full items-center gap-0.5 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-1 shadow-[var(--shadow-elevation-1)]"
+        className="flex h-9 max-w-full items-center gap-0.5 rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] px-1 shadow-[var(--shadow-elevation-1)]"
       >
         <span
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-[color:var(--color-text-quaternary)]"

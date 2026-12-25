@@ -48,41 +48,7 @@ impl<'a> Look<'a> {
             Err(Refusal::NotGranted) => return Seen::at(Place::NotGranted),
             Err(_) => return Seen::at(Place::RepositoryNotFound),
         };
-        let mut listed = checkout.folders.iter();
-        if let Some(own) = listed.find(|one| is_same_place(&one.path, folder)) {
-            let place = match stands(&own.path) {
-                _ if own.is_unfinished => Place::Unfinished,
-                None => Place::Unknown,
-                Some(false) => gone(checkout, branch),
-                Some(true) if is_worktree_of(&own.path, checkout.shared()) => Place::There,
-                Some(true) => Place::NotItsCheckout,
-            };
-            return Seen {
-                own_path: Some(own.path.clone()),
-                ..Seen::at(place)
-            };
-        }
-        // Git lists the main checkout first, and a branch taken up there is no moved worktree.
-        let mut others = checkout.folders.iter().skip(1);
-        if let Some(other) = others.find(|one| one.branch.as_deref() == Some(branch)) {
-            let to = other.path.clone();
-            return Seen::at(Place::Moved { to });
-        }
-        let entries = whole_list(checkout);
-        match (stands(folder), entries) {
-            (Some(true), Some(_)) => Seen::at(Place::NotItsCheckout),
-            (Some(false), Some(entries))
-                if !entries
-                    .iter()
-                    .any(|one| may_be_of(one, folder, checkout.shared())) =>
-            {
-                Seen {
-                    is_over: true,
-                    ..Seen::at(gone(checkout, branch))
-                }
-            }
-            _ => Seen::at(Place::Unknown),
-        }
+        seen_in(checkout, folder, branch)
     }
 
     /// The commit the work's branch began at.
@@ -116,6 +82,45 @@ impl<'a> Look<'a> {
     }
 }
 
+/// Where Git and the disk say the folder of a work of this repository stands.
+pub(crate) fn seen_in(checkout: &Checkout, folder: &Path, branch: &str) -> Seen {
+    let mut listed = checkout.folders.iter();
+    if let Some(own) = listed.find(|one| is_same_place(&one.path, folder)) {
+        let place = match stands(&own.path) {
+            _ if own.is_unfinished => Place::Unfinished,
+            None => Place::Unknown,
+            Some(false) => gone(checkout, branch),
+            Some(true) if is_worktree_of(&own.path, checkout.shared()) => Place::There,
+            Some(true) => Place::NotItsCheckout,
+        };
+        return Seen {
+            own_path: Some(own.path.clone()),
+            ..Seen::at(place)
+        };
+    }
+    // Git lists the main checkout first, and a branch taken up there is no moved worktree.
+    let mut others = checkout.folders.iter().skip(1);
+    if let Some(other) = others.find(|one| one.branch.as_deref() == Some(branch)) {
+        let to = other.path.clone();
+        return Seen::at(Place::Moved { to });
+    }
+    let entries = whole_list(checkout);
+    match (stands(folder), entries) {
+        (Some(true), Some(_)) => Seen::at(Place::NotItsCheckout),
+        (Some(false), Some(entries))
+            if !entries
+                .iter()
+                .any(|one| may_be_of(one, folder, checkout.shared())) =>
+        {
+            Seen {
+                is_over: true,
+                ..Seen::at(gone(checkout, branch))
+            }
+        }
+        _ => Seen::at(Place::Unknown),
+    }
+}
+
 /// `None` where the disk does not say.
 fn stands(folder: &Path) -> Option<bool> {
     let (above, name) = folder.parent().zip(folder.file_name())?;
@@ -127,7 +132,7 @@ fn stands(folder: &Path) -> Option<bool> {
 }
 
 /// A folder that is gone has only its spelling left to compare, which Git may compose another way.
-fn is_same_place(one: &Path, other: &Path) -> bool {
+pub(crate) fn is_same_place(one: &Path, other: &Path) -> bool {
     let composed = |path: &Path| composed_name(&path.to_string_lossy()).into_owned();
     is_same_folder(one, other) || composed(one) == composed(other)
 }

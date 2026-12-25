@@ -1,7 +1,7 @@
 import { mainRow, row, stepsAt, subagentAt, REPO_ROOT, type Activity, type Row, type StepFixture, type SubagentFixture } from "./work-status-bridge";
 import type { AgentSessionRow, AgentSessionState, TerminalProgram } from "../../src/shared/contract/work-status";
 
-/** One session in a worktree of its own, for Monitor's Sessions tab. */
+/** One session in a worktree of its own, for Work. */
 export interface SampleSession {
   branch: string;
   pid: number;
@@ -29,7 +29,7 @@ export function monitorWorld(nowMs: number, samples: readonly SampleSession[], r
     rows: [
       mainRow(root),
       // Numbers follow the order programs started in, so the first sample is session 1.
-      ...samples.map((sample, index) => row(sample.branch, { id: idOf(sample.branch), agentProcesses: [{ pid: sample.pid, tool: "claudeCode", startedAt: nowS - 7_200 + index, terminal: sample.terminal === undefined ? "ghostty" : sample.terminal }] }, root)),
+      ...samples.map((sample, index) => row(sample.branch, { id: idOf(sample.branch), agentProcesses: [{ pid: sample.pid, tool: "claudeCode", startedAt: nowS - 7_200 + index, standsHere: true, terminal: sample.terminal === undefined ? "ghostty" : sample.terminal }] }, root)),
     ],
     activity: Object.fromEntries(samples.map((sample) => {
       const files = (sample.files ?? []).map(([path, agoS]) => ({ path, changedAt: nowS - agoS, isNew: false }));

@@ -90,7 +90,10 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     let mut leader = Command::new("/bin/sh")
         .arg("-c")
         // The outer sh keeps default TERM, so a group TERM ends only the leader first.
-        .arg("/bin/sh -c 'trap \"\" TERM; echo $$; while :; do sleep 1; done' & wait")
+        .arg(format!(
+            "/bin/sh -c 'trap \"\" TERM; echo $$; while kill -0 {}; do sleep 1; done' & wait",
+            std::process::id()
+        ))
         .stdout(Stdio::piped())
         .process_group(0)
         .spawn()
@@ -169,10 +172,15 @@ fn stand_in_agent(script: &str, pids: usize) -> (std::process::Child, ProcessKey
 }
 
 /// Two programs the agent starts, each printing its pid: one that ends when told to, and one that
-/// does not listen.
+/// does not listen, for as long as this test runs.
 #[cfg(unix)]
-const TWO_PROGRAMS: &str = "sleep 60 & echo $!; \
-     /bin/sh -c 'trap \"\" TERM; echo $$; while :; do sleep 0.1; done' &";
+fn two_programs() -> String {
+    format!(
+        "sleep 60 & echo $!; \
+         /bin/sh -c 'trap \"\" TERM; echo $$; while kill -0 {}; do sleep 0.1; done' &",
+        std::process::id()
+    )
+}
 
 /// Ends the stand-in's group before a failure is reported, so a red run leaves no process. Called
 /// while a member lives, so the group's number is still its own.
@@ -192,7 +200,7 @@ fn all_gone(key: ProcessKey, pids: &[u32]) -> bool {
 #[cfg(unix)]
 #[test]
 fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
-    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
+    let (agent, key, started) = stand_in_agent(&format!("{} wait", two_programs()), 2);
     let watcher = std::thread::spawn(move || wait_tree(agent, key));
     assert!(started.iter().all(|pid| alive(*pid)), "{started:?}");
 
@@ -207,7 +215,7 @@ fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
 #[cfg(unix)]
 #[test]
 fn an_agent_that_leaves_by_itself_takes_what_it_started_and_keeps_its_exit_code() {
-    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} sleep 0.2; exit 3"), 2);
+    let (agent, key, started) = stand_in_agent(&format!("{} sleep 0.2; exit 3", two_programs()), 2);
 
     let exit = wait_tree(agent, key).expect("waited");
 
@@ -220,7 +228,7 @@ fn an_agent_that_leaves_by_itself_takes_what_it_started_and_keeps_its_exit_code(
 #[cfg(unix)]
 #[test]
 fn a_stop_of_a_watched_agent_succeeds_and_leaves_nothing_running() {
-    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
+    let (agent, key, started) = stand_in_agent(&format!("{} wait", two_programs()), 2);
     let watcher = std::thread::spawn(move || wait_tree(agent, key));
 
     let stopped = terminate_tree(key);

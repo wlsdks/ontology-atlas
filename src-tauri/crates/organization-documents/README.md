@@ -23,6 +23,7 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/order_judgement.rs` | The order rules that read more than one work document: a `part_of` ring and a `then` across two processes |
 | `src/signals.rs` | Which claims stand, and the five lists |
 | `src/overview.rs` | The Organization screen's one value |
+| `src/work_bands.rs` | Which work each document belongs to, and the order of the works and of what belongs to none: the Organization list's order |
 | `src/answer_certainty.rs` | How sure each standing answer is (`docs/specs/2026-12-05-organization-today.md`): its voices, own ground, freshness and step |
 | `src/risks.rs` | What might break: the five kinds, their reasons with steps, and the seats to ask |
 | `src/today.rs` | Today's one read: risks, promises, what arrived since the last look, questions to ask, drafts waiting, sources unread, the calm day |

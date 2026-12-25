@@ -163,6 +163,16 @@ const SECTIONS: ShortcutSection[] = [
     ],
   },
   {
+    titleKey: "work",
+    surface: "work",
+    // Only the macOS screen has the two panels.
+    requiresOnScreen: "[data-work-screen]",
+    rows: [
+      { keys: ["⌘", "B"], labelKey: "toggleTaskList", appOnly: true },
+      { keys: ["⌥", "⌘", "B"], labelKey: "toggleTaskResult", appOnly: true },
+    ],
+  },
+  {
     titleKey: "searchPalette",
     surface: "global",
     rows: [

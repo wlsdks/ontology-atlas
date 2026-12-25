@@ -23,15 +23,17 @@ use crate::project::{Project, left_out};
 use crate::terminals::{self, At, Conversation};
 
 mod coming_back;
+mod folders;
 mod on_an_account;
 mod who_is_signed_in;
 use coming_back::Looked;
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
+pub use folders::{Standing, TaskFolder, TaskFolders};
+
 /// The most a first message holds, in characters.
 const LONGEST_MESSAGE: usize = 100_000;
-const LONGEST_TITLE: usize = 200;
 /// How long what Git said of a project answers a person who goes on typing.
 const PROJECT_KEPT: Duration = Duration::from_secs(5);
 /// How long a folder that was not there is not looked at again, unless the disk says something new.
@@ -361,6 +363,7 @@ impl StartedWork {
         let reserved = held.branches_being_made(&project.shared);
         let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
+        let work = kept_words(&message);
         let task = Task {
             id: ask.id,
             session: Uuid::new_v4(),
@@ -370,8 +373,8 @@ impl StartedWork {
             is_agent_opened: false,
             repository: project.top.clone(),
             shared: project.shared.clone(),
-            title: title_of(&message),
-            work: kept_words(&message),
+            title: title_of(&work, &branch),
+            work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: Some(message),
             folder: project.folder_of(&branch),
@@ -697,12 +700,10 @@ fn checked_message(message: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn title_of(message: &str) -> String {
-    let line = message.lines().map(str::trim).find(|line| !line.is_empty());
-    line.unwrap_or_default()
-        .chars()
-        .take(LONGEST_TITLE)
-        .collect()
+/// The name of a work nobody named, from what its line keeps, so a restart changes nothing of it.
+fn title_of(work: &str, branch: &str) -> String {
+    let words = work.trim_end_matches(['.', '\u{3002}', ' ']);
+    if words.is_empty() { branch } else { words }.to_string()
 }
 
 /// A row while its folder is made. One that is dropped without an end takes its row away, so a

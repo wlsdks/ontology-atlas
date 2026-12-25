@@ -397,6 +397,7 @@
   },
   "documentHead": {
     "offMap": "地図にありません",
+    "holder": "{kind}: {name}",
     "chooseKind": "種類を選ぶ",
     "properties": "プロパティ{count}件",
     "showOnMap": "地図で見る",

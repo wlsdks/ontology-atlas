@@ -2,7 +2,7 @@
 
 use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, StartedWork,
-    Task, Uuid,
+    Task, Uuid, title_of,
 };
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
@@ -297,11 +297,7 @@ impl Task {
     /// The work of a line, stopped.
     fn brought_back(line: KeptLine) -> Self {
         let session = line.first;
-        let title = if line.work.is_empty() {
-            line.branch.clone()
-        } else {
-            line.work.clone()
-        };
+        let title = title_of(&line.work, &line.branch);
         Self {
             id: session,
             session,

@@ -27,7 +27,10 @@ function layOut({ down = 0, across = 0 }) {
 }
 let top = 0;
 let sent: [string, string][] = [];
-const actionsOf = (patch: Partial<MonitorActions> = {}): MonitorActions => ({ ...monitorOf().actions, onAnswer: (key, choice) => sent.push([key, choice]), ...patch });
+const actionsOf = (patch: Partial<MonitorActions> = {}): MonitorActions => ({ ...monitorOf().actions, onAnswer: (key, choice) => {
+    sent.push([key, choice]);
+    return { choice, response: 'sent' };
+  }, ...patch });
 const card = (ask: AtlasAsk, actions = actionsOf()) => (
   <IntlProvider locale="en" messages={en}>
     <WaitCard ask={ask} actions={actions} seeCommits={null} />
@@ -197,4 +200,18 @@ describe('what a card may answer here', () => {
     rerender(card(askOf(), actionsOf({ answers: new Map([['s:1', { choice: 'allow_once', response: 'failed' }]]) })));
     expect(allow()).not.toBeNull();
   });
+});
+
+it('writes a command in full where it has a pane of its own, unless even that may be cut', () => {
+  const long = `curl ${'x'.repeat(300)}`;
+  const line = { words: ['curl'], full: long, description: null, scriptLines: null, kind: null };
+  const drawn = (ask: AtlasAsk) => (
+    <IntlProvider locale="en" messages={en}>
+      <WaitCard ask={ask} actions={actionsOf()} seeCommits={null} whole />
+    </IntlProvider>
+  );
+  const { rerender } = render(drawn(askOf({ line })));
+  expect(screen.getByTestId('running-ask-command').textContent).toBe(long);
+  rerender(drawn(askOf({ line: { ...line, full: 'x'.repeat(4096) } })));
+  expect(screen.getByTestId('running-ask-command').textContent).toBe('curl');
 });

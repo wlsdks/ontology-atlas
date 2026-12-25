@@ -591,7 +591,7 @@ fn a_line_changed_by_hand_leads_nowhere_but_to_gits_own_folder_and_fits_the_row(
         (found.place, found.folder),
         (Some(Place::There), row.folder.clone())
     );
-    assert_eq!(found.title.chars().count(), 80);
+    assert_eq!(found.title, "x ".repeat(40).trim_end());
     assert_eq!(found.name.unwrap().chars().count(), 80);
     assert_eq!(line_of(&desk, row.session)["worktree"], json!(row.folder));
 }
@@ -827,4 +827,21 @@ fn the_main_checkout_is_never_a_works_folder() {
     assert_eq!(place(&desk), Place::NotItsCheckout);
     let refused = desk.work.continue_task(row.id, SIZE);
     assert_eq!(refused, Err(Refusal::FolderReplaced));
+}
+
+#[test]
+fn a_work_has_one_name_before_and_after_a_restart() {
+    let mut desk = Desk::new();
+    let message = "The total is wrong. Fix it, then add a test.\nThe coupon comes first.";
+    let task = desk.started(message);
+    assert_eq!(task.title, "The total is wrong");
+    desk.restart();
+    let titles: Vec<String> = desk
+        .work
+        .list()
+        .unwrap()
+        .into_iter()
+        .map(|task| task.title)
+        .collect();
+    assert_eq!(titles, ["The total is wrong"]);
 }

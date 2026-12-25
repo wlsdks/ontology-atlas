@@ -396,3 +396,42 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: slice 3 was built twice at the same time, and one build remains: a file per work in `started-work/`, not the one
   `started-work.json` of the first build, which no release wrote. From the first build stay a line without a conversation,
   the commit read from Git's history, a name the disk refuses, and no Continue while Claude Code runs in the folder elsewhere.
+- 2026-12-25: the read behind the right pane is built, without a screen (`src-tauri/crates/task-changes`). A branch that took in
+  more of the main branch counts from the newest commit of main it has, so main's changes are never the task's. A task in
+  the middle of a rebase, a merge or a bisect answers so in place of counts. Two tasks overlap on a concept that cites the files
+  of both or on one path; `pane.folderOf` and a folder's name are no overlap. A file under a Git filter, such as Git LFS, is
+  named without line counts, because counting them would start the filter.
+- 2026-12-25: the owner chose one of three drawn directions: list, agent and result, with both side panels foldable. These
+  drawing rules are replaced. The terminal stands on the app's darkest ground and the panels one step above it, not the
+  reverse. The dot table by code, tests and docs becomes lines added and removed with a bar. The "Asked" lines leave, as the
+  task's name says them. A part wears no colour of the map, and a task none of its own. `pane.open` over the terminal in a
+  narrow window becomes one panel in the other's place. A waiting row shows its whole command and is itself the button, so
+  **Answer in its terminal** and **See commits** leave it. Plain terminals moved from tabs over the agent to the result panel.
+  Counting, the order held while a folder is read, largest first, and files as plain text until slice 4b stand.
+- 2026-12-25: the changed files are on the screen. Work asks when it opens, a task is chosen, an agent's state changes, the
+  window returns, and a file of a task's folder changes, then at most 5 seconds after the last answer. "Just now" is the newest
+  file for one minute, not always. A pane that grew past 16 files stays folded until its task is chosen again.
+- 2026-12-25: a review of that read on real worktrees changed it. It writes nothing, Git's index neither. A file under a filter
+  is left out unless Git's own records show it changed, and the total then says at least. A worktree someone locked is
+  read. What counts as main's now also comes from the task's merges and from its branch's reflog, so another task that lands
+  by a fast-forward leaves no files with this one. Without that reflog the read shows too little rather than another's work,
+  and a task that main fast-forwarded to shows nothing. Counting a new file's lines means that Atlas opens it. The former
+  row of the fourteenth exception already allowed changed paths with line counts and hashes, so this widens nothing; the
+  owner was not asked about it in these words.
+- 2026-12-25: that read and the list ask one function where a work's folder stands. The changes of a folder Git lists elsewhere
+  are read there, and one of which nothing can be told is unreadable to the read, never gone.
+- 2026-12-25: what main added to Work stands in the three regions. A row of an earlier run says Stopped, as drawn, not when it
+  began; its stage keeps the sentence, branch and folder it had, quietly under Continue. A terminal Claude Code left, in which a
+  program may still run, stands first among the right panel's. End moved into the menu at the name, which stays beside the field.
+- 2026-12-25: that read counts from the newest commits main has that were not made in the task's worktree, as the log of its
+  `HEAD` tells. This replaces the three ways above. A task keeps its files when main is fast-forwarded to it, and an amend, a
+  reset, a rebase of its own commits and a renamed branch hide none. Main's commits that a rebase copied stay main's. Where Git does not tell the task's landed work from the
+  work of others, the total says at least.
+- 2026-12-25: a walk in the installed app and a fresh designer's review. A long command's row shows the agent's own note; an
+  overlap says the fact, then the other task's name alone; `Opened again` became Idle with a mark of its own; a task has one
+  name before and after a restart. `finished` follows the last answer, not the last command. A row says when a running
+  agent's folder is gone. New pressed right after Enter wins over the start on its way, whose words come back if it is refused.
+  Still open: a count on Needs you while the person is on another screen needs the session list read there, which `37ad7ca2`
+  and `f251fdf5` leave out, so it becomes a slice with a record of its own.
+- 2026-12-25: an agent that stands in another folder and only runs commands in a task's is a visitor: the task's row, stage
+  and Continue stay as they were, and the list does not show it at the task's branch.

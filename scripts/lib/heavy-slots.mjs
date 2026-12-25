@@ -312,7 +312,8 @@ export async function runHeavy({
   }
 }
 
-const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
+/** `text` as one word of a shell command line. */
+export const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
 /** The argument list that runs `command` in a slot, for a caller that spawns without a shell. */
 export function heavyArgs(command, name = commandName(command)) {
