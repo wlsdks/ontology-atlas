@@ -53,9 +53,8 @@ struct StandIn {
     is_apfs: AtomicBool,
     /// What is mounted there.
     other_volume: Mutex<Option<PathBuf>>,
-    /// What the disk says is free, whatever goes, and until when; for good without a time. A time, and
-    /// not a number of reads: a slow computer reads less often in the time that a clear waits.
-    stuck_at: Mutex<Option<(u64, Option<Instant>)>>,
+    /// What the disk says is free, whatever goes.
+    stuck_at: Mutex<Option<u64>>,
     /// What else fills the disk.
     taken: AtomicU64,
     /// Done as each folder's size is read.
@@ -84,9 +83,7 @@ impl Computer for StandIn {
         let mut contents = HashSet::new();
         contents_below(&self.folder, &mut contents);
         let mut free = DISK - contents.len() as u64 * FILE_BYTES - self.taken.load(SeqCst);
-        if let Some((stuck_at, until)) = *self.stuck_at.lock().unwrap()
-            && until.is_none_or(|until| Instant::now() < until)
-        {
+        if let Some(stuck_at) = *self.stuck_at.lock().unwrap() {
             free = stuck_at;
         }
         let mounted = self.other_volume.lock().unwrap();
@@ -884,7 +881,7 @@ fn space_that_shows_late_is_waited_for_and_none_at_all_is_said() {
     let build_and_stick = |desk: &Desk| {
         built(&desk.main().join("target/debug"), 3 * HOUR);
         let free = desk.read(false)["freeBytes"].as_u64().unwrap();
-        *desk.computer.stuck_at.lock().unwrap() = Some((free, None));
+        *desk.computer.stuck_at.lock().unwrap() = Some(free);
     };
     // The space shows once the wait for it was seen, so that wait is a long one.
     let desk = desk_waiting(10 * SETTLES_FOR);
@@ -1170,6 +1167,8 @@ fn every_folder_gives_its_cheap_part_before_any_goes_whole() {
     with_free(&desk, 95);
     desk.check();
     assert!(!newer.join("incremental").exists());
+    assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    desk.check();
     assert!(!oldest.join("deps").exists(), "one whole folder was enough");
     assert!(newer.join("deps").exists());
     let steps = desk.begun_by_the_rule();
@@ -1329,17 +1328,18 @@ fn space_that_shows_late_costs_no_whole_folder() {
     let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
     let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
     desk.set_rule(&json!("gb100")).unwrap();
-    // Four `incremental` files are enough, and the disk shows one of them for most of the wait. The
-    // last look comes when the wait is over, so however slow this computer is, it sees all four.
+    // Four `incremental` files are enough, and the disk shows one of them until after the wait.
     with_free(&desk, 96);
     let computer = Arc::clone(&desk.computer);
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
-        let shows_all_at = Instant::now() + SETTLES_FOR * 9 / 10;
-        *computer.stuck_at.lock().unwrap() = Some((97_000_000_000, Some(shows_all_at)));
+        *computer.stuck_at.lock().unwrap() = Some(97_000_000_000);
     }));
     desk.check();
     *desk.computer.at_size.lock().unwrap() = None;
     assert!(!newer.join("incremental").exists());
+    assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    *desk.computer.stuck_at.lock().unwrap() = None;
+    desk.check();
     assert!(newer.join("deps").exists() && oldest.join("deps").exists());
     assert_eq!(desk.build_output.now().presses, 1, "no second step began");
     assert_eq!(desk.rule()["hasFailed"], false);
@@ -1351,7 +1351,7 @@ fn a_clear_that_frees_nothing_is_told_and_ends_there() {
     let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
     desk.set_rule(&json!("gb100")).unwrap();
     with_free(&desk, 40);
-    *desk.computer.stuck_at.lock().unwrap() = Some((40_000_000_000, None));
+    *desk.computer.stuck_at.lock().unwrap() = Some(40_000_000_000);
     desk.check();
     assert!(!profile.join("incremental").exists());
     assert!(profile.join("deps").exists(), "a snapshot may hold it all");

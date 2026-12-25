@@ -55,7 +55,15 @@ export function useTranscriptFollow({
     let holding = false;
     let jumpShown = false;
     let lastClientHeight = scroller.clientHeight;
-    let lastScrollHeight = scroller.scrollHeight;
+    // A wheel scrolls what the screen shows, two frames behind the layout: it can stop at the end that was.
+    let laidOutHeight = scroller.scrollHeight;
+    let nextOnScreenHeight = laidOutHeight;
+    let onScreenHeight = laidOutHeight;
+    const drawing = createFrameLoop(() => {
+      onScreenHeight = nextOnScreenHeight;
+      nextOnScreenHeight = laidOutHeight;
+      return onScreenHeight !== laidOutHeight;
+    });
     /**
      * Shown again after its screen was away: the browser set the box back to its top, not the person.
      * Every read does this first, since a focus or scroll event can come before the resize is reported.
@@ -135,8 +143,7 @@ export function useTranscriptFollow({
     };
     const onScroll = () => {
       const box = read();
-      look(box, box.scrollHeight - lastScrollHeight);
-      lastScrollHeight = box.scrollHeight;
+      look(box, box.scrollHeight - onScreenHeight);
       syncJump(box);
       if (stateRef.current.following) run();
       else halt();
@@ -174,8 +181,9 @@ export function useTranscriptFollow({
       const box = read();
       // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
       // away again: from then on the same move would read as the person's.
-      look(box, box.scrollHeight - lastScrollHeight);
-      lastScrollHeight = box.scrollHeight;
+      look(box, box.scrollHeight - onScreenHeight);
+      laidOutHeight = box.scrollHeight;
+      drawing.request();
       if (box.clientHeight !== lastClientHeight) {
         // Squeezed from below by a card: keep the tail in view at once.
         if (box.clientHeight < lastClientHeight) restoreRef.current = true;
@@ -199,12 +207,14 @@ export function useTranscriptFollow({
     scroller.addEventListener('touchend', onTouchEnd, { passive: true });
     scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
     resumeRef.current = () => {
-      stateRef.current = resumeFollowing(stateRef.current);
-      syncJump(read());
+      const box = read();
+      stateRef.current = resumeFollowing(stateRef.current, box);
+      syncJump(box);
       run();
     };
     return () => {
       halt();
+      drawing.stop();
       observer.disconnect();
       removals.disconnect();
       scroller.removeEventListener('scroll', onScroll);
@@ -219,12 +229,10 @@ export function useTranscriptFollow({
   }, [contentRef, scrollerRef]);
 
   const follow = useCallback(() => {
-    stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
   const restore = useCallback(() => {
     restoreRef.current = true;
-    stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
   /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */
