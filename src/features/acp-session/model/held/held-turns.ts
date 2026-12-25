@@ -170,7 +170,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return { observer, readOnly: turnReadOnly?.(start) === true, investigation: guard !== undefined, outlivesScreen: turnOutlivesScreen?.(start) === true };
   };
 
-  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person'): Promise<boolean> => {
+  const send = async (text: string, guard?: InvestigationSendGuard, shownAs?: string, author: RequestAuthor = guard || shownAs ? 'app' : 'person', onTaken?: () => void): Promise<boolean> => {
     const { held, isStarting, generation, wishes: { runtimeId, vaultRoot } } = now();
     const view = held?.present?.view;
     if (!held || !view?.session || isStarting || turn || !text.trim()) return false;
@@ -185,6 +185,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     };
     turn = current;
     tell.begins();
+    onTaken?.();
     const notSent = async () => {
       const why = await heldBack(current, guard, generation);
       if (why !== null) return why;

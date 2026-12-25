@@ -45,7 +45,7 @@ export const writeRule = {
   answer: letsOrdinaryRequestsThrough as (asked: AgentRequestVerdictInput) => HostedVerdict | null | Promise<HostedVerdict | null>,
   asked: [] as AgentRequestVerdictInput[],
   /** What Rust finds in the files where a program keeps an allow given for good; null is a query that fails. */
-  keptAllow: 'none' as KeptAllow | null,
+  keptAllow: 'none' as KeptAllow | null | Promise<KeptAllow>,
   reset() {
     this.placed = 'in-vault';
     this.answer = letsOrdinaryRequestsThrough;
@@ -60,7 +60,7 @@ export const writeRuleFakes: OperationFakes = {
     writeRule.asked.push(asked);
     return (await writeRule.answer(asked)) ?? { refused: { code: 'vault-root-not-granted', class: 'not-allowed', retry: { kind: 'never' } } };
   },
-  agent_kept_allow: async () => writeRule.keptAllow ?? { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } },
+  agent_kept_allow: async () => (await writeRule.keptAllow) ?? { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } },
 };
 
 /** The app's bridge where a test asks nothing else: `vi.mock('@tauri-apps/api/core', async (original) => ({ ...await original(), invoke: invokeWriteRule }))`. */

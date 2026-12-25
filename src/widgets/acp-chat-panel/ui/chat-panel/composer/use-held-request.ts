@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
 import type { HeldRequest, SessionState } from '../chat-panel-props';
@@ -8,6 +8,9 @@ import { heldRequestStillMeant } from './outgoing-request';
  * A request pressed while the agent starts is kept and goes out once, when it is ready. If it stops
  * being meant it returns to a composer instead: this one's when the connection is stopped, and the
  * next tool's when the person switches to another, whose panel is handed it (`handedRequests`).
+ *
+ * One that is sent is kept too until the conversation has it, for the agent may have to begin anew
+ * first, and may fail to. Then it waits or returns as any other.
  */
 export function useHeldRequest({
   runtimeId,
@@ -27,7 +30,7 @@ export function useHeldRequest({
   status: SessionState['status'];
   connectStopped: boolean;
   setBox: (next: (box: MessageBox) => MessageBox) => void;
-  sendAsPerson: (text: string) => void;
+  sendAsPerson: (text: string, onTaken: () => void) => Promise<boolean>;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
@@ -37,6 +40,12 @@ export function useHeldRequest({
   // A kept panel's composer may be out of sight, so its keeper hands the words back once it shows.
   const kept = onTypedRequestSettled !== undefined;
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
+  const [goingRequest, setGoing] = useState<HeldRequest | null>(null);
+  const goingRef = useRef<HeldRequest | null>(null);
+  const setGoingRequest = useCallback((next: HeldRequest | null) => {
+    goingRef.current = next;
+    setGoing(next);
+  }, []);
   const returnHeldToComposer = useCallback((held: HeldRequest) => {
     setBox((box) => giveBack(box, held.lead, held.request));
   }, [setBox]);
@@ -45,17 +54,37 @@ export function useHeldRequest({
     if (!kept) returnHeldToComposer(heldRequest);
   }
   useEffect(() => {
-    onTypedRequestChange?.(heldRequest, () => setHeldRequest(null));
-  }, [onTypedRequestChange, heldRequest]);
+    onTypedRequestChange?.(heldRequest ?? goingRequest, () => {
+      setHeldRequest(null);
+      setGoingRequest(null);
+    });
+  }, [onTypedRequestChange, heldRequest, goingRequest, setGoingRequest]);
   useEffect(() => {
     if (handedRequests?.length) takeHandedRequests?.().forEach(returnHeldToComposer);
   }, [handedRequests, returnHeldToComposer, takeHandedRequests]);
-  const sendHeldRequest = useCallback((held: HeldRequest) => {
-    onTypedRequestSettled?.();
-    setHeldRequest(null);
+  const sendRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>, isHeld = false) => {
+    const going: HeldRequest = { ...request, runtimeId, vaultRoot };
+    let isTaken = false;
+    let isReported = isHeld;
     setNextStepsDismissed(false);
-    sendAsPerson(held.text);
-  }, [onTypedRequestSettled, sendAsPerson, setNextStepsDismissed]);
+    const sent = sendAsPerson(going.text, () => {
+      isTaken = true;
+      if (isReported) onTypedRequestSettled?.();
+      if (goingRef.current === going) setGoingRequest(null);
+    });
+    if (isHeld) setHeldRequest(null);
+    if (isTaken) return;
+    isReported = true;
+    setGoingRequest(going);
+    void sent.finally(() => {
+      if (isTaken || goingRef.current !== going) return;
+      setGoingRequest(null);
+      setHeldRequest(going);
+    });
+  }, [onTypedRequestSettled, runtimeId, sendAsPerson, setGoingRequest, setNextStepsDismissed, vaultRoot]);
+  const sendHeldRequest = useCallback((held: HeldRequest) => {
+    if (!goingRequest) sendRequest(held, true);
+  }, [goingRequest, sendRequest]);
   const returnHeld = useCallback(() => {
     if (!heldRequest) return;
     onTypedRequestSettled?.();
@@ -68,5 +97,5 @@ export function useHeldRequest({
     else returnHeld();
   }, [kept, returnHeld]);
 
-  return { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp };
+  return { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveHeldUp };
 }

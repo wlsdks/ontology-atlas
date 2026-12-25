@@ -151,6 +151,8 @@ export async function sendTurn(
   session: TurnSendSession,
   shown?: string,
   author: RequestAuthor = guard || shown ? 'app' : 'person',
+  /** The transcript has the request, sent or not: from here nobody else need keep its words. */
+  onTaken?: () => void,
 ): Promise<boolean> {
   const {
     runtimeId,
@@ -218,6 +220,7 @@ export async function sendTurn(
     ...(shown ? { shown } : {}),
     ...(author === 'person' ? { fromPerson: true } : {}),
   });
+  onTaken?.();
   setLastTurnUpdateAt(Date.now());
   setStatusTracked('thinking');
   // With nothing to take, the prompt leaves in the press itself.

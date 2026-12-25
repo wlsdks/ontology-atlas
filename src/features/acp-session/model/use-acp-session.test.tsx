@@ -3056,10 +3056,32 @@ describe('Ask before every write and an allow given for good', () => {
     await waitFor(() => expect(result.current.resting).toBe(true));
     expect(bridge.stopped).toEqual(['acp-1']);
 
-    // The next one was told as it began, so it goes on whatever Rust cannot say.
     await begins(2, result.current.reopen());
+    writeRule.keptAllow = 'none';
     await act(async () => { await result.current.send('Go on.'); });
     expect(bridge.starts).toBe(2);
+    expect(prompts()).toBe(1);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('sends nothing where Rust does not say, and begins anew for it only once', async () => {
+    writeAskBeforeEveryWrite(true);
+    const result = await opened();
+    writeRule.keptAllow = null;
+    const taken = vi.fn();
+    let going!: Promise<boolean>;
+    act(() => { going = result.current.send('Stage the notes.', undefined, undefined, taken); });
+    await begins(2, going);
+    expect(await going).toBe(false);
+    expect(taken).not.toHaveBeenCalled();
+    expect(prompts()).toBe(0);
+    expect(bridge.starts).toBe(2);
+    expect(result.current).toMatchObject({ status: 'error', error: 'kept-allows-unknown', writesWithoutCard: true });
+
+    writeRule.keptAllow = 'none';
+    await begins(3, result.current.retry());
+    await act(async () => { await result.current.send('Stage the notes.', undefined, undefined, taken); });
+    expect(taken).toHaveBeenCalledOnce();
     expect(prompts()).toBe(1);
     await act(async () => { await result.current.stop(); });
   });
@@ -3073,10 +3095,11 @@ describe('Ask before every write and an allow given for good', () => {
     await waitFor(() => expect(bridge.starts).toBe(2));
     expect(bridge.stopped).toEqual(['acp-1']);
     expect(prompts(), 'a request went to a program that writes unasked').toBe(0);
+    writeRule.keptAllow = 'none';
     await begins(2, going);
     expect(await going).toBe(true);
     expect(prompts()).toBe(1);
-    expect(notices(result)).toEqual([]);
+    expect(notices(result)).toEqual(['allow-taken-back']);
     await act(async () => { await result.current.stop(); });
   });
 

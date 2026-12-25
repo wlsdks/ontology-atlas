@@ -423,7 +423,7 @@ export function AcpChatPanelBody({
 
   const displayStatus = displayStatusOf(connectStopped, status);
   const connecting = displayStatus === 'starting';
-  const { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
+  const { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
     status: sessionStatus,
@@ -468,6 +468,7 @@ export function AcpChatPanelBody({
     returnHeld();
     setHeldRequest({ ...request, runtimeId, vaultRoot });
   }, [returnHeld, runtimeId, setHeldRequest, vaultRoot]);
+  const waitingLead = (heldRequest ?? goingRequest)?.lead ?? null;
   const mustWait = resting || (folderBusy !== null && status !== 'thinking');
 
   const chooseSuggestion = (suggestion: ChatSuggestion, allowAppAction: boolean) => {
@@ -483,8 +484,8 @@ export function AcpChatPanelBody({
       holdRequest({ text: request, lead: request, request: null });
       return;
     }
-    if (status !== 'ready') return;
-    sendAsPerson(request);
+    if (status !== 'ready' || goingRequest) return;
+    sendRequest({ text: request, lead: request, request: null });
   };
   /** Another conversation than the one whose connection was stopped: what waited on that one is not sent here. */
   const startOver = () => {
@@ -526,7 +527,7 @@ export function AcpChatPanelBody({
   /** A second press would hold the words that came back in the place of the request the first one held. */
   const holdsBeforeReturned = heldRequest !== null && box.isReturned;
   const submit = useCallback(() => {
-    if (holdsBeforeReturned) return;
+    if (holdsBeforeReturned || goingRequest) return;
     const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
     if (!plan) return;
     setDraft('');
@@ -534,9 +535,8 @@ export function AcpChatPanelBody({
       holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
       return;
     }
-    setNextStepsDismissed(false);
-    sendAsPerson(plan.text);
-  }, [connecting, draft, holdRequest, holdsBeforeReturned, mustWait, seatedRequest, selectedConcept, sendAsPerson, sessionStatus, setDraft, setNextStepsDismissed]);
+    sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
+  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, seatedRequest, selectedConcept, sendRequest, sessionStatus, setDraft]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -645,7 +645,7 @@ export function AcpChatPanelBody({
       waitingForAnswer: pending !== null,
       lastTurnUpdateAt,
       work: mappingWork,
-      otherRequestWaiting: heldRequest !== null || openingWaiting,
+      otherRequestWaiting: waitingLead !== null || openingWaiting,
       send,
       newConversation: async () => {
         setHistoryOpen(false);
@@ -798,10 +798,10 @@ export function AcpChatPanelBody({
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
-  const takeBackHeld = () => {
+  const takeBackHeld = heldRequest ? () => {
     returnHeld();
     requestComposerFocus();
-  };
+  } : undefined;
   const commandLeft = useCommandLeft(agentUp && !busy && pending === null && !turnStopping && !putAway && folderBusy === null, commandRuns);
   const mappingRow = mapsTheRest && vaultRoot ? (
     <MapConversationMapping
@@ -810,7 +810,7 @@ export function AcpChatPanelBody({
       mapping={mapping}
       figuresRef={figuresRef}
       writesWithoutCard={writesWithoutCard}
-      canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
+      canStart={!busy && pending === null && !folderBusy && waitingLead === null && !openingWaiting}
       seated={!putAway}
       cardWaits={pending !== null}
       onShownChange={setCodeLeftToMap}
@@ -929,7 +929,7 @@ export function AcpChatPanelBody({
         ) : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
-          <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={heldRequest?.lead ?? null} onTakeBack={takeBackHeld} />
+          <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
         ) : connecting ? (
           <StartingState
             t={t}
@@ -938,7 +938,7 @@ export function AcpChatPanelBody({
             suggestions={mapping.driving || events.length > 0 ? NO_SUGGESTIONS : offeredSuggestions}
             seatedRequestWaiting={seatedRequestWaiting}
             openingLead={openingLead}
-            heldLead={heldRequest?.lead ?? null}
+            heldLead={waitingLead}
             onTakeBack={takeBackHeld}
           />
         ) : null}
@@ -1125,7 +1125,7 @@ export function AcpChatPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting) || busy || holdsBeforeReturned || draft.trim().length === 0}
+          sendDisabled={(!canSend && !connecting) || busy || holdsBeforeReturned || goingRequest !== null || draft.trim().length === 0}
           onSend={submit}
         />
 

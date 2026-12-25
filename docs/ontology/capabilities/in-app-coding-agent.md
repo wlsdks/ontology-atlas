@@ -13,7 +13,7 @@ relation_notes: { elements/acp-vault-mcp-wiring: You asked for element nodes nam
 dependencies: [capabilities/mcp-tool-server]
 ---
 
-Runs an external coding agent inside the app over a shared agent protocol, with the person's vault already attached. In a turn the person started, a Markdown write inside that vault applies at once while the app can undo the turn; every other write waits at a permission card, unless the person allowed that step for good. While Ask before every write is on, every write waits, and an agent that goes by an allow given for good is ended; the next request starts it again, told to ask (`src-tauri/src/acp/session/kept_allows.rs`).
+Runs an external coding agent inside the app over a shared agent protocol, with the person's vault already attached. In a turn the person started, a Markdown write inside that vault applies at once while the app can undo the turn; every other write waits at a permission card, unless the person allowed that step for good. While Ask before every write is on, every write waits except by commands that the project's own agent settings let through, and an agent that goes by an allow given for good is ended; the next request starts it again, told to ask (`src-tauri/src/acp/session/kept_allows.rs`).
 
 ## Includes
 - Starting, driving and stopping a session with a locally installed agent runtime.

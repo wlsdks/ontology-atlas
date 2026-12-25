@@ -18,7 +18,7 @@ import { rememberModel, rememberSeenMode } from './session-choices/remembered-ch
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
 import { openSession } from './connection/open-session';
-import { AGENT_EXITED, isDiagnosticStderr, isSameTrouble, MODE_FAILED, NEW_CHAT_MODE_FAILED } from './trouble/acp-trouble';
+import { AGENT_EXITED, ALLOWS_UNKNOWN, isDiagnosticStderr, isSameTrouble, MODE_FAILED, NEW_CHAT_MODE_FAILED } from './trouble/acp-trouble';
 import { withoutErrorEcho } from './trouble/error-echo';
 import { useIdleStop } from './idle-stop';
 import { useAdapterDiagnostics } from './trouble/use-adapter-diagnostics';
@@ -368,8 +368,6 @@ export function useAcpSession({
     goesUnaskedRef.current = next;
     setGoesUnasked(next);
   }, []);
-  /** Whether the running program was told, as it began, to ask about what a file lets it do. */
-  const wasToldToAskRef = useRef(false);
   /** The end of a program that goes unasked: none starts before it is gone. */
   const endingRef = useRef<Promise<void> | null>(null);
   const endForKeptAllowRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -544,9 +542,10 @@ export function useAcpSession({
       // Cleared here, not after the promise: a move told in between must not be passed over.
       settingBackRef.current = null;
       if (clientRef.current !== client || sessionIdRef.current !== sessionId) {
-        updateEvents((previous) => previous.map((shown) => (
+        // A conversation that rests has said why its agent was ended.
+        updateEvents((previous) => (restingRef.current ? previous.filter((shown) => shown.id !== line) : previous.map((shown) => (
           shown.id === line ? { kind: 'notice', id: line, text: 'mode-not-set-back', from: left } : shown
-        )));
+        ))));
         return false;
       }
       isSetBackRef.current = true;
@@ -568,7 +567,9 @@ export function useAcpSession({
   useEffect(() => {
     if (!askBeforeEveryWrite || statusRef.current === 'starting') return;
     isSetBackRef.current = false;
-    void endForKeptAllowRef.current?.().then((isEnded) => isEnded || holdAskingModeRef.current?.());
+    // At once, for what Rust reads takes a moment; a program known to go unasked ends all the same.
+    if (!goesUnaskedRef.current) void holdAskingModeRef.current?.();
+    void endForKeptAllowRef.current?.();
   }, [askBeforeEveryWrite]);
 
   const onModeMoved = useCallback((from: string | null, modeId: string) => {
@@ -681,7 +682,6 @@ export function useAcpSession({
         return;
       }
       acpSessionRef.current = acpSessionId;
-      wasToldToAskRef.current = asksEveryWrite;
       noteGoesUnasked(false);
       setAgentPid(acpSessionPid(acpSessionId));
       agentRef.current = NEW_AGENT;
@@ -1093,32 +1093,46 @@ export function useAcpSession({
     setStatusTracked,
     setApprovedOntologyWriteTracked,
   }), [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, isAskingNow, keepDiagnostic, markEndedEarly, modeFailure, noteTurnUpdate, onPrompted, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, untilAtRest, vaultRoot]);
-  /** Whether every write is to ask and the running program would not. A setting switched on after an allow, and a file that another program wrote, both leave one so. */
+  /**
+   * Whether every write is to ask and the running program would not, or Rust did not say. A setting
+   * switched on after an allow, and a file that another program wrote, both leave one so.
+   */
   const isAllowKept = useCallback(async () => {
     const acpSessionId = acpSessionRef.current;
     if (acpSessionId === null || !readAskBeforeEveryWrite()) return false;
     if (!goesUnaskedRef.current) {
-      const isKept = await goesByAKeptAllow(acpSessionId) ?? !wasToldToAskRef.current;
+      const isKept = await goesByAKeptAllow(acpSessionId) ?? true;
       if (!isKept || acpSessionRef.current !== acpSessionId) return false;
       noteGoesUnasked(true);
     }
     return readAskBeforeEveryWrite();
   }, [noteGoesUnasked]);
+  /**
+   * Leaves the conversation with a program that asks about every write, begun anew where the running one
+   * would not. False where there is none, which the screen says.
+   */
+  const holdAskingProgram = useCallback(async () => {
+    const statusNow = () => statusRef.current;
+    await endForKeptAllowRef.current?.();
+    if (!restingRef.current) return !(goesUnaskedRef.current && readAskBeforeEveryWrite());
+    // The one that starts now is another request's.
+    if (statusNow() === 'starting') return false;
+    await reopenRef.current?.();
+    if (statusNow() !== 'ready') return false;
+    if (!(await isAllowKept())) return true;
+    failTurn(ALLOWS_UNKNOWN);
+    setStatusTracked('error');
+    return false;
+  }, [failTurn, isAllowKept, setStatusTracked]);
   const sendInternal = useCallback(
-    async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => {
-      const statusNow = () => statusRef.current;
+    async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor, onTaken?: () => void): Promise<boolean> => {
       // The conversation may be open and its mode not yet settled.
-      if (statusNow() === 'starting') return false;
+      if (statusRef.current === 'starting') return false;
       isSetBackRef.current = false;
-      if (readAskBeforeEveryWrite() && !activeTurnRef.current && await isAllowKept()) {
-        if (statusNow() === 'starting') return false;
-        // The next program is told what to ask about.
-        await reopenRef.current?.();
-        if (statusNow() !== 'ready') return false;
-      }
-      return sendTurn(text, guard, turnSession, shown, author);
+      if (readAskBeforeEveryWrite() && !activeTurnRef.current && !(await holdAskingProgram())) return false;
+      return sendTurn(text, guard, turnSession, shown, author, onTaken);
     },
-    [isAllowKept, turnSession],
+    [holdAskingProgram, turnSession],
   );
   const hearOfWork = useCallback((told: ToldWork) => {
     if ('background' in told) {
@@ -1132,9 +1146,12 @@ export function useAcpSession({
       endOwnTurn(turnSession);
     }
   }, [agentRests, turnSession]);
-  /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
+  /**
+   * `shown`: the one line the transcript shows for a request the app wrote in full; whether it went.
+   * `onTaken`: the transcript has the request, so whoever wrote it need not keep it.
+   */
   const send = useCallback(
-    (text: string, shown?: string, author?: RequestAuthor): Promise<boolean> => sendInternal(text, undefined, shown, author),
+    (text: string, shown?: string, author?: RequestAuthor, onTaken?: () => void): Promise<boolean> => sendInternal(text, undefined, shown, author, onTaken),
     [sendInternal],
   );
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);

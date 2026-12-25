@@ -18,6 +18,9 @@ const CLAUDE_HINT_KEY: Readonly<Record<SignInHolder, string>> = {
   computer: 'trouble.auth.hint',
 };
 
+/** Troubles whose own hint says whether New chat is the way. */
+const SAYS_THE_WAY_ON: ReadonlySet<string> = new Set(['mode', 'modeInNewChat', 'keptAllows']);
+
 export function troubleTitleKeyOf({ trouble, authTool }: Pick<TroubleOnCard, 'trouble' | 'authTool'>): string {
   if (trouble?.kind === 'auth' && authTool === 'claude') return 'trouble.auth.titleClaude';
   return `trouble.${trouble?.kind ?? 'unknown'}.title`;
@@ -25,7 +28,7 @@ export function troubleTitleKeyOf({ trouble, authTool }: Pick<TroubleOnCard, 'tr
 
 /**
  * The hint's sentences in order. A usage limit never names New chat: another conversation meets the same
- * limit. A mode trouble says itself whether New chat is the way.
+ * limit.
  */
 export function troubleHintKeysOf({
   trouble, canChooseAnotherTool, authTool, signInHolder, failedAgain, begun,
@@ -40,6 +43,6 @@ export function troubleHintKeysOf({
   return [
     own,
     ...(kind === 'exited' && begun ? ['trouble.exited.kept'] : []),
-    ...(failedAgain && kind !== 'mode' && kind !== 'modeInNewChat' ? ['trouble.again'] : []),
+    ...(failedAgain && !SAYS_THE_WAY_ON.has(kind) ? ['trouble.again'] : []),
   ];
 }

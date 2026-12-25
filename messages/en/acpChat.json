@@ -375,6 +375,10 @@
       "title": "The agent did not switch to asking first",
       "hint": "This is already a new chat, so starting another is unlikely to help. To go on with this agent, turn off “Ask before every write” in Settings › Agents. It can then write without asking you."
     },
+    "keptAllows": {
+      "title": "Atlas cannot tell what this agent may do without asking",
+      "hint": "“Ask before every write” is on, so nothing was sent to it. One of the agent's settings files in this project, such as .claude/settings.local.json or .codex/config.toml, may be damaged. Repair or remove it and press \"Try again\", or turn the setting off in Settings › Agents."
+    },
     "limit": {
       "title": "This agent has hit its usage limit",
       "hint": "Not the app: the agent's own plan is out of room. If \"Details\" names when it resets, press \"Try again\" then; until then pick another agent below and carry on.",
@@ -446,7 +450,7 @@
     "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
     "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
     "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
-    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which had been allowed to go on without asking. Your next message starts it again, and it asks first.",
+    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message, and from then on only commands that the project's own agent settings allow run without asking.",
     "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
     "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
     "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",
