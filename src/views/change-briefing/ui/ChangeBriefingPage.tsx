@@ -8,6 +8,7 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { cutHistories, useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
+import type { WhichLook } from '@/shared/contract/git';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -591,19 +592,25 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>);
+  /* The control pressed has nowhere left to go, so the focus passes to the arrow that leads back. */
+  const turnLook = (which: WhichLook) => {
+    merged.turn(which);
+    intent.focus(() => mainRef.current?.querySelector<HTMLElement>(`[data-look="${which === 'before' ? 'latest' : 'before'}"]`));
+  };
   const moveAnchor = (direction: number) => { if (period !== 'since') setAnchor(movePeriod(period, anchor, direction)); };
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
     options={[{ value: 'date', label: releaseCopy('byDate') }, { value: 'release', label: releaseCopy('byRelease') }]} />;
   const periodBar = <section aria-label={t('period')} className="flex min-w-0 flex-wrap items-center gap-2">
     {groupingControl}
-    {since && <SinceSteps since={since} today={today} onTurn={merged.turn} />}
+    {since && <SinceSteps since={since} today={today} onTurn={turnLook} />}
     {!byRelease && !since && <div className="flex min-h-8 min-w-0 items-center gap-1 basis-auto">
       {period !== 'custom' && <IconButton label={t('previous')} onClick={() => moveAnchor(-1)}><ChevronLeft size={16} /></IconButton>}
       <p data-testid="briefing-range" className="min-w-0 break-words px-1 text-title font-[var(--font-weight-strong)]">{range && period !== 'since' ? periodLabel(period, range, locale, today) : t('invalidRange')}</p>
       {period !== 'custom' && <IconButton label={t('next')} onClick={() => moveAnchor(1)}><ChevronRight size={16} /></IconButton>}
     </div>}
     {!byRelease && <Select size="md" ariaLabel={t('period')} value={period} onChange={value => changePeriod(value as MergedPeriod)} options={[...(merged.canSince ? [{ value: 'since', label: t('sinceLook') }] : []), ...PERIODS.map(value => ({ value, label: t(value) }))]} />}
-    {since && isNothingNew && latestDay !== null && <Button variant="ghost" size="sm" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>}
+    {since && isNothingNew && (since.which === 'latest' && since.look.hasBefore ? <Button variant="ghost" size="sm" onClick={() => turnLook('before')}>{t('since.seenBefore')}</Button>
+      : latestDay !== null && <Button variant="ghost" size="sm" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>)}
     {!byRelease && !since && <>
     <IconButton label={t('chooseDates')} aria-haspopup="dialog" aria-expanded={datesOpen} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setDatesOpen(true); }}><CalendarDays size={16} /></IconButton>
     {period !== 'custom' && range && (today < range.start || today > range.end) && <Button variant="ghost" size="sm" onClick={() => setAnchor(today)}>{t('today')}</Button>}
@@ -663,7 +670,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} onChooseRepository={() => void chooseRepository()} />}
-      {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} saysPurpose={!since} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
+      {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} saysPurpose={!since} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={since?.start.kind === 'cut' && isHistoryCut ? null : digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
       {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{isHistoryCut ? digestCopy('partialHistoryCut') : t('partial')}</p>}

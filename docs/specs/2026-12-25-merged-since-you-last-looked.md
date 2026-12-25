@@ -69,8 +69,9 @@ App data, a file of its own (`merged-looks/<format>/`), built as `last_place.rs`
 | `since.label` | Since {when} |
 | `tabs.mergedNew` | Merged · {count} |
 | `since.none` | No new merges in this computer's copy of {branch}. |
-| `since.fetched` | Last fetch {when}. Anything merged after that is not here yet. |
-| `since.fetchedNow` | Last fetch just now. Anything merged after that is not here yet. |
+| `since.fetched` | Last fetch {when}. What was merged on the remote since then shows after another fetch. |
+| `since.fetchedNow` | Last fetch just now. What is merged on the remote after it shows after another fetch. |
+| `since.seenBefore` | See the last changes again |
 | `since.neverFetched` | No fetch of {branch} is recorded, so merges on the remote may be missing here. |
 | `since.fetchInGit` | Fetch in Git |
 | `since.first` | Next time, Merged opens on what was merged after this visit. |
@@ -108,3 +109,6 @@ Out: a Fetch button in Merged (it needs the connected repository, not only the o
 - 2026-12-25, after an independent review of the build: the commit kept is the one the drawn list was read at, in the dated lists too; the ten seconds run from
   the first sign of a person in the window in use, not from the drawing; reading any part of Merged renews the visit, which otherwise turned under a reader of
   its commits; without an integration branch each checked-out branch has its own mark.
+- 2026-12-25, after a designer who had not seen it tried to refuse the built screen: nothing new leads back to the last list that held something, by name, and
+  a quiet visit no longer takes the place of that list; the fetch line says what to do instead of what is missing; in a shallow clone the change that cannot be
+  compared is not said to lie outside the map, and one sentence covers both effects of the cut. Left for later: the chart of a single day's bar.

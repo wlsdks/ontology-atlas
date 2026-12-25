@@ -45,14 +45,21 @@ pub(crate) struct Looks {
 }
 
 impl Looks {
-    /// As they stand at `now`: a visit that starts lists from where the last one stopped. A clock
-    /// set back far enough starts one too, or the list would wait for that day to come again.
+    /// As they stand at `now`: a visit that starts lists from where the last one stopped. A visit
+    /// that found nothing new leaves `earlier`, so the look before is of the last list that held
+    /// something. A clock set back far enough starts a visit too, or the list would wait for that
+    /// day to come again.
     fn at(self, now: u64) -> Self {
         if now.abs_diff(self.seen.at_ms) < AWAY_MS {
             return self;
         }
+        let found_nothing = |base: &Look| base.tip == self.seen.tip;
         Self {
-            earlier: self.base,
+            earlier: if self.base.as_ref().is_some_and(found_nothing) {
+                self.earlier
+            } else {
+                self.base
+            },
             base: Some(self.seen.clone()),
             seen: self.seen,
         }

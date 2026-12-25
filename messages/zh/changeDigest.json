@@ -3,7 +3,7 @@
   "headline": "已合并的变更 · {files} 个文件",
   "story": {
     "onMap": "{count} 项变更改动了地图上 {names} 背后的代码。",
-    "offMap": "{count} 项变更只改动了没有任何概念按路径写到的代码。",
+    "offMap": "{count} 项变更只改动了没有任何概念按路径写到的文件。",
     "documents": "{count} 项变更编辑了地图上的概念文档。",
     "mapUnchanged": "没有变更改动地图上概念写到的代码，地图保持不变。",
     "check": "请确认相关概念的文档仍然符合代码的实际行为。",
@@ -71,7 +71,7 @@
     "openDocument": "打开文档",
     "openDocumentLabel": "打开 {concept} 的文档",
     "offMap": "地图之外",
-    "offMapBody": "没有概念按路径写到这段代码，所以地图上不会显示这些变更。",
+    "offMapBody": "没有概念按路径写到这些文件，所以地图上不会显示这些变更。",
     "seeAll": "查看全部变更",
     "change": "打开这项变更：{title}"
   }

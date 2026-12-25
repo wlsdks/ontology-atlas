@@ -254,7 +254,7 @@ reads from the plain story down to the raw commits.
   the period in sentences built only from the read: how many changes touched
   code behind which concepts on the map (up to three named, the rest
   counted), how many edited concept documents of the open folder, how many
-  touched only code no concept cites by path, that the documents of those concepts
+  touched only files no concept cites by path, that the documents of those concepts
   deserve a check, how many hold files that could not be looked for, and how
   many changes are worth a look. When no change touched a concept or edited a
   document the story says the map is unchanged; a
@@ -282,7 +282,7 @@ reads from the plain story down to the raw commits.
   three newest changes in plain titles (the type and label removed), then two
   next steps: Show on the map and Open document. Pressing a listed change
   selects it in Every change with its detail open. A last card holds the
-  changes that touched only code no concept cites, with See every change,
+  changes that touched only files no concept cites, with See every change,
   which moves focus to the selected group. Without an ontology folder, or when
   every change only edited concept documents, the section is not drawn.
 - **Every change.** The developer layer: every change in the period, under a
@@ -350,7 +350,8 @@ are not counted, and zero and unknown both show the plain tab, because this comp
   reading a day or a week does not move the bookmark.
 - **The last fetch.** A line gives its age, also above a full list, since anything merged later is not on this computer; it
   opens Git when the folder lies in the repository read. Without a remote there is no line. Merged never fetches.
-- **Nothing new** is one sentence with **Go to the latest changes**, and Last work follows directly.
+- **Nothing new** is one sentence with **See the last changes again**, which opens the last list that held something, or
+  **Go to the latest changes** where there was none. Last work follows directly.
 - **A commit that left the branch**, as after a forced push, or lies outside a shallow clone: a sentence says which, and the
   changes dated from that day are read instead, without a number on the tab.
 - **First visit:** the most recent day, and once the look is kept, a line saying what Merged opens on next time. A repository

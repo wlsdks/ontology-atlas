@@ -304,12 +304,13 @@
     "earlier": "The look before",
     "later": "The latest look",
     "none": "No new merges in this computer's copy of {branch}.",
-    "fetched": "Last fetch {when}. Anything merged after that is not here yet.",
-    "fetchedNow": "Last fetch just now. Anything merged after that is not here yet.",
+    "fetched": "Last fetch {when}. What was merged on the remote since then shows after another fetch.",
+    "fetchedNow": "Last fetch just now. What is merged on the remote after it shows after another fetch.",
+    "seenBefore": "See the last changes again",
     "neverFetched": "No fetch of {branch} is recorded, so merges on the remote may be missing here.",
     "fetchInGit": "Fetch in Git",
     "first": "Next time, Merged opens on what was merged after this visit.",
     "gone": "{branch} no longer has the commit you last saw, as after a force push. This shows changes dated {day} or later. You may have seen some, and changes with older dates can be missing.",
-    "cut": "This copy of the repository holds only part of its history, and the commit you last saw is outside it. This shows the changes it has from {day}. To get the rest, run <code>{command}</code>."
+    "cut": "This copy of the repository holds only part of its history, and the commit you last saw is outside it. This shows the changes it has from {day}. No files are counted for the oldest of them. To get the rest, run <code>{command}</code>."
   }
 }

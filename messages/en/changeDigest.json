@@ -3,7 +3,7 @@
   "headline": "{count, plural, one {change merged} other {changes merged}} · {files, plural, one {# file} other {# files}}",
   "story": {
     "onMap": "{count, plural, one {# change} other {# changes}} touched code behind {names} on the map.",
-    "offMap": "{count, plural, one {# change} other {# changes}} touched only code no concept cites by path.",
+    "offMap": "{count, plural, one {# change} other {# changes}} touched only files no concept cites by path.",
     "documents": "{count, plural, one {# change} other {# changes}} edited concept documents on the map.",
     "mapUnchanged": "No change touched code a concept on the map cites, so the map is unchanged.",
     "check": "{count, plural, one {Check that the concept's document still describes what the code does.} other {Check that those concepts' documents still describe what the code does.}}",
@@ -71,7 +71,7 @@
     "openDocument": "Open document",
     "openDocumentLabel": "Open the document of {concept}",
     "offMap": "Outside the map",
-    "offMapBody": "No concept cites this code by its path, so the map does not show these changes.",
+    "offMapBody": "No concept cites these files by path, so the map does not show these changes.",
     "seeAll": "See every change",
     "change": "Open this change: {title}"
   }

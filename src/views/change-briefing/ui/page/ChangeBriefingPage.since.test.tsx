@@ -69,7 +69,7 @@ describe('Merged since the last look', () => {
     await waitFor(() => expect(mergedTab()).toHaveTextContent('Merged · 7'));
     expect(await screen.findByTestId('change-digest-headline')).toHaveTextContent(/^7/);
     expect(range()).toMatch(/^Since \w{3}, \w{3} \d+, \d\d:\d\d$/);
-    expect(screen.getByTestId('since-fetch')).toHaveTextContent('Last fetch 14 hours ago. Anything merged after that is not here yet.');
+    expect(screen.getByTestId('since-fetch')).toHaveTextContent('Last fetch 14 hours ago. What was merged on the remote since then shows after another fetch.');
     expect(page.bridge.calls('git_change_briefing')).toHaveLength(0);
     expect(page.bridge.calls('git_source_briefing')).toHaveLength(0);
   });
@@ -83,6 +83,7 @@ describe('Merged since the last look', () => {
     expect(await screen.findByTestId('since-none')).toHaveTextContent("No new merges in this computer's copy of main.");
     expect(mergedTab()).toHaveTextContent(/^Merged$/);
     expect(screen.queryByTestId('change-digest')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Go to the latest changes' })).toBeVisible();
     if (line === null) expect(screen.queryByTestId('since-fetch')).toBeNull();
     else expect(screen.getByTestId('since-fetch')).toHaveTextContent(line);
   });
@@ -115,6 +116,14 @@ describe('Merged since the last look', () => {
     fireEvent.click(later);
     expect(await screen.findByTestId('since-none')).toBeVisible();
     expect(earlier).toHaveFocus();
+  });
+
+  it('leads from nothing new back to the changes last seen by name, and to the newest day where there are none', async () => {
+    await open((which) => (which === 'latest' ? look(kept(), { hasBefore: true }) : look(kept(OLDER, ago(200 * HOUR)), { hasBefore: true })), { [BASE]: span([]), [OLDER]: WEEKEND });
+    fireEvent.click(await screen.findByRole('button', { name: 'See the last changes again' }));
+    expect(await screen.findByTestId('change-digest-headline')).toHaveTextContent(/^7/);
+    expect(screen.getByRole('button', { name: 'The latest look' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Go to the latest changes' })).toBeNull();
   });
 
   it('holds a picked period until the next visit begins', async () => {

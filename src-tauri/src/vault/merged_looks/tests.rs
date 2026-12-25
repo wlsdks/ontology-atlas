@@ -54,6 +54,19 @@ fn a_visit_keeps_its_list_and_the_next_one_starts_where_it_stopped() {
 }
 
 #[test]
+fn quiet_visits_leave_the_last_list_that_held_something_one_step_back() {
+    let (_folder, store) = store();
+    let root = Path::new("/map");
+    for (hour, tip) in [(0, 'a'), (1, 'b'), (2, 'b'), (3, 'b')] {
+        store
+            .write(root, seen(tip), NINE + hour * 60 * MINUTE)
+            .unwrap();
+    }
+    let later = store.read(root, &line('0'), NINE + 4 * 60 * MINUTE);
+    assert_eq!(tips(later), (Some(commit('a')), Some(commit('b'))));
+}
+
+#[test]
 fn a_clock_set_back_does_not_freeze_the_list() {
     let (_folder, store) = store();
     let root = Path::new("/map");

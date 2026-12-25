@@ -1,10 +1,9 @@
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { FETCH_THE_REST_IN_COPY } from '@/features/vault-ontology';
 import type { Fetched } from '@/shared/contract/git';
-import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { IconButton } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -20,23 +19,15 @@ const CLOCK = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
 export function SinceSteps({ since, today, onTurn }: { since: SincePeriod; today: string; onTurn: (which: SincePeriod['which']) => void }) {
   const t = useTranslations('changeBriefing');
   const format = useFormatter();
-  const intent = useFocusIntent();
-  const earlierRef = useRef<HTMLButtonElement>(null);
-  const laterRef = useRef<HTMLButtonElement>(null);
   const at = new Date(since.start.at);
   const year = localDate(at).slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
   const day = { year, weekday: 'short', month: 'short', day: 'numeric' } as const;
   const when = since.start.kind !== 'kept' ? format.dateTime(at, day)
     : localDate(at) === today ? t('lastWork.today', { time: format.dateTime(at, CLOCK) }) : format.dateTime(at, { ...day, ...CLOCK });
-  /* Each press leaves its own button with nowhere to go, so the focus passes to the other. */
-  const turn = (which: SincePeriod['which']) => {
-    onTurn(which);
-    intent.focus(which === 'before' ? laterRef : earlierRef);
-  };
   return <div className="flex min-h-8 min-w-0 items-center gap-1">
-    <IconButton ref={earlierRef} label={t('since.earlier')} disabled={since.which === 'before' || !since.look.hasBefore} onClick={() => turn('before')}><ChevronLeft size={16} /></IconButton>
+    <IconButton data-look="before" label={t('since.earlier')} disabled={since.which === 'before' || !since.look.hasBefore} onClick={() => onTurn('before')}><ChevronLeft size={16} /></IconButton>
     <p data-testid="briefing-range" className="min-w-0 px-1 text-title font-[var(--font-weight-strong)] tabular-nums [word-break:keep-all]">{t('since.label', { when })}</p>
-    <IconButton ref={laterRef} label={t('since.later')} disabled={since.which === 'latest'} onClick={() => turn('latest')}><ChevronRight size={16} /></IconButton>
+    <IconButton data-look="latest" label={t('since.later')} disabled={since.which === 'latest'} onClick={() => onTurn('latest')}><ChevronRight size={16} /></IconButton>
   </div>;
 }
 
@@ -52,7 +43,7 @@ export function SinceLines({ since, isEmpty, opensGit }: { since: SincePeriod; i
       {start.kind === 'gone' ? t('gone', { branch, day }) : t.rich('cut', { day, ...FETCH_THE_REST_IN_COPY })}
     </p>}
     {isEmpty && <p role="status" data-testid="since-none" className="pt-1 text-body-lg text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('none', { branch })}</p>}
-    <FetchLine fetched={look.fetched} branch={branch} link={opensGit ? <Link to="/$locale/git/" data-testid="since-fetch-in-git" className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', underline: 'rest', hoverInk: 'strong' })}>{t('fetchInGit')}</Link> : null} />
+    <FetchLine fetched={look.fetched} branch={branch} link={opensGit && start.kind !== 'cut' ? <Link to="/$locale/git/" data-testid="since-fetch-in-git" className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', underline: 'rest', hoverInk: 'strong' })}>{t('fetchInGit')}</Link> : null} />
   </div>;
 }
 
