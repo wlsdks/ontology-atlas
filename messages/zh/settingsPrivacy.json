@@ -34,7 +34,7 @@
     "local-runner": "本地模型服务器",
     "jev": "外部模型审阅",
     "tool-downloads": "编码智能体安装",
-    "adapter-packages": "ACP 适配器包",
+    "adapter-packages": "智能体连接工具下载",
     "connectors": "MCP 服务器",
     "git-remote": "Git 推送、拉取和获取",
     "coding-tools": "编码智能体",

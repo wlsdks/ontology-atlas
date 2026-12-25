@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use super::permission_verdict::{
+use super::placement::{
     comparable_name, may_reach_another_computer, ordinary_name, resolve_for_comparison,
     secret_word_in_file_name,
 };
@@ -264,11 +264,7 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     let Some(text) = file_path else {
         return false;
     };
-    if text != text.trim()
-        || text
-            .chars()
-            .any(super::permission_verdict::is_hidden_or_control)
-    {
+    if text != text.trim() || text.chars().any(super::placement::is_hidden_or_control) {
         return false;
     }
     let raw = Path::new(text);
