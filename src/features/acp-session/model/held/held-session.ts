@@ -102,8 +102,6 @@ interface Held {
   close: () => void;
 }
 
-export type HeldSession = ReturnType<typeof createHeldSession>;
-
 /**
  * One conversation that Rust holds with an agent, as a screen reads it and acts on it. What is said,
  * asked and allowed is Rust's; here is only what a screen adds: which conversation it wants, the card
