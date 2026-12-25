@@ -23,7 +23,7 @@ import { useHarnessSetupModel } from './use-harness-setup-model';
 import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 
 /*
- * The payloads below have the shape `src-tauri/src/harness_scopes/skip_asking/` returns; the Rust
+ * The payloads below have the shape `src-tauri/crates/agent-harness/src/harness_scopes/skip_asking/` returns; the Rust
  * tests own what each rule resolves to. These tests hold what the group draws for it.
  */
 

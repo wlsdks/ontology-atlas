@@ -15,7 +15,7 @@ import { foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-even
  * (`goldens/rust-departures.json`).
  */
 
-const GOLDENS = join(import.meta.dirname, '../../../../src-tauri/src/llm/agent_turn/goldens');
+const GOLDENS = join(import.meta.dirname, '../../../../src-tauri/crates/vault-agent/src/llm/agent_turn/goldens');
 const readGolden = <T,>(file: string) => JSON.parse(readFileSync(join(GOLDENS, file), 'utf8')) as T;
 
 interface RecordedCase { provider: string; name: string; question: string; screenContext: ScreenContextSnapshot; turn: AgentTurn }

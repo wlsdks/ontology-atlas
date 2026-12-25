@@ -153,7 +153,7 @@ pub const LISTED: [(&str, &str); 55] = [
         "whether a proxy is named, to say why a download failed",
     ),
     (
-        "ontology_atlas::vault_agent_tools",
+        "vault_agent::vault_agent_tools",
         "the folders of Windows the tool server is started with",
     ),
     (

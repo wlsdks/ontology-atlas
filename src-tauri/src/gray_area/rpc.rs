@@ -21,8 +21,8 @@ impl EvidenceReader {
         vault: &Path,
         snapshot: &crate::gray_area::scope::SourceObservation,
     ) -> Result<Self, String> {
-        let binary =
-            crate::agent_setup::resolve_bundled_binary().map_err(|_| "reader_unavailable")?;
+        let binary = machine_calls::bundled_server::resolve_bundled_binary()
+            .map_err(|_| "reader_unavailable")?;
         let input_namespace = InputNamespace::new()?;
         let snapshot_file = snapshot_descriptor(&input_namespace.path, snapshot)?;
         #[cfg(not(unix))]

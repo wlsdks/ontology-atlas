@@ -42,7 +42,7 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSSavePanel must open on the main thread; the one text a screen holds is written when it closes',
   },
   {
-    file: 'harness_scopes/mod.rs',
+    file: '../crates/agent-harness/src/harness_scopes.rs',
     fn: 'pick_harness_scope_file',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
@@ -70,14 +70,14 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: '../crates/source-library/src/library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
   { file: '../crates/source-library/src/library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
   { file: '../crates/source-library/src/library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
-  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
-  { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
-  { file: 'llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
+  { file: '../crates/vault-agent/src/llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
+  { file: '../crates/vault-agent/src/llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
+  { file: '../crates/vault-agent/src/llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
   { file: 'organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
   { file: 'organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
   { file: 'update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
   { file: 'update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
-  { file: 'vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
+  { file: '../crates/vault-agent/src/vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
 ];
 
 /**

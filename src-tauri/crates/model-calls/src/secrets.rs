@@ -136,6 +136,33 @@ pub fn test_key_store() -> Arc<CredentialStore> {
     stand_in_store().expect("the mock store always builds")
 }
 
+/// What each command in `source` answers the page with, spaces left out. Both key files keep one
+/// answer, a status that cannot hold a key, and a test of each reads its own file through this. A
+/// command is every function under Tauri's attribute, however its path is spelled, with or without
+/// arguments of its own.
+#[cfg(feature = "test-hooks")]
+#[expect(clippy::expect_used, reason = "only a test calls it")]
+pub fn command_answers(source: &str) -> Vec<String> {
+    source
+        .split_inclusive('\n')
+        .scan(0usize, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .filter(|(_, line)| {
+            ["#[tauri::command", "#[::tauri::command", "#[command"]
+                .iter()
+                .any(|attribute| line.trim_start().starts_with(attribute))
+        })
+        .map(|(start, _)| {
+            let signature = source[start..].split_once('{').expect("a command's body").0;
+            let answer = signature.rsplit_once("->").map_or("", |(_, answer)| answer);
+            answer.split_whitespace().collect()
+        })
+        .collect()
+}
+
 /// On Linux the store is the Secret Service, which a session may lack or hold locked; the
 /// screen then names the desktop's keyring instead of the macOS Keychain words.
 const STORE_IS_SECRET_SERVICE: bool = cfg!(target_os = "linux");

@@ -1,7 +1,7 @@
 #![expect(
     clippy::disallowed_types,
     reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
-              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+              holds only the agent turn's tree, which denies it again (`crates/vault-agent/src/llm/agent_turn.rs`)"
 )]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
@@ -18,12 +18,14 @@ use ::confined_files::directory_handles;
 #[cfg(unix)]
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
+use agent_harness::{agent_files, harness_improve, harness_scopes};
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source};
 #[cfg(test)]
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
+#[cfg(test)]
 use model_calls::llm_audit;
 use rfc3339_time as rfc3339;
 use source_library::{library, project_source};
@@ -32,6 +34,7 @@ use std::sync::Arc;
 use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
+use vault_agent::{agent_setup, jev, vault_agent_tools};
 
 #[cfg(test)]
 use ::test_folder;
@@ -45,8 +48,6 @@ mod acp;
 #[cfg(test)]
 #[cfg(unix)]
 mod act_crash_tests;
-mod agent_files;
-mod agent_setup;
 mod app_shell;
 mod automations;
 mod blocking;
@@ -57,9 +58,6 @@ mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
-mod harness_improve;
-mod harness_scopes;
-mod jev;
 mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
@@ -80,7 +78,6 @@ mod transports;
 mod unsafe_confined;
 mod update_install;
 mod update_offer;
-mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
 mod workarounds;
@@ -1388,6 +1385,19 @@ mod startup_tests {
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
+    }
+
+    /// What the handler list names of the scan.
+    #[test]
+    fn the_harness_scan_is_registered() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+        assert!(handler.contains("agent_files::scan_agent_files"));
+        assert!(!handler.contains("harness_source::"));
     }
 
     #[test]

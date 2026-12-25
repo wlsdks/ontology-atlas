@@ -6,7 +6,7 @@ import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-prot
 import type { CompileTurnArgs, CompileTurnEnd, CompileTurnRequest } from './compile-turn-protocol';
 
 /**
- * One local Compile turn, run by the app (`src-tauri/src/llm/agent_turn/compile/`): Rust composes and
+ * One local Compile turn, run by the app (`src-tauri/crates/vault-agent/src/llm/agent_turn/compile/`): Rust composes and
  * sends every request, writes its audit line and reads the folder. The events are progress only; the
  * answer is how the turn ended, and it alone carries proposals.
  */

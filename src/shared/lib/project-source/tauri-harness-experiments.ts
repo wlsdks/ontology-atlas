@@ -18,7 +18,7 @@ async function ask<T>(command: string, args: Record<string, unknown>): Promise<T
 }
 
 /**
- * Harness › Experiments' list from the repository bound to a project (`src-tauri/src/agent_files`):
+ * Harness › Experiments' list from the repository bound to a project (`src-tauri/crates/agent-harness/src/agent_files`):
  * each declared record's fields, never its text. The page sends the vault and the project, never a
  * source path; a repository with no `docs/experiments` answers an empty list.
  */

@@ -78,6 +78,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-harness"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "rfc3339-time",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "started-work",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+]
+
+[[package]]
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
@@ -4357,7 +4390,7 @@ dependencies = [
  "act-door",
  "actor-kit",
  "agent-accounts",
- "agent-file-scan",
+ "agent-harness",
  "agent-programs",
  "agent-protocol",
  "agent-undo",
@@ -4403,7 +4436,6 @@ dependencies = [
  "ontology-graph",
  "open-folder",
  "organization-documents",
- "project-meaning",
  "project-source",
  "raw-source-text",
  "rayon",
@@ -4448,12 +4480,12 @@ dependencies = [
  "url",
  "uuid",
  "vault-archives",
+ "vault-agent",
  "vault-document",
  "vault-edit",
  "vault-index",
  "vault-validation",
  "whole-characters",
- "wiki-pages",
  "windows-sys 0.101.0",
  "workaround-count",
  "worktree-conflicts",
@@ -7530,6 +7562,41 @@ dependencies = [
  "tempfile",
  "test-folder",
  "vault-index",
+name = "vault-agent"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-undo",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "futures-util",
+ "git-calls",
+ "granted-vault",
+ "icu_normalizer",
+ "keyring-core",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-meaning",
+ "project-source",
+ "raw-source-text",
+ "regex",
+ "reqwest",
+ "rustix",
+ "semver",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "wiki-pages",
 ]
 
 [[package]]

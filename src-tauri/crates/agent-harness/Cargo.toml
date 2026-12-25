@@ -1,0 +1,61 @@
+[package]
+name = "agent-harness"
+version = "0.1.0"
+description = "What instructs a person's agents: their settings from every scope, the files a repository gives them, and the habit notes kept in their memory"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "harness"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+agent-file-scan = { path = "../agent-file-scan" }
+answer-format = { path = "../answer-format" }
+confined-files = { path = "../confined-files" }
+connected-code = { path = "../connected-code" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+machine-calls = { path = "../machine-calls" }
+rfc3339-time = { path = "../rfc3339-time" }
+started-work = { path = "../started-work" }
+# Half an emoji in a line Claude Code wrote (`harness_improve/analysis/reader.rs`).
+whole-characters = { path = "../whole-characters" }
+# The commands stand beside what they call, and a finished check is told to the page.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+uuid = { version = "1", features = ["serde", "v4"] }
+log = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+project-source = { path = "../project-source" }
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

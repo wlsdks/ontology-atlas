@@ -174,7 +174,7 @@ export const DECLARED_CLIMBS = {
       'while let Some((current, within)) = folders.pop()',
     ],
   },
-  'src-tauri/src/llm/agent_turn/tests/door_scan.rs': {
+  'src-tauri/crates/vault-agent/src/llm/agent_turn/tests/door_scan.rs': {
     why: 'resolves a module name',
     climbs: ['resolved.pop()'],
   },

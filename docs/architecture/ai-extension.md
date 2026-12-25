@@ -268,7 +268,7 @@ that was missed.
   not forced, so a missing one is found at run time (VERIFIED `mcp-server/src/tools.rs:87-102`).
 - Against B. It serves one caller. Record `4ad7e639` named "a second caller appears" as what would
   overturn it, and two exist: the API runner already reads the tool server's JSON files with a parser of
-  its own (VERIFIED `src-tauri/src/vault_agent_tools.rs:38-39,80-116`), and a run is a third. B also
+  its own (VERIFIED `src-tauri/crates/vault-agent/src/vault_agent_tools.rs:38-39,80-116`), and a run is a third. B also
   keeps the one handler list, which changed in 189 commits in 30 days (N1).
 - Against C. It is a second schema language beside Rust types. The core spec rejected that for an RPC
   framework (core spec 5.11, "Rejected"), and two files in two languages per operation is one more
@@ -278,7 +278,7 @@ that was missed.
   which is how an agent checks its own work. Whether link-time collection drops entries on some
   targets was not tried (ASSUMED; it is not what decides this).
 - For D. The repository already generates TypeScript from Rust types by a test that fails on any
-  difference (VERIFIED `src-tauri/src/llm/agent_turn/bindings_tests.rs:66-80`), and already keeps the
+  difference (VERIFIED `src-tauri/crates/vault-agent/src/llm/agent_turn/bindings_tests.rs:66-80`), and already keeps the
   generator out of a normal build (VERIFIED `crates/open-folder/Cargo.toml:17-20`). D needs no macro of
   our own that an agent must learn: a trait's missing item is a compiler error that names the item.
 
@@ -380,7 +380,7 @@ finding them all.
   `claude-mcp-client` and `claude-user`. About 15 lists in Rust and 14 in TypeScript name agents; eight
   pairs restate one list on both sides; six lists have no test that catches drift (trace, VERIFIED
   sample: `acp/registry.rs:74`; `acp/isolation.rs:33-48`; `acp/doctor.rs:81,86`;
-  `work_status/agent_processes.rs:31-34`; `harness_scopes/paths.rs:35-38`).
+  `work_status/agent_processes.rs:31-34`; `agent-harness/src/harness_scopes/paths.rs:35-38`).
 - Against B. An enum removes the spellings and keeps the lists: every `match` on it is still a place
   to edit.
 - Against D. An adapter decides how a program is started and which of its files are read. A data file
@@ -419,7 +419,7 @@ at all, it is the API runner with a model provider (section 2.6).
 | **C. A dialect is a module with goldens; a provider is data that names its dialect; the lists are generated from it** (chosen; its shape below) | ++ | 0 | + | ++ | ++ |
 
 **Evidence.** Twelve lists name providers (trace, VERIFIED sample: `secrets.rs:23`;
-`llm/agent_turn/protocol.rs:15-20`; `src/shared/lib/llm-connection/tauri-secrets.ts:16,23`). Nothing
+`vault-agent/src/llm/agent_turn/protocol.rs:15-20`; `src/shared/lib/llm-connection/tauri-secrets.ts:16,23`). Nothing
 ties the keychain's allow-list to the provider enum; a mismatch would show only at run time. There are
 three request shapes today, and a provider that speaks an existing one differs only in data: host, key
 slot, default model, how a rejected key looks. B would repeat the same body builder for each.
@@ -435,7 +435,7 @@ providers and one dialect each, and a fourth added ([detail/joints.md](detail/jo
 
 So a provider is one variant of `Provider` and its row, in one file; the keychain allow-list, the
 page's lists and the icons are generated from `Provider::row`. It is also the shape of today's enum
-(`llm/agent_turn/protocol.rs:15-20`), so the migration adds rows to what exists.
+(`vault-agent/src/llm/agent_turn/protocol.rs:15-20`), so the migration adds rows to what exists.
 
 A provider is cheap to add. It is not thereby decided: `secrets.rs:21-22` records that a
 fourth named vendor needs evidence of demand, and that stays a decision.
@@ -661,7 +661,7 @@ mandate names it.
 |---|---|---|
 | Declare it | a hand-written JSON line; up to three set entries; an enum variant and its name; counts in at least four places | 5.1 or 5.2 |
 | Dispatch it | a `mod` line and a match arm, not forced for a query (`mcp-server/src/tools.rs:18-54,87-102`) | the dispatcher |
-| Offer it to the API runner | an allow-list entry, a pinned count, one line of the write rule (`vault_agent_tools.rs`; `turn-judge/src/tool_table.rs`) | one name in the playbook or tool set |
+| Offer it to the API runner | an allow-list entry, a pinned count, one line of the write rule (`vault-agent/src/vault_agent_tools.rs`; `turn-judge/src/tool_table.rs`) | one name in the playbook or tool set |
 | Offer it to protocol agents | a policy table, one page file and the same line of the write rule (`atlas-tool-policy.ts:2-21`; `permission-request.ts:64`; `turn-judge/src/tool_table.rs`) | the same one name; the judge is in Rust (I8) |
 | **By hand** | **11 files for a query, 15 for an act, then up to 7 more** | section 5.8 |
 | **Ideas to learn** | about 14 | section 5.8 |
@@ -674,7 +674,7 @@ public contract.
 
 | | Today | Target |
 |---|---|---|
-| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:31`, `agent_sessions`, `connectors.rs:65-124`, `harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
+| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:31`, `agent_sessions`, `connectors.rs:65-124`, `agent-harness/src/harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
 | Page | about 18 files: copies of those lists, display names, config writers | generated list; no hand edit |
 | Wording | labels in four locales | none: a program's name is a proper noun the adapter carries |
 | Proof it works | six lists have no drift test | one suite run against every adapter with the stand-in agent |

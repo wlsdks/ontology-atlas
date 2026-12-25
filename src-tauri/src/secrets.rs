@@ -3,11 +3,13 @@
 
 use crate::blocking::run_blocking;
 pub(crate) use model_calls::secrets::{
-    CLEAR_FAILED, Step, StoreFailure, StoredKey, is_cleared, key_read_error, keyring_failure,
-    read_secret, store_failure, store_failure_error,
+    CLEAR_FAILED, Step, StoreFailure, StoredKey, is_cleared, keyring_failure, store_failure,
+    store_failure_error,
 };
 #[cfg(test)]
-pub(crate) use model_calls::secrets::{KEPT_ON_DELETE, SERVICE, test_key_store};
+pub(crate) use model_calls::secrets::{
+    KEPT_ON_DELETE, SERVICE, command_answers, read_secret, test_key_store,
+};
 use model_calls::secrets::{
     SecretStatus, secret_clear_blocking, secret_set_blocking, secret_status_blocking,
 };
@@ -42,32 +44,6 @@ pub fn secret_status(provider: String) -> Result<SecretStatus, String> {
 #[tauri::command]
 pub async fn secret_clear(provider: String) -> Result<SecretStatus, String> {
     run_blocking(move || secret_clear_blocking(provider)).await
-}
-
-/// What each command in `source` answers the page with, spaces left out. Both key files keep one
-/// answer, a status that cannot hold a key, and a test of each reads its own file through this. A
-/// command is every function under Tauri's attribute, however its path is spelled, with or without
-/// arguments of its own.
-#[cfg(test)]
-pub(crate) fn command_answers(source: &str) -> Vec<String> {
-    source
-        .split_inclusive('\n')
-        .scan(0usize, |offset, line| {
-            let start = *offset;
-            *offset += line.len();
-            Some((start, line))
-        })
-        .filter(|(_, line)| {
-            ["#[tauri::command", "#[::tauri::command", "#[command"]
-                .iter()
-                .any(|attribute| line.trim_start().starts_with(attribute))
-        })
-        .map(|(start, _)| {
-            let signature = source[start..].split_once('{').expect("a command's body").0;
-            let answer = signature.rsplit_once("->").map_or("", |(_, answer)| answer);
-            answer.split_whitespace().collect()
-        })
-        .collect()
 }
 
 #[cfg(test)]

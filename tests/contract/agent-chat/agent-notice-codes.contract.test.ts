@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * A send that cannot write its ledger line reaches the screen as the audit code, never as a
- * network failure. The agent turn (`src-tauri/src/llm/agent_turn/`) names that failure as the
+ * network failure. The agent turn (`src-tauri/crates/vault-agent/src/llm/agent_turn/`) names that failure as the
  * typed `SendFailure::AuditBlocked`; every other send, all in `src-tauri/crates/model-calls`,
  * still tags its error string with `AUDIT_BLOCKED_PREFIX`, which its screen reads.
  *
@@ -16,7 +16,8 @@ import { describe, expect, it } from 'vitest';
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
-const TURN_DIR = 'src-tauri/src/llm/agent_turn/';
+const TURN_DIR = 'src-tauri/crates/vault-agent/src/llm/agent_turn/';
+const AGENT_DIR = 'src-tauri/crates/vault-agent/src';
 const CALLS_DIR = 'src-tauri/crates/model-calls/src';
 
 function productionFiles(dir: string): string[] {
@@ -27,7 +28,10 @@ function productionFiles(dir: string): string[] {
   });
 }
 
-const llmFiles = [join(repoRoot, 'src-tauri/src/llm.rs'), ...productionFiles(join(repoRoot, 'src-tauri/src/llm')), ...productionFiles(join(repoRoot, CALLS_DIR))];
+const llmFiles = [
+  ...['src-tauri/src', AGENT_DIR].flatMap((dir) => [join(repoRoot, dir, 'llm.rs'), ...productionFiles(join(repoRoot, dir, 'llm'))]),
+  ...productionFiles(join(repoRoot, CALLS_DIR)),
+];
 
 /** Every `llm_audit::reserve(` call as `file:line` with the text that follows it. */
 const reserveSites = llmFiles.flatMap((path) => {

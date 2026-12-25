@@ -1,5 +1,5 @@
 /**
- * The native bridge for connecting an agent, the counterpart of `src-tauri/src/agent_setup.rs`. On the
+ * The native bridge for connecting an agent, the counterpart of `src-tauri/crates/vault-agent/src/agent_setup.rs`. On the
  * web everything returns null or fails: a browser cannot know the absolute path of the folder it
  * opened, so no runnable agent config can be written and the UI degrades honestly.
  */

@@ -178,7 +178,7 @@ The numbers live in the integrator's table. This file names what must have one.
 | Limit | Today | Proposed | Why this number |
 |---|---|---|---|
 | one page call's input (vc-1) | none | 1 MiB, or the operation's own named limit | the largest honest input is a note; notes are refused above their own limit |
-| one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault_agent_tools.rs:50`) | the same | kept |
+| one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault-agent/src/vault_agent_tools.rs:50`) | the same | kept |
 | one keeper frame (vc-3) | none (no keeper) | one agent line plus a header | the agent line's own ceiling decides |
 | a `Name` | 200 characters (tool server, `size_caps.rs:13`; `vectors/commands.rs:25`) | 200 | kept; two places agree today |
 | a search text | 4,096 bytes (`open_vault/search.rs:40`) | the same | kept |
