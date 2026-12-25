@@ -138,10 +138,10 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Nothing safe left | No build output to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
 | No `target`; Windows and Linux | No Cargo build output; Clearing build output works on macOS. | None | None, and no rule row |
 | Rule on, nothing done yet | Disk checked just now | Your code stays. | None |
-| Rule could not check | Disk not checked for {age} | The same | Check again |
+| Rule could not check | Disk not checked for {age} | The same | None |
 
 - **Rule row:** Clear by itself when space runs short; on: Clear by itself below {size} GB free. **Its list:** What the
-  next build needs least goes first, without asking. Only while Atlas is open.
+  next build needs least goes first, without asking. In this repository, while Atlas is open.
 - **Toolbar and notice:** Disk {free} GB left. The notice adds: No build output left to clear. Builds may stop soon.
 
 ## Room for shared caching
@@ -221,3 +221,12 @@ None.
 - 2026-12-25: joined with the act door's one turn for each change (`docs/architecture/acts.md` section 3). A clear waits
   only for another clear, never for a change of the repository, because it can take minutes. Its log line holds the
   mark of its repository that nobody can read back. A quit is the door's own, and cuts a clear before its next file.
+- 2026-12-25: the rule was built before the probe's three days were over, on the owner's word. Until then the script had
+  run 58 times without a failed delete and had to clear 4 times: 37 `incremental` folders, 0 failed deletes. The 8 folders it
+  looked at again after two hours had not been built in. That says the wait of 10 minutes is long enough; it does not say
+  how often a person needs the rule.
+- 2026-12-25: the rule holds for the repository it was switched on in and its worktrees, not for every repository Atlas
+  ever opened: a person who switches it on sees one repository and cannot know what else would go. Two repositories may
+  hold two amounts. **Stop** and **Check again** are gone while the rule is on. A stopped rule would begin again a minute
+  later, so another amount or **Off** is what ends its clear; and Atlas looks again each minute, so a press to look adds nothing.
+  The rule is no second kind of caller: `Door::by_rule` compiles only for an act whose output is made again.
