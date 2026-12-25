@@ -19,7 +19,9 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use hardened_git::{GitInvocation, KeptIndexes, run_git};
-use support::{TempDir, isolated_environment, new_repository, plain_git, plain_git_lenient};
+use support::{
+    TempDir, for_git, isolated_environment, new_repository, plain_git, plain_git_lenient,
+};
 
 const STATUS: [&str; 6] = [
     "status",
@@ -41,7 +43,9 @@ const COUNT: [&str; 7] = [
 
 /// A repository, and what is kept for the questions about it.
 struct Asked {
-    base: TempDir,
+    /// As a person writes it: `git` gets files of this folder in settings and in the environment.
+    base: PathBuf,
+    _folder: TempDir,
     repo: PathBuf,
     kept: KeptIndexes,
     environment: Vec<(OsString, OsString)>,
@@ -50,8 +54,10 @@ struct Asked {
 impl Asked {
     /// Sixteen committed files in five folders, whose index was refreshed since.
     fn new() -> Self {
-        let base = TempDir::new("kept");
-        let repo = new_repository(&base, "repo");
+        let folder = TempDir::new("kept");
+        new_repository(&folder, "repo");
+        let base = PathBuf::from(for_git(folder.path()));
+        let repo = base.join("repo");
         for number in 0..12 {
             let file = format!("src/d{}/f{number}.txt", number % 4);
             write(&repo, &file, &format!("line {number}\n").repeat(3));
@@ -67,6 +73,7 @@ impl Asked {
         environment.push(("HOME".into(), base.join("home").into()));
         Self {
             base,
+            _folder: folder,
             repo,
             kept,
             environment,
@@ -140,8 +147,22 @@ fn write(repo: &Path, name: &str, text: &str) {
     fs::write(file, text).expect("a file");
 }
 
+/// Of a file or a folder. Windows sets a time only through a handle opened for it, and opens a folder
+/// only when told to.
 fn set_time(path: &Path, to: SystemTime) {
-    let open = File::open(path).and_then(|open| open.set_modified(to));
+    let mut opening = File::options();
+    #[cfg(unix)]
+    opening.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        opening
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    let open = opening.open(path).and_then(|open| open.set_modified(to));
     open.expect("the time is set");
 }
 
@@ -765,7 +786,7 @@ mod kept {
         };
         let trees: Vec<PathBuf> = (0..34)
             .map(|number| {
-                let tree = asked.base.join(&format!("tree{number}"));
+                let tree = asked.base.join(format!("tree{number}"));
                 let name = tree.to_str().expect("a name");
                 plain_git(&asked.repo, &["worktree", "add", "-q", "--detach", name]);
                 tree
