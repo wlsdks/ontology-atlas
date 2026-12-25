@@ -123,9 +123,9 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39 | |
-| built in part | S17, S40 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S18, S41 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
+| built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
+| not started | S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -782,7 +782,7 @@ start at once. S32 was dropped.
 |---|---|
 | Does | one crate a pull request, by the table and the order of [layers.md](layers.md) 4.4: `granted-vault`; the thin edges go down; `git-calls` and `connected-code`; the areas on them. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it. A rule that lets the edges between areas only shrink comes with the thin edges; what an area may name of `model-calls` is held (T24) before the first area that uses it leaves |
 | Needs | S39 passed; the owner's word was given on 2026-12-25 |
-| Stands today | on 2026-12-26 all eleven areas have left the app crate and the lists `modules` and `edges` are gone, on one integration branch, not yet on `main` |
+| Stands today | all eleven areas have left the app crate, and the lists `modules` and `edges` are gone |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
@@ -792,7 +792,8 @@ start at once. S32 was dropped.
 |---|---|
 | Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates. Each part states what it was `cut_from`, and by that opens no edge its area did not have (R17, [layers.md](layers.md) 4.4) |
 | Needs | the crate has left (S39, S40) |
-| Fails today | one line changed in *Git review* compiles 58,565 lines with tests |
+| Failed before | one line changed in *Git review* compiled 58,565 lines with tests |
+| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` two. The largest crate left is `agent-hosting`, which this slice did not name |
 | Rollback | last in, first out |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -1659,3 +1660,10 @@ pass the door (S10).
     `model-calls`, and R17 takes no new edge between areas.
   - The rule reads better without exceptions: a module beside the named places fails, one place that names another fails, and
     the root alone names a crate cut from the app.
+- 2026-12-26: S40 and S41 are built, landed together. The areas came as slices of one integration branch, with only conflicts settled
+  between them and every check run once at the end.
+  - The first run of every Rust test then failed 23 of 8,243, and none for what the app does. Seventeen started their own program
+    again by a module path that had changed; the rest read the source by shapes the app had.
+  - The checks found two gaps that no test of the app would show: a release of version fields alone would have run every Rust job, and a
+    crate that reads a file of the crate beside it was not tested when that file changed.
+  - `agent-hosting` stands just over the size at which a crate takes no new file (layers.md 4.4). It is cut next, and the rule comes with that cut.

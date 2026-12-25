@@ -322,37 +322,37 @@ hears of a changed folder, what deletes the search index of one taken off the li
 for the parts there for the root to wire, and never under a second name (T24).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
-lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
+lines on 2026-12-26, tests left out, all counted one way. The last column is the share of the app's lines that an edit there compiles again when the app is
 built. The names are working names, settled as each leaves. A dash: not measured.
 
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
-| `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
-| `granted-vault` (left, then cut inside) | of `vault`, the grants, every read and write of a file, the watcher and the taking of a folder off the list; the row below was in it when it left, at 15,507 lines | 7,853 | foundations | 79 % before the cut |
-| `vault-search` (cut from `granted-vault`) | the search index of a folder and its vectors: `index`, `vectors` | 3,782 | `granted-vault`, `model-calls` | not measured |
-| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
-| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
-| `vault-archives` (left) | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
-| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left, at 29,486 lines | 10,477 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
-| `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,356 | `git-calls`, `connected-code` | not measured |
-| `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,858 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
-| `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,864 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
-| `stopped-merge` (cut from `git-review`) | `merge_stop` | 5,139 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
-| `source-library` (left) | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
-| `workarounds` (left) | `workarounds` | 5,357 | `git-calls` | 18 % |
-| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
-| `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
-| `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 21,532, then 1,928 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
-| `agents-at-work` (from `work-screen`) | the agents and their processes, the repository a caller names and its worktrees as Git lists them | 1,731 | `git-calls`, `granted-vault` | — |
-| `session-reading` (from `work-screen`) | `agent_sessions`, `step_trail`, `command_line` | 6,611 | `agents-at-work`, `git-calls` | — |
-| `worktree-files` (from `work-screen`) | `activity`, `field`, `tracked_files`, `file_pulse` | 4,395 | `agents-at-work`, `git-calls`, `granted-vault` | — |
-| `build-output-clearing` (from `work-screen`) | `build_output` | 2,473 | `agents-at-work`, `git-calls` | — |
-| `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,238 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
-| `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,093 | `agents-at-work`, `git-calls` | — |
-| `agent-hosting` (left) | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
-| `gray-area` (left) | `gray_area` | 2,180 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
-| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
-| `automations` (left) | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
+| `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 9,548 | foundations | 85 % |
+| `granted-vault` (left, then cut inside) | of `vault`, the grants, every read and write of a file, the watcher and the taking of a folder off the list; the row below was in it when it left | 7,771 | foundations | 79 % before the cut |
+| `vault-search` (cut from `granted-vault`) | the search index of a folder and its vectors: `index`, `vectors` | 3,742 | `granted-vault`, `model-calls` | not measured |
+| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,843 | `granted-vault` | 70 % |
+| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,008 | `granted-vault` | 57 % |
+| `vault-archives` (left) | `agent_undo` and the two archives | 1,299 | `granted-vault` | 6 % |
+| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left | 10,394 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
+| `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,333 | `git-calls`, `connected-code` | not measured |
+| `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,684 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
+| `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,660 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
+| `stopped-merge` (cut from `git-review`) | `merge_stop` | 3,940 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
+| `source-library` (left) | `library`, `project_source` | 4,937 | `git-calls`, `granted-vault` | 8 % |
+| `workarounds` (left) | `workarounds` | 5,063 | `git-calls` | 18 % |
+| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 10,865 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
+| `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 12,309 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
+| `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 1,905 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
+| `agents-at-work` (from `work-screen`) | the agents and their processes, the repository a caller names and its worktrees as Git lists them | 1,609 | `git-calls`, `granted-vault` | — |
+| `session-reading` (from `work-screen`) | `agent_sessions`, `step_trail`, `command_line` | 6,387 | `agents-at-work`, `git-calls` | — |
+| `worktree-files` (from `work-screen`) | `activity`, `field`, `tracked_files`, `file_pulse` | 4,359 | `agents-at-work`, `git-calls`, `granted-vault` | — |
+| `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
+| `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
+| `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
+| `agent-hosting` (left) | `acp`, `connectors` | 16,901 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
+| `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
+| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
+| `automations` (left) | `automations` | 703 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 
 *Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line
 was thin: `acp` stood on all of `git` for `find_repo_root`, which itself needed 47 files for a check of three lines. So the shared
@@ -387,8 +387,8 @@ what a program printed and finds the home folder, the terminal profiles below it
 text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 
-The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
-review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
+The app keeps its named places, the updater and the window's checks: about 10,700 lines. *Git review*, *work screen* and
+*granted-vault* were cut again inside (S41). With its tests the largest crate is `agent-hosting`, at about 30,500 lines.
 
 *What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
 does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without
@@ -409,11 +409,11 @@ three rounds, which agree (the last row: the second of two):
 | `worktree-conflicts` | 2,552 | 0.3 | 2.3 |
 | `confined-files`, then the app | — | 11.2 | 256 |
 
-So a crate of about 27,000 lines is small enough, and more crates than these buy little. The two far above it, *Git
-review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
-this does not better: a change to what everything stands on compiles all of it again, today and after.
+So a crate of about 27,000 lines is small enough, and more crates than these buy little. *Git review* and *work screen* were far
+above it and were cut inside for that (S41). The last row is what this does not better: a change to what everything stands on
+compiles all of it again, today and after.
 
-*Weighed and left.* The crates in a line (above). `git` cut inside before it leaves: once `git-calls` stands only two crates need the
+*Weighed and left.* The crates in a line (above). `git` cut inside before it left: once `git-calls` stood only two crates needed the
 rest. About 50 to 120 crates
 with ports (90 % fewer lines at the median, for 85 names behind ports and a grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
 modules); no cut and fewer compiles only.
