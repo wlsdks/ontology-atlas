@@ -1453,5 +1453,17 @@ pass the door (S10).
     later let an edit go that had been held, which R-TURN-4 forbids; so it is no narrowing any more.
   - Questions are judged one after another, since a removal that is allowed counts for the next one, and none
     before the turn's undo is taken.
+  - The view of a conversation is written once: its types cross to the page as they are, and the function
+    that folds a change into it is the stream's. A card carries the request as the program sent it.
+  - A second independent review found no allow after a stop or a switch, and twelve other faults, all mended.
+    Each program has lines of its own, so an opening may come before the end of the program before it was
+    told. A question that closed holds up no other. The judge and the door have 10 seconds and the undo 30;
+    then the person is asked. An allow is handed over only once every line before it reached the program,
+    because a host cannot take back what waits at a full pipe.
+  - Differences from the page. A question of another conversation of the program gets a card where the page
+    lets it go by the setting. The history told before a program died in the middle of a load is kept. A
+    program that lists only modes that never ask counts as one that does not ask.
+  - The host sets the changes of others apart before it brings an allow, the person's or the judge's: the
+    conversation cannot, for it waits for nobody.
   - Not built: the facts read from the disk, the holder of the program, the act that carries a judged allow,
     and the stream and the switch of the page.

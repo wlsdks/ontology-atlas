@@ -99,6 +99,7 @@ const FAMILY: [(&str, &[&str]); 48] = [
             "actor-kit",
             "agent-programs",
             "agent-protocol",
+            "atlas-contract",
             "iso-time",
             "serde",
             "serde_json",
@@ -107,10 +108,13 @@ const FAMILY: [(&str, &[&str]); 48] = [
             "turn-judge",
         ],
     ),
-    ("agent-programs", &["agent-protocol", "serde_json"]),
+    (
+        "agent-programs",
+        &["agent-protocol", "atlas-contract", "serde_json"],
+    ),
     (
         "agent-protocol",
-        &["serde", "serde_json", "whole-characters"],
+        &["atlas-contract", "serde", "serde_json", "whole-characters"],
     ),
     (
         "turn-judge",
