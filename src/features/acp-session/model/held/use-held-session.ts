@@ -57,7 +57,7 @@ export function useHeldSession(options: UseHeldSessionOptions): Omit<ReturnType<
   const { status, error, retriedError, choices, commands, pending, resting } = shown;
   const isIdle = putAway && !resting && (status === 'ready' || status === 'error') && pending === null;
   const end = useCallback(async (running: boolean | null) => {
-    if (session.isAtRest()) await session.rest(running);
+    if (session.isAtRest()) await session.restUnasked(running);
   }, [session]);
   const { stays, look } = useIdleStop({ isIdle, leftAtRest, whatRuns: session.leftRunning, wasTold: session.wasToldRunning, end });
   const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, look, end: () => void session.stop(true) }, [commands, look, session, stays]);

@@ -44,6 +44,8 @@ interface TurnsTell {
   /** The app took the request. */
   taken: () => void;
   completed: () => void;
+  /** The app refused the request of the turn that just ended. */
+  refused: (code: string) => void;
   /** A line for the diagnostics. */
   say: (line: string) => void;
 }
@@ -109,6 +111,14 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     if (!row) return;
     now().held?.rows.name(row.id, start.userEventId);
     turn.isClaimed = true;
+  };
+
+  /** The last request, where it never went: no row will hold its words. */
+  const unsent = (): HeldTurn | null => {
+    if (turn || !past || past.isClaimed || past.isHeard || past.conversation !== now().held?.conversation) return null;
+    const { after, start } = past;
+    const isTold = rows().some(({ id, body }) => id > after && body.kind === 'person' && body.request.text === start.text);
+    return isTold ? null : past;
   };
 
   const isUndoMissing = (after: number) => rows().some(({ id, body }) =>
@@ -188,21 +198,22 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     tell.begins();
     const notSent = async () => {
       const why = await heldBack(current, guard, generation);
-      if (why !== null) return why;
+      if (why !== null) return { why, isRefused: false };
       const sent = await askAgent({
         conversation, text, shown: shownAs ?? null, author: author === 'person' ? 'person' : 'atlas',
         readsOnly: terms.readOnly || terms.investigation, isOnTheOrganization: false, wantsLargeAnswers: terms.observer !== null,
       });
-      if (sent.kind === 'refused') return sent.code ?? 'prompt-unknown';
+      if (sent.kind === 'refused') return { why: sent.code ?? 'prompt-unknown', isRefused: true };
       tell.taken();
       name(current, sent.did.turn);
       return null;
     };
-    const why = await notSent();
+    const stayed = await notSent();
     // Told meanwhile that its own request was worked on, it went, whatever the answer was.
-    if (why === null || (current.isHeard && current.isClaimed)) return true;
+    if (stayed === null || (current.isHeard && current.isClaimed)) return true;
     if (turn !== current) return false;
-    finish({ outcome: 'cancelled', stopReason: why });
+    finish({ outcome: 'cancelled', stopReason: stayed.why });
+    if (stayed.isRefused) tell.refused(stayed.why);
     follow(false);
     tell.changed();
     return false;
@@ -215,5 +226,5 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     return true;
   };
 
-  return { current: () => turn, finish, follow, claimRequest, send, stop };
+  return { current: () => turn, unsent, finish, follow, claimRequest, send, stop };
 }

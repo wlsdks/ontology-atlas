@@ -23,11 +23,18 @@ export const askAgent = async (input: Sent<AgentPromptInput>) => endedOf(await o
 export const answerRequest = async (input: Sent<RequestAnswerInput>) => endedOf(await offerAndPress('request_answer', input));
 export const chooseForAgent = async (input: Sent<AgentChoiceInput>) => endedOf(await offerAndPress('agent_choice', input));
 
-/** An agent that goes on after it was asked to end is ended at once: a person who pressed End wants it ended. */
-export async function endConversation(conversation: string, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
+/** Whose act an end follows from: a press of the person, or something that happened with nobody asking for it. */
+export type EndedBy = 'person' | 'nobody';
+
+/**
+ * An agent that goes on after it was asked to end is ended at once only where a person pressed. Any
+ * other stays marked as ending: the app gives it no request, and ends it for good with the page, the
+ * window or Atlas.
+ */
+export async function endConversation(conversation: string, by: EndedBy, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
   const end = async (how: AgentEndInput['how']) => endedOf(await offerAndPress('agent_end', { conversation, keeps, how }));
   const asked = await end('asked');
-  return asked.kind === 'refused' && asked.code === null ? end('at-once') : asked;
+  return by === 'person' && asked.kind === 'refused' && asked.code === null ? end('at-once') : asked;
 }
 
 export type StartOffered = { kind: 'offered'; conversation: string; begin: () => Promise<Ended<null>> } | { kind: 'refused'; code: string };
@@ -80,6 +87,6 @@ async function lookBack(window: string, wanted: Wanted | null): Promise<LeftBehi
     && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
     && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
   if (taken !== null) heldHere.add(taken);
-  await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation)));
+  await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation, 'nobody')));
   return { kind: 'told', conversation: taken };
 }
