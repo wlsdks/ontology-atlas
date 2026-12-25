@@ -11,8 +11,11 @@ export interface Offer<Name extends keyof Acts> {
   readonly shown: Acts[Name]['shown'];
 }
 
-/** How the change of one target ended. `unknown`: it was begun, and Atlas cannot tell. */
-export type Became<Name extends keyof Acts> = { kind: 'done'; did: Acts[Name]['did'] } | { kind: 'not-done'; failure: Failed<Codes<Name>> } | { kind: 'unknown' };
+/**
+ * How the change of one target ended. `unknown`: it was begun, and Atlas cannot tell. `isUnrecorded`: the
+ * disk had no room for its line in the act log, which only clearing build output may go on without.
+ */
+export type Became<Name extends keyof Acts> = ({ kind: 'done'; did: Acts[Name]['did'] } | { kind: 'not-done'; failure: Failed<Codes<Name>> } | { kind: 'unknown' }) & { isUnrecorded?: true };
 
 /** `n` counts the offer's targets from 0; `became` is `null` as Rust turns to it. */
 export interface Step<Name extends keyof Acts> {

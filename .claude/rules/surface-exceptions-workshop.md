@@ -4,6 +4,9 @@ paths:
   - "src-tauri/src/system_calls/**"
   - "src-tauri/crates/machine-calls/**"
   - "src-tauri/crates/machine-facts/**"
+  - "src-tauri/crates/build-output/**"
+  - "src-tauri/crates/confined-files/src/held_profile.rs"
+  - "src-tauri/crates/confined-files/tests/profile_clearing.rs"
   - "src-tauri/crates/terminal-host/**"
   - "src-tauri/crates/started-work/**"
   - "src-tauri/crates/hardened-git/src/persons_worktree.rs"
@@ -157,6 +160,22 @@ Built (`docs/specs/2026-12-20-workshop-one-press-cleanup.md`):
 | Write | `git worktree unlock` of a stale lock, `git worktree remove` without `--force`, `git update-ref -d` at the checked sha; Put back: `git update-ref` creating the branch, its `branch.<name>` settings, `git worktree add`; a line before each act and with its result (time, branch or a detached worktree's folder name, sha, how many worktrees, a hash that only a guessed repository path matches; no path) in `<app data>/acts.log` |
 | Never | a branch on origin; `--force`; an item outside the plan Rust offered (one plan id, ten minutes); a path or pid from the page; the main checkout, the base, a dirty, locked or occupied worktree, one outside the repository folder, one holding a `.git`, a secret name or an ignored path the main checkout lacks; Windows |
 | Record | `1607f967`, widening `ed30a160` |
+
+## Monitor: clearing Cargo's build output
+
+Built (`docs/specs/2026-12-25-build-output.md`), macOS only:
+
+| | |
+|---|---|
+| Run | `git ls-files -z` and `git check-ignore` through `runner.rs` in each worktree Git lists |
+| Read | as Resources opens and after a clear, one repository at a time and four folders at once, given up 15 s after the last ask: names, times and private sizes in each `target` beside a tracked `Cargo.toml`. For the figure and before each folder: the program file of each process, and the working folder of each `cargo*`, `rustc`, `rustdoc` and `clippy-driver` of the person. For the log: Cargo's `.rustc_info.json` in `target`, and `Cargo.lock` |
+| Write | on a press, one folder at a time, with Cargo's own locks held: `incremental`, or `.fingerprint`, `build` and `deps` too, deleted and not moved to the Trash; a read-only folder inside them is made writable first. A line before each folder in `<app data>/acts.log`, on a full disk right after it |
+| Never | a folder with no `.cargo-lock`, a held lock, a program running from inside, Cargo at work in its worktree, something compiled within 10 minutes (whole: an hour), something Git tracks or does not ignore, a link in its path, another volume, or under 1 GB to return; anything else in `target`; a lock file made or deleted; a clear nobody pressed; a path from the page beside the granted repository; a path, repository or branch name in the log; the network |
+| Not covered | a `target` two worktrees share through `CARGO_TARGET_DIR` while the other runs doctests: no lock is held then, and only the time of the last compile keeps the folder |
+| Gate | `src-tauri/src/work_status/build_output/tests.rs`, `src-tauri/crates/confined-files/tests/profile_clearing.rs` |
+| Record | `031362b2`, in place of the Trash of `01b5d13d` for these folders; `ed30a160` stands |
+
+Another tool's output, another folder or a clear without a press needs a record.
 
 ## Workshop: worktree changes and build folders
 

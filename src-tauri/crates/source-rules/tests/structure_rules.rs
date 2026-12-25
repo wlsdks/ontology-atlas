@@ -29,6 +29,8 @@ mod feature_folders;
 mod front_doors;
 #[path = "structure_rules/inputs.rs"]
 mod inputs;
+#[path = "structure_rules/lines_afterwards.rs"]
+mod lines_afterwards;
 #[path = "structure_rules/linked_crates.rs"]
 mod linked_crates;
 #[path = "structure_rules/machine_reads.rs"]
@@ -154,6 +156,7 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     offences.extend(machine_reads::offences(&source.modules));
     offences.extend(turns::offences(&source.modules));
     offences.extend(turns::second_rights(&source.modules));
+    offences.extend(lines_afterwards::offences(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
     app.now.waits = waits::left(&source.modules);
     offences.extend(service_crates::port_name_offences(&source.modules));

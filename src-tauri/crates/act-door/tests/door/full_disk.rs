@@ -1,0 +1,321 @@
+//! An act that only removes output which is made again, on a disk with no room for its line.
+
+use std::convert::Infallible;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+use act_door::{
+    Became, CatalogueBuilder, Cleared, Door, EffectOf, LineFollows, OfferOf, Offered, Performs,
+    Record, Turns,
+};
+use atlas_contract::{Act, Budget, Operation, wire};
+use confined_files::fault_points::{Fault, FaultRun};
+use serde_json::{Value, json};
+
+use crate::world::World;
+use crate::{Atlas, RUNTIME, acts, endings};
+
+struct ProbeRemade;
+
+#[wire(input)]
+struct ProbeRemadeInput {
+    targets: u8,
+    then: Then,
+}
+
+#[wire(input)]
+#[derive(Clone, Copy)]
+enum Then {
+    ThereIsRoom,
+    TheDiskStaysFull,
+    AtlasDies,
+}
+
+struct Folder {
+    n: u8,
+    then: Then,
+}
+
+#[derive(PartialEq)]
+struct Number(usize);
+
+/// The full disk a test plants, which the first removal may end.
+type Disk = Arc<Mutex<Option<FaultRun>>>;
+
+struct Builds {
+    world: World,
+    disk: Disk,
+}
+
+impl Operation for ProbeRemade {
+    const NAME: &'static str = "probe_remade";
+    const SUMMARY: &'static str = "Removes output that is made again.";
+}
+
+impl Act for ProbeRemade {
+    type Input = ProbeRemadeInput;
+    type Shown = ();
+    type Did = u8;
+    type Failure = Infallible;
+}
+
+impl Builds {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "an effect spends its proof, so it is good for one change"
+    )]
+    fn remove<Line>(&self, cleared: Cleared<'_, Folder, Number, Line>) -> Became<u8, Infallible> {
+        self.world.add(cleared.turn());
+        match cleared.target().then {
+            Then::ThereIsRoom => drop(self.disk.lock().unwrap().take()),
+            Then::TheDiskStaysFull => {}
+            Then::AtlasDies => std::process::abort(),
+        }
+        Became::Done(cleared.target().n)
+    }
+}
+
+impl Performs<ProbeRemade> for Builds {
+    type Target = Folder;
+    type Seen = Number;
+    const REMOVES_REMADE: Option<EffectOf<ProbeRemade, Self, LineFollows>> = Some(Self::remove);
+
+    fn offer(&self, input: ProbeRemadeInput, _: &Budget) -> OfferOf<ProbeRemade, Self> {
+        let ProbeRemadeInput { targets, then } = input;
+        let one = |n| (Folder { n, then }, Number(self.world.number()));
+        Ok(Offered {
+            shown: (),
+            targets: (0..targets).map(one).collect(),
+        })
+    }
+
+    fn look(&self, _: &Folder) -> Result<Number, Infallible> {
+        Ok(Number(self.world.number()))
+    }
+
+    fn recorded(folder: &Folder, _: &Number) -> Record {
+        Record::default().number("n", folder.n.into())
+    }
+
+    fn perform(&self, cleared: Cleared<'_, Folder, Number>) -> Became<u8, Infallible> {
+        self.remove(cleared)
+    }
+}
+
+/// Both kinds of act over one door.
+fn over(data: &Path) -> (Atlas, Disk) {
+    let turns = Turns::shared_with_nobody();
+    let door = Door::with_log_in(data.join("app"), turns.clone());
+    let world = World::new(data.to_path_buf(), door.clone());
+    let disk = Disk::default();
+    let mut catalogue = CatalogueBuilder::with_door(door.clone());
+    acts::register(&mut catalogue, &world);
+    catalogue.act::<ProbeRemade>(Builds {
+        world: world.clone(),
+        disk: Arc::clone(&disk),
+    });
+    let atlas = Atlas {
+        catalogue: catalogue.build().unwrap(),
+        door,
+        turns,
+        world,
+        data: data.to_path_buf(),
+    };
+    (atlas, disk)
+}
+
+fn offer(atlas: &Atlas, targets: u8, then: &str) -> Value {
+    atlas.offer_of("probe_remade", &json!({ "targets": targets, "then": then }))
+}
+
+fn lines(data: &Path) -> Vec<Value> {
+    let log = fs::read_to_string(data.join("app/acts.log")).unwrap();
+    let whole = log
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok());
+    whole
+        .map(|mut line: Value| {
+            line.as_object_mut().unwrap().remove("at").unwrap();
+            line
+        })
+        .collect()
+}
+
+/// The first target's line came after its change, the second's before.
+fn assert_the_first_line_came_afterwards(data: &Path, offer: &Value) {
+    let id = &offer["id"];
+    let act = "probe_remade";
+    assert_eq!(
+        json!(lines(data)),
+        json!([
+            { "v": 1, "id": id, "n": 0, "act": act, "will": { "n": 0 }, "became": "done", "written": "afterwards" },
+            { "v": 1, "id": id, "n": 1, "act": act, "will": { "n": 1 } },
+            { "v": 1, "id": id, "n": 1, "became": "done" },
+        ])
+    );
+}
+
+const BOTH_DONE: [&str; 2] = ["done", "done"];
+
+#[test]
+fn a_disk_that_filled_up_since_the_start_lets_go_of_what_is_made_again_and_nothing_else() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, disk) = over(data.path());
+    let _taken_at_start = atlas.door.unended().unwrap();
+    let full = FaultRun::under(&data.path().join("app"), 1, Fault::DiskFull);
+    *disk.lock().unwrap() = Some(full);
+
+    let other = atlas.offer(1, "add");
+    assert_eq!(endings(atlas.pressed(&other)), ["cannot-record"]);
+    assert_eq!(atlas.effects(), 0);
+
+    let offer = offer(&atlas, 2, "there-is-room");
+    let told = atlas.pressed(&offer).unwrap();
+    assert_eq!(
+        told,
+        json!([{ "kind": "done", "did": 0 }, { "kind": "done", "did": 1 }])
+    );
+    assert_eq!(atlas.effects(), 2);
+    assert_the_first_line_came_afterwards(data.path(), &offer);
+    drop(atlas);
+    let next = Atlas::over(data.path());
+    assert!(
+        next.door.unended().unwrap().is_empty(),
+        "each has its ending"
+    );
+}
+
+#[test]
+fn a_first_press_on_a_full_disk_without_a_log_makes_it_once_there_is_room() {
+    // From the folder, from the lock file and from the log on, there is no room.
+    for full_from in [0, 1, 3] {
+        let data = tempfile::tempdir().unwrap();
+        let app = data.path().join("app");
+        let (atlas, disk) = over(data.path());
+        let full = FaultRun::under(&app, full_from, Fault::DiskFull);
+        *disk.lock().unwrap() = Some(full);
+        let offer = offer(&atlas, 2, "there-is-room");
+        assert_eq!(endings(atlas.pressed(&offer)), BOTH_DONE);
+        assert_the_first_line_came_afterwards(data.path(), &offer);
+    }
+}
+
+#[test]
+fn a_first_press_on_a_full_disk_without_a_log_refuses_every_other_act() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    let offer = atlas.offer(1, "add");
+    {
+        let _full = FaultRun::under(&data.path().join("app"), 0, Fault::DiskFull);
+        assert_eq!(atlas.pressed(&offer), Err("cannot-record"));
+    }
+    assert_eq!(atlas.effects(), 0);
+    assert_eq!(endings(atlas.pressed(&offer)), ["done"], "its offer stands");
+}
+
+#[test]
+fn a_disk_that_stays_full_stops_no_target_and_the_answer_says_what_has_no_line() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    let _full = FaultRun::under(&data.path().join("app"), 0, Fault::DiskFull);
+    let (heard, steps) = std::sync::mpsc::channel();
+    let offer = offer(&atlas, 2, "the-disk-stays-full");
+    let press = atlas.press_telling(
+        &offer,
+        Box::new(move |step| heard.send(step.disk_error().is_some()).unwrap()),
+    );
+    let told = RUNTIME.block_on(press).unwrap().unwrap();
+    assert_eq!(
+        told,
+        json!([
+            { "kind": "done", "did": 0, "isUnrecorded": true },
+            { "kind": "done", "did": 1, "isUnrecorded": true },
+        ])
+    );
+    assert_eq!(atlas.effects(), 2);
+    assert_eq!(steps.iter().collect::<Vec<_>>(), [false, true, false, true]);
+}
+
+#[test]
+fn a_late_line_that_did_not_reach_the_disk_is_no_line() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, disk) = over(data.path());
+    let _taken = atlas.door.unended().unwrap();
+    let log = data.path().join("app/acts.log");
+    // Met once the full disk is gone: the two halves of the late line, then its flush.
+    let _its_flush = FaultRun::under(&log, 2, Fault::Fails);
+    *disk.lock().unwrap() = Some(FaultRun::under(&log, 0, Fault::DiskFull));
+    let offer = offer(&atlas, 1, "there-is-room");
+    let told = atlas.pressed(&offer).unwrap();
+    assert_eq!(
+        told,
+        json!([{ "kind": "done", "did": 0, "isUnrecorded": true }])
+    );
+}
+
+#[test]
+fn a_target_that_changed_is_left_alone_on_a_full_disk_too() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    let _full = FaultRun::under(&data.path().join("app"), 0, Fault::DiskFull);
+    let offer = offer(&atlas, 1, "the-disk-stays-full");
+    atlas.world.change_the_number();
+    assert_eq!(endings(atlas.pressed(&offer)), ["target-changed"]);
+    assert_eq!(atlas.effects(), 0);
+}
+
+#[test]
+fn any_other_error_than_a_full_disk_refuses_what_is_made_again_as_every_act() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    let app = data.path().join("app");
+    let offer = offer(&atlas, 1, "the-disk-stays-full");
+    fs::write(&app, "a file where the folder would be").unwrap();
+    assert_eq!(atlas.pressed(&offer), Err("cannot-record"));
+    fs::remove_file(&app).unwrap();
+    {
+        let _no_locks_here = FaultRun::under(&app.join("acts.lock"), 1, Fault::Fails);
+        assert_eq!(atlas.pressed(&offer), Err("cannot-lock-record"));
+    }
+    {
+        let other = Atlas::over(data.path());
+        let _held = other.door.unended().unwrap();
+        assert_eq!(atlas.pressed(&offer), Err("another-atlas"));
+    }
+    let _taken = atlas.door.unended().unwrap();
+    let _its_flush = FaultRun::under(&app.join("acts.log"), 2, Fault::Fails);
+    assert_eq!(endings(atlas.pressed(&offer)), ["cannot-record"]);
+    assert_eq!(atlas.effects(), 0);
+}
+
+/// A second program: the test below starts it on a disk that is full in the middle of the first line.
+#[test]
+#[ignore = "another test starts it"]
+fn a_second_atlas_removes_and_dies_before_the_line() {
+    let data = std::env::var_os("PROBE_DATA").unwrap();
+    let (atlas, _) = over(Path::new(&data));
+    let _taken = atlas.door.unended().unwrap();
+    let log = Path::new(&data).join("app/acts.log");
+    let _full = FaultRun::under(&log, 1, Fault::DiskFull);
+    let offer = offer(&atlas, 1, "atlas-dies");
+    let _ = atlas.pressed(&offer);
+}
+
+#[test]
+fn a_start_after_a_death_before_the_late_line_has_no_word_of_the_change() {
+    let data = tempfile::tempdir().unwrap();
+    let test = "door::full_disk::a_second_atlas_removes_and_dies_before_the_line";
+    let ended = Command::new(std::env::current_exe().unwrap())
+        .args([test, "--ignored", "--exact", "--nocapture"])
+        .env("PROBE_DATA", data.path())
+        .status();
+    assert!(!ended.unwrap().success(), "it died");
+    let log = fs::read_to_string(data.path().join("app/acts.log")).unwrap();
+    assert!(!log.is_empty(), "the half of a line it had room for");
+    let next = Atlas::over(data.path());
+    assert_eq!(next.effects(), 1, "the change was made");
+    assert!(next.door.unended().unwrap().is_empty());
+    assert!(next.log().is_empty(), "and no line says that it was not");
+}

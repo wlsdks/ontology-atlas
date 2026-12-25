@@ -18,6 +18,8 @@ use tokio::runtime::{Builder, Runtime};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
+#[cfg(target_os = "macos")]
+use crate::work_status::build_output::tests::clearing_scene;
 use crate::work_status::cleanup::tests::through_the_door::{put_back_scene, removal_scene};
 use crate::work_status::dev_server_stop::tests::stop_scene;
 use crate::workarounds::fix_worktree::deletion::tests::deletion_scene;
@@ -36,12 +38,19 @@ type SceneBehind = fn(Door) -> Scene;
 
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
-const SCENES: [(&str, SceneBehind); 4] = [
+const SCENES: &[(&str, SceneBehind)] = &[
+    #[cfg(target_os = "macos")]
+    ("build_output_clear", clearing_scene),
     ("fix_worktree_delete", deletion_scene),
     ("server_stop", stop_scene),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
+
+/// Offered on a Mac's own disk alone, so no other system has a scene to crash.
+const ONLY_ON_A_MAC: &str = "build_output_clear";
+/// Its line names no folder of the person's.
+const SAYS_NOT_ON_WHAT: &str = "build_output_clear";
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
@@ -89,7 +98,7 @@ fn pool() -> Runtime {
 fn an_atlas_that_dies_as_it_acts() {
     let of = |name: &str| std::env::var(name).unwrap();
     let (act, folder) = (of(ACT), PathBuf::from(of(FOLDER)));
-    let (_, scene) = SCENES.into_iter().find(|(name, _)| *name == act).unwrap();
+    let (_, scene) = SCENES.iter().find(|(name, _)| *name == act).unwrap();
     let door = Door::with_log_in(log_folder(&folder), Turns::shared_with_nobody());
     let Scene {
         catalogue,
@@ -215,7 +224,8 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
             let named = (&one["act"], &one["id"], &one["n"]);
             let this = (&json!(act), &json!(pressed.request), &json!(0));
             assert_eq!(named, this, "[T21] at {at}");
-            assert!(one["on"].is_string(), "[T21] {act}: on what? {one}");
+            let says_on_what = one["on"].is_string();
+            assert_eq!(says_on_what, act != SAYS_NOT_ON_WHAT, "[T21] {one}");
             if has_happened {
                 Left::CutOffAfter
             } else {
@@ -234,8 +244,11 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
 #[test]
 fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let folder = TestFolder::canonical("crash-registry");
-    let registered = NextAtlas::over(folder.to_path_buf()).acts();
-    let with_scene: BTreeSet<_> = SCENES.map(|(act, _)| act).into();
+    let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
+    if !cfg!(target_os = "macos") {
+        assert!(registered.remove(ONLY_ON_A_MAC));
+    }
+    let with_scene: BTreeSet<_> = SCENES.iter().map(|(act, _)| *act).collect();
     assert_eq!(
         registered, with_scene,
         "[T21] an act without a scene: say in `SCENES` what it can change in a test"

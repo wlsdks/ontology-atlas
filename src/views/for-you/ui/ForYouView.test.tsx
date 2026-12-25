@@ -1587,6 +1587,16 @@ describe('a change without an ending', () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
+  it('tells of a clear of build output, whose line names nothing, in words of its own', () => {
+    const onOpen = vi.fn();
+    renderView(cutOff({ ...removal, act: 'build_output_clear', on: null }), { onOpen });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(words.act.build_output_clear.title);
+    expect(within(stage()).getByText(words.act.build_output_clear.look)).toBeInTheDocument();
+    expect(within(stage()).queryByTestId('for-you-fact-act')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['an act this Atlas does not know', { ...removal, act: 'retired_act' }, words.title, words.look],
     ['an act that named nothing', { ...removal, on: null }, words.title, words.look],
@@ -1618,6 +1628,7 @@ describe('a change without an ending', () => {
     ['work_status_cleanup', { view: 'worktrees' }],
     ['work_status_cleanup_put_back', { view: 'worktrees' }],
     ['server_stop', { view: 'resources' }],
+    ['build_output_clear', { view: 'resources' }],
     ['fix_worktree_delete', { lens: 'workarounds' }],
   ])('leads a cut-off %s to the tab that shows it', (act, search) => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });
