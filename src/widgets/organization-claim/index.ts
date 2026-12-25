@@ -1,7 +1,7 @@
 export { ClaimLine } from './ui/ClaimLine';
 export { ClaimSource } from './ui/ClaimSource';
 export { useClaimAge } from './model/use-claim-age';
-export { BASIS_ICON, BasisMark, type BasisName } from './ui/basis-mark';
+export { BASIS_ICON, BasisMark } from './ui/basis-mark';
 export { useFolderProblems } from './model/use-folder-problems';
 export { FolderUnreadFilesNote, UnreadFilesNote } from './ui/UnreadFilesNote';
 export { SourceQuoteDialog } from './ui/SourceQuoteDialog';
