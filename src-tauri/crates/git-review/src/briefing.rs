@@ -11,6 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use super::base_line;
+use super::bounded_read::{BoundedOutput, read_bounded_git_within};
 use super::document::withheld::GuardedChange;
 use confined_files::hex_digest;
 use machine_calls::command_output::run_up_to;
@@ -186,35 +187,12 @@ pub(super) enum SourceScope {
     },
     Picked,
 }
-pub(super) struct BoundedOutput {
-    pub(super) bytes: Vec<u8>,
-    pub(super) truncated: bool,
-}
-
 pub(super) fn read_bounded_git(
     root: &Path,
     args: &[&str],
     limit: usize,
 ) -> Result<BoundedOutput, String> {
     read_bounded_git_within(root, args, limit, READ_DEADLINE)
-}
-pub(super) fn read_bounded_git_within(
-    root: &Path,
-    args: &[&str],
-    limit: usize,
-    deadline: Duration,
-) -> Result<BoundedOutput, String> {
-    let mut command = git_command(root, args).map_err(|_| "unreadable")?;
-    command.env("GIT_NO_REPLACE_OBJECTS", "1");
-    let printed = run_up_to(command, deadline, limit as u64).map_err(|_| "unreadable")?;
-    let truncated = printed.status.is_none();
-    if printed.status.is_some_and(|status| !status.success()) {
-        return Err("unreadable".into());
-    }
-    Ok(BoundedOutput {
-        bytes: printed.bytes,
-        truncated,
-    })
 }
 /// The code Git ended with, for a question it answers by that alone.
 fn exit_code_of_git(root: &Path, args: &[&str], deadline: Duration) -> Result<i32, String> {

@@ -19,7 +19,7 @@ use super::{
     CodeRoots, CodeSince, DIFF_READ_CEILING, DiffExtent, MARKS_MAX, RecheckDiffRequest, cited_diff,
     hardened_repository, is_commit_name,
 };
-use crate::briefing::read_bounded_git_within;
+use crate::bounded_read::read_bounded_git_within;
 use crate::code_sources::CodeSources;
 use crate::document::is_file_at;
 use crate::evidence::folder_history::FolderHistory;
