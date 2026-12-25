@@ -884,16 +884,18 @@ describe('a job in use', () => {
     expect(folder.get().works).toHaveLength(1);
   });
 
-  it('opens the last one used, with the others behind it', async () => {
-    preference.used = ['Mail'];
+  it('opens the last one used, and every job keeps its place', async () => {
+    preference.used = ['Quotes'];
     const { folder, work } = stage(FILES());
     await folder.arrive();
-    expect(work().name).toBe('Mail');
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Mail', 'Quotes']);
-    await folder.open(folder.get().works![1]!.id);
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Mail', 'Quotes']);
+    const names = () => folder.get().works?.map(({ name }) => name);
+    expect(work().name).toBe('Quotes');
+    expect(names()).toEqual(['Mail', 'Quotes']);
+    await folder.open(folder.get().works![0]!.id);
     await folder.arrive();
-    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Quotes', 'Mail']);
+    await folder.open(folder.get().works![1]!.id);
+    await folder.arrive();
+    expect(names()).toEqual(['Mail', 'Quotes']);
   });
 
   it('does thirty pasted cases in two requests and offers what a stop left', async () => {

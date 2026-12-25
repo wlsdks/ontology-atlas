@@ -106,6 +106,10 @@ export interface JobRemoval {
   at: number;
 }
 
+/** One place for each job, by its name, so a tab is found where it was. One with nothing kept yet comes first. */
+const inPlace = (works: readonly JobWork[]): JobWork[] =>
+  [...works].sort((a, b) => Number(a.jobPath !== null) - Number(b.jobPath !== null) || compareText(a.name, b.name));
+
 /** Another job of the list has the name. */
 export class JobNameTaken extends Error {}
 
@@ -201,21 +205,16 @@ export class TeachFolder {
 
   /* ---------- the jobs of the folder ---------- */
 
-  /** The page opened: the jobs in the order they were last used, which then stays while it is open. */
+  /** The page opened: a job begun here since takes its place among the names. */
   async arrive(): Promise<void> {
-    if (this.state.works !== null) this.set({ works: this.byUse(this.state.works) });
+    if (this.state.works !== null) this.set({ works: inPlace(this.state.works) });
     await this.reread();
   }
 
-  private byUse(works: readonly JobWork[]): JobWork[] {
+  private lastUsed(works: readonly JobWork[]): JobWork | undefined {
     const { used } = readTaughtJobPreference(this.rootPath);
-    const place = (work: JobWork) => {
-      // A job with nothing kept yet is the one begun last.
-      if (work.jobPath === null) return -1;
-      const at = used.indexOf(composedPath(work.jobPath));
-      return at < 0 ? used.length : at;
-    };
-    return [...works].sort((a, b) => place(a) - place(b));
+    const at = new Map(works.flatMap((work) => (work.jobPath === null ? [] : [[composedPath(work.jobPath), work]])));
+    return used.map((path) => at.get(path)).find((work) => work !== undefined) ?? works[0];
   }
 
   /** Reads the jobs, again after a change of the folder, and the open one's rules; the first list opens the job used last. `isOwn` after a change this page made and carried out. */
@@ -231,10 +230,11 @@ export class TeachFolder {
     const isFirstList = this.state.works === null;
     this.takeList(reply.value);
     if (isFirstList) {
-      const works = this.byUse(this.state.works ?? []);
+      const works = inPlace(this.state.works ?? []);
       this.set({ works });
+      const last = this.lastUsed(works);
       // A person who began to type meanwhile stays where they are.
-      if (works[0] && !this.state.first.text && this.state.open === null) return this.open(works[0].id);
+      if (last && !this.state.first.text && this.state.open === null) return this.open(last.id);
     }
     const open = this.state.open === null ? null : this.work(this.state.open);
     if (open?.jobPath) await this.readRules(open.id, isOwn);
@@ -256,7 +256,6 @@ export class TeachFolder {
     });
     const found = [...list.jobs]
       .filter((job) => !known.has(composedPath(job.jobPath)))
-      .sort((a, b) => compareText(b.lastDay ?? '', a.lastDay ?? '') || compareText(a.name, b.name))
       .map((job) => newWork(this.nextId(), job.name, job.jobPath, split.includes(composedPath(job.jobPath))));
     const works = [...kept, ...found];
     for (const [id, run] of this.running) {

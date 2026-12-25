@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpClient } from '../acp-client';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
@@ -11,6 +11,7 @@ vi.mock('../session-choices/remembered-choices', async (load) => ({
   doesStandApart: (id: string) => apart.has(id),
   rememberStandsApart: (id: string) => apart.add(id),
 }));
+beforeEach(() => apart.clear());
 
 function choicesOffering(modelIds: string[], currentModelId: string | null): AcpSessionChoices {
   return {

@@ -39,7 +39,7 @@ const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.n
 /** Whether the job without a name has its tab: it is on screen, it works, or something is to be read about it. */
 export const listsNewJob = (isAdding: boolean, first: FirstScreen) => isAdding || first.run !== null || first.trouble !== null;
 
-/** The jobs of the folder, last used first. */
+/** The jobs of the folder, each in one place by its name. */
 export function JobTabs({ works, open, isAdding, first, strip, acts, onCopy, onOpen, onOpenNew }: {
   works: readonly JobWork[];
   /** `NEW_JOB` while the first screen stands. */
