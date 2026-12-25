@@ -335,6 +335,7 @@ pub fn run() {
         ))
         .manage(std::sync::Arc::<git::KeptDates>::default())
         .manage(source_search::SourceSearches::default())
+        .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
@@ -366,6 +367,9 @@ pub fn run() {
                 webview
                     .state::<source_search::SourceSearches>()
                     .forget_window(webview.label());
+                webview
+                    .state::<transports::page::PageStreams>()
+                    .forget_page(webview.label());
             }
         })
         .setup(move |app| {
@@ -924,6 +928,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<source_search::SourceSearches>()
                 .forget_window(&label);
+            app_handle
+                .state::<transports::page::PageStreams>()
+                .forget_page(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }

@@ -16,7 +16,7 @@ a list of names for old code (R8). Words: [glossary.md](glossary.md). Numbers:
 [quality-and-budgets.md](quality-and-budgets.md). Which actors exist and who restarts them:
 [processes.md](processes.md).
 
-**What runs today.** `actor-kit` holds the lane, the bound on what may run at once (`Slots`) and the word for
+**What runs today.** `actor-kit` holds the lane, the owner side of a stream, the bound on what may run at once (`Slots`) and the word for
 what is known. No actor, inbox or restart guard exists; they come with the first slice that has an inbox
 (S16). A fetch and an act run on the blocking pool through the door, and an older command through
 `blocking.rs` of the app crate.

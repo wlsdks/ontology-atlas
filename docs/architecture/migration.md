@@ -536,7 +536,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: the conversation actor; the API runner's loop behind its four traits; a stream that starts with a snapshot and holds at most Q27 unacknowledged |
+| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: the conversation actor; the API runner's loop behind its four traits |
 | Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
@@ -1425,3 +1425,9 @@ pass the door (S10).
     a page's text are still the screen's rules.
   - Unlisting a folder has no narrowing yet. Each write asks whether its vault is still granted, and S17,
     which brings the revocation, says what a turn left without a place does.
+- 2026-12-25: streams are built, and no operation is one yet; S16 opens the first. A stream is declared in one
+  file like a query, and `pnpm operation:new -- --kind=stream` writes it. What S15 still owed of them moved here.
+  - An attachment is not ended when the page stops, as page-joint.md section 10 said: its owner waits, and goes on
+    with the next item or with a new snapshot, as events.md said.
+  - No code was added for an attachment that is gone. Its acknowledgement answers `false` and its part is empty,
+    and only the client reads either.

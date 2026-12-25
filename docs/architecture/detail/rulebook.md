@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 128 enforced, 5 ratcheted, 82 planned, 17 review, 44 withdrawn
+276 rows: 129 enforced, 5 ratcheted, 81 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ from its rows:
 | OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 0 | 6 |
-| PAGE | 6 | 1 | 3 | 3 | 9 | 22 |
+| PAGE | 7 | 1 | 2 | 3 | 9 | 22 |
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 1 | 0 | 3 | 1 | 5 | 10 |
@@ -248,7 +248,7 @@ commit.
 | R-ERR-5 | [errors.md 4](errors.md) | type (`FailureCode`); review elsewhere, because the app crate still has commands that answer a text | "[R-ERR-5] a failure is an enum with …", from the compiler | enforced for the failure of an operation (`atlas-contract/src/failure.rs`); a function inside a crate is held by review | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
 | R-ERR-7 | [errors.md 5](errors.md) | lint (Clippy with `-D warnings`) | Clippy's own message, then "[R-ERR-7] return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing` and `panic` (`src-tauri/Cargo.toml`); `expect` with its reason is held by review | all |
-| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, for the lane (`actor-kit/src/lane/tests.rs`) and for the door (`act-door/tests/door/changes.rs`); the other edges planned, S16 | new |
+| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the five edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, for the lane (`actor-kit/src/lane/tests.rs`) and for the door (`act-door/tests/door/changes.rs`); the other edges planned, S16 | new |
 | R-ERR-9 | [errors.md 6](errors.md) | withdrawn | withdrawn | withdrawn: the helper was never built; `unused_must_use` already makes a dropped `Result` a visible `let _ =` | none |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name | none: held by review | review | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S22 | new |
@@ -330,7 +330,7 @@ commit.
 | R-PAGE-19 | [page-joint.md 9](page-joint.md) | type; suite | "[R-PAGE-19] a press whose answer was lost is unknown" | enforced (`src/shared/lib/atlas-client/act.test.tsx`) | new |
 | R-PAGE-20 | [page-joint.md 9](page-joint.md) | architecture test | "[R-PAGE-20] `sessionStorage` is written in `<file>`: pending work is asked from Rust with `pending_for_window`" | planned, S16 | new |
 | R-PAGE-21 | [page-joint.md 8](page-joint.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
-| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; lint | "[R-PAGE-22] `Channel` is imported outside the client: use `openStream`" | planned, S16 | new |
+| R-PAGE-22 | [page-joint.md 10](page-joint.md) | suite; ratchet | "[R-PAGE-22] `Channel` is taken outside the client in `<file>`: declare a stream and read it with `openStream`" | enforced (`open-stream.test.ts`, `page-bridges.contract.test.ts`); the channels older than the client are its list | new |
 
 ### The joint map ([joints.md](joints.md))
 

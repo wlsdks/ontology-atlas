@@ -307,6 +307,7 @@ impl Desk {
                 tauri::async_runtime::block_on(press.run())
             }
             Ok(Dispatched::Answered(answer)) => Ok(answer),
+            Ok(Dispatched::Streaming(_)) => panic!("{name} is no stream"),
             Err(failure) => Err(failure),
         };
         answer

@@ -28,7 +28,7 @@ const shippedPage = new Map(
 );
 
 /** The functions whose first argument the compiler holds to the names of the operations. */
-const HOLDS_THE_NAME = new Set(['call', 'offer', 'toldRecord']);
+const HOLDS_THE_NAME = new Set(['call', 'offer', 'openStream', 'toldRecord']);
 
 /** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
@@ -40,7 +40,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
       if (ts.isStringLiteralLike(node) && names.has(node.text)) {
         const { parent } = node;
         const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && HOLDS_THE_NAME.has(parent.expression.text);
-        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, or for an act \`offer\`, of @/shared/lib/atlas-client`);
+        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, for an act \`offer\` or for a stream \`openStream\`, of @/shared/lib/atlas-client`);
       }
       ts.forEachChild(node, visit);
     };
@@ -51,7 +51,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
 
 const FAKES = 'tests/helpers/fake-operations.ts';
 /** What answers an operation in a test, typed by its generated row. */
-const TYPED_FAKES = /\b(?:OperationFakes|ActFakes|invokeOf|fakeOperations)\b/;
+const TYPED_FAKES = /\b(?:OperationFakes|ActFakes|StreamFakes|invokeOf|fakeOperations)\b/;
 
 /**
  * An operation a test answers where no compiler holds the answer: a command compared with its name,
@@ -61,7 +61,7 @@ const TYPED_FAKES = /\b(?:OperationFakes|ActFakes|invokeOf|fakeOperations)\b/;
 function fakedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
   const found: string[] = [];
   const nameOf = (node: ts.Node | undefined) => (node && (ts.isStringLiteralLike(node) || ts.isIdentifier(node)) ? node.text : '');
-  const mayFake = new RegExp(`atlas-client/(?:call|act)|tauri-work-status|\\b(?:${[...names].join('|')})\\b`);
+  const mayFake = new RegExp(`atlas-client/(?:call|act|open-stream)|tauri-work-status|\\b(?:${[...names].join('|')})\\b`);
   for (const [file, text] of files) {
     if (!mayFake.test(text)) continue;
     const isTyped = TYPED_FAKES.test(text);
@@ -78,7 +78,7 @@ function fakedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<stri
       if (isKeyed) tell(`\`${nameOf(node.name)}\` is answered`);
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:mock|doMock)$/.test(node.expression.name.text)) {
         const mocked = nameOf(node.arguments[0]);
-        if (/atlas-client\/(?:call|act)$/.test(mocked)) tell('the page\'s ask is faked');
+        if (/atlas-client\/(?:call|act|open-stream)$/.test(mocked)) tell('the page\'s ask is faked');
         if (/\/tauri-work-status(?:-field)?$/.test(mocked)) ts.forEachChild(node, visitMock);
       }
       ts.forEachChild(node, visit);
@@ -86,6 +86,33 @@ function fakedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<stri
     visit(parsed(file, text));
   }
   return found;
+}
+
+/** The files with a channel of their own from before `openStream`, each a command of the old handler list. Only shrinks. */
+const OWN_CHANNELS = [
+  'src/features/app-update/model/use-app-update.ts',
+  'src/features/vault-agent/model/compile/run-compile-turn.ts',
+  'src/shared/lib/agent-chat/tauri-acp.ts',
+  'src/shared/lib/library/source-text-client.ts',
+  'src/shared/lib/llm-connection/tauri-agent-turn.ts',
+  'src/shared/lib/open-vault/tauri-open-vault.ts',
+  'src/shared/lib/project-source/tauri-agent-file-scan.ts',
+  'src/shared/lib/terminal-host/tauri-terminal-link.ts',
+  'src/shared/lib/vault-folder/native-vault/tauri-library-sources.ts',
+  'src/shared/lib/vault-folder/native-vault/tauri-note-vault.ts',
+  'src/shared/lib/workarounds/tauri-workarounds.ts',
+];
+
+/** The files outside the client that take Tauri's `Channel`, by an import or out of an awaited one. */
+function ownChannels(files: ReadonlyMap<string, string>): string[] {
+  const takesChannel = (node: ts.Node): boolean =>
+    ((ts.isImportSpecifier(node) || ts.isBindingElement(node)) && (node.propertyName ?? node.name).getText() === 'Channel') ||
+    (ts.isPropertyAccessExpression(node) && node.name.text === 'Channel') ||
+    Boolean(ts.forEachChild(node, takesChannel));
+  return [...files]
+    .filter(([file, text]) => !file.startsWith('src/shared/lib/atlas-client/') && text.includes('@tauri-apps/api/core') && /\bChannel\b/.test(text) && takesChannel(parsed(file, text)))
+    .map(([file]) => file)
+    .sort();
 }
 
 function listOffences(committed: readonly string[], now: readonly string[]): string[] {
@@ -124,6 +151,23 @@ describe('what the page writes by hand of its joint with Rust', () => {
     ['an ask it looks at', "expect(invoke).toHaveBeenCalledWith('shelf_book', {});", 0],
   ])('tells %s', (_, text, count) => {
     expect(fakedByHand(new Map([['src/a.test.ts', text]]), new Set(['shelf_book']))).toHaveLength(count);
+  });
+
+  it('hears what flows from Rust only through the client', () => {
+    const now = ownChannels(shippedPage);
+    const more = now.filter((file) => !OWN_CHANNELS.includes(file));
+    expect(more.map((file) => `[R-PAGE-22] \`Channel\` is taken outside the client in ${file}: declare a stream (\`pnpm operation:new -- --kind=stream\`) and read it with \`openStream\``)).toEqual([]);
+    expect(OWN_CHANNELS.filter((file) => !now.includes(file)), '[R-PAGE-22] these take no channel now: take them off OWN_CHANNELS').toEqual([]);
+  });
+
+  it.each([
+    ['an import', "import { Channel as Pipe } from '@tauri-apps/api/core';", 1],
+    ['an awaited import', "const { Channel } = await import('@tauri-apps/api/core');", 1],
+    ['the whole module', "import * as core from '@tauri-apps/api/core'; new core.Channel();", 1],
+    ['another channel', "import { invoke } from '@tauri-apps/api/core'; new BroadcastChannel('Channel');", 0],
+  ])('tells a channel taken by %s', (_, text, count) => {
+    expect(ownChannels(new Map([['src/a.ts', text]]))).toHaveLength(count);
+    expect(ownChannels(new Map([['src/shared/lib/atlas-client/a.ts', text]]))).toEqual([]);
   });
 
   it('writes no new type by hand of what crosses', () => {
