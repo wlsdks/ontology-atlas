@@ -236,7 +236,10 @@ fn whoever_attaches_at_any_point_folds_to_what_the_first_one_has() {
             for change in &chat.published[from..] {
                 shown.take(change);
             }
-            assert_eq!(shown, chat.shown, "{seed} from {from}");
+            assert_eq!(
+                shown, chat.shown,
+                "[R-TURN-1] {seed} from {from}: only a published change may change the state"
+            );
         }
     }
 }

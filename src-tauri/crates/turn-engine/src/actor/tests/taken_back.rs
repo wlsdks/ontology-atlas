@@ -16,7 +16,10 @@ fn a_switch_to_asking_between_the_verdict_and_the_line_lets_nothing_through() {
         app.judges().await;
         app.handle.ask(Asking::EveryWrite);
         assert_eq!(app.carries().await, AllowTaken::JudgedAgain);
-        assert!(app.answers_written().is_empty());
+        assert!(
+            app.answers_written().is_empty(),
+            "[R-TURN-13] an answer judged under a wider mandate was written: have it judged again"
+        );
 
         app.judges().await;
         assert!(app.allowed().is_none());
@@ -46,7 +49,10 @@ fn asking_switched_off_does_not_widen_the_open_turn() {
         app.handle.ask(Asking::ByTheRule);
         app.wants_to_write(7).await;
         app.judges().await;
-        assert!(app.allowed().is_none());
+        assert!(
+            app.allowed().is_none(),
+            "[R-TURN-4] the mandate of an open turn grew: it may narrow, never widen"
+        );
         assert_eq!(app.shown.cards.len(), 1);
     });
 }
@@ -129,6 +135,9 @@ fn a_card_that_is_open_as_asking_is_switched_on_is_still_the_persons_to_allow() 
 
         app.wants_to_write(8).await;
         app.judges().await;
-        assert!(app.allowed().is_none());
+        assert!(
+            app.allowed().is_none(),
+            "[R-TURN-11] the next write went by the wider mandate: narrow the open turn"
+        );
     });
 }

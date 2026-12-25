@@ -108,9 +108,10 @@ and is never lost while both ends live.
 | Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `act-busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
 | Ledger line | supervisor → the vault | exactly once per reservation | file order | a reservation names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
 
-**R-EVT-1. An exit notice is never lost: on overflow the lane sends a gap and the next full read
-settles each tracked key, and "ended" is never unset for a process key.** *Held by.* A suite with
-a full inbox during an exit.
+**R-EVT-1. An exit notice is never lost: whoever tells it waits for room, and a program whose teller is
+gone counts as ended.** "Ended" is never unset for a process key. *Held by.* The engine's suite, with
+no room for more lines during an exit and with a teller that went away. A lane that is told of exits
+would send a gap on overflow instead; none is built.
 **R-EVT-2. A session list that fails or times out is "no list", never an empty list.** *Held by.*
 The lane's result type and a suite.
 
@@ -138,8 +139,9 @@ a gap: it makes facts "known as of" for at most one pace of their source (sectio
 | `Skipped` | a tail read began past unread bytes | whether a step is open, until a later record closes the question |
 | `SwitchedOff` | the person turned a read off in Settings | that source's facts, for as long as it is off |
 
-**R-EVT-5. A lane raises only these three gaps; a wake is not a gap.** *Held by.* The type: the
-lane's gap has three variants.
+**R-EVT-5. Withdrawn until a lane has an inbox: A lane raises only these three gaps; a wake is not a gap.**
+The lanes that are built raise none: they answer `Known` with a reason of `Why`, and a wake is none of
+those.
 
 
 Every inbox is made by one constructor that takes its bound and its overflow rule: `Coalesce` (keep

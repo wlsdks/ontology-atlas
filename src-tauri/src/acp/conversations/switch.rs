@@ -98,7 +98,10 @@ mod tests {
             let (slice, _) = taken_out_by(switch);
             let says = format!("| | **{slice}. ");
             let name = switch.name();
-            assert!(plan.contains(&says), "switch `{name}` names no slice");
+            assert!(
+                plan.contains(&says),
+                "[R-FLAG-3] switch `{name}` names no slice: say which slice removes it"
+            );
         }
     }
 

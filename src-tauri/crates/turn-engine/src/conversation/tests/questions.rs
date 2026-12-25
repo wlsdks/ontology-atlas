@@ -43,7 +43,11 @@ fn a_card_stays_until_the_first_answer_and_a_second_is_told() {
     assert_eq!(chat.answers_card(ask, "other"), Answered::NotOffered);
     assert_eq!(chat.answers_card(ask, "allow"), Answered::Taken);
     let already = Answered::AlreadySo(Closing::Allowed);
-    assert_eq!(chat.answers_card(ask, "reject"), already);
+    assert_eq!(
+        chat.answers_card(ask, "reject"),
+        already,
+        "[R-TURN-9] a card was answered twice: the first answer stands"
+    );
     assert_eq!(chat.judges(ask, Ruling::Refuse(None)), already);
     assert_eq!(answers(&chat), ["answer 7 allow"]);
     assert!(chat.view().cards.is_empty());

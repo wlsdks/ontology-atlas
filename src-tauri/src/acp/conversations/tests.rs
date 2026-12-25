@@ -538,6 +538,11 @@ fn asking_before_every_write_reaches_each_turn_that_is_open() {
     app.session = SESSION;
     app.wants(8, "Write", &note);
     app.card(&one);
+    assert_eq!(
+        [app.cards(&one), app.cards(&another)],
+        [1, 1],
+        "[R-TURN-14] an open turn still writes without asking: tell every live conversation"
+    );
 }
 
 #[test]
@@ -551,7 +556,10 @@ fn a_conversation_whose_task_fails_is_let_go_and_its_program_ended() {
         let ended = app.programs.ended.lock().unwrap();
         ended.iter().any(|session| session == "program-1")
     });
-    assert!(app.conversations.get(&talk).is_none());
+    assert!(
+        app.conversations.get(&talk).is_none(),
+        "[R-TURN-2] a conversation outlived its task: let it go and end its agent"
+    );
 }
 
 #[test]

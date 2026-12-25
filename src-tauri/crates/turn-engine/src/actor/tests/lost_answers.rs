@@ -32,7 +32,11 @@ fn what_was_sent_counts_once_it_is_written_and_is_unknown_once_it_is_lost() {
         let taken = app.handle.allow(judged).await.unwrap();
         assert_eq!(taken.answer, AllowTaken::Sent);
         app.settle().await;
-        assert_eq!(taken.delivery().await, Delivery::Unknown);
+        assert_eq!(
+            taken.delivery().await,
+            Delivery::Unknown,
+            "[I16] a lost line counts as sent: say that it is unknown"
+        );
     });
 }
 

@@ -279,6 +279,39 @@ fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
     assert_eq!(sent, Err(WRITE_TIMEOUT.to_string()));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_program_that_never_reads_ends_while_a_line_waits_at_its_pipe() {
+    let mut program = std::process::Command::new("/bin/sleep");
+    program.arg("600").stdin(Stdio::piped());
+    let (mut agent, key) = super::agent_process::start(&mut program).unwrap();
+    let stdin = agent.stdin.take().expect("the agent's stdin");
+    let sessions = Arc::new(AcpSessions::default());
+    let vault = PathBuf::from("/vault-unread");
+    sessions
+        .insert("unread".to_string(), key.pid(), vault, stdin)
+        .unwrap();
+    // Past any pipe buffer.
+    let line = "x".repeat(1 << 20);
+    let sending = Arc::clone(&sessions);
+    let sent = std::thread::spawn(move || send(&sending, "unread", &line, HANG_DETECTOR));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!sent.is_finished(), "the line went through");
+
+    let begun = Instant::now();
+    // As the app does: whoever watches the program collects it.
+    let watcher = std::thread::spawn(move || {
+        tauri::async_runtime::block_on(super::agent_process::wait_tree(agent, key))
+    });
+    assert_eq!(super::agent_process::terminate_tree(key), Ok(()));
+    let _ = watcher.join();
+    sent.join().unwrap().unwrap_err();
+    assert!(
+        begun.elapsed() < Duration::from_secs(5),
+        "[R-PROC-4] an end waited for a line at a full pipe: signal by process key"
+    );
+}
+
 #[test]
 fn lines_are_written_in_order_and_one_whose_send_gave_up_is_never_written() {
     let sessions = Arc::new(AcpSessions::default());

@@ -82,7 +82,11 @@ fn an_end_told_while_no_more_lines_fit_waits_and_comes_after_them() {
         app.lines.tell(ended).await.unwrap();
         app.settle().await;
         let words = "x".repeat(crate::limits::WAITING_LINES);
-        assert_eq!(app.agent_words(), [words.as_str()]);
+        assert_eq!(
+            app.agent_words(),
+            [words.as_str()],
+            "[R-EVT-1] the end of a program came before its lines: whoever tells it waits for room"
+        );
         assert_eq!(app.standing, Some(Standing::NoProgram));
     });
 }

@@ -30,7 +30,7 @@ beforeEach(() => void native.invoke.mockReset());
 
 it('takes the conversation the window held before the reload, with its open card, and ends the rest of that window', async () => {
   const { takeLeftBehind } = await reloaded([left('of-another-window', { window: 'second' }), left('of-a-fix', { fix: 'fix-1' }), left('mine'), left('of-codex', { runtime: 'codex-acp' })]);
-  expect(await takeLeftBehind('main', WANTED)).toBe('mine');
+  expect(await takeLeftBehind('main', WANTED), '[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`').toBe('mine');
   expect(ended.map(([conversation]) => conversation)).toEqual(['of-a-fix', 'of-codex']);
   expect(await takeLeftBehind('main', WANTED)).toBeNull();
   expect(ended).toHaveLength(2);
