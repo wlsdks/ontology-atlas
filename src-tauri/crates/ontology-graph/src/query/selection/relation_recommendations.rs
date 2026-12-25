@@ -11,6 +11,7 @@ use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::RECOMMEND_RELATIONS_LIMIT;
 use crate::query::query_error::QueryError;
 use crate::query::request::QueryRequest;
+use crate::query::wanted_rows::WantedRows;
 use vault_document::frontmatter::Value;
 
 #[derive(Serialize)]
@@ -52,12 +53,13 @@ pub struct Recommendations<'a> {
 pub fn recommend<'a>(
     graph: &'a CompiledGraph,
     kind: Option<&str>,
-    limit: usize,
+    wanted: WantedRows<'_>,
 ) -> Recommendations<'a> {
     let missing = missing_domain_links(graph, kind, HeldElements::Skipped);
     let rows = missing
         .iter()
-        .take(limit)
+        .filter(|link| wanted.is_about_any(&[link.domain, link.member]))
+        .take(wanted.limit())
         .map(|link| {
             let member = graph.node(link.member);
             let domain_name = match member.domain() {
@@ -128,6 +130,10 @@ pub fn recommend_relations<'a>(
     request: &QueryRequest,
 ) -> Result<RecommendRelationsAnswer<'a>, QueryError> {
     let limit = request.limit.unwrap_or(RECOMMEND_RELATIONS_LIMIT);
-    let found = recommend(graph, request.selection.arguments.kind.as_deref(), limit);
+    let found = recommend(
+        graph,
+        request.selection.arguments.kind.as_deref(),
+        WantedRows::first(limit),
+    );
     Ok(RecommendRelationsAnswer::of(found, limit))
 }

@@ -12,6 +12,7 @@ use crate::query::relation_set::RelationSet;
 use crate::query::request::DEPTH_MAX;
 use crate::query::walks::dependency_cycles::{CycleBounds, CycleRow, find_cycles};
 use crate::query::walks::dependency_order::{BlockedRow, order_dependencies};
+use crate::query::wanted_rows::WantedRows;
 
 /// The relations the dependency walks read unless the call names others.
 pub fn default_types() -> Vec<String> {
@@ -25,11 +26,11 @@ pub struct CycleReport<'a> {
     pub cycles: Vec<CycleRow<'a>>,
 }
 
-/// The cycles among `types`, at most `limit` of them, up to `max_hops` edges long and never more
+/// The `wanted` cycles among `types`, up to `max_hops` edges long and never more
 /// than [`DEPTH_MAX`]. Each name in `types` is judged under `argument`, the name the call gave it.
 pub fn cycles<'a>(
     graph: &'a CompiledGraph,
-    limit: usize,
+    wanted: WantedRows<'_>,
     max_hops: Option<usize>,
     types: &[String],
     argument: &str,
@@ -40,7 +41,7 @@ pub fn cycles<'a>(
         relations.as_ref(),
         CycleBounds {
             max_depth: max_hops.unwrap_or(CYCLES_MAX_HOPS).min(DEPTH_MAX),
-            limit,
+            wanted,
             search_budget: CYCLES_SEARCH_BUDGET,
             only_closing_steps: false,
         },

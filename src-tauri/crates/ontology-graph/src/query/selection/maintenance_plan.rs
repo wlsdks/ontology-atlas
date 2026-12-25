@@ -2,7 +2,8 @@
 //! and where in the work it belongs, with a stable address on each so a caller can resume after the
 //! step it last handled. It lists steps; it never writes.
 //!
-//! Each kind of finding contributes at most `limit` steps, so the plan stays as long as `limit`
+//! Each kind of finding contributes at most `limit` steps, of those about the nodes it is asked
+//! about, so the plan stays as long as `limit`
 //! times the kinds however many findings a vault has; the counts say how many there were.
 
 use std::collections::HashSet;
@@ -28,6 +29,7 @@ use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::MAINTENANCE_PLAN_LIMIT;
 use crate::query::query_error::QueryError;
 use crate::query::request::QueryRequest;
+use crate::query::wanted_rows::WantedRows;
 use vault_document::meaning_wording::slug_outside_kind_folder;
 use vault_document::schema::folder_for_kind;
 use vault_document::{background_worker_count, body_findings};
@@ -169,22 +171,17 @@ fn read_run(graph: &CompiledGraph, nodes: &[NodeId], limit: usize) -> RunReading
 /// node by node in slug order, and which capabilities still hold the starter's own text. A body
 /// that was not kept in the document record is a file read and a parse, so no check reads one of
 /// its own, and the runs of nodes are read by several threads at once; each keeps only its first
-/// `limit` gaps, so what is held stays as small as the plan.
+/// wanted gaps, so what is held stays as small as the plan.
 struct BodyReading<'a> {
     gaps: Capped<GapRow<'a>>,
     starter_bodies: NodeMask,
 }
 
-fn read_bodies<'a>(
-    graph: &'a CompiledGraph,
-    limit: usize,
-    touching: Option<&[String]>,
-) -> BodyReading<'a> {
+fn read_bodies<'a>(graph: &'a CompiledGraph, wanted: WantedRows<'_>) -> BodyReading<'a> {
+    let limit = wanted.limit();
     let nodes: Vec<NodeId> = graph
         .node_ids()
-        .filter(|id| {
-            touching.is_none_or(|slugs| slugs.iter().any(|slug| slug == graph.node(*id).slug()))
-        })
+        .filter(|id| wanted.is_about_any(&[*id]))
         .collect();
     let run = nodes
         .len()
@@ -233,9 +230,9 @@ fn read_bodies<'a>(
 }
 
 /// Nodes written at the vault root instead of inside the folder of their kind.
-fn flat_slugs(graph: &CompiledGraph, limit: usize) -> Capped<GapRow<'_>> {
-    let mut flat = Capped::new(limit);
-    for id in graph.node_ids() {
+fn flat_slugs<'a>(graph: &'a CompiledGraph, wanted: WantedRows<'_>) -> Capped<GapRow<'a>> {
+    let mut flat = Capped::new(wanted.limit());
+    for id in graph.node_ids().filter(|id| wanted.is_about_any(&[*id])) {
         let node = graph.node(id);
         let folder = folder_for_kind(node.kind());
         if folder.is_empty() || node.slug().starts_with(folder) {
@@ -255,9 +252,12 @@ fn flat_slugs(graph: &CompiledGraph, limit: usize) -> Capped<GapRow<'_>> {
     flat
 }
 
-fn starter_gaps(graph: &CompiledGraph, limit: usize) -> Capped<GapRow<'_>> {
-    let mut starters = Capped::new(limit);
-    for example in starter_examples(graph) {
+fn starter_gaps<'a>(graph: &'a CompiledGraph, wanted: WantedRows<'_>) -> Capped<GapRow<'a>> {
+    let mut starters = Capped::new(wanted.limit());
+    for example in starter_examples(graph)
+        .into_iter()
+        .filter(|example| wanted.is_about_any(&[example.node]))
+    {
         starters.push(|| GapRow {
             kind: "retire_starter_example",
             score: STARTER_EXAMPLE_SCORE,
@@ -481,8 +481,8 @@ fn stale_summary_steps<'a>(
     }
 }
 
-/// How many candidates each generator scans when the plan is narrowed to touched nodes.
-const TOUCHED_SCAN_LIMIT: usize = 500;
+/// How many steps of a kind a plan about touched nodes builds, so its counts reach past the page.
+const TOUCHED_ROWS_MAX: usize = 500;
 
 #[expect(
     clippy::too_many_lines,
@@ -497,25 +497,27 @@ pub fn maintenance_plan<'a>(
     let phase_filter = filter_of(arguments.phases.as_deref(), "phases", &PHASES)?;
     let severity_filter = filter_of(arguments.severities.as_deref(), "severities", &SEVERITIES)?;
     let kind_filter = filter_of(arguments.kinds.as_deref(), "kinds", &KINDS)?;
-    // A plan narrowed to the nodes a write touched must still see every candidate about them, so
-    // each generator scans up to `TOUCHED_SCAN_LIMIT` before the narrowing and the page cuts at
-    // `limit`. Without `touching`, a generator never builds more than the page can show.
-    let scan = if arguments.touching.is_some() {
-        TOUCHED_SCAN_LIMIT
-    } else {
-        limit
-    };
-    let cycle_report = dependency_view::cycles(graph, scan, None, &default_types(), "types")?;
-    let recommendations = recommend(graph, None, scan);
-    let external = external_elements(graph, &request.selection.outside.ignore_patterns, scan);
-    let dangling = dangling_references(graph, scan);
-    let unassigned = unassigned_nodes(graph, scan);
-    let empty = empty_domains(graph, scan);
-    let bodies = read_bodies(graph, scan, arguments.touching.as_deref());
-    let unearned = unearned_nodes(graph, &bodies.starter_bodies, scan);
-    let without_evidence = capabilities_without_evidence(graph, scan);
-    let flat = flat_slugs(graph, scan);
-    let starters = starter_gaps(graph, scan);
+    let touched = arguments.touching.as_deref().map(|slugs| {
+        NodeMask::of(
+            graph,
+            slugs.iter().filter_map(|slug| graph.node_by_slug(slug)),
+        )
+    });
+    let wanted = touched.as_ref().map_or_else(
+        || WantedRows::first(limit),
+        |nodes| WantedRows::first_about(nodes, TOUCHED_ROWS_MAX),
+    );
+    let cycle_report = dependency_view::cycles(graph, wanted, None, &default_types(), "types")?;
+    let recommendations = recommend(graph, None, wanted);
+    let external = external_elements(graph, &request.selection.outside.ignore_patterns, wanted);
+    let dangling = dangling_references(graph, wanted);
+    let unassigned = unassigned_nodes(graph, wanted);
+    let empty = empty_domains(graph, wanted);
+    let bodies = read_bodies(graph, wanted);
+    let unearned = unearned_nodes(graph, &bodies.starter_bodies, wanted);
+    let without_evidence = capabilities_without_evidence(graph, wanted);
+    let flat = flat_slugs(graph, wanted);
+    let starters = starter_gaps(graph, wanted);
 
     let (total_cycles, cycle_rows) = (cycle_report.total, cycle_report.cycles);
     let totals = (
