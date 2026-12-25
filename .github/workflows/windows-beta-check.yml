@@ -717,6 +717,11 @@ jobs:
           apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
           apt-get "${apt_options[@]}" install -y --no-install-recommends perl tcsh zsh
 
+      - name: Setup Node.js, which tests of machine-calls start as a program
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
       - name: Run the terminal tests on Linux
         run: >-
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
