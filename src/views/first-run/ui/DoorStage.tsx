@@ -12,7 +12,7 @@ import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
 import { doorExample, exampleScene } from './stage/door-examples';
-import { codeScene, emptyScene, organizationFolderScene, organizationScene, organizationFolderWords, placeholderScene, shownJobs, summaryScene, unreachedScene, vacantScene, type OrganizationFolderInput, type OrganizationNames, type PanelRowInput, type StarterNames } from './stage/door-scene';
+import { codeScene, emptyScene, organizationFolderScene, organizationFolderWords, organizationScene, placeholderScene, shownJobs, summaryScene, unreachedScene, vacantScene, type OrganizationFolderInput, type OrganizationNames, type PanelRowInput, type StarterNames } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 import { launchExample } from './stage/example-choice';
@@ -199,13 +199,20 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const totalConcepts = picture ? MAP_SUMMARY_KINDS.reduce((sum, kind) => sum + picture.counts[kind], 0) : null;
   const unreachedNote = t('stage.unreached');
   const organizationFolder = useOrganizationFolder(unreached ? null : record);
-  const composeRecord = useMemo((): Compose => {
-    if (unreached) return (width, height) => unreachedScene(unreachedNote, width, height);
-    if (organizationFolder) return (width, height) => organizationFolderScene(organizationFolder, width, height);
-    if (vacant) return (width, height) => vacantScene(width, height);
-    if (picture) return (width, height) => summaryScene(picture, width, height);
-    return (width, height) => placeholderScene(conceptCount, width, height, folderPath);
-  }, [unreached, unreachedNote, organizationFolder, picture, vacant, conceptCount, folderPath]);
+  const spokenWords = useMemo(() => (organizationFolder ? organizationFolderWords(organizationFolder) : []), [organizationFolder]);
+  const composeRecord = useMemo(
+    (): Compose =>
+      unreached
+        ? (width, height) => unreachedScene(unreachedNote, width, height)
+        : organizationFolder
+          ? (width, height) => organizationFolderScene(organizationFolder, width, height)
+          : vacant
+            ? (width, height) => vacantScene(width, height)
+            : picture
+              ? (width, height) => summaryScene(picture, width, height)
+              : (width, height) => placeholderScene(conceptCount, width, height, folderPath),
+    [unreached, unreachedNote, organizationFolder, picture, vacant, conceptCount, folderPath],
+  );
 
   if (preview && composePreview) {
     return (
@@ -280,13 +287,13 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   })();
   const tip = organizationFolder ? (folderIsEmpty ? null : t('stage.organizationTip')) : t('stage.tip');
   /* Names that arrive while the folder is shown replace its count by a swap, so they are a picture of their own. */
-  const namesAwaited = organizationFolder !== null && organizationFolder.jobNames === null;
+  const namesAwaited = organizationFolder !== null && organizationFolder.jobNames === null && organizationFolder.jobCount !== 0;
   return (
     <StageFrame
       state={state}
       attributes={{ 'data-stage-folder': key }}
       labelledBy={organizationFolder ? undefined : 'door-stage-title'}
-      ariaLabel={organizationFolder ? [record.name, folderCountsLabel(counts, tSwitch), ...organizationFolderWords(organizationFolder)].join(' · ') : undefined}
+      ariaLabel={organizationFolder ? [record.name, folderCountsLabel(counts, tSwitch), ...spokenWords].join(' · ') : undefined}
       spec={{ key: `folder:${key}${namesAwaited ? ':counted' : ''}`, compose: composeRecord }}
       header={
         /* Keyed by folder, so its words arrive with its picture rather than frames ahead of it. */
