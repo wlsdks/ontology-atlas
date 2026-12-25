@@ -6,12 +6,19 @@
  * `src-tauri/.config/nextest.toml`. When cargo-nextest is missing it exits 1 with one line naming
  * the install command, never falling back to `cargo test` silently.
  *
+ * The run has a temporary folder of its own, where the tests write their stand-in programs. One that
+ * still runs after the run fails it, and is ended with the folder (`scripts/lib/ci/left-programs.mjs`).
+ *
  * Doc-tests are not nextest's: `scripts/lib/check-rules/rust-doc-tests.mjs` names the libraries that
  * have them and the command that runs them, which CI and `checks:changed` use.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { constants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { describeLeft, endLeftPrograms, programsOfFolder } from '../lib/ci/left-programs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MANIFEST = path.join('src-tauri', 'Cargo.toml');
@@ -30,19 +37,49 @@ export function nextestArgs(argv) {
   return ['nextest', 'run', '--manifest-path', MANIFEST, ...extra];
 }
 
-function main(argv) {
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+/** Runs `command` to its end, also when it is told to stop, and resolves its exit code. */
+function runToItsEnd(command, args, options) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, options);
+    const forward = (signal) => child.kill(signal);
+    for (const signal of STOP_SIGNALS) process.on(signal, forward);
+    child.on('error', reject);
+    child.on('exit', (code, signal) => {
+      for (const name of STOP_SIGNALS) process.off(name, forward);
+      resolve(code ?? 128 + constants.signals[signal]);
+    });
+  });
+}
+
+/** As `runToItsEnd`, in a temporary folder of its own; 1 when a passed run left a program there. */
+export async function runLeavingNothing(command, args, { error = process.stderr, timeToEndMs, ...options }) {
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-')));
+  try {
+    const code = await runToItsEnd(command, args, { ...options, env: { ...process.env, TMPDIR: folder } });
+    const left = await endLeftPrograms(() => programsOfFolder(folder), { timeToEndMs });
+    if (left.length > 0) error.write(describeLeft(left));
+    return code || (left.length > 0 ? 1 : 0);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function main(argv) {
   if (!nextestInstalled(spawnSync('cargo', ['nextest', '--version'], { cwd: ROOT, stdio: 'ignore' }))) {
     console.error(NEXTEST_MISSING);
     return 1;
   }
-  const run = spawnSync('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit' });
-  if (run.error) {
-    console.error(`[rust:test] cannot start cargo: ${run.error.message}`);
+  const run = process.platform === 'win32' ? runToItsEnd : runLeavingNothing;
+  try {
+    return await run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit' });
+  } catch (error) {
+    console.error(`[rust:test] cannot start cargo: ${error.message}`);
     return 1;
   }
-  return run.status ?? 1;
 }
 
 if (import.meta.main) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }
