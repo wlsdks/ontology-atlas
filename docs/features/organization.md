@@ -86,7 +86,7 @@ the person on the Map and Back returns to the screen they came from.
 ## Coming back
 
 Back and the menu both return to an organization screen as it was left, while
-the app runs. Organization keeps its view, the figure and the row picked, the
+the app runs. Organization keeps its view, the chip, the row and the bands opened, the
 seats of the meeting, and what was pressed on the org chart; Deliverables the
 document and its pressed line; Measures the measure and its pressed reading;
 Flow the process, its pressed step and the basis held; Today the risk that was
@@ -650,63 +650,96 @@ out.
   of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with three
   positions, **List**, **Org chart** and **Before a meeting**, which stands in
-  the same place in every view. Add sources and Add by hand stand in the
-  header; Read the new sources beside them (Connect an agent while none is set
-  up), and the sentence about what leaves the computer beside the lede, only
-  while sources wait. In a narrow page Add by hand and Copy what to ask keep
-  their marks only. The list view names the sources waiting, each opening in
-  place. When a press sends fewer sources than
-  wait, a line under it says Reads up to 8 at a time. The 4 left can be read
-  next; when it sends
-  them all, the button's count says it and no line does. The address keeps the view the person chose
-  (`view`); an address that names none opens the org chart when the folder
-  holds a unit or a seat, and the list (the drawing, the list and the detail)
-  when it holds neither, unless the person has already been here: then it
+  the same place in every view. In List only Add sources stands in the header:
+  the rest is in the list's own body ([the list](#the-list-by-work)). In the
+  other two views Add by hand, Copy what to ask and, while sources wait, Read
+  the new sources (Connect an agent while none is set up) stand beside it; in a
+  narrow page the first two keep their marks only. The address keeps the view the person chose
+  (`view`); an address that names none opens the list when the folder
+  holds a work, else the org chart when it holds a unit or a seat, and else the
+  list, unless the person has already been here: then it
   returns to what they left ([coming back](#coming-back)). An older address with only `room` opens Before a
   meeting. `document`, an organization document's slug, opens that
   document in the list on arrival, with the relation `says` names marked; the
   page reads both once and drops them, and a slug the folder does not hold is
   ignored.
 
-### The drawing
+### The list, by work
 
-A caption above it says what it shows: where what is on paper, what people
-said and what you saw differ, and that a number lists them. Three marks in a
-row: On paper (a page), Said (a speech mark) and Seen (an eye). A connector
-joins On paper and Said, Said and Seen, an arc beneath joins On paper and
-Seen, and a loop above a mark stands for two accounts of that kind that
-differ: two documents, two people or two things seen. A loop appears only when
-such places exist. Each carries the number of places where those two disagree, counted
-from the `between` of each place accounts differ. A connector with a count is
-drawn broken where the count sits, and the count selects the list; one with
-none is a quiet unbroken line. A count's label, also shown on hover, says
-which two disagree. Under On paper, Paper out of date appears when a
-written claim no longer stands. Beside the row stand three figures:
-Secondhand, Not known yet (relations nobody has answered and every open
-question) and Past due; they take the width the drawing leaves, stacked in a
-medium page and side by side in a wide one, so the band ends at the page's
-right edge. Under them the list takes the left column and the pressed
-document the rest: its summary keeps the reading measure, and its relations,
-measures and open questions fill the column, in two columns once it is wide
-enough for two. On arrival each connector draws from its two marks to
-the break once; with reduced motion it is simply there.
+One body fills the page between the toolbar and the window's foot, and only its
+middle scrolls. A strip of chips stands on top, the bands or the records in the
+middle, and, while something waits or runs, a foot.
 
-The list opens on the pair with the most places, else Paper out of date, Past
-due, Not known yet, Secondhand, and else every document. A person's own pick
-holds per folder. The list's heading names what it shows as the drawing names
-it (a pair's two marks with `≠` between, or a figure) and how many; Show
-everything, at its right end, lists every document by type.
+**The chips.** By work, then each kind of finding the folder has, with its
+count: Answers differ, Past due, Paper out of date, Secondhand stances, To ask
+(relations nobody has answered and every open question), then By type (every
+document) and, when the crate set claims aside, Set aside. A chip without rows
+is not drawn. The page opens on By work; a folder without a work has no such
+chip and opens on the pair of accounts with the most places, else Paper out of
+date, Past due, To ask, Secondhand stances, and else By type. Copy what to ask
+and Add by hand end the strip.
 
-### List and detail
+**A band for each work.** The crate says which work each document belongs to
+and in which order the works stand (`workBands`, `unattached` of
+`organization_overview`; the rule is in the crate's README). At the left a
+band's name and who does the work, which stay while the band scrolls past; at
+the right, in this order: where answers differ, promises past due, old paper,
+secondhand stances, what is known (four at most, then the rest at a press), and
+what to ask (the first, then the rest at a press). A value opens the document
+among the records with that relation marked; a source's name opens the source
+in place. A document that several works use names the others.
 
-The list groups a pair or Paper out of date by document, Secondhand by the
+**Not linked to any work.** After the works come the documents with a finding
+that no work claims, each with a band of its own, and one last line for the
+questions of the rest. A document without a finding is under By type.
+
+**What is open.** Up to six bands stand open. Of more, the first does and the
+others are lines that name what they hold, and a press opens one. The first
+disagreement of the page is drawn as a comparison; the others open at Compare.
+What a person opened or closed is kept with the page.
+
+**The order holds still.** It is taken on arrival and after a reading the page
+started. A ruling, an outcome or a changed file moves no band: what was settled
+keeps its row as the answer that stands, and a new band is added at the end of
+its part. A reading leaves open the comparison that was in front of the person.
+
+**The comparison.** The answers stand side by side, in the order each was first
+given, and under them the quotes, oldest first, each with its day and age, its
+basis mark, who said it and its source; the words that give the answer are
+marked where the quote says them letter for letter. More than four quotes keep
+the newest of each answer and fold the older. Five answers, or columns narrower
+than 200 pixels, stand one under the other with the newest quote of each. Each
+answer offers **This is right** ([below](#records)). While a request runs the
+presses rest and the reason stands beside the question.
+
+**The foot.** While sources wait: how many, two names that open in place, all
+of them at a press, what leaves the computer, and Read the new sources (Connect
+an agent while none is set up); when a press sends fewer than wait, it says
+Reads up to 8 at a time. While a reading runs: how far it has come, and Stop.
+After it: what changed, until the next reading or another folder.
+
+**Beside a conversation**, and in a small window, a band's name is a row over
+it, the strip's two presses keep their marks only, and the sources at a row's
+end leave; the value still opens the document.
+
+### Records
+
+Any other chip shows the list at the left and the pressed document at the
+right, each scrolling by itself. Answers differ has a menu over its list when
+places of more than one kind exist: every one, or only those between two ways of
+knowing (On paper and Said, Said and Seen, On paper and Seen, two documents, two
+people, two things seen), each with its count from the `between` of the place.
+A person's own pick holds per folder.
+
+The list groups Answers differ and Paper out of date by document, Secondhand by the
 role or unit it is about (each row the goal, then who wants or opposes it and
-who said so), Not known yet by the role to ask (nobody named
+who said so), To ask by the role to ask (nobody named
 last), Past due not at all. It holds one tab stop; Up, Down, Home and End move
 the selection. Only the rows near the view are in the page.
 
 The detail is the whole document, scrolled to the selected relation and
-marked: each answer, standing ones first, and under it each claim's basis
+marked. A marked relation whose answers differ is drawn as the comparison, first
+under the title. Each other relation shows each answer, standing ones first, and under it each claim's basis
 mark, speaker and holder, date and age, quote and source file. Each standing
 answer carries its step mark (firm, stated, thin, or accounts differ) from one
 `organization_certainty` read per settled read of the folder, named by its
@@ -714,14 +747,14 @@ step, with why as its title: the accounts that differ, or how many voices
 stand behind it and the day of the newest, and when that is older than the
 freshness window. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
-exists, How it was, or Earlier word. Where accounts differ, each standing
-answer offers **This is how it is**: `organization_rule` rules the others out
+exists, How it was, or Earlier word. Where answers differ, each standing
+answer offers **This is right**: `organization_rule` rules the others out
 with today's date, an older answer that would stand again once they are gone
 with them, so the chosen answer alone stands. The page sends the `claimIds` of
 every answer it shows; when the document holds other claims by now, nothing is
 written, and the page reads the folder again and says so. After a ruling the
-folder is read again, and a toast says how many other answers were marked and
-offers Undo. `organization_rule` answers which
+folder is read again, the focus goes to the answer that now stands, and a toast says how many other answers were marked and
+offers Undo, which returns it to the comparison. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. When one of them is no longer as the ruling left it,
@@ -761,10 +794,9 @@ known. Escape and Close return focus to the file's name.
 **Copy what to ask** puts what people said differently, then the Not known yet
 rows on the clipboard as a checklist, one heading per role to ask.
 
-When the crate set claims aside, one line above the list counts them and
-names the first reason; it selects a list of every one with its reason. When
-any of them is in a document under `organization/`, the line carries one
-action, **Have them corrected**, which sends the repair request described
+When the crate set claims aside, the chip Set aside counts them and lists every
+one with its reason. When any of them is in a document under `organization/`, the
+list carries one action, **Have them corrected**, which sends the repair request described
 below.
 
 The page reads the folder when it opens, then once per burst of changes
@@ -1146,7 +1178,7 @@ keeps its toast. In the conversation, writes applied without review one after
 another, with only tool calls between them, read as one line that counts the
 files, as in every conversation of the app; the files stay listed with undo
 where the conversation lists what it changed. While any turn of the folder runs, from any screen, neither Read the
-new sources, Have them corrected nor This is how it is can start. When the
+new sources, Have them corrected nor This is right can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool
 events show it read; a cancelled or failed turn logs nothing, and a source

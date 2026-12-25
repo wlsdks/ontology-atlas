@@ -63,7 +63,9 @@ External design references are principles, not assets: no third-party screenshot
 
 ## Screen patterns
 
-Tokens and primitives are the floor; screens fail one level up, in how a view is composed. A screen pattern is the composition a screen settled for a recurring job (a decision with its artifact and consequences, a calm state, an evidence fold), written here with its anatomy, its scale sheet and the screens that use it once a second screen needs it. The `product-designer` keeps this section; a screen that departs from a pattern names why. No pattern is recorded yet.
+Tokens and primitives are the floor; screens fail one level up, in how a view is composed. A screen pattern is the composition a screen settled for a recurring job (a decision with its artifact and consequences, a calm state, an evidence fold), written here with its anatomy, its scale sheet and the screens that use it once a second screen needs it. The `product-designer` keeps this section; a screen that departs from a pattern names why. The first:
+
+- **Answers across, dates down.** Several answers to one question, to be settled by a person: the question over them, the answers as columns in the order each was first given, each with the press that settles it, and the quotes as rows, oldest first, in the column of the answer they give, with the answer's own words marked. Cut into the body on `--color-canvas`. Five answers, or a column under 200 px, stand as rows instead. Used by Organization, in a band and in a record (`src/views/organization/ui/by-work/AnswersCompared.tsx`).
 
 ## Surfaces and hierarchy
 
