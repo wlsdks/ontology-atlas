@@ -46,7 +46,7 @@ mod turn_tests;
 mod unseen_edits;
 
 use git_calls::{
-    base_line, classify, code_sources, kept_indexes, own_commit, repo, runner, running, turn,
+    base_line, classify, code_sources, kept_indexes, own_commit, repo, runner, turn,
     worktree_places,
 };
 
