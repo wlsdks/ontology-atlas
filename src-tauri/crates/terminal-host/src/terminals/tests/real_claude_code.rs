@@ -24,9 +24,21 @@ fn uses(word: &str) -> Option<Value> {
     match word {
         "RUN-A" => Some(run("a")),
         "RUN-B" => Some(run("b")),
+        "WRITE-C" => {
+            Some(json!({ "name": "Write", "input": { "file_path": "c", "content": "x" } }))
+        }
         "CHOOSE" => Some(json!({ "name": "AskUserQuestion", "input": choice })),
         _ => None,
     }
+}
+
+/// Where Claude Code told the model to write its plan, which it then shows the person.
+fn plan_file(messages: &[Value]) -> Option<String> {
+    let told = json!(messages).to_string();
+    let file = told.split([' ', '"', '`', '\\']).find(|word| {
+        word.contains("/plans/") && Path::new(word).extension().is_some_and(|end| end == "md")
+    });
+    file.map(str::to_owned)
 }
 
 #[derive(Clone, Default)]
@@ -107,12 +119,20 @@ impl Model {
         let has_tools = asked["tools"]
             .as_array()
             .is_some_and(|tools| !tools.is_empty());
-        let word = ["RUN-A", "RUN-B", "CHOOSE"]
+        let word = ["RUN-A", "RUN-B", "WRITE-C", "PLAN-A", "CHOOSE"]
             .into_iter()
             .find(|word| text.contains(word));
-        let tool = word
-            .filter(|_| has_tools && results.is_empty())
-            .and_then(uses);
+        let tool = match word {
+            _ if results.iter().any(|result| result.contains("File created")) => {
+                Some(json!({ "name": "ExitPlanMode", "input": {} }))
+            }
+            Some("PLAN-A") if has_tools => plan_file(&messages).map(
+                |file| json!({ "name": "Write", "input": { "file_path": file, "content": "Run it." } }),
+            ),
+            word => word
+                .filter(|_| has_tools && results.is_empty())
+                .and_then(uses),
+        };
         self.results.lock().unwrap().extend(results);
         let (block, delta, stop) = match tool {
             Some(tool) => (
@@ -157,6 +177,11 @@ struct Talk {
 
 impl Talk {
     fn begin(asks: AsksChanged) -> Self {
+        Self::begin_in("default", "RUN-A", asks)
+    }
+
+    /// Starts in the permission mode `mode`, with `message`.
+    fn begin_in(mode: &str, message: &str, asks: AsksChanged) -> Self {
         let mut desk = Desk::with("/bin/zsh");
         let model = Model::default();
         let found = std::env::split_paths(&std::env::var_os("PATH").unwrap())
@@ -175,7 +200,7 @@ impl Talk {
         });
         fs::write(desk.account.home.join(".claude.json"), settings.to_string()).unwrap();
         fs::create_dir(desk.account.home.join(".claude")).unwrap();
-        let asks_for_all = json!({ "permissions": { "defaultMode": "default" } }).to_string();
+        let asks_for_all = json!({ "permissions": { "defaultMode": mode } }).to_string();
         fs::write(
             desk.account.home.join(".claude/settings.json"),
             asks_for_all,
@@ -188,7 +213,7 @@ impl Talk {
         desk.asks = Some(asks);
         let id = desk.open(Program::Claude(ClaudeStart::First {
             session: Uuid::new_v4(),
-            message: "RUN-A".into(),
+            message: message.into(),
         }));
         let screen = desk.watch(&id);
         Self {
@@ -308,4 +333,48 @@ fn the_terminal_answers_while_atlas_hangs() {
     talk.desk.terminals.write(&talk.id, "1").unwrap_or_default();
     talk.wait_for_results(1);
     assert_eq!(talk.ran("a"), 1);
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
+    let talk = Talk::begin_in("acceptEdits", "HELLO", Arc::new(|| {}));
+    talk.screen.wait_for("said");
+    talk.screen.wait_for("accept edits on");
+    // Claude Code offers another mode for good here, which Escape declines.
+    thread::sleep(Duration::from_secs(2));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(2));
+    // To plan mode, from which Claude Code goes back to the one before.
+    talk.desk.terminals.write(&talk.id, "\x1b[Z").unwrap();
+    // The mode's name is drawn over the one before, letter by letter where they differ.
+    thread::sleep(Duration::from_secs(1));
+    talk.say("PLAN-A");
+    let ask = talk.ask();
+    assert!(matches!(&ask.what, Asked::Plan { plan } if plan == "Run it."));
+    let allowed = talk.desk.terminals.answer(ask.id, &Answer::AllowOnce);
+    assert_eq!(allowed, Answered::Sent);
+    talk.wait_for_results(2);
+    // Accepting edits lets this one through.
+    talk.say("WRITE-C");
+    talk.ask();
+    assert!(!talk.desk.work().join("c").exists());
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn a_click_in_the_terminal_answers_there_and_here_no_more() {
+    let talk = Talk::begin(Arc::new(|| {}));
+    let ask = talk.ask();
+    talk.desk
+        .terminals
+        .write(&talk.id, "\x1b[<35;8;9M")
+        .unwrap();
+    assert_eq!(talk.desk.terminals.asks().len(), 1);
+    talk.desk.terminals.write(&talk.id, "\x1b[<0;8;9M").unwrap();
+    let refused = Answer::Refuse {
+        reason: String::new(),
+    };
+    let answered = talk.desk.terminals.answer(ask.id, &refused);
+    assert_eq!(answered, Answered::NotWaiting);
 }

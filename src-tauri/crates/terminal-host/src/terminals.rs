@@ -13,7 +13,7 @@ use crate::account::Account;
 use crate::agent_marks::AgentMarks;
 use crate::asks::{Answer, Answered, Ask};
 use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
-use crate::carrier::{Carried, carry};
+use crate::carrier::{After, Carried, carry};
 use crate::claude_line::{account_variables, claude_line};
 use crate::control_sequences::is_of_the_person;
 use crate::end_rule::{Ending, Root, terminate};
@@ -71,6 +71,13 @@ impl Terminal {
     fn finish(&self) {
         if let Some(handed_over) = &self.handed_over {
             handed_over.finish();
+        }
+    }
+
+    /// A Claude Code that was killed leaves its hook waiting, so this is for its end as well.
+    fn leave_asks_to_the_terminal(&self) {
+        if let Some(handed_over) = &self.handed_over {
+            handed_over.leave_asks_to_the_terminal();
         }
     }
 
@@ -200,10 +207,8 @@ impl Terminals {
     pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
         let terminal = self.find(id)?;
         terminal.note_a_first_line(text);
-        if let Some(handed_over) = &terminal.handed_over
-            && is_of_the_person(text)
-        {
-            handed_over.leave_asks_to_the_terminal();
+        if is_of_the_person(text) {
+            terminal.leave_asks_to_the_terminal();
         }
         terminal.carried.change(|flow| flow.type_in(text))
     }
@@ -296,7 +301,8 @@ impl Terminals {
         asks.flatten().collect()
     }
 
-    /// Answers the request `ask`, once, whichever terminal it is of.
+    /// Answers the request `ask`, once, whichever terminal it is of. Waits a few seconds for a hook
+    /// that does not read, so not for a thread that draws.
     pub fn answer(&self, ask: Uuid, answer: &Answer) -> Answered {
         let terminals = self.held().terminals.clone();
         let handed_over = terminals.iter().filter_map(|one| one.handed_over.as_ref());
@@ -443,9 +449,11 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     thread::Builder::new()
         .name("terminal".into())
         .spawn(move || {
-            carry(&carrying.carried, &listener, side, started.program, || {
-                carrying.finish();
-            });
+            let after = After {
+                the_agent: || carrying.leave_asks_to_the_terminal(),
+                the_program: || carrying.finish(),
+            };
+            carry(&carrying.carried, &listener, side, started.program, &after);
         })
         .map_err(Refusal::NotStarted)?;
     Ok(terminal)

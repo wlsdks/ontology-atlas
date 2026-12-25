@@ -60,10 +60,15 @@ impl Request {
                 json!({ "behavior": "deny", "message": reason.unwrap_or(NO_REASON) })
             }
             (Answer::AllowOnce, Asked::Leave { .. }) => json!({ "behavior": "allow" }),
-            // Claude Code takes leave for these two only with their input beside it.
-            (Answer::AllowOnce, Asked::Plan { .. }) => {
-                json!({ "behavior": "allow", "updatedInput": self.input })
-            }
+            // Claude Code takes leave for these two only with their input beside it. Without the mode it goes
+            // back to the one before the plan, which may let every edit through unasked.
+            (Answer::AllowOnce, Asked::Plan { .. }) => json!({
+                "behavior": "allow",
+                "updatedInput": self.input,
+                "updatedPermissions": [
+                    { "type": "setMode", "mode": "default", "destination": "session" }
+                ],
+            }),
             (Answer::Choose { picked }, Asked::Choice { questions }) => {
                 let mut input = self.input.clone();
                 let answers = answers(questions, picked)?;

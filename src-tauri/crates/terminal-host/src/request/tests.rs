@@ -103,12 +103,16 @@ fn a_choice_is_answered_with_all_it_came_with() {
 }
 
 #[test]
-fn a_plan_is_allowed_with_its_input() {
+fn a_plan_is_allowed_with_its_input_and_each_step_of_it_still_asks() {
     let input = json!({ "plan": "## Do\n1. it", "planFilePath": "/plans/a.md" });
     let request = Request::read(reported("ExitPlanMode", &input)).unwrap();
     assert!(matches!(&request.what, Asked::Plan { plan } if plan == "## Do\n1. it"));
     let told = decision(&request, &Answer::AllowOnce).unwrap();
-    assert_eq!(told, json!({ "behavior": "allow", "updatedInput": input }));
+    let asks_for_each = json!([{ "type": "setMode", "mode": "default", "destination": "session" }]);
+    assert_eq!(
+        told,
+        json!({ "behavior": "allow", "updatedInput": input, "updatedPermissions": asks_for_each })
+    );
 }
 
 #[test]

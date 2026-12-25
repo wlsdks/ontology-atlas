@@ -2,7 +2,9 @@
 //! The hook waits for the answer beside the question on the terminal, so either place can give it.
 //!
 //! A request is held in memory while its hook waits and never written down. A program in the terminal
-//! can put a request here as well; an answer to it reaches that program alone.
+//! can put a request here as well; an answer to it reaches that program alone. It can also take the
+//! place of Atlas and answer Claude Code itself, as any program of the account can that writes Claude
+//! Code's own settings: this is no guard against one.
 
 use std::fmt;
 use std::sync::Arc;
@@ -40,7 +42,8 @@ pub enum Asked {
         tool: String,
         input: Map<String, Value>,
     },
-    /// Leave to carry out a plan, in Markdown.
+    /// Leave to carry out a plan, in Markdown, all of which the person has to see: Claude Code takes no
+    /// leave on the terminal for one too long to show there.
     Plan {
         plan: String,
     },
@@ -66,15 +69,12 @@ pub struct Choice {
 
 #[derive(Clone, PartialEq, Eq)]
 pub enum Answer {
+    /// For a plan, each step of it that needs leave still asks for it.
     AllowOnce,
     /// `reason` goes to Claude word for word.
-    Refuse {
-        reason: String,
-    },
+    Refuse { reason: String },
     /// To each question in its place what was picked, or the person's own words.
-    Choose {
-        picked: Vec<Vec<String>>,
-    },
+    Choose { picked: Vec<Vec<String>> },
 }
 
 /// Never the person's words.

@@ -129,8 +129,9 @@ impl Tokens {
 }
 
 /// Whether `typed` holds a key of the person's that could answer a question. A terminal types by itself
-/// too: replies to what a program asked it, that it came to the front or left it, and the mouse. An
-/// arrow, or a page up or down, moves and answers nothing, and a wheel is sent as arrows.
+/// too: replies to what a program asked it, that it came to the front or left it, and where the mouse
+/// is. A click may choose an answer. An arrow, or a page up or down, moves and answers nothing, and so
+/// does a wheel.
 pub(crate) fn is_of_the_person(typed: &str) -> bool {
     let mut tokens = Tokens::default();
     // An arrow may come as these two and a letter.
@@ -157,21 +158,32 @@ fn is_a_key(sequence: &[u8]) -> bool {
     let [ESCAPE, kind, rest @ ..] = sequence else {
         return true;
     };
-    match kind {
-        // The mouse, what the terminal was asked of itself, that it came to the front or left it; an arrow,
+    match (kind, rest) {
+        (b'[', [b'<', button @ ..]) => is_a_click(button),
+        // What the terminal was asked of itself, that it came to the front or left it; an arrow,
         // the start or end of a line, a page.
-        b'[' => !matches!(
+        (b'[', _) => !matches!(
             rest,
-            [b'<' | b'?' | b'>', ..]
+            [b'?' | b'>', ..]
                 | [.., b'$', b'y']
                 | [.., b'R' | b'c' | b'n' | b't' | b'A'..=b'D' | b'F' | b'H']
                 | [b'I' | b'O']
                 | [b'5' | b'6', .., b'~']
         ),
         // A title, a colour or a name the terminal was asked for.
-        b']' | b'P' | b'X' | b'^' | b'_' => false,
+        (b']' | b'P' | b'X' | b'^' | b'_', _) => false,
         _ => true,
     }
+}
+
+/// Whether a report of the mouse, from its number on, is of a button and not of a move or a wheel.
+fn is_a_click(report: &[u8]) -> bool {
+    const MOVES: u16 = 32;
+    const WHEEL: u16 = 64;
+    let button = report.split(|byte| *byte == b';').next();
+    // One that cannot be read may be a click.
+    let button = button.and_then(number).unwrap_or(0);
+    button & (MOVES | WHEEL) == 0
 }
 
 /// The front of an output that is no longer held: whether the cut stands between two tokens, and
@@ -469,6 +481,10 @@ mod tests {
             "\x1b[I1",
             "\x1bOA1",
             "\x1bOM",
+            "\x1b[<0;8;20M",
+            "\x1b[<0;8;20m",
+            "\x1b[<16;8;20M",
+            "\x1b[<35;8;20M\x1b[<0;8;20M",
         ];
         for typed in keys {
             assert!(is_of_the_person(typed), "{typed:?}");

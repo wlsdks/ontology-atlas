@@ -1797,7 +1797,7 @@ for my $command ("one", "two") {
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in encode_json({ hook_event_name => "PermissionRequest", tool_name => "Bash", tool_input => { command => $command } });
   close $in;
-  print "leave for $command?\r\n";
+  print "claude=$$\r\nhook=$pid\r\nleave for $command?\r\n";
   my $looks = IO::Select->new($out, \*STDIN);
   my $said;
   while (!defined $said) {
@@ -1844,6 +1844,14 @@ fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
     screen.wait_for("two: typed");
 }
 
+/// The hook of the only terminal of `desk`, which runs until its question is over.
+fn hook_of(desk: &Desk, screen: &Screen) -> (Uuid, u32) {
+    let shown = || screen.text();
+    until("an ask", || !desk.terminals.asks().is_empty(), shown);
+    let ask = desk.terminals.asks()[0].1.id;
+    (ask, told_pid(screen, "hook"))
+}
+
 #[test]
 fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
     let mut desk = Desk::with("/bin/bash");
@@ -1851,18 +1859,36 @@ fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
     desk.program("claude", ASKS_FOR_LEAVE);
     desk.asks = Some(Arc::new(|| {}));
     let id = desk.open(Program::Claude(a_start()));
-    let asks: Vec<(String, Ask)> = {
-        let screen = desk.watch(&id);
-        until(
-            "an ask",
-            || !desk.terminals.asks().is_empty(),
-            || screen.text(),
-        );
-        desk.terminals.asks()
-    };
+    let screen = desk.watch(&id);
+    let (ask, hook) = hook_of(&desk, &screen);
     desk.terminals.end(&id).unwrap();
+    until("no hook", || !runs(hook), || screen.text());
     until("no ask", || desk.terminals.asks().is_empty(), String::new);
-    let answered = desk.terminals.answer(asks[0].1.id, &Answer::AllowOnce);
+    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
+    assert_eq!(answered, Answered::NotWaiting);
+}
+
+#[test]
+fn the_question_of_a_claude_code_that_was_killed_goes_with_it() {
+    let mut desk = Desk::with("/bin/zsh");
+    desk.draws_as("claude");
+    desk.program("claude", ASKS_FOR_LEAVE);
+    desk.asks = Some(Arc::new(|| {}));
+    let id = desk.open(Program::Claude(a_start()));
+    let screen = desk.watch(&id);
+    let (ask, hook) = hook_of(&desk, &screen);
+    let claude = told_pid(&screen, "claude").to_string();
+    std::process::Command::new("/bin/kill")
+        .args(["-9", &claude])
+        .status()
+        .unwrap();
+    until(
+        "no ask",
+        || desk.terminals.asks().is_empty(),
+        || screen.text(),
+    );
+    until("no hook", || !runs(hook), || screen.text());
+    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
     assert_eq!(answered, Answered::NotWaiting);
 }
 

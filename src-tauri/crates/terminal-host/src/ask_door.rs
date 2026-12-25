@@ -7,11 +7,12 @@
 use std::io::{self, Read as _, Write as _};
 use std::net::Shutdown;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
+use rustix::event::{PollFd, PollFlags, poll};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -41,6 +42,7 @@ const LONGEST_REPORT: u64 = 8 * 1024 * 1024;
 /// The hook has all of its report as it connects.
 const REPORTED_BY: Duration = Duration::from_secs(5);
 const TAKEN_BY: Duration = Duration::from_secs(5);
+const WRITTEN_AT_ONCE: usize = 8 * 1024;
 const AFTER_A_FAILURE: Duration = Duration::from_millis(200);
 
 /// The entry of the settings file for one run.
@@ -54,18 +56,21 @@ pub(crate) fn hooks(folder: &Path) -> Option<Value> {
     }] }] }))
 }
 
-struct Waiting {
-    ask: Ask,
-    request: Request,
+/// One hook that connected.
+struct Hook {
+    id: Uuid,
     /// The same connection as the one its thread listens on.
-    hook: UnixStream,
+    connection: UnixStream,
+    /// None while it reports.
+    asked: Option<(Ask, Request)>,
 }
 
 #[derive(Default)]
 struct Held {
-    waiting: Vec<Waiting>,
-    /// Hooks that connected, those still reporting among them.
-    connected: usize,
+    /// Those nobody answered, and the terminal was not left to.
+    hooks: Vec<Hook>,
+    /// The threads that hear one.
+    heard: usize,
     is_over: bool,
 }
 
@@ -80,83 +85,117 @@ impl Door {
     }
 
     /// Whoever takes a request out answers it, so it is answered once.
-    fn take(&self, id: Uuid) -> Option<Waiting> {
+    fn take(&self, id: Uuid) -> Option<Hook> {
         let mut held = self.held();
-        let at = held.waiting.iter().position(|one| one.ask.id == id)?;
-        Some(held.waiting.remove(at))
+        let at = held.hooks.iter().position(|one| one.id == id)?;
+        Some(held.hooks.remove(at))
     }
 
-    fn hear(&self, hook: &UnixStream) {
-        let Some(id) = self.take_in(hook) else {
+    fn hear(&self, id: Uuid, connection: &UnixStream) {
+        if self.take_in(id, connection).is_none() {
+            self.take(id);
             return;
-        };
+        }
         (self.changed)();
         // The hook says no more: this ends as it does, or as this end is closed.
-        let _ = io::copy(&mut &*hook, &mut io::sink());
+        let _ = io::copy(&mut &*connection, &mut io::sink());
         self.take(id);
         // Told from here alone: whoever answered, or typed in the terminal, never waits for who is told.
         (self.changed)();
     }
 
-    fn take_in(&self, hook: &UnixStream) -> Option<Uuid> {
-        hook.set_read_timeout(Some(REPORTED_BY)).ok()?;
-        hook.set_write_timeout(Some(TAKEN_BY)).ok()?;
-        let reported = io::BufReader::new(hook.take(LONGEST_REPORT));
+    /// None as well for one that was left to the terminal while it reported.
+    fn take_in(&self, id: Uuid, connection: &UnixStream) -> Option<()> {
+        connection.set_read_timeout(Some(REPORTED_BY)).ok()?;
+        let reported = io::BufReader::new(connection.take(LONGEST_REPORT));
         // One value, as the hook keeps its side open for the answer.
         let mut reported = serde_json::Deserializer::from_reader(reported).into_iter::<Value>();
         let request = Request::read(reported.next()?.ok()?)?;
-        hook.set_read_timeout(None).ok()?;
+        connection.set_read_timeout(None).ok()?;
         let ask = Ask {
-            id: Uuid::new_v4(),
+            id,
             asked_at: SystemTime::now(),
             folder: request.folder.clone(),
             what: request.what.clone(),
         };
-        let id = ask.id;
-        let hook = hook.try_clone().ok()?;
         let mut held = self.held();
-        if held.is_over {
-            return None;
+        let hook = held.hooks.iter_mut().find(|one| one.id == id)?;
+        hook.asked = Some((ask, request));
+        Some(())
+    }
+
+    /// None where it is not heard: too many are, or the terminal ended.
+    fn admit(self: &Arc<Self>, connection: UnixStream) -> Option<()> {
+        // It has that of the socket it came to, which never waits.
+        connection.set_nonblocking(false).ok()?;
+        let id = Uuid::new_v4();
+        let hook = Hook {
+            id,
+            connection: connection.try_clone().ok()?,
+            asked: None,
+        };
+        {
+            let mut held = self.held();
+            if held.is_over || held.heard >= MOST_ASKS {
+                return None;
+            }
+            held.heard += 1;
+            held.hooks.push(hook);
         }
-        held.waiting.push(Waiting { ask, request, hook });
-        Some(id)
+        let hears = Arc::clone(self);
+        let started = thread::Builder::new()
+            .name("agent ask".into())
+            .spawn(move || {
+                hears.hear(id, &connection);
+                hears.held().heard -= 1;
+            });
+        if started.is_err() {
+            self.take(id);
+            self.held().heard -= 1;
+        }
+        Some(())
     }
 }
 
-/// The requests of one terminal. Dropped, every hook of it ends without an answer.
+/// The requests of one terminal.
 pub(crate) struct AskDoor {
     door: Arc<Door>,
-    socket: PathBuf,
+    /// Shut, it wakes the thread that listens. Never the socket itself: a program in the terminal may
+    /// have removed that.
+    end: UnixStream,
 }
 
 impl AskDoor {
     pub(crate) fn open(folder: &Path, changed: AsksChanged) -> io::Result<Self> {
-        let socket = folder.join(SOCKET);
-        let listener = UnixListener::bind(&socket)?;
+        let listener = UnixListener::bind(folder.join(SOCKET))?;
+        listener.set_nonblocking(true)?;
+        let (end, ended) = UnixStream::pair()?;
         let door = Arc::new(Door {
             held: Mutex::default(),
             changed,
         });
-        let answers = Arc::clone(&door);
+        let listens = Arc::clone(&door);
         thread::Builder::new()
             .name("agent asks".into())
-            .spawn(move || listen(&answers, &listener))?;
-        Ok(Self { door, socket })
+            .spawn(move || listen(&listens, &listener, &ended))?;
+        Ok(Self { door, end })
     }
 
     pub(crate) fn asks(&self) -> Vec<Ask> {
         let held = self.door.held();
-        held.waiting.iter().map(|one| one.ask.clone()).collect()
+        let asked = held.hooks.iter().filter_map(|one| one.asked.as_ref());
+        asked.map(|(ask, _)| ask.clone()).collect()
     }
 
+    /// Waits up to [`TAKEN_BY`] for a hook that does not read, so no thread that draws may call it.
     pub(crate) fn answer(&self, id: Uuid, answer: &Answer) -> Answered {
         let line = {
             let held = self.door.held();
-            let waiting = held.waiting.iter().find(|one| one.ask.id == id);
-            let Some(waiting) = waiting else {
+            let mut asked = held.hooks.iter().filter_map(|one| one.asked.as_ref());
+            let Some((_, request)) = asked.find(|(ask, _)| ask.id == id) else {
                 return Answered::NotWaiting;
             };
-            waiting.request.line_for(answer)
+            request.line_for(answer)
         };
         let Some(line) = line else {
             return Answered::DoesNotFit;
@@ -164,9 +203,13 @@ impl AskDoor {
         let Some(taken) = self.door.take(id) else {
             return Answered::NotWaiting;
         };
-        let was_sent = (&taken.hook).write_all(line.as_bytes()).is_ok();
-        let _ = taken.hook.shutdown(Shutdown::Both);
-        if was_sent {
+        let was_sent = write_by(
+            Instant::now() + TAKEN_BY,
+            &taken.connection,
+            line.as_bytes(),
+        );
+        let _ = taken.connection.shutdown(Shutdown::Both);
+        if was_sent.is_some() {
             Answered::Sent
         } else {
             Answered::NotWaiting
@@ -174,59 +217,73 @@ impl AskDoor {
     }
 
     /// The person goes on in the terminal, where Claude Code takes the answer and leaves the hook
-    /// waiting: nothing here could tell that it was given.
+    /// waiting: nothing here could tell that it was given. One that still reports is left as well.
     pub(crate) fn leave_to_the_terminal(&self) {
-        let left = std::mem::take(&mut self.door.held().waiting);
-        close(&left);
+        let left = std::mem::take(&mut self.door.held().hooks);
+        shut(&left);
+    }
+
+    /// Every hook ends without an answer, and none is heard after.
+    pub(crate) fn close(&self) {
+        let left = {
+            let mut held = self.door.held();
+            held.is_over = true;
+            std::mem::take(&mut held.hooks)
+        };
+        shut(&left);
+        let _ = self.end.shutdown(Shutdown::Both);
     }
 }
 
 impl Drop for AskDoor {
     fn drop(&mut self) {
-        let left = {
-            let mut held = self.door.held();
-            held.is_over = true;
-            std::mem::take(&mut held.waiting)
-        };
-        close(&left);
-        // Wakes the thread that listens, which then sees that it is over.
-        let _ = UnixStream::connect(&self.socket);
+        self.close();
     }
 }
 
-fn close(left: &[Waiting]) {
-    for waiting in left {
-        let _ = waiting.hook.shutdown(Shutdown::Both);
+fn shut(left: &[Hook]) {
+    for hook in left {
+        let _ = hook.connection.shutdown(Shutdown::Both);
     }
 }
 
-fn listen(door: &Arc<Door>, listener: &UnixListener) {
-    for hook in listener.incoming() {
-        {
-            // As where every file number of Atlas is taken: the same failure would come at once again.
-            if hook.is_err() {
-                thread::sleep(AFTER_A_FAILURE);
-            }
-            let mut held = door.held();
-            if held.is_over {
-                return;
-            }
-            if held.connected >= MOST_ASKS {
-                continue;
-            }
-            held.connected += 1;
+/// Writes all of `line`, or none of it counts: a hook prints a whole line alone.
+fn write_by(until: Instant, mut hook: &UnixStream, line: &[u8]) -> Option<()> {
+    let mut rest = line;
+    while !rest.is_empty() {
+        let left = until.checked_duration_since(Instant::now())?;
+        // A limit of nothing would be none at all.
+        hook.set_write_timeout(Some(left.max(Duration::from_millis(1))))
+            .ok()?;
+        // The limit begins anew with each part that is taken, so no part is long.
+        let part = rest.get(..WRITTEN_AT_ONCE).unwrap_or(rest);
+        match hook.write(part) {
+            Ok(0) => return None,
+            Ok(taken) => rest = rest.get(taken..)?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
         }
-        let answers = Arc::clone(door);
-        let hears = thread::Builder::new()
-            .name("agent ask".into())
-            .spawn(move || {
-                if let Ok(hook) = hook {
-                    answers.hear(&hook);
-                }
-                answers.held().connected -= 1;
-            });
-        if hears.is_err() {
-            door.held().connected -= 1;
+    }
+    Some(())
+}
+
+fn listen(door: &Arc<Door>, listener: &UnixListener, ended: &UnixStream) {
+    loop {
+        let mut sources = [
+            PollFd::new(listener, PollFlags::IN),
+            PollFd::new(ended, PollFlags::IN),
+        ];
+        let is_heard = poll(&mut sources, None).is_ok();
+        if door.held().is_over {
+            return;
+        }
+        match listener.accept() {
+            Ok((connection, _)) => {
+                door.admit(connection);
+            }
+            Err(error) if is_heard && error.kind() == io::ErrorKind::WouldBlock => {}
+            // As where every file number of Atlas is taken: the same failure would come at once again.
+            Err(_) => thread::sleep(AFTER_A_FAILURE),
         }
     }
 }

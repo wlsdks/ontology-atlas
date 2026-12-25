@@ -173,14 +173,15 @@ fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
         fs::write(left.join("settings.json"), "{}").unwrap();
         left
     };
-    let (mine, others) = (left(FOLDER_PREFIX), left("other-status-line-"));
+    let (mine, earlier) = (left(FOLDER_PREFIX), left(EARLIER_PREFIX));
+    let others = left("other-status-line-");
     let a_link = temporary.join(format!("{FOLDER_PREFIX}link-{}", uuid::Uuid::new_v4()));
     std::os::unix::fs::symlink(&others, &a_link).unwrap();
     clear_left(temporary);
-    let stand = [&file, &mine, &others, &a_link].map(|path| path.exists());
+    let stand = [&file, &mine, &earlier, &others, &a_link].map(|path| path.exists());
     fs::remove_file(&a_link).unwrap();
     fs::remove_dir_all(&others).unwrap();
-    assert_eq!(stand, [true, false, true, true]);
+    assert_eq!(stand, [true, false, false, true, true]);
     held.finish();
     assert!(!folder.exists());
 }
@@ -228,4 +229,37 @@ fn what_no_plan_can_say_is_not_told() {
     ] {
         assert_eq!(of(odd), Some(Usage::NotGiven), "{odd:?}");
     }
+}
+
+#[test]
+fn whoever_types_never_waits_for_the_figures_to_be_told() {
+    let (tells, told) = std::sync::mpsc::channel::<()>();
+    let (goes_on, waits) = std::sync::mpsc::channel::<()>();
+    let waits = Mutex::new(waits);
+    let line = StatusLine {
+        own: None,
+        tell: std::sync::Arc::new(move |_| {
+            tells.send(()).unwrap();
+            waits.lock().unwrap().recv().unwrap();
+        }),
+    };
+    let home = tempfile::tempdir().unwrap();
+    let (held, (_, file)) = HandedOver::new(
+        Some(&line),
+        Some(std::sync::Arc::new(|| {})),
+        None,
+        home.path(),
+    )
+    .unwrap();
+    fs::write(Path::new(&file).with_file_name(FIGURES), "waiting\n").unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| held.hear());
+        told.recv().unwrap();
+        // It is being told now.
+        held.leave_asks_to_the_terminal();
+        assert!(held.asks().is_empty());
+        goes_on.send(()).unwrap();
+    });
+    goes_on.send(()).unwrap();
+    held.finish();
 }

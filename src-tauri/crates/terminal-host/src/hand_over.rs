@@ -12,7 +12,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, json};
@@ -26,6 +26,8 @@ use crate::opening::{Limit, StatusLine, Tell, Usage};
 use crate::own_claude::{CLAUDE_ITSELF, what_is_on_the_path, whose};
 
 const FOLDER_PREFIX: &str = "atlas-run-";
+/// That of 2.17 and before, whose crash may have left one.
+const EARLIER_PREFIX: &str = "atlas-status-line-";
 const SETTINGS_FILE: &str = "settings.json";
 const FIGURES: &str = "figures";
 const LONGEST_FIGURES: u64 = 200;
@@ -87,8 +89,6 @@ fn command(figures: &Path, account: &Path, own: Option<&str>) -> Option<String> 
 }
 
 struct Held {
-    /// None where no request is to be heard, or the socket could not be made.
-    asks: Option<Arc<AskDoor>>,
     figures: PathBuf,
     /// Locked as long as this Atlas runs, so [`clear_left`] knows the folder for one in use.
     _settings: File,
@@ -97,6 +97,9 @@ struct Held {
 }
 
 pub(crate) struct HandedOver {
+    /// None where no request is to be heard, or the socket could not be made. Beside `held`, which is
+    /// locked while the figures are told and written to the disk: whoever types never waits for that.
+    asks: Option<AskDoor>,
     /// None once the terminal ended.
     held: Mutex<Option<Held>>,
     /// None where no status line was handed over.
@@ -130,9 +133,7 @@ impl HandedOver {
             settings.insert("statusLine".into(), line);
         }
         // Without it each question is on the terminal alone, and all else is the same.
-        let asks = asks
-            .and_then(|changed| AskDoor::open(folder.path(), changed).ok())
-            .map(Arc::new);
+        let asks = asks.and_then(|changed| AskDoor::open(folder.path(), changed).ok());
         if let Some(hooks) = asks.as_ref().and_then(|_| hooks(folder.path())) {
             settings.insert("hooks".into(), hooks);
         }
@@ -150,8 +151,8 @@ impl HandedOver {
         opened.write_all(&serde_json::to_vec(&settings)?)?;
         let variable = (SETTINGS, file.into_os_string());
         let handed_over = Self {
+            asks,
             held: Mutex::new(Some(Held {
-                asks,
                 figures,
                 _settings: opened,
                 _folder: folder,
@@ -181,29 +182,26 @@ impl HandedOver {
 
     /// Tells what was told last and removes the folder.
     pub(crate) fn finish(&self) {
+        if let Some(door) = &self.asks {
+            door.close();
+        }
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         self.tell(held.as_ref());
         *held = None;
     }
 
-    /// Whoever types in the terminal never waits for an answer that is being sent.
-    fn ask_door(&self) -> Option<Arc<AskDoor>> {
-        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.as_ref()?.asks.clone()
-    }
-
     /// What the person is asked now.
     pub(crate) fn asks(&self) -> Vec<Ask> {
-        self.ask_door().map_or_default(|door| door.asks())
+        self.asks.as_ref().map_or_default(AskDoor::asks)
     }
 
     pub(crate) fn answer(&self, ask: Uuid, answer: &Answer) -> Answered {
-        let door = self.ask_door();
+        let door = self.asks.as_ref();
         door.map_or(Answered::NotWaiting, |door| door.answer(ask, answer))
     }
 
     pub(crate) fn leave_asks_to_the_terminal(&self) {
-        if let Some(door) = self.ask_door() {
+        if let Some(door) = &self.asks {
             door.leave_to_the_terminal();
         }
     }
@@ -221,9 +219,9 @@ pub(crate) fn clear_left(temporary: &Path) {
     let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
     let ours = entries.filter(|entry| {
         let name = entry.file_name();
-        let is_named_so = name
-            .as_encoded_bytes()
-            .starts_with(FOLDER_PREFIX.as_bytes());
+        let mut prefixes = [FOLDER_PREFIX, EARLIER_PREFIX].into_iter();
+        let is_named_so =
+            prefixes.any(|prefix| name.as_encoded_bytes().starts_with(prefix.as_bytes()));
         // The entry itself, so no link is followed.
         is_named_so && entry.file_type().is_ok_and(|kind| kind.is_dir())
     });

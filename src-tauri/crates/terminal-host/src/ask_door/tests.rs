@@ -230,9 +230,7 @@ fn no_more_wait_than_are_heard_at_once_and_a_place_is_free_again() {
         desk.door().answer(asks[0].id, &Answer::AllowOnce),
         Answered::Sent
     );
-    until("a free place", || {
-        desk.door().door.held().connected < MOST_ASKS
-    });
+    until("a free place", || desk.door().door.held().heard < MOST_ASKS);
     let another = desk.hook(&leave("another"));
     desk.asked(MOST_ASKS);
     desk.door().leave_to_the_terminal();
@@ -255,4 +253,52 @@ fn what_is_asked_is_in_no_file_and_no_text_for_a_log() {
     assert!(files.all(|file| file.unwrap().file_name() == SOCKET));
     desk.door().leave_to_the_terminal();
     printed(hook);
+}
+
+/// What still holds the door once nobody has it: a thread that listens or hears.
+fn until_no_thread_is_left(desk: &mut Desk) {
+    let left = Arc::downgrade(&desk.door().door);
+    desk.door = None;
+    until("no thread", || left.upgrade().is_none());
+}
+
+#[test]
+fn the_listening_ends_even_after_a_program_removed_the_socket() {
+    let mut desk = Desk::new();
+    let hook = desk.hook(&leave("one"));
+    desk.asked(1);
+    std::fs::remove_file(desk.folder.path().join(SOCKET)).unwrap();
+    until_no_thread_is_left(&mut desk);
+    assert_eq!(printed(hook), "");
+}
+
+#[test]
+fn a_hook_that_still_reports_is_left_to_the_terminal_too() {
+    let mut desk = Desk::new();
+    let mut hook = UnixStream::connect(desk.folder.path().join(SOCKET)).unwrap();
+    hook.write_all(b"{\"hook_event_name\":").unwrap();
+    until("it is heard", || desk.door().door.held().hooks.len() == 1);
+    assert!(desk.door().asks().is_empty());
+    desk.door().leave_to_the_terminal();
+    assert_eq!(hook.read(&mut [0]).unwrap(), 0);
+    until_no_thread_is_left(&mut desk);
+    assert_eq!(desk.changes.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_hook_that_does_not_read_holds_an_answer_up_no_longer_than_the_limit() {
+    let mut desk = Desk::new();
+    let mut hook = UnixStream::connect(desk.folder.path().join(SOCKET)).unwrap();
+    let plan = "한글 plan\n".repeat(20_000);
+    let asked = json!({
+        "hook_event_name": "PermissionRequest", "tool_name": "ExitPlanMode",
+        "tool_input": { "plan": plan }
+    });
+    hook.write_all(asked.to_string().as_bytes()).unwrap();
+    let id = desk.asked(1)[0].id;
+    let began = Instant::now();
+    let answered = desk.door().answer(id, &Answer::AllowOnce);
+    assert_eq!(answered, Answered::NotWaiting);
+    assert!(began.elapsed() < TAKEN_BY * 3 / 2, "{:?}", began.elapsed());
+    until_no_thread_is_left(&mut desk);
 }
