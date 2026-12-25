@@ -24,6 +24,9 @@ use crate::git::repo::unfinished;
 use crate::git::runner::{check_run, run_git_write};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
+/// Notes the times of the files that were only touched: the abort refuses over one, and no question
+/// writes the index.
+const REFRESH: [&str; 4] = ["update-index", "-q", "--unmerged", "--refresh"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(in super::super) enum Aborted {
@@ -135,6 +138,8 @@ impl Press<'_> {
         if !unstaged.is_empty() {
             self.index.change(&unstaged)?;
         }
+        // It ends with an error over any edit, which is for the abort to judge.
+        run_git_write(self.turn, self.repo_root, &REFRESH)?;
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
         }

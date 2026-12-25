@@ -19,6 +19,7 @@ mod environment;
 mod filter_values;
 mod git_folder;
 mod history_state;
+mod index_copy;
 mod late_config;
 mod named_programs;
 mod nested_repositories;

@@ -209,9 +209,10 @@ its landing 1a; until a command stands, nothing here runs:
 
 | | |
 |---|---|
-| Run | through `runner.rs`: `commit --only` over paths on standard input; `add -N` of a ticked new file and its undo; `reset` of the ticked paths, of the commit's other paths that were not staged before it, and of the person's paths before a merge's abort; `merge-tree` to tell those apart; `restore` of one file; `commit` and `merge --abort` of a stopped merge; `add` or `rm` of one conflicted file whose side was chosen; `config` of `user.name` and `user.email`. Outside Git: `open -t` of one listed file, and the system's Trash |
+| Run | through `runner.rs`: `commit --only` over paths on standard input; `add -N` of a ticked new file and its undo; `reset` of the ticked paths, of the commit's other paths that were not staged before it, and of the person's paths before a merge's abort; `merge-tree` to tell those apart; `restore` of one file; `commit` and `merge --abort` of a stopped merge, the abort after `update-index --refresh`; `add` or `rm` of one conflicted file whose side was chosen; `config` of `user.name` and `user.email`. Outside Git: `open -t` of one listed file, and the system's Trash |
 | When | one press each, after the page showed the files, lines or values; never on mount, focus, a timer or from an agent |
 | Write | the ticked files' commit; one discarded file; one conflicted file's chosen side, on disk and in the index; an edit an abort set aside, put back; a new file moved to the Trash; a changed text too large to hold, copied there, never one with a secret name; the repository's own config, a plain file inside its common Git folder |
+| Ask | a comparison with the files on disk reads a copy of Git's index, in a private folder of the system's temporary folder until that run ends; no question writes the index itself (`crates/hardened-git/src/index_copy.rs`) |
 | Keep | discarded text in memory only, 8 MB at most, until Atlas closes |
 | Never | a file whose filter Atlas replaced; a path Git did not list; a plain `open`, or one of a link; `--no-verify`, `--force`, `reset --hard`, `clean`; the person's own Git settings; a withheld file's text; a lock deleted; a program a repository names, but on a commit its hooks and signing program |
 | Gate | the spec's criteria 1 to 5 |

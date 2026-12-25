@@ -144,6 +144,8 @@ fn a_write_between_the_question_and_the_press_stops_it() {
         ("a deleted file", |planted| planted.remove("brought.txt")),
         ("an abort in a terminal", |planted| {
             planted.git(&["checkout", "--", "brought.txt"]);
+            // Git aborts over no file whose time it has not seen, and these were copied.
+            planted.git(&["status"]);
             planted.git(&["merge", "--abort"]);
         }),
     ];

@@ -239,7 +239,7 @@ negative step.
 
 | | |
 |---|---|
-| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane counts a miss and rests longer (Q40); that worktree's Git facts are "known as of" within their bound, then unknown with the reason `TimedOut`. Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
+| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane counts a miss and rests longer (Q40); that worktree's Git facts are "known as of" within their bound, then unknown with the reason `TimedOut`. Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no lock of the person's index: `GIT_OPTIONAL_LOCKS=0` keeps `git status` from it, and `git diff`, which does not obey that, reads a copy (`crates/hardened-git/src/index_copy.rs`, held by its `tests/index_left_alone.rs`) |
 | **The person** | That row: "Git did not answer in 10 s. Atlas will ask again", with "Ask now". Every other row is live |
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |
