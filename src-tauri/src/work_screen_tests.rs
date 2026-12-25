@@ -3,6 +3,8 @@
 #[cfg(unix)]
 mod cleanup_cut_off;
 #[cfg(unix)]
+mod exclusion;
+#[cfg(unix)]
 pub(crate) mod scenes;
 
 use std::path::{Path, PathBuf};
