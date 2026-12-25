@@ -9,7 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { AgentClient, AgentRow } from '../../model/agent-paths';
 import type { ConnectFeedback } from '../../model/use-folder-mcp';
-import { ExternalLink, markOf, McpPress, PathMark } from '../agent-actions';
+import { EntryText, ExternalLink, markOf, McpPress, PathMark } from '../agent-actions';
 
 const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
 
@@ -184,17 +184,5 @@ export function McpClientDetail({
         </section>
       ) : null}
     </article>
-  );
-}
-
-/** The text a press writes or copies. An absolute path outruns a narrow detail column: it wraps, as a sideways scroll would hide its end. */
-function EntryText({ children }: { children: string }) {
-  return (
-    <pre
-      data-testid="agents-mcp-entry"
-      className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
-    >
-      {children}
-    </pre>
   );
 }

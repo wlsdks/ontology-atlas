@@ -30,6 +30,7 @@ vi.mock('@/features/mcp-connectors', () => ({
   ConnectorsPanel: () => <div data-testid="connectors-panel" />,
 }));
 
+const installing = vi.hoisted(() => ({ last: {} as Record<string, unknown>, node: vi.fn(), program: vi.fn() }));
 const doctor = vi.hoisted(() => ({ scan: vi.fn(), forget: vi.fn() }));
 vi.mock('@/features/acp-doctor', () => ({
   useAgentDoctor: (runtimeId: string) => ({
@@ -41,6 +42,12 @@ vi.mock('@/features/acp-doctor', () => ({
     scanButton: <button type="button" data-testid={`doctor-scan-${runtimeId}`} />,
   }),
   listenInstallProgress: async () => () => undefined,
+  isTerminalInstallStage: (stage: string) => stage === 'done' || stage === 'failed',
+  lastInstallProgress: async (id: string) => installing.last[id] ?? null,
+  agentInstallPlan: async (id: string) => `npm install ${id}`,
+  nodeInstallPlan: async () => 'curl node',
+  installManagedNode: (id: string) => installing.node(id),
+  installAgentCli: (id: string) => installing.program(id),
 }));
 
 vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button">open</button> }));
@@ -169,14 +176,13 @@ it('opens the tab the plain address means while the rail press is still in the a
 });
 
 describe('chat agents tab', () => {
-  it('gives each agent a chat opens for a plate, the ones on this computer first, and the others one line that counts them', async () => {
+  it('gives each agent a chat opens for a plate, the ones on this computer first, and lists every other one without a press', async () => {
     await renderPage();
     await plateOf('claude-acp');
     const plates = () => screen.getAllByTestId(/^agents-plate-/).map((plate) => plate.getAttribute('data-testid'));
     expect(plates()).toEqual(['agents-plate-claude-acp', 'agents-plate-codex-acp', 'agents-plate-cursor', 'agents-plate-gemini']);
-    expect(screen.queryByTestId('agents-not-here')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /다른 에이전트 1개/ }));
-    expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose']);
+    expect(screen.getByRole('heading', { name: '다른 에이전트 1개' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose', 'agents-chat-row-unlisted']);
     // The chat is Claude's, not the terminal program's, so its plate does not wear that program's name.
     expect(within(await plateOf('claude-acp')).getByRole('heading', { level: 2 })).toHaveTextContent(/^Claude$/);
   });
@@ -188,7 +194,7 @@ describe('chat agents tab', () => {
     expect(await screen.findByTestId('agents-chat-empty')).toHaveTextContent(ko.agents.chat.empty.title);
     expect(document.querySelectorAll('[data-primary-action]')).toHaveLength(1);
     expect(screen.queryByTestId('agents-chat-state'), 'a chat comes with the program').toBeNull();
-    expect(screen.getByTestId('agents-chat-row-goose')).toHaveTextContent(ko.agents.chat.here);
+    expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.here)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('agent-setup-action'));
     expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
   });
@@ -221,14 +227,18 @@ describe('chat agents tab', () => {
     }
   });
 
-  it('narrows the other agents to a name typed, and leaves the ones a chat opens for', async () => {
+  it('narrows every agent to a name typed, and says when none has it', async () => {
     detection.list.push(runtime('amp', 'Amp', 'cli-missing', { isolated: false }));
     await renderPage();
-    fireEvent.click(await screen.findByTestId('agents-not-here-toggle'));
+    const claude = await plateOf('claude-acp');
     fireEvent.change(screen.getByTestId('agents-shelf-search'), { target: { value: 'goo' } });
     expect(screen.getByTestId('agents-chat-row-goose')).toBeInTheDocument();
     expect(screen.queryByTestId('agents-chat-row-amp')).toBeNull();
-    expect(await plateOf('claude-acp')).toBeInTheDocument();
+    expect(claude).not.toBeVisible();
+    fireEvent.change(screen.getByTestId('agents-shelf-search'), { target: { value: 'nobody' } });
+    expect(screen.getByText(ko.agents.board.shelf.none.replace('{query}', 'nobody'))).toBeInTheDocument();
+    // One the list does not hold can still be connected.
+    expect(screen.getByTestId('agents-chat-row-unlisted')).toBeInTheDocument();
   });
 
   it('gives a signed-in agent one primary press', async () => {
@@ -251,8 +261,8 @@ describe('chat agents tab', () => {
     expect(within(gemini).getByTestId('app-settings-runtimes-disk-note')).toHaveTextContent(ko.nav.settingsMenu.runtimes.diskNote);
     expect(gemini).not.toHaveTextContent('Google Gemini CLI');
     fireEvent.click(within(gemini).getByTestId('agents-details-close'));
-    fireEvent.click(screen.getByTestId('agents-not-here-toggle'));
     fireEvent.click(screen.getByTestId('agents-chat-row-goose'));
+    fireEvent.click(await screen.findByTestId('agents-connect-details'));
     await waitFor(() => expect(screen.getByTestId('agents-details')).toHaveTextContent('An extensible agent'));
     expect(screen.queryByTestId('app-settings-runtimes-disk-note')).toBeNull();
   });
@@ -293,17 +303,87 @@ describe('chat agents tab', () => {
     await waitFor(() => expect(document.activeElement).toBe(menu));
   });
 
-  it('gives a ready but unguarded runtime its reason, no chat press, and the way to MCP', async () => {
+  it('gives an agent on this computer without a chat its reason, no chat press, and the entry for its own settings', async () => {
     detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
     await renderPage();
-    // With no other agent on this computer the rest stand open from the start.
     fireEvent.click(await screen.findByTestId('agents-chat-row-claude-acp'));
-    const details = await screen.findByTestId('agents-details');
-    expect(details).toHaveTextContent(ko.agents.chat.noChat);
+    const sheet = await screen.findByTestId('agents-connect');
+    expect(sheet).toHaveTextContent(ko.agents.chat.noChat);
     expect(screen.queryByTestId('app-settings-runtime-chat-claude-acp')).toBeNull();
-    fireEvent.click(within(details).getByTestId('agents-chat-to-mcp-claude-code'));
-    expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
-    expect(screen.getByTestId('agents-row-claude-code')).toHaveAttribute('aria-current', 'true');
+    expect(within(sheet).getByTestId('agents-connect-install')).toHaveAttribute('data-install', 'here');
+    expect(within(sheet).getByTestId('agents-connect-entry')).toHaveTextContent('{}');
+    expect(sheet.querySelectorAll('[data-primary-action]')).toHaveLength(1);
+  });
+
+  describe('installing an agent Atlas can install', () => {
+    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { isolated: false, installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
+    beforeEach(() => {
+      installing.last = {};
+      installing.node.mockReset().mockResolvedValue([]);
+      installing.program.mockReset().mockResolvedValue([]);
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), grok('cli-missing')];
+    });
+    const openSheet = async () => {
+      fireEvent.click(await screen.findByTestId('agents-chat-row-grok-build'));
+      return screen.findByTestId('agents-connect');
+    };
+
+    /** The press waits for the command it runs to be on screen. */
+    const press = async (sheet: HTMLElement) => {
+      await within(sheet).findByTestId('agents-connect-plan');
+      fireEvent.click(within(sheet).getByTestId('agents-connect-install-press'));
+    };
+
+    it('shows the command first, runs it once on the press, and moves the agent to the ones that are here', async () => {
+      let end: () => void = () => undefined;
+      installing.program.mockImplementation(() => new Promise<unknown[]>((resolve) => { end = () => resolve([]); }));
+      await renderPage();
+      const sheet = await openSheet();
+      expect(await within(sheet).findByTestId('agents-connect-plan')).toHaveTextContent('npm install grok-build');
+      expect(installing.program).not.toHaveBeenCalled();
+      fireEvent.click(within(sheet).getByTestId('agents-connect-install-press'));
+      expect(within(sheet).queryByTestId('agents-connect-install-press')).toBeNull();
+      expect(screen.getByTestId('agents-chat-row-grok-build')).toHaveTextContent(ko.agents.chat.cell.installing);
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), grok('ready')];
+      end();
+      expect(await within(sheet).findByTestId('agents-connect-path')).toHaveTextContent('"/Application Support/bin/grok"');
+      expect(installing.program).toHaveBeenCalledTimes(1);
+      expect(within(screen.getByTestId('agents-here')).getByTestId('agents-chat-row-grok-build')).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByTestId('agents-connect-close'));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('agents-chat-row-grok-build')));
+    });
+
+    it('says why one stopped, on the sheet and its cell, until the person looks for agents again', async () => {
+      installing.program.mockRejectedValue('npm error ENOTFOUND');
+      await renderPage();
+      const sheet = await openSheet();
+      await press(sheet);
+      expect(await within(sheet).findByTestId('agents-connect-why')).toHaveTextContent('npm error ENOTFOUND');
+      expect(screen.getByTestId('agents-chat-row-grok-build')).toHaveTextContent(ko.agents.chat.cell.failed);
+      fireEvent.click(within(sheet).getByTestId('agents-connect-close'));
+      fireEvent.click(screen.getByTestId('agents-find-again'));
+      await waitFor(() => expect(screen.getByTestId('agents-chat-row-grok-build')).not.toHaveTextContent(ko.agents.chat.cell.failed));
+    });
+
+    it('without npm shows how it gets Node.js, and only then gets it and goes on', async () => {
+      installing.program.mockRejectedValueOnce('npm-missing');
+      await renderPage();
+      const sheet = await openSheet();
+      await press(sheet);
+      expect(await within(sheet).findByText(ko.agents.chat.connect.needsNode)).toBeInTheDocument();
+      expect(await within(sheet).findByText('curl node')).toBeInTheDocument();
+      expect(installing.node).not.toHaveBeenCalled();
+      expect(screen.getByTestId('agents-chat-row-grok-build')).not.toHaveTextContent(ko.agents.chat.cell.failed);
+      fireEvent.click(within(sheet).getByTestId('agents-connect-install-press'));
+      await waitFor(() => expect(installing.program).toHaveBeenCalledTimes(2));
+      expect(installing.node).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows one that went on while the page was away', async () => {
+      installing.last = { 'grok-build': { runtimeId: 'grok-build', job: 'cli', stage: 'installing' } };
+      await renderPage();
+      await waitFor(() => expect(screen.getByTestId('agents-chat-row-grok-build')).toHaveTextContent(ko.agents.chat.cell.installing));
+    });
   });
 
   const claudePlan = (steps: 'signIn' | 'none') => ({

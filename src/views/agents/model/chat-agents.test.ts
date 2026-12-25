@@ -19,7 +19,7 @@ function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<Ac
 const ids = (entries: readonly { id: string }[]) => entries.map((entry) => entry.id);
 
 describe('chat agent list', () => {
-  it('puts the ones on this computer first, and leads each part with the MCP targets, then the featured, then registry order', () => {
+  it('puts the ones on this computer first, and leads each part with the MCP targets, then the featured, then by name', () => {
     const list = chatAgentListOf(
       [
         runtime('zeta', 'ready'),
@@ -43,15 +43,27 @@ describe('chat agent list', () => {
     expect(ids(list.chats)).toEqual(['zeta', 'gemini']);
   });
 
-  it('sets apart the agents no install brings into a chat here, installed or not', () => {
+  it('sets apart the agents no install brings into a chat here, the ones on this computer from the rest', () => {
     const list = chatAgentListOf(
       [runtime('zeta', 'ready', { isolated: false }), runtime('gemini', 'cli-missing', { isolated: false }), runtime('claude-acp', 'ready')],
       AGENT_CLIENTS,
       true,
     );
     expect(ids(list.chats)).toEqual(['claude-acp']);
-    expect(ids(list.others)).toEqual(['gemini', 'zeta']);
+    expect(ids(list.here)).toEqual(['zeta']);
+    expect(ids(list.others)).toEqual(['gemini']);
     // Installed or not, the row says the one thing true of it here, never "Install needed".
-    expect(new Set(list.others.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
+    expect(new Set([...list.here, ...list.others].map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
+  });
+
+  it('says how each program comes here, and never that one is missing which it cannot look for', () => {
+    const away = { isolated: false, cliPath: null } as const;
+    const wayOf = (state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}) =>
+      chatAgentListOf([runtime('goose', state, { ...away, ...extra })], AGENT_CLIENTS, true).others[0]?.install;
+    expect(wayOf('cli-missing', { installable: true })).toBe('app');
+    expect(wayOf('cli-missing')).toBe('guide');
+    expect(wayOf('binary-missing')).toBe('guide');
+    // These name Node.js, uv or a program nobody recorded, and say nothing of the agent's own.
+    for (const state of ['cli-unknown', 'node-missing', 'uvx-missing'] as const) expect(wayOf(state)).toBe('unknown');
   });
 });
