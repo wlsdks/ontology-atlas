@@ -450,7 +450,7 @@
     "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
     "modeMovedAsking": "智能体把此对话从“{from}”切换到了“{mode}”。",
     "modeMovedUnchecked": "智能体把此对话从“{from}”切换到了“{mode}”。Atlas 尚未确认该模式在写入前是否会询问。",
-    "allowTakenBack": "“每次写入前询问”已开启，所以 Atlas 停止了可能不经询问就写入的智能体。发送消息后它会重新启动，此后只有项目自带的智能体设置允许的命令才会不经询问直接运行。",
+    "allowTakenBack": "“每次写入前询问”已开启，所以 Atlas 停止了可能不经询问就写入的智能体。发送消息后它会重新启动，此后每次写入前都会询问，项目自带的智能体设置允许的命令除外。",
     "modeSettingBack": "“每次写入前询问”已开启，所以 Atlas 正在要求智能体离开“{from}”。",
     "modeSetBack": "“每次写入前询问”已开启，所以 Atlas 让智能体从“{from}”切换到了会先询问的“{mode}”。",
     "modeStopped": "“每次写入前询问”已开启，但智能体没有离开“{from}”，所以 Atlas 让它停止了。文件可能已在未询问你的情况下被写入。",

@@ -35,7 +35,7 @@ describe('asking before every agent write is a setting', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'On' }));
     expect(readAskBeforeEveryWrite()).toBe(true);
-    expect(row.textContent).toContain('Every agent write waits for your answer.');
+    expect(row.textContent).toContain('Every agent write waits for your answer, except');
   });
 
   it('tells the app too, which ends an agent that no chat holds any more', () => {
