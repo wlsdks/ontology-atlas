@@ -539,7 +539,6 @@ edges = [
   "open_vault -> blocking",
   "open_vault -> git",
   "open_vault -> source_text",
-  "open_vault -> work_status",
   "organization -> open_vault",
   "project_source -> blocking",
   "project_source -> git",

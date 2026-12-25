@@ -49,6 +49,7 @@ mod test_support;
 mod tests;
 mod turn;
 mod unseen_edits;
+mod worktree_places;
 
 // Which repository is this?
 
@@ -64,6 +65,29 @@ pub(crate) use repo::verify_identity;
 /// The repository a folder is in, looked for until the caller ends it; no repository and one Atlas
 /// does not read are told apart.
 pub(crate) use repo::{RepositoryAround, locate_repository};
+
+// Where do its worktrees lie, by its files alone?
+
+/// The id of each linked worktree Git records, by the worktree's folder.
+pub(crate) use worktree_places::admin_ids_by_worktree;
+/// The Git folder of one checkout alone, where its `HEAD` lies.
+pub(crate) use worktree_places::checkout_dir;
+/// The Git folder all worktrees of a repository share.
+pub(crate) use worktree_places::common_dir;
+/// The folder of the main checkout; a bare repository has none.
+pub(crate) use worktree_places::main_folder;
+/// When an entry was last changed, a link's own time and not its target's.
+pub(crate) use worktree_places::modified;
+/// A folder's path in the one spelling worktrees are compared in, for a folder that is gone too.
+pub(crate) use worktree_places::normalize;
+/// A regular file, opened without following a link and without waiting on a pipe.
+pub(crate) use worktree_places::open_regular_no_follow;
+/// Whether a worktree's own `.git` file names this repository's record of it.
+pub(crate) use worktree_places::points_back;
+/// The text of one of Git's small files.
+pub(crate) use worktree_places::read_admin_file;
+/// The main checkout and the linked worktrees that are this repository's, each with its id.
+pub(crate) use worktree_places::worktree_folders;
 
 // When did it change, and where is its code?
 

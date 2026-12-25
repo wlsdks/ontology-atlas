@@ -12,7 +12,6 @@ use confined_files::{ClearEnd, ClearStep, HeldProfile, HeldProfileError, reposit
 use sha2::{Digest, Sha256};
 
 use super::super::asked_repository::AskedRepository;
-use super::super::git_read::open_regular_no_follow;
 use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
@@ -20,6 +19,7 @@ use super::{
     BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent,
     ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear, this_moment,
 };
+use crate::git::open_regular_no_follow;
 
 /// Of `Cargo.lock` and Cargo's note about the compiler: the largest seen are under a tenth of it.
 const NOTE_CAP_BYTES: u64 = 8 * 1024 * 1024;

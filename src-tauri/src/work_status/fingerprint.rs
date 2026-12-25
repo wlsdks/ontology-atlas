@@ -1,11 +1,10 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use super::agent_processes::AgentProcess;
 use super::agent_roll::Agents;
-use super::git_read::read_admin_file;
 use super::worktrees::lock::{parse_lock_reason, process_start};
+use crate::git::{common_dir, modified, read_admin_file};
 
 /// Files whose modified time moves when a worktree commits, switches branch, or is locked.
 const PER_WORKTREE_FILES: &[&str] = &["HEAD", "locked", "logs/HEAD"];
@@ -97,51 +96,4 @@ fn base_branches(common: &Path) -> Vec<String> {
         .into_iter()
         .chain(crate::git::BASE_CANDIDATES.iter().map(ToString::to_string))
         .collect()
-}
-
-pub(crate) fn modified(path: &Path) -> Option<SystemTime> {
-    std::fs::symlink_metadata(path)
-        .and_then(|meta| meta.modified())
-        .ok()
-}
-
-/// The Git folder of the checkout at `root` alone, where its `HEAD` and the log of it lie: the
-/// common directory in the main checkout, and a linked worktree's own record.
-pub(crate) fn checkout_dir(root: &Path) -> Option<PathBuf> {
-    let common = common_dir(root)?;
-    let Some(pointer) = read_admin_file(&root.join(".git")) else {
-        return Some(common);
-    };
-    let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
-    crate::verbatim::canonicalize(record).ok()
-}
-
-/// `.git` is the common directory in the main checkout; in a linked worktree it is a file naming
-/// that worktree's record, whose `commondir` leads back.
-pub(crate) fn common_dir(root: &Path) -> Option<PathBuf> {
-    let dot_git = root.join(".git");
-    let meta = std::fs::symlink_metadata(&dot_git).ok()?;
-    if meta.is_dir() {
-        return is_git_directory(&dot_git).then_some(dot_git);
-    }
-    let pointer = read_admin_file(&dot_git)?;
-    let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
-    let common = read_admin_file(&record.join("commondir"))?;
-    let common = crate::verbatim::canonicalize(record.join(common.trim())).ok()?;
-    is_git_directory(&common).then_some(common)
-}
-
-/// Git's own test for a repository folder: a `HEAD` file beside `objects` and `refs`. A folder
-/// that fails it is no repository, and Git run inside would climb to an enclosing one.
-fn is_git_directory(dir: &Path) -> bool {
-    let is = |name: &str, dir_expected: bool| {
-        std::fs::symlink_metadata(dir.join(name)).is_ok_and(|meta| {
-            if dir_expected {
-                meta.is_dir()
-            } else {
-                meta.is_file()
-            }
-        })
-    };
-    is("HEAD", false) && is("objects", true) && is("refs", true)
 }

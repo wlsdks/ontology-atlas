@@ -23,10 +23,8 @@ use serde::Serialize;
 use crate::git::{LocalReadFailure, base_reference};
 
 use super::file_pulse::now_ms;
-use super::fingerprint::common_dir;
-use super::git_read::{git_read, read_admin_file, repeated_local_git_read, unless_late};
-use super::worktrees::points_back;
-use crate::git::PageIndexes;
+use super::git_read::{git_read, repeated_local_git_read, unless_late};
+use crate::git::{PageIndexes, common_dir, main_folder, points_back, read_admin_file};
 use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
@@ -336,14 +334,6 @@ fn resolve(root: &Path, id: &str) -> Option<(PathBuf, PathBuf)> {
     let folder = Path::new(gitdir.trim()).parent()?.to_path_buf();
     let is_folder = std::fs::symlink_metadata(&folder).ok()?.is_dir();
     (is_folder && points_back(&folder, &common, id)).then_some((admin, folder))
-}
-
-/// The main checkout is the folder holding the common `.git` directory; a bare repository has none.
-pub(super) fn main_folder(common: &Path) -> Option<PathBuf> {
-    if common.file_name()? != ".git" {
-        return None;
-    }
-    common.parent().map(Path::to_path_buf)
 }
 
 /// Git names a worktree's record after its folder: one plain path component.

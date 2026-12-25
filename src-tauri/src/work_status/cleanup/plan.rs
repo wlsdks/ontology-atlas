@@ -7,11 +7,9 @@ use std::path::{Path, PathBuf};
 
 use super::super::git_read::read_first_line;
 use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
-use super::super::worktrees::{
-    PorcelainEntry, admin_ids_by_worktree, is_plain_ref_name, normalize, parse_porcelain,
-};
+use super::super::worktrees::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
 use super::occupants::{Holder, held_by};
-use crate::git::lone_local_git_read;
+use crate::git::{admin_ids_by_worktree, lone_local_git_read, normalize};
 use crate::work_status::operations::{FetchState, KeptReason};
 use hardened_git::{
     ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
