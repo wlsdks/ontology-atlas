@@ -196,7 +196,7 @@ impl Clear<'_> {
     fn until_free(&self, door: &Door, running: &Arc<Running>) -> Left {
         for step in [BuildOutputStep::Incremental, BuildOutputStep::WholeProfile] {
             let stops = self.of.now().stops;
-            let began = this_moment();
+            let ended_before = self.clears_ended();
             let input = BuildOutputClearInput {
                 repository_path: self.root.to_string_lossy().into_owned().into(),
                 step,
@@ -219,7 +219,7 @@ impl Clear<'_> {
                 log::warn!("build output was not cleared by the rule: {why}");
                 return Left::NotCleared;
             }
-            let ending = self.ending_once_space_shows(began);
+            let ending = self.ending_once_space_shows(ended_before);
             let was_stopped = self.of.now().stops != stops;
             if was_stopped || self.is_free() || self.of.is_quitting() || !self.is_kept() {
                 return Left::Something;
@@ -240,25 +240,34 @@ impl Clear<'_> {
     }
 
     /// How the step ended; `None` where no folder went and none failed.
-    fn ending_once_space_shows(&self, began: Moment) -> Option<ClearEnding> {
+    fn ending_once_space_shows(&self, ended_before: u64) -> Option<ClearEnding> {
         let settles_for = self.of.0.settles_for;
         let pause = settles_for / 30;
         while self.of.is_clearing() && !self.of.is_quitting() {
             std::thread::sleep(pause);
         }
-        let last = {
-            let now = self.of.now();
-            now.repositories.get(self.repository)?.last_clear?
-        };
-        if last.ended_at < began {
+        if self.clears_ended() == ended_before {
             return None;
         }
+        let last = self
+            .of
+            .now()
+            .repositories
+            .get(self.repository)?
+            .last_clear?;
         // The page is told as soon as some space shows; what the rule makes of it waits for the rest.
         let since = Instant::now();
         while since.elapsed() < settles_for && !self.is_free() && !self.of.is_quitting() {
             std::thread::sleep(pause);
         }
         Some(last.ending)
+    }
+
+    fn clears_ended(&self) -> u64 {
+        let now = self.of.now();
+        now.repositories
+            .get(self.repository)
+            .map_or(0, |told| told.clears_ended)
     }
 
     fn is_free(&self) -> bool {
