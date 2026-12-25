@@ -16,7 +16,7 @@ export type TerminalLook = {
 export const TEXT_SIZES = { smallest: 9, largest: 28 };
 
 export function defaultLook(): TerminalLook {
-  return { theme: graphiteTheme(), fontFamily: '"JetBrains Mono Variable"', fontSize: 13 };
+  return { theme: graphiteTheme(), fontFamily: '"Terminal D2Coding"', fontSize: 14 };
 }
 
 /** White over a dark ground, which every theme that ships has. */

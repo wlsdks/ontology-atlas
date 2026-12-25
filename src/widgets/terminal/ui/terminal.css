@@ -1,5 +1,18 @@
+/* The usual letters: both scripts of one face, drawn for one another, so nothing scales them. */
+@font-face {
+  font-family: 'Terminal D2Coding';
+  font-weight: 400;
+  src: url('./fonts/D2Coding-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Terminal D2Coding';
+  font-weight: 700;
+  src: url('./fonts/D2Coding-Bold.woff2') format('woff2');
+}
+
 /*
- * A syllable stands on two cells. The system's Korean face fills 72% of them, so words fell apart; D2Coding
+ * Beside another Latin face: a syllable stands on two cells. The system's Korean face fills 72% of them, so words fell apart; D2Coding
  * (NAVER, OFL-1.1, the unchanged web font of its own site) is drawn for two cells. 115% fills them beside
  * JetBrains Mono without looking larger than the Latin letters.
  */
@@ -107,7 +120,7 @@
 .xterm {
   box-sizing: border-box;
   height: 100%;
-  padding: 10px 20px;
+  padding: 10px var(--terminal-inset);
 }
 
 /*
@@ -119,7 +132,7 @@
 }
 
 .xterm .xterm-scrollable-element > .scrollbar.vertical {
-  right: -16px !important;
+  right: calc(4px - var(--terminal-inset)) !important;
   opacity: 0;
   pointer-events: auto;
   /* At rest the library calls it `invisible`, which Tailwind hides, and what is hidden hears no pointer. */
