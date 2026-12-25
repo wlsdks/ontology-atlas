@@ -20,6 +20,7 @@ use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 mod coming_back;
+mod folders;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
@@ -369,7 +370,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.branch, "결제-화면-고쳐-줘");
     assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
-    assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
+    assert_eq!(task.title, "결제 화면 \"고쳐\" 줘");
     assert_eq!(task.commit.as_ref(), Some(&fetched));
 
     desk.wait_for_begin(task.id);

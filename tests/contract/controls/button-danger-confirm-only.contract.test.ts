@@ -35,7 +35,7 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/work-status/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
-  "src/views/work-status/ui/work/HeadQuestion.tsx": {
+  "src/views/work-status/ui/work/head/HeadQuestion.tsx": {
     row: "End a task or close its terminal while a program runs there — the question over the task's head, beside Keep working.",
   },
   "src/widgets/acp-chat-panel/ui/chat-panel/LeaveConversationQuestion.tsx": {

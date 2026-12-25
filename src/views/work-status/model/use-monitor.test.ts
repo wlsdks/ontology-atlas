@@ -21,11 +21,20 @@ describe('waitingSessions', () => {
   });
 });
 
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+
 describe('platformOf', () => {
+  it.each([
+    [MAC, 'macos'],
+    ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15', 'linux'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'windows'],
+  ] as const)('is told by the computer itself before the first read: %s', (userAgent, platform) => {
+    expect(platformOf(null, userAgent)).toBe(platform);
+  });
+
   const known = { kind: 'known' } as const;
   const none = { kind: 'unknown', why: 'no-source' } as const;
   it.each([
-    [null, 'macos'],
     [{ agentProcessesRead: known, loadRead: known }, 'macos'],
     [{ agentProcessesRead: known, loadRead: none }, 'linux'],
     [{ agentProcessesRead: none, loadRead: none }, 'windows'],
@@ -35,7 +44,7 @@ describe('platformOf', () => {
     [{ agentProcessesRead: { kind: 'unknown', why: 'failed' }, loadRead: known }, 'macos'],
     [{ agentProcessesRead: { kind: 'unknown', why: 'stopped' }, loadRead: known }, 'macos'],
   ] as const)('%j is %s', (snapshot, platform) => {
-    expect(platformOf(snapshot)).toBe(platform);
+    expect(platformOf(snapshot, MAC)).toBe(platform);
   });
 });
 

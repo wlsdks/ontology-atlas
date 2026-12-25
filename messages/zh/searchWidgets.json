@@ -153,7 +153,8 @@
       "topology": "地图",
       "searchPalette": "搜索",
       "hubRail": "枢纽栏",
-      "docsPalette": "本体文档 · 搜索"
+      "docsPalette": "本体文档 · 搜索",
+      "work": "工作"
     },
     "rows": {
       "walkNeighbors": "移到相连的概念",
@@ -208,7 +209,9 @@
       "goTo_organization": "前往组织",
       "goTo_measures": "前往指标",
       "goTo_deliverables": "前往交付物",
-      "switchFolder": "打开其他文件夹"
+      "switchFolder": "打开其他文件夹",
+      "toggleTaskList": "收起或展开任务列表",
+      "toggleTaskResult": "收起或展开已更改的文件和终端"
     },
     "keys": {
       "drag": "拖动",

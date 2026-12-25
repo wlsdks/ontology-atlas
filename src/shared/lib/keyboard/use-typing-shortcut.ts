@@ -6,6 +6,10 @@ interface Combo {
   shift?: boolean;
   /** Whether Shift must be up, for a key whose Shift form means something else (⌘Z undo, ⌘⇧Z redo). */
   withoutShift?: boolean;
+  /** Whether Option must be down or up; either when absent. */
+  alt?: boolean;
+  /** Command alone, never Control, which with a letter belongs to the program in a terminal. */
+  withoutControl?: boolean;
 }
 
 export interface TypingShortcut {
@@ -83,6 +87,8 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
         if (metaRequired !== metaDown) continue;
         if (combo.shift && !event.shiftKey) continue;
         if (combo.withoutShift && event.shiftKey) continue;
+        if (combo.alt !== undefined && combo.alt !== event.altKey) continue;
+        if (combo.withoutControl && event.ctrlKey) continue;
         if (!comboMatches(event, combo)) continue;
         event.preventDefault();
         onFire();

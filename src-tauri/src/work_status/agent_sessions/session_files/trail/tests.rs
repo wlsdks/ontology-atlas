@@ -37,6 +37,44 @@ fn notification(at_ms: i64, task: &str, tool_use: &str) -> Value {
         "<task-notification>\n<task-id>{task}</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n<status>completed</status>\n</task-notification>")}})
 }
 
+fn says(at_ms: i64, text: &str) -> Value {
+    uses(at_ms, json!([{"type": "text", "text": text}]))
+}
+
+/// The time of the last command is not the time of the answer: an agent may answer and run nothing.
+#[test]
+fn an_answer_that_ran_nothing_has_its_own_time() {
+    let mut trail = Trail::default();
+    assert_eq!(trail.steps(true).answered_at_ms, None);
+    take(
+        &mut trail,
+        uses(
+            AT,
+            json!([tool("toolu_a", "Bash", json!({"command": "ls"}))]),
+        ),
+    );
+    take(&mut trail, result(AT + 1000, "toolu_a", false));
+    assert_eq!(
+        trail.steps(true).answered_at_ms,
+        None,
+        "a command is no answer"
+    );
+    take(&mut trail, says(AT + 60_000, "Done."));
+    assert_eq!(trail.steps(true).answered_at_ms, Some(AT + 60_000));
+    trail.take_earlier(
+        &[
+            read_record(says(AT - 60_000, "Before.").to_string().as_bytes(), true)
+                .expect("a record"),
+        ],
+        &mut 0,
+    );
+    assert_eq!(
+        trail.steps(true).answered_at_ms,
+        Some(AT + 60_000),
+        "the newest one's"
+    );
+}
+
 #[test]
 fn a_background_command_runs_until_its_notification() {
     let mut trail = Trail::default();

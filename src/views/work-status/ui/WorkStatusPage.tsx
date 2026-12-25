@@ -35,6 +35,7 @@ import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
 import { useAge } from './sessions/use-age';
 import { TimelineTab } from './timeline/TimelineTab';
+import { FOOT_CLASS } from './work/work-classes';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
@@ -48,6 +49,8 @@ const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHid
 /** In place of the Sessions tab on a Mac. Loaded when it is first shown, since it brings the terminal with it. */
 const WorkScreen = lazy(() => import('./work/WorkScreen'));
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
+/** On a Mac the sessions are on Work, which these tabs lead back to. */
+const COMPUTER_TABS = TABS.filter(tab => tab !== 'sessions');
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
 export function WorkStatusPage({ search: addressed }: { search: MonitorSearch }) {
@@ -95,11 +98,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
     if (picked === root) setReadAttempt(attempt => attempt + 1);
     else setChosen(picked);
   }
+  // Beside the shell's own way to open an ontology folder: each names the folder it opens.
   const chooseButton = (
     // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
     // baseline. The margin keeps the button from moving the name off the line it has on other pages.
     <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
-      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
+      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect(root ? 'chooseOtherCode' : 'pickerTitle')}</span>
     </Button>
   );
   const stagePage = (stage: ReactNode, meta?: ReactNode) => (
@@ -115,7 +119,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
   const beside = (page: ReactNode, says: string) =>
-    search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} chooseButton={chooseButton} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+    search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -168,10 +172,16 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   );
 }
 
+/** Work's own way to another folder, a line at its list's foot. */
+function ChooseLine({ hasFolder, onChoose }: { hasFolder: boolean; onChoose: () => void }) {
+  const t = useTranslations('codeFolder');
+  return <button type="button" data-testid="work-status-choose" onClick={onChoose} className={FOOT_CLASS}>{t(hasFolder ? 'chooseOtherCode' : 'pickerTitle')}</button>;
+}
+
 /** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
-function StartedTasks({ unusable, chooseButton, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; chooseButton: ReactNode; onChooseFolder: () => void }) {
+function StartedTasks({ unusable, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; onChooseFolder: () => void }) {
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
-  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={chooseButton} onChooseFolder={onChooseFolder} unusable={unusable} /></Suspense>;
+  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={<ChooseLine hasFolder={read.root !== ''} onChoose={onChooseFolder} />} onChooseFolder={onChooseFolder} unusable={unusable} /></Suspense>;
 }
 
 /** The system whose missing reads leave this tab with nothing to draw but that fact. */
@@ -187,7 +197,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
 }
 
-/** The four tabs of one repository under one toolbar. */
+/** One repository: Work on a Mac, and the tabs under one toolbar. */
 function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
@@ -201,14 +211,15 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  if (tab === 'sessions' && monitor.platform === 'macos') {
+  const isOnMac = monitor.platform === 'macos';
+  if (tab === 'sessions' && isOnMac) {
     const notice = isStopped || heldSinceMs !== null ? (
-      <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
+      <div className="px-4 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} onChooseFolder={onChooseFolder} /></Suspense>;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? <ChooseLine hasFolder onChoose={onChooseFolder} /> : null} onChooseFolder={onChooseFolder} /></Suspense>;
   }
   return (
     <main
@@ -220,7 +231,8 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
     >
       <PageHeaderBar
         frame="panes"
-        title={t('title')}
+        title={isOnMac ? t('startWork.computer') : t('title')}
+        parent={isOnMac ? { label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') } : undefined}
         meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
@@ -234,7 +246,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onCho
                 const next = TABS.find(candidate => candidate === key);
                 if (next) monitor.go.openTab(next);
               }}
-              items={TABS.map(key => ({
+              items={(isOnMac ? COMPUTER_TABS : TABS).map(key => ({
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,

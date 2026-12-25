@@ -141,6 +141,20 @@ fn register_operations<R: tauri::Runtime>(
             },
         ),
     );
+    compositions::work_changes::operations::register(
+        catalogue,
+        &compositions::work_changes::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+            std::sync::Arc::new({
+                let app = app.clone();
+                move |map, files| {
+                    open_vault::places_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files)
+                }
+            }),
+            harness_conflicts::holds_secrets,
+            git::environment_before_hardening,
+        ),
+    );
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -854,6 +868,16 @@ fn shutdown_for(event: &RunEvent) -> Shutdown {
         RunEvent::ExitRequested { .. } => Shutdown::StopAgents,
         RunEvent::Exit => Shutdown::StopAgentsAndFinishWork,
         _ => Shutdown::None,
+    }
+}
+
+impl From<&compositions::work_changes::operations::AskedMap> for open_vault::HeldMap {
+    fn from(map: &compositions::work_changes::operations::AskedMap) -> Self {
+        Self {
+            open_id: map.open_id,
+            revision: map.revision,
+            look: map.look,
+        }
     }
 }
 

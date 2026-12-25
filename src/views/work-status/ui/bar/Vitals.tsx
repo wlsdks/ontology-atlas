@@ -5,8 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
 import type { Monitor } from '../../model/monitor-view';
-import { diskFiguresOf, isLow } from '../resources/disk-row';
-import { diskNow, useDiskRun } from '../resources/disk-run';
+import { useLowDisk } from '../resources/use-low-disk';
 import { sessionColour } from './session-colour';
 import { heldSamples, NO_SAMPLES, vitalsOf, type Figure, type PortsVital, type Vital } from './computer-vitals';
 
@@ -109,7 +108,7 @@ export function Vitals({ monitor }: { monitor: Monitor }) {
   // Resources draws the same bars large, so its toolbar keeps the figures alone.
   const drawsMeter = address.tab !== 'resources';
   // The Disk block asks while Resources is open, and reads what could be cleared too.
-  const disk = diskNow(useDiskRun(root, visible && drawsMeter, false));
+  const freeGb = useLowDisk(root, visible && drawsMeter);
   const oldSinceMs = memory.kind === 'figure' ? memory.staleSinceMs : null;
   const age = oldSinceMs === null ? null : stepAgeOf(oldSinceMs, nowMs, 'noSign').text;
   return (
@@ -118,7 +117,7 @@ export function Vitals({ monitor }: { monitor: Monitor }) {
         <CpuOrMemory id="cpu" vital={cpu} drawsMeter={drawsMeter} meterClass="w-31.5 min-[1800.02px]:w-54" />
         <CpuOrMemory id="memory" vital={memory} drawsMeter={drawsMeter} meterClass="w-28 min-[1800.02px]:w-48" />
       </button>
-      {disk && isLow(disk) ? <DiskShort freeGb={diskFiguresOf(disk).freeGb} onOpen={() => go.openTab('resources')} /> : age ? <span data-testid="monitor-vitals-age">{t('age.ago', { age: t(age.key, age.values) })}</span> : <Ports vital={ports} onOpen={port => go.openTab('resources', { port })} />}
+      {freeGb !== null ? <DiskShort freeGb={freeGb} onOpen={() => go.openTab('resources')} /> : age ? <span data-testid="monitor-vitals-age">{t('age.ago', { age: t(age.key, age.values) })}</span> : <Ports vital={ports} onOpen={port => go.openTab('resources', { port })} />}
     </div>
   );
 }

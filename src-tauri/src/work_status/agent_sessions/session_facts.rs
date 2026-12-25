@@ -130,6 +130,11 @@ pub(crate) struct AgentSteps {
     pub(crate) question: Option<PlainText>,
     /// Input, cache-read and cache-creation tokens of the newest assistant record.
     pub(crate) context_tokens: Option<u64>,
+    /// Milliseconds since the epoch: the newest assistant record that uses no tool, so an answer
+    /// that ran nothing has a time too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub(crate) answered_at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

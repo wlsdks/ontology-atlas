@@ -24,15 +24,24 @@ export const waitsForPerson = (session: ListRow | null): session is ListRow => s
 /** Claude Code runs in the task's folder and Atlas did not open it: a second one there would meet it in one conversation. */
 export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session?.agent.tool === 'claudeCode' && session.endedAtMs === null && hasEnded(task);
 
+/** `unheard`: Claude Code had the time to load, and its own list names no session yet, so it asks something. */
+export type SeenDoing = AgentDoing | 'unheard';
+
+/** Longer than Claude Code takes to load and Monitor to read its list. */
+const LOADS_WITHIN_MS = 12_000;
+
+export const seenDoing = (doing: AgentDoing, startingSinceMs: number | undefined, nowMs: number): SeenDoing =>
+  doing === 'starts' && startingSinceMs !== undefined && nowMs - startingSinceMs >= LOADS_WITHIN_MS ? 'unheard' : doing;
+
 /**
  * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust
- * the folder; where that list is not read, or the session left it again, only its program is known to run.
+ * the folder, also where the list cannot be read: a first-time user has no session it could name. Where the
+ * person switched the list off, or the session left it again, only its program is known to run.
  */
 export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, sessionList: Monitor['sessionList']): AgentDoing {
   if (!task.terminals.some(runsAgent)) return 'rests';
   if (session?.agent.isListed) return session.agent.state === 'working' ? 'works' : 'rests';
-  const isListRead = sessionList === 'read' || sessionList === 'noSession';
-  return isListRead && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
+  return sessionList !== 'off' && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
 }
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
@@ -58,9 +67,9 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
     const inRepository = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
     const here = inRepository.length > 0 ? inRepository : elsewhere.filter((row) => row.agent.worktreeId === task.id);
     here.forEach((row) => ofTask.add(row));
-    // The board puts who needs the person first and an ended session last.
+    // The board puts who needs the person first and an ended session last. One that stands elsewhere and ran a command here says nothing of the task.
     const hasJustEnded = nowMs < (endedAtMs[task.id] ?? -Infinity) + READ_BEFORE_END_MS;
-    const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null) ?? null);
+    const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null && !row.agent.isVisitor) ?? null);
     return { kind: 'task', key: task.id, task, session };
   });
   const others = listed.filter((row) => !ofTask.has(row));

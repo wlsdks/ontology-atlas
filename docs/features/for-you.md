@@ -145,7 +145,7 @@ Needs input), and the waiting count stays on its tile.
 - Press Enter or the stage's first button on a kept document or a session, or Open the conversation on a
   request's card, to open where it
   is decided: the conversation on the screen that holds the card, the
-  document, or Monitor. The way to a question's concept on the map stands beside its path. A row settled elsewhere before the press opens nothing,
+  document, or Work. The way to a question's concept on the map stands beside its path. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
 - Press N, or Not now on the stage, to set a proposal aside: the row leaves,
@@ -212,7 +212,7 @@ Needs input), and the waiting count stays on its tile.
 - The typed words of a sent answer are gone from Atlas when the app closes; the conversation keeps
   them.
 - A Claude Code row has only the age since this page first saw it waiting,
-  and that clock is For you's own: Monitor's wait clock
+  and that clock is For you's own: Work's wait clock
   does not continue across the two pages. Atlas never reads what the session
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read

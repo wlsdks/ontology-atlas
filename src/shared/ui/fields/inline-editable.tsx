@@ -36,6 +36,9 @@ interface Props {
   isGone?: boolean;
   /** Says whether the open field holds words, so its page can stay for them. */
   onHoldsWords?: (holds: boolean) => void;
+  /** Opens the field at once, for a press that stands elsewhere; `onClosed` follows when it has saved or let go. */
+  startsOpen?: boolean;
+  onClosed?: () => void;
 }
 
 /**
@@ -58,8 +61,10 @@ export function InlineEditable({
   dataTestId,
   isGone = false,
   onHoldsWords,
+  startsOpen = false,
+  onClosed,
 }: Props) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startsOpen);
   const [saving, setSaving] = useState(false);
   const words = useWordsOverFile({ text: value }, saving);
   const draft = words.values.text;
@@ -88,6 +93,12 @@ export function InlineEditable({
       inputRef.current?.select();
     }
   }, [editing, multiline]);
+
+  const wasEditing = useRef(startsOpen);
+  useEffect(() => {
+    if (wasEditing.current && !editing) onClosed?.();
+    wasEditing.current = editing;
+  }, [editing, onClosed]);
 
   const enterEdit = () => {
     if (!editable || saving) return;

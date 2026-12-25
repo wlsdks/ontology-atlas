@@ -24,15 +24,12 @@ const oneSpaced = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
 /** Whether a command goes on past the words of its line: a second one after `&&`, a script, a word cut away. */
 export const goesOn = (line: StepLine | null): boolean => line !== null && line.full !== null && oneSpaced(line.words.join(' ')) !== oneSpaced(line.full);
 
-/** Whether an outside agent's request says more than that it waits. */
-export const isQuestionKnown = (ask: RunningAsk): boolean => ask.kind === 'atlas' || Boolean(ask.question || ask.push || ask.step?.step.line.full != null || ask.waitsFor === 'approval');
-
 /**
  * The question a request asks: the conversation card's own words, a plain push with how many
  * commits go where, or an outside agent's own question. An outside agent whose question is not
- * known says where to answer instead.
+ * known says `unknown` or, without it, where to answer instead.
  */
-export function useAskQuestion(): (ask: RunningAsk) => string {
+export function useAskQuestion(unknown?: string): (ask: RunningAsk) => string {
   const t = useTranslations('workStatus');
   const card = useTranslations('acpChat.permission');
   const where = useAskWhere();
@@ -43,7 +40,7 @@ export function useAskQuestion(): (ask: RunningAsk) => string {
       if (ask.step?.step.line.full != null) return card('commandTitle');
       const file = writtenFile(ask);
       if (file !== null) return t('ask.changeFile', { file });
-      return ask.waitsFor === 'approval' ? card('unknownTarget') : where(ask);
+      return ask.waitsFor === 'approval' ? (unknown ?? card('unknownTarget')) : where(ask);
     }
     const { question } = ask;
     if (question.kind === 'push') return t('ask.push', { count: question.count, remote: question.remote });

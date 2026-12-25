@@ -663,6 +663,7 @@ unowned_reads = [
   "git status: ontology_atlas::work_status::cleanup::plan",
   "git status: ontology_atlas::workarounds::fix_check::ground",
   "git status: project_source::git_state",
+  "git status: task_changes::listing",
   "git status: worktree_conflicts::worktrees",
   "process listing: ontology_atlas::acp::install::node::older",
   "process listing: ontology_atlas::work_status::cleanup",
