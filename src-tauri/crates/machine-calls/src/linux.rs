@@ -21,14 +21,14 @@ pub(crate) fn process_ids() -> Result<Vec<u32>, Unlisted> {
         .collect())
 }
 
-/// The record of `pid` when `uid` runs it.
+/// The record of `pid` while `uid` runs it.
 pub(crate) fn record_of(pid: u32, uid: u32) -> Option<ProcessRecord> {
     let owner = std::fs::metadata(format!("/proc/{pid}")).ok()?.uid();
     if owner != uid {
         return None;
     }
     let line = stat_line(pid).ok()?;
-    let stat = proc_stat::parse(&line)?;
+    let stat = proc_stat::parse(&line).filter(|stat| !stat.has_ended)?;
     Some(ProcessRecord {
         key: ProcessKey::of_record(pid, StartTime::of_ticks(stat.start_ticks)),
         parent: stat.parent,
@@ -45,9 +45,13 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
-/// Not asked for here: no terminal is held on this system.
-pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
-    Vec::new()
+pub(crate) fn on_terminal(device: u32) -> Vec<u32> {
+    let is_on_it = |pid: &u32| {
+        stat_line(*pid)
+            .is_ok_and(|line| proc_stat::parse(&line).is_some_and(|stat| stat.terminal == device))
+    };
+    let running = process_ids().unwrap_or_default();
+    running.into_iter().filter(is_on_it).collect()
 }
 
 pub(crate) fn leads_session(pid: u32) -> bool {
