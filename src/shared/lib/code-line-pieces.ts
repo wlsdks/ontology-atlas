@@ -1,8 +1,17 @@
+/** Where a character that draws nothing does its work: an emoji's form and its joins, and a join within Arabic or after a mark. */
+const AT_WORK = [
+  String.raw`(?<=\p{Extended_Pictographic}\p{Emoji_Modifier}?)[\uFE0E\uFE0F]`,
+  String.raw`(?<=[0-9#*])\uFE0F(?=\u20E3)`,
+  String.raw`(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})`,
+  String.raw`(?<=[\p{Script=Arabic}\p{M}])(?<![\uFE00-\uFE0F])[\u200C\u200D]`,
+].join("|");
+
 /**
- * Unicode's controls of direction, and every other control but the tab. Invisible, they reorder or hide
- * how a line reads, so code can show one thing and run another; each is drawn as its code point instead.
+ * Unicode's controls of direction, every other control but the tab, and every character that draws
+ * nothing. Unseen, they reorder or hide how a line reads, so code can show one thing and run another;
+ * each is drawn as its code point instead.
  */
-const CONTROL = /(?!\t)[\p{Bidi_Control}\p{Cc}]/gu;
+const CONTROL = new RegExp(String.raw`(?!\t|${AT_WORK})[\p{Bidi_Control}\p{Cc}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\uFFF9-\uFFFB]`, "gu");
 
 export type CodeLinePiece = { kind: "text"; text: string } | { kind: "control"; codePoint: string };
 
