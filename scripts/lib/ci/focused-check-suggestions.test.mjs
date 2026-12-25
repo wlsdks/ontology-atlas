@@ -138,7 +138,7 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
+      'pnpm rust:test -p mcp-server -p open-folder -p vault-document -p vault-screens',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',

@@ -458,27 +458,24 @@ fn move_file(scratch: &Scratch, from: &str, to: &str) {
 
 #[test]
 fn every_git_command_the_app_registers_is_swept_or_named() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let of_git: Vec<String> = fs::read_dir(crates)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|folder| {
-            let manifest = fs::read_to_string(folder.join("Cargo.toml")).unwrap_or_default();
-            folder.ends_with("git-review") || manifest.contains("cut_from = \"git-review\"")
-        })
-        .map(|folder| {
-            folder
-                .file_name()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .replace('-', "_")
-        })
-        .collect();
+    let of_git = [
+        "git_review",
+        "git_history",
+        "document_recheck",
+        "shown_changes",
+        "stopped_merge",
+    ];
     let registered: Vec<&str> = include_str!("../../../src/lib.rs")
         .lines()
         .filter_map(|line| line.trim().strip_suffix(',')?.split_once("::commands::"))
-        .filter(|(named, _)| of_git.iter().any(|one| one == named))
+        .filter(|(named, command)| {
+            let is_of_git = of_git.contains(named);
+            assert!(
+                is_of_git || !command.starts_with("git_"),
+                "add {named}, where {command} stands, to the crates swept here"
+            );
+            is_of_git
+        })
         .map(|(_, command)| command)
         .collect();
     assert!(registered.len() > READS.len());

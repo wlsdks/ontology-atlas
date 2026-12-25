@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { watch } from 'node:fs/promises';
 import { getPriority, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -221,7 +222,7 @@ describe('running a heavy command', () => {
     const step = `(trap 'sleep 0.5; exit 0' TERM; echo > '${started}'; while :; do sleep 0.1; done) & wait`;
     const run = spawn(process.execPath, [SELF, 'run', '--name', 'probe', '--', step], { env: leasing(directory), stdio: 'ignore' });
     const ended = new Promise((resolve) => { run.on('exit', resolve); });
-    while (!readdirSync(directory).includes('started')) await new Promise((resolve) => { setTimeout(resolve, 20); });
+    for await (const { filename } of watch(directory)) if (filename === 'started') break;
     run.kill('SIGTERM');
     await ended;
     const left = spawnSync('pgrep', ['-f', started], { encoding: 'utf8' }).stdout.trim();

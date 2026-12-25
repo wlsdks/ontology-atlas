@@ -67,9 +67,8 @@ const scripts = [...fileScripts, ...libScripts];
 
 /** Names Rust writes a value over before the script runs. */
 const FILLED_BY_RUST = Object.fromEntries(
-  readdirSync(verifyDir)
-    .filter((name) => name.endsWith('.rs'))
-    .flatMap((name) => [...readFileSync(join(verifyDir, name), 'utf8').matchAll(/"(__[A-Z_]+__)"/g)])
+  [libSource, ...readdirSync(verifyDir).filter((name) => name.endsWith('.rs')).map((name) => readFileSync(join(verifyDir, name), 'utf8'))]
+    .flatMap((source) => [...source.matchAll(/"(__[A-Z_]+__)"/g)])
     .map((match) => [match[1], 'readonly'] as const),
 );
 

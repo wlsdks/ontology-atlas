@@ -135,10 +135,10 @@ const RELEASE_4331_OTHER_FILES = [
 ];
 
 /** The v2.10.13 release (#4326) also moved the pinned CLI versions in the app's Rust source. */
-const RELEASE_4326_CLI = `diff --git a/src-tauri/crates/agent-hosting/src/acp/install/cli.rs b/src-tauri/crates/agent-hosting/src/acp/install/cli.rs
+const RELEASE_4326_CLI = `diff --git a/src-tauri/src/acp/install/cli.rs b/src-tauri/src/acp/install/cli.rs
 index 2c20607e8f..ae3920e550 100644
---- a/src-tauri/crates/agent-hosting/src/acp/install/cli.rs
-+++ b/src-tauri/crates/agent-hosting/src/acp/install/cli.rs
+--- a/src-tauri/src/acp/install/cli.rs
++++ b/src-tauri/src/acp/install/cli.rs
 @@ -9,9 +9,9 @@ const INSTALLABLE_CLI: &[(&str, &str)] = &[
      ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
      ("codex-acp", "@openai/codex@0.148.0"),
@@ -196,8 +196,8 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
     'package.json',
     'src-tauri/Cargo.lock',
     'src-tauri/Cargo.toml',
-    'src-tauri/crates/mcp-server/surface/registry.json',
     'src-tauri/crates/agent-hosting/src/acp-registry.json',
+    'src-tauri/crates/mcp-server/surface/registry.json',
     'src-tauri/tauri.conf.json',
   ]);
   const own = new Set([APP_PACKAGE, 'mcp-server']);
@@ -215,7 +215,7 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
 
 test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone is selected', () => {
   const diffs = parsePatch(RELEASE_4326_CLI);
-  const file = 'src-tauri/crates/agent-hosting/src/acp/install/cli.rs';
+  const file = 'src-tauri/src/acp/install/cli.rs';
   assert.equal(isVersionOnlyChange(file, diffs.get(file), new Set([APP_PACKAGE])), false);
   const outputs = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
   assert.deepEqual([outputs.crates, outputs.portable, outputs.windows], [APP_PACKAGE, false, false]);
@@ -368,14 +368,22 @@ test('this workspace: every file that selects a portable crate starts the Rust w
   for (const globs of filters) assert.deepEqual(selecting.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to the `paths:` list of windows-beta-check.yml');
 });
 
+test('a crate that reads a file of the crate beside it is selected with it', () => {
+  const packages = [pkg('tools', 'src-tauri/crates/tools'), pkg('agent', 'src-tauri/crates/agent'), pkg('hand-tools', 'src-tauri/crates/hand-tools')];
+  const texts = { agent: 'const LIST: &str = include_str!("../../tools/surface/registry.json");' };
+  const graph = withSourceReads(workspaceGraph({ workspace_members: packages.map(({ id }) => id), packages }, '/repo'), ({ name }) => [{ file: 'src/lib.rs', text: texts[name] ?? '' }]);
+  assert.deepEqual(planChanges([{ path: 'src-tauri/crates/tools/surface/registry.json' }], graph).crates.sort(), ['agent', 'tools']);
+  assert.deepEqual(planChanges([{ path: 'src-tauri/crates/hand-tools/src/lib.rs' }], graph).crates, ['hand-tools']);
+});
+
 test('this workspace: literals and member folders the crates read are found', () => {
   const root = process.cwd();
   const read = rustReadGraph();
   const of = (name) => read.packages.find((entry) => entry.name === name);
   assert.ok(of('automation-flow').testReads.includes('templates/organization'));
   assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
-  assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
-  assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');
+  assert.ok(of('vault-agent').deps.includes('mcp-server'), 'it includes the MCP surface registry');
+  assert.ok(of('vault-screens').deps.includes('organization-documents'), 'it reads its fixture folder');
   assert.equal(withDependents(['organization-documents'], read).has('map-layout'), false, 'a comment in the layout tests names its folder');
   assert.deepEqual(new Set(read.packages.map((entry) => entry.name)), new Set(Object.values(rustTestCrates(path.join(root, 'src-tauri'))).flat()));
 });

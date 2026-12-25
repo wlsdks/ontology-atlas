@@ -313,7 +313,6 @@ turn-judge = { path = "crates/turn-judge" }
 turn-engine = { path = "crates/turn-engine" }
 agent-protocol = { path = "crates/agent-protocol" }
 # The one owner of which processes run, for everything that shows them.
-machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
 terminal-host = { path = "crates/terminal-host" }

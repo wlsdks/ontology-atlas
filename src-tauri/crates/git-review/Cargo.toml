@@ -39,7 +39,6 @@ tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 dunce = "1.0"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
 uuid = { version = "1", features = ["v4"] }
 test-folder = { path = "../test-folder", optional = true }
 test-git-settings = { path = "../test-git-settings", optional = true }
@@ -53,6 +52,7 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSFileManager"] }
 
 [dev-dependencies]
+serde_json = "1.0.157"
 tauri = { version = "2.13.1", default-features = false, features = ["test"] }
 git-history = { path = "../git-history" }
 project-source = { path = "../project-source" }

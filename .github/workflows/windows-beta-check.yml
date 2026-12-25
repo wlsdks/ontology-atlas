@@ -45,6 +45,12 @@ on:
       # What selects a portable crate outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "messages/en/topology.json"
       - "src/shared/contract/**"
+      # Read by crates/agent-hosting: the slice that ends a switch, and the two files that repeat its lists.
+      - "docs/architecture/migration.md"
+      - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/shared/lib/agent-chat/tauri-acp.ts"
+      # Read by crates/analysis-archive-format.
+      - "src/entities/analysis-record/model/analysis-record.mts"
       # Read by crates/agent-programs/tests/no_name_outside.rs.
       - "src/features/acp-doctor/ui/use-agent-doctor.tsx"
       - "src/features/acp-session/model/quiet-turn/quiet-session.ts"

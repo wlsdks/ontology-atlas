@@ -13,7 +13,6 @@ import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '@/widgets/app
 const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = [];
 
 const ROOT = process.cwd();
-const RUST_ROOT = join(ROOT, 'src-tauri/src');
 /** The app's sources and those of each crate cut from it. */
 const RUST_ROOTS = ['src-tauri/src', ...areaCrates(ROOT).map((name) => `src-tauri/crates/${name}/src`)];
 const HOST_PATTERN = /https:\/\/([a-z0-9.-]+)/gi;

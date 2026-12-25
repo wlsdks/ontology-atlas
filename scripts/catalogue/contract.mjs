@@ -58,7 +58,7 @@ export function domains(root) {
 }
 
 /** The folders whose operations stand in the generated file of `domain`: its own, and of each crate its test asks for its list. */
-export function foldersWrittenBy(root, { operations }) {
+function foldersWrittenBy(root, { operations }) {
   const test = path.join(root, operations, 'generated_types_tests.rs');
   const asked = existsSync(test) ? [...readFileSync(test, 'utf8').matchAll(/\b(\w+)::operations::with_listed\(/g)] : [];
   return [operations, ...asked.map(([, name]) => `${CRATES}/${name.replaceAll('_', '-')}/src/operations`)];

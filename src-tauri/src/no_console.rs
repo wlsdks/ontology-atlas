@@ -31,9 +31,9 @@ mod tests {
             || name.ends_with("_tests.rs")
             || name == "test_support.rs"
             || relative
-                .parent()
-                .into_iter()
-                .flat_map(Path::components)
+                .components()
+                .rev()
+                .skip(1)
                 .filter_map(|part| part.as_os_str().to_str())
                 .any(|folder| {
                     folder == "tests" || folder == "test_support" || folder.ends_with("_tests")

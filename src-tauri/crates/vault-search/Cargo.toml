@@ -21,7 +21,6 @@ answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 granted-vault = { path = "../granted-vault" }
-machine-calls = { path = "../machine-calls" }
 model-calls = { path = "../model-calls" }
 vault-index = { path = "../vault-index" }
 # The commands stand beside what they call, and a pass tells the windows how far it is.

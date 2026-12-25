@@ -160,6 +160,16 @@ export const DECLARED_CLIMBS = {
     climbs: [],
     reads: ['tests/fixtures/git-screen'],
   },
+  'src-tauri/crates/session-reading/src/agent_sessions/tests.rs': {
+    why: 'holds the recorded answer to Rust; its `git` runs in a temporary folder, where it plants `.claude`',
+    climbs: [],
+    reads: ['tests/fixtures/git-screen'],
+    notRead: ['.claude'],
+  },
+  'src-tauri/crates/work-screen/src/work_status/worktrees/tests.rs': {
+    why: 'its `git` runs in a temporary folder, where it plants a worktree\'s record',
+    climbs: [],
+  },
   'src-tauri/crates/git-review/src/snapshot/tests.rs': {
     why: 'holds one recorded Git answer to Rust; its `git` runs in a temporary folder',
     climbs: [],
@@ -191,7 +201,7 @@ export const DECLARED_CLIMBS = {
   },
   'src-tauri/crates/vault-screens/src/open_vault/search/filters_tests.rs': {
     why: 'opens two vaults of the repository',
-    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join(path)'],
+    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")) .join("../../..") .join(path)'],
     reads: ['docs/ontology', 'samples/storefront'],
   },
   'src-tauri/src/transports/page/tests.rs': {
