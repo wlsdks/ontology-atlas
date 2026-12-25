@@ -76,11 +76,3 @@ export function useFollowOpenChoice(inFront: string | null): void {
     return () => window.removeEventListener('focus', read);
   }, []);
 }
-
-/** For a test, which has no other way to a page that was just loaded. */
-export function forgetOpenChoice(): void {
-  next?.();
-  next = null;
-  choice = null;
-  told = 0;
-}

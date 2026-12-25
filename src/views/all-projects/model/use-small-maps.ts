@@ -89,9 +89,3 @@ export function useSmallMaps(projects: readonly OpenProject[]): (path: string) =
 
   return (path) => held.get(path) ?? READING;
 }
-
-/** For a test, which has no other way to a page that was just loaded. */
-export function forgetSmallMaps(): void {
-  readAt = Number.NEGATIVE_INFINITY;
-  keep(new Map());
-}

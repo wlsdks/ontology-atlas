@@ -10,7 +10,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 import failures from '../../../../messages/en/failures.json';
 import projects from '../../../../messages/en/projects.json';
-import { forgetOpenChoice } from '../../../features/projects-folder/model/open-choice';
+import { readOpenChoice } from '../../../features/projects-folder/model/open-choice';
 import { PickedProjectsWindow } from './PickedProjectsWindow';
 
 const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -34,6 +34,8 @@ let whenOpened: Promise<void> | null = null;
 let mapped: readonly string[] = [];
 let change: ActFakes['projects_folder_change'];
 let pick = 0;
+/** Each answer about what is open is newer than the one before. */
+let number = 0;
 
 function show(picked: PickedProjects) {
   vault.pickedProjects = { ...picked, pick: (pick += 1) };
@@ -44,7 +46,7 @@ function show(picked: PickedProjects) {
       isOver: true,
     }),
     projects_folder_opened: async () => {
-      const told = { number: 1, opened };
+      const told = { number: (number += 1), opened };
       await whenOpened;
       return told;
     },
@@ -61,8 +63,13 @@ function show(picked: PickedProjects) {
 const goesTo = () => screenOn.navigate.mock.calls.map(([to]) => (to as { to: string }).to);
 const inFront = (root: string) => Object.assign(vault, { handle: { root }, status: 'loaded' });
 
-beforeEach(() => {
-  forgetOpenChoice();
+const nothingOpen = async () => {
+  runtime.invoke.mockImplementation(invokeOf({ projects_folder_opened: () => ({ number: (number += 1), opened: null }) }));
+  await readOpenChoice();
+};
+
+beforeEach(async () => {
+  await nothingOpen();
   holdRunning('chats', 0);
   mapped = ['/dev/a', '/dev/b'];
   screenOn.pathname = '/en/topology';
@@ -166,7 +173,7 @@ it('opens the first of the chosen that is still there, and leaves the open folde
   fireEvent.click(await screen.findByTestId('projects-window-open'));
   await waitFor(() => expect(vault.openAt).toHaveBeenCalledExactlyOnceWith('/dev/b', { isOfChoice: true }));
   cleanup();
-  forgetOpenChoice();
+  await nothingOpen();
   vault.openAt.mockReset();
   opened = left(openOne('a', true), openOne('b', true));
   show({ folder: '/dev', isOpen: false });

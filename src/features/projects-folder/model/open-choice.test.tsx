@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Opened, OpenProject } from '@/shared/contract/projects-folder';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-import { forgetOpenChoice, projectAround, readOpenChoice, useFollowOpenChoice, useOpenChoice } from './open-choice';
+import { projectAround, readOpenChoice, useFollowOpenChoice, useOpenChoice } from './open-choice';
 
 const app = vi.hoisted(() => ({ opened: vi.fn(), reopen: vi.fn() }));
 vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: app.reopen }));
@@ -13,12 +13,14 @@ const project = (path: string): OpenProject => ({ name: path.split(/[\\/]/).at(-
 const choice = (paths: string[], isLooking = false): Opened => ({ folder: '/dev', projects: paths.map(project), moved: [], new: [], isLooking, isKept: true });
 
 /** What the desk has; an answer tells it only where it is newer. */
-let desk: { number: number; opened: Opened | null };
-beforeEach(() => {
-  forgetOpenChoice();
-  desk = { number: 1, opened: null };
+let desk: { number: number; opened: Opened | null } = { number: 0, opened: null };
+const tell = (opened: Opened | null) => void (desk = { number: desk.number + 1, opened });
+beforeEach(async () => {
+  tell(null);
   app.opened.mockReset().mockImplementation(async (after: number) => ({ kind: 'ok', value: { number: desk.number, opened: desk.number > after ? desk.opened : null } }));
   app.reopen.mockReset().mockResolvedValue({ kind: 'ok', value: null });
+  await readOpenChoice();
+  app.opened.mockClear();
 });
 
 it('finds the project a place stands in, the inner one of two, and none beside it', () => {
@@ -32,7 +34,7 @@ it('finds the project a place stands in, the inner one of two, and none beside i
 });
 
 it('keeps what was told while nothing is newer or the question fails', async () => {
-  desk = { number: 2, opened: choice(['/dev/a']) };
+  tell(choice(['/dev/a']));
   const { result } = renderHook(useOpenChoice);
   await act(async () => void (await readOpenChoice()));
   expect(result.current?.projects).toHaveLength(1);
@@ -41,14 +43,14 @@ it('keeps what was told while nothing is newer or the question fails', async () 
   app.opened.mockResolvedValueOnce({ kind: 'failed', failure: {} });
   await act(async () => void (await readOpenChoice()));
   expect(result.current?.projects).toHaveLength(1);
-  desk = { number: 3, opened: null };
+  tell(null);
   await act(async () => void (await readOpenChoice()));
   expect(result.current).toBeNull();
 });
 
 it('asks for the choice of before by the folder in front, once, and not where it is open', async () => {
   app.reopen.mockImplementation(async () => {
-    desk = { number: 2, opened: choice(['/dev/a', '/dev/b']) };
+    tell(choice(['/dev/a', '/dev/b']));
     return { kind: 'ok', value: null };
   });
   const { result, rerender } = renderHook(({ inFront }: { inFront: string | null }) => {
@@ -70,7 +72,7 @@ it('reads it again when the person comes back to the window', async () => {
     return useOpenChoice();
   });
   await act(async () => {});
-  desk = { number: 2, opened: choice(['/dev/a']) };
+  tell(choice(['/dev/a']));
   await act(async () => void window.dispatchEvent(new Event('focus')));
   expect(result.current?.projects).toHaveLength(1);
 });
