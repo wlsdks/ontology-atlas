@@ -1,5 +1,5 @@
-import type { AgentStartInput, ConversationsActs, ConversationsStreams } from '@/shared/contract/conversations';
-import { offer, press, type Offer, type Pressed } from '@/shared/lib/atlas-client/act';
+import type { AgentChoiceInput, AgentEndInput, AgentPromptInput, AgentStartInput, ConversationsActs, ConversationsStreams, RequestAnswerInput } from '@/shared/contract/conversations';
+import { offer, offerAndPress, press } from '@/shared/lib/atlas-client/act';
 import { call, type Acts, type Sent } from '@/shared/lib/atlas-client/call';
 
 declare module '@/shared/lib/atlas-client/call' {
@@ -12,18 +12,17 @@ declare module '@/shared/lib/atlas-client/call' {
 /** What became of a press of one target. `code` is `null` where nobody can tell whether it was carried out. */
 export type Ended<Did> = { kind: 'done'; did: Did } | { kind: 'refused'; code: string | null };
 
-function endedOf<Name extends keyof Acts>(pressed: Pressed<Name>): Ended<Acts[Name]['did']> {
+function endedOf<Name extends keyof Acts>(pressed: Awaited<ReturnType<typeof offerAndPress<Name>>>): Ended<Acts[Name]['did']> {
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
   const became = pressed.kind === 'ok' ? pressed.value[0] : undefined;
   if (became?.kind === 'done') return { kind: 'done', did: became.did };
   return { kind: 'refused', code: became?.kind === 'not-done' ? became.failure.code : null };
 }
 
-/** Offers an act and presses it at once: the person's press is what called it. */
-export async function act<Name extends keyof ConversationsActs>(name: Name, input: Sent<Acts[Name]['input']>): Promise<Ended<Acts[Name]['did']>> {
-  const offered = await offer(name, input);
-  return offered.kind === 'ok' ? endedOf(await press(offered.value)) : { kind: 'refused', code: offered.failure.code };
-}
+export const askAgent = async (input: Sent<AgentPromptInput>) => endedOf(await offerAndPress('agent_prompt', input));
+export const answerRequest = async (input: Sent<RequestAnswerInput>) => endedOf(await offerAndPress('request_answer', input));
+export const chooseForAgent = async (input: Sent<AgentChoiceInput>) => endedOf(await offerAndPress('agent_choice', input));
+export const endConversation = async (conversation: string, keeps: AgentEndInput['keeps'] = 'nothing') => endedOf(await offerAndPress('agent_end', { conversation, keeps }));
 
 export type StartOffered = { kind: 'offered'; conversation: string; begin: () => Promise<Ended<null>> } | { kind: 'refused'; code: string };
 
@@ -31,7 +30,7 @@ export type StartOffered = { kind: 'offered'; conversation: string; begin: () =>
 export async function offerStart(input: Sent<AgentStartInput>): Promise<StartOffered> {
   const offered = await offer('agent_start', input);
   if (offered.kind === 'failed') return { kind: 'refused', code: offered.failure.code };
-  const start: Offer<'agent_start'> = offered.value;
+  const start = offered.value;
   return { kind: 'offered', conversation: start.shown.conversation, begin: async () => endedOf(await press(start)) };
 }
 
@@ -63,7 +62,7 @@ export async function takeLeftBehind(window: string, wanted: Wanted | null): Pro
       && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
       && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
     if (taken !== null) heldHere.add(taken);
-    await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => act('agent_end', { conversation, keeps: 'nothing' })));
+    await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation)));
   })();
   await leftBehind;
   return taken;

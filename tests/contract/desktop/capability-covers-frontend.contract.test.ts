@@ -14,7 +14,7 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  * Detectors match static `from` imports and dynamic `import()`. `Image` and `TrayIcon` extend
  * `Resource`, so they need its grant too; `Channel` is not a `Resource` and needs no new permission.
  */
-const REQUIREMENTS: { label: string; detect: RegExp; needs: string[] }[] = [
+const REQUIREMENTS: { label: string; detect: Pick<RegExp, 'test'>; needs: string[] }[] = [
   {
     label: "`Resource` from @tauri-apps/api/core",
     // The import name, a subclass, or a direct construction. `invoke`/`isTauri` from the
@@ -44,7 +44,13 @@ const REQUIREMENTS: { label: string; detect: RegExp; needs: string[] }[] = [
   },
   {
     label: '@tauri-apps/api/window',
-    detect: /(?:from|import\s*\()\s*['"]@tauri-apps\/api\/window['"]/,
+    // The window's name stands in the page already: `getCurrentWindow().label` asks Rust for nothing.
+    detect: {
+      test: (body: string) =>
+        /(?:from|import\s*\()\s*['"]@tauri-apps\/api\/window['"]/.test(body) &&
+        !(/import\s*\{\s*getCurrentWindow\s*\}\s*from\s*['"]@tauri-apps\/api\/window['"]/.test(body) &&
+          (body.match(/\bgetCurrentWindow\b(?!\(\)\.label\b)/g) ?? []).length === 1),
+    },
     needs: ['core:window:default'],
   },
   {
@@ -126,6 +132,15 @@ describe('the window capability covers what the frontend actually calls', () => 
         `Add the permission to src-tauri/capabilities/default.json AND to the reviewed list in ` +
         `scripts/desktop/check-desktop-readiness.mjs, naming the caller.`,
     ).toEqual([]);
+  });
+
+  it.each([
+    ['the name alone', 'const name = getCurrentWindow().label;', false],
+    ['a command of the window', 'void getCurrentWindow().minimize();', true],
+    ['the window kept for later', 'const label = getCurrentWindow().label; const kept = getCurrentWindow();', true],
+  ])('asks for the window permission only where the page commands it: %s', (_, use, asks) => {
+    const rule = REQUIREMENTS.find((item) => item.label === '@tauri-apps/api/window')!;
+    expect(rule.detect.test(`import { getCurrentWindow } from '@tauri-apps/api/window';\n${use}`)).toBe(asks);
   });
 
   it('does not demand a permission for Channel, which is not a Resource', () => {

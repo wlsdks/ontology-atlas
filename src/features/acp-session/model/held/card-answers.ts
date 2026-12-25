@@ -6,7 +6,7 @@ import type { PendingPermission } from '../permissions/ask-permission';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import type { StartWishes } from './start-input';
-import { act } from './conversation-calls';
+import { answerRequest } from './conversation-calls';
 import { shownRequest } from './shown-card';
 import { STILL_OPEN } from './shown-rows';
 import type { HeldTurn } from './held-turn';
@@ -46,7 +46,7 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
     const send = async () => {
       settling = null;
       if (isStale()) return;
-      const sent = await act('request_answer', { conversation, card: card.id, option, allowsLaterRemovals });
+      const sent = await answerRequest({ conversation, card: card.id, option, allowsLaterRemovals });
       const isTaken = sent.kind === 'done' || (sent.code === null && isAllowed);
       if (isWrite && isTaken) receipts.decided(asked, isAllowed ? 'allowed' : 'rejected', runtimeId, isStale());
       if (sent.kind !== 'done' && !isStale()) {

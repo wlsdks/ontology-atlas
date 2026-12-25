@@ -7,7 +7,7 @@ import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart } from '../turns/acp-turn';
-import { act } from './conversation-calls';
+import { askAgent } from './conversation-calls';
 import { endingOf, newTurn, tellObserver, turnWrites, type HeldTurn, type TurnTerms } from './held-turn';
 import type { RowsReader } from './shown-rows';
 
@@ -188,7 +188,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     const notSent = async () => {
       const why = await heldBack(current, guard, generation);
       if (why !== null) return why;
-      const sent = await act('agent_prompt', {
+      const sent = await askAgent({
         conversation, text, shown: shownAs ?? null, author: author === 'person' ? 'person' : 'atlas',
         readsOnly: terms.readOnly || terms.investigation, isOnTheOrganization: false, wantsLargeAnswers: terms.observer !== null,
       });

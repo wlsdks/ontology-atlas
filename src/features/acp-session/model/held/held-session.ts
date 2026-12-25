@@ -19,7 +19,7 @@ import type { AcpSlashCommand } from '../session-choices/slash-commands';
 import type { AcpSessionSummary } from '../session-summaries';
 import { isErrorEcho } from '../trouble/error-echo';
 import { createCardAnswers } from './card-answers';
-import { act, noteHeldHere, offerStart, takeLeftBehind } from './conversation-calls';
+import { chooseForAgent, endConversation, noteHeldHere, offerStart, takeLeftBehind } from './conversation-calls';
 import { take } from './held-conversation';
 import { noteLargeAnswer } from './held-turn';
 import { createTurns, type RequestAuthor, type TurnWishes } from './held-turns';
@@ -337,14 +337,14 @@ export function createHeldSession(first: HeldSessionOptions) {
     if (isStale()) return;
     fetched = null;
     const [left] = await Promise.all([takeLeftBehind(windowLabel(), wantsLeft(vaultRoot)), tellAsking(), ending]);
-    if (isStale()) return void (left && act('agent_end', { conversation: left, keeps: 'nothing' }));
+    if (isStale()) return void (left && endConversation(left));
     if (left !== null) return attach(left);
     const offered = await offerStart(startInput({ ...wishes, vaultRoot }, { conversation, opens, hasLostItsMode }));
     if (offered.kind === 'refused') return fail(offered.code);
     if (isStale()) return;
     noteHeldHere(offered.conversation);
     const began = await offered.begin();
-    if (isStale()) return void act('agent_end', { conversation: offered.conversation, keeps: 'nothing' });
+    if (isStale()) return void endConversation(offered.conversation);
     // The app holds the conversation of a program that did not start, and tells why.
     if (began.kind === 'refused' && began.code !== 'agent-program-failed') {
       if (began.code === null) void endAgent(offered.conversation, 'nothing', false);
@@ -360,7 +360,7 @@ export function createHeldSession(first: HeldSessionOptions) {
 
   /** Every ending of the agent passes here, so one that nobody was `asked` about says what else it ended. */
   const endAgent = async (conversation: string, keeps: 'nothing' | 'what-was-said', running: boolean | null) => {
-    const asked = act('agent_end', { conversation, keeps });
+    const asked = endConversation(conversation, keeps);
     ending = asked;
     const ended = await asked;
     if (ended.kind === 'refused' && ended.code !== 'conversation-gone') reportWebviewError('unhandledrejection', new Error(`agent_end: ${ended.code ?? 'unknown'}`));
@@ -434,7 +434,7 @@ export function createHeldSession(first: HeldSessionOptions) {
   const choose = async (of: { kind: 'model'; model: string } | { kind: 'mode'; mode: string }) => {
     if (!held) return;
     choosing += 1;
-    await act('agent_choice', { conversation: held.conversation, of });
+    await chooseForAgent({ conversation: held.conversation, of });
     choosing -= 1;
   };
 

@@ -25,7 +25,7 @@ number this file adds has an id that starts with `pj-` and is listed in section 
 
 ---
 
-**What runs today.** Of the client, `call`, `offer`, `press` and `openStream` (`src/shared/lib/atlas-client/`), the generated
+**What runs today.** Of the client, `call`, `offer`, `press`, `offerAndPress` and `openStream` (`src/shared/lib/atlas-client/`), the generated
 types, one sentence table for failures, and the fake that the compiler checks. `useFact`, `useAct`,
 `whenKnown`, `FactView` and `treatmentOf` do not exist. The rules marked *Withdrawn with S08*
 are the plan for the day the first signal is built; streams come with S16.
