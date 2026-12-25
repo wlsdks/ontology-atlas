@@ -862,9 +862,10 @@ fn an_area_crate_has_no_lint_file_of_its_own() {
         .iter()
         .filter(|package| is_an_area(package))
         .filter_map(|package| {
-            let folder = Path::new(package["manifest_path"].as_str()?).parent()?;
+            let name = package["name"].as_str()?;
+            let folder = crates_folder().join(name);
             let hides = ["clippy.toml", ".clippy.toml"].map(|file| folder.join(file).exists());
-            area_offence(package["name"].as_str()?, hides.contains(&true))
+            area_offence(name, hides.contains(&true))
         })
         .collect();
     assert!(offences.is_empty(), "{}", offences.join("\n"));
