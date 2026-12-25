@@ -68,7 +68,10 @@ process the same thing.
 - **A cue is an operation, and not an act.** It is a small effect on the person's own screen that keeps
   nothing and that nothing depends on, as a notification: there is no target to offer, nothing to verify and
   nothing to settle. It is answered at once, as a query is. What changes a file, a program, a repository
-  or another computer is an act. Until S16 only the page calls the dispatcher; the slice that adds a second kind of caller gives the cue its row
+  or another computer is an act.
+  Two cues do reach an agent, because each only takes power away and must never be refused or wait:
+  `agent_turn_stop` stops the turn the person saw, and `agents_asking` tells every conversation the setting
+  Ask before every write. Each writes one cell in memory. Until S16 only the page calls the dispatcher; the slice that adds a second kind of caller gives the cue its row
   in the table of section 5, and `dispatch` does not compile with a second kind of caller before that is
   decided.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -584,8 +587,7 @@ reads the log, until it quits; so a press on a disk that filled up since finds t
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
-never as text, which may name a path. Not built: the kind of any other caller on a line, step lines, and the unrecorded stop,
-which the first stop that is an act brings (S16, S17).
+never as text, which may name a path. Not built: the kind of any other caller on a line, and step lines.
 
 **A full disk: the line may follow the change, for output that is made again.** An act that clears build
 output is needed most when the disk is full, and the line it could not write would keep it from making the
@@ -637,7 +639,10 @@ The plan, for what is not said above:
   again is the built exception above.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
-- **The one planned exception: an unrecorded stop** (record D7, decided by the owner on 2026-12-21). A full
+- **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for `agent_end` alone, by
+  `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
+  output that is made again, and an answer without any line says so. A turn is stopped by a cue, which needs
+  none. The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
