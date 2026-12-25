@@ -1,8 +1,8 @@
 use atlas_contract::{Why, wire};
 
 use crate::facts::Fact;
-use crate::mandate::{Mandate, Revision, TurnId};
-use crate::question::{Answers, Asked, ShownHash};
+use crate::mandate::Mandate;
+use crate::question::{Answers, Question, ShownHash};
 
 /// What becomes of one request of an agent.
 #[derive(Debug, PartialEq, Eq)]
@@ -98,8 +98,7 @@ pub enum Refusal {
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
 pub struct JudgedAllow {
-    turn: TurnId,
-    revision: Revision,
+    under: Box<Mandate>,
     answers: Answers,
     allowed: Allowed,
 }
@@ -107,8 +106,7 @@ pub struct JudgedAllow {
 impl JudgedAllow {
     pub(crate) fn under(mandate: &Mandate, answers: Answers, allowed: Allowed) -> Self {
         Self {
-            turn: mandate.turn().clone(),
-            revision: mandate.revision(),
+            under: Box::new(mandate.clone()),
             answers,
             allowed,
         }
@@ -117,19 +115,23 @@ impl JudgedAllow {
     /// Whether the mandate was narrowed since, or is another turn's: then nothing may be answered
     /// with it.
     pub fn is_stale(&self, mandate: &Mandate) -> bool {
-        self.turn != *mandate.turn() || self.revision != mandate.revision()
+        *self.under != *mandate
     }
 
-    /// Whether this is the request that was judged, with what was shown then.
-    pub fn is_for(&self, conversation: &str, asked: Asked<'_>) -> bool {
-        let (Answers::AProgram { request, shown, .. } | Answers::ItsOwnTurn { request, shown }) =
-            &self.answers
-        else {
-            return false;
+    /// Whether this is the request that was judged, with what was shown and offered then.
+    pub fn is_for(&self, conversation: &str, question: Question<'_>) -> bool {
+        let (judged, shown, asked, options) = match (&self.answers, question) {
+            (Answers::AProgram { request, shown, .. }, Question::OfAProgram { asked, options }) => {
+                (request, shown, asked, options)
+            }
+            (Answers::ItsOwnTurn { request, shown }, Question::OfItsOwnTurn(asked)) => {
+                (request, shown, asked, &[][..])
+            }
+            _ => return false,
         };
-        self.turn.conversation == conversation
-            && request == asked.id
-            && *shown == ShownHash::of(asked.shown)
+        self.under.turn().conversation == conversation
+            && judged == asked.id
+            && *shown == ShownHash::of(asked.shown, options)
     }
 
     pub const fn answers(&self) -> &Answers {

@@ -27,9 +27,7 @@ fn page_asks(sessions: &AcpSessions, id: &str, method: &str) {
 }
 
 fn agent_says(sessions: &AcpSessions, id: &str, line: &str) {
-    sessions
-        .agent_said(id, line, |_| Ok(()))
-        .expect("an agent line");
+    sessions.hears(id, line, |_| Ok(())).expect("an agent line");
 }
 
 fn agent_answers(sessions: &AcpSessions, id: &str) {

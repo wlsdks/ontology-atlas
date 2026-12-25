@@ -4,6 +4,10 @@ import type { Refusal } from '../../model/work/work-desk';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;
 
+/** What the page of a folder that is not in its place says already. */
+const SAID_OF_PLACE: ReadonlySet<Refusal['is']> = new Set(['notGranted', 'notItsCheckout', 'folderUnfinished', 'folderUnknown', 'folderReplaced', 'folderMoved', 'folderGone']);
+export const isAboutPlace = ({ is }: Refusal): boolean => SAID_OF_PLACE.has(is);
+
 /** Why nothing was started or changed, and what the person can do about it. */
 export function useRefusalWords(): (why: Refusal) => string {
   const t = useTranslations('workStatus.startWork');

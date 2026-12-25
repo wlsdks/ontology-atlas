@@ -76,7 +76,7 @@ test.describe("Monitor's field of files", () => {
 
   test("asks for the name of the grey dot under the pointer, and for no other", async ({ page }) => {
     const paths = pathsOf(LARGE);
-    const lit = workOf(paths, WHO).filter(({ uncommitted }) => uncommitted!.length > 0);
+    const lit = workOf(paths, WHO);
     const laid = await openField(page, paths, () => lit);
     await expect(lights(page)).toHaveAttribute("data-lit", String(new Set(lit.map(({ path }) => path)).size));
     expect(await askedNames(page)).toEqual([]);
@@ -85,7 +85,7 @@ test.describe("Monitor's field of files", () => {
     const grey = paths.filter((path) => path.startsWith("docs/records/") && !isLit.has(path))[40]!;
     await pointAt(page, laid, grey);
     await expect(page.getByTestId("field-dot-name")).toHaveText(grey);
-    await pointAt(page, laid, lit.find(({ uncommitted }) => uncommitted!.length > 1)!.path);
+    await pointAt(page, laid, lit.find(({ uncommitted }) => uncommitted.length > 1)!.path);
     await expect(card(page)).toBeVisible();
     await expect(page.getByTestId("field-dot-name")).toHaveCount(0);
     expect(await askedNames(page)).toEqual([{ repositoryPath: expect.any(String), generation: 50, dot: laid.dotOf.get(grey) }]);

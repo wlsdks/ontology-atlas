@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::blocking::run_blocking;
+use crate::vault::merged_looks::SeenMerges;
 use crate::vault::scope::canonical_root;
 
 /// The record format, and the name of this build's folder; another value reads as no record.
@@ -158,11 +159,11 @@ impl LastPlace {
 }
 
 /// The file's key for a folder: a digest of its path, so the file names no folder by itself.
-fn key_of(root: &Path) -> String {
+pub(super) fn key_of(root: &Path) -> String {
     crate::lower_hex::lower_hex(&Sha256::digest(root.to_string_lossy().as_bytes()))
 }
 
-fn now_ms() -> u64 {
+pub(super) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| {
@@ -178,7 +179,8 @@ pub(crate) struct PlacesStore {
     earlier: Option<PathBuf>,
 }
 
-static LOCK: Mutex<()> = Mutex::new(());
+/// `merged_looks` holds it too: a folder's places are written by one at a time.
+pub(super) static LOCK: Mutex<()> = Mutex::new(());
 static STORE: OnceLock<PathBuf> = OnceLock::new();
 
 /// Where builds before format folders kept the records, `<app data>/last-places.json`; this
@@ -332,8 +334,9 @@ impl PlacesStore {
     }
 }
 
-/// A folder taken off the app's folder list loses its last place.
+/// A folder taken off the app's folder list loses its last places.
 pub(crate) fn forget(root: &Path) {
+    super::merged_looks::forget(&crate::verbatim::as_once_canonical(root));
     if let Ok(store) = store() {
         store.forget_unlisted(root);
     }
@@ -349,12 +352,23 @@ pub(crate) async fn last_place_read(root_path: String) -> Result<Option<LastPlac
     .await
 }
 
-/// Keeps `record` as the granted folder's last place.
+/// A place on the map, or in the merged changes. Neither has a field of the other's.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum PlaceLeft {
+    Map(LastPlace),
+    Merged(SeenMerges),
+}
+
+/// Keeps `record` as where the person last was in the granted folder.
 #[tauri::command]
-pub(crate) async fn last_place_write(root_path: String, record: LastPlace) -> Result<(), String> {
+pub(crate) async fn last_place_write(root_path: String, record: PlaceLeft) -> Result<(), String> {
     run_blocking(move || {
         let root = canonical_root(&root_path)?;
-        store()?.write(&root, record, now_ms()).map(|_| ())
+        match record {
+            PlaceLeft::Map(place) => store()?.write(&root, place, now_ms()).map(|_| ()),
+            PlaceLeft::Merged(seen) => super::merged_looks::keep(&root, seen),
+        }
     })
     .await
 }

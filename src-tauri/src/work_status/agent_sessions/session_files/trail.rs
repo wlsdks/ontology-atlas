@@ -1,8 +1,7 @@
 //! An agent's steps of the last 15 minutes from its session file, read only while the steps read
 //! is on (`a4745bcf`, `4d90ba17`): each tool use's name and command or target as the command-line
-//! rule reduces it, when it began and ended, whether its result was marked an error and the files
-//! it named, the background commands
-//! still running, an open question and the context size. Held in memory only; a tool result's
+//! rule reduces it, when it began and ended and whether its result was marked an error, the
+//! background commands still running, an open question and the context size. Held in memory only; a tool result's
 //! content, message text and every input field outside the closed list never reach it.
 
 #[cfg(test)]
@@ -17,11 +16,9 @@ use super::super::plain_text::PlainText;
 use super::super::session_facts::{AgentStep, AgentSteps};
 use super::records::{Record, ToolUse};
 use crate::work_status::command_line::{
-    DESCRIPTION_MAX_CHARS, NamedFile, StepLine, empty_line, files_opened, masked_line,
-    read_command, target_line,
+    DESCRIPTION_MAX_CHARS, StepLine, empty_line, masked_line, read_command, target_line,
 };
 use crate::work_status::step_trail::{KnownStep, TrailLine, WINDOW_MS};
-use crate::work_status::tracked_files::Act;
 
 /// The steps an opened agent lists.
 pub(crate) const RECENT_KEPT: usize = 8;
@@ -220,7 +217,6 @@ impl Trail {
                 started_at_ms: at_ms,
                 ended_at_ms: end.map(|(ended_ms, _)| ended_ms),
                 failed: end.is_some_and(|(_, is_error)| is_error),
-                named: files_of(tool_use, cwd),
             }),
             full: line.full,
             question: (tool_use.name == QUESTION_TOOL)
@@ -339,15 +335,6 @@ impl Trail {
             .collect()
     }
 
-    /// The paths the steps held named.
-    #[cfg(test)]
-    pub(crate) fn opened(&self) -> Vec<std::path::PathBuf> {
-        self.steps
-            .values()
-            .flat_map(|held| held.step.named.iter().map(|file| file.path.clone()))
-            .collect()
-    }
-
     /// What the page gets; `with_question`: a lead agent's, never a subagent's.
     pub(crate) fn steps(&self, with_question: bool) -> AgentSteps {
         let question = with_question
@@ -369,33 +356,6 @@ impl Trail {
             context_tokens: self.context_tokens,
         }
     }
-}
-
-/// The files a tool use named for certain: a file tool's own path, or those of its command. A
-/// command left running in the background names none, since its failure would not be seen.
-fn files_of(tool_use: &ToolUse, cwd: Option<&Path>) -> Vec<NamedFile> {
-    let input = &tool_use.input;
-    let (path, act) = match tool_use.name.as_str() {
-        "Bash" if !input.run_in_background => {
-            return input
-                .command
-                .as_deref()
-                .map_or_else(Vec::new, |command| files_opened(command, cwd));
-        }
-        "Read" => (&input.file_path, Act::Read),
-        "Edit" | "Write" | "MultiEdit" => (&input.file_path, Act::Change),
-        "NotebookEdit" => (&input.notebook_path, Act::Change),
-        _ => return vec![],
-    };
-    let path = path.as_deref().map(Path::new).and_then(|path| {
-        if path.is_absolute() {
-            return Some(path.to_path_buf());
-        }
-        Some(cwd?.join(path))
-    });
-    path.map(|path| NamedFile { path, act })
-        .into_iter()
-        .collect()
 }
 
 /// A tool's shown name: an MCP tool by its own name, without its server's; at most 40 characters.

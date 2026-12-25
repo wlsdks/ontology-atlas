@@ -2,7 +2,7 @@ use super::*;
 
 /// [`super::wait_tree`] on a thread of the test, for a program whose output nobody reads.
 fn wait_tree(child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
-    tauri::async_runtime::block_on(super::wait_tree(child, key, std::future::pending()))
+    tauri::async_runtime::block_on(super::wait_tree(child, key))
 }
 
 /// Reaping is asynchronous.
@@ -228,6 +228,23 @@ fn a_stop_of_a_watched_agent_succeeds_and_leaves_nothing_running() {
     let _ = watcher.join();
     assert!(all_gone(key, &started), "a program outlived its agent");
     assert_eq!(stopped, Ok(()));
+}
+
+/// The agent closes its output first and ends within the second a Stop gives it, but not at once.
+#[cfg(unix)]
+#[test]
+fn a_stop_of_a_watched_agent_that_is_slow_to_exit_succeeds() {
+    for pause in ["0.6", "0.7", "0.85"] {
+        let script = format!("trap 'exec >&-; sleep {pause}; exit' TERM; sleep 30 & echo $!; wait");
+        let (agent, key, started) = stand_in_agent(&script, 1);
+        let watcher = std::thread::spawn(move || wait_tree(agent, key));
+
+        let stopped = terminate_tree(key);
+
+        let _ = watcher.join();
+        assert!(all_gone(key, &started), "a program outlived its agent");
+        assert_eq!(stopped, Ok(()), "after {pause} s");
+    }
 }
 
 /// A program that listens for one `TERM`, as `process.once('SIGTERM')` does: it saves for 200 ms into

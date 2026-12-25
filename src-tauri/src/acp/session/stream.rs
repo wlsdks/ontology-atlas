@@ -1,7 +1,7 @@
 //! What an agent program says, as the page's stream: its lines, its exit, its first download.
 
 use super::AcpSessions;
-use super::agent_process::{terminate_tree, wait_tree};
+use super::agent_process::wait_tree;
 use super::bounded_line::{BoundedLine, Line, MAX_LINE_BYTES};
 use super::start::Started;
 use serde::Serialize;
@@ -59,10 +59,10 @@ impl<R: Runtime> LineWatch<R> {
                 let Some(sessions) = app.try_state::<AcpSessions>() else {
                     return;
                 };
-                if let Err(err) = sessions.agent_said(session_id, line, terminate_tree) {
-                    log::warn!(
-                        "acp session {session_id} asked with no screen and kept running: {err}"
-                    );
+                let named = format!("acp session {session_id}, which asked with no screen,");
+                match sessions.agent_said(session_id, line) {
+                    Ok(ending) => ending.run(app, named),
+                    Err(err) => log::warn!("{named} kept running: {err}"),
                 }
             }
             Self::EarlyLines(sink) => {
@@ -125,7 +125,7 @@ pub(super) fn tell_page(app: &AppHandle, started: Started, on_event: AcpStream) 
     // The first stderr lines go to the exit log; silence is itself the clue.
     let early = Arc::new(Mutex::new(Vec::new()));
     let started_at = Instant::now();
-    let mut said = tauri::async_runtime::spawn(pass_lines(
+    let said = tauri::async_runtime::spawn(pass_lines(
         on_event.clone(),
         stdout,
         |line| AcpStreamEvent::Message { line },
@@ -154,10 +154,7 @@ pub(super) fn tell_page(app: &AppHandle, started: Started, on_event: AcpStream) 
     // announces the exit. Until all is ended a Stop or a quit still finds it.
     let (app, id) = (app.clone(), session_id.clone());
     drop(tauri::async_runtime::spawn(async move {
-        let exit = wait_tree(child, key, async {
-            let _ = (&mut said).await;
-        })
-        .await;
+        let exit = wait_tree(child, key).await;
         let code = exit.ok().and_then(|status| status.code());
         if !said.inner().is_finished() {
             let _ = tokio::time::timeout(LAST_LINES_WAIT, said).await;

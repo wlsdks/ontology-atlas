@@ -4,8 +4,12 @@ export type ResourceSize = 's' | 'm' | 'w';
 export interface ResourceForm {
   bar: number;
   ports: number;
-  /** A port's row at its tallest. */
-  portRow: number;
+  /** The plate of a server's bar, with its port numbers. */
+  portPlate: number;
+  /** The first line of a server's bar. */
+  serverBar: number;
+  /** Cells of apps in a row. */
+  appCells: number;
   name: number;
   sessionRow: number;
   /** A session's row when more than five stand in the list. */
@@ -18,9 +22,9 @@ export interface ResourceForm {
 }
 
 export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
-  s: { bar: 44, ports: 400, portRow: 64, name: 196, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
-  m: { bar: 72, ports: 536, portRow: 64, name: 258, sessionRow: 40, denseSessionRow: 32, outsideRow: 32, kinds: 3, outsidePrograms: 5 },
-  w: { bar: 168, ports: 736, portRow: 72, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
+  s: { bar: 44, ports: 392, portPlate: 130, serverBar: 48, appCells: 2, name: 168, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
+  m: { bar: 72, ports: 528, portPlate: 176, serverBar: 52, appCells: 3, name: 258, sessionRow: 40, denseSessionRow: 32, outsideRow: 32, kinds: 3, outsidePrograms: 5 },
+  w: { bar: 168, ports: 728, portPlate: 176, serverBar: 52, appCells: 4, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
 
 /** The ground of a bar, where nothing is used. */

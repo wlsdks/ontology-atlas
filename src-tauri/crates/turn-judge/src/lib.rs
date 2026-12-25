@@ -25,7 +25,7 @@ pub use file_filter::{SECRET_FRAGMENTS, SECRET_WORDS};
 pub use hosted::{HostedCall, PlainCommand, Review, ToolName};
 pub use judge::{Call, REMOVALS_WITHOUT_CARD, Request, judge, turns_on};
 pub use mandate::{
-    Asking, Mandate, Narrowing, Revision, StartedBy, TurnId, TurnStart, TurnTools, Within, Work,
+    Asking, Mandate, Narrowing, StartedBy, TurnId, TurnStart, TurnTools, Within, Work,
 };
 pub use opened_folders::OpenedFolders;
 pub use question::{Answers, Asked, Offered, OptionKind, Question, ShownHash};

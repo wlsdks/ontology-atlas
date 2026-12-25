@@ -1,4 +1,4 @@
-import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, LineRefusal } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, JobStop, LineRefusal } from '@/shared/contract/organization';
 
 import { TALK, type Talk } from './job-talk';
 import { blankKey, copiedText } from './result-text';
@@ -60,8 +60,6 @@ export interface WorkRun {
   cases: readonly number[];
   /** The cases that wait their turn, in order. */
   queue: readonly number[];
-  /** The job's first run, which makes its cases up. */
-  isFirst: boolean;
 }
 
 /** The panel a person opened over the question: a wrong result, a rule to correct, or a new one. */
@@ -78,6 +76,9 @@ export interface NoAnswer {
   /** The program's lines that were no part of an answer. */
   lines: readonly string[];
 }
+
+/** Why the agent makes no cases up for a job: it is not given to an AI, or it needs more than text. */
+export type Declined = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string };
 
 export interface JobWork {
   id: string;
@@ -106,6 +107,8 @@ export interface JobWork {
   refusal: unknown;
   /** The program's own words for it; `null` when it was never asked. Read only while `failed`. */
   noAnswer: NoAnswer | null;
+  /** The sentence no cases were made up for, and why. */
+  declined: { sentence: string; why: Declined } | null;
   /** What is open: a case, by its number, or the job's conversation; `null` while there is neither. */
   opened: number | typeof TALK | null;
   /** The conversation this job was handed over in, once a person opened one. */
@@ -127,9 +130,15 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
-  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null,
+  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null, declined: null,
   opened: null, talk: null, asked: null, panel: null, drafts: {}, deciders: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
+
+/** Nothing was handed over in the job yet: no case, and no conversation. */
+export const isAtRest = (work: Pick<JobWork, 'cases' | 'talk'>) => work.cases.length === 0 && work.talk === null;
+
+/** The person's own sentence, as the job's file has it once it was read. */
+export const sentenceOf = ({ rules, sentence }: Pick<JobWork, 'rules' | 'sentence'>) => rules?.rules.find((rule) => rule.isJobSentence)?.words ?? sentence;
 
 /** The job's file as the rest of the app names a document. */
 export const slugOfJob = (jobPath: string) => jobPath.replace(/\.md$/u, '');

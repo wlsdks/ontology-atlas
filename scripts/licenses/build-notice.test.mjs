@@ -133,6 +133,12 @@ describe("NOTICE.md content", () => {
     }
   });
 
+  it("credits Git's owner in both shipped files", () => {
+    for (const text of [NOTICE, LICENSES]) {
+      assert.match(text.replace(/\s+/g, " "), /Git and the Git logo are .* trademarks of Software Freedom Conservancy, Inc\./);
+    }
+  });
+
   it("records which option is elected for a dependency offering LGPL", () => {
     assert.match(NOTICE, /r-efi/);
     assert.match(NOTICE, /MIT\s+option is elected/);

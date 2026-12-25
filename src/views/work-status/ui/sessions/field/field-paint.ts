@@ -77,7 +77,7 @@ const DIMMED = { mark: 0.84, halo: 0.45, core: 0.4 };
 const FULL = { mark: 1, halo: 1, core: 0.75 };
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
-/** The lit dots: a disc was read, a square is not committed, a halo is the last minute, a ring is two worktrees. O(marks). */
+/** The lit dots: a square is not committed, a halo is the last minute, a ring is two worktrees. O(marks). */
 export function paintLights(context: CanvasRenderingContext2D, field: FieldGeometry, inks: FieldInks, marks: readonly { mark: Mark; alpha: number }[], look: LightsLook): void {
   const strength = look.isDimmed ? DIMMED : FULL;
   const larger = field.isOfFew ? 1.5 : 1;
@@ -109,11 +109,9 @@ export function paintLights(context: CanvasRenderingContext2D, field: FieldGeome
   for (const { mark, part, alpha, x, y, size, glow } of drawn) {
     context.globalAlpha = alpha;
     context.fillStyle = inks.light(part, strength.mark);
-    if (part.uncommitted) {
-      const side = 2 * LIGHT_RADIUS * size;
-      context.beginPath();
-      context.roundRect(x - side / 2, y - side / 2, side, side, 1);
-    } else disc(context, x, y, 2.5 * size);
+    const side = 2 * LIGHT_RADIUS * size;
+    context.beginPath();
+    context.roundRect(x - side / 2, y - side / 2, side, side, 1);
     context.fill();
     if (glow > 0) {
       context.globalAlpha = alpha * Math.min(0.95, strength.core * glow);

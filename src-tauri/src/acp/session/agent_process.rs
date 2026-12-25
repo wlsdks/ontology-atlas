@@ -245,33 +245,35 @@ pub(crate) fn try_wait_tree(
     has_exited(child)?.then(|| end_tree(child, key)).transpose()
 }
 
-/// How often a running process is asked whether it has exited. A program whose output has ended is
-/// asked at once and then more often, so only one that something it started still writes for waits.
-const EXIT_LOOK: Duration = Duration::from_millis(500);
-const FIRST_EXIT_LOOK: Duration = Duration::from_millis(10);
-
 /// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks, and holds no thread
-/// meanwhile. `output_ended` is only a hint of when to look.
-pub(crate) async fn wait_tree(
-    mut child: Child,
-    key: ProcessKey,
-    output_ended: impl Future<Output = ()>,
-) -> std::io::Result<ExitStatus> {
-    let mut output_ended = std::pin::pin!(output_ended);
-    let mut pause = EXIT_LOOK;
-    let mut is_writing = true;
-    while !has_exited(&mut child)? {
-        if !is_writing {
-            tokio::time::sleep(pause).await;
-            pause = EXIT_LOOK.min(pause.saturating_mul(2));
-        } else if tokio::time::timeout(pause, &mut output_ended).await.is_ok() {
-            is_writing = false;
-            pause = FIRST_EXIT_LOOK;
-        }
-    }
+/// meanwhile. It is collected as soon as it exits: a Stop that finds only an exited process left in
+/// the group reports a failure.
+pub(crate) async fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
+    outwait(&mut child).await?;
     tauri::async_runtime::spawn_blocking(move || end_tree(&mut child, key))
         .await
         .map_err(std::io::Error::other)?
+}
+
+#[cfg(unix)]
+async fn outwait(child: &mut Child) -> std::io::Result<()> {
+    use tokio::signal::unix::{SignalKind, signal};
+    // Listened for before the first look, so no exit falls between the two.
+    let mut exits = signal(SignalKind::child())?;
+    while !has_exited(child)? {
+        exits.recv().await;
+    }
+    Ok(())
+}
+
+/// Windows tells no process that another one exited, and its job is ended however late this looks.
+#[cfg(not(unix))]
+async fn outwait(child: &mut Child) -> std::io::Result<()> {
+    const LOOK_EVERY: Duration = Duration::from_millis(100);
+    while !has_exited(child)? {
+        tokio::time::sleep(LOOK_EVERY).await;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ import type { MapOfRepository, StepTrailState } from '../../model/monitor-view';
 import type { FieldPointing } from './field/field-pointing';
 import { fitPath } from './fit-words';
 import { UNOWNED_COLOUR, type ListRow } from './list-layout';
-import { firstFiles, heldInPlace, openedFiles, openedSteps, type OpenedFile, type OpenedStep } from './opened-facts';
+import { heldInPlace, openedFiles, openedSteps, type OpenedFile, type OpenedStep } from './opened-facts';
 import type { RowForm } from './SessionRow';
 import { sessionColour } from '../bar/session-colour';
 import { RunningBar } from './StateWord';
@@ -46,12 +46,8 @@ function Part({ title, aside, children }: { title: string; aside?: ReactNode; ch
   );
 }
 
-/** A file's mark, as in the field: a square is not committed, a dot was read. */
-const FileMark = ({ uncommitted, colour }: { uncommitted: boolean; colour: string }) => (
-  <span aria-hidden className="flex w-1.75 flex-none justify-center">
-    <i className={uncommitted ? 'size-1.75' : 'size-1.5 rounded-full'} style={{ background: colour }} />
-  </span>
-);
+/** A file's mark, as in the field: a square is not committed. */
+const FileMark = ({ colour }: { colour: string }) => <i aria-hidden className="size-1.75 flex-none" style={{ background: colour }} />;
 
 export interface OpenedSessionProps {
   row: ListRow;
@@ -94,7 +90,7 @@ export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activit
   return (
     <div data-testid="monitor-opened" className="motion-swap-in pb-3 pl-9.5 pr-3 text-label leading-label">
       <Steps key={`steps:${trail.status}`} row={row} room={Math.floor((width - STEP_SIDES_PX) / form.advance.label)} shown={alone ? STEPS_SHOWN.alone : STEPS_SHOWN.among} nowMs={nowMs} held={held} scrolled={scrolled} trail={trail} />
-      <Files key={`files:${trail.status}:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} worktreePath={worktreePath} trail={trail} pointing={pointing} colour={colour} map={map} />
+      <Files key={`files:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} worktreePath={worktreePath} pointing={pointing} colour={colour} map={map} />
       {agent.background.length > 0 ? (
         <Part title={t('side.jobs')}>
           {agent.background.map(({ step }, index) => (
@@ -166,34 +162,32 @@ function Steps({ row, room, shown, nowMs, held, scrolled, trail }: { row: ListRo
   );
 }
 
-function Files({ row, room, shown, nowMs, held, activity, worktreePath, trail, pointing, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; worktreePath: string | null; trail: StepTrailState; pointing: FieldPointing; colour: string; map: MapOfRepository }) {
+function Files({ row, room, shown, nowMs, held, activity, worktreePath, pointing, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; worktreePath: string | null; pointing: FieldPointing; colour: string; map: MapOfRepository }) {
   const t = useTranslations('workStatus');
   const words = useAgeWords();
   const [all, setAll] = useState(false);
-  const latest = openedFiles(row.agent, activity, trail);
+  const latest = openedFiles(row.agent, activity);
   const pointed = useSyncExternalStore(pointing.subscribe, pointing.read);
   const marked = pointed.marked?.session === row.key ? pointed.marked.path : null;
-  const first = firstFiles(latest, shown);
+  const first = latest.slice(0, shown);
   // A file pressed in the field is shown in the list, however far down it stands.
-  const isBeyond = marked !== null && !first.some(file => file.path === marked) && [...latest.uncommitted, ...latest.read].some(file => file.path === marked);
+  const isBeyond = marked !== null && !first.some(file => file.path === marked) && latest.some(file => file.path === marked);
   if (isBeyond && !all) setAll(true);
-  const now = all ? [...latest.uncommitted, ...latest.read] : first;
+  const now = all ? latest : first;
   const [kept] = useFrozen(now, held);
-  const files = heldInPlace<OpenedFile>(kept, [...latest.uncommitted, ...latest.read]);
-  const uncommittedCount = latest.uncommittedCount ?? latest.uncommitted.length;
-  const rest = uncommittedCount + latest.read.length - files.length;
+  const files = heldInPlace<OpenedFile>(kept, latest);
+  // Past the names read too; none when Git did not answer.
+  const count = activity?.uncommitted ?? latest.length;
+  const rest = count - files.length;
   if (files.length === 0) return null;
   return (
     <section aria-label={t('side.files')} className="mt-2.5">
-      <div className="flex h-5 items-center gap-3.5 tabular-nums text-[color:var(--color-text-tertiary)]">
-        {uncommittedCount > 0 ? <span className="flex items-center gap-1.5"><FileMark uncommitted colour={colour} />{t('field.changed')} {uncommittedCount}</span> : null}
-        {latest.read.length > 0 ? <span className="flex items-center gap-1.5"><FileMark uncommitted={false} colour={sessionColour(row.hue)} />{t('field.read')} {latest.read.length}</span> : null}
-      </div>
+      <div className="flex h-5 items-center gap-1.5 tabular-nums text-[color:var(--color-text-tertiary)]"><FileMark colour={colour} />{t('field.changed')} {count}</div>
       <ul>
         {files.map(file => (
           <li key={file.key} data-testid="monitor-opened-file" data-file={file.path}>
             <FileButton file={file} isMarked={file.path === marked} session={row.key} pointing={pointing}>
-              <FileMark uncommitted={file.uncommitted} colour={file.uncommitted ? colour : sessionColour(row.hue)} />
+              <FileMark colour={colour} />
               <code className="min-w-0 flex-1 truncate font-mono text-[color:var(--color-text-secondary)]">{fitPath(file.path, room)}</code>
               {file.atMs !== null ? <span className={TIME_CLASS}>{t('age.ago', { age: words(stepAgeOf(file.atMs, nowMs, 'active').text) })}</span> : null}
             </FileButton>
@@ -204,7 +198,7 @@ function Files({ row, room, shown, nowMs, held, activity, worktreePath, trail, p
         all ? <p className="flex h-6 items-center pl-3.75 text-[color:var(--color-text-tertiary)]">{t('field.moreFiles', { count: rest })}</p>
           : <button type="button" data-testid="monitor-more-files" onClick={() => setAll(true)} className={cn(MORE_CLASS, 'ml-3.75')}>{t('resources.rest', { count: rest })}</button>
       ) : null}
-      {map === 'same' ? <ConceptsOf files={latest.uncommitted} worktreePath={worktreePath} /> : null}
+      {map === 'same' ? <ConceptsOf files={latest} worktreePath={worktreePath} /> : null}
     </section>
   );
 }

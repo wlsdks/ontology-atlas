@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 use turn_judge::{
     AgentRuns, Allowed, Arguments, Asked, Asking, Call, CardSlot, Copies, HostedCall, JudgeFacts,
     Known, Mandate, Offered, OpenedFolders, OptionKind, Placed, Question, Refusal, Request, Review,
-    StartedBy, ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Work, judge,
+    StartedBy, ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work,
+    judge,
 };
 
 pub(crate) const ASKED: Asked<'static> = Asked {
@@ -50,12 +51,18 @@ pub(crate) fn start() -> TurnStart {
         folders: OpenedFolders::new("/vault", None),
         asking: Asking::ByTheRule,
         work: Work::Changes,
+        within: None,
         tools: TurnTools::default(),
     }
 }
 
 pub(crate) fn mandate() -> Mandate {
     Mandate::new(start())
+}
+
+pub(crate) fn mandate_within(place: Within) -> Mandate {
+    let within = Some(place);
+    Mandate::new(TurnStart { within, ..start() })
 }
 
 pub(crate) fn mandate_in(folders: OpenedFolders) -> Mandate {
