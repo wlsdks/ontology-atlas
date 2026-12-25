@@ -445,6 +445,18 @@
       "inUse": "All in use or just used. Your code and finished apps stay.",
       "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
       "noGain": "Space can come back late, or other files were saved."
+    },
+    "low": "Disk <figure>{free}</figure> GB left",
+    "rule": {
+      "off": "Clear by itself when space runs short",
+      "on": "Clear by itself below {size} GB free",
+      "stateOff": "Off",
+      "choice": "Below {size} GB",
+      "consent": "What the next build needs least goes first, without asking.",
+      "whileOpen": "In this repository, while Atlas is open.",
+      "checked": "Disk checked just now",
+      "missed": "Disk not checked for {age}",
+      "refused": "The choice could not be saved"
     }
   },
   "trees": {

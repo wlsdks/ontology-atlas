@@ -445,6 +445,18 @@
       "inUse": "都在使用或刚刚用过。代码和已完成的应用都会保留。",
       "inUseMerged": "都在使用或刚刚用过。清理工作树后，代码仍会保留。",
       "noGain": "空间可能稍后才恢复，或期间保存了其他文件。"
+    },
+    "low": "磁盘剩余 <figure>{free}</figure> GB",
+    "rule": {
+      "off": "空间不足时自动清除",
+      "on": "剩余不足 {size} GB 时自动清除",
+      "stateOff": "关闭",
+      "choice": "不足 {size} GB 时",
+      "consent": "先清除下次构建最用不到的，不再询问。",
+      "whileOpen": "仅在此仓库、Atlas 打开时有效。",
+      "checked": "刚刚检查过磁盘",
+      "missed": "已有 {age} 未能检查磁盘",
+      "refused": "无法保存所选的值"
     }
   },
   "trees": {

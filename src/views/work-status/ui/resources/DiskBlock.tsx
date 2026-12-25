@@ -10,7 +10,8 @@ import type { Monitor } from '../../model/monitor-view';
 import { useAnswerGuard } from '../ask/use-answer-guard';
 import { useCleanupPress } from '../use-cleanup-press';
 import { useCommitAge } from '../use-commit-age';
-import { diskFiguresOf, diskRowOf, type DiskButton, type DiskFigures, type DiskLine } from './disk-row';
+import { diskFiguresOf, diskRowOf, offersRule, type DiskButton, type DiskFigures, type DiskLine } from './disk-row';
+import { DiskRuleRow } from './DiskRuleRow';
 import { diskNow, markSaid, pressClear, pressStop, useDiskRun, type DiskRun } from './disk-run';
 import { EMPTY_GROUND } from './resource-form';
 import { SMALL_BUTTON_CLASS } from './small-button';
@@ -41,6 +42,8 @@ function useLineWords(nowMs: number) {
   const t = useTranslations('workStatus');
   const age = useCommitAge();
   return (line: DiskLine): string => {
+    if (line.key === 'ruleChecked') return t('disk.rule.checked');
+    if (line.key === 'ruleMissed') return t('disk.rule.missed', { age: age(nowMs - line.sinceMs) });
     if (line.key === 'line') return t('disk.line', { size: line.sizeGb });
     if (line.key === 'result' || line.key === 'resultShort') {
       return t(`disk.${line.key}`, { when: t('age.ago', { age: age(nowMs - Date.parse(line.endedAt)) }), size: line.sizeGb });
@@ -67,7 +70,7 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
   const merged = useMergedCount(monitor);
   const cleanUp = useCleanupPress(root, baseBranch, t('disk.cleanUp', { count: merged }));
   const disk = diskNow(run);
-  const row = disk && diskRowOf(disk, merged > 0 || cleanUp.isHiddenRun);
+  const row = disk && diskRowOf(disk, merged > 0 || cleanUp.isHiddenRun, nowMs);
   const wordsOf = useLineWords(nowMs);
   const said = useSaid(run, row?.line, row ? wordsOf(row.line) : '');
   const button = row?.button ?? null;
@@ -85,7 +88,7 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
   }, [hasButton]);
 
   // Its room is kept until the first answer, so what stands below does not move.
-  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-32.25" />;
+  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-41.25" />;
   if (!disk || !row) return null;
 
   const figures = diskFiguresOf(disk);
@@ -126,6 +129,7 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
         ) : null}
       </div>
       {row.note ? <p id={note} data-testid="monitor-disk-note" className="text-[color:var(--color-text-tertiary)]">{t(`disk.note.${row.note}`)}</p> : null}
+      {disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
       <LiveAnnouncer message={said} />
     </section>
   );

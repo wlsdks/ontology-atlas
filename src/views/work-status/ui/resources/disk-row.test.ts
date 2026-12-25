@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
-import { clearableGb, diskFiguresOf, diskRowOf, gainedGb } from './disk-row';
+import { clearableGb, diskFiguresOf, diskRowOf, gainedGb, offersRule } from './disk-row';
 
 const GB = 1_000_000_000;
 const answers = buildOutputAnswers();
@@ -31,6 +31,11 @@ describe('the line, the note and the button', () => {
     ['failed', ['failed', 'slower', 'clear incremental']],
     ['nothingToClear', ['nothing', 'inUse', null]],
     ['noOutput', ['none', null, null]],
+    ['ruleChecked', ['ruleChecked', 'stays', null]],
+    ['ruleCleared', ['result 44', 'stays', null]],
+    ['ruleClearing', ['clearing', 'slower', null]],
+    ['ruleMissed', ['ruleMissed', 'stays', null]],
+    ['ruleRunsOut', ['nothing', 'inUse', null]],
   ] satisfies [State, unknown[]][])('of %s', (state, expected) => {
     expect(drawn(state)).toEqual(expected);
   });
@@ -38,6 +43,32 @@ describe('the line, the note and the button', () => {
   it('offer merged worktrees once nothing is left to clear, and only then', () => {
     expect(drawn('nothingToClear', true)).toEqual(['nothing', 'inUseMerged', 'cleanUp']);
     expect(drawn('somethingToClear', true)).toEqual(drawn('somethingToClear'));
+  });
+
+  it('offer merged worktrees under a rule only once it has nothing left', () => {
+    expect(drawn('ruleRunsOut', true)).toEqual(['nothing', 'inUseMerged', 'cleanUp']);
+    expect(drawn('ruleChecked', true)).toEqual(drawn('ruleChecked'));
+  });
+
+  it('say that the disk was not checked before what an older check found', () => {
+    const { ruleMissed, ruleRunsOut } = answers;
+    const old = { ...ruleRunsOut, rule: { ...ruleRunsOut.rule!, checkedAt: ruleMissed.rule!.checkedAt } };
+    expect(diskRowOf(old, false).line.key).toBe('ruleMissed');
+    const nineMinutes = Date.parse(answers.ruleChecked.rule!.checkedAt!) + 9 * 60_000;
+    expect(diskRowOf(answers.ruleChecked, false, nineMinutes).line.key).toBe('ruleChecked');
+  });
+
+  it('are amber by the rule where one is on, and by a tenth of the disk where none is', () => {
+    const tone = (disk: Parameters<typeof diskFiguresOf>[0]) => diskFiguresOf(disk).tone;
+    expect(tone(answers.ruleRunsOut)).toBe('low');
+    expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
+    expect(tone({ ...answers.somethingToClear, freeBytes: 90 * GB })).toBe('low');
+  });
+
+  it('leave the rule out where there is nothing it could clear, unless it is on', () => {
+    const row = (state: State) => offersRule(answers[state], diskRowOf(answers[state], false));
+    expect([row('noOutput'), row('somethingToClear'), row('ruleChecked')]).toEqual([false, true, true]);
+    expect(offersRule({ ...answers.somethingToClear, rule: null }, diskRowOf(answers.somethingToClear, false))).toBe(false);
   });
 
   it('offer step two before any press where step one gives nothing, with what it costs', () => {

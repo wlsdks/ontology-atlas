@@ -1,4 +1,4 @@
-import type { BuildOutputRead, BuildOutputStep, LastBuildOutputClear } from '@/shared/contract/work-status';
+import type { AmountKept, BuildOutputRead, BuildOutputStep, LastBuildOutputClear } from '@/shared/contract/work-status';
 
 import { diskGigabytes } from './resource-form';
 
@@ -6,7 +6,8 @@ export type OfferedDisk = Extract<BuildOutputRead, { kind: 'offered' }>;
 
 /** One `workStatus.disk` sentence with what it names. */
 export type DiskLine =
-  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' }
+  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' | 'ruleChecked' }
+  | { key: 'ruleMissed'; sinceMs: number }
   | { key: 'line'; sizeGb: number }
   | { key: 'result' | 'resultShort'; sizeGb: number; endedAt: string };
 
@@ -33,11 +34,18 @@ export interface DiskFigures {
   tone: 'plain' | 'low' | 'full';
 }
 
+/** The rule asks the disk each minute; after this long without an answer the line says so. */
+const MISSED_AFTER_MS = 10 * 60_000;
+
+const GB_OF: Record<AmountKept, number> = { gb25: 25, gb50: 50, gb100: 100, gb200: 200, gb300: 300 };
+export const amountGb = (amount: AmountKept): number => GB_OF[amount];
+
 /** Under this share of the disk free, the figure is amber and Clear is the primary button. */
 const LOW_SHARE = 0.1;
 const FULL_GB = 5;
 
-const isLow = ({ freeBytes, diskBytes }: OfferedDisk) => freeBytes < diskBytes * LOW_SHARE;
+/** With a rule, once it has nothing left to clear; without one, under a tenth of the disk. */
+export const isLow = ({ freeBytes, diskBytes, rule }: OfferedDisk): boolean => (rule?.keepsFree ? rule.isRunningOut : freeBytes < diskBytes * LOW_SHARE);
 
 /** Whole GB, cut and not rounded: they are the digits before the point in System Settings (994.61 GB). */
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
@@ -96,11 +104,27 @@ function endedRow(disk: OfferedDisk, { ending, endedAt }: LastBuildOutputClear):
     : { line: { key: 'result', sizeGb, endedAt }, note: 'stays', button: null };
 }
 
+const nothingRow = (canCleanUp: boolean): DiskRow => canCleanUp
+  ? { line: { key: 'nothing' }, note: 'inUseMerged', button: { kind: 'cleanUp' } }
+  : { line: { key: 'nothing' }, note: 'inUse', button: null };
+
+/** While Atlas clears by itself there is no Clear: the row below says under which amount it does, and ends it. */
+function ruledRow({ rule, clearing, lastClear }: OfferedDisk, canCleanUp: boolean, nowMs: number): DiskRow {
+  if (clearing !== null) return { line: { key: 'clearing' }, note: costOf(clearing.step), button: null };
+  const checkedAtMs = rule?.checkedAt ? Date.parse(rule.checkedAt) : null;
+  if (checkedAtMs !== null && nowMs - checkedAtMs > MISSED_AFTER_MS) return { line: { key: 'ruleMissed', sinceMs: checkedAtMs }, note: 'stays', button: null };
+  if (rule?.isRunningOut) return nothingRow(canCleanUp);
+  const sizeGb = lastClear !== null && 'gainedBytes' in lastClear.ending ? gainedGb(lastClear.ending.gainedBytes) : 0;
+  if (lastClear !== null && sizeGb > 0) return { line: { key: 'result', sizeGb, endedAt: lastClear.endedAt }, note: 'stays', button: null };
+  return { line: { key: checkedAtMs === null ? 'measuring' : 'ruleChecked' }, note: 'stays', button: null };
+}
+
 /**
  * The line, the note and the button under the disk's bar. `canCleanUp`: merged worktrees can go, or are going.
  */
-export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean): DiskRow {
+export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean, nowMs = Date.now()): DiskRow {
   const { figure, clearing, lastClear } = disk;
+  if (disk.rule?.keepsFree) return ruledRow(disk, canCleanUp, nowMs);
   if (clearing !== null) {
     const button: DiskButton | null = clearing.phase === 'awaiting-space' ? null : { kind: 'stop', isStopping: clearing.phase === 'stopping' };
     return { line: { key: 'clearing' }, note: costOf(clearing.step), button };
@@ -112,7 +136,8 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean): DiskRow {
   if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: isLow(disk) } };
   const next = nextStep(disk);
   if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: isLow(disk) } };
-  return canCleanUp
-    ? { line: { key: 'nothing' }, note: 'inUseMerged', button: { kind: 'cleanUp' } }
-    : { line: { key: 'nothing' }, note: 'inUse', button: null };
+  return nothingRow(canCleanUp);
 }
+
+/** Whether the row of the rule stands: never where there is nothing the rule could clear and none is on. */
+export const offersRule = ({ rule }: OfferedDisk, row: DiskRow): boolean => rule !== null && (rule.keepsFree !== null || row.line.key !== 'none');

@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { clearBuildOutput, readBuildOutput, stopClearingBuildOutput } from '@/shared/lib/work-status/tauri-build-output';
+import { clearBuildOutput, readBuildOutput, setBuildOutputRule, stopClearingBuildOutput } from '@/shared/lib/work-status/tauri-build-output';
 
 import type { OfferedDisk } from './disk-row';
 
@@ -28,9 +28,11 @@ export interface DiskRun {
   said: number;
   /** The last answer shows space that a clear freed. */
   hasFreed: boolean;
+  /** The choice of the rule that was sent last could not be kept: what stood before stands. */
+  isRuleRefused: boolean;
 }
 
-export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, press: null, endings: 0, said: 0, hasFreed: false });
+export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
 
 /** The answer with the press Rust has not told of yet; `null` until there is a disk to draw. */
 export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
@@ -57,8 +59,11 @@ export function withAnswer(run: DiskRun, read: BuildOutputRead | 'failed'): Disk
 /** From the end of a clear until its figure is asked for, there is none and none is on its way. */
 const needsFigure = ({ read }: DiskRun) => read?.kind === 'offered' && read.clearing === null && read.figure === null && !read.isMeasuring;
 
+/** The rule was set and has not asked the disk yet. */
+const awaitsRule = ({ read }: DiskRun) => read?.kind === 'offered' && read.rule != null && read.rule.keepsFree !== null && read.rule.checkedAt === null;
+
 const isBusy = (run: DiskRun, wasClearing: boolean) =>
-  run.press?.state === 'sent' || run.press?.state === 'settled' || (run.read?.kind === 'offered' && (run.read.isMeasuring || run.read.clearing !== null || (wasClearing && needsFigure(run))));
+  awaitsRule(run) || run.press?.state === 'sent' || run.press?.state === 'settled' || (run.read?.kind === 'offered' && (run.read.isMeasuring || run.read.clearing !== null || (wasClearing && needsFigure(run))));
 
 /** Kept beside the page: a clear goes on when the person looks at another tab, and what is known of it waits here. */
 let run = idleDisk('');
@@ -74,6 +79,8 @@ const subscribe = (listener: () => void) => {
 const current = () => run;
 
 let isWatched = false;
+/** Only the screen that shows the figure has every build read for it. */
+let readsFigures = false;
 /** Only the last ask is taken: one that began before a press or its end would tell of the time before. */
 let lastAsk = 0;
 let cancelNext: CancelDelay | null = null;
@@ -85,13 +92,14 @@ async function ask(readsFigure: boolean): Promise<void> {
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
   set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
-  cancelNext = pollAgain(() => void ask(needsFigure(run)), isBusy(run, wasClearing) ? BUSY_ASK_MS : REST_ASK_MS);
+  cancelNext = pollAgain(() => void ask(readsFigures && needsFigure(run)), isBusy(run, wasClearing) ? BUSY_ASK_MS : REST_ASK_MS);
 }
 
-function watch(root: string) {
+function watch(root: string, withFigure: boolean) {
   if (run.root !== root) set(idleDisk(root));
   isWatched = true;
-  void ask(true);
+  readsFigures = withFigure;
+  void ask(withFigure);
   return () => {
     isWatched = false;
     lastAsk += 1;
@@ -144,14 +152,27 @@ async function stopOnceHeard(clear: { root: string; isOver: boolean }): Promise<
   }
 }
 
+/** Has Atlas clear by itself under `amount`; `null` switches that off, and ends what it clears now. */
+export async function pressRule(amount: Amount | null): Promise<void> {
+  const { root } = run;
+  const reply = await setBuildOutputRule(root, amount);
+  if (run.root !== root) return;
+  const isKept = reply.kind === 'ok' && reply.value.every(({ kind }) => kind === 'done');
+  set({ ...run, isRuleRefused: !isKept });
+  if (isWatched) await ask(false);
+}
+
 /** The endings up to this one were told: none is told again when the tab is opened later. */
 export function markSaid(endings: number): void {
   if (endings > run.said) set({ ...run, said: endings });
 }
 
-/** The disk of `root`, asked for while the tab is `visible`; its figure is read again each time it comes into view. */
-export function useDiskRun(root: string, visible: boolean): DiskRun {
+/**
+ * The disk of `root`, asked for while `isWatching`: by one screen at a time. `withFigure` reads what could
+ * be cleared again each time the screen comes into view.
+ */
+export function useDiskRun(root: string, isWatching: boolean, withFigure = true): DiskRun {
   const now = useSyncExternalStore(subscribe, current, current);
-  useEffect(() => (visible ? watch(root) : undefined), [root, visible]);
+  useEffect(() => (isWatching ? watch(root, withFigure) : undefined), [root, isWatching, withFigure]);
   return now.root === root ? now : idleDisk(root);
 }

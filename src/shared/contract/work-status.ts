@@ -6,6 +6,8 @@ import type { Reading } from './reading';
 export interface WorkStatusOperations {
   /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
   build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
+  /** Whether a disk runs out although Atlas clears build output by itself. */
+  build_output_runs_out: { kind: 'fetch'; input: BuildOutputRunsOutInput; output: RunsOut; code: never };
   /** Ends a clear of build output after the folder being cleared. */
   build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
@@ -293,6 +295,8 @@ checkedAt: Moment | null,
  * Nothing safe is left to clear and less than half the amount is free.
  */
 isRunningOut: boolean, };
+
+export type BuildOutputRunsOutInput = Record<symbol, never>;
 
 /**
  * How much a press clears.
@@ -699,6 +703,15 @@ atMs: number, count: number, };
  * Where an explicit `git push` sends: its remote and refspecs as written, masked.
  */
 export type PushTarget = { remote: string, refspecs: Array<string>, };
+
+/**
+ * For a notice on whatever screen is open: it names no repository.
+ */
+export type RunsOut = {
+/**
+ * Free now on the fullest disk where a rule has nothing left to clear; `null` while there is none.
+ */
+freeBytes: ByteSize | null, };
 
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.

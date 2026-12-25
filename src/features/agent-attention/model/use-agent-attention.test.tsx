@@ -51,6 +51,7 @@ beforeEach(() => {
     attention_readiness: () => ({ platform: 'macos', notifications: 'available' }),
     attention_notify: () => null,
     attention_request: () => null,
+    build_output_runs_out: () => ({ freeBytes: null }),
   }));
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
 });
@@ -64,7 +65,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-const READS = new Set(['attention_window_focused', 'attention_readiness']);
+const READS = new Set(['attention_window_focused', 'attention_readiness', 'build_output_runs_out']);
 const sent = () => tauri.invoke.mock.calls.filter(([command]) => !READS.has(command));
 
 function mount() {
@@ -95,7 +96,7 @@ describe('the attention watcher', () => {
     setTurn('running');
     setTurn('asking');
     setTurn('ended');
-    expect(tauri.invoke).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
   });
 
   it('keeps to the moments and deliveries the person chose', async () => {

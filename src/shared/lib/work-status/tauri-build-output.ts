@@ -1,4 +1,4 @@
-import type { BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
@@ -20,6 +20,19 @@ export function readBuildOutput(repositoryPath: string, readsFigure: boolean): P
 export async function clearBuildOutput(repositoryPath: string, step: BuildOutputStep) {
   const offered = await offer('build_output_clear', { repositoryPath, step });
   return offered.kind === 'ok' ? press(offered.value) : offered;
+}
+
+/** Has Atlas clear by itself under `amount` in this repository; `null` switches that off. */
+export async function setBuildOutputRule(repositoryPath: string, amount: Amount | null) {
+  const offered = await offer('build_output_rule_set', { repositoryPath, amount });
+  return offered.kind === 'ok' ? press(offered.value) : offered;
+}
+
+/** Bytes free on a disk that runs out although Atlas clears by itself; `null` while none does. */
+export async function readDiskRunningOut(): Promise<number | null> {
+  if (!isWorkStatusAvailable()) return null;
+  const reply = await call('build_output_runs_out', {});
+  return reply.kind === 'ok' ? reply.value.freeBytes : null;
 }
 
 /** Ends a clear after the folder that goes now. */

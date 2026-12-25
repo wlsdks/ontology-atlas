@@ -24,6 +24,10 @@
     "test": {
       "title": "Atlas 알림이 도착했어요",
       "body": "에이전트가 부를 때 이렇게 알려 드려요."
+    },
+    "diskShort": {
+      "title": "디스크 {free} GB 남음",
+      "body": "더 비울 빌드 결과물이 없어요. 곧 빌드가 멈출 수 있어요."
     }
   },
   "settings": {

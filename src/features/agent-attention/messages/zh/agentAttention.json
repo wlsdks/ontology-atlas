@@ -24,6 +24,10 @@
     "test": {
       "title": "Atlas 通知已送达",
       "body": "智能体需要你时，Atlas 会这样提醒你。"
+    },
+    "diskShort": {
+      "title": "磁盘剩余 {free} GB",
+      "body": "没有可清除的构建产物了，构建可能很快会停止。"
     }
   },
   "settings": {
