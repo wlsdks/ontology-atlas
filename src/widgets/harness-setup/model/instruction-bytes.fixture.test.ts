@@ -6,8 +6,8 @@ import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 
 import { buildHarnessSetup } from './harness-setup';
 
-/** Shared with `src-tauri/src/harness_improve/memory/instructions.rs`, which must read the same bytes. */
-const FIXTURE = path.join(process.cwd(), 'src-tauri/src/harness_improve/memory/fixtures/instruction-bytes.json');
+/** Shared with `src-tauri/crates/agent-harness/src/harness_improve/memory/instructions.rs`, which must read the same bytes. */
+const FIXTURE = path.join(process.cwd(), 'src-tauri/crates/agent-harness/src/harness_improve/memory/fixtures/instruction-bytes.json');
 
 interface FixtureCase {
   name: string;

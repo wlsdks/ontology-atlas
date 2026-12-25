@@ -237,7 +237,7 @@ is of 2026-12-21; every row but the last is met by the slice named, each with it
 
 | File | Kind | What was wrong, or how it is met | Slice |
 |---|---|---|---|
-| `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
+| `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`agent-harness/src/harness_improve/runtime/store.rs:186-203`) | S25 |
 | `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:795-800`) | S25 |
 | `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:979-994,1050-1058`) | S25 |
 | `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`granted-vault/src/last_place.rs:183-206`) | S25 |

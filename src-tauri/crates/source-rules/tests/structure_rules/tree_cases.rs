@@ -507,6 +507,11 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "use vault_archives::undo_commands::end_open_turns;",
             "vault_archives",
         ),
+        (
+            "src/automations.rs",
+            "use agent_harness::harness_improve::runtime::schedule;",
+            "agent_harness",
+        ),
     ] {
         only(
             &of(place, text),

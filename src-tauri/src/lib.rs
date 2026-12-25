@@ -18,6 +18,7 @@ use ::confined_files::directory_handles;
 #[cfg(unix)]
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
+use agent_harness::{agent_files, harness_improve, harness_scopes};
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source};
 #[cfg(test)]
@@ -45,7 +46,6 @@ mod acp;
 #[cfg(test)]
 #[cfg(unix)]
 mod act_crash_tests;
-mod agent_files;
 mod agent_setup;
 mod app_shell;
 mod automations;
@@ -57,8 +57,6 @@ mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
-mod harness_improve;
-mod harness_scopes;
 mod jev;
 mod llm;
 mod lower_hex {
@@ -1388,6 +1386,19 @@ mod startup_tests {
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
+    }
+
+    /// What the handler list names of the scan.
+    #[test]
+    fn the_harness_scan_is_registered() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+        assert!(handler.contains("agent_files::scan_agent_files"));
+        assert!(!handler.contains("harness_source::"));
     }
 
     #[test]

@@ -84,6 +84,7 @@ members = [
   "crates/git-calls",
   "crates/source-library",
   "crates/vault-archives",
+  "crates/agent-harness",
   "crates/changed-file",
 ]
 
@@ -320,6 +321,8 @@ source-library = { path = "crates/source-library" }
 vault-archives = { path = "crates/vault-archives" }
 # A moment as RFC 3339 text: `lib.rs` names it `rfc3339`.
 rfc3339-time = { path = "crates/rfc3339-time" }
+# The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
+agent-harness = { path = "crates/agent-harness" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -385,14 +388,11 @@ repository-survey = { path = "crates/repository-survey" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
-# Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
+# Half an emoji in a line Claude Code wrote (`session_files/records.rs`).
 whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
-# harness read may open.
-agent-file-scan = { path = "crates/agent-file-scan" }
 # The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
 # spaces, order and dates the MCP server also answers with, and the copies of regex and the
 # normalizer those crates link (`answer-format` is linked above). No new crate.
