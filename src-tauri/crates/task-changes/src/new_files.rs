@@ -77,9 +77,8 @@ fn counted(text: &[u8]) -> Lines {
     if text.iter().take(BINARY_WITHIN).any(|byte| *byte == 0) {
         return Lines::Binary;
     }
-    let ends = text.iter().filter(|byte| **byte == b'\n').count();
-    let has_an_open_end = text.last().is_some_and(|byte| *byte != b'\n');
-    added(u64::try_from(ends).unwrap_or(u64::MAX) + u64::from(has_an_open_end))
+    let lines = text.split_inclusive(|byte| *byte == b'\n').count();
+    added(u64::try_from(lines).unwrap_or(u64::MAX))
 }
 
 fn added(lines: u64) -> Lines {

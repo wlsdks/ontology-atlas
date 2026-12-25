@@ -8,18 +8,18 @@ use atlas_contract::{Count, Moment};
 use crate::answer::{
     ChangedFile, NotRead, Place, PlaceOf, SharedWith, Shares, TaskChanges, TaskId, TaskRead,
 };
-use crate::read::Changes;
+use crate::read::{Changes, FileChange};
 
 /// The most files of one task the answer names. What two tasks share is told of these.
 pub const FILES_TOLD: usize = 2000;
 
 type OfTask = (String, Result<Arc<Changes>, NotRead>);
 
-/// The answer about every task. `places` gives what the map says of each file it is asked about, by
+/// The answer about every task. `ask_the_map` gives what the map says of each file it is asked about, by
 /// the names the file has and had, in order; `None` for one the map says nothing of.
 pub fn told(
     tasks: &[OfTask],
-    places: impl FnOnce(&[Vec<String>]) -> Vec<Option<PlaceOf>>,
+    ask_the_map: impl FnOnce(&[Vec<String>]) -> Vec<Option<PlaceOf>>,
 ) -> Vec<TaskChanges> {
     let files_of = |changes: &Arc<Changes>| changes.files.len().min(FILES_TOLD);
     let read = || {
@@ -31,7 +31,7 @@ pub fn told(
         .flat_map(|changes| changes.files.iter().take(FILES_TOLD))
         .map(|file| file.names().map(str::to_string).collect())
         .collect();
-    let mut on_the_map = places(&named).into_iter();
+    let mut on_the_map = ask_the_map(&named).into_iter();
     let placed: Vec<Option<Placed>> = tasks
         .iter()
         .map(|(_, changes)| {
@@ -153,7 +153,7 @@ impl<'a> Everyone<'a> {
         let mut by_concept: HashMap<&str, Vec<usize>> = HashMap::new();
         for (at, ((_, changes), placed)) in tasks.iter().zip(placed).enumerate() {
             let files = changes.iter().flat_map(|changes| &changes.files);
-            for name in files.take(FILES_TOLD).flat_map(|file| file.names()) {
+            for name in files.take(FILES_TOLD).flat_map(FileChange::names) {
                 by_name.entry(name).or_default().push(at);
             }
             for place in placed.iter().flat_map(|placed| &placed.places) {

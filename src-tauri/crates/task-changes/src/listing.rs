@@ -64,7 +64,7 @@ impl Listing {
                 "#" => {
                     let head = rest.strip_prefix("branch.oid ");
                     let head = head.filter(|head| *head != "(initial)");
-                    listing.head = listing.head.take().or(head.map(str::to_string));
+                    listing.head = listing.head.take().or_else(|| head.map(str::to_string));
                 }
                 "1" => listing
                     .uncommitted

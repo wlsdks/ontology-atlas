@@ -1,6 +1,6 @@
 //! Which place a file stands in, and which other task changes the same one.
 
-use crate::shop::{Shop, write};
+use crate::shop::{Shop, git, write};
 use task_changes::{Place, PlaceOf, Shares, TaskChanges, TaskRead, told};
 
 fn cited(concept: &str) -> PlaceOf {
@@ -96,7 +96,7 @@ fn a_moved_file_is_shared_with_the_task_that_edits_it_where_it_was() {
     let mut shop = Shop::new();
     let moves = shop.start("moves");
     let edits = shop.start("edits");
-    shop.git(&moves, &["mv", "src/cart.ts", "src/basket.ts"]);
+    git(&moves, &["mv", "src/cart.ts", "src/basket.ts"]);
     write(&edits, "src/cart.ts", "one\n");
     let told = told(&shop.read().tasks, map);
     assert_eq!(

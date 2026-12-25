@@ -1,7 +1,7 @@
 //! What a task changed, read from real worktrees.
 use std::fs;
 
-use crate::shop::{Shop, file, lines, names, of, ten_lines, total, write};
+use crate::shop::{Shop, commit, file, git, lines, names, of, ten_lines, total, tries, write};
 use task_changes::{Extent, How, Kind, NotRead, Worktree};
 
 #[test]
@@ -9,13 +9,13 @@ fn committed_staged_unstaged_and_new_are_one_comparison() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     write(&task, "src/pay.ts", &(ten_lines("src/pay.ts") + "one\n"));
-    shop.commit(&task, "one more");
+    commit(&task, "one more");
     write(
         &task,
         "src/pay.ts",
         &(ten_lines("src/pay.ts") + "one\ntwo\n"),
     );
-    shop.git(&task, &["add", "src/pay.ts"]);
+    git(&task, &["add", "src/pay.ts"]);
     write(
         &task,
         "src/pay.ts",
@@ -52,12 +52,12 @@ fn what_main_brought_is_not_the_tasks() {
     let stays = shop.start("stays");
     for (folder, name) in [(&merges, "m.ts"), (&rebases, "r.ts"), (&stays, "s.ts")] {
         write(folder, name, "mine\n");
-        shop.commit(folder, name);
+        commit(folder, name);
     }
     write(&shop.main(), "src/of-main.ts", &ten_lines("main"));
-    shop.commit(&shop.main(), "main moved");
-    shop.git(&merges, &["merge", "-q", "--no-edit", "main"]);
-    shop.git(&rebases, &["rebase", "-q", "main"]);
+    commit(&shop.main(), "main moved");
+    git(&merges, &["merge", "-q", "--no-edit", "main"]);
+    git(&rebases, &["rebase", "-q", "main"]);
 
     assert_eq!(names(&shop.changes("merges")), ["m.ts"]);
     assert_eq!(names(&shop.changes("rebases")), ["r.ts"]);
@@ -69,8 +69,8 @@ fn a_task_merged_into_main_still_shows_its_work() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     write(&task, "mine.ts", "mine\n");
-    shop.commit(&task, "mine");
-    shop.git(
+    commit(&task, "mine");
+    git(
         &shop.main(),
         &["merge", "-q", "--no-ff", "--no-edit", "task"],
     );
@@ -81,16 +81,16 @@ fn a_task_merged_into_main_still_shows_its_work() {
 fn an_old_branch_merged_into_main_later_leaves_the_count_where_it_was() {
     let mut shop = Shop::new();
     let task = shop.start("task");
-    shop.git(&shop.main(), &["checkout", "-q", "-b", "old"]);
+    git(&shop.main(), &["checkout", "-q", "-b", "old"]);
     write(&shop.main(), "old.ts", "old\n");
-    shop.commit(&shop.main(), "old");
-    shop.git(&shop.main(), &["checkout", "-q", "main"]);
+    commit(&shop.main(), "old");
+    git(&shop.main(), &["checkout", "-q", "main"]);
     write(&shop.main(), "of-main.ts", "main\n");
-    shop.commit(&shop.main(), "main moved");
+    commit(&shop.main(), "main moved");
     write(&task, "mine.ts", "mine\n");
-    shop.commit(&task, "mine");
-    shop.git(&task, &["merge", "-q", "--no-edit", "main"]);
-    shop.git(&shop.main(), &["merge", "-q", "--no-edit", "old"]);
+    commit(&task, "mine");
+    git(&task, &["merge", "-q", "--no-edit", "main"]);
+    git(&shop.main(), &["merge", "-q", "--no-edit", "old"]);
     assert_eq!(names(&shop.changes("task")), ["mine.ts"]);
 }
 
@@ -99,12 +99,11 @@ fn a_branch_whose_beginning_was_forgotten_is_counted_from_main() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     write(&task, "mine.ts", "mine\n");
-    shop.commit(&task, "mine");
-    let folder = task.clone();
+    commit(&task, "mine");
     shop.ask(
         "task",
         Ok(Worktree {
-            folder,
+            folder: task,
             began_at: None,
         }),
     );
@@ -116,7 +115,7 @@ fn a_moved_file_is_one_file() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     fs::create_dir(task.join("lib")).unwrap();
-    shop.git(&task, &["mv", "src/pay.ts", "lib/pay now.ts"]);
+    git(&task, &["mv", "src/pay.ts", "lib/pay now.ts"]);
     write(
         &task,
         "lib/pay now.ts",
@@ -136,7 +135,7 @@ fn a_moved_file_is_one_file() {
 fn a_file_taken_out_of_git_and_kept_is_edited_not_gone() {
     let mut shop = Shop::new();
     let task = shop.start("task");
-    shop.git(
+    git(
         &task,
         &["rm", "-q", "--cached", "src/pay.ts", "src/cart.ts"],
     );
@@ -151,7 +150,7 @@ fn a_file_taken_out_of_git_and_kept_is_edited_not_gone() {
 fn a_file_named_as_a_secret_is_named_and_never_opened() {
     let mut shop = Shop::new();
     write(&shop.main(), ".env.shared", "A=1\n");
-    shop.commit(&shop.main(), "shared");
+    commit(&shop.main(), "shared");
     let task = shop.start("task");
     write(&task, ".env.shared", "A=1\nB=2\n");
     write(&task, "app/.env", "TOKEN=1\n");
@@ -222,10 +221,10 @@ fn no_program_of_the_settings_is_started() {
     for name in ["a.own", "b.repo"] {
         write(&shop.main(), name, "one\n");
     }
-    shop.commit(&shop.main(), "attributes");
+    commit(&shop.main(), "attributes");
     let task = shop.start("task");
     for (name, _) in names {
-        shop.git(&shop.main(), &["config", name, &program.to_string()]);
+        git(&shop.main(), &["config", name, &program.to_string()]);
     }
     for name in ["a.own", "b.repo", "new.own", "new.repo"] {
         write(&task, name, "one\ntwo\n");
@@ -242,7 +241,7 @@ fn no_program_of_the_settings_is_started() {
     }
 
     // The plain Git starts them: what was planted works.
-    let _ = shop.tries(&task, &["diff", "HEAD"]);
+    let _ = tries(&task, &["diff", "HEAD"]);
     assert_ne!(fs::read_to_string(&started).unwrap_or_default(), "");
 }
 
@@ -254,12 +253,12 @@ fn a_worktree_in_the_middle_of_something_says_so_and_spoils_no_other() {
     let works = shop.start("works");
     for folder in [&rebases, &merges] {
         write(folder, "src/pay.ts", "mine\n");
-        shop.commit(folder, "mine");
+        commit(folder, "mine");
     }
     write(&shop.main(), "src/pay.ts", "main\n");
-    shop.commit(&shop.main(), "main moved");
-    assert!(!shop.tries(&rebases, &["rebase", "main"]).status.success());
-    assert!(!shop.tries(&merges, &["merge", "main"]).status.success());
+    commit(&shop.main(), "main moved");
+    assert!(!tries(&rebases, &["rebase", "main"]).status.success());
+    assert!(!tries(&merges, &["merge", "main"]).status.success());
     write(&works, "new.ts", "one\n");
     let folder = shop.root.join("nowhere");
     shop.ask(
@@ -286,6 +285,6 @@ fn a_folder_another_repository_took_over_is_not_read() {
     fs::remove_dir_all(&task).unwrap();
     test_git_settings::repository(&task, &test_git_settings::TESTER);
     write(&task, "theirs.ts", "one\n");
-    shop.commit(&task, "theirs");
+    commit(&task, "theirs");
     assert_eq!(of(&shop.read(), "task"), Err(NotRead::Unreadable));
 }

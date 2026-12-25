@@ -4,6 +4,7 @@
     clippy::disallowed_types,
     reason = "the tests plant files, links and programs, and run the plain git"
 )]
+#![expect(clippy::panic, reason = "a test fails by panicking")]
 
 #[path = "tasks/changes.rs"]
 mod changes;

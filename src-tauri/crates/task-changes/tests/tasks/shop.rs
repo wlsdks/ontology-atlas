@@ -31,11 +31,11 @@ impl Shop {
             root,
         };
         test_git_settings::repository(&shop.main(), &test_git_settings::TESTER);
-        shop.git(&shop.main(), &["symbolic-ref", "HEAD", "refs/heads/main"]);
+        git(&shop.main(), &["symbolic-ref", "HEAD", "refs/heads/main"]);
         for name in ["src/pay.ts", "src/cart.ts", "README.md"] {
             write(&shop.main(), name, &ten_lines(name));
         }
-        shop.commit(&shop.main(), "start");
+        commit(&shop.main(), "start");
         shop
     }
 
@@ -45,10 +45,10 @@ impl Shop {
 
     /// A worktree on a branch of its own, made at the newest commit of `main`.
     pub fn start(&mut self, task: &str) -> PathBuf {
-        let began_at = self.git(&self.main(), &["rev-parse", "main"]);
+        let began_at = git(&self.main(), &["rev-parse", "main"]);
         let folder = self.root.join(task);
         let place = folder.to_str().expect("text");
-        self.git(
+        git(
             &self.main(),
             &["worktree", "add", "-q", "-b", task, place, "main"],
         );
@@ -95,30 +95,30 @@ impl Shop {
     pub fn changes(&self, task: &str) -> Arc<Changes> {
         of(&self.read(), task).unwrap_or_else(|why| panic!("{task} was not read: {why:?}"))
     }
+}
 
-    pub fn commit(&self, folder: &Path, message: &str) {
-        self.git(folder, &["add", "-A"]);
-        self.git(folder, &["commit", "-qm", message]);
-    }
+pub fn commit(folder: &Path, message: &str) {
+    git(folder, &["add", "-A"]);
+    git(folder, &["commit", "-qm", message]);
+}
 
-    pub fn git(&self, folder: &Path, args: &[&str]) -> String {
-        let output = self.tries(folder, args);
-        assert!(
-            output.status.success(),
-            "git {args:?}: {}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8_lossy(&output.stdout).trim().to_string()
-    }
+pub fn git(folder: &Path, args: &[&str]) -> String {
+    let output = tries(folder, args);
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
 
-    pub fn tries(&self, folder: &Path, args: &[&str]) -> Output {
-        Command::new("git")
-            .args(args)
-            .current_dir(folder)
-            .output()
-            .expect("git starts")
-    }
+pub fn tries(folder: &Path, args: &[&str]) -> Output {
+    Command::new("git")
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .expect("git starts")
 }
 
 pub fn of(outcome: &Outcome, task: &str) -> Result<Arc<Changes>, NotRead> {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
-use crate::shop::{Shop, file, lines, names, of, total, write};
+use crate::shop::{Shop, commit, file, git, lines, names, of, total, write};
 use task_changes::{Extent, Kept, NotRead};
 
 /// Long enough that a second write cannot share the time of the first.
@@ -41,12 +41,12 @@ fn a_commit_and_a_moved_main_are_seen() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     write(&task, "mine.ts", "a\n");
-    shop.commit(&task, "mine");
+    commit(&task, "mine");
     sleep(SETTLED);
     let mut kept = Kept::default();
     let before = of(&shop.read_again(&mut kept), "task").unwrap();
     // `main` takes the branch as it is, so nothing in the worktree moves.
-    shop.git(&shop.main(), &["merge", "-q", "--ff-only", "task"]);
+    git(&shop.main(), &["merge", "-q", "--ff-only", "task"]);
     let after = of(&shop.read_again(&mut kept), "task").unwrap();
     assert_eq!(names(&before), ["mine.ts"]);
     assert_eq!(names(&after), [""; 0]);

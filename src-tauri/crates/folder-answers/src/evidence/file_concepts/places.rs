@@ -43,14 +43,16 @@ impl FileConcepts {
     }
 
     fn place_of(&self, places: Places, names: &[String]) -> Placing {
-        let named: Vec<_> = names
+        let absolute: Vec<_> = names
             .iter()
             .filter_map(|name| match Named::of(name)? {
                 Named::Absolute(name) => Some(name),
                 Named::Relative(_) => None,
             })
             .collect();
-        let mut lying = named.iter().filter_map(|name| places.folders.place(name));
+        let mut lying = absolute
+            .iter()
+            .filter_map(|name| places.folders.place(name));
         let Some((source, path)) = lying.next() else {
             return Placing::OutsideCode;
         };
@@ -67,10 +69,10 @@ impl FileConcepts {
         if let Some(FileMark { concept, note, .. }) = now.chain(before).flatten().next() {
             return Placing::Concept { concept, note };
         }
-        let folded = path.to_lowercase();
+        let lower = path.to_lowercase();
         let folder = Spelled {
             path,
-            folded: &folded,
+            folded: &lower,
         }
         .folder();
         let module = self.by_source.get(&source);
