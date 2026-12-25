@@ -192,7 +192,7 @@ struct Clear<'a> {
 
 impl Clear<'_> {
     /// What the next build needs least goes first, everywhere, before any build starts over. Whole folders
-    /// go only after the first step ended by itself and the disk had its time to show it.
+    /// go only in a check whose first step has nothing to clear.
     fn until_free(&self, door: &Door, running: &Arc<Running>) -> Left {
         for step in [BuildOutputStep::Incremental, BuildOutputStep::WholeProfile] {
             let stops = self.of.now().stops;
@@ -230,6 +230,11 @@ impl Clear<'_> {
             ) {
                 return Left::NotCleared;
             }
+            // The disk may show the rest of it later still: whole folders are for a check that found
+            // nothing left for this step, so that they go by what is free then.
+            if step == BuildOutputStep::Incremental && ending.is_some() {
+                return Left::Something;
+            }
         }
         Left::Nothing
     }
@@ -248,7 +253,7 @@ impl Clear<'_> {
         if last.ended_at < began {
             return None;
         }
-        // The page is told as soon as some space shows; the next step waits for the rest.
+        // The page is told as soon as some space shows; what the rule makes of it waits for the rest.
         let since = Instant::now();
         while since.elapsed() < settles_for && !self.is_free() && !self.of.is_quitting() {
             std::thread::sleep(pause);
@@ -269,7 +274,7 @@ impl Clear<'_> {
 /// How a clear of the rule ended without the amount free.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Left {
-    /// The amount is free, or somebody ended it: the next check goes on.
+    /// The amount is free, somebody ended it, or the first step gave some: the next check goes on.
     Something,
     /// Every folder is in use, just used or too small.
     Nothing,

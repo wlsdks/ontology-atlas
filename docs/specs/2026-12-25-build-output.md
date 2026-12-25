@@ -248,3 +248,7 @@ None.
   macOS holds back the first notice an app sends and asks for its permission instead, while Atlas counted it as told.
   Switching the rule on now sends a notice of its own, so the question comes then; and the app says it too, for a person
   who refused or has Atlas in front.
+- 2026-12-25: a test on made-up folders showed that whole folders still went when none was needed, if the disk took longer
+  than the 30 seconds to show what the first step freed. A look now ends once the first step cleared something, and whole
+  folders wait for one that finds nothing left for it: they can go later than before, never more. The one real clear on
+  record showed its space within 25 seconds. A disk that takes longer than the next look, a minute on, can still lose one.
