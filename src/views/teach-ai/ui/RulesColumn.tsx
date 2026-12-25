@@ -22,6 +22,9 @@ import { useSignedLine } from './use-rule-words';
 const LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
 const PART = 'border-b border-[color:var(--color-divider)] py-3.25 last:border-b-0';
 
+const ADD = { kind: 'add' } as const;
+const ADD_KEY = draftKey(ADD);
+
 /** The rules that stand; until the job's file is read, the sentence is the one rule, signed by nobody. */
 export const standingRules = (work: JobWork): readonly JobEntry[] => work.rules === null && work.sentence
   ? [{ number: 1, about: work.name, question: null, words: work.sentence, decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null }]
@@ -49,6 +52,9 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
   const openFile = useOpenFile();
   const [failure, setFailure] = useState<string | null>(null);
   const isKept = work.jobPath !== null;
+  // A file that cannot be read takes no rule.
+  const canAdd = !(isKept && work.file === 'unreadable');
+  const isAdding = work.panel?.kind === 'add';
   const last = rules.last?.workId === work.id ? rules.last : null;
   const sorted = [...standingRules(work)].sort((a, b) => Number(a.isJobSentence) - Number(b.isJobSentence) || b.number - a.number);
   const undoLast = () => {
@@ -63,7 +69,30 @@ export function RulesColumn({ work, signing, change, rules, isAlone, focus }: {
   const told = failure !== null && (!isKept || work.file !== 'there') ? <div className="pt-2"><KeepFailure why={failure} /></div> : null;
   return (
     <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className="min-w-0">
-      <h3 id={RULES_HEADING_ID} tabIndex={-1} className={cn(SECTION_WORD, 'w-fit tabular-nums', FOCUS_RING)}>{heading}</h3>
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 id={RULES_HEADING_ID} tabIndex={-1} className={cn(SECTION_WORD, 'w-fit tabular-nums', FOCUS_RING)}>{heading}</h3>
+        {canAdd ? <button ref={focus.target(ADD_KEY)} type="button" aria-expanded={isAdding} aria-controls="teach-add" onClick={() => change((now) => ({ ...now, panel: isAdding ? null : ADD }))} data-testid="teach-add-rule" className={LINK}>{t('rules.add')}</button> : null}
+      </div>
+      <RowDisclosure open={canAdd && isAdding} id="teach-add" className={cn('pt-2 pb-3.25', FIELD_GROUND)}>
+        <AnswerPanel
+          subject={ADD_KEY}
+          takesFocus
+          leads
+          isTitled={false}
+          title={t('rules.add')}
+          placeholder={t('rules.addPlaceholder')}
+          words={work.drafts[ADD_KEY] ?? ''}
+          onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [ADD_KEY]: words } }))}
+          named={work.deciders[ADD_KEY] ?? null}
+          onNamed={(name) => change((now) => withDecider(now, ADD_KEY, name))}
+          signing={signing}
+          onKeep={(words, by) => rules.keep(work.id, { kind: 'add', about: t('rules.addedAbout'), words }, by)}
+          onCancel={() => {
+            change((now) => ({ ...now, panel: null }));
+            focus.focus(ADD_KEY);
+          }}
+        />
+      </RowDisclosure>
       {isKept && work.file === 'gone' ? (
         <div className="border-b border-[color:var(--color-divider)] pt-2 pb-3.25">
           <Warning role="status">{t('rules.gone')}</Warning>
@@ -119,7 +148,7 @@ function Rule({ rule, work, signing, change, keep, isAlone, focus, onUndo }: {
   const panel = { kind: 'correct', rule: rule.number } as const;
   const key = draftKey(panel);
   const isOpen = work.panel?.kind === 'correct' && work.panel.rule === rule.number;
-  const about = rule.isJobSentence ? t('rules.first') : rule.question === null ? t('wrong.press') : blankLabel(rule.about);
+  const about = rule.isJobSentence ? t('rules.first') : blankLabel(rule.about);
   const close = () => {
     change((now) => ({ ...now, panel: null }));
     focus.focus(key);

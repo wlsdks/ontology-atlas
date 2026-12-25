@@ -12,9 +12,9 @@ import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge"
 
 /**
  * One person's way through Teach the AI: a job taught in a sentence and an answer, another folder
- * opened in the middle of a run, the return, a run that fails, the press that goes on, and the job
- * renamed and removed with its file, each undone. The agent
- * is the stand-in of the other organization specs; what Rust does with a job's file is below.
+ * opened in the middle of a run, the return, a run that fails, the press that goes on, the job handed
+ * over in a conversation and its rules copied, and the job renamed and removed with its file, each
+ * undone. The agent is the stand-in of the other organization specs; what Rust does with a job's file is below.
  */
 const SHOP = "/Users/probe/Ontology Atlas/launch";
 const OTHER = "/Users/probe/Ontology Atlas/bakery";
@@ -64,6 +64,7 @@ async function standInForJobs(page: Page, harness: LibraryWorkHarness) {
       return { name, before: fileOf(old), after: fileOf(name) };
     },
     organization_job: ({ vaultPath, jobPath }) => ({ jobPath, ...jobs[vaultPath]![jobPath]!, notRead: [] }),
+    organization_job_copy: ({ vaultPath, jobPath }) => ({ text: `# ${jobs[vaultPath]![jobPath]!.name}\n\nThe rules.`, leftOut: 0 }),
     organization_job_request: ({ ask }) => {
       if (ask.kind === "first") return { prompt: "a job", run: "run", cases: [], rest: "" };
       const cases = ask.cases.kind === "again" ? ask.cases.cases : ask.cases.text.split("\n\n").map((text, at) => ({ number: at + 1, text }));
@@ -100,7 +101,7 @@ async function openFolder(page: Page, root: string) {
 test("a job is taught, waits while another folder is open, and goes on after a run that failed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"] });
+  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"], listsConversations: true });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   const { jobs, asked } = await standInForJobs(page, harness);
   await page.goto("/en/?guides=off");
@@ -180,6 +181,43 @@ test("a job is taught, waits while another folder is open, and goes on after a r
   const file = async () => (await harness.snapshot(page)).files["organization/rules/Quotes.md"];
   const tab = (name: string) => page.getByRole("tab", { name });
   const menu = page.getByTestId("teach-job-menu");
+  const talk = page.getByTestId("teach-talk");
+  const box = page.getByTestId("acp-chat-panel").getByRole("textbox");
+  await test.step("the job goes into a conversation, typed and not sent, and its row says what the agent does", async () => {
+    await talk.click();
+    await expect(box).toHaveValue(/^Do the job “Quotes” by its rules\..+\n$/);
+    await requests(page, harness).toBe(5);
+    await box.press("End");
+    await box.pressSequentially("orders.csv");
+    await box.press("Enter");
+    await requests(page, harness).toBe(6);
+    await expect(talk).toContainText("Writing");
+    await harness.stream(page, ["A quote for the file."], { perSecond: 60, endTurn: true });
+    await expect(talk).toContainText("Answered");
+  });
+
+  await test.step("a case takes its place, and the same conversation is there after another page", async () => {
+    await rows.nth(0).getByRole("button").click();
+    await expect(box).toBeHidden();
+    await expect(page.locator('[data-testid="teach-list"] [aria-current]')).toHaveCount(1);
+    await talk.click();
+    await expect(page.getByTestId("acp-chat-panel")).toContainText("A quote for the file.");
+    await page.getByRole("link", { name: "Git", exact: false }).first().click();
+    await expect(teach).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByTestId("acp-chat-panel")).toContainText("A quote for the file.");
+    await expect(talk).toContainText("Answered");
+    await expect(box).toHaveValue("");
+  });
+
+  await test.step("the rules go to the clipboard after a request not to guess", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await tab("Quotes").click();
+    await menu.getByRole("menuitem", { name: "Copy all rules" }).click();
+    await expect(page.getByText("Rules copied")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^These are the rules we decided\.[^]+# Quotes\n\nThe rules\.$/);
+  });
+
   await test.step("a renamed job keeps its file, and Undo gives the old bytes back", async () => {
     const before = await file();
     await tab("Quotes").click();
@@ -196,6 +234,7 @@ test("a job is taught, waits while another folder is open, and goes on after a r
   await test.step("a removed job takes its file, and Undo brings back the file and the results", async () => {
     const before = await file();
     await tab("Quotes").click();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(menu).toContainText("organization/rules/Quotes.md");
