@@ -1,6 +1,7 @@
 pub(crate) mod codex_config;
 pub(crate) mod npx_cache;
 pub(crate) mod runtime_environment;
+pub(crate) mod settings_file;
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,5 @@
 use super::*;
+use crate::acp::session::kept_allows::KeptAllows;
 use crate::acp::session::registry::NewSession;
 use crate::acp::session::requests::Message;
 use std::sync::Mutex;
@@ -14,6 +15,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
         held_by: super::super::registry::HeldBy::Page,
         vault_root: PathBuf::from("/work").join(id),
         fix: None,
+        kept_allows: KeptAllows::None,
     };
     sessions
         .insert_session(id.to_string(), session, tokio::io::sink())
