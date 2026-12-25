@@ -53,6 +53,7 @@ test("Open in Organization lands on what the risk rests on, and the promise's do
   await expect(detail.locator("[data-marked]")).toHaveAttribute("data-relation", "due");
   await expect(detail.locator("[data-marked]")).toBeInViewport({ ratio: 1 });
 
+  await expect(page.getByTestId("organization-record-outcome")).toBeInViewport({ ratio: 1 });
   await page.getByTestId("organization-record-outcome").click();
   await page.getByTestId("close-promise-done").click();
   await page.getByTestId("close-promise-basis-seen").click();

@@ -889,7 +889,7 @@
     "done": "It is done",
     "dropped": "It was dropped",
     "when": "Day you heard or saw it",
-    "sentenceHelp": "Saved as a dated note. You can undo it after recording.",
+    "sentenceHelp": "The promise leaves Today, and this is kept as a dated note. You can undo it.",
     "recordedDone": "{title}: recorded as done",
     "recordedDropped": "{title}: recorded as dropped",
     "refusal": {

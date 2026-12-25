@@ -132,22 +132,27 @@ export function OrganizationDetail({
             {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
           </button>
         ) : null}
-        <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
-          <OrganizationTypeGlyph type={document.type} />
-          <span>{t(`types.${document.type}`)}</span>
-        </p>
-        <h2 ref={titleRef} tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-          {document.title || document.slug}
-        </h2>
+        <div className="flex min-w-0 items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
+              <OrganizationTypeGlyph type={document.type} />
+              <span>{t(`types.${document.type}`)}</span>
+            </p>
+            <h2 ref={titleRef} tabIndex={-1} data-testid="organization-detail-title" className="break-words outline-none text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+              {document.title || document.slug}
+            </h2>
+          </div>
+          {/* Beside the title, which stays in view when the document opens on an answer further down. */}
+          {rootPath && isOpenPromise(document) ? (
+            <Button size="sm" variant="outline" className="flex-none" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={() => setEndingSlug(document.slug)}>
+              {t('promise.record')}
+            </Button>
+          ) : null}
+        </div>
       </div>
       <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
         {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-          {rootPath && isOpenPromise(document) ? (
-            <Button size="sm" variant="outline" data-testid="organization-record-outcome" aria-haspopup="dialog" onClick={() => setEndingSlug(document.slug)}>
-              {t('promise.record')}
-            </Button>
-          ) : null}
           {rootPath ? (
             <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={linkClass}>
               {t('reveal', { fileManager: fileManager() })}

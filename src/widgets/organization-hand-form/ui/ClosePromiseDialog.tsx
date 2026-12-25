@@ -151,8 +151,7 @@ export function ClosePromiseDialog({ promise, roles, rootPath, onChanged, onReco
         </div>
 
         <Textarea
-          label={t('measures.sentenceLabel')}
-          placeholder={t(draft.basis === 'seen' ? 'map.hand.sentencePlaceholderSeen' : 'map.hand.sentencePlaceholder')}
+          label={t(draft.basis === 'seen' ? 'map.hand.sentencePlaceholderSeen' : 'map.hand.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}

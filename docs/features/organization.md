@@ -716,8 +716,9 @@ claims it ruled out and the date; Undo hands exactly those to
 of the same relation. When one of them is no longer as the ruling left it,
 nothing is restored and a toast says so. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
-Show in Finder selects the document's file; an open promise has Record the
-outcome before it ("Recording how a promise ended"). A goal's detail lists its
+Show in Finder selects the document's file. An open promise has Record the
+outcome beside its title, which stays in view ("Recording how a promise
+ended"). A goal's detail lists its
 measures under what it says, one row each as Measures lists them: the name and
 a small run chart, then the latest value with its day, the target in Measures'
 words, and the verdict's mark and word. Rows have one height, and a row opens
