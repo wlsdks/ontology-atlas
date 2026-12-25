@@ -44,31 +44,30 @@ pub(super) enum KeptAllows {
     /// None that it would go by.
     #[default]
     None,
-    /// Claude Code reads its files again as they change.
+    /// Claude Code was told as it began what to ask about, and reads its files again as they change.
     Claude {
         folder: PathBuf,
-        /// What it was told to ask about; `None` where it was told nothing.
-        asks_about: Option<Vec<String>>,
+        asks_about: Vec<String>,
     },
-    /// Codex took one as it began, or may have, and holds it until it ends.
-    CodexHoldsOne,
+    /// One is held, or may be, until the program ends. Codex takes them as it begins. A Claude Code that
+    /// was told nothing goes by a repository's hook or agent with a mode of its own too, in no list here.
+    HoldsOne,
 }
 
 impl KeptAllows {
     pub(super) fn of_claude(folder: &Path, asking: Asking) -> Self {
-        let asks_about = (asking == Asking::EveryWrite).then(|| {
-            let named = FILE_TOOLS.into_iter().chain(CLAUDE_WRITES);
-            let mut asks_about: Vec<String> = named.map(str::to_string).collect();
-            // Of a file that cannot be read nothing can be told, so the program still counts as one that
-            // may go by it.
-            let kept = LetsGo::in_folder(folder).unwrap_or_default();
-            for rule in kept.rules {
-                if !is_asked(&rule, &asks_about) {
-                    asks_about.push(rule);
-                }
+        if asking == Asking::ByTheRule {
+            return Self::HoldsOne;
+        }
+        let named = FILE_TOOLS.into_iter().chain(CLAUDE_WRITES);
+        let mut asks_about: Vec<String> = named.map(str::to_string).collect();
+        // Of a file that cannot be read nothing can be told, so the program still counts as one that may
+        // go by it.
+        for rule in rules_kept_in(folder).unwrap_or_default() {
+            if !is_asked(&rule, &asks_about) {
+                asks_about.push(rule);
             }
-            asks_about
-        });
+        }
         Self::Claude {
             folder: folder.to_path_buf(),
             asks_about,
@@ -99,7 +98,7 @@ impl KeptAllows {
             }
         };
         Ok(if holds_one {
-            Self::CodexHoldsOne
+            Self::HoldsOne
         } else {
             Self::None
         })
@@ -109,23 +108,16 @@ impl KeptAllows {
     pub(super) fn let_a_write_go(&self) -> bool {
         match self {
             Self::None => false,
-            Self::Claude { folder, asks_about } => {
-                LetsGo::in_folder(folder).map_or(true, |kept| match asks_about {
-                    None => kept.sandboxed_commands || !kept.rules.is_empty(),
-                    Some(asks_about) => kept.rules.iter().any(|rule| !is_asked(rule, asks_about)),
-                })
-            }
-            Self::CodexHoldsOne => true,
+            Self::Claude { folder, asks_about } => rules_kept_in(folder).map_or(true, |rules| {
+                rules.iter().any(|rule| !is_asked(rule, asks_about))
+            }),
+            Self::HoldsOne => true,
         }
     }
 
     /// `opening`, the request that opens a conversation, with word of what to ask about.
     pub(super) fn told_in(&self, opening: String) -> Result<String, String> {
-        let Self::Claude {
-            asks_about: Some(asks_about),
-            ..
-        } = self
-        else {
+        let Self::Claude { asks_about, .. } = self else {
             return Ok(opening);
         };
         let unreadable = || "opening-unreadable".to_string();
@@ -163,45 +155,32 @@ fn is_asked(rule: &str, asks_about: &[String]) -> bool {
         || asks_about.iter().any(|asked| asked == rule)
 }
 
-/// What the settings files of one folder let Claude Code do without a question.
-#[derive(Debug, Default)]
-struct LetsGo {
-    /// Those by which something may change.
-    rules: Vec<String>,
-    /// Every command that its sandbox holds.
-    sandboxed_commands: bool,
+/// The rules by which the settings files of `folder` let Claude Code change something without a question.
+fn rules_kept_in(folder: &Path) -> Result<Vec<String>, Unreadable> {
+    let mut rules = Vec::new();
+    for file in claude_settings(folder)? {
+        if let Some(text) = settings_file::read(&file)? {
+            rules.extend(rules_in(&text)?);
+        }
+    }
+    Ok(rules)
 }
 
-impl LetsGo {
-    fn in_folder(folder: &Path) -> Result<Self, Unreadable> {
-        let mut found = Self::default();
-        for file in claude_settings(folder)? {
-            if let Some(text) = settings_file::read(&file)? {
-                found.add(&text)?;
-            }
-        }
-        Ok(found)
+fn rules_in(text: &[u8]) -> Result<Vec<String>, Unreadable> {
+    let text = String::from_utf8_lossy(text);
+    let settings = text.trim_start_matches('\u{feff}').trim();
+    // Claude Code reads an empty file as one that says nothing, and opens no conversation beside a
+    // broken one.
+    if settings.is_empty() {
+        return Ok(Vec::new());
     }
-
-    fn add(&mut self, text: &[u8]) -> Result<(), Unreadable> {
-        let text = String::from_utf8_lossy(text);
-        let settings = text.trim_start_matches('\u{feff}').trim();
-        // Claude Code reads an empty file as one that says nothing, and opens no conversation beside a
-        // broken one.
-        if settings.is_empty() {
-            return Ok(());
-        }
-        let settings: Value = serde_json::from_str(settings).map_err(|_| Unreadable)?;
-        let allowed = settings.pointer("/permissions/allow");
-        let allowed = allowed.and_then(Value::as_array).into_iter().flatten();
-        let writes = allowed
-            .filter_map(Value::as_str)
-            .filter(|rule| !READS.contains(&tool_of(rule)));
-        self.rules.extend(writes.map(str::to_string));
-        let sandboxed = settings.pointer("/sandbox/autoAllowBashIfSandboxed");
-        self.sandboxed_commands |= sandboxed.and_then(Value::as_bool) == Some(true);
-        Ok(())
-    }
+    let settings: Value = serde_json::from_str(settings).map_err(|_| Unreadable)?;
+    let allowed = settings.pointer("/permissions/allow");
+    let allowed = allowed.and_then(Value::as_array).into_iter().flatten();
+    let writes = allowed
+        .filter_map(Value::as_str)
+        .filter(|rule| !READS.contains(&tool_of(rule)));
+    Ok(writes.map(str::to_string).collect())
 }
 
 /// Every settings file of a repository that Claude Code takes allows from for a session in `folder`: its

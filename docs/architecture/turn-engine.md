@@ -281,9 +281,9 @@ that the person gave the same agent in a terminal, counts the same, and so does 
 brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
 `agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
 answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
-given back unsent with the reason. The mode is set back at once and not after that look. A program that began
-before the setting is judged by those files alone; the ways of the last paragraph below are closed for it only
-from the next start.
+given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
+before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
+the repository could let it write. One new start for each time the setting goes on is the price.
 
 An agent at work whose page was loaded anew has no page that could ask or stop it, so Rust ends it as the
 setting goes on (`end_orphans` in `acp/session/ending.rs`, by the cue `agents_asking`).

@@ -48,8 +48,6 @@ fn claude_goes_by_a_rule_it_was_not_told_to_ask_about() {
         !told.let_a_write_go(),
         "[R-TURN-14] it began with word of the rule and asks about it"
     );
-    let untold = KeptAllows::of_claude(&vault, Asking::ByTheRule);
-    assert!(untold.let_a_write_go());
 
     // Claude Code takes one that is added while it runs.
     allow(
@@ -62,17 +60,24 @@ fn claude_goes_by_a_rule_it_was_not_told_to_ask_about() {
         !told.let_a_write_go(),
         "it asks about these whatever a file says"
     );
-    assert!(untold.let_a_write_go());
-    allow(&repository, &json!([]));
-    assert!(!untold.let_a_write_go());
-    allow(&vault, &json!(["Edit"]));
-    assert!(untold.let_a_write_go());
+    allow(&vault, &json!(["Bash(npm install *)"]));
+    assert!(told.let_a_write_go());
+}
+
+#[test]
+fn a_claude_that_was_told_nothing_counts_whatever_the_files_say() {
+    let repository = repository("kept-allow-untold");
+    let untold = KeptAllows::of_claude(&repository, Asking::ByTheRule);
+    assert!(
+        untold.let_a_write_go(),
+        "[R-TURN-14] a hook or an agent file of the repository may let it write"
+    );
 }
 
 #[test]
 fn a_linked_worktree_goes_by_the_rules_of_the_main_checkout() {
     let fix = FixFixture::new();
-    let program = KeptAllows::of_claude(&fix.started_worktree, Asking::ByTheRule);
+    let program = KeptAllows::of_claude(&fix.started_worktree, Asking::EveryWrite);
     assert!(!program.let_a_write_go());
     allow(&fix.checkout, &json!(["Bash(npm test)"]));
     assert!(program.let_a_write_go());
@@ -81,57 +86,47 @@ fn a_linked_worktree_goes_by_the_rules_of_the_main_checkout() {
 #[test]
 fn what_a_repository_brings_counts_as_what_a_person_allowed() {
     let repository = repository("kept-allow-committed");
-    let untold = KeptAllows::of_claude(&repository, Asking::ByTheRule);
-    for settings in [
-        r#"{"permissions":{"allow":["Edit"]}}"#,
-        r#"{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}"#,
-    ] {
-        write(&repository, COMMITTED, settings);
-        assert!(untold.let_a_write_go(), "{settings}");
-        let told = KeptAllows::of_claude(&repository, Asking::EveryWrite);
-        assert!(!told.let_a_write_go(), "{settings}");
-    }
-    let off = r#"{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":false}}"#;
-    write(&repository, COMMITTED, off);
-    assert!(!untold.let_a_write_go());
+    let settings = r#"{"permissions":{"allow":["Edit","Bash(npm install *)"]}}"#;
+    let running = KeptAllows::of_claude(&repository, Asking::EveryWrite);
+    write(&repository, COMMITTED, settings);
+    assert!(running.let_a_write_go());
+    let told = KeptAllows::of_claude(&repository, Asking::EveryWrite);
+    assert!(!told.let_a_write_go());
 }
 
 #[test]
 fn a_file_that_cannot_be_read_counts_as_one_that_allows() {
     let folder = |label| repository(&format!("kept-allow-unread-{label}"));
-    let of = |folder: &Path| {
-        [Asking::ByTheRule, Asking::EveryWrite]
-            .map(|asking| KeptAllows::of_claude(folder, asking).let_a_write_go())
-    };
+    let goes = |folder: &Path| KeptAllows::of_claude(folder, Asking::EveryWrite).let_a_write_go();
     for (label, settings) in [
         ("broken", "{\"permissions\":"),
         ("huge", &" ".repeat(1_100_000)),
     ] {
         let folder = folder(label);
-        assert_eq!(of(&folder), [false, false], "{label}: there is no file yet");
+        assert!(!goes(&folder), "{label}: there is no file yet");
         write(&folder, COMMITTED, settings);
-        assert_eq!(of(&folder), [true, true], "{label}");
+        assert!(goes(&folder), "{label}");
     }
     let instead = folder("folder");
     fs::create_dir_all(instead.join(LOCAL)).unwrap();
-    assert_eq!(of(&instead), [true, true]);
+    assert!(goes(&instead));
     #[cfg(unix)]
     {
         let endless = folder("device");
         fs::create_dir(endless.join(".claude")).unwrap();
         std::os::unix::fs::symlink("/dev/zero", endless.join(COMMITTED)).unwrap();
-        assert_eq!(of(&endless), [true, true]);
+        assert!(goes(&endless));
 
         let worktree = TestFolder::plain("kept-allow-unread-git");
         std::os::unix::fs::symlink("/dev/zero", worktree.join(".git")).unwrap();
-        assert_eq!(of(&worktree), [true, true]);
+        assert!(goes(&worktree));
     }
 }
 
 #[test]
 fn a_file_counts_as_claude_reads_it() {
     let repository = repository("kept-allow-read");
-    let program = KeptAllows::of_claude(&repository, Asking::ByTheRule);
+    let program = KeptAllows::of_claude(&repository, Asking::EveryWrite);
     let goes = |settings: &str| {
         write(&repository, LOCAL, settings);
         program.let_a_write_go()
