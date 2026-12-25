@@ -25,9 +25,14 @@
       "title": "Atlas can reach you",
       "body": "This is how Atlas tells you an agent needs you."
     },
+    "diskRuleOn": {
+      "title": "Build cache auto-clear is on",
+      "body": "Atlas tells you here when it can clear no more."
+    },
     "diskShort": {
       "title": "Disk {free} GB left",
-      "body": "Atlas can clear no more. Builds may stop soon."
+      "body": "Atlas can clear no more. Builds may stop soon.",
+      "message": "Disk {free} GB left: no build cache left to clear"
     },
     "diskCleared": {
       "message": "Build cache auto-cleared: {size} GB more free",
