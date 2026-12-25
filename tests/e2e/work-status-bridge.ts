@@ -9,7 +9,7 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { StartedWorkChangesOutput } from "../../src/shared/contract/work-changes";
+import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes } from "../helpers/fake-operations";
@@ -146,6 +146,10 @@ export interface OpenOptions {
   tasks?: StartedTask[];
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
   changes?: StartedWorkChangesOutput;
+  /** What `started_work_file` answers, by path; a path without an answer is never answered. */
+  files?: Record<string, StartedWorkFileOutput>;
+  /** What each terminal's program wrote before the page listened, by terminal. */
+  output?: Record<string, string>;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -173,6 +177,8 @@ interface InitArgs {
   sessions: AgentSessionRow[];
   tasks: StartedTask[];
   changes: StartedWorkChangesOutput;
+  files: Record<string, StartedWorkFileOutput>;
+  output: Record<string, string>;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -203,13 +209,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessions: options.sessions ?? [],
     tasks: options.tasks ?? [],
     changes: options.changes ?? noChanges(options.tasks ?? []),
+    files: options.files ?? {},
+    output: options.output ?? {},
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, files, output, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
@@ -429,15 +437,23 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
+    const told = { changes, files };
+    target.__workStatusTold = (next: Partial<typeof told>) => { Object.assign(told, next); };
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
-      started_work_changes: () => structuredClone(changes),
+      started_work_changes: () => structuredClone(told.changes),
+      started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
       started_work_preview: ({ branch }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
-      terminal_attach: () => ({ attach: 1, cols: 100, rows: 30 }),
+      terminal_attach: ({ id, output: channel }) => {
+        const wrote = output[String(id)];
+        if (wrote !== undefined) (channel as { onmessage: (bytes: ArrayBuffer) => void }).onmessage(new TextEncoder().encode(wrote).buffer);
+        return { attach: 1, cols: 100, rows: 30 };
+      },
+      terminal_write: () => null,
       terminal_detach: () => null,
       terminal_resize: () => null,
       terminal_drawn: () => null,
@@ -598,6 +614,10 @@ export const setRows = (page: Page, next: Row[]) =>
 
 export const setSessions = (page: Page, next: AgentSessionRow[]) =>
   page.evaluate((rows) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(rows), next);
+
+/** What the reads of changes and of files answer from now on. */
+export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput> }) =>
+  page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
 
 export const setActivity = (page: Page, next: Activity) =>
   page.evaluate((reads) => (window as unknown as { __workStatusActivity: (reads: Activity) => void }).__workStatusActivity(reads), next);

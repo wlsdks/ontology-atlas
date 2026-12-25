@@ -435,3 +435,6 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   and `f251fdf5` leave out, so it becomes a slice with a record of its own.
 - 2026-12-25: an agent that stands in another folder and only runs commands in a task's is a visitor: the task's row, stage
   and Continue stay as they were, and the list does not show it at the task's branch.
+- 2026-12-25: slice 4b is answered by `d1512910`: Work may show one changed file, view only, and its read `started_work_file` is
+  built. It has a reader of its own (`src-tauri/crates/changed-file/`) with the Git screen's rule for secret text, since that
+  screen compares with the last commit and a task counts from where it began.

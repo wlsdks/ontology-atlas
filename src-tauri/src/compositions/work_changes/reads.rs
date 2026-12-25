@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use changed_file::SecretRules;
 use folder_answers::evidence::Placing;
 use started_work::StartedWork;
 use task_changes::Kept;
@@ -19,8 +20,9 @@ pub(crate) type FindPlaces =
 pub(crate) struct Reads {
     pub(super) work: StartedWork,
     pub(super) places: Arc<FindPlaces>,
-    /// Whether a path names a file that may hold a secret.
-    pub(super) holds_secret: fn(&str) -> bool,
+    pub(super) secret: SecretRules<'static>,
+    /// Whether a name is that of a picture.
+    pub(super) is_picture: fn(&str) -> bool,
     pub(super) environment: fn() -> Vec<(OsString, OsString)>,
     kept: Arc<Mutex<HashMap<PathBuf, KeptOfRepository>>>,
 }
@@ -32,13 +34,15 @@ impl Reads {
     pub(crate) fn of(
         work: StartedWork,
         places: Arc<FindPlaces>,
-        holds_secret: fn(&str) -> bool,
+        secret: SecretRules<'static>,
+        is_picture: fn(&str) -> bool,
         environment: fn() -> Vec<(OsString, OsString)>,
     ) -> Self {
         Self {
             work,
             places,
-            holds_secret,
+            secret,
+            is_picture,
             environment,
             kept: Arc::default(),
         }

@@ -33,13 +33,13 @@ impl Default for Limits {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NoAnswer {
+pub enum NoAnswer {
     /// It took too long or said too much.
     TooMuch,
     Refused,
 }
 
-pub(crate) struct Git {
+pub struct Git {
     environment: Vec<(OsString, OsString)>,
     each_run: Duration,
     until: Instant,
@@ -47,7 +47,7 @@ pub(crate) struct Git {
 }
 
 impl Git {
-    pub(crate) fn new(environment: Vec<(OsString, OsString)>, limits: Limits) -> Self {
+    pub fn new(environment: Vec<(OsString, OsString)>, limits: Limits) -> Self {
         Self {
             environment,
             each_run: limits.each_run,
@@ -56,7 +56,7 @@ impl Git {
         }
     }
 
-    pub(crate) fn is_out_of_time(&self) -> bool {
+    pub fn is_out_of_time(&self) -> bool {
         Instant::now() >= self.until
     }
 
@@ -90,7 +90,7 @@ impl Git {
     }
 
     /// What Git printed when it exited 0.
-    pub(crate) fn printed<S: AsRef<str>>(
+    pub fn printed<S: AsRef<str>>(
         &self,
         folder: &Path,
         args: &[S],

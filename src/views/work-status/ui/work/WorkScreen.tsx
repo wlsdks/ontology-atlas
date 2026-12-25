@@ -15,6 +15,8 @@ import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereStage } from './ElsewhereStage';
+import { OpenFile } from './file/OpenFile';
+import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
@@ -23,6 +25,7 @@ import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
 import { usePanels } from './panels/use-panels';
 import { ResultPane } from './result/ResultPane';
+import { usePanelOrder } from './result/use-panel-order';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
@@ -135,6 +138,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
     const agent = agentTerminalOf(row.task);
     if (agent) desk.terminal(agent.id).focus();
+    file.chose(agent?.id ?? null);
   };
 
   const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined);
@@ -158,6 +162,12 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const showsMarks = !stands.result;
   const agentId = task && agentTerminalOf(task)?.id;
   const inSight = [agentId, plainInSight].filter((id) => id != null);
+  const changes = task && changesOf(task);
+  const arranged = usePanelOrder(task?.id ?? null, changes);
+  const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
+  // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
+  const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
+  const file = useOpenFile({ task, agent, desk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton });
   // Whoever typed in a terminal, went to another screen and came back types on in it.
   const hasArrived = useRef(false);
   useEffect(() => {
@@ -168,7 +178,12 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   });
   const onFocus = ({ target }: FocusEvent<HTMLElement>) => {
     // The page's own focus on arrival stands on a heading, which nobody types in.
-    if (target.tabIndex >= 0) desk.keepFocus(target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
+    if (target.tabIndex < 0) return;
+    desk.keepFocus(target.closest('[data-open-file]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null));
+    file.onFocusMoved(target);
+  };
+  const onBlur = ({ relatedTarget }: FocusEvent<HTMLElement>) => {
+    if (relatedTarget === null && document.hasFocus()) file.onFocusLost();
   };
   const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
   const longest = waiting[0];
@@ -221,7 +236,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   );
 
   return (
-    <main id="main" onFocus={onFocus} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+    <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar frame="panes" title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
         {stands.list ? (
@@ -259,15 +274,16 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
         {elsewhere ? (
           <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
         ) : task && shown ? (
-          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} />
+          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={file.view && <OpenFile view={file.view} />} />
         ) : isShown ? (
           // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
           <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
             <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
           </section>
         ) : null}
-        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changesOf(task)} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
+        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
       </div>
+      <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />
     </main>
   );

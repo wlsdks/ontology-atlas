@@ -174,13 +174,15 @@ Deviation is a defect.
 
 ### Type ramp
 
-Steps: caption, label, code, body, body-lg, title, reading, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
+Steps: caption, label, code, terminal, body, body-lg, title, reading, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
 
 - `hero-xl` (42/50) sets the Overview's claim from `md`, each of its two stored lines on one row; `hero-lg` (34/38) sets it on a phone, where a line takes at most two rows.
 
 - `hero` (30/34) at the signature weight titles every part of the Overview below the first screen (`.overview-heading`), one size for all, a step under the claim. `display` (23/28) sets a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight.
 
 - `code` (12/18) is for `--font-terminal` alone: D2Coding stands taller than the interface face, so 12 of it reads as 13 of that.
+
+- `terminal` (14/18 on `--leading-code`) is a file's lines shown over a terminal: the same face, size and row as the terminal's own, so the two read as one page.
 
 - Declared in `rem`, so a browser's text-only zoom reaches type; pixels at the default root are the ramp's numbers. Chrome geometry (tile, rail and dock widths, hit floors, dialog tiers) stays `px`: type follows the reader, boxes do not. A chrome box that stays absolute while its padding, icon and label follow the root declares a clip or collapse rule.
 - `reading` is authored-document body on `--leading-prose`. It equals `title` in size and differs in kind: `--measure-doc-column` derives from it, so swapping them moves the reading column.

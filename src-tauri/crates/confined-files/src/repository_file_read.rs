@@ -4,8 +4,9 @@
 //! parts arrive as [`PlainParts`], so none is empty, `.`, `..`, absolute or a Windows device name.
 //! The read itself is [`crate::confined_file_read`], shared with the vault's raw sources.
 
-use crate::confined_file_read::{ConfinedRefusal, read_confined_file};
+use crate::confined_file_read::{ConfinedRefusal, read_confined_file, read_judged_file};
 use crate::plain_parts::PlainParts;
+use crate::probe_folder::ProbeFolder;
 use crate::scan_root::SourceRoot;
 use crate::stable_read::FileStamp;
 use crate::vault_root::VaultRoot;
@@ -91,6 +92,24 @@ impl VaultRoot {
         max_bytes: u64,
     ) -> Result<RepositoryFile, RepositoryFileRefusal> {
         let read = read_confined_file(self.path(), parts, max_bytes)?;
+        Ok(RepositoryFile {
+            bytes: read.bytes,
+            stamp: read.stamp,
+        })
+    }
+}
+
+impl ProbeFolder {
+    /// The same read by the caller's own rule for names: `is_private` is asked of the file's path
+    /// below this folder as the disk spells it, whatever spelling opened it.
+    pub fn read_judged_file(
+        &self,
+        parts: &PlainParts,
+        max_bytes: u64,
+        is_private: &dyn Fn(&str) -> bool,
+    ) -> Result<RepositoryFile, RepositoryFileRefusal> {
+        let is_private = |parts: &[String]| is_private(&parts.join("/"));
+        let read = read_judged_file(self.path(), parts, max_bytes, &is_private)?;
         Ok(RepositoryFile {
             bytes: read.bytes,
             stamp: read.stamp,

@@ -12,9 +12,10 @@ const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 }
 function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   const listed = { tasks };
   const link = scriptedStartedWork({ list: vi.fn(async () => ({ is: 'done' as const, value: listed.tasks })), ...calls });
-  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number } }>();
+  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number }; enter: () => void }>();
   const open = vi.fn((id: string) => {
-    const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 } };
+    const heard: (() => void)[] = [];
+    const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 }, onEnter: (listener: () => void) => heard.push(listener), enter: () => heard.forEach((listener) => listener()) };
     opened.set(id, terminal);
     return terminal;
   });
@@ -147,7 +148,7 @@ describe('the desk', () => {
   });
 
   it.each(['is written to', 'works'] as const)('holds an agent that Continue opened as reopened until it %s', async (then) => {
-    const { desk, listed } = deskOver([{ ...startedTask, holdsMessage: false }]);
+    const { desk, listed, opened, clock } = deskOver([{ ...startedTask, holdsMessage: false }]);
     await desk.refresh();
     listed.tasks = [{ ...startedTask, holdsMessage: false, terminals: [{ ...claude, id: 't2' }] }];
     await desk.continueTask(startedTask.id);
@@ -155,7 +156,12 @@ describe('the desk', () => {
     desk.sawAgents(new Map([[startedTask.id, 'rests']]));
     expect(desk.read().reopened.size).toBe(1);
     if (then === 'works') desk.sawAgents(new Map([[startedTask.id, 'works']]));
-    else desk.enterPressed('t2');
+    else {
+      clock.nowMs = 7000;
+      opened.get('t2')!.enter();
+      expect(desk.read().enterAtMs).toEqual({ t2: 7000 });
+      expect(desk.read().answered.has('t2')).toBe(true);
+    }
     expect(desk.read().reopened.size).toBe(0);
   });
 
