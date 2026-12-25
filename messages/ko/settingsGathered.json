@@ -21,10 +21,10 @@
     "replayKeywords": "재생 순서 성장 다시 보기 replay"
   },
   "workshop": {
-    "openLabel": "작업 현황 화면 열기",
+    "openLabel": "작업 화면 열기",
     "openCaption": "여기서 열거나 g w로 열어요.",
     "openKeywords": "에이전트 열기 워크트리 세션 방 단축키 workshop g w",
-    "readsGroup": "작업 현황 화면이 읽는 것",
+    "readsGroup": "작업 화면이 읽는 것",
     "readsCaption": "모두 이 컴퓨터 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
     "sessions": {
       "label": "세션 상태",
@@ -49,7 +49,7 @@
     "steps": {
       "label": "에이전트가 하는 일",
       "caption": "에이전트와 서브에이전트가 지금 하는 단계와 걸린 시간을 보여 줘요.",
-      "keywords": "단계 서브에이전트 명령 파일 도구 시간 작업 현황 읽기"
+      "keywords": "단계 서브에이전트 명령 파일 도구 시간 작업 읽기"
     }
   },
   "library": {

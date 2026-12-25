@@ -3,6 +3,7 @@
 //! here is safe to call; the `unsafe` stays inside it. What reads a process is `machine-calls`.
 
 pub(crate) mod title_bar;
+pub(crate) mod typed_text;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;
 

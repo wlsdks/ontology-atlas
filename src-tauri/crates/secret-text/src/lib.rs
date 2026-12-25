@@ -222,6 +222,19 @@ const JSON_TOKEN_START: &str = "eyJ";
 /// A token shape needs at least this many characters after its prefix.
 const TOKEN_MIN_TAIL: usize = 16;
 
+/// Whether `text` begins as a token does, however little of it follows: a line break or a space may have
+/// cut it. `secret_rotation` and `sk-learn` are names.
+pub fn begins_as_token(text: &str) -> bool {
+    let begins = TOKEN_PREFIXES.iter().chain([&JSON_TOKEN_START]);
+    begins
+        .filter_map(|prefix| text.strip_prefix(prefix))
+        .any(|tail| {
+            let own = tail.bytes().take_while(|byte| is_name_byte(*byte));
+            own.into_iter()
+                .any(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
+        })
+}
+
 /// The byte at `index`, or NUL past the end: no rule here matches NUL.
 pub fn byte_at(bytes: &[u8], index: usize) -> u8 {
     bytes.get(index).copied().unwrap_or(0)

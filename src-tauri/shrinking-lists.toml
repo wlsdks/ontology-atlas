@@ -347,6 +347,7 @@ shell_commands = [
   "started_work_continue",
   "started_work_end",
   "started_work_list",
+  "started_work_lost",
   "started_work_open_terminal",
   "started_work_preview",
   "started_work_rename",

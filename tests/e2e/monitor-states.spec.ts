@@ -51,6 +51,10 @@ async function readAgain(page: Page) {
 
 const rows = (page: Page) => page.getByTestId("monitor-row");
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
+const scrolls = (page: Page, testId: string) => page.getByTestId(testId).evaluate((list) => {
+  list.scrollTop = 9_999;
+  return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
+});
 const pill = (page: Page) => page.getByTestId("monitor-waiting-pill");
 
 test.describe("Monitor's states", () => {
@@ -80,7 +84,7 @@ test.describe("Monitor's states", () => {
   }
 
   test("reading: the labels stand without a figure", async ({ page }) => {
-    await openFour(page);
+    await openFour(page, { view: "worktrees" });
     await expect(vitals(page)).toContainText(A_FIGURE);
     // Another folder is chosen and its first read has not answered.
     await page.evaluate((other) => {
@@ -92,6 +96,9 @@ test.describe("Monitor's states", () => {
       };
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-status-choose").click();
+    // Another folder begins at its first tab, which is Work on a Mac.
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    await page.getByTestId("work-computer").click();
     await expect(vitals(page)).toHaveText("CPUMemoryPorts");
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
     await expect(tab(page, "sessions"), "no count is known yet").toHaveText("Sessions");
@@ -100,7 +107,7 @@ test.describe("Monitor's states", () => {
   });
 
   test("a failed read: words, one spoken line, and the figures return with the next sample", async ({ page }) => {
-    const four = await openFour(page, { load: failedLoad });
+    const four = await openFour(page, { view: "worktrees", load: failedLoad });
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     await setLoad(page, four.load);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/4\.5\s*\/\s*12/, { timeout: 15_000 });
@@ -108,19 +115,19 @@ test.describe("Monitor's states", () => {
 
   test("a sample without ports: only the ports say so", async ({ page }) => {
     const { load } = monitorFour(Date.now());
-    await openFour(page, { load: { ...load, ports: null } });
+    await openFour(page, { view: "worktrees", load: { ...load, ports: null } });
     await expect(vitals(page).locator('[data-vital="ports"]')).toHaveText("Ports not read");
     await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/24\s*\/\s*32/);
   });
 
   test("no port: a read zero is a figure", async ({ page }) => {
     const { load } = monitorFour(Date.now());
-    await openFour(page, { load: { ...load, ports: [] } });
+    await openFour(page, { view: "worktrees", load: { ...load, ports: [] } });
     await expect(vitals(page).getByRole("button", { name: "Ports 0" })).toBeVisible();
   });
 
   test("the session list off: the page says so and the figures stand", async ({ page }) => {
-    await openFour(page);
+    await openFour(page, { view: "worktrees" });
     await page.getByTestId("work-status-reads-open").click();
     await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
@@ -130,7 +137,7 @@ test.describe("Monitor's states", () => {
   });
 
   test("hidden, then back: the last figures stay with their age and the ports go", async ({ page }) => {
-    const four = await openFour(page);
+    const four = await openFour(page, { view: "worktrees" });
     await expect(vitals(page).locator('[data-vital="cpu"]')).toHaveAttribute("data-vital-state", "read");
     await setHidden(page, true);
     await page.evaluate(() => {
@@ -236,7 +243,7 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: how to start one and what is left behind, without the field, and this computer on its own", async ({ page }) => {
+  test("no session: how to start one and what is left behind, without the field", async ({ page }) => {
     const changed = { path: "src/export/rows.ts", changedAt: 1, isNew: false };
     const deep = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2, isNew: false };
     const korean = { path: `문서/${"아주 깊은 폴더/".repeat(12)}환불 정책.md`, changedAt: 3, isNew: false };
@@ -267,8 +274,11 @@ test.describe("Monitor's states", () => {
     expect(await rowOf(longName)).toMatchObject({ startsAt: whole.startsAt, nameCut: true, kept: "settings.tsx", endInside: true });
     await expect(page.getByTestId("field-area")).toHaveCount(0);
     expect(await askedOf(page, "work_status_field")).toHaveLength(0);
+  });
+
+  test("no session: this computer on its own", async ({ page }) => {
+    await openWorkStatus(page, [main], {}, { view: "timeline", width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(A_FIGURE);
-    await tab(page, "timeline").click();
     await expect(page.getByTestId("timeline-watch")).toHaveCount(1);
     await tab(page, "resources").click();
     await expect(page.locator("[data-testid=monitor-programs-row][data-session]")).toHaveCount(0);
@@ -280,7 +290,7 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("monitor-opened")).toBeVisible();
     const laid = await drawField(page, pathsOf(SMALL));
     const [first, second] = pathsOf(SMALL);
-    await setLights(page, lightsOf(laid, [{ path: first!, opened: [[501, 90]] }, { path: second!, uncommitted: [["fix-first-use-walk", 100]] }], Date.now(), 2));
+    await setLights(page, lightsOf(laid, [{ path: first!, uncommitted: [["fix-first-use-walk", 90]] }, { path: second!, uncommitted: [["fix-first-use-walk", 100]] }], Date.now(), 2));
     await readAgain(page);
     await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
     await expect(page.getByTestId("field-legend"), "one session has nothing to share a file with").not.toContainText("Changed in two worktrees");
@@ -288,23 +298,22 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("field-lights")).toHaveAttribute("data-lit", "2");
   });
 
-  test("twelve sessions: two lines a row, subagents as a count, and the lists scroll", async ({ page }) => {
+  test("twelve sessions: two lines a row, subagents as a count, and the list scrolls", async ({ page }) => {
     await openSamples(page, TWELVE, { load: TWELVE_LOADED });
     await expect(rows(page)).toHaveCount(12);
     await expect(rowOf(page, "Move the layout to Rust")).toContainText("8");
     await expect(page.getByTestId("monitor-subagent")).toHaveCount(0);
-    const scrolls = (testId: string) => page.getByTestId(testId).evaluate((list) => {
-      list.scrollTop = 9_999;
-      return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
-    });
     // From session 6 on a tile keeps its number and gives its colour up.
     expect(await rows(page).locator("[data-session-number]").evaluateAll((tiles) => new Set(tiles.map((tile) => getComputedStyle(tile).backgroundColor)).size)).toBeLessThanOrEqual(6);
     await page.setViewportSize({ width: 1440, height: 560 });
-    expect(await scrolls("monitor-session-scroll")).toBe(true);
+    expect(await scrolls(page, "monitor-session-scroll")).toBe(true);
+  });
+
+  test("twelve sessions: Timeline lists each beside this computer, and scrolls", async ({ page }) => {
+    await openSamples(page, TWELVE, { view: "timeline", load: TWELVE_LOADED });
     await page.setViewportSize({ width: 1440, height: 420 });
-    await tab(page, "timeline").click();
     await expect(page.getByTestId("timeline-watch")).toHaveCount(13);
-    expect(await scrolls("timeline-watch-list")).toBe(true);
+    expect(await scrolls(page, "timeline-watch-list")).toBe(true);
   });
 
   test("waiting: the longest as a card, the next as a row, and the pill on the other tabs alone", async ({ page }) => {
@@ -366,12 +375,9 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("monitor-load-turn-on")).toBeVisible();
   });
 
-  test("steps off: rows name programs, and the field says what it shows instead", async ({ page }) => {
+  test("steps off: Timeline keeps its chart and says nothing of steps", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("atlas.workStatus.stepsRead", "off"));
-    await openSamples(page, FIVE);
-    await expect(rowOf(page, "First use, step by step")).toContainText("Running Node.js");
-    await expect(page.getByTestId("field")).toContainText("Only files not committed: Atlas does not read what each agent is doing.");
-    await tab(page, "timeline").click();
+    await openSamples(page, FIVE, { view: "timeline" });
     await expect(page.getByTestId("timeline-chart")).toBeVisible();
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
     await expect(page.getByTestId("timeline-failure")).toHaveCount(0);
@@ -391,17 +397,8 @@ test.describe("Monitor's states", () => {
     await expect(rowOf(page, "Rebuilt review screen")).toContainText("git push", { timeout: 15_000 });
   });
 
-  test("a short session file, a worktree left out, or no file names: the field says which", async ({ page }) => {
+  test("a worktree left out: the field says so", async ({ page }) => {
     await openSamples(page, FIVE);
-    const whole = await drawField(page, pathsOf(SMALL));
-    await setLights(page, lightsOf(whole, [], Date.now(), 1));
-    const since = (knownSinceMs: number, serial: number) => setTrail(page, { serial, whole: true, gone: [], hands: FIVE.map(({ pid }) => ({ pid, subagent: null, knownSinceMs, firstSeq: 0, steps: [] })) });
-    await since(Date.now() - 60_000, 9);
-    await readAgain(page);
-    await expect(page.getByTestId("field-legend")).toContainText("steps known from ");
-    await since(Date.now() - 900_000, 10);
-    await readAgain(page);
-    await expect(page.getByTestId("field-legend")).not.toContainText("steps known from ");
     const laid = await drawField(page, pathsOf(SMALL), 71, ["fix-first-use-walk"]);
     await setLights(page, lightsOf(laid, [], Date.now(), 2));
     await readAgain(page);

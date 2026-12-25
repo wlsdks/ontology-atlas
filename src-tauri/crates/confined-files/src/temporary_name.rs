@@ -144,6 +144,13 @@ pub fn is_atlas_temporary(name: &str) -> bool {
     hidden_target && (is_pid_hex_hex(suffix) || is_pid_uuid(suffix))
 }
 
+/// Whether an atomic write of the file `file_name` made `name`.
+pub fn is_atlas_temporary_of(name: &str, file_name: &str) -> bool {
+    let target = name.rsplit_once(TEMPORARY_MARKER).map(|(target, _)| target);
+    is_atlas_temporary(name)
+        && target.and_then(|target| target.strip_prefix('.')) == Some(file_name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

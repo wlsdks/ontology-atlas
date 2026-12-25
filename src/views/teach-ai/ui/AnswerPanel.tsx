@@ -167,8 +167,8 @@ export function AnswerPanel({
       {children}
       <Textarea ref={field} size={isTitled ? 'lg' : 'md'} aria-label={title} rows={1} autoGrow value={words} onChange={(event) => onWords(event.target.value)} placeholder={placeholder} />
       {signs === null ? (
-        // One line, open or not: the letter may not move under the press.
-        <div className="flex min-w-0 items-center gap-3 pt-2">
+        // One line under a letter, open or not: it may not move under the press. The rules' column is too narrow for one.
+        <div className={cn('flex min-w-0 items-center gap-x-3 gap-y-2 pt-2', !isTitled && 'flex-wrap')}>
           <span aria-hidden className={cn(TERTIARY, 'flex-none')}>{t('ask.sign')}</span>
           <Input ref={name} aria-label={t('ask.sign')} placeholder={t('ask.signExample')} value={who} onChange={(event) => onWho(event.target.value)} className={NAME_FIELD} />
           {deciderField}
@@ -177,7 +177,7 @@ export function AnswerPanel({
           </button>
         </div>
       ) : named === null ? null : (
-        <div className="motion-swap-in flex min-w-0 items-center gap-3 pt-2">
+        <div className={cn('motion-swap-in flex min-w-0 items-center gap-x-3 gap-y-2 pt-2', !isTitled && 'flex-wrap')}>
           {deciderField}
           <button type="button" onClick={keepName} className={cn(link, 'min-w-0 truncate')}>{t('ask.keepName', { name: signs })}</button>
           <button type="button" disabled={!decidedBy} onClick={signFromNow} className={cn(link, 'flex-none')} data-testid="teach-sign-from-now">{t('ask.signFromNow')}</button>
