@@ -58,11 +58,16 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
+  "crates/source-rules",
   "crates/test-git-settings",
   "crates/turn-engine",
+  "crates/agent-writes",
+  "crates/terminal-host",
+  "crates/started-work",
 ]
 
 [workspace.package]
@@ -156,6 +161,8 @@ icu_provider = { version = "=2.4.0", default-features = false, features = ["sync
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
+# A terminal in a throwaway home.
+terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -182,7 +189,7 @@ tempfile = "3"
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 # serde_json is a transitive dep already pulled by tauri — declaring it adds zero new
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
@@ -245,6 +252,7 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+agent-writes = { path = "crates/agent-writes" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
@@ -253,6 +261,12 @@ build-output = { path = "crates/build-output" }
 machine-calls = { path = "crates/machine-calls" }
 # The one owner of which processes run, for everything that shows them (`src/work_status/`).
 machine-facts = { path = "crates/machine-facts" }
+# The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
+# whose dependencies are all linked here; no new third-party crate.
+terminal-host = { path = "crates/terminal-host" }
+# What a person starts from a sentence: a folder and a branch with an agent in them
+# (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
+started-work = { path = "crates/started-work" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
@@ -318,6 +332,9 @@ repository-survey = { path = "crates/repository-survey" }
 map-analysis-record = { path = "crates/map-analysis-record" }
 # Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
 whole-characters = { path = "crates/whole-characters" }
+# What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
+# the MCP server list (`src/connectors.rs`).
+secret-text = { path = "crates/secret-text" }
 # The records of a vault as the page is told them (`src/vault/operations/`).
 vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
@@ -404,6 +421,10 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-nn = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] }
+
+# The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["time"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Credential Manager under the target name `{account}.{service}` (the default delimiters), where

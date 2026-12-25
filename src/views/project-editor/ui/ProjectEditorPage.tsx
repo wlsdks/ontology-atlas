@@ -14,7 +14,14 @@ import {
   useProjects,
   useProjectMutations,
 } from "@/features/project-data-source";
-import { VaultConflictError } from "@/entities/vault-session";
+import { useManualWriteUndo } from "@/features/manual-write-undo";
+import {
+  projectNoteOfManifest,
+  useArrivingVaultIdentityScope,
+  useLocalVault,
+  useVaultSessionIdentityScope,
+  VaultConflictError,
+} from "@/entities/vault-session";
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import {
   projectDetailAddress,
@@ -40,6 +47,10 @@ const DEFAULT_RETURN_TO = "/projects/";
 
 /** Query keys that put another project, or a blank one, in this editor's place. */
 const REPLACED_BY = ["slug", "mode", "from", "category", "status"] as const;
+
+/** Undo makes a deleted project's file again, so it takes no document away, and this page selects nothing. */
+const NOTHING_LEAVES = () => () => undefined;
+const NOTHING_CHOSEN = () => undefined;
 
 const MAP_RETURN = /^\/(?:topology\/?)?(?:[?#]|$)/;
 
@@ -78,6 +89,12 @@ function EditorContent({
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const projectMutations = useProjectMutations();
+  const tMap = useTranslations("topology");
+  const vault = useLocalVault("fileHandles", "handle", "manifest");
+  // Named as the map names it: one Undo is kept for every screen that edits by hand.
+  const sessionFolder = useVaultSessionIdentityScope();
+  const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
+  const { runManualWrite } = useManualWriteUndo({ vault, folder, expectRemoval: NOTHING_LEAVES, chooseAgain: NOTHING_CHOSEN, toast, t: tMap });
   const targetSlug = mode === "edit" ? slug : duplicateFromSlug;
   useDocumentTitle(
     (mode === "edit" ? t("documentTitleEdit") : t("documentTitleNew")),
@@ -147,10 +164,26 @@ function EditorContent({
   };
 
   const handleDelete = async () => {
-    if (!slug) return;
-    await projectMutations.deleteProject(slug);
+    const note = slug ? projectNoteOfManifest(vault.manifest, slug)?.doc : undefined;
+    // Another program took it away already.
+    if (!slug || !note) {
+      releaseUnsaved();
+      void navigate(returnAddress);
+      return;
+    }
+    try {
+      await runManualWrite({
+        slug: note.slug,
+        name: projectName ?? slug,
+        message: t("deleteToast"),
+        write: () => projectMutations.deleteProject(slug).then(() => null),
+      });
+    } catch (error) {
+      if (!(error instanceof VaultConflictError)) throw error;
+      toast.show(tMap("conceptEdit.deleteConflict"), "error");
+      return;
+    }
     releaseUnsaved();
-    toast.show(t("deleteToast"), "success");
     void navigate(returnAddress);
   };
 

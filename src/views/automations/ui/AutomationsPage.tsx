@@ -163,6 +163,11 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const staged = !loading && empty;
   const mapCheckUnread = lane === "ontology" && (runner?.mapCheck.storeStatus === "malformed" || runner?.mapCheck.storeStatus === "unavailable")
     ? t("mapCheck.unread", { file: MAP_CHECK_SCHEDULE_PATH }) : null;
+  const schedulesNewer = runner?.state?.newer?.length ?? 0;
+  const notices = [
+    schedulesNewer > 0 ? { testId: "schedules-newer", text: t("schedulesNewer", { count: schedulesNewer }) } : null,
+    mapCheckUnread ? { testId: "map-check-unread", text: mapCheckUnread } : null,
+  ].flatMap((notice) => notice ?? []);
   const broken = state === "malformed" || state === "unavailable";
 
   const ledgerSection = history && runner ? <section data-testid="automations-run-ledger" data-history-round={selected?.id}
@@ -236,7 +241,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                 className={cn("flex min-w-0 flex-1 flex-col", stage.exiting && "motion-swap-out pointer-events-none absolute inset-0")}>
                 <AutomationStarts testId="automations-empty-workbench" title={t("start.title")}
                   body={state === "no-vault" ? t("openFolderDescription") : t("start.body")}
-                  notice={mapCheckUnread ? <p role="status" data-testid="map-check-unread" className={cn("mt-3 max-w-prose break-words text-body", WARNING_INK)}>{mapCheckUnread}</p> : null}>
+                  notice={<ScheduleNotices notices={notices} className="mt-3 max-w-prose" />}>
                   {state === "no-vault" ? <OpenVaultCta testId="automations-open-vault" /> : (
                     <AutomationStartList>
                       {LANE_DO_BLOCKS[lane].map((step) => {
@@ -267,7 +272,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
             {!staged && runner ? (
               <div className={cn("flex min-w-0 flex-1 flex-col gap-6", seen.arrived && "motion-swap-in")}>
                 <p className={`max-w-prose ${PAGE_LEDE}`}>{t("lede")}</p>
-                {mapCheckUnread ? <p role="status" data-testid="map-check-unread" className={cn("break-words text-body", WARNING_INK)}>{mapCheckUnread}</p> : null}
+                <ScheduleNotices notices={notices} />
                 {stagedRun ? <ScheduledRunStage key={stagedRun.id} run={stagedRun} /> : null}
                 <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="grid min-w-0 gap-8">
                   <AutomationListPanel title={t(`${lane}.preview.title`)} count={rounds.length}
@@ -293,6 +298,12 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
       </div>
     </main>
   );
+}
+
+/** What keeps a schedule of this folder from being shown or run here. */
+function ScheduleNotices({ notices, className }: { notices: readonly { testId: string; text: string }[]; className?: string }) {
+  return notices.map(({ testId, text }) =>
+    <p key={testId} role="status" data-testid={testId} className={cn(className, "break-words text-body", WARNING_INK)}>{text}</p>);
 }
 
 const NO_LINES_LEFT_OUT = { newer: 0, damaged: 0 };

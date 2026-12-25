@@ -2,6 +2,7 @@ import { openLibrary, press, type LibraryPage } from '@/tests/helpers/library-pa
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { ConnectorsChangeAsked } from '@/shared/contract/vault';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 const PROJECT = '---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n';
@@ -32,14 +33,12 @@ function serviceSave(page: LibraryPage, options: { hold?: Phase; secretFailure?:
       receipts.add(String(args.secretRef));
       return { secretRef: args.secretRef, stored: true, last4: 'test' };
     }
-    if ((command === 'write_vault_text_file' || command === 'create_vault_text_file') && String(args.relativePath).endsWith(CONNECTORS) && String(args.content ?? '') !== '') {
-      const setup = (JSON.parse(String(args.content)) as { connectors?: ConnectorRecord[] }).connectors?.find((row) => row.origin?.startsWith('library-import:'));
-      if (setup) {
-        const phase = setup.enabled ? 'activate' : 'stage';
-        calls[phase] += 1;
-        await pause(phase);
-        if (phase === 'activate' && failActivation) throw new Error('test activation save failed');
-      }
+    if (command === 'vault_connectors_change') {
+      const { change } = args.asked as ConnectorsChangeAsked;
+      const phase = change.kind === 'switch' && change.isOn ? 'activate' : 'stage';
+      calls[phase] += 1;
+      await pause(phase);
+      if (phase === 'activate' && failActivation) throw new Error('test activation save failed');
     }
     return inner(command, args);
   };

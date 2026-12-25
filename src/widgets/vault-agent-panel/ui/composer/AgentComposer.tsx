@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
+import { useCaretAfterKeptText } from '@/shared/lib/agent-chat/use-caret-after-kept-text';
 import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip, Textarea } from '@/shared/ui';
@@ -49,6 +50,7 @@ export function AgentComposer({
   onStop: () => void;
 }) {
   const tChat = useTranslations('acpChat');
+  useCaretAfterKeptText(inputRef);
   const elapsedLabel = (elapsed: number) => {
     const { hours, minutes, seconds } = elapsedParts(elapsed * 1000);
     if (hours > 0) return tChat('elapsedHours', { hours, minutes });

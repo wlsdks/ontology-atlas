@@ -29,6 +29,10 @@ export interface FixRunView {
   reason?: string;
   /** Atlas's judgment (`result`). */
   verdict?: FixVerdict;
+  /** Sent back, it could not be: Atlas has no task to give a new conversation (`result`). */
+  isTaskLost?: boolean;
+  /** Its conversation can be opened: this app session holds one. */
+  hasConversation?: boolean;
 }
 
 /** The number of places the list and the map number. */
@@ -147,16 +151,24 @@ export type FixState =
 
 export function fixStateOf(placeId: PlaceId, fixes: readonly FixRecord[], runs: readonly FixRunView[]): FixState {
   const run = runs.find((candidate) => candidate.placeId === placeId) ?? null;
-  const fix = fixes.find((candidate) => candidate.placeId === placeId) ?? null;
+  const ofThePlace = fixes.filter((candidate) => candidate.placeId === placeId);
+  const ofState = (wanted: FixRecord['state']) => ofThePlace.find(({ state }) => state === wanted);
+  // One that stopped or lost its worktree never hides a fix that is under way or merged.
+  const fix = ofState('starting') ?? ofState('open') ?? ofState('merged') ?? ofThePlace[0] ?? null;
   if (run) return { kind: 'run', run, fix: fix && fix.branch === run.branch ? fix : null };
   if (fix) return { kind: 'record', fix };
   return { kind: 'none' };
 }
 
-/** The verdict a fix shows: the run's while it is held in memory, else the one Rust listed. */
+const NOT_HELD: FixVerdict = { kind: 'notRun', reason: 'restarted' };
+
+/**
+ * The verdict a fix shows: the run's while it is held in memory, else the one Rust listed. Without
+ * either nobody is at work on it, whatever Git still holds of it.
+ */
 export function verdictOf(state: FixState): FixVerdict | null {
   if (state.kind === 'run') return state.run.phase === 'result' ? (state.run.verdict ?? state.fix?.verdict ?? null) : null;
-  if (state.kind === 'record') return state.fix.verdict;
+  if (state.kind === 'record') return state.fix.verdict ?? (state.fix.state === 'open' ? NOT_HELD : null);
   return null;
 }
 

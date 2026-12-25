@@ -133,6 +133,31 @@ test('a message part runs the suites importing the composed catalogue as a relat
   assert.ok(unit.extraCommands.some((command) => isRelatedSweep(command) && command.includes(' messages/en.json ')));
 });
 
+test('a part whose words alone changed is planned, counted and run with the tests that read its namespace', () => {
+  const part = 'messages/en/automations.json';
+  const known = { editedParts: [part], sameProgram: [] };
+  const [wide, narrow] = [undefined, known].map((told) => buildImpactPlan({ files: [part], known: told }));
+  const [sweep, ...rest] = narrow.lanes.unit.extraCommands.filter(isRelatedSweep);
+  assert.deepEqual(rest, []);
+  const reach = readTestReach().forChange(known);
+  const chosen = reach.testsReaching([part]).unit;
+  const handed = reach.unseenSources([part]).filter((each) => !testConfigFiles().has(each));
+  const words = sweep.split(' ');
+  assert.ok(!words.includes('messages/en.json') && handed.every((each) => words.includes(each)), sweep);
+  const all = readTestReach().testsReaching([part]).unit;
+  assert.ok(chosen.length > 0 && chosen.length < all.length / 2, `${chosen.length} of ${all.length}`);
+  const [before, after] = [wide, narrow].map((plan) => decodePlan(encodeLanePlan(plan)));
+  assert.ok(after.testWeight < before.testWeight, 'the machines are counted for the tests that run');
+  assert.equal(after.known, undefined, 'a lane is handed the commands, not what they were made from');
+});
+
+test('a manifest edit that leaves the program alone plans none of the tests that ask it', () => {
+  const file = 'src-tauri/Cargo.toml';
+  const sources = (known) => buildImpactPlan({ files: [file], known }).lanes.unit.extraCommands.filter(isRelatedSweep).join(' ').split(' ');
+  assert.ok(sources().includes(SITE_DATA_MODULE));
+  assert.ok(!sources({ editedParts: [], sameProgram: [file] }).some((word) => word.startsWith('scripts/')));
+});
+
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
   const { script, suite } = suiteImportingAScript();
   const unit = buildImpactPlan({ files: [], deletedFiles: [script] }).lanes.unit;
@@ -221,7 +246,10 @@ test('only an exhaustive run builds the release program to measure its size', ()
 test('a command that starts cargo says so, and only such a one', () => {
   const full = buildImpactPlan({ forceFull: true }).lanes;
   assert.equal(usesCargo(full.gates.commands), true);
-  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the differential program');
+  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the release program to measure it');
+  const goldens = buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }).lanes.mcp.commands;
+  assert.ok(goldens.some((command) => command.endsWith('pnpm mcp:differential')));
+  assert.equal(usesCargo(goldens), false, 'the plan job hands the machine the program the goldens judge');
   assert.equal(usesCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
   assert.equal(usesCargo(FULL_LANE_COMMANDS.unit), false);
   assert.equal(usesCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
@@ -234,7 +262,7 @@ test('a small change takes one machine, and a larger one no machine that saves t
   assert.ok(whole.length > 1, 'the whole suite is several machines of work; an empty weights file plans one');
   assert.deepEqual(whole.map(({ part }) => part), whole.map((_, at) => `${at + 1}/${whole.length}`));
   assert.ok(machines({ files: ['src-tauri/crates/map-layout/src/fit.rs'] }).length <= whole.length);
-  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
+  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the size of the release program start cargo, the tests do not');
   const gatesAlone = buildImpactPlan({ forceFull: true });
   Object.assign(gatesAlone.lanes, { gates: { ...gatesAlone.lanes.gates, commands: [...gatesAlone.lanes.gates.commands, ...gatesAlone.lanes.gates.commands] }, unit: { ...gatesAlone.lanes.unit, mode: 'skip' }, mcp: { ...gatesAlone.lanes.mcp, commands: [] }, perf: { ...gatesAlone.lanes.perf, mode: 'skip' } });
   assert.equal(machinesFor(gatesAlone).length, 1, 'a second machine does not shorten a lane that cannot be shared');
@@ -453,7 +481,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   const formatName = /\n {4}name: (.+)\n/.exec(job('format-rust'))?.[1];
   assert.ok(!Object.values(JOB_OF_OUTPUT).includes(formatName), 'a reused run may skip rustfmt');
   for (const trigger of ['src-tauri/**', 'rust-toolchain.toml', '.github/workflows/build-release-files.yml']) {
-    assert.equal(workflow.split(`- "${trigger}"`).length - 1, 2, `pull_request and push both trigger on ${trigger}`);
+    assert.equal(workflow.split(`- "${trigger}"`).length - 1, 1, `a pull request triggers on ${trigger}`);
   }
 
   // One toolchain everywhere: the file, the lint jobs and the release jobs agree, and none floats.
@@ -632,18 +660,13 @@ test('every non-test source file reaches the browser; its own tests do not', () 
     'src/entities/vault-session/model/local-vault/vault-starter.ts',
     'src/widgets/acp-chat-panel/model/use-vault-agent-runtime.ts',
     // No spec is mapped to it and the browser build does not import it: only this rule reaches it.
-    'src/app/routes/-site/MenuScreen.tsx',
+    'src/app/routes/-site/OrganizationOnly.tsx',
   ]) {
     assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode), file);
   }
   for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/acp-chat-panel/model/use-remembered-tool.test.tsx']) {
     assert.equal(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode, 'skip', file);
   }
-});
-
-test('every change audits the vault paths', () => {
-  const unrelated = buildImpactPlan({ files: ['scripts/ci/run-with-retry.mjs'] });
-  assert.ok(unrelated.lanes.gates.commands.includes('pnpm vault:audit'));
 });
 
 test('a merge group builds every lane and says why', () => {
@@ -665,8 +688,8 @@ test('a merge group builds every lane and says why', () => {
   assert.equal(plan.lanes.e2e.webSurface, true);
 });
 
-test('a push or a manual run given a base plans what changed since it, and without one every lane', () => {
-  for (const eventName of ['push', 'workflow_dispatch']) {
+test('a run of main or a manual run given a base plans what changed since it, and without one every lane', () => {
+  for (const eventName of ['repository_dispatch', 'workflow_dispatch']) {
     const plan = (base, files) => decide({ base, head: 'after', files, eventName });
     const code = plan('before', ['src/shared/lib/cn.ts']);
     assert.equal(code.full, false, eventName);
@@ -679,7 +702,7 @@ test('a push or a manual run given a base plans what changed since it, and witho
   }
 });
 
-test('a push compares with the last green commit it contains, and runs every lane without one', async () => {
+test('a run of main compares with the last green commit it contains, and runs every lane without one', async () => {
   const { join } = await import('node:path');
   const cwd = mkdtempSync(join(tmpdir(), 'atlas-push-plan-'));
   try {
@@ -690,10 +713,10 @@ test('a push compares with the last green commit it contains, and runs every lan
     git('update-ref','refs/remotes/origin/main','HEAD');
     const script = new URL('./classify-change.mjs', import.meta.url).pathname;
     const output = join(cwd, 'output');
-    const run = (greens, { before = red, args = [] } = {}) => {
+    const run = (greens, { args = [] } = {}) => {
       writeFileSync(output, '');
-      const said = execFileSync(process.execPath,[script,'--event=push',...args],{
-        cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:output, PUSH_BEFORE:before, GREEN_COMMITS:greens},
+      const said = execFileSync(process.execPath,[script,'--event=repository_dispatch',...args],{
+        cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:output, GREEN_COMMITS:greens},
       });
       return said + readFileSync(output, 'utf8').split('\n').filter((line) => /^(?:base|machines)=/.test(line)).join('\n');
     };
@@ -701,7 +724,7 @@ test('a push compares with the last green commit it contains, and runs every lan
     const contained = run(`${unrelated} ${green}`);
     assert.match(contained, /unit=focused perf=skip mcp=skip playwright=skip .* affected evidence only/);
     assert.ok(contained.includes(`base=${green}`), 'the commit between was never green, so the plan reaches behind it');
-    // A run of this tree judged its own change from the commit before the push.
+    // A run of this tree judged its own change from the commit before this one.
     const reused = run(`${red} ${green}`, { args: ['--reused-run=48744851600'] });
     assert.match(reused, /machines=0 gates=false unit=skip .*Checks run 48744851600 passed every job/);
     assert.match(reused, /^machines=\[\]$/m);
@@ -710,24 +733,24 @@ test('a push compares with the last green commit it contains, and runs every lan
     for (const greens of ['', head, '0'.repeat(40), 'a'.repeat(40), unrelated]) {
       const whole = run(greens);
       assert.match(whole, /unit=full perf=full mcp=full playwright=full/, greens);
-      assert.ok(whole.includes(`base=${red}`), 'a ratchet still compares with the commit before the push');
+      assert.ok(whole.includes(`base=${red}`), 'a ratchet still compares with the commit before this one');
     }
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
 
-test('the Checks push hands its planner the green commits and the passing run of its tree', () => {
+test('the Checks run of main hands its planner the green commits and the passing run of its tree', () => {
   const checks = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
   const plan = checks.split('\n').find((line) => line.includes('node scripts/ci/classify-change.mjs --event'));
   assert.match(plan, /--reused-run="\$REUSED_RUN"/);
   const find = /- name: Find a passing run of this tree\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
-  assert.match(find, /if: github\.event_name == 'push'/, 'only a push reuses a verdict');
+  assert.match(find, /if: github\.event_name == 'repository_dispatch'/, 'only a run of main reuses a verdict');
   assert.match(find, /--workflow=checks\.yml/);
   assert.match(find, /--tree="\$\(git rev-parse 'HEAD\^\{tree\}'\)" --exclude-run="\$GITHUB_RUN_ID"/);
   // A pull request's run skips the canary job itself, so only that job is exempt.
   assert.deepEqual([...find.matchAll(/--exempt-job="([^"]+)"/g)].map((match) => match[1]), ['Windows install canary']);
   assert.match(checks, /REUSED_RUN: \$\{\{ steps\.tree\.outputs\.run \}\}/);
   const green = /- name: Read which commits of main passed\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
-  for (const part of ["if: github.event_name == 'push'", '--workflow checks.yml', '--branch main', '--event push', '--status success']) assert.ok(green.includes(part), part);
+  for (const part of ["if: github.event_name == 'repository_dispatch'", '--workflow checks.yml', '--branch main', '--event repository_dispatch', '--status success']) assert.ok(green.includes(part), part);
   // GitHub runs a step with `bash -e`; `gh` stands in as a shell function.
   const body = green.split('run: |\n')[1];
   const folder = mkdtempSync(path.join(tmpdir(), 'oa-green-'));
@@ -742,7 +765,7 @@ test('the Checks push hands its planner the green commits and the passing run of
   assert.match(checks, /^      DECISION_BASE_REF: \$\{\{ needs\.plan\.outputs\.base \}\}$/m);
 });
 
-test('checks runs exhaustively only by hand, the browser suite also nightly as a whole dispatch, both isolated from push cancellation', async () => {
+test('checks runs exhaustively only by hand, the browser suite also nightly as a whole dispatch, both isolated from the runs of main', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
   for (const name of ['checks', 'e2e']) assert.match(read(name), /^  workflow_dispatch:/m);
@@ -833,9 +856,10 @@ test('CI regression-test edits run their checks without promoting unrelated prod
   }
 });
 
-test('every plan audits vault paths, because a move anywhere can break one', () => {
-  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx']]) {
-    assert.ok(buildImpactPlan({ files }).lanes.gates.commands.includes('pnpm vault:audit'), files[0]);
+test('every plan audits vault paths and validates the notes, because a move or a rule anywhere can break one', () => {
+  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
+    const { commands } = buildImpactPlan({ files }).lanes.gates;
+    for (const command of ['pnpm vault:audit', 'pnpm vault:validate']) assert.ok(commands.includes(command), `${files[0]}: ${command}`);
   }
 });
 
@@ -851,10 +875,10 @@ test('tsconfig and every script the browser build runs are broad browser inputs'
   assert.equal(buildImpactPlan({ files: ['scripts/landing/pr-land.mjs'] }).lanes.e2e.mode, 'skip');
 });
 
-test('a push reuses the verdict of a run that passed every job on its exact tree, and nothing else does', () => {
+test('a run of main reuses the verdict of a run that passed every job on its exact tree, and nothing else does', () => {
   const head = 'a'.repeat(40); const tree = 'b'.repeat(40);
-  const plan = decide({ base: 'c'.repeat(40), head, files: ['src/shared/lib/cn.ts'], eventName: 'push' });
-  const reused = reuseTreeVerdict(plan, { eventName: 'push', run: '48744851600', head, tree });
+  const plan = decide({ base: 'c'.repeat(40), head, files: ['src/shared/lib/cn.ts'], eventName: 'repository_dispatch' });
+  const reused = reuseTreeVerdict(plan, { eventName: 'repository_dispatch', run: '48744851600', head, tree });
   const decoded = decodePlan(encodeLanePlan(reused));
   assert.equal(decoded.full, false);
   assert.equal(decoded.lanes.gates.run, false);
@@ -862,13 +886,13 @@ test('a push reuses the verdict of a run that passed every job on its exact tree
   assert.deepEqual(decoded.reusedFrom, { run: 48744851600, commit: head, tree });
   assert.match(decoded.reason, /Checks run 48744851600 passed every job on this exact tree/);
   assert.deepEqual(machinesFor(decoded), [], 'a reused tree takes no machine');
-  for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'push' }), [], lane);
+  for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'repository_dispatch' }), [], lane);
   assert.equal(plan.lanes.unit.mode, 'affected', 'reuse must not mutate the fallback plan');
   for (const options of [
     { eventName: 'pull_request', run: '1', head, tree }, { eventName: 'schedule', run: '1', head, tree },
-    { eventName: 'push', run: '', head, tree }, { eventName: 'push', run: '0', head, tree },
-    { eventName: 'push', run: '1e3', head, tree }, { eventName: 'push', run: '1', head: null, tree },
-    { eventName: 'push', run: '1', head, tree: 'short' },
+    { eventName: 'repository_dispatch', run: '', head, tree }, { eventName: 'repository_dispatch', run: '0', head, tree },
+    { eventName: 'repository_dispatch', run: '1e3', head, tree }, { eventName: 'repository_dispatch', run: '1', head: null, tree },
+    { eventName: 'repository_dispatch', run: '1', head, tree: 'short' },
   ]) assert.equal(reuseTreeVerdict(plan, options), plan, JSON.stringify(options));
   assert.throws(() => validatePlan({ ...reused, reusedFrom: { run: 0, commit: head, tree } }), /provenance/);
   const { lanes } = buildImpactPlan({ forceFull: true });

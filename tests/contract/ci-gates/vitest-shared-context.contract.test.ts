@@ -2,9 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { isMainThread } from "node:worker_threads";
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { SWEPT_VITEST_PROJECTS } from "../../../scripts/ci/run-ci-lane.mjs";
 import { PAGE_RISKS, SHARED_CONTEXT_RISKS, risksIn } from "../../../scripts/ci/vitest-isolation.mjs";
@@ -55,7 +54,7 @@ function listProjects(): Map<string, string[]> {
   return projects;
 }
 
-// Listed on first use, so the nested zone probe below starts no listing of its own.
+// Listed on first use, so a run of another case alone starts no listing.
 let listedProjects: Map<string, string[]> | undefined;
 const projects = () => (listedProjects ??= listProjects());
 const filesOf = (name: string) => projects().get(name) ?? [];
@@ -105,63 +104,60 @@ describe("the CI sweeps", () => {
   });
 });
 
-/*
- * `vitest.config.ts` sets the zone in the parent before a worker starts, since a worker thread
- * formats in its parent's zone whatever it sets. A nested Vitest started in another zone, as a
- * contributor's machine may be, shows the pin reaches a thread and a child process alike.
- */
-const ZONE_PROBE_TITLE = "reads the clock in UTC in whatever worker runs it";
 const CONTRIBUTOR_ZONE = "Asia/Kolkata";
 
-describe("the zone every test formats dates in", () => {
-  it(ZONE_PROBE_TITLE, () => {
-    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("UTC");
-    expect(new Date(Date.UTC(2026, 11, 14, 9, 14)).getHours()).toBe(9);
-    const pool = process.env.ATLAS_ZONE_PROBE_POOL;
-    if (pool) expect(isMainThread ? "forks" : "threads").toBe(pool);
-  });
+interface Report {
+  testResults: Array<{ name: string; assertionResults: Array<{ title: string; status: string }> }>;
+}
 
-  it.each(["threads", "forks"])("stays UTC in %s that Vitest starts on a machine in another zone", (pool) => {
-    const out = mkdtempSync(join(tmpdir(), "atlas-zone-probe-"));
-    try {
-      const report = join(out, "report.json");
-      const run = spawnSync(
-        process.execPath,
-        [VITEST, "run", "tests/contract/ci-gates/vitest-shared-context.contract.test.ts", "--project=contract-node-isolated",
-          `--pool=${pool}`, `--testNamePattern=${ZONE_PROBE_TITLE}`, "--reporter=json", `--outputFile.json=${report}`],
-        { cwd: ROOT, env: nestedEnv({ TZ: CONTRIBUTOR_ZONE, ATLAS_ZONE_PROBE_POOL: pool }), encoding: "utf8" },
-      );
-      const result = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as { numPassedTests: number; numFailedTests: number }) : null;
-      expect({ status: run.status, passed: result?.numPassedTests, failed: result?.numFailedTests }, run.stderr).toEqual({ status: 0, passed: 1, failed: 0 });
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-});
-
-/*
- * A `jsdom` worker goes on to the next file, so what one file leaves must not reach it. The first
- * planted file leaves something in every place a file can reach and the second looks for each, both
- * through the real project; the second also proves that they shared a worker.
+/**
+ * The planted files of `tests/fixtures/shared-workers/` through the real projects, all in one Vitest:
+ * a start costs more than every file in it. It starts in another zone, as a contributor's machine may be.
  */
-describe("a DOM test file that puts nothing back", () => {
-  it("leaves nothing for the next file in its worker", () => {
-    const out = mkdtempSync(join(tmpdir(), "atlas-page-leaks-"));
-    try {
-      const report = join(out, "report.json");
-      const run = spawnSync(
-        process.execPath,
-        [VITEST, "run", "--config=tests/fixtures/page-leaks/vitest.config.ts", `--root=${ROOT}`, "--reporter=json", `--outputFile.json=${report}`],
-        { cwd: ROOT, env: nestedEnv({ ATLAS_PAGE_LEAK_OUT: join(out, "worker") }), encoding: "utf8" },
-      );
-      const result = existsSync(report)
-        ? (JSON.parse(readFileSync(report, "utf8")) as { testResults: Array<{ assertionResults: Array<{ title: string; status: string }> }> })
-        : null;
-      const verdicts = result?.testResults.flatMap((file) => file.assertionResults) ?? [];
-      expect(verdicts.filter((test) => test.status !== "passed").map((test) => test.title), run.stderr).toEqual([]);
-      expect({ status: run.status, ran: verdicts.length }, run.stderr).toEqual({ status: 0, ran: 9 });
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
+function runPlanted(): { status: number | null; stderr: string; verdictsOf: (file: RegExp) => Array<{ title: string; status: string }> } {
+  const out = mkdtempSync(join(tmpdir(), "atlas-shared-workers-"));
+  try {
+    const report = join(out, "report.json");
+    const run = spawnSync(
+      process.execPath,
+      [VITEST, "run", "--config=tests/fixtures/shared-workers/vitest.config.ts", `--root=${ROOT}`, "--reporter=json", `--outputFile.json=${report}`],
+      { cwd: ROOT, env: nestedEnv({ TZ: CONTRIBUTOR_ZONE, ATLAS_PAGE_LEAK_OUT: join(out, "worker") }), encoding: "utf8" },
+    );
+    const files = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as Report).testResults : [];
+    return { status: run.status, stderr: run.stderr, verdictsOf: (file) => files.filter(({ name }) => file.test(name)).flatMap(({ assertionResults }) => assertionResults) };
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
+describe("a worker that goes on to the next file", () => {
+  let ran: ReturnType<typeof runPlanted>;
+  beforeAll(() => {
+    ran = runPlanted();
+  });
+
+  /*
+   * `vitest.config.ts` sets the zone in the parent before a worker starts, since a worker thread
+   * formats in its parent's zone whatever it sets. The run in another zone shows the pin reaches a
+   * thread and a child process alike.
+   */
+  it("formats dates in UTC on a machine in another zone, in a thread and in a child process", () => {
+    const verdicts = ran.verdictsOf(/zone\.fixture\.ts$/).map(({ title, status }) => `${status}: ${title}`);
+    expect(verdicts.sort(), ran.stderr).toEqual(["passed: reads the clock in UTC in a child process", "passed: reads the clock in UTC in a worker thread"]);
+  });
+
+  /*
+   * A `jsdom` worker goes on to the next file, so what one file leaves must not reach it. The first
+   * planted file leaves something in every place a file can reach and the second looks for each; the
+   * second also proves that they shared a worker.
+   */
+  it("finds nothing of a DOM test file that puts nothing back", () => {
+    const verdicts = ran.verdictsOf(/\.fixture\.tsx$/);
+    expect(verdicts.filter((test) => test.status !== "passed").map((test) => test.title), ran.stderr).toEqual([]);
+    expect(verdicts.length, ran.stderr).toBe(10);
+  });
+
+  it("ends the run without an error outside a test", () => {
+    expect(ran.status, ran.stderr).toBe(0);
   });
 });

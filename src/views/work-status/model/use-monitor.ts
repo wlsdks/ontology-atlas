@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useNavigate } from '@tanstack/react-router';
 
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
+import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
@@ -10,7 +12,9 @@ import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, use
 import {
   boardAgents,
   commandsToRead,
+  conversationAgentKey,
   EMPTY_RUNNING_MEMORY,
+  lastLeftOf,
   rememberLoad,
   runningSeen,
   stepStartsOf,
@@ -42,12 +46,20 @@ const NO_WAITS: readonly RunningWait[] = [];
 const NO_WAIT_KEYS: readonly string[] = [];
 const NO_WORKTREES: readonly WorktreeRow[] = [];
 
-const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
+const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
+
+/** A door shows the conversation of the open folder, or the fix seated there: never one of another folder. */
+const opensHere = (wait: ChatWait, vaultRoot: string | null): boolean =>
+  Boolean(wait.door) && (Boolean(wait.fixId) || (Boolean(vaultRoot && wait.folderRoot) && trimSlash(wait.folderRoot!) === trimSlash(vaultRoot!)));
+
+const waitsOf = (waits: ReadonlyMap<string, ChatWait>, vaultRoot: string | null): readonly RunningWait[] =>
   waits.size === 0
     ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
+    : [...waits].map(([key, wait]) => ({
+        key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null,
+        opensHere: opensHere(wait, vaultRoot), agentPid: wait.agentPid ?? null,
+      }));
 
-const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
 /** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */
 export function mapOfRepository(vaultRoot: string | null, codeFolder: string | null, worktreePaths: readonly string[]): MapOfRepository {
   if (!vaultRoot) return 'none';
@@ -96,11 +108,11 @@ let keptSessions: { root: string | null; registry: SessionRegistry } = { root: n
  * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
  * those that `agents` names are given.
  */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
-  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs) : held;
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keptSessions = { root, registry: numbersOnly(current) };
@@ -186,7 +198,9 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const trail = useStepTrail(readyRoot, steps && list);
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
-  const chatAsks = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
+  const chatAsks = useMemo(() => waitsOf(chatWaitMap, vaultRoot), [chatWaitMap, vaultRoot]);
+  const turns = useSyncExternalStore(runningTurns.subscribe, runningTurns.read, runningTurns.read);
+  const stops = useMemo(() => new Map(turns.map(turn => [conversationAgentKey(turn.conversation), turn.stop])), [turns]);
   // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
   const commandsKey = commandsToRead(chatAsks, sessionList.rows).join('\0');
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
@@ -195,8 +209,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   // While no session is read, a board is judged at the time of its read: minutes that nobody read make no agent quiet.
   const boardAtMs = sessionList.status === 'refused' && heldSinceMs !== null ? heldSinceMs : nowMs;
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
-    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
+    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, turns, commandReads, seen }),
+    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, turns, commandReads, seen],
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
@@ -205,7 +219,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
   const processesUnread = whyProcessesUnread(snapshot);
-  const sessions = useSessionRegistry(root, agents, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
+  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
@@ -232,18 +246,19 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   }, []);
   const actions = useMemo<MonitorActions>(() => ({
     answers,
+    stops,
     claimFocus,
     onAnswer: (waitKey: string, choice: RunningChoice) => {
       const response = chatWaits.respond(waitKey, choice);
       setAnswers(current => new Map(current).set(waitKey, { choice, response }));
     },
     onOpenThere: (waitKey: string) => {
-      const door = chatWaits.read().get(waitKey)?.door;
-      if (door) void navigate(door);
+      const wait = chatWaits.read().get(waitKey);
+      if (wait?.door && opensHere(wait, vaultRoot) && seatAsker(wait.door, wait.fixId ?? null)) void navigate(wait.door);
     },
     onSeen: runningSeen.mark,
     hold: setHeld,
-  }), [answers, claimFocus, navigate]);
+  }), [answers, stops, claimFocus, navigate, vaultRoot]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);

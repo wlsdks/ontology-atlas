@@ -1,9 +1,9 @@
 //! What a document says, as a person is asked about it: the paragraphs above its first section,
 //! without the cites and marks of its writing.
 
-use std::path::Path;
 use std::sync::LazyLock;
 
+use confined_files::PlainParts;
 use regex::Regex;
 
 use crate::code_reader::refusal::path_refusal;
@@ -17,12 +17,22 @@ static LINK: LazyLock<Regex> = LazyLock::new(|| {
         .expect("the pattern is a valid literal")
 });
 
+/// The most a document may hold for its description to be read.
+const DOCUMENT_MAX_BYTES: u64 = 4 * 1024 * 1024;
+
 /// The description a Markdown document of the vault has on disk now.
 pub(super) fn description_in(vault: &GrantedVault, document: &str) -> Option<String> {
     if path_refusal(document).is_some() || !document.ends_with(".md") {
         return None;
     }
-    let text = vault.read_text(Path::new(document)).ok()?;
+    // Not `GrantedVault::read_text`, which answers nothing on Windows.
+    let parts: Vec<&str> = document.split('/').collect();
+    let parts = PlainParts::new(&parts).ok()?;
+    let file = vault
+        .open()
+        .ok()?
+        .read_plain_file(&parts, DOCUMENT_MAX_BYTES);
+    let text = String::from_utf8(file.ok()?.bytes).ok()?;
     Some(description_of(&text)).filter(|said| !said.is_empty())
 }
 

@@ -5,7 +5,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
-import { useReviewMark } from '@/features/vault-ontology';
+import { cutHistories, useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -27,7 +27,7 @@ import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { cn } from '@/shared/lib/cn';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
-import { briefingRange, groupSourceAreas, localDate, movePeriod, periodLabel, type BriefingPeriod } from '../model/briefing-model';
+import { briefingRange, groupSourceAreas, isOfConcept, localDate, movePeriod, NOT_LOOKED_AT, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
 import { useBriefing } from '../model/use-briefing';
@@ -152,7 +152,8 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const reviews = useReviewMark();
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread);
-  const queue = useReviewQueue(board);
+  const listRead = !recheck.reading && !board.readingCauses;
+  const queue = useReviewQueue(board, listRead);
   const askedConcepts = useMemo(() => new Set(queue.heaps.flatMap(({ questions }) => questions.map(({ key }) => key))), [queue.heaps]);
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
@@ -185,11 +186,10 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       return true;
     });
   }
-  const listRead = !recheck.reading && !board.readingCauses;
   const hasTabs = vault.handle !== null || vault.example;
   const lastWork = useLastWork();
   const opening = useOpeningTab(identity, hasTabs ? {
-    hasRows: recheck.recheck.total > 0 || board.settled > 0,
+    asksSomething: recheck.recheck.total > 0 || board.settled > 0 || cutHistories(recheck.untold).length > 0,
     isListRead: listRead,
   } : null);
   const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');
@@ -229,8 +229,8 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
   /* A read not bound to one project is of a repository every project here may lie in. */
-  const { capabilityGroups, conceptTitles, conceptDomains, digest, hasWork } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, readProject ? project : null, vaultPath, { digest: view === 'digest', files: section === 'files' });
-  const grouped = section === 'files' ? capabilityGroups : null;
+  const { conceptGroups, conceptTitles, conceptDomains, digest, hasWork } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, readProject ? project : null, vaultPath, { digest: view === 'digest', files: section === 'files' });
+  const grouped = section === 'files' ? conceptGroups : null;
   const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
   const openedCommit = steps.commit === undefined ? undefined : data?.commits.find(commit => commit.hash === steps.commit);
   const originPaths = steps.files === 'prs' ? data?.commits.flatMap(commit => commit.paths) : steps.files ? openedCommit?.paths : undefined;
@@ -640,7 +640,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       </section>}
       {view === 'digest' && !byRelease && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
-      {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={capabilityGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
+      {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} onChooseRepository={() => void chooseRepository()} />}
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
@@ -712,7 +712,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
           {selected && readingGroup && <section ref={evidenceRef} tabIndex={-1} aria-label={t('evidence')} className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 space-y-1">
-                <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
+                <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === NOT_LOOKED_AT ? t('lastWork.notLookedAtHeader') : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
                 <p className="text-label text-[color:var(--color-text-secondary)]">{t('groupCounts', { commits: readingGroup.commits.length, files: readingGroup.paths.length })}</p>
               </div>
               <Button variant="ghost" size="sm" onClick={back}>{t('back')}</Button>
@@ -724,7 +724,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
                 {areas.map(area => <Button key={area.id} variant={current?.area === area.id ? 'outline' : 'ghost'} size="sm" aria-pressed={current?.area === area.id} onClick={() => chooseArea(area.id)}>{area.id === '.' ? t('rootFiles') : area.title} · {area.paths.length}</Button>)}
               </div>
             </Disclosure>}
-            {selected.id !== 'unmapped' && <Link {...topologyReturnAddress(selected.id)} className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openConcept')}</Link>}
+            {isOfConcept(selected) && <Link {...topologyReturnAddress(selected.id)} className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openConcept')}</Link>}
               <div className="@container/briefing-files min-w-0">
               <span ref={layoutMarkerRef} aria-hidden className="block h-px w-px @[56rem]/briefing-files:w-0" />
               <div className="grid min-w-0 gap-5 @[56rem]/briefing-files:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">

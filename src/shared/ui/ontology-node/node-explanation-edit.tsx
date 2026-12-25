@@ -7,6 +7,8 @@ import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
@@ -33,6 +35,8 @@ export interface NodeExplanationEditLabels {
   keysHint: string;
   /** The file changed elsewhere while text was being typed, and the two texts to choose from. */
   conflict: { says: string; takeFile: string; keepMine: string; fileShown: string; backToMine: string };
+  /** The file is gone, so nothing here can be saved. */
+  gone: { says: string; copy: string; copied: string; copyFailed: string };
   /** Words that are kept but not saved, and the two ways on from them. */
   unsaved: { says: string; goOn: string; discard: string };
 }
@@ -90,7 +94,11 @@ export function NodeExplanationEdit({
   const dirty = draft !== value || heldMine !== null;
   /** Whether the last words typed were kept as a draft. */
   const [stored, setStored] = useState(false);
-  const isKept = stored && drafts !== undefined && !drafts.isGone;
+  const isGone = drafts?.isGone ?? false;
+  const isKept = stored && drafts !== undefined && !isGone;
+  // A file written anew leaves the folder for a moment; only one that stays away is called gone.
+  const showsGone = useDelayedVisible(isGone);
+  const { state: copied, copy } = useCopyFeedback();
   const holds = editing && dirty;
   useUnsavedText(holds && !isKept);
   const hold = drafts?.hold;
@@ -259,6 +267,11 @@ export function NodeExplanationEdit({
       />
       {/* Under the text and in view while a long one is written, away from the window's own close button. */}
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-[color:var(--color-panel)] py-2">
+        {showsGone ? (
+          <p role="status" data-testid="node-explanation-gone" className="w-full break-keep text-label leading-label text-[color:var(--color-status-warning)]">
+            {labels.gone.says}
+          </p>
+        ) : null}
         {refusal && !conflict ? (
           <p data-testid="node-explanation-refusal" className="w-full break-keep text-label leading-label text-[color:var(--color-status-danger)] [overflow-wrap:anywhere]">
             {refusal}
@@ -272,13 +285,19 @@ export function NodeExplanationEdit({
             </Button>
           </div>
         ) : null}
-        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict ? null : labels.keysHint}</span>
+        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict || showsGone ? null : labels.keysHint}</span>
         <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
           {dirty ? labels.unsaved.discard : labels.cancel}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void commit()} busy={saving} busyLabel={labels.saving} disabled={draft === value} data-testid="node-explanation-save">
-          {conflict ? labels.conflict.keepMine : labels.save}
-        </Button>
+        {showsGone ? (
+          <Button variant="primary" size="sm" aria-live="polite" onClick={() => void copy(draft)} data-testid="node-explanation-copy">
+            {copied === "copied" ? labels.gone.copied : copied === "failed" ? labels.gone.copyFailed : labels.gone.copy}
+          </Button>
+        ) : (
+          <Button variant="primary" size="sm" onClick={() => void commit()} busy={saving} busyLabel={labels.saving} disabled={draft === value} data-testid="node-explanation-save">
+            {conflict ? labels.conflict.keepMine : labels.save}
+          </Button>
+        )}
       </div>
     </div>
   );

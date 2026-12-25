@@ -259,7 +259,7 @@ fn the_closing_request_after_the_folder_budget_is_logged_like_any_send() {
         "budget-closing",
         turn(ProviderName::Anthropic, &folder, "c1", None),
         vendor_deps(provider.address),
-        super::harness::send_every_read_and_hold_every_write(),
+        super::harness::ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     let chats = provider.chats();

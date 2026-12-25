@@ -93,7 +93,7 @@ pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderErr
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use own_log::{Durable, OwnLog, OwnLogRefused};
-pub use place::Place;
+pub use place::{Place, repository_folder};
 pub use plain_file::FileIdentity;
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;
@@ -107,7 +107,7 @@ pub use raw_source_read::{
 };
 pub use real_paths::{
     has_no_git_entry, is_repository_top_of, is_same_folder, is_within, is_within_folding_case,
-    real_path, recorded_home_folder,
+    real_path, recorded_home_folder, remove_empty_folder,
 };
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};

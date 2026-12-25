@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { Command } from "cmdk";
@@ -364,6 +365,8 @@ export function GlobalSearch({
       : "";
   // With no concept to search nothing is asked, so no answer ever carries the query.
   const screenQuery = totalCorpus > 0 ? answeredQuery : query;
+  // A customer's folder holds no concept. Its text is searched in the Wiki, which its menu leaves out.
+  const isCustomerFolder = screens.some((screen) => screen.id === "organization");
   const screenResults = useMemo(() => screensNamed(screenQuery, hasFilter ? NO_SCREENS : screens), [hasFilter, screenQuery, screens]);
   /** A document may still match, so Enter must not open the screen listed after the documents yet. */
   const documentsOut = totalCorpus > 0 && textSearch.kind === "asking";
@@ -1056,7 +1059,14 @@ export function GlobalSearch({
             failureNote("global-search-failed", failure.code, t("searchFailed"))
           ) : projectsFailure !== null || (filtersActive && ontologyPage.total === 0 && answer !== null) ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
-              {totalCorpus === 0 && plainDocuments > 0 ? (
+              {totalCorpus === 0 && isCustomerFolder ? (
+                <span className="flex flex-col items-center gap-3">
+                  {t("emptyCustomerFolder")}
+                  <Button variant="outline" size="sm" data-testid="global-search-open-wiki" onClick={() => { closeAndClear(); onOpenScreen?.(DESTINATION_ADDRESS.library); }}>
+                    {t("openWiki")}
+                  </Button>
+                </span>
+              ) : totalCorpus === 0 && plainDocuments > 0 ? (
                 <span className="flex flex-col items-center gap-3">
                   {t("emptyDocumentsOnly", { count: plainDocuments })}
                   <Button variant="outline" size="sm" data-testid="global-search-open-documents" onClick={() => { closeAndClear(); onOpenDocuments?.(); }}>

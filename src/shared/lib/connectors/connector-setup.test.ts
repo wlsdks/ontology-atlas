@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { connectorProblems, serializeConnectorState, type ConnectorRecord } from './connector-record';
+import { connectorsText } from '@/tests/helpers/fake-connectors-vault';
+import { connectorProblems, type ConnectorRecord } from './connector-record';
 import { createConnectorStore } from './connector-store';
 import { createConnectorSetup, type SetupInspection } from './connector-setup';
 const secrets = vi.hoisted(() => ({ refs: new Set<string>(), set: vi.fn(), status: vi.fn() }));
@@ -8,18 +9,19 @@ vi.mock('./tauri-connector-secrets', async (original) => ({
   connectorSecretSet: (ref: string, token: string) => secrets.set(ref, token),
   connectorSecretStatus: (ref: string) => secrets.status(ref),
 }));
+const fileOf = (connectors: ConnectorRecord[]) => JSON.stringify({ version: 1, connectors });
 const draft = (id: string): ConnectorRecord => ({ id, name: 'notion', origin: 'library-import:notion',
   transport: 'stdio', command: '/bin/npx', args: ['notion'], env: [{ name: 'TOKEN', secretRef: `connector:${id}:TOKEN` }], headers: [], enabled: false });
 function deferred() { let release!: () => void; const promise = new Promise<void>((r) => { release = r; }); return { promise, release }; }
 function fixture(rows: ConnectorRecord[] = [], write?: (text: string) => Promise<void>, identity?: object) {
-  let text: string | null = rows.length ? serializeConnectorState({ connectors: rows }) : null;
+  let text: string | null = rows.length ? fileOf(rows) : null;
   let live = true;
   const writes: string[] = [];
-  const store = createConnectorStore({ read: async () => text, write: async (next) => { writes.push(next); await write?.(next); text = next; } });
+  const store = createConnectorStore(connectorsText(() => text, async (next) => { writes.push(next); await write?.(next); text = next; }));
   const approve = vi.fn(() => true);
   const setup = createConnectorSetup(store, { leaseIdentity: identity, current: () => live, approved: () => false, approve });
   return { store, setup, approve, writes, current: () => live, cancel: () => { live = false; },
-    replace: (rows: ConnectorRecord[]) => { text = serializeConnectorState({ connectors: rows }); },
+    replace: (rows: ConnectorRecord[]) => { text = fileOf(rows); },
     inspect: () => setup.inspect(draft, 'TOKEN', () => live) as Promise<SetupInspection> };
 }
 beforeEach(() => {
@@ -54,7 +56,7 @@ describe('guarded service setup', () => {
       f.replace([inspection.record, sibling]); secrets.refs.add(secretRef); return { secretRef, stored: true, last4: null };
     });
     expect((await f.setup.save(inspection, 'TOKEN', 'test', f.current, () => {})).ok).toBe(true);
-    expect((await f.store.read()).connectors).toContainEqual(sibling);
+    expect((await f.store.read()).connectors).toContainEqual(expect.objectContaining({ id: 'sibling', name: 'other', command: '/bin/changed' }));
   });
   it.each(['stage', 'secret', 'activate'] as const)('stops after an already-issued %s operation when the flow is cancelled', async (phase) => {
     const held = deferred(); const started = deferred();
@@ -105,7 +107,7 @@ describe('ambiguous and unconfirmed metadata', () => {
     const f = fixture([imported, unrelated]);
     secrets.refs.add('connector:shared-id:TOKEN');
     expect(await f.inspect()).toBe('setupConflict');
-    expect((await f.store.read()).connectors).toEqual([imported, unrelated]);
+    expect((await f.store.read()).connectors).toMatchObject([imported, unrelated]);
     expect(f.writes).toHaveLength(0); expect(secrets.set).not.toHaveBeenCalled(); expect(f.approve).not.toHaveBeenCalled();
   });
   it('reopens an unconfirmed first write under the same ID instead of treating it as deletion', async () => {
@@ -138,7 +140,7 @@ describe('late ambiguity and queued cancellation', () => {
     const f = fixture([], async () => { started.release(); await held.promise; });
     const inspection = await f.inspect();
     const unrelated = { ...draft('other'), name: 'other' };
-    const preceding = f.store.save([unrelated]); await started.promise;
+    const preceding = f.store.upsert(unrelated); await started.promise;
     const queued = f.setup.save(inspection, 'TOKEN', 'test', f.current, () => {});
     f.cancel(); held.release(); await preceding;
     expect(await queued).toEqual({ ok: false, error: 'setupStopped' });

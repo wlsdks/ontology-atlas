@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PORTABLE_JOB, WHOLE_RUN_JOBS, countsAsWhole, wholeRunBehind } from "./whole-rust-run.mjs";
+import { PARTIAL_RUN_TITLE, PORTABLE_JOB, WHOLE_RUN_JOBS, countsAsWhole, wholeRunBehind } from "./whole-rust-run.mjs";
 
 const jobs = (skipped = [], steps = []) =>
   [{ name: "Plan Rust checks", conclusion: "success", steps }, ...[PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: skipped.includes(name) ? "skipped" : "success", steps: [] }))];
@@ -27,4 +27,8 @@ test("a red or running run counts without its jobs, a green one only with them, 
   assert.equal(countsAsWhole({ databaseId: 1, event: "workflow_dispatch", conclusion: "" }, unread), true);
   assert.equal(countsAsWhole({ databaseId: 1, event: "push", conclusion: "success" }, unread), false);
   assert.deepEqual([1, 3].map((databaseId) => countsAsWhole({ databaseId, event: "schedule", conclusion: "success" }, jobsOf)), [true, false]);
+  for (const conclusion of ["", "failure", "cancelled", "success"]) {
+    const one = { databaseId: 1, event: "workflow_dispatch", conclusion, displayTitle: `${PARTIAL_RUN_TITLE}windows` };
+    assert.equal(countsAsWhole(one, unread), false, `a run of one system, ${conclusion || "running"}`);
+  }
 });

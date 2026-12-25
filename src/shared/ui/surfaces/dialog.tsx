@@ -102,7 +102,8 @@ export function Dialog({
   if (!mounted) return null;
 
   const handleScrimClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) onClose();
+    // The second press of the double click that opened the dialog lands here, and answers nothing.
+    if (event.target === event.currentTarget && event.detail <= 1) onClose();
   };
 
   return createPortal(

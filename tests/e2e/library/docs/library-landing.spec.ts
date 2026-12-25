@@ -184,11 +184,11 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
     await expect(page.getByTestId("library-guide-open")).toHaveCount(1);
     await expect(page.getByTestId("library-stage")).toHaveCount(0);
-    // The rail reads the same files: a wiki without a map has no map doors, and keeps the
-    // wiki, the agent, MCP and history.
+    // The rail reads the same files: a wiki without a map keeps the Map door, where a map is started,
+    // and has no door that reads one.
     await expect(page.getByTestId("app-nav-rail-item-library")).toBeVisible();
     await expect(page.getByTestId("app-nav-rail-item-agents")).toBeVisible();
-    await expect(page.getByTestId("app-nav-rail-item-map")).toHaveCount(0);
+    await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible();
     await expect(page.getByTestId("app-nav-rail-item-architecture")).toHaveCount(0);
     await expect(page.getByTestId("app-nav-rail-item-insights")).toHaveCount(0);
     await expect(page.getByTestId("library-wiki")).not.toContainText("<the page name>");

@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after, before, describe, it, test } from 'node:test';
 import { excerptMarkCases } from '../../tests/fixtures/excerpt-mark-cases.mjs';
 import { definitionSectionCases } from '../../tests/fixtures/definition-section-cases.mjs';
@@ -23,6 +24,7 @@ import {
 } from './build-docs-vault.mjs';
 import { addFrontmatterRelationBacklinks, groupBacklinksBySource } from './generator/backlinks.mjs';
 import { jsonOutputIssue } from './generator/freshness-check.mjs';
+import { gitLastCommitDays } from './generator/git-history.mjs';
 import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
 import { ROOT } from './generator/output-paths.mjs';
 
@@ -287,7 +289,7 @@ test('virtual ledger keeps its public slug, hides record fragments, and takes th
 
 test('a revision counts commits on the path and on the path it had before a move, plus pending edits', () => {
   const history = {
-    commits: new Map([['docs/area/new.md', 1], ['docs/OLD.md', 4]]),
+    commits: new Map([['docs/area/new.md', new Set([1])], ['docs/OLD.md', new Set([2, 3, 4, 5])]]),
     dirty: new Set(),
   };
   assert.equal(documentRevision('docs/area/new.md', history, { 'docs/area/new.md': 'docs/OLD.md' }), 5);
@@ -295,6 +297,37 @@ test('a revision counts commits on the path and on the path it had before a move
   history.dirty.add('docs/area/new.md');
   assert.equal(documentRevision('docs/area/new.md', history, { 'docs/area/new.md': 'docs/OLD.md' }), 6);
   assert.equal(documentRevision('docs/NEVER.md', { commits: new Map(), dirty: new Set() }), 0);
+});
+
+test('a clone without old file contents dates and counts a moved and edited document as a full one does', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-partial-'));
+  const lazy = process.env.GIT_NO_LAZY_FETCH;
+  try {
+    const full = path.join(root, 'full');
+    await mkdir(path.join(full, 'docs/area'), { recursive: true });
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: full, stdio: 'pipe' });
+    const lines = Array.from({ length: 20 }, (_, line) => `line ${line}`);
+    git('init', '-q');
+    git('config', 'uploadpack.allowFilter', 'true');
+    await writeFile(path.join(full, 'docs/OLD.md'), lines.join('\n'));
+    git('add', '.');
+    git('commit', '-q', '-m', 'one');
+    git('mv', 'docs/OLD.md', 'docs/area/new.md');
+    await writeFile(path.join(full, 'docs/area/new.md'), [...lines, 'edited in the move'].join('\n'));
+    git('add', '.');
+    git('commit', '-q', '-m', 'two');
+    const partial = path.join(root, 'partial');
+    git('clone', '-q', '--filter=blob:none', pathToFileURL(full).href, partial);
+    process.env.GIT_NO_LAZY_FETCH = '1';
+    const [here, there] = [full, partial].map((clone) => gitLastCommitDays(clone, path.join(clone, 'docs')));
+    assert.equal(documentRevision('docs/area/new.md', here), 1);
+    assert.equal(documentRevision('docs/area/new.md', here, { 'docs/area/new.md': 'docs/OLD.md' }), 2, 'the commit of the move counts once');
+    assert.deepEqual(there, here);
+  } finally {
+    if (lazy === undefined) delete process.env.GIT_NO_LAZY_FETCH;
+    else process.env.GIT_NO_LAZY_FETCH = lazy;
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('a moved document keeps its old slug as an alias, but only toward a slug that ships', () => {

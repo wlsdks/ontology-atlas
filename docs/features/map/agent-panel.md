@@ -8,14 +8,21 @@ routes: [/topology]
 
 # Agent panel
 
-Ordinary unsent chat text survives leaving Map and returning to the same opened
-folder. Recovery is memory-only and keyed by the actual folder handle; another
-folder with the same name does not inherit it. Sending or clearing removes the
-recoverable text. Prepared evidence requests remain within their originating
+Ordinary unsent chat text waits in its dock for as long as the app runs: after
+another screen, and after another folder was opened and this one again. Every
+chat dock keeps its own, by the folder's path; another folder with the same name
+does not inherit it. It is held in memory only, so quitting asks first. Sending
+or clearing removes the recoverable text. Prepared evidence requests remain within their originating
 review context. Restoring text never sends it. Opening the dock from the map Agent button records
 that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating
 from the start of the map.
+
+The map's dock is as it was left while the app runs: open, it is open again on
+coming back from another screen or folder, with focus left where the person is;
+closed by the person, it stays closed. Then the status in the map's top row says
+that an agent works, and the row it opens leads to that conversation, a fix's
+included. For an agent at work outside this app the row is only read.
 
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
@@ -62,13 +69,15 @@ closes. A reply is cut at 6,000 characters, or at 55,152 when it carries a
 `revision`, so the model sees the whole text it may replace. The cut is said in
 the reply, and a reply that is still cut loses its revisions.
 
-A write applies at once under the ACP chat's rule
-(`atlasWriteAppliesWithoutCard`): in-vault Markdown, once the turn's undo copy
+A write applies at once under the ACP chat's rule (the crate
+`src-tauri/crates/agent-writes`, which the turn asks itself): in-vault Markdown, once the turn's undo copy
 was taken and Ask before every write is off. Any other write waits on one card at
 the end of the turn. The card shows the server's own `confirm: false` preview for
 `connect_project_source` and, for a tool that has no preview, the arguments
 exactly as Apply sends them; Cancel sends nothing. Nodes it adds are stamped
-`created_by: agent:<provider>`.
+`created_by: agent:<provider>`. Right before a write the turn asks the page
+whether Ask before every write is on; a page that says nothing for ten seconds
+costs a card.
 
 What a tool returns goes to the provider with the next request: document text,
 source code `analyze_repo_structure`, `infer_imports` and `inspect_architecture`
@@ -117,6 +126,41 @@ cancels the turn's ticket; a write already running finishes and its row is
 drawn. The screen is unchanged: a round's words and totals appear with the tool
 row that follows them, as before.
 
+#### The API-key agent's conversation outlives the map (2026-12-24, desktop app only)
+A folder has one conversation with an API key or a local model, kept beside the
+pages until the app quits (`conversation-store.ts`, `conversation-turn.ts`). A
+turn goes on when the person leaves the map, and the map opens its panel again
+on return while a turn runs, a card waits or the panel was left open. Consent
+stays with the conversation. A card that appears meanwhile waits: Needs you,
+Monitor and the notification tell of it as of a coding agent's, and it is
+answered only in the panel. Its turn has ended by then, so Needs you says what
+Apply and Cancel do instead of Allow and Deny, and names every file of the card,
+or counts its changes when one names no file. While the turn runs, Monitor lists
+it beside the coding agents, with how long it has run and Stop, when the folder
+lies in the repository Monitor shows (`src/shared/lib/agent-chat/running-turns.ts`).
+The turn, its tool server and its consent end, on
+whatever screen it happens, when another folder is opened or the folder closed,
+the folder or every folder leaves the list, the key is cleared, the local
+address or model is removed or changed, or the person chooses another answerer
+on the map; a waiting card is then cancelled, since the app no longer holds its
+write, and says which of these it was. Nothing else changes who answers: while
+the turn runs or the card waits, the map keeps the connection it began with,
+though a local address was added, a coding agent became ready or a fix wants the
+dock, and a coding agent asked for opens once the built-in agent is at rest.
+Stop and closing the panel end the turn as before. The tool server rests while
+nobody looks, no turn runs and no card waits.
+
+It takes part in the folder's hold of 2026-12-22
+(`docs/records/decisions/2026-12-22-waiting-conversation-holds-its-folder-96e77b50-2747-41c6-9807-c3ae2c196b74.md`,
+`src/shared/lib/agent-chat/folder-holds.ts`). While its turn runs, until its last
+write has landed, and while its card waits or is being applied, a coding agent
+opened in the folder starts nothing, says why and offers its Stop. The card
+holds after its turn has ended because the app keeps its write, and one press
+can still land it over what another agent wrote since. The other way round, the
+built-in agent sends nothing while any coding agent's turn that may write runs
+in the folder, one that never waited included, since it ends nobody's turn; the
+words typed stay in the box. A turn that only reads holds nothing.
+
 #### One conversation surface, and who answers (2026-12-15)
 Both docks begin with an identity block under the title: a circle tile for a
 coding agent, a rounded square with a key or chip for an API key or a local
@@ -140,17 +184,65 @@ order (the coding agent, Add an API key, Use a local model) and no box.
 
 #### A turn the app ends is named (2026-12-23, desktop app only)
 On every screen with a coding agent, a turn can end before its answer without
-the person pressing Stop: another agent is picked or seated in the dock, a
-conversation of another screen starts in the same folder, or the conversation
-closes with its screen. A pressed request goes once to the agent the person
-picked while it ran. Anything else, typed questions included, is named in a
-message that says which of the three ended it. A turn that only reads, or that
-holds the folder, goes on instead. While the Library is on screen, a refresh of
+the person pressing Stop: another agent is picked or seated in the dock, or the
+conversation closes with its screen. A pressed request goes once to the agent
+the person picked while it ran. Anything else, typed questions included, is
+named in a message that says which of the two ended it. A turn that only reads,
+that holds the folder, or that goes on out of sight is not ended by a
+conversation of another screen. While the Library is on screen, a refresh of
 a saved answer reports its own end there, so a switch adds no second message.
 On the map, a conversation whose agent reads another folder is not kept, and a
 switch there names a pressed request instead of handing it over. The rule is in
 `src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
 asking.
+
+#### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
+Leaving a screen with its conversation at rest ends the agent at once, unless a
+command the agent started, such as a dev server, still runs. Then the
+conversation goes on out of sight, comes back as it was, and is asked about
+again every ten minutes. **New chat**, a past chat and a request of a
+mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
+works, waits for an answer or left a command running; so does picking another
+agent while the conversation rests. An open question follows that work: once
+the answer has come and nothing runs, it says that leaving stops nothing. The
+open chat is listed with the past ones, and picking it only closes the list.
+
+When such a command ends, Claude Code goes on by itself and reports. That is a
+turn like any other, from the end of the command until the agent rests: the
+chat says that it answers, Stop stops it, a write it wants waits on its card,
+and nothing else ends it. Codex tells Atlas nothing of a turn it starts
+itself, so there Atlas knows only whether the command runs.
+
+A chat at rest whose agent left a command running says so above its buttons,
+with the command and **Stop**, which ends the command and keeps the
+conversation. The question above names the command too. Commands are named by
+the agent's own calls in that conversation; one that no call matches is only
+said to run.
+
+A folder has one agent. When a dock of another screen opens while a
+conversation of the same folder still writes its answer out of sight, or rests
+with a command running, the dock starts nothing. A card says what goes on, on
+which screen and with which command, and offers **Stop**; the dock starts by
+itself once that ends. Its box takes requests meanwhile: one that was sent
+stands in the conversation with **Edit** and the words that it goes when the
+other conversation finishes, and goes then by itself. New chat and Try again
+wait the same way. Needs you holds an answer for the same reason, keeps its
+text, and has the same **Stop**; a question asked in the map's panel of open
+findings says that it waits. While one of these is on screen, Atlas looks
+every five seconds whether the command still runs, and the chat that left it
+looks as each answer ends and then as often while it does. The two
+docks do not share one live conversation: each starts its agent with its own
+instructions, tools and write rules, which a running session cannot change.
+
+Where Atlas cannot tell what runs, on Windows always and elsewhere when a read
+fails, that matters only for an agent that called a tool able to start a
+command. Such an agent ends after ten minutes out of sight, or is asked about
+again if Atlas could tell before; New chat and the card use words that claim
+neither that something runs nor that nothing does; and an ending nobody was
+asked about says what may have stopped.
+
+A dock opens with the tool of the conversation its own folder keeps out of
+sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
 One picker in the composer's seat lists everyone who can answer in either
@@ -243,7 +335,8 @@ allowance away at once.
 - **Guarded ACP runtime eligibility** — The app offers Claude Agent and Codex for in-app ACP chat only behind an app-owned gate. Codex runs through the newest upstream `@agentclientprotocol/codex-acp` adapter (1.10.0 as of 2026-09-07) with an isolated `on-request` approval policy and a forced `read-only` mode; since 1.8.0 that mode is a workspace-write sandbox, so a direct write inside the vault may land without any card. That reading comes from the adapter's source and was not probed in a running session (owner direction, 2026-09-07). Such a write falls inside the turn's snapshot, so the conversation's undo takes it back while undo is ready; in a turn without undo, Git is the only way back. An injected or self-registered Atlas MCP write follows the rule in **Agent writes apply without a card** below: the listed writes apply unasked while undo is ready, and the rest pause at the server-owned typed review card for `reject_once` or `allow_once`. One-time approval never carries into the next write. Queued requests preserve their original task, session, vault, arguments and one-time options; requests with missing or mismatched ontology-write origins are refused. This remains execution permission, not a semantic acceptance or code-verification receipt.
 - **A request that says too little says so (2026-12-24).** A tool approval Atlas cannot match to a described call is refused without a card, and the conversation says so in one line per request of the person: Atlas could not tell what it would change, so ask the agent to check what is there and try again. The line does not say that nothing changed, since an earlier approval of the same call may have written. A card prints the whole command the request carries under the agent's own title, cut at two lines, unless that title is already the command. An argument list is quoted, a hidden or blank-drawing character is spelled out, two or more blank lines and a run of 24 or more spaces are replaced by their count, every argument beside `command`, `description` and `timeout` stands under it as `key: value`, and while more lies below the visible part the card says so in words. A change that names files only in a list or a diff shows those paths; one with no arguments, no listed file and no diff says the agent did not say which files. What is asked, allowed and refused is unchanged.
 - **Looking into the project needs no card (2026-11-24; widened 2026-12-02).** In a running turn, a Claude Agent look inside the vault's code folder passes without a permission card, as one inside the open folder does: a read of one existing file, a search (Grep or Glob) whose file filters stay relative and name no secret, an Atlas read tool on such a path, and a shell command Rust reads as a chain (`|`, `&&`, `;`) of read-only programs (`ls`, `cat`, `head`, `tail`, `wc`, `stat`, `du`, `pwd`, `grep`, `find`, `tree`, `file`, `sort`, and `git log`, `shortlog`, `ls-tree` and `rev-parse` with a listed set of flags) whose every path stays inside the project or the vault after links resolve (a relative one is judged from the vault, and `..` in any path asks). Each program takes only the flags listed for it, matched whole, since tools accept a long flag cut short; a recursive `grep`, a folder or wildcard handed to a program that prints file text, any flag off the list, substitution, and redirection beyond `2>/dev/null` ask, as do `git status`, `diff`, `show` and a patch, signature or `%G` format flag, which can run a hook, a diff driver or GPG. Dot folders such as `.github` pass. The code folder is the one project the open folder is bound to or, before any binding, the granted project that holds a vault Atlas made as `<project>/atlas`, never one inside a dot or secret-named folder. The app's own Claude settings deny `Read` of `.git`, `.env` files, key and certificate files, `.ssh`, `.aws`, `.docker`, `.mcp.json` and data files whose name holds a secret word between separators (`github-token.txt`, `prod.env.json`) at any depth, while source and prose such as `PasswordResetForm.tsx` or `password-reset.md` stay readable, so the agent's Read refuses them and its Grep and Glob leave them out of a search over the project; a shell command naming one asks. A link leading out, an edit, every other command and another server's tool still show the card, as does everything when the folder is bound to more than one project; a Library round's own refusal of outside paths still wins. Codex asks for reads as commands in its own shape and has no deny rule, so the shell rule alone judges them. What the agent reads still goes to that tool's provider (`docs/records/decisions/2026-11-24-code-folder-file-reads-without-a-card-e48d2d0a-96c2-4f7e-9ef8-3b295a4d84a1.md`, widened by `docs/records/decisions/2026-12-02-code-folder-searches-without-a-card-84fd7995-d171-4fc5-91e6-9b585abd9c9e.md`).
-- **Agent writes apply without a card (2026-11-29; replaces Auto-approve, kept per folder, of 2026-11-16).** During a turn the person started, the app itself answers `allow_once` (found by kind, never an `allow_always` or mode-raising option) for three kinds of request: a tool call of kind `edit` on an absolute path the Rust check places inside the opened folder with no component below it starting with `.` once links resolve (so `.git/`, `.claude/`, `.codex/`, `.ontology-atlas/`, `.env*`, `.mcp.json` and a link into any of them still ask), whose text also has no `..`, no dot-prefixed or invisible-character segment and no second path argument naming another file, whose file ends in `.md`, which is not an agent instruction file (`AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md` in any letter case, at any depth, with `\` read as a folder break as Windows reads it), and which the undo store copies (`agent_undo_tracks`: listed by the one vault walk the map and the agent use: not more than 13 segments deep, not under `node_modules`, `out`, `build`, `dist` or a folder holding `CACHEDIR.TAG`, not through a link, and not over 32 MiB); an Atlas read whose every path argument is relative with no `..` or dot-prefixed segment, or names an opened folder or a path below it with none (the opened folders are the vault and, when Atlas made it as `<project>/atlas`, that project, judged by the folder name alone); and the Atlas writes `add_concept`, `add_concepts`, `add_relation`, `add_relations`, `patch_concept` (unless it empties a body), `remove_relation`, `rename_concept` (unless `overwrite` is set), `finalize_project_meaning`, `disconnect_project_source` and `connect_project_source` (a proposal that names no folder, or one whose `rootPath` is exactly an opened folder). `delete_concept` (unless `force` is set) and `merge_concepts` pass too, within a budget: the first five concept files one turn removes pass, and the sixth pauses on one card that lists all six and offers **Allow the rest of this turn** beside Allow once; a dry run removes nothing and spends nothing. Everything else still shows the card: shell commands (`execute`) beyond the read-only looks above, `delete`, `move`, `fetch`, mode changes and any other or missing kind; any path outside the opened folders or one that cannot be judged; `absorb_document` and any Atlas tool not listed; a shell call whose title names an Atlas tool without a structured correlation; other MCP servers' tools; a request with no single `allow_once`; plan mode; a source-bound investigation the app composed; a read-only turn; and every unattended Library round. A screen's own rule runs first: its refusal wins, and the Library keeps the card for every wiki page edit while its wiki write mode is Ask each time, and on Write at once for one without a good page check and for a saved answer. A screen's rule that fails keeps the card too. Each such request leaves the transcript line "Applied without review: <file or tool>", and an Atlas write's receipt carries `appliedWithoutReview: true` and names no approver, so the activity panel says "Applied without review" rather than "You allowed it"; a row written before 2026-11-29 with `approvedBy: "auto-approve"` reads the same way. None of this happens while the conversation's undo is not ready (`isUndoReady` in `src/shared/lib/agent-undo`): the turn then asks for every write and says so once. **Ask before every write** under Settings → Agents, off by default and kept on this Mac, restores every card from the next request on. The composer's mode picker lists only the tool's own modes, and a folder's old Auto-approve allowance is no longer read or listed.
+- **Agent writes apply without a card (2026-11-29; replaces Auto-approve, kept per folder, of 2026-11-16).** During a turn the person started, the app itself answers `allow_once` (found by kind, never an `allow_always` or mode-raising option), once Rust's rule (`src-tauri/crates/agent-writes`, asked with `vault_agent_write`) lets it through, for three kinds of request: a tool call of kind `edit` on an absolute path the Rust check places inside the opened folder with no component below it starting with `.` once links resolve (so `.git/`, `.claude/`, `.codex/`, `.ontology-atlas/`, `.env*`, `.mcp.json` and a link into any of them still ask), whose text also has no `..`, no dot-prefixed or invisible-character segment and no second path argument naming another file, whose file ends in `.md`, which is not an agent instruction file (`AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md` in any letter case, at any depth, with `\` read as a folder break as Windows reads it), and which the undo store copies (listed by the one vault walk the map and the agent use: not more than 13 segments deep, not under `node_modules`, `out`, `build`, `dist` or a folder holding `CACHEDIR.TAG`, not through a link, and not over 32 MiB); an Atlas read whose every path argument is relative with no `..` or dot-prefixed segment, or names an opened folder or a path below it with none (the opened folders are the vault and, when Atlas made it as `<project>/atlas`, that project, judged by the folder name alone); and the Atlas writes `add_concept`, `add_concepts`, `add_relation`, `add_relations`, `patch_concept` (unless it empties a body), `remove_relation`, `rename_concept` (unless `overwrite` is set), `finalize_project_meaning`, `disconnect_project_source` and `connect_project_source` (a proposal that names no folder, or one whose `rootPath` is exactly an opened folder). `delete_concept` (unless `force` is set) and `merge_concepts` pass too, within a budget: the first five concept files one turn removes pass, and the sixth pauses on one card that lists all six and offers **Allow the rest of this turn** beside Allow once; a dry run removes nothing and spends nothing. Everything else still shows the card: shell commands (`execute`) beyond the read-only looks above, `delete`, `move`, `fetch`, mode changes and any other or missing kind; any path outside the opened folders or one that cannot be judged; `absorb_document` and any Atlas tool not listed; a shell call whose title names an Atlas tool without a structured correlation; other MCP servers' tools; a request with no single `allow_once`; plan mode; a source-bound investigation the app composed; a read-only turn; and every unattended Library round. A screen's own rule runs first: its refusal wins, and the Library keeps the card for every wiki page edit while its wiki write mode is Ask each time, and on Write at once for one without a good page check and for a saved answer. A screen's rule that fails keeps the card too. Each such request leaves the transcript line "Applied without review: <file or tool>", and an Atlas write's receipt carries `appliedWithoutReview: true` and names no approver, so the activity panel says "Applied without review" rather than "You allowed it"; a row written before 2026-11-29 with `approvedBy: "auto-approve"` reads the same way. None of this happens while the conversation's undo is not ready (`isUndoReady` in `src/shared/lib/agent-undo`): the turn then asks for every write and says so once. **Ask before every write** under Settings → Agents, off by default and kept on this Mac, restores every card from the next request on. The composer's mode picker lists only the tool's own modes, and a folder's old Auto-approve allowance is no longer read or listed.
+- **The agent's own mode keeps the promise too (2026-12-24).** While Ask before every write is on, the mode list offers only modes measured to ask (`session-choices/mode-safety.ts`; an unknown mode counts as one that may not), and Atlas moves the agent out of any other, also in the middle of a turn. It counts as moved only once the agent is known to be in the asking mode. The agent is set back once in a request; if it refuses, stays silent for 5 seconds or leaves again, Atlas stops the turn and says that files may have been written without asking. With the setting off, one line names both modes whenever the agent moves by itself. Whatever the setting, a conversation opened again is first put in the mode the person last saw, kept in this Mac's app storage for the last 200 conversations; without the agent's word for it, the conversation does not open, and the card names Try again and New chat; only when a new chat fails too does it point to the setting. The chat also closes a card whose question the agent took back, and says of a write allowed just before a stop that it may have happened.
 - **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and asks the adapter for that model before the permission gate is applied. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. Clearing recent folders under Settings → Privacy · data clears these kept tools and models as well.
 - Clicking the **「Agent」** button in the top toolbar opens a tall vertical panel on the right side of the map. When the panel opens, the map and node info areas shift together to adjust their width. The button is not rendered at all if it would do nothing.
 - The outer dock continues to yield space to the map width, but the actual conversation surface stands as a panel with 12px spacing on the top, bottom, and right sides. Its borders, radius, and shadows share existing panel tokens used by INDEX and node details, with ACP and API-key conversations sharing the same form. The top and vertical map controls on the left side of the panel are attached 12px from each side of the seam, totaling a 24px gap, moving in sync with the dock's timing and curvature.

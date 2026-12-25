@@ -102,6 +102,10 @@ impl<const MAX: usize> ts_rs::TS for Text<MAX> {
 pub struct List<T, const MAX: usize>(Vec<T>);
 
 impl<T, const MAX: usize> List<T, MAX> {
+    pub fn as_slice(&self) -> &[T] {
+        &self.0
+    }
+
     pub fn into_vec(self) -> Vec<T> {
         self.0
     }

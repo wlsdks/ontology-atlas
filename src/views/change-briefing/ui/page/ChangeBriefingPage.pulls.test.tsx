@@ -75,7 +75,7 @@ describe('Changes page pull requests', () => {
     press(screen.getByRole('radio', { name: 'Files' }));
     expect(await screen.findByTestId('briefing-ready')).toBeVisible();
     await waitFor(() => expect(screen.queryByText(/Why: keep the return action visible/)).toBeNull());
-    press(screen.getByTestId('briefing-group-capabilities/checkout'));
+    press(screen.getByTestId('briefing-group-elements/checkout-service'));
     press(screen.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts' }));
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
   });

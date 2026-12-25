@@ -1,4 +1,5 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
+import { inTurn } from "./turn-wait";
 
 /** Typed wrappers over `src-tauri/src/git/identity.rs`, which owns the contract. */
 
@@ -31,9 +32,13 @@ export async function gitIdentitySet(
   vaultPath: string,
   asked: { name: string; email: string },
 ): Promise<{ state: "set"; undo: number; identity: GitIdentity } | ({ state: "elsewhere" } & GitSettingsElsewhere) | null> {
-  return (await nativeInvoke()?.<Awaited<ReturnType<typeof gitIdentitySet>>>("git_identity_set", { vaultPath, ...asked })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "settings", () => invoke<Awaited<ReturnType<typeof gitIdentitySet>>>("git_identity_set", { vaultPath, ...asked }))) ?? null;
 }
 
 export async function gitIdentityUndo(vaultPath: string, undo: number): Promise<GitIdentity | null> {
-  return (await nativeInvoke()?.<GitIdentity | null>("git_identity_undo", { vaultPath, undo })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "settings", () => invoke<GitIdentity | null>("git_identity_undo", { vaultPath, undo }))) ?? null;
 }

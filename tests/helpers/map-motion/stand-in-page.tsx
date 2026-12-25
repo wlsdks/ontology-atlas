@@ -3,7 +3,7 @@ import { vi } from "vitest";
 
 import { clearOntologyMapTokensCache } from "@/widgets/ontology-map/tokens/read-map-tokens";
 
-import { askLayoutProgramSync } from "../../../scripts/design/look/layout-program.mjs";
+import { askLayoutOnce } from "../remembered-layout";
 import { productCssNames, productCssValue } from "./product-css";
 import { silentContext } from "./silent-canvas";
 import { stopClock } from "./simulated-clock";
@@ -33,7 +33,7 @@ export function Chrome({ boxes }: { boxes: ChromeBoxes }) {
   ));
 }
 
-export function standInForPage({ boxOf, lanes, reducedMotion, context = () => silentContext(), layOut = async (body) => askLayoutProgramSync(body) }: {
+export function standInForPage({ boxOf, lanes, reducedMotion, context = () => silentContext(), layOut = async (body) => askLayoutOnce(body) }: {
   /** Where an element of the map stands; `null` for one the test does not place. */
   boxOf: (element: Element) => Box | null;
   lanes: () => Lanes;

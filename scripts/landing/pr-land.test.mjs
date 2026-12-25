@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import '../lib/test-git/own-git-config.mjs';
 import { REQUIRED_CONTEXTS, DRAFT_ROLLUP, green, red } from '../lib/landing/pr-land/recorded-rollup.mjs';
-import { component, fakeWorld, ready, called } from '../lib/landing/pr-land/fake-github.mjs';
+import { component, fakeWorld, MAIN, ready, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { fastGates, runFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { createGit } from '../lib/landing/pr-land/landing-deps.mjs';
@@ -187,8 +187,9 @@ describe('pnpm pr:land <n>', () => {
   });
 
   describe('while main is red', () => {
-    const RED = { conclusion: 'failure', createdAt: '2026-09-26T09:00:00Z', url: 'https://x/runs/9', databaseId: 9, event: 'push' };
-    const redMain = (workflow, run) => fakeWorld({ prs: [ready(55)], mainRun: (asked, events) => (asked === workflow && events.join() === 'push' ? run : { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' }) });
+    const OLDER = 'a'.repeat(40);
+    const RED = { conclusion: 'failure', createdAt: '2026-09-26T09:00:00Z', url: 'https://x/runs/9', databaseId: 9, event: 'repository_dispatch' };
+    const redMain = (workflow, run) => fakeWorld({ prs: [ready(55)], mainRun: (asked, events) => (asked === workflow && events.join() === 'repository_dispatch' ? run : { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' }) });
 
     for (const workflow of ['checks.yml', 'windows-beta-check.yml']) {
       it(`refuses to merge, naming the run and the failed job, but for its repair: ${workflow}`, () => {
@@ -196,8 +197,11 @@ describe('pnpm pr:land <n>', () => {
         assert.equal(land(world, ['55']), 1);
         assert.match(said(world), /ERROR PR #55 is green, but main is red[^]*Unit · Contract https:\/\/x\/runs\/9/);
         assert.deepEqual(merged(world), []);
+        assert.deepEqual(called(world, 'startOnMain'), [], 'nothing merged, so nothing starts');
         assert.equal(land(world, ['55', '--repairs-main']), 0);
         assert.deepEqual(merged(world), [55]);
+        // The last checks started this minute; a repair does not wait out the hour, nor does the workflow it starts.
+        assert.deepEqual(called(world, 'startOnMain'), [['startOnMain', 'main-checks.yml', ['now=true']]]);
       });
     }
 
@@ -213,18 +217,49 @@ describe('pnpm pr:land <n>', () => {
       assert.deepEqual(merged(world), []);
     });
 
-    it('merges what main alone fails the same way here only while all its runs on GitHub are green', () => {
-      for (const [run, code, why] of [
-        [{ conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' }, 0, /main alone fails pnpm exec vitest the same way on this computer while its own runs on GitHub are green, so that does not hold PR #55/],
-        [{ ...RED, unrunJobs: ['MCP'] }, 1, /ERROR PR #55 was not judged: main alone already fails pnpm exec vitest on this computer/],
+    it('merges what main alone fails the same way here only when its runs on GitHub passed that very commit', () => {
+      const green = (headSha) => ({ conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u', headSha });
+      for (const [runs, code, why, starts] of [
+        [[green(MAIN), green(MAIN)], 0, /main alone fails pnpm exec vitest the same way on this computer while its own runs on GitHub passed that commit, so that does not hold PR #55/, 0],
+        [[{ ...RED, unrunJobs: ['MCP'] }, green(MAIN)], 1, /ERROR PR #55 was not judged: main@main00000 alone already fails pnpm exec vitest on this computer/, 1],
+        // Green at 10:00, broken by two merges since: the old verdict does not excuse the test.
+        [[green(OLDER), green(OLDER)], 1, /ERROR PR #55 was not judged[^]*its checks were asked for now/, 1],
+        [[green(MAIN), green(OLDER)], 1, /ERROR PR #55 was not judged/, 1],
       ]) {
-        const world = redMain('checks.yml', run);
+        const world = fakeWorld({ prs: [ready(55)], mainChecks: () => ({ startedAt: 0, headSha: code === 0 ? MAIN : OLDER }), mainRun: (workflow, events) => runs[Number(workflow !== 'checks.yml' || events.join() !== 'repository_dispatch')] });
         world.deps.git.isAncestor = () => false;
         world.deps.sharedTests = () => ({ state: 'passed', detail: 'ok', failsOnMain: ['pnpm exec vitest'] });
         assert.equal(land(world, ['55']), code);
         assert.match(said(world), why);
         assert.deepEqual(merged(world), code === 0 ? [55] : []);
+        assert.equal(called(world, 'startOnMain').filter(([, , inputs]) => inputs?.join() === 'now=true').length, starts);
       }
+    });
+
+    it('starts the checks of a head no run has checked, since no refused landing would, and says so', () => {
+      // The repair landed within the hour of the last start, or its start came to nothing, or it came another way.
+      const held = (mainChecks, start = () => true) => {
+        const world = redMain('checks.yml', { ...RED, headSha: OLDER, failedJobs: ['MCP'] });
+        world.deps.gh.newestMainChecks = mainChecks;
+        const asked = [];
+        world.deps.gh.startOnMain = (...args) => (asked.push(args), start());
+        assert.equal(land(world, ['55']), 1);
+        return { asked, said: said(world) };
+      };
+      const on = (headSha) => ({ startedAt: Date.parse('2026-09-26T09:50:00Z'), headSha });
+      const unchecked = held(() => on(OLDER));
+      assert.deepEqual(unchecked.asked, [['main-checks.yml', ['now=true']]]);
+      assert.match(unchecked.said, /ERROR {3}No run had checked main@main00000, so its checks were asked for now\./);
+      assert.match(held(() => on(OLDER), () => false).said, /could not be started; start them: `gh workflow run main-checks\.yml --ref main -f now=true`/);
+      const checked = held(() => on(MAIN));
+      assert.deepEqual(checked.asked, [], 'the next waiting landing finds the run of the first');
+      assert.doesNotMatch(checked.said, /main@/);
+      const half = held((workflow) => on(workflow === 'checks.yml' ? MAIN : OLDER));
+      assert.deepEqual(half.asked, [], 'each landing would start the other checks again');
+      assert.match(half.said, /main@main00000 has no post-merge Rust run, though its other checks started; once those end: `gh workflow run/);
+      const unread = held(() => null);
+      assert.deepEqual(unread.asked, []);
+      assert.match(unread.said, /could not be read; if it is not: `gh workflow run/);
     });
 
     it('merges when only jobs no runner took made it red, or when it cannot be read, which it says', () => {
@@ -237,10 +272,43 @@ describe('pnpm pr:land <n>', () => {
       }
     });
 
-    it('merges when the red is of the browser suite, the registry, a whole Rust run or CodeQL, which stay warnings', () => {
-      const world = fakeWorld({ prs: [ready(56)], mainRun: (workflow, events) => (events.join() === 'push' && workflow !== 'acp-registry.yml' ? { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' } : { ...RED, url: `https://x/${workflow}`, failedJobs: ['Test'] }) });
+    it('merges when the red is of a check that holds nothing, which stays a warning', () => {
+      const world = fakeWorld({ prs: [ready(56)], mainRun: (workflow, events) => (events.join() === 'repository_dispatch' && ['checks.yml', 'windows-beta-check.yml'].includes(workflow) ? { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' } : { ...RED, url: `https://x/${workflow}`, failedJobs: ['Test'] }) });
       assert.equal(land(world, ['56']), 0);
-      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 4);
+      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 6);
+    });
+  });
+
+  describe("main's own checks after a merge", () => {
+    const started = (mainChecks, change = {}) => {
+      const world = fakeWorld({ prs: [ready(58, change)], ...(mainChecks ? { mainChecks } : {}) });
+      assert.equal(land(world, ['58']), 0);
+      return { world, starts: called(world, 'startOnMain').map(([, ...asked]) => asked) };
+    };
+    const NOW = Date.parse('2026-09-26T10:00:00Z');
+    const ago = (minutes) => () => ({ startedAt: NOW - minutes * 60_000, headSha: 'a'.repeat(40) });
+
+    it('start when none started for an hour, and wait when one did', () => {
+      assert.deepEqual(started(ago(61)).starts, [['main-checks.yml']]);
+      assert.deepEqual(started(ago(0)).starts, []);
+      assert.deepEqual(started(ago(50)).starts, []);
+      assert.deepEqual(started(() => ({ startedAt: 0, headSha: null })).starts, [['main-checks.yml']], 'none is listed');
+      assert.deepEqual(started(() => null).starts, [], 'an unreadable list starts nothing');
+    });
+
+    it('start the website at once for the facts of a release', () => {
+      assert.deepEqual(started(null, { headRefName: 'chore/download-facts-v2.18.0' }).starts, [['deploy-pages.yml']]);
+      const world = fakeWorld({ prs: [ready(58, { headRefName: 'chore/download-facts-v2.18.0' })] });
+      world.deps.gh.startOnMain = () => false;
+      assert.equal(land(world, ['58']), 0);
+      assert.match(said(world), /ERROR warning: the website could not be started.*`gh workflow run deploy-pages\.yml --ref main`/);
+    });
+
+    it('name the command when a repair could not start them', () => {
+      const world = fakeWorld({ prs: [ready(59)] });
+      world.deps.gh.startOnMain = () => false;
+      assert.equal(land(world, ['59', '--repairs-main']), 0);
+      assert.match(said(world), /ERROR warning: main's checks could not be started.*`gh workflow run main-checks\.yml --ref main -f now=true`/);
     });
   });
 

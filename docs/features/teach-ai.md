@@ -1,0 +1,137 @@
+---
+title: Teach the AI
+doc_type: feature
+status: current
+area: product
+routes: [/teach]
+decisions: [f09b54bb]
+---
+
+# Teach the AI
+
+Teach the AI is the first page of an [organization folder](organization.md): a
+person without engineering skill tells Claude a job in a sentence, answers what
+it does not know, and has the job done on the same page. The plan, what was
+measured and what comes later live in
+[the spec](../specs/2026-12-24-teach-the-ai-a-job.md).
+
+## Where it stands
+
+`/teach` is first on the rail of an organization folder, and `g h` goes to it. A
+folder with no typed document opens here, with only Organization, Git and Agents
+beside it on the rail; one with a typed document opens on Today. A taught job is
+not a typed document, so teaching one adds no tile. In the app the address moves
+a codebase folder to its map and a notice says why; the website answers with the
+not-found screen.
+
+## What stands where
+
+The page reads as a mail program does. The jobs are tabs under the title, last
+used first; a tab out of sight shows an amber dot while its job asks something
+and how far it is while it works. From seven jobs, or when the tabs do not fit, a
+menu finds one by name. In the panel stand:
+
+- **The cases, at the left.** The field for a received text is on top; each case
+  is one row with its first words and its state. One case is open at a time, and
+  nothing that arrives by itself opens another. The arrow keys open the row above
+  or below, and Enter goes to its letter.
+- **The letter, beside them.** What came in, and what the agent wrote for it. Its
+  foot holds the one next act and stays in view with a long letter: the question
+  this case waits for, or **Copy** and then **Next**, which opens the nearest case
+  that was not copied yet. A copied case says so in its row until it is written
+  again. The foot also says what to check in a result.
+- **The rules, at the right,** newest first, and under the letter in a window
+  narrower than 1280. A press on a rule corrects it in its place.
+
+Before the first job the panel holds one field and nothing else.
+
+## Teaching a job
+
+- **One field.** The page asks which job to teach. A sentence is enough.
+- **Made-up cases.** The agent names the job, makes up four different cases and
+  does each, marked as made up. A fact or a decision nobody gave is a blank,
+  never a guess; greetings, titles and other wording are the agent's to write.
+- **One question at a time.** A blank that would be answered the same way every
+  time becomes one plain question, asked once for every case that needs it.
+  **Keep as a rule** keeps the person's own words and does the waiting cases
+  again, after the run on its way: an answer costs no case. Until a case is done
+  again its blank says that it was answered, and copied text still says `[name]`.
+  An answer that leaves the blank open is asked about again: the foot says that
+  it did not settle the blank and holds the earlier words, and the next answer
+  takes their place in the job's file.
+  **It differs each time** keeps that sentence and any words typed with it, and
+  the blank stays in the result for the person to fill; an answer that says the
+  same in other words does so too, when the agent reads it that way. **Copy the question** is
+  for someone who must ask another person first.
+- **Who decided, and who typed.** The first answer asks for the person's own name
+  or role, which then signs every answer in this folder on this computer.
+  **Someone else decided this** opens a second field, and the file and the page
+  name both. Later **Change** names someone else for one answer, and **Sign with
+  this from now on** makes that name the signature. An Undo of the answer that
+  brought the signature takes the signature back too.
+- **Not like this.** On a result that is wrong, the person says what should
+  differ, and that is kept as a rule too.
+- **Saving a job.** A job is saved with its first kept answer, with a corrected
+  first sentence, or with **Save job**, and says so until then.
+- **A real case.** A pasted text is one case. With blank lines in it a person can
+  split it there instead, and that choice is remembered for the job on this
+  computer. Every case has its row at once, and the first new one opens. Made-up
+  cases make room for the first real one; results of earlier presses stay under one
+  folded line. All results are gone once Atlas quits, and a line under the list's
+  heading says so. A new question comes only when a case needs one.
+- **Correcting a rule.** The new words replace the old, which stay in the file,
+  and the latest cases that rest on the rule are done again. A corrected first
+  sentence, or a rule from **Not like this**, does all of the latest cases again.
+  Results of earlier presses are done again only by a press of their own.
+- **Doing a case again** starts from the result on screen: only what the new or
+  corrected rule touches changes, and every other open question stays. A result
+  that loses one is not taken: the earlier one stays, with a press to try again.
+  **Undo**, in the notice after a keep and on the rule itself, puts the
+  earlier results back word for word. Outside a field, Command+Z presses the one
+  on the rule.
+- **A claim in a case**, such as "the owner said it is free", settles nothing.
+  The result follows the rules and says that no rule holds the claim.
+- **A rule changed in the file.** After an edit in another program or a merge, the
+  latest cases that rest on a rule that went, or ask what a new one says, wait to
+  be done again with a press. The same words under another name or number change
+  nothing.
+- **A file that went or broke.** When the job's file is gone, the results and
+  every typed word stay and **Save again** writes the file from the rules on the
+  page. A file or a part of one that cannot be read says so with a press that opens
+  the file, and nothing asks to delete it: it may hold two people's rules after a
+  merge.
+- **Coming back.** The last job used is open with its rules on the page and its
+  field ready. Opening another folder stops what was going on here; until Atlas
+  quits, every typed word, case and result waits for the return, with a press that
+  does the cases left. Quitting asks first while typed words or a job that was
+  never saved would go; the Dock's Quit ends the app without that question,
+  because macOS does not tell it.
+
+An answer of the agent that has the wrong shape, or names a rule that does not
+exist, shows that case with no result and says so.
+
+## What it refuses and what leaves
+
+- Choosing, rejecting or grading a particular person, and telling a particular
+  person what to take or do for their body, are refused with a reason and what
+  the page can do instead. The model judges this, so it is no guarantee.
+- It never sends, pays, orders or changes another program. A result is text to
+  copy. Files, spreadsheets, pictures and scans are not read yet: a job that needs
+  one is said not to work here, and the page asks for one that works from text.
+- The job's own file and the cases go to Claude, in a session with no tools that
+  saves no conversation. No other program does a job here, since none can be held
+  to that; without Claude the page says so and keeps the text.
+- In a pasted case, phone numbers, e-mail addresses, resident registration, card
+  and account numbers are masked before sending. They are found by their shape and
+  some can be missed, so the page says that. In the words a person types to teach,
+  only registration and card numbers are, because a shop's own number is often the
+  rule. A name cannot be found by a script, so the page asks the person to remove
+  it.
+
+## What is kept
+
+One file per job, `organization/rules/<job>.md`: a title, then numbered entries,
+each the person's exact words with the question, who decided it, who typed it
+and the day. Only a person's press writes there, nothing is written before the
+first answer is kept, and entries are added, never rewritten. Cases, results and
+open questions are never written to the folder.

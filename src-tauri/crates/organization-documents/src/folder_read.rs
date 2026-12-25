@@ -15,6 +15,7 @@ use crate::document_judgement::{
 use crate::order_judgement::{OrderProblem, WorkClaims, order_problems};
 use crate::organization_document::OrganizationDocument;
 use crate::read_log::{READ_LOG_SLUG, read_log_days, read_log_sources};
+use crate::rules_file::RULES_DIR;
 use crate::shape::{DocumentType, ORGANIZATION_DIR};
 use crate::source_text::{SourceText, read_sources};
 
@@ -45,11 +46,16 @@ pub struct FolderRead {
 }
 
 /// Whether `slug` (a vault path without `.md`) is an organization document rather than the
-/// folder's own furniture (`_template`, `_log`).
+/// folder's own furniture (`_template`, `_log`) or anything under `rules/`.
 pub fn is_organization_document(slug: &str) -> bool {
-    slug.strip_prefix(ORGANIZATION_DIR)
-        .and_then(|rest| rest.strip_prefix('/'))
-        .is_some_and(|rest| !rest.rsplit('/').next().unwrap_or_default().starts_with('_'))
+    let is_rules = slug
+        .strip_prefix(RULES_DIR)
+        .is_some_and(|rest| rest.starts_with('/'));
+    !is_rules
+        && slug
+            .strip_prefix(ORGANIZATION_DIR)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|rest| !rest.rsplit('/').next().unwrap_or_default().starts_with('_'))
 }
 
 /// The type each document states, for links and speakers.
@@ -243,6 +249,8 @@ mod tests {
         assert!(is_organization_document("organization/roles/finance-lead"));
         assert!(!is_organization_document("organization/_log"));
         assert!(!is_organization_document("organization/roles/_draft"));
+        assert!(!is_organization_document("organization/rules/refunds"));
+        assert!(is_organization_document("organization/rules-of-refunds"));
         assert!(!is_organization_document("wiki/organization"));
         assert!(!is_organization_document("organizationx/roles/a"));
     }

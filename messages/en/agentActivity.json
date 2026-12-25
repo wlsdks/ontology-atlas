@@ -35,7 +35,7 @@
     "pending": "Waiting to run",
     "completed": "Completed",
     "failed": "Failed",
-    "cancelled": "Cancelled",
+    "cancelled": "Stopped, may have been written",
     "not-run": "Not run"
   },
   "summaryJoin": " · ",

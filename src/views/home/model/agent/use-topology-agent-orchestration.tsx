@@ -7,12 +7,10 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
@@ -23,6 +21,7 @@ import { LOCAL_PROVIDER } from "@/shared/lib/llm-connection/tauri-secrets";
 import { useDirectConnections } from "@/shared/lib/llm-connection/use-direct-connections";
 import { directProviderOf, type DirectAnswerer } from "@/shared/ui/agent-dock/answerer-picker";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { useKeptConnection, useReturningConversation } from "@/widgets/vault-agent-panel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { agentChatDoor, keyBranchYieldsToRuntime, type VaultAgentPrefill } from "./agent-chat-door";
@@ -135,7 +134,9 @@ export function useTopologyAgentOrchestration({
   const codingAgentReady = Boolean(acpRuntime && gitVaultPath);
   const directConnections = useDirectConnections();
   const chosenAnswerer = dockAnswererPreference.use();
-  const answerer = resolveDockAnswerer({ chosen: chosenAnswerer, codingAgentReady, directProviders: directConnections.providers });
+  const { provider: keptProvider, atWork: builtInAtWork, replace: replaceBuiltIn, letGo: letBuiltInGo } = useKeptConnection(gitVaultPath);
+  const answerer = keptProvider
+    ?? resolveDockAnswerer({ chosen: chosenAnswerer, codingAgentReady, directProviders: directConnections.providers });
   const agentChatUsesRuntime = answerer === CODING_AGENT_ANSWERER;
   const directProvider = answerer === CODING_AGENT_ANSWERER ? null : answerer;
 
@@ -163,18 +164,22 @@ export function useTopologyAgentOrchestration({
     openDockOn(agentChatUsesRuntime);
   }, [openDockOn, agentChatUsesRuntime]);
 
-  /** The map's coding-agent conversation, put away with a card waiting, opens on arrival to show it. */
-  useOpenWhereWaiting(codingAgentReady ? gitVaultPath : null, DESTINATION_ADDRESS.map, () => openDockOn(true));
-
   /**
    * A request only the coding agent can take (it names the agent's tools) makes it the answerer;
-   * with none ready the dock opens as it would anyway.
+   * with none ready the dock opens as it would anyway. While the built-in agent is at work it would
+   * only wait for the folder there, so the conversation it waits for is shown.
    */
+  const builtInAtWorkRef = useLatestRef(builtInAtWork);
   const openCodingAgent = useCallback(() => {
+    if (builtInAtWorkRef.current) {
+      openDockOn(false);
+      return;
+    }
+    letBuiltInGo();
     if (codingAgentReady) dockAnswererPreference.write(CODING_AGENT_ANSWERER);
     setAnswererFocus(null);
     openDockOn(codingAgentReady);
-  }, [codingAgentReady, openDockOn]);
+  }, [builtInAtWorkRef, codingAgentReady, letBuiltInGo, openDockOn]);
 
   const tChat = useTranslations("acpChat");
   /** The transcript shows the first-map instruction as one line in the app's language; the agent reads all of it. */
@@ -199,6 +204,7 @@ export function useTopologyAgentOrchestration({
     const direct = directProviderOf(value);
     const runtimeId = value.startsWith(RUNTIME_VALUE_PREFIX) ? value.slice(RUNTIME_VALUE_PREFIX.length) : null;
     if (direct === null && (runtimeId === null || !gitVaultPath)) return;
+    if (keptProvider !== null && direct !== keptProvider) replaceBuiltIn();
     dockAnswererPreference.write(direct ?? CODING_AGENT_ANSWERER);
     if (runtimeId !== null) chooseAcpRuntime(runtimeId);
     else {
@@ -209,7 +215,7 @@ export function useTopologyAgentOrchestration({
     const usesRuntime = direct === null;
     setAnswererFocus({ dock: usesRuntime ? "runtime" : "key", nonce: Date.now() });
     openDockOn(usesRuntime);
-  }, [chooseAcpRuntime, gitVaultPath, giveHeldPromptBackRef, openDockOn, setAgentOpeningRequest, setPendingAgentChatRuntimeId]);
+  }, [chooseAcpRuntime, gitVaultPath, giveHeldPromptBackRef, keptProvider, openDockOn, replaceBuiltIn, setAgentOpeningRequest, setPendingAgentChatRuntimeId]);
 
   const directAnswerers = useMemo<DirectAnswerer[]>(
     () => (directConnections.providers ?? []).map((provider) => {
@@ -353,7 +359,7 @@ export function useTopologyAgentOrchestration({
     () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
     [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
   );
-  const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn } = useConversationStow({
+  const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn, comesBack: conversationComesBack } = useConversationStow({
     room: codeReaderRoom,
     agentDockOpen,
     doors: conversationDoors,
@@ -361,6 +367,16 @@ export function useTopologyAgentOrchestration({
     setVaultAgentOpen,
     setAcpChatOpen,
     setChatMounted,
+  });
+  useReturningConversation({
+    codingAgentFolder: codingAgentReady ? gitVaultPath : null,
+    builtInFolder: directProvider ? gitVaultPath : null,
+    // While the code reader holds its room the dock is closed, and not by the person.
+    isCodingDockOpen: codeReaderRoom.state === "held" ? undefined : acpDockFrameOpen,
+    open: (agent, because) => {
+      if (because === "leftOpen") conversationComesBack();
+      openDockOn(agent === "coding");
+    },
   });
 
   /** Expanding INDEX retires the agent, or the map squeezes between two panels. */
@@ -432,6 +448,10 @@ export function useTopologyAgentOrchestration({
       return;
     }
     agentDockTouchedRef.current = true;
+    if (builtInAtWork) {
+      openDockOn(false);
+      return;
+    }
     requestedAcpRuntimeRef.current = null;
     openCodingAgent();
     const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
@@ -441,7 +461,7 @@ export function useTopologyAgentOrchestration({
     if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now() });
     else if (delivery) setAgentOpeningRequest({ text: delivery.text, shown: firstMapShown(delivery.text), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
     setPendingAgentChatRuntimeId(undefined);
-  }, [pendingAgentChatRuntimeId, acpRuntime?.id, codingAgentReady, openCodingAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
+  }, [pendingAgentChatRuntimeId, acpRuntime?.id, builtInAtWork, codingAgentReady, openCodingAgent, openDockOn, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   // Opens through the same door, since a branch picked here would make two chat panels.
   useEffect(() => {

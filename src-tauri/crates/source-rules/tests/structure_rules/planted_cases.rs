@@ -1,0 +1,992 @@
+//! Each rule finds its planted fault, and what is right passes.
+
+use std::collections::BTreeSet;
+
+use crate::app_crate::{self, Lists};
+use crate::inputs;
+use crate::lines_afterwards;
+use crate::machine_reads;
+use crate::module_cycles;
+use crate::operations::{self, OperationFile};
+use crate::shipped_source::{Module, planted};
+use crate::turns;
+use crate::{service_crates, waits, wire_types};
+
+const LIST: &str = "ontology_atlas::shelf::operations";
+const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
+
+const LISTED: &str =
+    "act_door::operations! { pub(crate) register for Shelf; fetch shelf_book::ShelfBook; }";
+
+const GOOD: &str = r#"
+pub(crate) struct ShelfBook;
+impl Operation for ShelfBook {
+    const NAME: &'static str = "shelf_book";
+    const SUMMARY: &'static str = "The title at one place.";
+}
+impl Fetch for ShelfBook {}
+impl Fetches<ShelfBook> for Shelf {}
+"#;
+
+/// What the operation rules say of the shelf with `file` as its book and `more` beside it.
+fn found(list: &str, file: &str, more: &[(&str, &str)]) -> Vec<String> {
+    let mut modules = planted(LIST, list);
+    modules.extend(planted(BOOK, file));
+    for (path, text) in more {
+        modules.extend(planted(path, text));
+    }
+    let files = [OperationFile {
+        shown: "src/shelf/operations/shelf_book.rs".into(),
+        module: BOOK.into(),
+    }];
+    let kept = BTreeSet::from(["read_shelf_text".to_string()]);
+    let mut offences = operations::offences(&files, &modules, &kept).1;
+    offences.extend(inputs::offences(&modules));
+    offences
+}
+
+pub fn only(offences: &[String], wanted: &str) {
+    assert!(
+        matches!(offences, [one] if one.starts_with(wanted)),
+        "wanted only {wanted}, found {offences:#?}"
+    );
+}
+
+#[test]
+fn a_listed_and_well_named_operation_passes() {
+    assert_eq!(found(LISTED, GOOD, &[]), Vec::<String>::new());
+}
+
+#[test]
+fn a_file_no_line_lists_is_named_with_its_line() {
+    let line = "[T1] `src/shelf/operations/shelf_book.rs` is not registered: add \
+                `fetch shelf_book::ShelfBook;` to `operations.rs`";
+    let none = "act_door::operations! { register for Shelf; }";
+    only(&found(none, GOOD, &[]), line);
+    only(&found("mod shelf_book {}", GOOD, &[]), line);
+    let unread = [OperationFile {
+        shown: "src/shelf/operations/shelf_book.rs".into(),
+        module: BOOK.into(),
+    }];
+    only(
+        &operations::offences(&unread, &planted(LIST, none), &BTreeSet::new()).1,
+        line,
+    );
+}
+
+#[test]
+fn a_line_a_merge_brought_back_or_kept_twice_is_named() {
+    let with = |more: &str| found(&LISTED.replace(" }", &format!(" {more} }}")), GOOD, &[]);
+    only(
+        &with("query shelf_row::ShelfRow;"),
+        "[T1] `shelf_row::ShelfRow` is listed in `ontology_atlas::shelf::operations` and \
+         `operations/shelf_row.rs` is not there: take the line out",
+    );
+    only(
+        &with("fetch shelf_book::ShelfBook;"),
+        "[T1] `shelf_book::ShelfBook` is listed twice in `ontology_atlas::shelf::operations`: \
+         take one line out",
+    );
+}
+
+#[test]
+fn a_file_may_name_a_generic_operation_and_is_still_one_of_one_kind() {
+    let record = GOOD
+        .replace("struct ShelfBook;", "type ShelfBook = RecordOf<Book>;")
+        .replace("impl Fetch for ShelfBook {}", "");
+    assert_eq!(found(LISTED, &record, &[]), Vec::<String>::new());
+    only(
+        &found(LISTED, &record.replace("RecordOf", "Vec"), &[]),
+        "[T3]",
+    );
+    only(
+        &found(
+            LISTED,
+            &format!("{record}impl Query for ShelfBook {{}}"),
+            &[],
+        ),
+        "[T3]",
+    );
+}
+
+#[test]
+fn a_file_holds_one_operation_of_one_kind() {
+    only(&found(LISTED, "struct Helper;", &[]), "[T3]");
+    let second = GOOD
+        .replace("ShelfBook", "ShelfRow")
+        .replace("shelf_book", "shelf_row");
+    only(&found(LISTED, &format!("{GOOD}{second}"), &[]), "[T3]");
+    only(
+        &found(LISTED, &format!("{GOOD}impl Query for ShelfBook {{}}"), &[]),
+        "[T3]",
+    );
+}
+
+#[test]
+fn what_is_answered_at_once_names_nothing_that_waits() {
+    let as_kind = |kind: &str, more: &str| {
+        let list = LISTED.replace("fetch", kind);
+        let trait_name = if kind == "cue" { "Cue" } else { "Query" };
+        let file = GOOD.replace("impl Fetch for", &format!("impl {trait_name} for"));
+        found(&list, &format!("{file}{more}"), &[])
+    };
+    let writes = "fn keep() { std::fs::write(\"shelf\", \"\"); }";
+    for kind in ["query", "cue"] {
+        assert_eq!(as_kind(kind, ""), Vec::<String>::new());
+        only(&as_kind(kind, writes), "[T8] `ShelfBook` names `fs`");
+        only(
+            &as_kind(kind, "use tokio::process::Command;"),
+            "[T8] `ShelfBook` names `process`, `tokio`",
+        );
+    }
+    let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
+    assert!(read.is_empty(), "a fetch may: {read:#?}");
+    let act = GOOD.replace("impl Fetch for", "impl Act for");
+    let act = found(
+        &LISTED.replace("fetch", "act"),
+        &format!("{act}{writes}"),
+        &[],
+    );
+    assert!(act.is_empty(), "an act may: {act:#?}");
+}
+
+#[test]
+fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
+    let folder =
+        source_rules::checkout().join("src-tauri/crates/act-door/tests/operation_templates");
+    for template in ["new_query.rs", "new_cue.rs"] {
+        let template = std::fs::read_to_string(folder.join(template)).expect("a template");
+        let left = "ontology_atlas::shelf::operations::new_one";
+        let offences = found(LISTED, GOOD, &[(left, template.as_str())]);
+        assert!(
+            offences
+                .iter()
+                .any(|line| line.starts_with("[T8]") && line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+        let filled = template.replace(operations::UNSAID, "the lamp is a field of the feature");
+        let offences = found(LISTED, GOOD, &[(left, &filled)]);
+        assert!(
+            !offences.iter().any(|line| line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+    }
+}
+
+#[test]
+fn a_name_is_one_operations_in_lower_snake_case_with_a_short_summary() {
+    let elsewhere = "ontology_atlas::desk::operations::shelf_book";
+    let shared = found(LISTED, GOOD, &[(elsewhere, GOOD)]);
+    assert!(
+        shared
+            .iter()
+            .any(|line| line.starts_with("[T4] `shelf_book` names an operation in each of")),
+        "{shared:#?}"
+    );
+    let named = |name: &str| found(LISTED, &GOOD.replace("shelf_book", name), &[]);
+    assert!(
+        named("shelf-book")
+            .iter()
+            .any(|line| line.starts_with("[T4]"))
+    );
+    let long = GOOD.replace("The title", &"long ".repeat(32));
+    only(
+        &found(LISTED, &long, &[]),
+        "[T4] the summary of `shelf_book` is",
+    );
+    let built = GOOD.replace("\"shelf_book\"", "BOOK_NAME");
+    only(&found(LISTED, &built, &[]), "[T4]");
+}
+
+#[test]
+fn a_name_says_what_is_returned_and_is_the_type_and_the_file() {
+    let offences = found(LISTED, &GOOD.replace("shelf_book", "get_shelf_book"), &[]);
+    for wanted in ["[R-NAME-4]", "[R-NAME-6]", "[R-NAME-16]"] {
+        assert!(
+            offences.iter().any(|line| line.starts_with(wanted)),
+            "{offences:#?}"
+        );
+    }
+    let moved = GOOD
+        .replace("ShelfBook", "ReadShelfText")
+        .replace("shelf_book", "read_shelf_text");
+    let offences = found(LISTED, &moved, &[]);
+    assert!(
+        !offences.iter().any(|line| line.contains("[R-NAME-4]")),
+        "a command that moved keeps its name: {offences:#?}"
+    );
+    let one_word = found(LISTED, &GOOD.replace("shelf_book", "book"), &[]);
+    assert!(one_word.iter().any(|line| line.starts_with("[R-NAME-4]")));
+    let outside = GOOD
+        .replace("ShelfBook", "ShelfRow")
+        .replace("shelf_book", "shelf_row");
+    only(
+        &found(LISTED, GOOD, &[("ontology_atlas::shelf", &outside)]),
+        "[R-NAME-16]",
+    );
+}
+
+#[test]
+fn a_name_typed_by_hand_elsewhere_is_named() {
+    for text in [
+        "fn ask() { call(\"shelf_book\"); }",
+        "fn ask() { log::info!(\"shelf_book\"); }",
+    ] {
+        only(
+            &found(LISTED, GOOD, &[("ontology_atlas::desk", text)]),
+            "[T2]",
+        );
+    }
+    let in_words = "fn ask() { say(\"the shelf_book is gone\"); }";
+    assert!(found(LISTED, GOOD, &[("ontology_atlas::desk", in_words)]).is_empty());
+}
+
+#[test]
+fn a_module_that_names_the_features_is_a_new_edge() {
+    let vault = ("vault", "use crate::features::register;");
+    let named = app("", &[("features", ""), vault]);
+    assert!(named.now.edges.contains("vault -> features"));
+    let feature = ("features::lamp", "use crate::vault::root;");
+    let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
+    assert!(of_a_feature.now.edges.is_empty());
+}
+
+/// An app crate of a root and the modules given.
+fn app(root: &str, modules: &[(&str, &str)]) -> app_crate::AppCrate {
+    let mut read: Vec<Module> = planted("ontology_atlas", root);
+    for (path, text) in modules {
+        read.extend(planted(&format!("ontology_atlas::{path}"), text));
+    }
+    let crates = ["act_door", "atlas_contract", "machine_facts"].map(String::from);
+    app_crate::read(&read, &BTreeSet::from(crates))
+}
+
+#[test]
+fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
+    let handlers = "fn run() { on(tauri::generate_handler![vault::open, app_shell::tray::hide]); }";
+    let before = app(
+        handlers,
+        &[
+            ("vault", "fn a() {}"),
+            ("git", "use crate::vault::a;"),
+            ("app_shell", ""),
+        ],
+    )
+    .now;
+    assert_eq!(before.commands, BTreeSet::from(["open".to_string()]));
+    assert_eq!(before.edges, BTreeSet::from(["git -> vault".to_string()]));
+    assert!(app_crate::list_offences(&before, &before).is_empty());
+
+    let more = handlers.replace("vault::open", "vault::open, vault::shut");
+    let after = app(
+        &more,
+        &[
+            ("vault", "fn a() { crate::git::b() }"),
+            ("git", "use crate::vault::a;"),
+            ("rooms", ""),
+            ("compositions", ""),
+        ],
+    )
+    .now;
+    let offences = app_crate::list_offences(&before, &after);
+    let starts: Vec<&str> = offences
+        .iter()
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    assert_eq!(starts, ["[T16]", "[T20]", "[R11]"], "{offences:#?}");
+    let fell = app_crate::list_offences(&after, &before);
+    let starts: Vec<&str> = fell
+        .iter()
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    assert_eq!(starts, ["[R1]", "[R11]"], "{fell:#?}");
+    let renamed = Lists {
+        kept_names: BTreeSet::from(["read_shelf_text".to_string()]),
+        ..before.clone()
+    };
+    only(
+        &app_crate::list_offences(&renamed, &before),
+        "[R-NAME-4] no command or operation is named read_shelf_text now",
+    );
+    let lowered = after.shared_with(&before);
+    assert_eq!(Lists::read(&lowered.text("# head\n")), lowered);
+    assert!(app_crate::list_offences(&lowered, &before).is_empty());
+}
+
+#[test]
+fn a_cycle_of_modules_is_refused_by_its_shortest_way() {
+    let edges = |lines: &[&str]| {
+        lines
+            .iter()
+            .map(ToString::to_string)
+            .collect::<BTreeSet<_>>()
+    };
+    let pair = module_cycles::offence(&edges(&["git -> vault", "vault -> git"]));
+    assert!(
+        pair.is_some_and(
+            |said| said.contains("2 modules") && said.contains("`git -> vault -> git`")
+        )
+    );
+    let long = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> llm",
+        "llm -> vault",
+        "vault -> acp",
+    ];
+    let said = module_cycles::offence(&edges(&long)).expect("a cycle");
+    assert!(said.starts_with("[T23] 4 modules"), "{said}");
+    assert!(said.contains("`acp -> vault -> acp`"), "{said}");
+    let through_three = edges(&["acp -> git", "git -> vault", "home -> acp", "vault -> acp"]);
+    let said = module_cycles::offence(&through_three).expect("a cycle");
+    assert!(
+        said.contains("3 modules") && said.contains("`acp -> git -> vault -> acp`"),
+        "{said}"
+    );
+    // Two ways down to one module, and one module above all, are no cycle.
+    let near_miss = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> vault",
+        "vault -> home",
+        "acp -> home",
+    ];
+    assert_eq!(module_cycles::offence(&edges(&near_miss)), None);
+}
+
+#[test]
+fn an_edge_is_seen_however_it_is_spelled() {
+    let root = "pub(crate) use vault::scope::{canonical_root, other as renamed};";
+    for text in [
+        "use crate::vault::a;",
+        "use crate::{git::own, vault::{a, b}};",
+        "fn f() { crate::vault::a() }",
+        "fn f() { log::info!(\"{}\", crate::vault::a()) }",
+        "fn f() { super::vault::a() }",
+        "fn f() { crate::canonical_root() }",
+        "use crate::renamed;",
+        "#[derive(Serialize)] struct A { #[serde(with = \"crate::vault::ms\")] at: u64 }",
+        "fn f(a: crate::vault::A) {}",
+    ] {
+        let edges = app(root, &[("vault", ""), ("git", text)]).now.edges;
+        assert_eq!(
+            edges,
+            BTreeSet::from(["git -> vault".to_string()]),
+            "{text}"
+        );
+    }
+    let inner = app(
+        root,
+        &[
+            ("vault", ""),
+            ("git", ""),
+            ("git::log", "use super::super::vault::a; use super::own;"),
+        ],
+    );
+    assert_eq!(inner.now.edges.len(), 1);
+    let none = app(
+        root,
+        &[
+            ("vault", ""),
+            (
+                "git",
+                "/// See `crate::vault`.\nfn f() { vault::a(); say(\"crate vault\") }",
+            ),
+        ],
+    );
+    assert!(none.now.edges.is_empty());
+}
+
+#[test]
+fn a_transport_calls_only_the_dispatcher_and_a_composition_has_no_window() {
+    let of = |place: &str, text: &str| app("", &[("vault", ""), (place, text)]).misplaced;
+    only(&of("transports::page", "use crate::vault::a;"), "[T17]");
+    only(
+        &of("transports::page", "fn f() { machine_facts::load() }"),
+        "[T17]",
+    );
+    let fine = "use act_door::Catalogue; use atlas_contract::FailureClass; use tauri::Runtime;";
+    assert!(of("transports::page", fine).is_empty());
+    only(&of("compositions::rooms", "use tauri::AppHandle;"), "[T18]");
+    only(
+        &of("compositions::rooms", "fn f() { tauri_plugin_log::go() }"),
+        "[T18]",
+    );
+    assert!(of("compositions::rooms", "use machine_facts::Load;").is_empty());
+}
+
+#[test]
+fn a_new_shell_command_is_named_and_a_known_one_passes() {
+    let of = |list: &str| {
+        let root = format!("fn run() {{ on(tauri::generate_handler![{list}]); }}");
+        app(&root, &[("app_shell", ""), ("vault", "")]).now
+    };
+    let before = of("vault::open, app_shell::tray::hide");
+    let more = of("vault::open, app_shell::tray::hide, app_shell::rooms::room_rows");
+    only(
+        &app_crate::list_offences(&before, &more),
+        "[T16] `room_rows` is a new shell command",
+    );
+    let moved = of("app_shell::vault::open, app_shell::tray::hide");
+    let offences = app_crate::list_offences(&before, &moved);
+    assert!(
+        offences
+            .iter()
+            .any(|line| line.starts_with("[T16] `open` is a new shell command")),
+        "a command cannot leave its list for the shell's: {offences:#?}"
+    );
+    only(&app_crate::list_offences(&more, &before), "[R1]");
+}
+
+#[test]
+fn a_name_may_hold_a_number_and_ends_like_no_test_file() {
+    let named = |type_name: &str, name: &str| {
+        let file = GOOD
+            .replace("ShelfBook", type_name)
+            .replace("shelf_book", name);
+        let mut offences = found(&LISTED.replace("ShelfBook", type_name), &file, &[]);
+        offences.retain(|line| !line.starts_with("[R-NAME-16]"));
+        offences
+    };
+    assert_eq!(named("Last7Days", "last_7_days"), Vec::<String>::new());
+    only(
+        &named("LastWeek", "last_7_days"),
+        "[R-NAME-6] `LastWeek::NAME` is `last_7_days`: name the type `Last7Days`",
+    );
+    only(&named("FailingTests", "failing_tests"), "[T4]");
+}
+
+/// The shelf's book with `type Input = A;` and what its file writes of `A`.
+fn asking(types: &str) -> String {
+    let book = GOOD.replace("for ShelfBook {}", "for ShelfBook { type Input = A; }");
+    format!("{book}{types}")
+}
+
+const CLOSED: &str =
+    "#[derive(Deserialize)] #[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
+
+#[test]
+fn an_input_refuses_what_it_does_not_know_at_every_depth() {
+    let with = |types: &str| found(LISTED, &asking(types), &[]);
+    for fine in [
+        "struct A { row: u32 }",
+        "struct A {}",
+        "#[serde(tag = \"kind\")] enum A { All {}, One { row: u32 }, Held(Row) }",
+    ] {
+        assert_eq!(with(&format!("{CLOSED} {fine}")), Vec::<String>::new());
+    }
+    for nothing_to_refuse in [
+        "#[derive(Deserialize)] struct A(u32);",
+        "#[derive(Deserialize)] enum A { All, One }",
+        "#[wire(input)] struct A { row: u32 }",
+        "#[atlas_contract::wire(input)] enum A { All {}, One { row: u32 } }",
+    ] {
+        assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
+    }
+    for open in [
+        "#[derive(Deserialize)] struct A { row: u32 }",
+        "#[derive(Deserialize)] struct A {}",
+        "#[derive(serde::Deserialize)] #[serde(rename_all = \"camelCase\")] enum A { One { row: u32 } }",
+    ] {
+        only(&with(open), "[T6] `A`");
+    }
+    // serde takes any field beside the tag of a variant that has none of its own.
+    let bare = format!("{CLOSED} #[serde(tag = \"kind\")] enum A {{ All, One {{ row: u32 }} }}");
+    only(&with(&bare), "[T6] `A::All`");
+
+    let nested = asking(&format!("{CLOSED} struct A {{ rows: Vec<Option<Row>> }}"));
+    let row = "#[derive(Deserialize)] struct Row { at: u32 }";
+    for (line, place) in [
+        ("use crate::desk::Row;", "ontology_atlas::desk"),
+        ("use another_crate::desk::Row;", "another_crate::desk"),
+    ] {
+        for nested in [
+            &nested,
+            &asking("#[wire(input)] struct A { rows: Option<Row> }"),
+        ] {
+            let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
+            only(&offences, "[T6] `Row`");
+        }
+    }
+}
+
+#[test]
+fn an_input_is_judged_wherever_it_is_written() {
+    let open = "#[derive(Deserialize)] pub struct A { row: u32 }";
+    let brought =
+        |line: &str, more: &[(&str, &str)]| found(LISTED, &format!("{line}{}", asking("")), more);
+    let desk = ("ontology_atlas::desk", open);
+    only(
+        &brought("use crate::desk::A;", &[desk]),
+        "[T6] `A` of `ontology_atlas::desk`",
+    );
+    let passed_on = [("ontology_atlas::hall", "pub use crate::desk::A;"), desk];
+    only(
+        &brought("use crate::hall::A;", &passed_on),
+        "[T6] `A` of `ontology_atlas::desk`",
+    );
+    let elsewhere = [("another_crate::desk", open)];
+    only(
+        &brought("use another_crate::desk::A;", &elsewhere),
+        "[T6] `A` of `another_crate::desk`",
+    );
+}
+
+#[test]
+fn an_input_this_test_cannot_read_is_refused() {
+    let unread = "[T6] the input of `ShelfBook` is `A`, which this test cannot read";
+    for types in [
+        "use outside::A;",
+        "struct A; impl<'de> Deserialize<'de> for A {}",
+        "#[derive(Serialize)] struct A { row: u32 }",
+        "#[wire(output)] struct A { row: u32 }",
+        "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
+    ] {
+        only(&found(LISTED, &asking(types), &[]), unread);
+    }
+}
+
+#[test]
+fn a_type_no_operation_takes_is_left_as_it_is() {
+    let input = asking(&format!(
+        "{CLOSED} struct A {{ rows: Vec<Row> }} {CLOSED} struct Row {{ at: u32 }}"
+    ));
+    let manifest = "#[derive(Deserialize)] struct PackageJson { name: String }";
+    let fine = Vec::<String>::new();
+    assert_eq!(found(LISTED, &format!("{input}{manifest}"), &[]), fine);
+}
+
+#[test]
+fn a_type_with_the_name_of_an_inputs_part_is_left_as_it_is() {
+    let input = asking(&format!(
+        "{CLOSED} struct A {{ rows: Vec<Row> }} {CLOSED} struct Row {{ at: u32 }}"
+    ));
+    let fine = Vec::<String>::new();
+    let of_the_same_name = "#[derive(Deserialize)] struct Row { name: String }";
+    let more = [("ontology_atlas::desk", of_the_same_name)];
+    assert_eq!(found(LISTED, &input, &more), fine);
+}
+
+#[test]
+fn a_modules_own_type_hides_one_a_star_brings() {
+    let closed = format!("{CLOSED} pub struct Row {{ at: u32 }}");
+    let open = "#[derive(Deserialize)] pub struct Row { at: u32 }";
+    let own = |row: &str, desks: &str| {
+        let input = asking(&format!("{CLOSED} struct A {{ rows: Vec<Row> }} {row}"));
+        let more = [("ontology_atlas::desk", desks)];
+        found(LISTED, &format!("use crate::desk::*;{input}"), &more)
+    };
+    only(&own(open, &closed), "[T6] `Row` of `");
+    assert_eq!(own(&closed, open), Vec::<String>::new());
+}
+
+#[test]
+fn an_input_has_no_field_that_says_who_calls() {
+    for field in ["caller: u32", "#[serde(rename = \"caller\")] by: u32"] {
+        let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
+        only(&found(LISTED, &input, &[]), "[I3] `A`");
+    }
+    let of_the_wire = asking("#[wire(input)] struct A { caller: u32 }");
+    only(&found(LISTED, &of_the_wire, &[]), "[I3] `A`");
+}
+
+#[test]
+fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
+    let list =
+        "atlas_contract::spelled_before_the_rules!(input: a::Asked, B; output: super::Row,);";
+    let (names, unread) = wire_types::before_the_rules(&planted(BOOK, list));
+    assert_eq!(unread, Vec::<String>::new());
+    assert_eq!(
+        names,
+        BTreeSet::from(
+            [
+                "shelf::operations::Row",
+                "shelf::operations::shelf_book::B",
+                "shelf::operations::shelf_book::a::Asked",
+            ]
+            .map(String::from)
+        ),
+        "a second type of the same name is another one"
+    );
+    let (_, unread) =
+        wire_types::before_the_rules(&planted(BOOK, &list.replace("input:", "input")));
+    only(&unread, "[R-SER-1] `spelled_before_the_rules!`");
+
+    let of = |names: &[&str]| Lists {
+        spelled_before_the_rules: names.iter().map(ToString::to_string).collect(),
+        ..Lists::default()
+    };
+    let (two, one) = (of(&["Asked", "Row"]), of(&["Asked"]));
+    only(
+        &app_crate::list_offences(&one, &two),
+        "[R-SER-1] `Row` is new",
+    );
+    only(&app_crate::list_offences(&two, &one), "[R-SER-1] no longer");
+    assert_eq!(two.shared_with(&one), one);
+    assert_eq!(Lists::read(&two.text("# head\n")), two);
+
+    for by_hand in [
+        "impl WireOutput for Row {}",
+        "impl atlas_contract::WireInput for super::Row {}",
+        "fn hidden() { impl Definite for Row {} }",
+    ] {
+        only(
+            &wire_types::offences(&planted(BOOK, by_hand)),
+            "[R-SER-1] `Row` implements",
+        );
+    }
+    for (hidden, wanted) in [
+        (
+            "use atlas_contract::{Reading, WireOutput as W}; impl W for Row {}",
+            "[R-SER-1] `WireOutput` goes by the name `W`",
+        ),
+        (
+            "macro_rules! cross { ($row:ty) => { impl $crate::WireOutput for $row {} } }",
+            "[R-SER-1] a macro implements `WireOutput`",
+        ),
+        (
+            "cross! { impl Definite for Row {} }",
+            "[R-SER-1] a macro implements `Definite`",
+        ),
+    ] {
+        only(&wire_types::offences(&planted(BOOK, hidden)), wanted);
+    }
+    let bound =
+        "fn told<T: WireOutput>(row: T) {} const _: () = { told::<Row>(row!(WireOutput)) };";
+    assert!(wire_types::offences(&planted(BOOK, bound)).is_empty());
+    for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
+        for place in [
+            "atlas_contract::wire",
+            "ontology_atlas::work_status::asked_repository",
+        ] {
+            assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
+        }
+    }
+}
+
+#[test]
+fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
+    let of = |path: &str| {
+        let declares = "impl Performs<NoteAdd> for Notes { const REMOVES_REMADE: Option<Effect> = Some(add); }";
+        lines_afterwards::offences(&planted(path, declares)).len()
+    };
+    assert_eq!(
+        of("ontology_atlas::work_status::operations::build_output_clear"),
+        0
+    );
+    assert_eq!(of("ontology_atlas::notes::operations::note_add"), 1);
+}
+
+#[test]
+fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
+    let of = |path: &str, text: &str| turns::offences(&planted(path, text)).len();
+    let command = |body: &str| format!("#[tauri::command] async fn git_pull() {{ {body} }}");
+    let waits = "Turns::of_the_app().wait([claim])";
+    let blocking = format!("run_blocking(move || {{ let turn = {waits}?; pull(&turn) }}).await");
+    let git = "ontology_atlas::git::commands";
+    assert_eq!(of(git, &command(&blocking)), 0);
+    let shared = format!(
+        "{} async fn in_turn() {{ {blocking} }}",
+        command("in_turn().await")
+    );
+    assert_eq!(of(git, &shared), 0);
+    assert_eq!(
+        of(
+            "ontology_atlas::app_shell::act_door",
+            &format!("fn of() {{ {waits} }}")
+        ),
+        0
+    );
+    for refused in [
+        command(waits),
+        format!("fn helper() {{ {blocking} }}"),
+        format!("{} fn helper() {{ {waits} }}", command(&blocking)),
+        command("log!(Turns::of_the_app())"),
+        command("run_blocking(|| Turns::shared_with_nobody().wait([claim]))"),
+        "use act_door::Turns as Table;".to_owned(),
+    ] {
+        assert_eq!(of(git, &refused), 1, "{refused}");
+    }
+}
+
+#[test]
+fn a_process_listed_or_signalled_outside_its_crate_is_named_on_every_system() {
+    let of = |path: &str, text: &str| machine_reads::offences(&planted(path, text));
+    for (text, rule) in [
+        ("fn f(p: i32) { unsafe { libc::kill(p, 9) } }", "[R-LIFE-6]"),
+        ("use libc::kill; fn f(p: i32) { kill(p, 9) }", "[R-LIFE-6]"),
+        (
+            "fn f(p: Pid) { rustix::process::kill_process(p, T) }",
+            "[R-LIFE-6]",
+        ),
+        (
+            "use rustix::process::pidfd_send_signal as send;",
+            "[R-LIFE-6]",
+        ),
+        (
+            "#[cfg(windows)] fn f(h: H) { unsafe { TerminateProcess(h, 1) } }",
+            "[R-LIFE-6]",
+        ),
+        ("fn f() { Command::new(\"/bin/kill\"); }", "[R-LIFE-6]"),
+        (
+            "const END: &str = \"/bin/kill\"; fn f() { Command::new(END); }",
+            "[R-LIFE-6]",
+        ),
+        ("const END: &str = \"taskkill\";", "[R-LIFE-6]"),
+        ("fn f() { unsafe { libc::proc_listallpids(b, n) } }", "[R4]"),
+        ("#[cfg(windows)] use W::CreateToolhelp32Snapshot;", "[R4]"),
+        (
+            "#[cfg(target_os = \"linux\")] fn f() { std::fs::read_dir(\"/proc\") }",
+            "[R4]",
+        ),
+        ("fn f() { Path::new(\"/proc\").read_dir() }", "[R4]"),
+        ("fn f(p: u32) { read(format!(\"/proc/{p}/stat\")) }", "[R4]"),
+        ("fn f() { Command::new(\"ps\"); }", "[R4]"),
+    ] {
+        only(&of("ontology_atlas::shelf", text), rule);
+        assert_eq!(of("machine_calls::linux", text), Vec::<String>::new());
+    }
+    let allowed = "fn f(k: ProcessKey, c: &mut Child) {
+        k.signal(Signal::KILL);
+        c.kill();
+        std::fs::read_link(\"/proc/self/exe\");
+        let refused = [\"/proc\", \"/sys\"];
+        say(\"kill\");
+    }";
+    assert_eq!(of("ontology_atlas::shelf", allowed), Vec::<String>::new());
+}
+
+#[test]
+fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_list() {
+    let reads = |text: &str| {
+        let modules = planted("ontology_atlas::shelf", text);
+        Lists {
+            unowned_reads: machine_reads::unowned_reads(&modules),
+            ..Lists::default()
+        }
+    };
+    let none = Lists::default();
+    for (text, kind) in [
+        ("fn f() { KernelProcesses.own() }", "process listing"),
+        (
+            "fn f(s: S) { machine_facts::with_folders(&s) }",
+            "process listing",
+        ),
+        ("fn f(s: S) { listed_processes(&s) }", "process listing"),
+        (
+            "fn f() { git(&[\"status\", \"--porcelain=v2\"]) }",
+            "git status",
+        ),
+        ("fn f() { git(PORCELAIN_STATUS) }", "git status"),
+        (
+            "fn f(home: &Path) { home.join(\"projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(home: &Path) { home.join(\"sessions\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".claude/projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".codex\").join(\"sessions\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".config/claude\").join(\"projects\") }",
+            "session files",
+        ),
+    ] {
+        let now = reads(text);
+        let rose = format!(
+            "[R4] files that run a process listing, `git status` or a session-file read outside \
+             their fact owner: 0 listed, 1 now: `{kind}: ontology_atlas::shelf` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(
+            &app_crate::list_offences(&now, &none),
+            "[R4] no longer read:",
+        );
+    }
+    for elsewhere in [
+        "fn f() { say(\"status\"); open(\"projects\") }",
+        "fn f(data: &Path) { data.join(\"undo\").join(\"sessions\") }",
+        "fn f(data: &Path) { data.join(\"undo/sessions\") }",
+        "use crate::board::agent_processes::{self, AgentTool};",
+    ] {
+        assert!(reads(elsewhere).unowned_reads.is_empty(), "{elsewhere}");
+    }
+}
+
+#[test]
+fn a_fact_owner_reads_its_own_fact_and_no_other() {
+    let reads =
+        |path: &str, text: &str| machine_reads::unowned_reads(&planted(path, text)).into_iter();
+    let lists = "fn f() { KernelProcesses.own() }";
+    assert_eq!(reads("machine_facts::processes", lists).count(), 0);
+    assert_eq!(
+        reads(
+            "machine_facts::processes",
+            "fn f() { git(PORCELAIN_STATUS) }"
+        )
+        .count(),
+        1
+    );
+}
+
+#[test]
+fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_the_list() {
+    let of = |text: &str| Lists {
+        waits: waits::left(&planted("ontology_atlas::shelf", text)),
+        ..Lists::default()
+    };
+    let none = Lists::default();
+    for (text, line) in [
+        (
+            "static HELD: Mutex<Option<u8>> = Mutex::new(None);",
+            "static lock: ontology_atlas::shelf::HELD",
+        ),
+        (
+            "fn f() { static ONE: OnceLock<RwLock<u8>> = OnceLock::new(); }",
+            "static lock: ontology_atlas::shelf::ONE",
+        ),
+        (
+            "static BOOK: Book = Book::new(); struct Book { rows: std::sync::Mutex<u8> }",
+            "static lock: ontology_atlas::shelf::BOOK",
+        ),
+        (
+            "use std::thread::spawn; fn f() { spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "use std::{thread::{self as threads}, fs}; fn f() { threads::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { std::thread::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { thread::Builder::new().spawn(|| ()) }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = mpsc::channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = tokio::sync::mpsc::unbounded_channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+    ] {
+        let now = of(text);
+        let rose = format!(
+            "[R8] static locks, thread starts and queues without a bound rose from 0 to 1: \
+             `{line}` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(&app_crate::list_offences(&now, &none), "[R8] gone from");
+    }
+    let two = of("fn f() { std::thread::spawn(a); std::thread::spawn(b); }");
+    let one = of("fn f() { std::thread::spawn(a); }");
+    only(&app_crate::list_offences(&one, &two), "[R8] static locks");
+    assert_eq!(two.shared_with(&one), one, "one gone leaves the other");
+    let allowed = "static PAGE: OnceLock<u64> = OnceLock::new();
+        fn f(app: App) {
+            let (a, b) = oneshot::channel();
+            let (c, d) = mpsc::channel(4);
+            WebviewWindow::Builder::new(app);
+            spawn(a);
+        }
+        use tokio::spawn;
+        static BOOK: Book = Book::new();
+        struct Book { rows: Vec<u8> }";
+    assert_eq!(of(allowed), none);
+}
+
+#[test]
+fn a_service_crate_that_is_open_or_may_be_unsafe_is_named() {
+    const CLOSED: &str = "#![forbid(unsafe_code)]\n#![deny(unreachable_pub)]\n";
+    let of = |lib: &str| service_crates::surface_offences("desk-facts", lib);
+    let closed = format!("{CLOSED}mod desk;\npub use desk::{{Desk, Chair}};");
+    assert_eq!(of(&closed), Vec::<String>::new());
+    for (lib, wanted) in [
+        ("#![deny(unreachable_pub)]".to_string(), "[R-LINT-6] crate"),
+        ("#![forbid(unsafe_code)]".to_string(), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub mod desk;"), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub use desk::*;"), "[T19] `desk-facts`"),
+        (
+            format!("{CLOSED}pub use desk::{{chair::*, Desk}};"),
+            "[T19] `desk-facts`",
+        ),
+    ] {
+        only(&of(&lib), wanted);
+    }
+}
+
+#[test]
+fn a_limit_without_its_budget_is_named() {
+    let of = service_crates::limit_offences;
+    for cited in [
+        "const SHARED: Duration = secs(1); // Q3",
+        "pub(crate) const LINKS: usize = 64; // not a budget: it ends a loop",
+        "const LONG: Duration =\n    Duration::from_secs(1); // Q40",
+    ] {
+        assert_eq!(of(cited), Vec::<String>::new(), "{cited}");
+    }
+    for bare in [
+        "const SHARED: Duration = secs(1);",
+        "const SHARED: Duration = secs(1); // Quick",
+        "const SHARED: Duration = secs(1); // not a budget: ",
+        "const SHARED: Duration = secs(1);\n\nconst REST: u8 = 1; // Q3",
+        "const SHARED: Duration = secs(1);\nconst REST: u8 = 1; // Q3",
+    ] {
+        only(&of(bare), "[R-NAME-18] limit `SHARED` cites no budget");
+    }
+}
+
+#[test]
+fn a_port_named_for_the_pattern_or_faked_twice_is_named() {
+    let of = |text: &str| service_crates::port_name_offences(&planted("desk::ports", text));
+    only(
+        &of("pub trait ClockPort {}"),
+        "[R-NAME-10] trait `ClockPort`: name the need, `Clock`",
+    );
+    only(&of("trait ClockImpl {}"), "[R-NAME-10]");
+    assert_eq!(
+        of("pub trait Clock {} trait Export {}"),
+        Vec::<String>::new()
+    );
+
+    // Spelled in two parts, or this file would be one that fakes the port.
+    let fake = &format!("impl {} for FakeProcesses {{}}", "Processes");
+    only(
+        &service_crates::fake_offences("src/work_status/x_tests.rs", fake),
+        "[R-TEST-4] `FakeProcesses` in `src/work_status/x_tests.rs`",
+    );
+    let home = "crates/machine-calls/src/scripted.rs";
+    assert_eq!(
+        service_crates::fake_offences(home, fake),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_second_owner_of_this_computer_is_named() {
+    let of = |path: &str| {
+        let text = "fn f(on: &Handle) { MachineFacts::of_this_computer(on); }";
+        machine_reads::offences(&planted(path, text))
+    };
+    only(
+        &of("ontology_atlas::shelf"),
+        "[I1] `ontology_atlas::shelf` starts",
+    );
+    assert_eq!(
+        of("ontology_atlas::work_status::running"),
+        Vec::<String>::new()
+    );
+}

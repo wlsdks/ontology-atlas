@@ -233,6 +233,8 @@ describe('a Library left before its agent has connected', () => {
     await prompted(page.bridge);
     page.bridge.agent.answer('```json\n{"findings":[{"code":"missing-link","pages":["wiki/plan"],"summary":"No link to June"}],"nodeCandidates":[]}\n```');
     await screen.findByTestId('library-finding-fix');
+    // A dock left open would connect as the page comes back, before the starts are held.
+    press(screen.getByTestId('acp-dock-close'));
     await page.away();
     await waitFor(() => expect(page.bridge.named('acp_stop')).toHaveLength(1));
     await page.back();
@@ -525,7 +527,6 @@ describe('typed words that were not sent', () => {
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await agent.connect();
     await page.back();
-    await openConversation();
     await waitFor(async () => expect(await composer()).toHaveValue(LINES));
     await ready();
     await settle();

@@ -28,7 +28,7 @@ import { StoppedTitle } from "./StoppedTitle";
 const ABORT_COMMAND = "git merge --abort";
 
 /** A merge that waits for the person, in the form's place: finish it or abort it. */
-export function StoppedMerge({ stopped, takes, branch, name, run, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
+export function StoppedMerge({ stopped, takes, branch, name, run, isWaiting, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
   stopped: GitStopped;
   /** The person's own files that its commit takes along; `null` where they cannot be told apart. */
   takes: readonly string[] | null;
@@ -36,6 +36,8 @@ export function StoppedMerge({ stopped, takes, branch, name, run, notFinished, a
   /** Whose name the merge's commit gets. */
   name: CommitName;
   run: CommitRun | null;
+  /** The run waits for another change of the repository. */
+  isWaiting: boolean;
   notFinished: CommitSaid | null;
   abortAsked: AbortAsked | null;
   abortSaid: AbortSaid | null;
@@ -82,7 +84,7 @@ export function StoppedMerge({ stopped, takes, branch, name, run, notFinished, a
         </Button>
         {showsRun ? (
           <>
-            <CommitRunning run={run} />
+            <CommitRunning run={run} isWaiting={isWaiting} />
             <Button size="sm" variant="outline" data-testid="git-commit-stop" onClick={onStop} className="ml-auto shrink-0">
               {t("commit.stop")}
             </Button>

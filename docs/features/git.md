@@ -39,7 +39,8 @@ computer and the remote, and Fetch, Pull and Push.
   checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Commits to pull, unpushed commits, the last fetch, an
   unfinished merge or rebase, or that commits stay on this computer. The counts
-  are from the last fetch, so the remote may have moved since.
+  are from the last fetch, so the remote may have moved since; how long ago it
+  was goes on while the page is open.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.
@@ -185,6 +186,22 @@ branch afterwards.
 There is no commit during a merge, rebase or the like, or with no branch checked
 out; the page says so.
 
+**One change at a time.** Atlas changes a repository, with all its worktrees, in
+turns: a Pull pressed while a commit's hooks run starts when the commit ends. A
+press that waits says so at once and names what goes first: a commit, a pull, a
+fix, a cleanup of worktrees. After 30 seconds it gives up and says that Atlas is
+still making another change; the message and the chosen files stay. *Stop* ends a
+commit while others wait for it, and one that waits itself, at once.
+
+A commit never waits for a remote. Fetch, Pull and Push take turns among
+themselves, with a change of the remote's address, with a cleanup of worktrees and
+with the deletion of a fix, and connect once per press. Pull receives first, then waits its turn and merges what it received; if
+the branch or its upstream was changed in between, it merges nothing and says so.
+Git's own locks keep a commit and a fetch or a push beside it apart.
+
+A quit waits three seconds for a change under way. A commit whose hook runs longer
+is stopped as *Stop* does it, and its hook with it: nothing goes on after Atlas.
+
 **Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
 that address. That line stays under whatever the last press came to while files
@@ -274,8 +291,13 @@ with nothing to commit opens the files as they are.
 read. The result is an uncommitted change, unless it is the last committed text:
 then the page says that there is nothing to commit. When the document already
 has that text, the page says so. Both times the commit stays open. *Discard* puts one document back as
-the last commit has it. In this tab neither keeps the lines it replaces, and the
-question says so before the press.
+the last commit has it. Both hold the text they replace as Discard in the
+Repository tab does: *Put back* stands beside the result, and the text is listed
+under the files that can be put back. With no room for it, nothing is replaced
+until the person agrees that it goes to the Trash, or is lost where there is
+none. The same question comes where the Git folder lies on another disk than
+the files, since nothing can be held there. Text that was staged comes back
+unstaged, and *Put back* says so.
 
 Both leave a document alone when it changed since the page read it, while a
 merge or the like is unfinished, when the document is in conflict, and when Git

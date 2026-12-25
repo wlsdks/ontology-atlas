@@ -163,11 +163,16 @@ pub enum PassNote {
     NoAgent,
     /// The schedule was removed or paused during the pass.
     Stopped,
+    /// Atlas closed before the run ended, so what its agent did is not known.
+    CutShort,
 }
 
 impl Word for PassNote {
-    const WORDS: &'static [(&'static str, Self)] =
-        &[("no-agent", Self::NoAgent), ("stopped", Self::Stopped)];
+    const WORDS: &'static [(&'static str, Self)] = &[
+        ("no-agent", Self::NoAgent),
+        ("stopped", Self::Stopped),
+        ("cut-short", Self::CutShort),
+    ];
 }
 
 #[wire(output)]

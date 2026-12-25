@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { agentsEnded } from '@/tests/helpers/agents-ended';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { agentUsage } from '@/entities/agent-usage';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
@@ -45,6 +46,7 @@ const bridge = vi.hoisted(() => ({
   /** The JSON-RPC code `session/list` fails with; null answers an empty list. */
   failList: null as number | null,
   newSessionId: 's-1',
+  tellsModeChanges: false,
   /** What Rust hands a fix session's screen (`acpFixAgentStart`); null when the agent cannot be sandboxed. */
   fixAgentStart: null as null | { sessionMeta: Record<string, unknown> | null; mode: string },
   /** Holds the Rust-owned adapter fetch; null answers at once. */
@@ -66,8 +68,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     });
     return 'fetched';
   },
-  startAcpSession: async () => {
+  startAcpSession: async (runtimeId: string) => {
     bridge.starts += 1;
+    bridge.tellsModeChanges = runtimeId === 'claude-acp';
     // The first call is held — meanwhile a second one gets its chance to enter.
     await new Promise<void>((resolve) => {
       bridge.release = resolve;
@@ -97,6 +100,10 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
         ),
       );
       return;
+    }
+    if (message.method === 'session/set_mode' && bridge.tellsModeChanges) {
+      const { sessionId, modeId } = message.params as { sessionId: string; modeId: string };
+      queueMicrotask(() => bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: modeId } } })));
     }
     if (message.method === 'session/list' && bridge.failList !== null) {
       const code = bridge.failList;
@@ -167,18 +174,21 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 }));
 
 /** Not ready, as the stub ships; the cases about writes without a card make it ready. */
-const undo = vi.hoisted(() => ({ ready: false, tracked: true }));
+const undo = vi.hoisted(() => ({ ready: false }));
 // The real turn hooks, with readiness set by each case.
 vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
   isUndoReady: () => undo.ready,
-  isTrackedByUndo: async () => undo.tracked,
 }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
+beforeEach(() => writeRule.reset());
 
-import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
-import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
+import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
 import { TEXT_DRAW_MS, TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
 import { unavailableTaskBaseline } from './tauri-task-baseline';
 
@@ -215,8 +225,9 @@ vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await agentsEnded();
   bridge.starts = 0;
   bridge.release = null;
   bridge.listener = null;
@@ -1474,7 +1485,8 @@ describe('the adapter moves the session itself', () => {
     moveTo('plan');
 
     await waitFor(() => expect(result.current.choices.currentModeId).toBe('plan'));
-    expect(result.current.events.some((e) => e.kind === 'notice')).toBe(false);
+    expect(result.current.events.flatMap((e) => (e.kind === 'notice' ? [e.text] : []))).toEqual(['mode-moved-asking']);
+    expect(result.current.diagnostics).toEqual([]);
 
     await act(async () => {
       await result.current.stop();
@@ -1747,7 +1759,7 @@ describe('a change the agent did not describe', () => {
 });
 
 describe('writes without a card — in-folder Markdown applies unasked once undo is ready', () => {
-  beforeEach(() => { undo.ready = true; undo.tracked = true; });
+  beforeEach(() => { undo.ready = true; });
 
   const OPTIONS = [
     { kind: 'reject_once', name: 'Deny', optionId: 'reject' },
@@ -1798,8 +1810,8 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     await act(async () => { await result.current.stop(); });
   });
 
-  it('shows the card for a Markdown edit the undo store would not copy, such as one in a cache folder', async () => {
-    undo.tracked = false;
+  it('shows the card for an edit the write rule holds', async () => {
+    writeRule.answer = HOLDS;
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession();
     await startTurn(result);
@@ -1843,18 +1855,6 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(412));
     expect(answerOf(412)).toBeUndefined();
     expect(result.current.events.filter((event) => event.kind === 'notice').map((event) => event.kind === 'notice' && event.text)).toEqual(['undo-not-ready']);
-    await act(async () => { result.current.pending?.resolve('reject'); });
-    await act(async () => { await result.current.stop(); });
-  });
-
-  it.each(['/vault/Makefile', '/vault/scripts/build.sh', '/vault/capabilities/refund.MD'])('shows the card for an in-folder edit of %s, which is not Markdown', async (path) => {
-    bridge.permissionVerdict = 'allow-inside-vault';
-    const { result } = await startSession();
-    await startTurn(result);
-
-    await act(async () => { bridge.listener?.(fileEdit(413, path)); });
-    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(413));
-    expect(answerOf(413)).toBeUndefined();
     await act(async () => { result.current.pending?.resolve('reject'); });
     await act(async () => { await result.current.stop(); });
   });
@@ -1972,21 +1972,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     await act(async () => { await result.current.stop(); });
   });
 
-  it('still shows the card for an Atlas deletion that forces past its backlinks', async () => {
-    bridge.holdPrompt = true;
-    const { result } = await startSession();
-    void result.current.send('Remove the old refund concept.');
-    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
-
-    await act(async () => { bridge.listener?.(atlasWrite(601, 'delete_concept', { slug: 'capabilities/old', confirm: true, force: true })); });
-    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(601));
-    expect(answerOf(601)).toBeUndefined();
-    await act(async () => { result.current.pending?.resolve('reject'); });
-    await act(async () => { await result.current.stop(); });
-  });
-
   it('lets five removals of a turn through, pauses the sixth on one card listing all six, and lets the rest of the turn through when asked', async () => {
-    expect(REMOVALS_PER_TURN_WITHOUT_CARD).toBe(5);
     bridge.holdPrompt = true;
     const receipts: AcpWorkReceipt[] = [];
     const { result } = await startSession({ onWorkReceipt: (receipt) => receipts.push(receipt) });
@@ -2027,7 +2013,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
       bridge.holdPrompt = true;
       void result.current.send(`Clean up, round ${turn}.`);
       await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
-      for (let index = 0; index < REMOVALS_PER_TURN_WITHOUT_CARD; index += 1) {
+      for (let index = 0; index < 5; index += 1) {
         const id = 820 + turn * 10 + index;
         await act(async () => { bridge.listener?.(atlasWrite(id, 'delete_concept', { slug: `capabilities/t${id}`, confirm: true })); });
         await waitFor(() => expect(answerOf(id)).toBe('allow'));
@@ -2047,6 +2033,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     void result.current.send('Remove the old refund concept and add a new one.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
 
+    writeRule.answer = HOLDS;
     await act(async () => {
       bridge.listener?.(atlasWrite(601, 'delete_concept', { slug: 'capabilities/old', confirm: true, force: true }));
       bridge.listener?.(atlasWrite(602, 'add_concept'));
@@ -2168,29 +2155,15 @@ describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a
   const answerOf = (id: number) =>
     (bridge.sent.find((message) => message.id === id && 'result' in message) as { result: { outcome: { optionId?: string } } } | undefined)?.result.outcome.optionId;
 
-  /** The Atlas calls a first map build may make in `/code/atlas`, written from the build-from-code prompt and the tools' write contracts. */
-  const MAP_BUILD: Array<[string, Record<string, unknown>]> = [
-    ['analyze_repo_structure', { rootPath: '/code' }],
-    ['analyze_repo_structure', { rootPath: '/code', sourceReads: [{ path: 'src/refund.ts', symbol: 'refund' }] }],
-    ['infer_imports', { rootPath: '/code/src' }],
-    ['add_concepts', { concepts: [{ slug: 'domains/billing', kind: 'domain', title: 'Billing' }, { slug: 'capabilities/refund', kind: 'capability', title: 'Refund', path: 'src/refund.ts' }] }],
-    ['add_relations', { relations: [{ from: 'capabilities/refund', to: 'domains/billing', type: 'domain', why: 'Refunds belong to billing.' }] }],
-    ['patch_concept', { slug: 'capabilities/refund', body: 'Returns a captured payment.' }],
-    ['patch_concept', { slug: 'capabilities/refund', frontmatter: { dependencies: null } }],
-    ['remove_relation', { from: 'capabilities/refund', to: 'elements/ledger', type: 'depends_on', replaceWith: { to: 'elements/payments', type: 'depends_on', why: 'Payments owns the ledger now.' }, confirm: true }],
-    ['remove_relation', { from: 'capabilities/refund', to: 'elements/ledger', type: 'depends_on', confirm: true }],
-    ['rename_concept', { oldSlug: 'capabilities/refunds', newSlug: 'capabilities/refund', confirm: true }],
-    ['rename_concept', { oldSlug: 'elements/refund-rules', newKind: 'capability', domain: 'domains/billing', confirm: true }],
-    ['validate_vault', {}],
-    ['connect_project_source', { projectSlug: 'projects/shop' }],
-    ['connect_project_source', { projectSlug: 'projects/shop', rootPath: '/code', confirm: true }],
-    ['disconnect_project_source', { projectSlug: 'projects/shop', confirm: true }],
-    ['finalize_project_meaning', { projectSlug: 'projects/shop', answers: [{ question: 'q1', answer: 'a1' }] }],
+  /** One Atlas read and the writes of a first map build; that the rule passes the whole build is tested in Rust. */
+  const MAP_BUILD: Array<[string, Record<string, unknown>, 'read' | 'write']> = [
+    ['analyze_repo_structure', { rootPath: '/code' }, 'read'],
+    ['add_concepts', { concepts: [{ slug: 'domains/billing', kind: 'domain', title: 'Billing' }] }, 'write'],
+    ['connect_project_source', { projectSlug: 'projects/shop', rootPath: '/code', confirm: true }, 'write'],
   ];
 
   async function startBuild(onWorkReceipt?: (receipt: AcpWorkReceipt) => void) {
     bridge.permissionVerdict = 'ask';
-    noteOpenedProject('/code/atlas', '/code');
     const startsBefore = bridge.starts;
     const hook = renderHook(() => useAcpSession({ runtimeId, vaultRoot: '/code/atlas', mcpServers: [{ name: 'atlas-vault' }], rememberChoices: true, onWorkReceipt }));
     const starting = hook.result.current.start();
@@ -2213,20 +2186,12 @@ describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a
       await waitFor(() => expect({ tool, answer: answerOf(requestId) }).toEqual({ tool, answer: allowOnceId }));
       expect(result.current.pending).toBeNull();
     }
-    const writes = MAP_BUILD.filter(([tool]) => STANDING_APPROVAL_ATLAS_WRITES.has(tool));
-    expect(receipts.map((receipt) => [receipt.tool, receipt.appliedWithoutReview])).toEqual(writes.map(([tool]) => [tool, true]));
-    await act(async () => { await result.current.stop(); });
-  });
-
-  it.each([
-    ['a deletion that forces past its backlinks', 'delete_concept', { slug: 'capabilities/refund', confirm: true, force: true }],
-    ['a read whose folder lies outside the opened folder', 'analyze_repo_structure', { rootPath: '/Users/me' }],
-  ])('still shows the card for %s', async (_name, tool, args) => {
-    const { result } = await startBuild();
-    await act(async () => { for (const line of ADAPTER_SHAPES[runtimeId](990, tool, args)) bridge.listener?.(line); });
-    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(990));
-    expect(answerOf(990)).toBeUndefined();
-    await act(async () => { result.current.pending?.resolve(null); });
+    expect(receipts.map((receipt) => [receipt.tool, receipt.appliedWithoutReview]))
+      .toEqual(MAP_BUILD.filter(([, , mode]) => mode === 'write').map(([tool]) => [tool, true]));
+    // The rule judged the call the adapter made, by the name it could trust.
+    expect(writeRule.asked.map((asked) => [asked.vaultPath, asked.tool, JSON.parse(asked.arguments)]))
+      .toEqual(MAP_BUILD.map(([tool, args]) => ['/code/atlas', `mcp__atlas-vault__${tool}`, args]));
+    expect(new Set(writeRule.asked.map((asked) => asked.nameIs))).toEqual(new Set([runtimeId === 'codex-acp' ? 'verified' : 'stated']));
     await act(async () => { await result.current.stop(); });
   });
 });

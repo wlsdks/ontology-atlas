@@ -19,7 +19,7 @@ names. Two posts of one day were ordered by the alphabet, so a correct link was 
 
 ## What we did
 
-The adapter list is compared with the outside one on every push to `main` and before a release, as
+The adapter list is compared with the outside one with the hourly checks of `main` and before a release, as
 before. A pull request asks only when it changes the list or its generator. The rule about posts
 compares dates and still refuses a link to an older post or to the post itself. The code is in
 `scripts/lib/check-rules/desktop.mjs` and `scripts/lib/records/experiment-posts.mjs`.

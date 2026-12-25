@@ -9,6 +9,7 @@ import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
 import { RowGlyph } from './row-glyph';
@@ -51,6 +52,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
   return (row) => {
     switch (row.kind) {
       case 'ask':
+        if (row.card && !row.card.isWhole) return t('ask.changes', { agent: row.agent, count: row.card.changes });
+        if (row.card && row.card.files.length > 1) return t('ask.files', { agent: row.agent, count: row.card.files.length });
         return t(`ask.${row.action}`, { agent: row.agent, target: row.target ?? '' });
       case 'session':
         return t(`session.${row.state}`, { worktree: row.worktree });
@@ -59,6 +62,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
         return row.note ?? row.questions[0]?.statement ?? t(row.document === null ? 'kept.unread' : 'kept.nothing');
       case 'question':
         return askedAndWhy(row.statement).asked;
+      case 'cutOff':
+        return cutOffWords(t, row.cutOff).title;
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }
@@ -78,6 +83,9 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'kept':
       case 'question':
         return { text: conceptLineOf(row), mono: false };
+      case 'cutOff':
+        // Its own sentence names it already.
+        return row.cutOff.on && !cutOffWords(t, row.cutOff).isOwn ? { text: row.cutOff.on, mono: true } : null;
       case 'harness':
         return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
@@ -120,7 +128,7 @@ export function QueueGroupSection({
   const t = useTranslations('forYou');
   const locale = useLocale();
   const format = useFormatter();
-  const label = { stopped: 'groupStopped', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
+  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;
@@ -215,8 +223,8 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
   const weight = waitWeight(row, waited);
   // What a document says can run long, and carries no age.
   const isDocument = row.kind === 'question' || row.kind === 'kept';
-  // A session's age counts from when Atlas first saw it waiting: "over" that, and nothing in the first minute.
-  const age = waited === null || !weight || (row.kind === 'session' && waited < 60_000) ? null : (
+  // A session's age counts from when Atlas first saw it waiting: "over" that. No agent has an age in its first minute.
+  const age = waited === null || !weight || (weight === 'stopped' && waited < 60_000) ? null : (
     <AgeFigure
       minutes={waited / 60_000}
       label={waitAge(waited, locale)}

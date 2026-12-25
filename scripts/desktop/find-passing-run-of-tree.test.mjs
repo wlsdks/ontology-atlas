@@ -30,6 +30,13 @@ test("reuses a run of the same tree whose every judged job passed", () => {
   assert.equal(find([{ databaseId: 1, headSha: "head1" }]), 1);
 });
 
+test("never reuses a run of an event that checks less", () => {
+  const runs = [{ databaseId: 1, headSha: "head1", event: "pull_request" }];
+  const asked = { runs, tree, treeOf: (sha) => trees[sha], jobsOf: (id) => jobs[id], exemptJobs: ["Verify unsigned Windows x64 beta"] };
+  assert.equal(passingRunOfTree(asked), 1);
+  assert.equal(passingRunOfTree({ ...asked, excludeEvent: "pull_request" }), null);
+});
+
 test("never reuses a run of another tree", () => {
   assert.equal(find([{ databaseId: 2, headSha: "head2" }]), null);
 });

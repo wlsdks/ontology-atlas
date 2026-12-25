@@ -102,6 +102,11 @@ pub(crate) enum ClearEnding {
         /// How much the free space of the disk grew.
         gained_bytes: ByteSize,
     },
+    /// Some went, and something could not be deleted.
+    ClearedInPart {
+        /// How much the free space of the disk grew, 0 included.
+        gained_bytes: ByteSize,
+    },
     /// Folders went, and free space grew by under a tenth of what they held.
     FreeSpaceDidNotGrow,
     /// Every folder was in use, just used or too small.

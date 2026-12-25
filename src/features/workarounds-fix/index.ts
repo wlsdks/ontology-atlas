@@ -1,4 +1,11 @@
 export {
+  seatAsker,
+  seatConversation,
+  useDockForFix,
+  useFixChecksUnderWay,
+  useMapRequestTakesDock,
   useShownFixConversation,
   useWorkaroundsFixLoop,
 } from './model/use-workarounds-fix-loop';
+export type { DrawnFixConversation } from './model/use-workarounds-fix-loop';
+export type { FixDeletion, FixDeletionsShown } from './model/fix-deletions';

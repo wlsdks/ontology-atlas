@@ -25,7 +25,6 @@ import {
 } from '../lib/docs/doc-types.mjs';
 import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../lib/docs/doc-links.mjs';
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
-import { improvementsIndexProblems } from './improvements-index.mjs';
 import { researchProblems } from '../research/check.mjs';
 import { postSchemaProblems } from '../lib/records/experiment-posts.mjs';
 
@@ -348,7 +347,6 @@ export function run(root = ROOT) {
   }
   problems.push(...contractBumpProblems(docs, root));
   problems.push(...citationProblems(root));
-  problems.push(...improvementsIndexProblems(root));
   problems.push(...researchProblems(root));
   return { checked: files.length, problems };
 }

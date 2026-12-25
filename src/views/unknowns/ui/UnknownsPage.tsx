@@ -242,7 +242,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   );
 
   const agent = useUnknownsAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = unverifiedKeepKey(rootPath ?? '', agent.runtime?.id ?? '');
   // Behind another tab the dock is out of sight: the turn's card takes the notice seat instead.

@@ -1,0 +1,14 @@
+{
+  "leaveHint": "按 Command 和分号离开终端。",
+  "ended": "程序已结束。",
+  "problem": "终端出现问题，刚才输入的内容可能没有送达。",
+  "drop": "松开即可输入路径",
+  "tooMuchOutput": "输出过多，未全部朗读。请逐行移动阅读。",
+  "find": {
+    "field": "在终端中查找",
+    "placeholder": "查找",
+    "count": "第 {at} 个，共 {of} 个",
+    "none": "无匹配",
+    "close": "关闭查找"
+  }
+}

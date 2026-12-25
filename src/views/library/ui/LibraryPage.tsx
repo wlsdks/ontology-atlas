@@ -233,7 +233,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
     createFile: (path: string) => t("wiki.compileCreateFile", { path }),
     modifyFile: (path: string) => t("wiki.compileModifyFile", { path }),
   });
-  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true), agent.open);
   const stageAgentName = agent.runtime?.label ?? null;
   const answerReviews = useAnswerReviews(retainedAnswers.length > 0 ? model.asked : null);
   const answerRefreshLineOf = useCallback((question: string, asks: AnswerReview | null) => answerRefreshLine(question, asks, t), [t]);

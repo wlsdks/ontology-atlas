@@ -65,6 +65,7 @@
   "resume": "Resume",
   "historyTitle": "Run history",
   "noRuns": "No runs yet.",
+  "schedulesNewer": "{count, plural, one {# schedule in this folder was} other {# schedules in this folder were}} made by a newer Atlas, so this Atlas cannot show or run {count, plural, one {it} other {them}}. Other schedules are not affected.",
   "historyNewer": "{count, plural, one {# line of this folder's run history was} other {# lines of this folder's run history were}} written by a newer Atlas, so this Atlas cannot show {count, plural, one {it} other {them}}.",
   "historyDamaged": "{count, plural, one {# line of this folder's run history is} other {# lines of this folder's run history are}} damaged or cut short, so a run may be missing here. Open .ontology-atlas/rounds-ledger.jsonl to see what is left.",
   "runsUnread": "The run history could not be read. Its file may be too large, or Atlas may not have permission to read this folder.",
@@ -164,6 +165,7 @@
     }
   },
   "runStopped": "This run was stopped before it finished.",
+  "runCutShort": "Atlas closed before this run finished. Pages it may already have changed stand as they are. To run it again, choose Run now.",
   "stage": {
     "note": "It keeps running wherever you go in the app. Stop ends this run only; the schedule stays on.",
     "label": "Run in progress"

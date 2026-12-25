@@ -2,3 +2,7 @@
 # housekeeping would be one more start after each commit, fetch and push, for a folder soon gone.
 [maintenance]
 	auto = false
+# Git makes an author up from the computer's name on macOS and Linux, and not on Windows: a test
+# that names none would pass here and fail there.
+[user]
+	useConfigOnly = true

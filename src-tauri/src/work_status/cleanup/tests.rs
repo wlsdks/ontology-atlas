@@ -1,14 +1,16 @@
+mod through_the_door;
+mod work_at_risk;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use super::act::{self, CleanupEvent, RunInputs};
-use super::act_log::ActLog;
-use super::plan::{
-    self, Census, FetchOutcome, FetchState, Guard, Holder, HolderKind, KeptReason, Plan, holders_of,
-};
-use super::{HELD, Offered, PLAN_LIFETIME, fetch_and_plan, take_plan};
+use super::occupants::{Holder, HolderKind, holders_of};
+use super::plan::fetch_and_plan;
+use super::plan::{self, Census, FetchOutcome, Guard, Plan};
+use crate::work_status::operations::{FetchState, KeptReason};
+use act_door::Turns;
 use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};
 
@@ -81,23 +83,24 @@ impl Repo {
         let dir = crate::test_folder::TestFolder::canonical(&format!("cleanup-{name}"));
         let origin = dir.join("origin.git");
         let main = dir.join("main");
-        fs::create_dir_all(&main).unwrap();
-        git_in(&dir, &["init", "-q", "--bare", "-b", "main", &arg(&origin)]);
-        let repo = Self { dir, main, origin };
-        repo.git(&["init", "-q", "-b", "main"]);
-        repo.git(&["config", "user.email", "test@example.invalid"]);
-        repo.git(&["config", "user.name", "atlas test"]);
-        repo.git(&["config", "commit.gpgsign", "false"]);
-        repo.git(&["remote", "add", "origin", &arg(&repo.origin)]);
-        fs::write(
-            repo.main.join(".gitignore"),
-            ".env.local\nnotes/\ntarget/\ninner/\n",
-        )
-        .unwrap();
-        repo.git(&["add", ".gitignore"]);
-        repo.git(&["commit", "-qm", "start"]);
-        repo.push();
-        repo
+        test_git_settings::ready("", &dir, |folder| {
+            let (main, origin) = (folder.join("main"), folder.join("origin.git"));
+            test_git_settings::repository(&main, &test_git_settings::TESTER);
+            git_in(
+                folder,
+                &["init", "-q", "--bare", "-b", "main", "origin.git"],
+            );
+            git_in(&main, &["remote", "add", "origin", &arg(&origin)]);
+            let ignored = ".env.local\nnotes/\ntarget/\ninner/\n";
+            fs::write(main.join(".gitignore"), ignored).unwrap();
+            git_in(&main, &["add", ".gitignore"]);
+            git_in(&main, &["commit", "-qm", "start"]);
+            git_in(&main, &["push", "-q", "origin", "main"]);
+            git_in(&main, &["fetch", "-q", "origin"]);
+            test_git_settings::forget_addresses(&main);
+        });
+        test_git_settings::set(&main, &[("remote.origin.url", &arg(&origin))]);
+        Self { dir, main, origin }
     }
 
     fn git(&self, args: &[&str]) -> String {
@@ -179,18 +182,6 @@ impl Repo {
             .filter(|out| out.status.success())
             .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
-
-    fn log(&self) -> ActLog {
-        ActLog::at(&self.dir.join("app-data").join("workshop-cleanup.log"))
-    }
-
-    fn log_lines(&self) -> Vec<serde_json::Value> {
-        fs::read_to_string(self.dir.join("app-data").join("workshop-cleanup.log"))
-            .unwrap_or_default()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
-    }
 }
 
 /// The person's processes as the app would list them. The test runner may itself run under an
@@ -239,19 +230,6 @@ fn verdicts(plan: &Plan) -> BTreeMap<String, Option<KeptReason>> {
                 .map(|(item, reason)| (item.key.clone(), Some(reason.clone()))),
         )
         .collect()
-}
-
-fn run_plan(repo: &Repo, plan: &Plan, recheck: bool) -> Vec<CleanupEvent> {
-    let mut events = Vec::new();
-    let log = repo.log();
-    let holders = live_holders;
-    let inputs = RunInputs {
-        holders: &holders,
-        log: &log,
-        recheck,
-    };
-    act::run(plan, &inputs, &mut |event| events.push(event));
-    events
 }
 
 const ROW_KEYS: &[&str] = &[
@@ -413,75 +391,12 @@ fn expected_rule_three() -> BTreeMap<String, Option<KeptReason>> {
 }
 
 #[test]
-fn rule_three_keeps_each_planted_item_with_its_reason_and_removes_only_the_safe_two() {
+fn rule_three_keeps_each_planted_item_with_its_reason() {
     let planted = plant_rule_three();
     let repo = &planted.repo;
     let plan = plan::plan(&repo.main, &census(repo), fetched());
     assert_eq!(verdicts(&plan), expected_rule_three());
     assert_eq!(ROW_KEYS.len() + 1, expected_rule_three().len());
-
-    let events = run_plan(repo, &plan, true);
-    let removed: Vec<&str> = events
-        .iter()
-        .filter_map(|event| match event {
-            CleanupEvent::Removed { key, .. } => Some(key.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(removed.len(), 2, "{events:?}");
-    assert!(
-        removed.contains(&"branch:feat/stale-lock") && removed.contains(&"branch:feat/branch-only")
-    );
-    assert_eq!(repo.head_of("feat/stale-lock"), None);
-    assert_eq!(repo.head_of("feat/branch-only"), None);
-    assert!(!repo.main.join(".claude/worktrees/feat-stale-lock").exists());
-    for kept in [
-        "feat/sleep",
-        "feat/shell",
-        "feat/env",
-        "feat/notes",
-        "feat/dirty",
-        "review/never-moved",
-    ] {
-        assert!(repo.head_of(kept).is_some(), "{kept} stays");
-    }
-    assert!(
-        repo.main
-            .join(".claude/worktrees/feat-notes/notes/idea.md")
-            .exists()
-    );
-
-    // Each act's line is written before it, and its result after: start, then done.
-    let lines = repo.log_lines();
-    let acts: Vec<(String, String, String)> = lines
-        .iter()
-        .map(|line| {
-            (
-                line["action"].as_str().unwrap().to_string(),
-                line["branch"].as_str().unwrap_or("").to_string(),
-                line["result"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect();
-    for (action, branch) in [
-        ("unlock-worktree", "feat/stale-lock"),
-        ("remove-worktree", "feat/stale-lock"),
-        ("delete-branch", "feat/stale-lock"),
-        ("delete-branch", "feat/branch-only"),
-    ] {
-        let start = acts
-            .iter()
-            .position(|act| act == &(action.into(), branch.into(), "start".into()));
-        let done = acts
-            .iter()
-            .position(|act| act == &(action.into(), branch.into(), "done".into()));
-        assert!(
-            start.is_some() && start < done,
-            "{action} {branch}: {acts:?}"
-        );
-    }
-    let text = fs::read_to_string(repo.dir.join("app-data/workshop-cleanup.log")).unwrap();
-    assert!(!text.contains(&arg(&repo.dir)), "the log holds no path");
 }
 
 #[test]
@@ -589,81 +504,10 @@ fn a_removed_worktree_starts_no_program_that_only_its_own_settings_name() {
     fs::remove_file(&mark).unwrap();
     fs::write(&attributes, "* filter=mark\n").unwrap();
 
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    assert_eq!(verdicts(&plan).get("branch:feat/kept"), Some(&None));
-    run_plan(&repo, &plan, true);
+    let atlas = through_the_door::Atlas::over(&repo.dir.join("atlas"));
+    assert_eq!(atlas.ends(&atlas.removal_of(&repo)), ["nothing"]);
     assert!(!path.exists());
     assert!(!mark.exists(), "the program ran");
-}
-
-#[test]
-fn an_act_whose_log_line_cannot_be_written_does_not_run() {
-    let repo = Repo::new("log-first");
-    repo.merged_worktree("feat/one");
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    assert_eq!(plan.remove.len(), 1);
-    // A file where the log's folder should be: no line can be written.
-    fs::write(repo.dir.join("app-data"), "not a folder").unwrap();
-    let events = run_plan(&repo, &plan, true);
-    assert!(events.iter().any(|event| matches!(
-        event,
-        CleanupEvent::Kept {
-            reason: KeptReason::GitStopped,
-            ..
-        }
-    )));
-    assert!(repo.head_of("feat/one").is_some());
-    assert!(repo.main.join(".claude/worktrees/feat-one").exists());
-}
-
-#[test]
-fn a_change_after_the_plan_keeps_that_item_and_the_rest_go() {
-    for change in ["commit", "untracked", "process"] {
-        let repo = Repo::new(&format!("recheck-{change}"));
-        let first = repo.merged_worktree("feat/a1");
-        let second = repo.merged_worktree("feat/a2");
-        let third = repo.merged_worktree("feat/a3");
-        let plan = plan::plan(&repo.main, &census(&repo), fetched());
-        assert_eq!(plan.remove.len(), 3);
-        let _running = match change {
-            "commit" => {
-                repo.commit_in(&second, "after.md");
-                None
-            }
-            "untracked" => {
-                fs::write(second.join("after.md"), "new").unwrap();
-                None
-            }
-            _ => Some(Running::sleep_in(&second)),
-        };
-        let events = run_plan(&repo, &plan, true);
-        assert!(
-            events.contains(&CleanupEvent::Kept {
-                key: "branch:feat/a2".into(),
-                reason: KeptReason::Changed,
-            }),
-            "{change}: {events:?}"
-        );
-        assert!(second.exists());
-        assert!(
-            !first.exists() && !third.exists(),
-            "{change}: the others go"
-        );
-    }
-    // Without the re-check, the item that gained a commit goes with its new commit.
-    let repo = Repo::new("recheck-off");
-    repo.merged_worktree("feat/b1");
-    let second = repo.merged_worktree("feat/b2");
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    repo.commit_in(&second, "after.md");
-    let events = run_plan(&repo, &plan, false);
-    assert!(!events.iter().any(|event| matches!(
-        event,
-        CleanupEvent::Kept {
-            reason: KeptReason::Changed,
-            ..
-        }
-    )));
 }
 
 #[test]
@@ -691,7 +535,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         "origin",
         &arg(&repo.dir.join("unreachable.git")),
     ]);
-    let offline = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let offline = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(offline.fetch.state, FetchState::Failed);
     assert!(offline.fetch.at.is_some(), "the last fetch time is named");
     assert_eq!(
@@ -700,87 +544,37 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
     );
 
     repo.git(&["remote", "set-url", "origin", &arg(&repo.origin)]);
-    let online = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let online = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
 }
 
 #[test]
-fn put_back_restores_each_branch_at_its_sha_and_each_worktree_at_its_path() {
-    let repo = Repo::new("put-back");
-    let first = repo.merged_worktree("feat/p1");
-    let second = repo.merged_worktree("feat/p2");
-    repo.branch_only("feat/p3");
-    let heads: Vec<String> = ["feat/p1", "feat/p2", "feat/p3"]
-        .iter()
-        .map(|b| repo.head_of(b).unwrap())
-        .collect();
-    git_in(&first, &["branch", "--set-upstream-to=origin/main"]);
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    let log = repo.log();
-    let holders = live_holders;
-    let inputs = RunInputs {
-        holders: &holders,
-        log: &log,
-        recheck: true,
+fn an_offer_never_fetches_beside_another_run_with_the_remote() {
+    let repo = Repo::new("fetch-turn");
+    repo.git(&["push", "-q", "origin", "HEAD:refs/heads/late"]);
+    repo.git(&["update-ref", "-d", "refs/remotes/origin/late"]);
+    let late = || {
+        repo.git(&[
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/remotes/origin/late",
+        ])
     };
-    let removals = act::run(&plan, &inputs, &mut |_| {});
-    assert_eq!(removals.len(), 3);
-    assert!(!first.exists() && !second.exists());
+    let turns = Turns::waiting_at_most(std::time::Duration::from_millis(50));
+    let config = act_door::Claim::file(&repo.main.join(".git/config"));
+    let offer = || {
+        std::thread::scope(|scope| {
+            let offer = scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders()));
+            offer.join().unwrap().unwrap().fetch.state
+        })
+    };
 
-    // A folder made meanwhile at the second worktree's path.
-    fs::create_dir_all(&second).unwrap();
-    let mut events = Vec::new();
-    act::put_back(&repo.main, &removals, &log, &mut |event| events.push(event));
-    assert!(events.contains(&CleanupEvent::NotPutBack {
-        key: "branch:feat/p2".into(),
-        name: "feat-p2".into(),
-    }));
-    assert!(events.contains(&CleanupEvent::PutBackFinished { count: 2 }));
-    assert_eq!(repo.head_of("feat/p1").as_ref(), Some(&heads[0]));
-    assert_eq!(repo.head_of("feat/p3").as_ref(), Some(&heads[2]));
-    assert_eq!(git_in(&first, &["rev-parse", "HEAD"]), heads[0]);
-    assert_eq!(git_in(&first, &["status", "--porcelain"]), "");
-    assert_eq!(
-        git_in(&first, &["rev-parse", "--abbrev-ref", "@{upstream}"]),
-        "origin/main"
-    );
-    let actions: Vec<String> = repo
-        .log_lines()
-        .iter()
-        .map(|line| line["action"].as_str().unwrap().to_string())
-        .collect();
-    assert!(actions.iter().any(|action| action == "put-back-worktree"));
-}
-
-#[test]
-fn nothing_runs_without_the_offered_plan_id_or_after_ten_minutes() {
-    assert_eq!(
-        take_plan("never-offered").unwrap_err(),
-        "cleanup-plan-expired"
-    );
-    let repo = Repo::new("plan-id");
-    let plan = plan::plan(&repo.main, &census(&repo), fetched());
-    let old = std::time::Instant::now()
-        .checked_sub(PLAN_LIFETIME + std::time::Duration::from_secs(1))
-        .unwrap();
-    HELD.lock().unwrap().offered = Some(Offered {
-        id: "offered".into(),
-        at: old,
-        plan: plan.clone(),
-    });
-    assert_eq!(take_plan("offered").unwrap_err(), "cleanup-plan-expired");
-    HELD.lock().unwrap().offered = Some(Offered {
-        id: "offered".into(),
-        at: std::time::Instant::now(),
-        plan,
-    });
-    assert_eq!(take_plan("other").unwrap_err(), "cleanup-plan-expired");
-    assert!(
-        HELD.lock().unwrap().offered.is_none(),
-        "a wrong id spends the offer"
-    );
-    HELD.lock().unwrap().running = false;
+    let held = turns.wait([config]).unwrap();
+    assert_eq!((offer(), late()), (FetchState::Failed, String::new()));
+    drop(held);
+    let fetched = (FetchState::Fetched, "refs/remotes/origin/late".to_string());
+    assert_eq!((offer(), late()), fetched);
 }
 
 #[test]

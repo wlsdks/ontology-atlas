@@ -81,7 +81,7 @@ pub(crate) fn under_agents(facts: &[ProcessFacts]) -> HashSet<u32> {
 
 /// A listing made now, for a caller that verifies a process again before it acts on it. Whoever
 /// only shows what runs asks [`MachineFacts`](crate::MachineFacts).
-pub fn listed_processes(source: &impl Processes) -> Result<Listing, Unlisted> {
+pub fn listed_processes(source: &(impl Processes + ?Sized)) -> Result<Listing, Unlisted> {
     let own = source.own()?;
     let births = own.iter().map(|record| {
         let birth = Birth {
@@ -109,7 +109,7 @@ pub fn with_folders(source: &impl Processes) -> Result<Vec<ProcessFacts>, Unlist
     Ok(facts)
 }
 
-fn facts_of(record: ProcessRecord, source: &impl Processes) -> ProcessFacts {
+fn facts_of(record: ProcessRecord, source: &(impl Processes + ?Sized)) -> ProcessFacts {
     let tool = agent_of(&record, source);
     ProcessFacts {
         pid: record.key.pid(),

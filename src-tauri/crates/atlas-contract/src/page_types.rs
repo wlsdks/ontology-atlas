@@ -19,10 +19,12 @@ pub struct PageTypes {
     seen: BTreeMap<String, TypeId>,
     declarations: BTreeMap<String, String>,
     operations: BTreeMap<&'static str, String>,
+    acts: BTreeMap<&'static str, String>,
 }
 
 impl PageTypes {
-    /// `operations_name` is what the page calls the map of the operations.
+    /// `operations_name` is what the page calls the map of the operations, and ends in `Operations`: the
+    /// map of the acts, which the page asks in two calls, has `Acts` there.
     pub fn new(operations_name: &'static str) -> Self {
         Self {
             config: Config::new().with_large_int("number"),
@@ -32,6 +34,7 @@ impl PageTypes {
             seen: BTreeMap::new(),
             declarations: BTreeMap::new(),
             operations: BTreeMap::new(),
+            acts: BTreeMap::new(),
         }
     }
 
@@ -97,14 +100,22 @@ impl PageTypes {
             A::Did::name(&self.config),
         );
         let code = union_of::<A::Failure>();
-        self.row::<A>(&format!(
-            "kind: 'act'; input: {input}; shown: {shown}; did: {did}; code: {code}"
-        ))
+        let fields =
+            format!("kind: 'act'; input: {input}; shown: {shown}; did: {did}; code: {code}");
+        self.acts.insert(A::NAME, row_of::<A>(&fields));
+        self
     }
 
-    /// The names of the operations, sorted.
+    /// The names of the operations, the acts among them, sorted.
     pub fn names(&self) -> Vec<&'static str> {
-        self.operations.keys().copied().collect()
+        let mut names: Vec<_> = self
+            .operations
+            .keys()
+            .chain(self.acts.keys())
+            .copied()
+            .collect();
+        names.sort_unstable();
+        names
     }
 
     /// The whole file; `command` is what writes it again.
@@ -113,7 +124,8 @@ impl PageTypes {
             "// Generated from the Rust types; do not edit. Regenerate with\n// `{command}`.\n"
         )];
         let is_named = |name: &String| {
-            let mut texts = self.declarations.values().chain(self.operations.values());
+            let rows = self.operations.values().chain(self.acts.values());
+            let mut texts = self.declarations.values().chain(rows);
             texts.any(|text| words_of(text).any(|word| word == name))
         };
         for (from, names) in &self.imports {
@@ -128,19 +140,7 @@ impl PageTypes {
             let names = names.join(", ");
             parts.push(format!("import type {{ {names} }} from '{from}';\n"));
         }
-        if !self.operations.is_empty() {
-            let rows: String = self.operations.values().map(String::as_str).collect();
-            let name = self.operations_name;
-            parts.push(match self.joined {
-                None => format!("export interface {name} {{\n{rows}}}\n"),
-                Some(module) => {
-                    let rows = rows.replace("\n  ", "\n    ");
-                    format!(
-                        "declare module '{module}' {{\n  interface {name} {{\n  {rows}  }}\n}}\n"
-                    )
-                }
-            });
-        }
+        parts.extend(self.maps());
         parts.extend(self.declarations.values().cloned());
         let mut text = String::new();
         for line in parts.join("\n").lines() {
@@ -148,6 +148,39 @@ impl PageTypes {
             text.push('\n');
         }
         text
+    }
+
+    /// The map of the operations and the map of the acts, each where it holds one.
+    fn maps(&self) -> Option<String> {
+        let maps = [
+            (self.operations_name.to_string(), &self.operations),
+            (self.acts_name(), &self.acts),
+        ];
+        let maps: Vec<String> = maps
+            .iter()
+            .filter(|(_, rows)| !rows.is_empty())
+            .map(|(name, rows)| {
+                let rows: String = rows.values().map(String::as_str).collect();
+                if self.joined.is_some() {
+                    let rows = rows.replace("\n  ", "\n    ");
+                    format!("  interface {name} {{\n  {rows}  }}\n")
+                } else {
+                    format!("export interface {name} {{\n{rows}}}\n")
+                }
+            })
+            .collect();
+        if maps.is_empty() {
+            return None;
+        }
+        Some(match self.joined {
+            None => maps.join("\n"),
+            Some(module) => format!("declare module '{module}' {{\n{}}}\n", maps.concat()),
+        })
+    }
+
+    fn acts_name(&self) -> String {
+        let of = self.operations_name.strip_suffix("Operations");
+        format!("{}Acts", of.expect("the map is named for its operations"))
     }
 
     fn operation<
@@ -164,19 +197,9 @@ impl PageTypes {
         let input = Input::name(&self.config);
         let output = Output::name(&self.config);
         let code = union_of::<Failure>();
-        self.row::<Asked>(&format!(
-            "kind: '{kind}'; input: {input}; output: {output}; code: {code}"
-        ))
-    }
-
-    fn row<Asked: Operation>(mut self, fields: &str) -> Self {
-        let (name, summary) = (Asked::NAME, Asked::SUMMARY);
-        assert!(
-            is_one_sentence(summary),
-            "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
-        );
-        let row = format!("  /** {summary} */\n  {name}: {{ {fields} }};\n");
-        self.operations.insert(name, row);
+        let fields = format!("kind: '{kind}'; input: {input}; output: {output}; code: {code}");
+        self.operations
+            .insert(Asked::NAME, row_of::<Asked>(&fields));
         self
     }
 
@@ -201,6 +224,15 @@ impl PageTypes {
         self.declarations.insert(name, declaration);
         T::visit_dependencies(&mut Declares(self));
     }
+}
+
+fn row_of<Asked: Operation>(fields: &str) -> String {
+    let (name, summary) = (Asked::NAME, Asked::SUMMARY);
+    assert!(
+        is_one_sentence(summary),
+        "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
+    );
+    format!("  /** {summary} */\n  {name}: {{ {fields} }};\n")
 }
 
 /// `'log-changed' | 'log-unreadable'`, or `never` for a failure that cannot be.

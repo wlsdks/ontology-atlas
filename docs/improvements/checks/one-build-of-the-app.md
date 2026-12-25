@@ -24,7 +24,7 @@ use a macro library themselves, and Cargo then changes how much debug informatio
 The app's tests ask for every switch any crate of the workspace asks for, and the debug information of
 macro libraries is stated (`src-tauri/Cargo.toml`). A test compares Cargo's plan for the app alone
 with the one for the whole workspace and names what differs
-(`src-tauri/crates/confined-files/tests/one_build_of_the_app.rs`, 0.5 s).
+(`src-tauri/crates/source-rules/tests/one_build_of_the_app.rs`, 0.5 s).
 
 ## What it saved
 

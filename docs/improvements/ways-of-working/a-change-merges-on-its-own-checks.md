@@ -38,7 +38,7 @@ Testing every pull request again with the newest main, which is the safest way a
 
 Two changes that touch different files and still do not fit, in a way no contract and no shared test
 shows. The
-run on `main` after each merge and the whole browser suite before a release are the nets behind it.
+run on `main`, at most once an hour, and the whole browser suite before a release are the nets behind it.
 
 ## Where the idea came from
 

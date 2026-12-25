@@ -73,7 +73,7 @@ pnpm mcp:differential -- [--family=<name>] [--case=<name>] [--concurrency=<n>] [
 ```
 
 - The program is `src-tauri/target/release/ontology-atlas-mcp-rust` (`ATLAS_MCP_RUST` names another),
-  built with `pnpm mcp:differential:build`.
+  built with `pnpm mcp:differential:build`, which builds nothing while the variable is set.
 - A golden holds no release version: the program's own version where it names itself is stored as
   `<own-version>` and masked in every run, so a release changes no golden.
 - A golden holds what the comparison reads: the answer lines, the server's own messages, stderr, exit,
@@ -167,8 +167,8 @@ earlier answer, path from the response root, so a client sends back what the ser
 
 `pnpm checks:changed` names, and the MCP lane of `checks.yml` runs, the build, the planted-difference
 test and the comparison when the Rust program (a crate under `src-tauri/crates`, `src-tauri/Cargo.toml` or
-`Cargo.lock`), the harness, its corpus, its vaults or its goldens change, and every push to `main`
-runs them in full (`scripts/lib/check-rules/mcp.mjs`).
+`Cargo.lock`), the harness, its corpus, its vaults or its goldens change. `main`'s
+hourly run decides the same way for all that changed since its last green one (`scripts/lib/check-rules/mcp.mjs`).
 
 ## The planted-difference test
 

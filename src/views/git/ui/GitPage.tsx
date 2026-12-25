@@ -1,10 +1,12 @@
-import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 
+import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
@@ -29,6 +31,9 @@ import { NoVaultSetup } from "./setup/setup-panels";
 
 type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" | "not-initialized" | "ready";
 
+/** The window's return raises the shared look a moment after its focus, which has read already. */
+const SAME_RETURN_MS = 500;
+
 /**
  * Git: one bar to sync from and two tabs under it, the whole repository first and the folder's
  * documents second. A folder that cannot be recorded yet shows what is missing instead. Every read on
@@ -36,7 +41,6 @@ type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" 
  */
 export function GitPage({ search }: { search: GitSearch }) {
   const t = useTranslations("atlasGit");
-  const format = useFormatter();
   const failureLookup = useFailureLookup();
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
@@ -76,13 +80,25 @@ export function GitPage({ search }: { search: GitSearch }) {
   const refreshAfterAct = useCallback(() => refreshAll(true), [refreshAll]);
   const readOnArrival = useEffectEvent(() => void readAll());
   // Before the tab's own effects, so the files are not read once for the tab and once for the page.
+  const returnedAt = useRef(0);
   useLayoutEffect(() => {
     readOnArrival();
     // A commit in a terminal changes no file.
-    const again = () => readOnArrival();
+    const again = () => {
+      returnedAt.current = Date.now();
+      readOnArrival();
+    };
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [vaultPath]);
+  // Raised when history moves or a merge stops elsewhere, once a minute, and by the return just read above.
+  const look = useGitLook();
+  const seenLook = useRef(look);
+  useEffect(() => {
+    if (seenLook.current === look) return;
+    seenLook.current = look;
+    if (Date.now() - returnedAt.current > SAME_RETURN_MS) readOnArrival();
+  }, [look]);
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
@@ -128,15 +144,12 @@ export function GitPage({ search }: { search: GitSearch }) {
                 : "not-initialized";
   const remoteAhead = useIsRemoteAhead(vaultPath, status);
   const [nextCommit] = useNextCommit(vaultPath ?? "");
+  const turnWait = useTurnWait(vaultPath);
   const bar =
     stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
   const lastFetchMs = state?.lastFetchMs ?? null;
-  const lastFetch =
-    state && lastFetchMs !== null
-      ? t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(state.readAtMs, lastFetchMs)) })
-      : null;
   const neverFetched = remoteState === "tracking" && state?.lastFetchMs === null;
 
   const whyItWaits = (waits: WaitReason): string => {
@@ -187,7 +200,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           bar ? (
             <SyncBar
               reading={bar}
-              lastFetch={lastFetch}
+              lastFetchMs={lastFetchMs}
               neverFetched={neverFetched}
               skipsHook={skipsHook}
               message={message}
@@ -226,6 +239,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           </nav>
         </div>
       ) : null}
+      {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
       {message?.place === "line" || (message && stage === "error") ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
       {bar && !bar.presses && remote.open ? (
         <ConnectRemote

@@ -282,6 +282,14 @@ describe('state file', () => {
     expect(parsed.state.rounds).toEqual([]);
   });
 
+  it('reads the others beside a schedule of a kind it does not know, which is not a damaged one', () => {
+    const newer = { id: 'n', name: 'Nightly tidy', kind: 'tidy', cadence: { moon: 'full' } };
+    const read = (...rounds: unknown[]) => parseRoundState(JSON.stringify({ v: 1, rounds }));
+    expect(read(newer, round())).toEqual({ status: 'ok', state: { v: 1, rounds: [round()], newer: [newer] } });
+    expect(read({ ...round(), cadence: { moon: 'full' } }, round()).status).toBe('malformed');
+    expect(read({ ...newer, kind: 7 }, round()).status).toBe('malformed');
+  });
+
   it('drops fields it does not know rather than carrying them into the next write', () => {
     const text = JSON.stringify({ v: 1, rounds: [{ ...round(), secret: 'x' }] });
     const parsed = parseRoundState(text);

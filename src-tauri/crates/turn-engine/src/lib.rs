@@ -11,13 +11,14 @@ pub use limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 pub use protocol::wire::UnreadLine;
 pub use protocol::wire::{
     AgentAsk, AgentLine, AgentNews, AgentSaid, Answer, AskedCall, AtlasAnswer, AtlasCall,
-    AtlasSaid, CallId, Chunk, ClientCapabilities, ClientInfo, ContentBlock, ContextWindow, Cost,
-    Diff, HttpServer, HttpTransport, Initialize, Initialized, Json, Location, LongAsk, McpServer,
+    AtlasSaid, CallId, Chunk, ClientCapabilities, ClientInfo, ConfigCategory, ConfigChoice,
+    ConfigId, ConfigOption, ConfigOptions, ConfigValue, ContentBlock, ContextWindow, Cost, Diff,
+    HttpServer, HttpTransport, Initialize, Initialized, Json, Location, LongAsk, McpServer,
     MessageId, Meta, ModeChange, ModeChoice, ModeId, ModelChoice, ModelId, Models, Modes,
     NotOffered, Opened, OptionId, OptionKind, PermissionOption, PermissionOutcome,
     PermissionRequest, Plan, PlanEntry, Prompt, PromptBlock, RequestId, RpcError, Said,
-    ServerValue, SessionCancel, SessionId, SessionList, SessionLoad, SessionNew, SessionRow,
-    SessionRows, SessionUpdate, SetMode, SetModel, SettingValue, SlashCommand, SlashCommands,
-    StdioServer, StopReason, SystemPrompt, TerminalShown, ToolCall, ToolCallId, ToolContent,
-    ToolKind, ToolStatus, TurnEnded, Unknown, Unread,
+    ServerValue, SessionCancel, SessionId, SessionInfo, SessionList, SessionLoad, SessionNew,
+    SessionRow, SessionRows, SessionUpdate, SetConfigOption, SetMode, SetModel, SettingValue,
+    SlashCommand, SlashCommands, StdioServer, StopReason, SystemPrompt, TerminalShown, ToolCall,
+    ToolCallId, ToolContent, ToolKind, ToolStatus, TurnEnded, Unknown, Unread, Withdrawal,
 };

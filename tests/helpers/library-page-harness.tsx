@@ -24,7 +24,7 @@ import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/scree
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
-import { useRouterState } from '@tanstack/react-router';
+import { useMatch } from '@tanstack/react-router';
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
@@ -275,8 +275,8 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
 
 /** The Library at its address and another screen elsewhere, so a route away unmounts it as the app does. */
 function Screen({ search }: { search: LibrarySearch }) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  if (pathname.includes('/library/')) return <LibraryWorkspace search={search} />;
+  const pathname = useMatch({ strict: false, select: (match) => match.pathname });
+  if (pathname.includes('/library')) return <LibraryWorkspace search={search} />;
   return <main data-testid="away-screen" />;
 }
 
@@ -288,6 +288,7 @@ export const waitFor = <T,>(check: () => T | Promise<T>): Promise<T> => pollFor(
 
 /** A pointer press as a browser makes it: the pointer goes down, the control takes focus, then the click lands. */
 export function press(element: HTMLElement) {
+  if (element.matches(':disabled')) throw new Error(`${element.dataset.testid ?? element.textContent} takes no press yet: wait until it is enabled`);
   fireEvent.pointerDown(element);
   element.focus();
   fireEvent.pointerUp(element);

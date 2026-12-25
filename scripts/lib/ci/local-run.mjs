@@ -39,6 +39,11 @@ function rustSources(root, folder) {
   });
 }
 
+function usesModule(module) {
+  const used = new RegExp(`\\bcrate::(?:\\{[^}]*\\b)?${module}\\b`);
+  return (source) => used.test(source);
+}
+
 function dependentCrates(root, folder) {
   const crates = 'src-tauri/crates';
   const packages = [];
@@ -54,7 +59,8 @@ function dependentCrates(root, folder) {
  * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
  * 2,950 tests take minutes, the modules it is in. A changed file with macOS code also brings what
  * uses it directly: the app modules that name its module or crate, and the crates built on its crate.
- * O(app source bytes) once.
+ * A data file of a crate, such as the MCP tool list, brings the app modules that compile it in and
+ * their direct users. O(app source bytes) once.
  */
 export function localRustRows(paths, { root = process.cwd(), readersOf = rustReadersOf } = {}) {
   const row = rustCrateTestRow(paths, { readManifest: (path) => readFileSync(join(root, path), 'utf8'), readersOf });
@@ -63,12 +69,14 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
   const withApp = crates.delete(APP_PACKAGE);
   const modules = new Set();
   const users = [];
+  const crateData = [];
   for (const path of paths) {
     const module = APP_MODULE.exec(path)?.[1];
     if (module && !ROOT_MODULES.has(module)) modules.add(module);
     if (!path.endsWith('.rs')) {
       // A file the app reads: the modules whose Rust names it.
       if (withApp && !path.startsWith('src-tauri/')) users.push((text) => text.includes(posix.basename(path)));
+      if (CRATE_FOLDER.test(path) && posix.basename(path) !== 'Cargo.toml') crateData.push(path.slice('src-tauri/'.length));
       continue;
     }
     let text;
@@ -80,12 +88,18 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
       const used = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
       users.push((source) => used.test(source));
     } else if (module && !ROOT_MODULES.has(module)) {
-      const used = new RegExp(`\\bcrate::(?:\\{[^}]*\\b)?${module}\\b`);
-      users.push((source) => used.test(source));
+      users.push(usesModule(module));
     }
   }
-  if (users.length > 0) {
-    for (const { path, text } of rustSources(root, APP_SOURCE.slice(0, -1))) {
+  if (users.length > 0 || crateData.length > 0) {
+    const sources = rustSources(root, APP_SOURCE.slice(0, -1));
+    for (const { path, text } of sources) {
+      const module = APP_MODULE.exec(path)?.[1];
+      if (!module || ROOT_MODULES.has(module) || !crateData.some((data) => text.includes(data))) continue;
+      modules.add(module);
+      users.push(usesModule(module));
+    }
+    for (const { path, text } of sources) {
       const module = APP_MODULE.exec(path)?.[1];
       if (module && !ROOT_MODULES.has(module) && !modules.has(module) && users.some((uses) => uses(text))) modules.add(module);
     }
@@ -108,9 +122,11 @@ function bridgePageTests(root) {
 
 /**
  * `suggestions` as this computer runs them, with `leftToCi` naming in words what it does not:
- * `[{ what, where }]`, and `leftToMain` what no pull request runs either. `commentOnlyPaths` changed no behaviour, so they select no test.
+ * `[{ what, where }]`, and `leftToMain` what no pull request runs either. `commentOnlyPaths`
+ * changed no behaviour, so they select no test; `known` is what comparing with the base told (`knownAgainst`).
  */
-export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = readTestReach(root), rustRows = localRustRows, commentOnlyPaths = [] } = {}) {
+export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = readTestReach(root), rustRows = localRustRows, commentOnlyPaths = [], known } = {}) {
+  const { nearestTests, testsReaching } = known ? reach.forChange(known) : reach;
   const commentOnly = new Set(commentOnlyPaths);
   const changed = [...suggestions.paths, ...suggestions.deletedPaths].filter((path) => !commentOnly.has(path));
   const leftToCi = [];
@@ -122,8 +138,8 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     const named = new Set(commands.filter((row) => !isUnitSweep(row) && row.command.startsWith(VITEST_RUN))
       .flatMap((row) => row.command.slice(VITEST_RUN.length).split(' ')));
     const own = new Set(changed);
-    const nearest = reach.nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
-    const further = reach.testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
+    const nearest = nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
+    const further = testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
     const near = nearest.length === 0 ? [] : [{
       command: `${VITEST_RUN}${nearest.join(' ')}`,
       reason: 'the tests nearest to each changed file along its importers; every one keeps its own pass',
@@ -131,7 +147,7 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
       eachFile: true,
     }];
     commands = commands.flatMap((row) => (row === sweeps[0] ? near : isUnitSweep(row) ? [] : [row]));
-    if (further > 0) leftToCi.push({ what: `${further} unit test ${further === 1 ? 'file' : 'files'} further along the imports`, where: 'Checks' });
+    if (further > 0) leftToCi.push({ what: `${further} unit test ${further === 1 ? 'file' : 'files'} further along the imports`, where: 'Checks, or main' });
   }
 
   // The mapping plans one row of Rust tests at most: the bridge stands in for the crates' own.

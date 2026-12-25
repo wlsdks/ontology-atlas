@@ -2,6 +2,7 @@ use super::*;
 use std::fs;
 use std::process::Command;
 
+use crate::git::test_support::presses::git_init_project;
 use crate::vault::{EnforcedScope, grant_source_root};
 
 /// A Git work tree at `<base>/project` holding an Atlas-made `atlas/` folder: the folder granted as

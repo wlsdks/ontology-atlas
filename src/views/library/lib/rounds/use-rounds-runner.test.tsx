@@ -13,13 +13,14 @@ import {
   type RoundStore,
   createMapCheckStore,
   createMemoryRoundStore,
+  createRoundLedger,
   createRoundStore,
   nextDueAt,
   roundFingerprint,
 } from '@/entities/library-round';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
-import { memoryFinishedCheck, memoryRoundLedger, turnsUntilRead, writtenPasses } from '@/tests/helpers/round-files';
+import { ledgerThroughRust, memoryFinishedCheck, memoryRoundLedger, turnsUntilRead, writtenPasses } from '@/tests/helpers/round-files';
 
 import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
@@ -62,6 +63,7 @@ const h = vi.hoisted(() => ({
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
   undo: vi.fn(),
+  recover: vi.fn(async (): Promise<unknown> => null),
   /** Folders an answer is on its way into. */
   answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
 }));
@@ -79,6 +81,7 @@ vi.mock('@/widgets/acp-chat-panel', () => ({
 vi.mock('@/shared/lib/git/tauri-recheck', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/git/tauri-recheck')>()),
   gitRecheckUndo: h.undo,
+  gitRecheckRecover: h.recover,
 }));
 vi.mock('@/entities/vault-session', async () => ({
   ownWrite: (await import('@/entities/vault-session/model/local-vault/own-write')).ownWrite,
@@ -715,6 +718,41 @@ describe('the clock, the lock and the folder', () => {
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
   });
 
+  it('runs the due schedules beside one of a kind it does not know', async () => {
+    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
+    const newer = { id: 'n', name: 'Nightly tidy', kind: 'tidy', enabled: true, nextDueAt: '2026-09-28T06:00:00.000Z' };
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [newer, mark] }));
+    allowHere(mark);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
+    expect(result.current.state?.newer).toEqual([newer]);
+    expect(JSON.parse(store().text()!).rounds).toContainEqual(newer);
+  });
+
+  it('holds a due round that may ask an agent until the sign-in check has answered, and runs the others', async () => {
+    const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
+    const redraft = at('redraft', { kind: 'consistency', onStale: 'redraft' });
+    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review, redraft, mark] }));
+    for (const round of [review, redraft, mark]) allowHere(round);
+    h.session = scriptedSession([], []);
+    const signIn = Promise.withResolvers<unknown[]>();
+    const { detectAcpRuntimes } = await import('@/shared/lib/agent-chat/tauri-acp');
+    vi.mocked(detectAcpRuntimes).mockResolvedValueOnce([]).mockReturnValueOnce(signIn.promise as ReturnType<typeof detectAcpRuntimes>);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    await settle();
+    expect(result.current.agent).toBe('checking');
+    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
+    await act(async () => signIn.resolve([READY_CLAUDE]));
+    await advance(60_000);
+    await settle();
+    expect(lines().map((line) => [line.roundId, line.outcome])).toEqual([['mark', 'held'], ['redraft', 'held'], ['r', 'reviewed']]);
+  });
+
   it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {
     const recheck = at('r', { kind: 'recheck', nextDueAt: '2026-09-28T02:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [recheck] }));
@@ -1145,7 +1183,7 @@ describe('the clock, the lock and the folder', () => {
     expect(judged).toEqual([started, null]);
   });
 
-  it('stops an agent turn when its folder is left: the line stays there, and the next folder runs its own', async () => {
+  it('stops an agent turn when its folder is left: the run is spent there, and the next folder runs its own', async () => {
     const review = at('r');
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
     h.runtimes = [READY_CLAUDE];
@@ -1159,12 +1197,166 @@ describe('the clock, the lock and the folder', () => {
     await switchFolder(rerender);
     expect((h.session as Session).stop).toHaveBeenCalled();
     expect(writtenPasses(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
-    expect((await leftStore.read()).state.rounds[0]).toEqual(review);
+    const left = (await leftStore.read()).state.rounds[0]!;
+    expect(left.started).toBeUndefined();
+    expect(Date.parse(left.nextDueAt)).toBeGreaterThan(Date.now());
     expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
     expect(result.current.ledger).toEqual({ status: 'read', newer: 0, damaged: 0, entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
     await advance(2_100);
     expect(lines().map((line) => line.roundId)).toEqual(['new-folder-check']);
     expect(result.current.running).toBeNull();
+  });
+
+  describe('a round is paid for once', () => {
+    const daily = at('daily', { cadence: { daily: '03:00', weekdaysOnly: false }, nextDueAt: '2026-09-28T03:00:00.000Z' });
+    type Files = { rounds: string | null; ledger: string | null };
+    const holding = (round: RoundRecord): Files => ({ rounds: JSON.stringify({ v: 1, rounds: [round] }), ledger: null });
+    const history = (files: Files) => writtenPasses(files.ledger).map((line) => line.note ?? line.outcome);
+
+    /** One start of Atlas over `files`, closed after `steps` of what it writes and asks: nothing it waits for then answers. */
+    function openAtlas(files: Files, steps = Infinity) {
+      let last = 'nothing';
+      let turns = 0;
+      const closed = () => new Promise<never>(() => {});
+      const step = (name: string) => {
+        if (steps <= 0) return false;
+        steps -= 1;
+        last = name;
+        return true;
+      };
+      const file = (name: keyof Files) => ({
+        read: async () => (steps > 0 ? files[name] : closed()),
+        write: async (text: string) => {
+          if (!step(`${name} written`)) return closed();
+          files[name] = text;
+          return steps > 0 ? undefined : closed();
+        },
+      });
+      h.store = createRoundStore(file('rounds'));
+      h.ledger = createRoundLedger(file('ledger'), async () => (steps > 0 ? ledgerThroughRust(files.ledger) : closed()));
+      const session = scriptedSession([], []);
+      const answer = session.send;
+      h.session = {
+        ...session,
+        send: vi.fn(async () => {
+          if (!step('agent asked')) return closed();
+          turns += 1;
+          return step('agent answered') ? answer() : closed();
+        }),
+      };
+      const view = renderHook(() => useRoundsRunner(), { wrapper });
+      return { view, turns: () => turns, last: () => last, isOver: () => steps > 0 };
+    }
+
+    async function runDueRounds() {
+      await settle();
+      await advance(2_100);
+      await settle();
+      await advance(1_000);
+      await settle();
+    }
+
+    beforeEach(() => {
+      h.runtimes = [READY_CLAUDE];
+      allowHere(daily);
+    });
+
+    it('asks an agent at most once and leaves one line, wherever Atlas was closed', async () => {
+      const table: [string, number, string[]][] = [];
+      for (let steps = 0, isWhole = false; !isWhole; steps += 1) {
+        vi.setSystemTime(new Date('2026-09-28T09:10:00.000Z'));
+        const files = holding(daily);
+        const first = openAtlas(files, steps);
+        await runDueRounds();
+        isWhole = first.isOver();
+        first.view.unmount();
+        const second = openAtlas(files);
+        await runDueRounds();
+        table.push([first.last(), first.turns() + second.turns(), history(files)]);
+        expect(JSON.parse(files.rounds!).rounds[0].started).toBeUndefined();
+        second.view.unmount();
+      }
+      expect(table).toEqual([
+        ['nothing', 1, ['reviewed']],
+        ['rounds written', 0, ['cut-short']],
+        ['agent asked', 1, ['cut-short']],
+        ['agent answered', 1, ['cut-short']],
+        ['ledger written', 1, ['reviewed']],
+        ['rounds written', 1, ['reviewed']],
+        ['rounds written', 1, ['reviewed']],
+      ]);
+    });
+
+    it('is not run again when its folder is left in the middle and opened again', async () => {
+      const review = at('r', { cadence: daily.cadence });
+      const left = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
+      const leftLedger = h.ledger;
+      h.store = left;
+      allowHere(review);
+      const session = h.session as Session;
+      const { rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+      await runDueRounds();
+      expect(session.start).toHaveBeenCalledTimes(1);
+      await switchFolder(rerender);
+      h.store = left;
+      h.ledger = leftLedger;
+      h.vault = { ...h.vault, handle: noWiki };
+      rerender();
+      await runDueRounds();
+      await advance(60_000);
+      expect(session.start).toHaveBeenCalledTimes(1);
+      expect(lines().map((line) => line.note)).toEqual(['stopped']);
+    });
+
+    it('gives a recheck that was put back no second line', async () => {
+      const files = holding(at('r', { kind: 'recheck', nextDueAt: '2099-01-01T00:00:00.000Z', started: { id: 'run-1', at: '2026-09-28T03:00:00.000Z' } }));
+      h.recover.mockResolvedValueOnce({ roundId: 'r', passId: 'run-1', restored: ['capabilities/checkout.md'] });
+      openAtlas(files);
+      await settle();
+      expect(writtenPasses(files.ledger)).toMatchObject([{ id: 'run-1', recheck: { error: 'interrupted', restored: 1 } }]);
+      expect(JSON.parse(files.rounds!).rounds[0].started).toBeUndefined();
+    });
+
+    it('tells the run an earlier Atlas left before Run now starts another', async () => {
+      const files = holding({ ...daily, nextDueAt: '2099-01-01T00:00:00.000Z', started: { id: 'run-1', at: '2026-09-28T03:00:00.000Z' } });
+      const recovering = Promise.withResolvers<null>();
+      h.recover.mockReturnValueOnce(recovering.promise);
+      const { view } = openAtlas(files);
+      await settle();
+      act(() => view.result.current.runNow('daily'));
+      await settle();
+      expect(history(files)).toEqual([]);
+      recovering.resolve(null);
+      await runDueRounds();
+      expect(history(files)).toEqual(['cut-short', 'reviewed']);
+    });
+
+    it('asks no agent while rounds.json refuses the write, names the file and does not try again each minute', async () => {
+      h.store = createRoundStore({
+        read: async () => holding(daily).rounds,
+        write: async () => {
+          throw new Error('read-only volume');
+        },
+      });
+      const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+      await runDueRounds();
+      await advance(3 * 60_000);
+      expect((h.session as Session).start).not.toHaveBeenCalled();
+      expect(lines()).toMatchObject([{ outcome: 'failed', agentTurns: 0, summary: '.ontology-atlas/rounds.json was not saved, so no agent was asked' }]);
+      expect(result.current.unrecorded.get('daily')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
+    });
+
+    it('takes no mark for a run that asks no agent', async () => {
+      const check = at('c', { kind: 'consistency', onStale: 'mark' });
+      const written: string[] = [];
+      let text = JSON.stringify({ v: 1, rounds: [check] });
+      h.store = createRoundStore({ read: async () => text, write: async (next) => { written.push(text = next); } });
+      allowHere(check);
+      renderHook(() => useRoundsRunner(), { wrapper });
+      await runDueRounds();
+      expect(lines().map((line) => line.outcome)).toEqual(['held']);
+      expect(written.filter((state) => state.includes('"started"'))).toEqual([]);
+    });
   });
 
   it('stops an agent turn when its permission on this computer is taken back, and allows it no further tool', async () => {

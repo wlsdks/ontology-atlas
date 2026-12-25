@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentTurnEvent, AgentTurnRequest } from './agent-turn-protocol';
+import type { AgentTurnEvent, AgentTurnGateArgs, AgentTurnRequest } from './agent-turn-protocol';
 
 /** The app's runtime: commands answered by `run`, and each turn's channel kept so a test can speak on it. */
 const runtime = vi.hoisted(() => {
@@ -21,16 +21,20 @@ const runtime = vi.hoisted(() => {
 });
 vi.mock('@tauri-apps/api/core', () => ({ invoke: runtime.invoke, isTauri: runtime.isTauri, Channel: runtime.Channel }));
 
-import { runAgentTurn } from './tauri-agent-turn';
+import { runAgentTurn as runTurn } from './tauri-agent-turn';
+
+const runAgentTurn = (args: Omit<Parameters<typeof runTurn>[0], 'asksEveryWrite'> & { asksEveryWrite?: () => boolean }) =>
+  runTurn({ asksEveryWrite: () => false, ...args });
 
 const TURN: AgentTurnRequest = {
   conversationId: 'c1', vaultPath: '/vault', provider: 'anthropic', baseUrl: null, model: null,
   system: 'system', question: 'question', screenContextBlock: '<screen_context></screen_context>', construction: false,
 };
-const READ_CALL: AgentTurnEvent = { seq: 2, kind: 'toolCall', callId: 'toolu_1', name: 'get_concepts', args: { slugs: ['a'] }, gate: 'read', previews: false };
+const WRITE_CALL: AgentTurnEvent = { seq: 2, kind: 'toolCall', callId: 'toolu_1', name: 'patch_concept', args: { slug: 'a' }, gate: 'write', previews: false };
 const RESULT: AgentTurnEvent = { seq: 3, kind: 'toolResult', callId: 'toolu_1', name: 'get_concepts', args: { slugs: ['a'] }, target: '1 slugs', sentChars: 10, outcome: 'ok', summary: 'get_concepts 1 slugs', applied: false };
 const SENT: AgentTurnEvent = { seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 100, auditCount: 1 };
 const commands = () => runtime.invoke.mock.calls.map(([command]) => command);
+const gateAnswers = () => runtime.invoke.mock.calls.flatMap(([command, args]) => (command === 'agent_turn_gate' ? [args as unknown as AgentTurnGateArgs] : []));
 const emit = (event: AgentTurnEvent) => runtime.channels.at(-1)!.onmessage(event);
 
 /** `agent_turn` answers once `finish` is called, as the app does when the turn has ended. */
@@ -59,32 +63,29 @@ describe('runAgentTurn', () => {
     expect(runtime.invoke).not.toHaveBeenCalled();
   });
 
-  it('hands the events over one at a time in order, and sends a gate answer under the turn\'s ticket', async () => {
+  it('answers each question about the setting when it comes, after the events before it, under the turn\'s ticket', async () => {
     const finish = appTurn();
     const seen: string[] = [];
-    const gate = Promise.withResolvers<{ kind: 'read'; send: boolean }>();
+    let asks = false;
     const ended = runAgentTurn({
       turn: TURN,
       signal: new AbortController().signal,
-      onEvent: async (event) => {
-        seen.push(`start:${event.kind}`);
-        const answer = event.kind === 'toolCall' ? await gate.promise : undefined;
-        seen.push(`end:${event.kind}`);
-        return answer;
-      },
+      onEvent: (event) => { seen.push(event.kind); },
+      asksEveryWrite: () => { seen.push('read the setting'); return asks; },
     });
     await vi.waitFor(() => expect(runtime.channels).toHaveLength(1));
     expect(runtime.invoke).toHaveBeenCalledWith('agent_turn', { requestId: 'request-1', turn: TURN, events: runtime.channels[0] });
     emit(SENT);
-    emit(READ_CALL);
-    emit(RESULT);
-    await vi.waitFor(() => expect(seen).toEqual(['start:sent', 'end:sent', 'start:toolCall']));
-    gate.resolve({ kind: 'read', send: true });
-    emit({ seq: 4, kind: 'done' });
+    emit(WRITE_CALL);
+    emit({ seq: 3, kind: 'settingAsked', question: 1 });
+    await vi.waitFor(() => expect(gateAnswers()).toEqual([{ requestId: 'request-1', question: 1, asksEveryWrite: false }]));
+    asks = true;
+    emit({ seq: 4, kind: 'settingAsked', question: 2 });
+    emit({ seq: 5, kind: 'done' });
     finish.resolve(null);
     expect(await ended).toBe('ended');
-    expect(seen).toEqual(['start:sent', 'end:sent', 'start:toolCall', 'end:toolCall', 'start:toolResult', 'end:toolResult', 'start:done', 'end:done']);
-    expect(runtime.invoke).toHaveBeenCalledWith('agent_turn_gate', { requestId: 'request-1', callId: 'toolu_1', answer: { kind: 'read', send: true } });
+    expect(seen).toEqual(['sent', 'toolCall', 'settingAsked', 'read the setting', 'settingAsked', 'read the setting', 'done']);
+    expect(gateAnswers().at(-1)).toEqual({ requestId: 'request-1', question: 2, asksEveryWrite: true });
   });
 
   it('drops a repeated event and anything after the end', async () => {
@@ -101,20 +102,22 @@ describe('runAgentTurn', () => {
     expect(onEvent.mock.calls.map(([event]) => (event as AgentTurnEvent).kind)).toEqual(['sent', 'done']);
   });
 
-  it('refuses the call when deciding its gate failed, so nothing is read or written', async () => {
+  it('says that every write asks when the setting cannot be read, and once the turn is stopped', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const finish = appTurn();
-    const ended = runAgentTurn({
-      turn: TURN,
-      signal: new AbortController().signal,
-      onEvent: (event) => { if (event.kind === 'toolCall') throw new Error('policy unreadable'); },
-    });
+    const controller = new AbortController();
+    const asksEveryWrite = vi.fn((): boolean => { throw new Error('setting unreadable'); });
+    const ended = runAgentTurn({ turn: TURN, signal: controller.signal, onEvent: vi.fn(), asksEveryWrite });
     await vi.waitFor(() => expect(runtime.channels).toHaveLength(1));
-    emit({ ...READ_CALL, seq: 1, gate: 'write', name: 'patch_concept' });
-    emit({ seq: 2, kind: 'done' });
+    emit({ seq: 1, kind: 'settingAsked', question: 1 });
+    await vi.waitFor(() => expect(gateAnswers()).toHaveLength(1));
+    asksEveryWrite.mockImplementation(() => false);
+    controller.abort();
+    emit({ seq: 2, kind: 'settingAsked', question: 2 });
+    emit({ seq: 3, kind: 'cancelled' });
     finish.resolve(null);
     await ended;
-    expect(runtime.invoke).toHaveBeenCalledWith('agent_turn_gate', { requestId: 'request-1', callId: 'toolu_1', answer: { kind: 'write', apply: false, mayPreview: false } });
+    expect(gateAnswers().map((answer) => answer.asksEveryWrite)).toEqual([true, true]);
   });
 
   it('starts nothing when Stop comes before the ticket, and cancels that ticket', async () => {

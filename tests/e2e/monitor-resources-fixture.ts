@@ -24,10 +24,10 @@ const minutesAgo = (minutes: number) => Math.floor(Date.now() / 1000) - minutes 
 
 /** A server on one port, its program running for as many minutes as `minutes`; `null`: macOS did not say. */
 const server = (port: number, holder: PortRow["holder"], minutes: number | null, patch: Partial<PortRow>): PortRow => ({
-  ports: [port], holder, tool: "node", name: null, script: null, processes: 1, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stop: null, ...patch,
+  ports: [port], holder, tool: "node", name: null, script: null, processes: 1, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
 });
-export const sessionPort = (port: number, pid: number, offerId: number | null, patch: Partial<PortRow> = {}): PortRow =>
-  server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stop: offerId === null ? null : { id: offerId }, ...patch });
+export const sessionPort = (port: number, pid: number, stopPid: number | null, patch: Partial<PortRow> = {}): PortRow =>
+  server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stopPid, ...patch });
 export const outsidePort = (port: number, name: string | null, patch: Partial<PortRow> = {}): PortRow =>
   server(port, { kind: "outside" }, 3, { tool: name === null ? "node" : "other", name, ...patch });
 
@@ -134,4 +134,6 @@ export async function openResources(page: Page, load: LoadRead, options: OpenOpt
   await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load, ...rest });
   await page.getByTestId("monitor-tab-resources").click();
   await page.getByTestId("monitor-port").first().waitFor();
+  // The disk's answer comes after the ports and settles how far down they stand.
+  await page.getByTestId("monitor-disk-pending").waitFor({ state: "detached" });
 }

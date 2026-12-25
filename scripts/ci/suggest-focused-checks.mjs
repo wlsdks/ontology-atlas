@@ -9,11 +9,13 @@ import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { computeVaultFreshnessDrift, readVaultDocs, staleNodeLines } from '../lib/vault/vault-freshness-drift.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
@@ -32,6 +34,7 @@ const SHARED_AGENT_CONFIG_PATTERNS = [
   /^\.codex\/(?:config\.toml|hooks\.json)$/,
   /^\.codex\/hooks\/(?:block-npm-publish|inject-ontology-summary)\.sh$/,
 ];
+const VAULT = 'docs/ontology';
 const LOCAL_AGENT_STATE_PREFIXES = ['.agents/', '.codex/'];
 
 /**
@@ -754,8 +757,9 @@ export function runSuggestFocusedChecks({
     if (commentOnlyPaths.length > 0) {
       stdout.write(`[focused-checks] ${commentOnlyPaths.length} file(s) changed only in comments or formatting; their tests are skipped\n`);
     }
-    const mapped = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
-    const suggested = wide ? mapped : narrowToLocalRun(mapped, { commentOnlyPaths });
+    const known = baseRev ? knownAgainst(baseRev, paths, { root: cwd }) : undefined;
+    const mapped = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths, known });
+    const suggested = wide ? mapped : narrowToLocalRun(mapped, { commentOnlyPaths, known });
     const quarantine = withoutQuarantinedChecks(suggested.commands, registry ?? readQuarantine({ root: cwd }));
     if (quarantine.held.length > 0) {
       stdout.write(`[focused-checks] ${quarantine.held.length} quarantined file(s) left out, as CI leaves them: ${quarantine.held.join(', ')}\n`);
@@ -767,6 +771,7 @@ export function runSuggestFocusedChecks({
     // can only fail.
     const listed = slice ? suggestions : { ...suggestions, commands: collapsePlaywrightCommands(suggestions.commands) };
     stdout.write(`${formatFocusedCheckSuggestions(listed)}\n`);
+    if (!explicit) stdout.write(staleVaultNodes(cwd, paths));
     if (!run) {
       // `--run` builds it itself, right before the first check that runs it.
       const runsSiteData = siteDataRunner(cwd, testReach);
@@ -785,6 +790,13 @@ export function runSuggestFocusedChecks({
     stderr.write(`[focused-checks] ${message}\n`);
     return 2;
   }
+}
+
+/** The nodes of this repository's vault whose source the change edits and whose note it leaves alone; CI's run names the same ones. */
+function staleVaultNodes(cwd, changedFiles) {
+  const { staleNodes } = computeVaultFreshnessDrift({ docs: readVaultDocs(resolve(cwd, VAULT), cwd), changedFiles, vaultDir: VAULT });
+  if (staleNodes.length === 0) return '';
+  return `[focused-checks] ${staleNodes.length} vault note(s) describe code this change edits; update one whose text is no longer true:\n${staleNodeLines(staleNodes).map((line) => `  ${line}\n`).join('')}`;
 }
 
 export function stripLeadingSeparator(argv = []) {
@@ -807,8 +819,8 @@ Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
 --deleted=<path>, --help and -h. The unit tests are the changed ones and those
 nearest to each changed file along its importers; the Rust tests are those of
 the changed crates and app modules, with the direct users of a changed file that
-holds macOS code. The pull request's CI runs the unit tests further away and the
-portable crates; the other Rust tests run on main, up to four hours after the
+holds macOS code. The pull request's CI runs the unit tests within two imports and the
+portable crates; main's next run starts the tests further away; the other Rust tests run on main, up to four hours after the
 merge. --wide runs them all here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
 per-file gates, the unit tests above, every contract test, typecheck and the

@@ -1,18 +1,20 @@
 import type { Page } from '@playwright/test';
 
-import type { AgentTurnEvent, AgentTurnRequest, ApplyHeldArgs, GateAnswer } from '@/shared/lib/llm-connection/agent-turn-protocol';
+import type { AgentTurnEvent, AgentTurnRequest, ApplyHeldArgs } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 /**
  * The app's API-key agent turn inside the faked app runtime of a browser spec: each `agent_turn`
- * replays a recorded event stream on its channel, waits at every gated tool call for the panel's
- * `agent_turn_gate` answer, and keeps what the panel sent. Stop (`llm_chat_cancel`) ends the turn
+ * replays a recorded event stream on its channel, asks the panel for its setting before every write
+ * (`agent_turn_gate`), and keeps what the panel sent. A recording holds the runner's steps alone, so
+ * what the app says of the turn's undo and of a write that waits is added here. Stop (`llm_chat_cancel`) ends the turn
  * as the app does: a recorded stop plays out its own ending, any other stream ends `cancelled`.
  * The runner's own rules are proven in `src-tauri/src/llm/agent_turn/`.
  */
 
 export interface AgentTurnPlayerState {
   requests: AgentTurnRequest[];
-  gateAnswers: { callId: string; answer: GateAnswer }[];
+  /** The panel's answers, in order: whether Ask before every write is on. */
+  asksEveryWrite: boolean[];
   applied: ApplyHeldArgs[];
   cancelled: number;
   /** True while the first turn waits before the held event. */
@@ -39,7 +41,7 @@ export async function installAgentTurnPlayer(
     let releaseHold: (() => void) | null = null;
     const state: AgentTurnPlayerState = {
       requests: [],
-      gateAnswers: [],
+      asksEveryWrite: [],
       applied: [],
       cancelled: 0,
       holding: false,
@@ -48,7 +50,7 @@ export async function installAgentTurnPlayer(
     (window as unknown as PlayerWindow).__agentTurnPlayer = state;
     const stopped = new Map<string, () => void>();
     const stops = new Set<string>();
-    const gates = new Map<string, (answer: GateAnswer) => void>();
+    const questions = new Map<number, (asks: boolean) => void>();
     let tickets = 0;
 
     /** Resolves when `wait` settles or the turn is stopped, whichever comes first. */
@@ -58,7 +60,11 @@ export async function installAgentTurnPlayer(
       void wait.then(resolve);
     });
 
+    type Said = AgentTurnEvent extends infer Event ? Event extends { seq: number } ? Omit<Event, 'seq'> : never : never;
     async function play(requestId: string, stream: AgentTurnEvent[], channel: { onmessage(event: AgentTurnEvent): void }, holdAt: number | undefined) {
+      let seq = 0;
+      const say = (event: Said) => channel.onmessage({ ...event, seq: ++seq } as AgentTurnEvent);
+      say({ kind: 'undoOpened', unavailable: null });
       for (const [index, event] of stream.entries()) {
         if (event.seq === holdAt && !stops.has(requestId)) {
           state.holding = true;
@@ -68,14 +74,15 @@ export async function installAgentTurnPlayer(
         if (stops.has(requestId)) {
           const rest = stream.slice(index);
           const recordedStop = rest.at(-1)?.kind === 'cancelled';
-          for (const late of recordedStop ? rest : [{ seq: event.seq, kind: 'cancelled' } as AgentTurnEvent]) channel.onmessage(late);
+          for (const late of recordedStop ? rest : [{ seq: event.seq, kind: 'cancelled' } as AgentTurnEvent]) say(late);
           return;
         }
-        const answered = event.kind === 'toolCall' && event.gate !== null
-          ? new Promise<GateAnswer>((resolve) => { gates.set(event.callId, resolve); })
-          : null;
-        channel.onmessage(event);
-        await (answered ? untilStopped(requestId, answered) : Promise.resolve());
+        say(event);
+        if (event.kind !== 'toolCall' || event.gate !== 'write') continue;
+        const question = questions.size + 1;
+        const answered = new Promise<boolean>((resolve) => { questions.set(question, resolve); });
+        say({ kind: 'settingAsked', question });
+        if (await untilStopped(requestId, answered)) say({ kind: 'writeWaits', callId: event.callId, because: 'ask-every-write', files: null });
       }
     }
 
@@ -96,12 +103,10 @@ export async function installAgentTurnPlayer(
         return play(String(args.requestId), stream, args.events as { onmessage(event: AgentTurnEvent): void }, turnIndex === 0 ? holdBeforeSeq : undefined).then(() => null);
       }
       if (command === 'agent_turn_gate') {
-        const callId = String(args.callId);
-        const waiting = gates.get(callId);
-        if (!waiting) return Promise.resolve(false);
-        gates.delete(callId);
-        state.gateAnswers.push({ callId, answer: args.answer as GateAnswer });
-        waiting(args.answer as GateAnswer);
+        const answer = questions.get(Number(args.question));
+        if (!answer) return Promise.resolve(false);
+        state.asksEveryWrite.push(args.asksEveryWrite as boolean);
+        answer(args.asksEveryWrite as boolean);
         return Promise.resolve(true);
       }
       if (command === 'vault_agent_apply_held') {
@@ -121,8 +126,8 @@ export async function installAgentTurnPlayer(
 
 export function agentTurnPlayerState(page: Page): Promise<Omit<AgentTurnPlayerState, 'release'>> {
   return page.evaluate(() => {
-    const { requests, gateAnswers, applied, cancelled, holding } = (window as unknown as PlayerWindow).__agentTurnPlayer;
-    return { requests, gateAnswers, applied, cancelled, holding };
+    const { requests, asksEveryWrite, applied, cancelled, holding } = (window as unknown as PlayerWindow).__agentTurnPlayer;
+    return { requests, asksEveryWrite, applied, cancelled, holding };
   });
 }
 

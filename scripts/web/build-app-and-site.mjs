@@ -21,7 +21,7 @@ const SKIP_TYPECHECK = 'ATLAS_BUILD_SKIP_TYPECHECK';
 export const ROUTE_TREES = Object.freeze(['src/app/route-tree.gen.ts', 'src/app/app-route-tree.gen.ts']);
 
 /** First loads at or under these sizes, in KB of brotli: what the installed app's map and the download page cost. */
-export const FIRST_LOAD_BUDGET_KB = Object.freeze({ app: 1001, site: 462 });
+export const FIRST_LOAD_BUDGET_KB = Object.freeze({ app: 920, site: 462 });
 /** The route module whose chunks the app's map loads first, and the website page its budget reads. */
 export const APP_MAP_ROUTE = 'src/app/routes/$locale/_app/topology';
 export const SITE_BUDGET_PAGE = 'en/download';

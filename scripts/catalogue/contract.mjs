@@ -44,14 +44,15 @@ function readFile(text) {
     if (ts.isTypeAliasDeclaration(statement)) types.set(statement.name.text, statement.type);
     if (!ts.isInterfaceDeclaration(statement)) continue;
     for (const member of statement.members) {
-      const part = (name) => member.type.members.find((one) => one.name.getText() === name)?.type;
+      const part = (name) => member.type.members.find((one) => one.name.getText() === name).type;
+      const kind = part('kind').literal.text;
       operations.push({
         name: member.name.getText(),
         summary: ts.getJSDocCommentsAndTags(member).map((doc) => ts.getTextOfJSDocComment(doc.comment)).join(' '),
-        kind: part('kind').literal.text,
+        kind,
         input: part('input'),
-        // What an act answers is what each target became.
-        output: part('output') ?? part('did'),
+        // An act answers twice: what its offer shows, and what each target it changed says it did.
+        outputs: (kind === 'act' ? ['shown', 'did'] : ['output']).map(part),
         codes: wordsOf(part('code')),
       });
     }
@@ -96,15 +97,15 @@ export function operationsOf(root) {
     const types = new Map([...everyType, ...own]);
     const place = places.get(id);
     if (operations.length > 0 && !place) throw new Error(`${contract} has operations and no domain \`${id}\` lists any: delete the file, or name it for its domain`);
-    return operations.map(({ name, summary, kind, input, output }) => ({
+    return operations.map(({ name, summary, kind, input, outputs }) => ({
       name,
       summary,
       kind,
       domain: id,
       takes: fieldsUnder(input, types),
-      answers: fieldsUnder(output, types),
+      answers: [...new Set(outputs.flatMap((output) => fieldsUnder(output, types)))],
       input: input.getText(),
-      output: output.getText(),
+      output: outputs.map((output) => output.getText()).join(', then '),
       file: `${place.operations}/${name}.rs`,
     }));
   });

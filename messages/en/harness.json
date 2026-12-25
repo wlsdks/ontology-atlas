@@ -555,7 +555,7 @@
         },
         "push": {
           "name": "Push",
-          "when": "Runs before commits leave this computer. A failure stops the push."
+          "when": "Runs before commits leave this computer. A failure stops a push from the terminal or an agent. A push from Atlas skips them."
         },
         "pullRequest": {
           "name": "Pull request",

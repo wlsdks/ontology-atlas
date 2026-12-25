@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
 
 import { lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
-import { parseWalkArgs, walkConfig } from "./walk.mjs";
+import { bundleEnvironment, parseWalkArgs, walkConfig } from "./walk.mjs";
 
 test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
   assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
@@ -56,4 +57,8 @@ test("a time of ps is read as seconds, hours and days too", () => {
   assert.equal(cpuSeconds("1:02.50"), 62.5);
   assert.equal(cpuSeconds("2:00:01"), 7201);
   assert.equal(cpuSeconds("1-00:00:01"), 86_401);
+});
+
+test("the hidden app starts with the settings macOS gives the app a person opens", { skip: process.platform !== "darwin" }, () => {
+  assert.equal(bundleEnvironment(path.join(import.meta.dirname, "../../src-tauri/Info.plist")).MallocLargeCache, "0");
 });

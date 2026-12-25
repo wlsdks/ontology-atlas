@@ -16,8 +16,12 @@ const HOLDS = {
   'not a Git repository': 'git-not-a-repository',
   "a filter only this repository's own config names": 'git-repository-filter',
   "a signing program this repository's own config names": 'git-repository-signer',
-  'no name or email for commits': 'git-identity-missing',
+  'no name or email for commits': 'git-identity-asked',
 } as const;
+
+/** Whether Git refused only for want of a name and email, which the page can ask for itself. */
+export const isForWantOfName = (hold: { reason: 'branch' | 'git' | 'refused'; detail: string } | null | undefined): boolean =>
+  hold?.reason === 'git' && isKnown(hold.detail) && HOLDS[hold.detail] === 'git-identity-asked';
 
 const isKnown = (detail: string): detail is keyof typeof HOLDS => Object.hasOwn(HOLDS, detail);
 

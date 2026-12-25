@@ -17,7 +17,7 @@ all old code at once would have stopped every other change.
 
 ## What we did
 
-A test reads the shipped Rust source and holds the rules (`src-tauri/crates/act-door/tests/`). Code that
+A test reads the shipped Rust source and holds the rules (`src-tauri/crates/source-rules/tests/`). Code that
 broke a rule on the first day is listed by name in `src-tauri/shrinking-lists.toml`. A new offender
 fails the check. So does a listed one that is gone, until its line is removed.
 

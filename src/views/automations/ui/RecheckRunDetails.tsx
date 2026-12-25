@@ -13,13 +13,14 @@ import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
-import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
+import { isForWantOfName, useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { Button, Chip, CloseButton, Dialog, DialogBody, DialogFooter, RowButton } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { formatRecheckSize } from '../model/recheck-size';
 import { automationDate } from './automation-date';
+import { NameForRuns } from './NameForRuns';
 
 const WARNING = 'text-[color:var(--color-amber-source-a90)]';
 
@@ -121,6 +122,8 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const [chosen, setChosen] = useState<string | null>(recheck.concepts[0]?.path ?? null);
   const [pending, setPending] = useState<string | null>(null);
   const [answer, setAnswer] = useState<RecheckLine | null>(null);
+  /** The undo Git held back for want of a name, to give again once it has one. */
+  const [nameless, setNameless] = useState<Parameters<typeof undo> | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   // The row focus returns to once an undo has answered, one object per answer. An undone row moves
   // to the Undone group, a new element; a frame can fire before the commit that moves it and focus
@@ -144,6 +147,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     const result = await onUndo(entry.id, paths).catch((error: unknown): RecheckUndoOutcome => ({ outcome: 'refused', undone: [], skipped: [], detail: toErrorMessage(error) }));
     setPending(null);
     setAnswer(undoAnswer(result));
+    setNameless(result?.outcome === 'held' && isForWantOfName(result.hold) ? [paths, key, returnTo] : null);
     // The runner has read the new ledger before it answers, so this commits with the row's move.
     setReturnFocus(returnTo ? { path: returnTo } : null);
   };
@@ -250,6 +254,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
           </Button>
         ) : null}
       </DialogFooter> : null}
+      {nameless ? <NameForRuns onNamed={() => void undo(...nameless)} /> : null}
     </Dialog>
   </div>;
 }

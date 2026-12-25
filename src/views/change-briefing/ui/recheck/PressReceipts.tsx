@@ -1,15 +1,21 @@
 import { useTranslations } from 'use-intl';
+import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { controlClass } from '@/shared/ui/control-class';
 import { rowKey } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { NoticeLine } from './NoticeLine';
 
 /** The last answer that was written, with its Undo, which brings its question back; and what a press could not do. */
-export function PressReceipts({ board, onUndone }: { board: RecheckBoard; onUndone: (key: string) => void }) {
+export function PressReceipts({ board, onUndone, askedAbove }: {
+  board: RecheckBoard;
+  onUndone: (key: string) => void;
+  /** The scope of the question on screen: a name its answer waits for is asked there, not told here. */
+  askedAbove?: string;
+}) {
   const review = useTranslations('changeBriefing.review');
   const last = Object.entries(board.presses).at(-1);
   // A document with an edit Git has not committed is told where its question is asked.
-  const notices = Object.entries(board.notices).filter(([, notice]) => notice.kind !== 'uncommitted');
+  const notices = Object.entries(board.notices).filter(([scope, notice]) => notice.kind !== 'uncommitted' && !(scope === askedAbove && notice.kind === 'held' && isForWantOfName(board.hold)));
   const rows = [board.triage.first, board.triage.tidy].flatMap(({ groups }) => groups.flatMap((group) => group.rows));
   const edited = new Set(notices.flatMap(([, notice]) => (notice.kind === 'edited' ? notice.keys : [])));
   const editedNames = rows.filter((row) => edited.has(rowKey(row))).map((row) => row.name).join(', ');

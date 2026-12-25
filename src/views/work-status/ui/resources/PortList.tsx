@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 
@@ -13,20 +14,26 @@ import { FolderName, ScriptName } from './ServerNames';
 import { portsText, withKeptLines, type PortLine } from './port-lines';
 import { extraHeight, isLowRow, PORT_LINE, portRowHeight, SHOWN_PORTS } from './port-row-height';
 import { PortSocket } from './PortSocket';
-import { gigabytes, RESOURCE_FORM, type ResourceSize } from './resource-form';
+import { memoryText, RESOURCE_FORM, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 import { SMALL_BUTTON_CLASS } from './small-button';
-import { askToStop, hasEnded, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
+import { askToStop, ENDED, hasEnded, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
 import { StopQuestion } from './StopQuestion';
 import { useOpenFor } from './use-open-for';
 
+const OUTCOME_WORDS = { 'still-running': 'stillRunning', again: 'again', 'port-held': 'portHeld', 'ended-unchecked': 'endedUnchecked', unknown: 'sentUnchecked' } as const;
+const ENDED_ROW = ENDED.map(kind => `[data-status="${kind}"]`).join(', ');
+
 function useOutcomeWords() {
   const t = useTranslations('workStatus.act');
+  const failure = useFailureLookup();
   return ({ question }: StopAnswer, outcome: ServerStop): string => {
-    const values = { port: portsText(question.line), number: question.sessionNumber };
-    if (outcome.status === 'changed') return t('changed');
-    if (outcome.status !== 'stopped') return t(`devServer.${outcome.status}`, values);
-    return outcome.memoryBytes === null ? t('devServer.stopped', values) : t('devServer.result', { ...values, memory: `${gigabytes(outcome.memoryBytes).toFixed(1)} GB` });
+    const values = { port: portsText('ports' in outcome ? outcome : question.line), number: question.sessionNumber };
+    if (outcome.kind === 'not-stopped') return failure(outcome.code === 'target-changed' ? 'server-changed' : outcome.code) ?? t('devServer.notStopped', values);
+    if (outcome.kind !== 'stopped' && outcome.kind !== 'port-closed') return t(`devServer.${OUTCOME_WORDS[outcome.kind]}`, values);
+    const memory = memoryText(outcome.memoryBytes);
+    if (outcome.kind === 'stopped') return memory ? t('devServer.result', { ...values, memory }) : t('devServer.stopped', values);
+    return memory ? t('devServer.portClosedHolds', { ...values, memory }) : t('devServer.portClosed', values);
   };
 }
 
@@ -92,8 +99,8 @@ function LineWords({ line, outcome, stopping, size, low, nowMs }: { line: PortLi
   const ports = <PortNumbers ports={line.ports} low={low} />;
   if (stopping) return <>{ports}<span className="min-w-0 flex-1 truncate">{t('act.devServer.stopping')}</span></>;
   if (outcome) {
-    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.status} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
-    if (outcome.outcome.status !== 'changed') return words;
+    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.kind} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
+    if (outcome.outcome.kind !== 'not-stopped') return words;
     // Its sentence names no port; a narrow row has no room for the ports' column beside it.
     return size === 's' ? <p className="min-w-0 flex-1 text-label leading-label"><span className="mr-1.5 font-mono">:{portsText(line)}</span>{words}</p> : <>{ports}{words}</>;
   }
@@ -102,6 +109,9 @@ function LineWords({ line, outcome, stopping, size, low, nowMs }: { line: PortLi
 
 /** Px of the panel around its rows: the heading above, the air below, and what is left under it. */
 const AROUND_ROWS = 68;
+
+/** Px a question keeps above and below it, in every row but a low one. */
+const QUESTION_AIR = 10;
 
 /** The height left for the rows between the panel's top and the end of the page around it. */
 function useRoomForRows(list: RefObject<HTMLElement | null>): number {
@@ -115,8 +125,8 @@ function useRoomForRows(list: RefObject<HTMLElement | null>): number {
       setRoom(Math.floor(page.clientHeight - top - AROUND_ROWS));
     });
     resized.observe(page);
-    // What stands above the panel moves its top.
-    for (const part of page.children) resized.observe(part);
+    // What stands above the panel, in its own column too, moves its top.
+    for (const part of [...page.children, list.current?.parentElement]) if (part) resized.observe(part);
     return () => resized.disconnect();
   }, [list]);
   return room;
@@ -211,7 +221,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     if (document.activeElement !== row && document.activeElement !== document.body) return;
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
     const place = row ? rows.indexOf(row) : -1;
-    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector('[data-status="stopped"], [data-status="endedUnchecked"]'));
+    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector(ENDED_ROW));
     (next ?? list.current?.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
   });
   const takesFocus = useCallback(() => {
@@ -233,24 +243,24 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
           const stopping = run.stopping?.line.key === line.key;
           const ended = outcome !== null && hasEnded(outcome.outcome);
           const now = present.get(line.key);
-          const offer = ended ? null : (now?.offer ?? null);
+          const server = ended || outcome?.outcome.kind === 'port-closed' ? null : (now?.server ?? null);
           const asked = run.asked?.line.key === line.key ? run.asked : null;
           const tall = asked || outcome ? 0 : extraHeight(line.ports.length);
           const air = (rowHeight - 2 * PORT_LINE) / 2;
           return (
             <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={(session !== null && session.key === selected?.key) || undefined}
               className={cn('-mx-3 flex gap-3 rounded-card px-3 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', tall > 0 ? 'items-start' : 'items-center', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
-              style={{ minHeight: rowHeight + extraHeight(line.ports.length), paddingBlock: tall > 0 ? air : Math.min(10, air) }}>
+              style={{ minHeight: rowHeight + extraHeight(line.ports.length), paddingBlock: tall > 0 ? air : asked && !low ? QUESTION_AIR : Math.min(QUESTION_AIR, air) }}>
               <PortSocket colour={session && !ended ? sessionColour(session.hue) : 'var(--work-unheld)'} />
               {asked ? (
                 <StopQuestion question={asked} narrow={size === 's'} low={low} takesFocus={takesFocus} />
               ) : (
                 <>
                   <LineWords line={line} outcome={outcome} stopping={stopping} size={size} low={low} nowMs={nowMs} />
-                  {session && (offer || stopping) ? (
+                  {session && (server || stopping) ? (
                     <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${t('act.devServer.button')} :${portsText(line)}`} disabled={run.stopping !== null || !offersStand} className={cn('ml-auto flex-none', SMALL_BUTTON_CLASS)}
                       onClick={() => {
-                        if (offer && now) askToStop(root, { line: now, offer, sessionNumber: session.number, step: runningCommandOf(session), notStopped: false });
+                        if (server && now) askToStop(root, { line: now, server, sessionNumber: session.number, step: runningCommandOf(session), refused: null });
                       }}>
                       {t('act.devServer.button')}
                     </Button>

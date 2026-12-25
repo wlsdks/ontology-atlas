@@ -84,6 +84,16 @@ export function workReceipt({
   };
 }
 
+/** The record of an allowed write once it ended. Rust reads one only where both say the same end. */
+export function endedReceipt(receipt: AcpWorkReceipt, result: 'completed' | 'failed' | 'cancelled'): AcpWorkReceipt {
+  return {
+    ...receipt,
+    updatedAt: new Date().toISOString(),
+    result,
+    ...(receipt.writerCorrelation ? { writerCorrelation: { ...receipt.writerCorrelation, terminal: result } } : {}),
+  };
+}
+
 export function terminalMatchesWriter(update: Record<string, unknown>, receipt: AcpWorkReceipt): boolean {
   const meta = update._meta && typeof update._meta === 'object' && !Array.isArray(update._meta)
     ? update._meta as Record<string, unknown> : null;

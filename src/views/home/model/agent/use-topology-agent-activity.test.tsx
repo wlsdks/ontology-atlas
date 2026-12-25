@@ -35,19 +35,30 @@ describe('what the folder says an agent is doing, once its turn ends', () => {
   beforeEach(() => void (heartbeatFile.calls.length = 0));
 
   it('is read again after it is cleared, for a map opened while the turn ran', async () => {
-    mapOpenedWith(heartbeatStatus()).handleAcpTurnActivityChange(null);
+    mapOpenedWith(heartbeatStatus()).handleAcpTurnActivityChange('map', null);
     await waitFor(() => expect(heartbeatFile.calls).toEqual(['clear', 'read again']));
   });
 
   it('is read again after a turn this map followed', async () => {
     const activity = mapOpenedWith(NO_HEARTBEAT);
-    activity.handleAcpTurnActivityChange(PLANNING);
-    activity.handleAcpTurnActivityChange(null);
+    activity.handleAcpTurnActivityChange('map', PLANNING);
+    activity.handleAcpTurnActivityChange('map', null);
+    await waitFor(() => expect(heartbeatFile.calls.slice(-2)).toEqual(['clear', 'read again']));
+  });
+
+  it('goes on while one conversation still works, though another beside it ended', async () => {
+    const activity = mapOpenedWith(NO_HEARTBEAT);
+    activity.handleAcpTurnActivityChange('fix', PLANNING);
+    activity.handleAcpTurnActivityChange('fix:check', PLANNING);
+    activity.handleAcpTurnActivityChange('fix:check', null);
+    await waitFor(() => expect(heartbeatFile.calls).toEqual(['write', 'write', 'write']));
+    expect(activity.acpTurnStartedAtRef.current).not.toBeNull();
+    activity.handleAcpTurnActivityChange('fix', null);
     await waitFor(() => expect(heartbeatFile.calls.slice(-2)).toEqual(['clear', 'read again']));
   });
 
   it('is not read again when no turn was running', async () => {
-    mapOpenedWith(NO_HEARTBEAT).handleAcpTurnActivityChange(null);
+    mapOpenedWith(NO_HEARTBEAT).handleAcpTurnActivityChange('map', null);
     await waitFor(() => expect(heartbeatFile.calls).toEqual(['clear']));
   });
 });

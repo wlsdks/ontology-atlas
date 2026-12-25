@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "This folder has {count, plural, one {# document} other {# documents}}, but no concepts to search yet.",
     "openDocuments": "Open documents",
+    "emptyCustomerFolder": "Here you can find screens by name. Search the words of notes and documents in the Wiki.",
+    "openWiki": "Open the Wiki",
     "screens": {
       "heading": "Screens",
       "names": {
@@ -86,6 +88,7 @@
         "workarounds": "Workarounds"
       },
       "words": {
+        "teach": "job|rules|quotes|replies",
         "today": "this week|due",
         "organizationMap": "graph",
         "flow": "process|steps",
@@ -198,6 +201,7 @@
       "goTo_changes": "Go to Review",
       "goTo_workStatus": "Go to Monitor",
       "goTo_forYou": "Go to Needs you",
+      "goTo_teach": "Go to Teach the AI",
       "goTo_today": "Go to Today",
       "goTo_organizationMap": "Go to map",
       "goTo_flow": "Go to Flow",

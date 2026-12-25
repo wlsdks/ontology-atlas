@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib/cn";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
+import type { ConceptCodeState } from "../model/use-concept-code-states";
 import type { TimelineItem, TimelineSection } from "../model/timeline-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { ConceptGlyph } from "./ConceptGlyph";
@@ -31,12 +32,12 @@ const STEP_CONCEPT_SLOTS = 2;
 function StepConceptNames({
   concepts,
   more,
-  staleIds,
+  codeStates,
   staleLabel,
 }: {
   concepts: readonly { id: string; label: string; kind: string }[];
   more: (count: number) => string;
-  staleIds: ReadonlySet<string>;
+  codeStates: ReadonlyMap<string, ConceptCodeState>;
   staleLabel: string;
 }) {
   const ref = useRef<HTMLSpanElement | null>(null);
@@ -69,7 +70,7 @@ function StepConceptNames({
       {concepts.slice(0, slots).map((concept) => (
         <span key={concept.id} className="inline-flex min-w-0 shrink items-baseline gap-[7px]">
           <span className="self-center">
-            <ConceptGlyph kind={concept.kind} size={13} stale={staleIds.has(concept.id)} staleLabel={staleLabel} />
+            <ConceptGlyph kind={concept.kind} size={13} stale={codeStates.get(concept.id) === "stale"} staleLabel={staleLabel} />
           </span>
           <span className="truncate" title={concept.label} data-step-concept-name="">{concept.label}</span>
         </span>
@@ -210,7 +211,7 @@ export function StepList({
   moreBusy,
   onMore,
   concepts,
-  staleIds,
+  codeStates,
   pendingRows,
   shownPendingPath,
   onSelectPending,
@@ -226,7 +227,7 @@ export function StepList({
   moreBusy: boolean;
   onMore: () => void;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
-  staleIds: ReadonlySet<string>;
+  codeStates: ReadonlyMap<string, ConceptCodeState>;
   pendingRows: readonly PendingRow[];
   shownPendingPath: string | null;
   onSelectPending: (path: string) => void;
@@ -430,7 +431,7 @@ export function StepList({
                   <StepConceptNames
                     concepts={stepConcepts}
                     more={(count) => t("moreSlugs", { count })}
-                    staleIds={staleIds}
+                    codeStates={codeStates}
                     staleLabel={staleLabel}
                   />
                 ) : (

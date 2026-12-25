@@ -1,0 +1,67 @@
+//! Whether a program runs beside the person's shell in a plain terminal, asked before it is closed.
+//!
+//! The kernel lists the processes of this one terminal, and only those are looked at: when each
+//! started, and which file the first one runs. No name, argument or folder is read, and no other
+//! process.
+
+use std::path::PathBuf;
+
+use machine_calls::process_key::{ProcessKey, StartTime};
+use machine_calls::processes::Processes;
+use rustix::termios::LocalModes;
+
+use crate::pseudo_terminal::AtlasSide;
+
+/// What stood in the terminal as the person's first line went to it. All of it came from their
+/// startup files, so none of it is a program they started.
+pub(crate) struct BeforeTheFirstLine {
+    shell: Option<PathBuf>,
+    beside: Vec<(u32, StartTime)>,
+}
+
+impl BeforeTheFirstLine {
+    pub(crate) fn now(computer: &impl Processes, side: &AtlasSide, root: ProcessKey) -> Self {
+        let there = computer.on_terminal(side.device).into_iter();
+        Self {
+            shell: computer.executable(root.pid()),
+            beside: there.filter_map(with_its_start).collect(),
+        }
+    }
+}
+
+/// One look: a yes may be a helper that a prompt runs at that moment. None when it cannot be told.
+pub(crate) fn runs_beside_the_shell(
+    computer: &impl Processes,
+    side: &AtlasSide,
+    root: ProcessKey,
+    before: Option<&BeforeTheFirstLine>,
+) -> Option<bool> {
+    let foreground = rustix::termios::tcgetpgrp(&side.file).ok()?;
+    let settings = rustix::termios::tcgetattr(&side.file).ok()?;
+    let there = computer.on_terminal(side.device);
+    if !there.contains(&root.pid()) {
+        return None;
+    }
+    if u32::try_from(foreground.as_raw_nonzero().get()) != Ok(root.pid()) {
+        return Some(true);
+    }
+    let Some(before) = before else {
+        return Some(false);
+    };
+    // One whose start is not told, as another user's under `sudo`, counts.
+    let was_before =
+        |pid: u32| with_its_start(pid).is_some_and(|program| before.beside.contains(&program));
+    let came_since = |pid: &u32| *pid != root.pid() && !was_before(*pid);
+    if there.iter().any(came_since) {
+        return Some(true);
+    }
+    // After `exec` another program has the shell's number.
+    let is_the_shell = before.shell.is_some() && computer.executable(root.pid()) == before.shell;
+    // A shell that waits for a line edits it itself. One that does not may be in a loop of its own.
+    let edits_a_line = !settings.local_modes.contains(LocalModes::ICANON);
+    (is_the_shell && edits_a_line).then_some(false)
+}
+
+fn with_its_start(pid: u32) -> Option<(u32, StartTime)> {
+    Some((pid, StartTime::of(pid).ok()?))
+}

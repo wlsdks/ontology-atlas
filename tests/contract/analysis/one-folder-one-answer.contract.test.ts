@@ -12,7 +12,7 @@ import { buildFullDetailGroups } from '@/widgets/full-detail';
 import { readConceptReach } from '@/widgets/ontology-map';
 import { resolveGraphAttention } from '@/widgets/ontology-map/flat-graph/attention';
 
-import { readRepositoryFolderFiles } from '../../../scripts/design/look/open-folder-program.mjs';
+import { readRepositoryFolderFiles } from '../../../scripts/design/look/folder-files.mjs';
 import { askServeProgram } from '../../../scripts/design/look/source-text-program.mjs';
 import { FOLDER_SHAPES } from '../../helpers/folder-shapes';
 import { reachThroughRust } from '../../helpers/graph-answers-through-rust';

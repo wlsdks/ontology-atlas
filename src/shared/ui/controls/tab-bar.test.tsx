@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TabBar } from './tab-bar';
 
 const ITEMS = [
@@ -44,6 +44,34 @@ describe('TabBar', () => {
     fireEvent.click(screen.getByRole('tab', { name: /관계/ }));
     expect(onSelect).toHaveBeenCalledWith('relations');
     expect(onReselect).toHaveBeenCalledTimes(1);
+  });
+
+  it('cuts a long label in the toolbar row alone and says it whole on hover', () => {
+    const items = [{ key: 'a', label: 'A job someone named at length', title: 'A job someone named at length' }];
+    const show = (placement?: 'toolbar') => render(<TabBar items={items} activeKey="a" onSelect={() => {}} ariaLabel="tabs" placement={placement} />);
+    show('toolbar');
+    expect(screen.getByRole('tab')).toHaveAttribute('title', items[0]!.title);
+    expect(screen.getByText(items[0]!.label)).toHaveClass('truncate');
+    cleanup();
+    show();
+    expect(screen.getByText(items[0]!.label)).not.toHaveClass('truncate');
+  });
+
+  it('closes a tab by its cross or by Delete, without showing it, and no tab that cannot be closed', () => {
+    const [onClose, onSelect] = [vi.fn(), vi.fn()];
+    render(<TabBar items={[ITEMS[0]!, { ...ITEMS[1]!, close: { label: 'Close', onClose } }]} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);
+    fireEvent.click(screen.getByTitle('Close'));
+    fireEvent.keyDown(screen.getByRole('tab', { name: /관계/ }), { key: 'Delete' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: /개요/ }), { key: 'Delete' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a pinned tab out of the scroll, with a line of its own', () => {
+    const { container } = render(<TabBar items={[{ ...ITEMS[0]!, pinned: true }, ITEMS[1]!]} activeKey="overview" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
+    expect(screen.getByRole('tab', { name: /개요/ })).toHaveClass('sticky');
+    expect(screen.getByRole('tab', { name: /관계/ })).not.toHaveClass('sticky');
+    expect(container.querySelector('[data-selection-indicator]')).toBeNull();
   });
 
   it('renders every tab with its label and engraved count', () => {

@@ -109,11 +109,25 @@ describe('how the open folder stands on the code it cites', () => {
   it('names a connected code folder that cannot be read, and draws no state of its concepts', async () => {
     const away = { root: '/work/code', connected: true, reached: false, cited: true };
     const sources = [{ ...AROUND, cited: false }, away];
+    const untold = [{ concept: 0, source: 1 }];
     api.invoke.mockImplementation(async (command: string, args: unknown) =>
-      command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], sources } : bridgeWithHistory(folder, () => history)(command, args as never));
+      command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], untold, sources } : bridgeWithHistory(folder, () => history)(command, args as never));
     render(page());
     await waitFor(() => expect(shown()).toBe('unreadable'));
     expect(drawn.at(-1)!.unreached).toEqual([away]);
+    expect([...drawn.at(-1)!.untold.values()]).toEqual([away]);
+  });
+
+  it('names the concepts a history cut short leaves untold, and drops them at the look after the rest is fetched', async () => {
+    let untold = [{ concept: 0, source: 0 }, { concept: 1, source: 0 }];
+    api.invoke.mockImplementation(async (command: string, args: unknown) =>
+      command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], untold, sources: [AROUND] } : bridgeWithHistory(folder, () => history)(command, args as never));
+    render(page());
+    await waitFor(() => expect(shown()).toBe('measured'));
+    expect([...drawn.at(-1)!.untold.values()]).toEqual([AROUND, AROUND]);
+    untold = [];
+    act(() => void lookAtGitAgain());
+    await waitFor(() => expect(drawn.at(-1)!.untold.size).toBe(0));
   });
 
   it('follows a commit made outside Atlas at the next look', async () => {

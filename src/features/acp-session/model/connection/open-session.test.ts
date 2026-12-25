@@ -35,13 +35,14 @@ describe('the model kept for a folder, applied to a new conversation', () => {
 const ref = <T,>(current: T) => ({ current });
 
 /** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
-function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string } = {}) {
+function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; asksEveryWrite?: boolean } = {}) {
   const client = {
     listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
     newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
     loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
     setMode: vi.fn(async (_session: string, mode: string) => (mode === 'read-only' ? options.gateTaken : options.modeTaken) !== false),
     setModel: vi.fn(async () => true),
+    modeOf: () => null,
   };
   const diagnostics: string[] = [];
   const opened = openSession({
@@ -52,6 +53,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     hasVaultMcp: false,
     locale: 'en',
     rememberChoices: false,
+    asksEveryWrite: () => options.asksEveryWrite === true,
     isStale: () => false,
     resumeIdRef: ref(options.resumed ? 'old' : null),
     resumeLatestRef: ref(options.first !== undefined),
@@ -98,16 +100,39 @@ describe('the permission gate raised on a new conversation', () => {
   });
 });
 
+const TOLD = { claudeCode: { emitRawSDKMessages: [
+  { type: 'system', subtype: 'session_state_changed' }, { type: 'system', subtype: 'background_tasks_changed' },
+] } };
+
+describe('what a conversation asks its agent to tell', () => {
+  it('is whether Claude works and what it waits for, new and reopened', async () => {
+    const fresh = open('claude-acp', null);
+    await fresh.opened;
+    expect(fresh.client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: TOLD }));
+    const resumed = open('claude-acp', null, { resumed: true });
+    await resumed.opened;
+    expect(resumed.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: TOLD }));
+  });
+
+  it('is nothing of an agent that has no words for it', async () => {
+    const { client, opened } = open('codex-acp', null);
+    await opened;
+    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
+  });
+});
+
 describe('a fix session, opened so its commands run in the agent\'s own sandbox', () => {
   const CLAUDE = {
     sessionMeta: { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } },
     mode: 'default',
   };
+  /** Beside the sandbox, what every Claude conversation asks to be told: that the agent works, and what it waits for. */
+  const ASKED = { claudeCode: { ...CLAUDE.sessionMeta.claudeCode, ...TOLD.claudeCode } };
 
   it('sends Claude its sandbox settings with the new conversation, then the default mode', async () => {
     const { client, opened } = open('claude-acp', CLAUDE);
     expect(await opened).toMatchObject({ fixSandboxed: true, gateRemovedMode: null, choices: { currentModeId: 'default' } });
-    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
+    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: ASKED }));
     expect(client.setMode.mock.calls).toEqual([['new', 'default']]);
   });
 
@@ -118,10 +143,16 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
   });
 
+  it('leaves Codex in read-only mode while every write must ask, since workspace-write never does', async () => {
+    const { client, opened } = open('codex-acp', { sessionMeta: null, mode: 'workspace-write' }, { asksEveryWrite: true });
+    expect(await opened).toMatchObject({ fixSandboxed: false, choices: { currentModeId: 'read-only' } });
+    expect(client.setMode.mock.calls).toEqual([['new', 'read-only']]);
+  });
+
   it('reopens a resumed conversation with the same settings and sets its mode again, whatever mode it came back in', async () => {
     const { client, opened } = open('claude-acp', CLAUDE, { resumed: true });
     expect(await opened).toMatchObject({ fixSandboxed: true });
-    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
+    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: ASKED }));
     expect(client.setMode.mock.calls).toEqual([['old', 'default']]);
   });
 

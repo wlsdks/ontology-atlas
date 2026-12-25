@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use time::{Date, Duration, Month, OffsetDateTime, UtcOffset};
@@ -18,14 +18,15 @@ use workaround_count::attribute::{self, Attribution};
 use workaround_count::{PlaceId, WorkaroundFinding, WorkaroundProgress, WorkaroundWeek};
 
 use super::count::git::{self, LineCommit};
-use super::count::{Classify, CountCache, Counted, MAX_FILE_BYTES, is_counted, sort_findings};
+use super::count::kept_weeks::{KeptWeeks, PerFile};
+use super::count::{
+    BATCH_BYTES, Classify, CountCache, Counted, MAX_FILE_BYTES, is_counted, sort_findings,
+};
 
 /// How many weeks the strip shows.
 pub(super) const WEEKS: usize = 12;
 /// The week whose count a place compares with: the one starting eight weeks before this week's.
 const EIGHT_WEEKS_AGO: usize = 8;
-/// Bytes asked of Git in one batch, under its 64 MiB bound with room for the headers.
-const BATCH_BYTES: u64 = 32 * 1024 * 1024;
 
 #[expect(
     clippy::struct_field_names,
@@ -114,40 +115,52 @@ pub(super) fn weeks(
     repo_root: &Path,
     attribution: &Attribution,
     cache: &CountCache,
+    kept: KeptWeeks,
     classify: &Classify,
     today: Date,
     progress: &dyn Fn(WorkaroundProgress),
 ) -> Result<History, String> {
     let line = git::first_parent_line(repo_root)?;
     let snapshots = week_snapshots(&line, today);
-    let mut counted_commits: HashMap<String, (u32, BTreeMap<PlaceId, u32>)> = HashMap::new();
+    let mut whole = BTreeMap::new();
+    let mut before: Option<(String, PerFile)> = None;
     let mut newest_first = Vec::with_capacity(snapshots.len());
     for (index, snapshot) in snapshots.iter().enumerate() {
-        let (total, by_place) = if let Some(known) = counted_commits.get(&snapshot.commit) {
-            known.clone()
+        // A week with no commit of its own shows the one before it.
+        let again = before
+            .take()
+            .filter(|(commit, _)| *commit == snapshot.commit);
+        let per_file = if let Some((_, per_file)) = again {
+            per_file
         } else {
-            let counted = count_commit(repo_root, &snapshot.commit, cache, classify)?;
-            let per_file = counted.per_file();
-            let by_place = attribute::count_by_place(
-                per_file.iter().map(|(file, count)| (*file, *count)),
-                attribution,
-            );
-            let total = u32::try_from(counted.findings.len()).unwrap_or(u32::MAX);
-            counted_commits.insert(snapshot.commit.clone(), (total, by_place.clone()));
-            (total, by_place)
+            let (per_file, is_whole) = if let Some(kept) = kept.of(&snapshot.commit) {
+                (kept.clone(), true)
+            } else {
+                let counted = count_commit(repo_root, &snapshot.commit, cache, classify)?;
+                (counted.per_file(), counted.missing == 0)
+            };
+            if is_whole {
+                whole.insert(snapshot.commit.clone(), per_file.clone());
+            }
+            per_file
         };
         let week = WorkaroundWeek {
             week_start: day_text(snapshot.start),
             commit: snapshot.commit.clone(),
-            total,
-            by_place,
+            total: per_file.values().sum(),
+            by_place: attribute::count_by_place(
+                per_file.iter().map(|(file, count)| (file.as_str(), *count)),
+                attribution,
+            ),
         };
+        before = Some((snapshot.commit.clone(), per_file));
         progress(WorkaroundProgress::Week {
             index: u8::try_from(index + 1).unwrap_or(u8::MAX),
             week: week.clone(),
         });
         newest_first.push(week);
     }
+    kept.replace_with(whole);
     let eight_weeks_ago = newest_first
         .get(EIGHT_WEEKS_AGO)
         .map(|week| week.by_place.clone());
@@ -175,13 +188,18 @@ pub(super) fn count_commit(
         .filter(|file| is_counted(&file.path))
         .collect();
     let limit = u64::try_from(MAX_FILE_BYTES).unwrap_or(u64::MAX);
-    let mut unreadable = 0u32;
+    let mut too_large = 0u32;
+    let mut missing = 0u32;
     let mut findings: Vec<WorkaroundFinding> = Vec::new();
     let mut counted = 0u32;
     let mut to_read: Vec<&git::TreeFile> = Vec::new();
     for file in &files {
-        if file.size > limit {
-            unreadable += 1;
+        let Some(size) = file.size else {
+            missing += 1;
+            continue;
+        };
+        if size > limit {
+            too_large += 1;
             continue;
         }
         match cache.findings_of_blob(&file.blob, &file.path) {
@@ -203,7 +221,7 @@ pub(super) fn count_commit(
                     String::from_utf8_lossy(&bytes).into_owned(),
                     Some(file.blob.clone()),
                 )),
-                None => unreadable += 1,
+                None => missing += 1,
             }
         }
         counted += u32::try_from(texts.len()).unwrap_or(u32::MAX);
@@ -215,7 +233,8 @@ pub(super) fn count_commit(
     Ok(Counted {
         findings,
         files: counted,
-        unreadable,
+        unreadable: too_large + missing,
+        missing,
     })
 }
 
@@ -224,7 +243,8 @@ fn batches<'a>(files: &[&'a git::TreeFile]) -> Vec<Vec<&'a git::TreeFile>> {
     let mut batches: Vec<Vec<&git::TreeFile>> = Vec::new();
     let mut bytes = 0u64;
     for file in files {
-        let full = bytes.saturating_add(file.size) > BATCH_BYTES;
+        let size = file.size.unwrap_or(0);
+        let full = bytes.saturating_add(size) > BATCH_BYTES as u64;
         match batches.last_mut() {
             Some(batch) if !full => batch.push(file),
             _ => {
@@ -232,7 +252,7 @@ fn batches<'a>(files: &[&'a git::TreeFile]) -> Vec<Vec<&'a git::TreeFile>> {
                 bytes = 0;
             }
         }
-        bytes = bytes.saturating_add(file.size);
+        bytes = bytes.saturating_add(size);
     }
     batches
 }

@@ -5,6 +5,9 @@ use std::sync::Arc;
 use machine_calls::disk::Volume;
 use machine_calls::processes::Processes;
 
+#[cfg(target_os = "macos")]
+use super::super::process_signal;
+
 /// What clearing asks the computer it runs on, beside its files and Git.
 pub(super) trait Computer: Send + Sync {
     fn volume(&self, path: &Path) -> io::Result<Volume>;
@@ -27,15 +30,15 @@ pub(super) fn this_computer() -> Option<Arc<dyn Computer>> {
 #[cfg(target_os = "macos")]
 #[expect(clippy::unnecessary_wraps, reason = "another system has none")]
 pub(super) fn this_computer() -> Option<Arc<dyn Computer>> {
-    let (processes, _) = super::super::process_signal::this_computer();
-    Some(Arc::new(ThisMac(processes)))
+    let stops = process_signal::Stops::on_this_computer();
+    Some(Arc::new(ThisMac(stops.computer)))
 }
 
 #[cfg(target_os = "macos")]
-struct ThisMac<P>(P);
+struct ThisMac(Arc<dyn process_signal::Computer>);
 
 #[cfg(target_os = "macos")]
-impl<P: Processes + Send + Sync> Computer for ThisMac<P> {
+impl Computer for ThisMac {
     fn volume(&self, path: &Path) -> io::Result<Volume> {
         machine_calls::disk::volume(path)
     }
@@ -49,7 +52,7 @@ impl<P: Processes + Send + Sync> Computer for ThisMac<P> {
     }
 
     fn processes(&self) -> &dyn Processes {
-        &self.0
+        &*self.0
     }
 
     fn on_utility_threads(&self, threads: usize, work: &(dyn Fn() + Sync)) {

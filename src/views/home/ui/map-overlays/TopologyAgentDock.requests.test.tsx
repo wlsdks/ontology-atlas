@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
@@ -97,10 +98,11 @@ async function type(text: string) {
   await screen.findByTestId('acp-starting-held');
 }
 
-afterEach(() => {
+afterEach(async () => {
   toast.dismiss();
-  resetPanelHarness();
+  await resetPanelHarness();
   keptPanels.reset();
+  forgetChatDraft('map:/vault');
 });
 
 it('gives back a pressed request and a typed one when the person leaves the map', async () => {

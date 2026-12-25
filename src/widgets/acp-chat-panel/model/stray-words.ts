@@ -13,7 +13,7 @@ export interface UnsentWords {
 const words = new Map<string, readonly UnsentWords[]>();
 
 /** A conversation's key without its tool, so the tools of one dock share it. */
-function dockOf(key: string, runtimeId: string): string {
+export function dockOf(key: string, runtimeId: string): string {
   const tool = `:${runtimeId}`;
   return key.endsWith(tool) ? key.slice(0, -tool.length) : key;
 }

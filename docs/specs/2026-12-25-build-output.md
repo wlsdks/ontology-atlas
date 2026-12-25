@@ -130,13 +130,14 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Reading, no figure yet | Measuring build output | Your code and finished apps stay. Only the next build is slower. | Clear |
 | Something for step one | About {size} GB of build output to clear | The same | Clear |
 | Clearing; then waiting for space | Clearing build output | The same | Stop; then none |
-| Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code and finished apps stay. The next build starts over. | Clear {size} GB more |
-| Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code and finished apps stay. | None |
+| Ended, step two has 1 GB or more | {when} · {size} GB more free | Your code stays. The next build starts over. | Clear {size} GB more |
+| Ended, or the rule cleared last | {when} · Cleared build output, {size} GB more free | Your code stays. | None |
 | Free space did not grow | Cleared, but free space did not grow | Space can come back late, or other files were saved. | Clear |
+| Something could not be deleted, and free space did not grow for it | Some build output could not be deleted | As before the press | Clear |
 | Failed | Build output could not be cleared | As before the press | Clear |
 | Nothing safe left | No build output to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
 | No `target`; Windows and Linux | No Cargo build output; Clearing build output works on macOS. | None | None, and no rule row |
-| Rule on, nothing done yet | Disk checked just now | Your code and finished apps stay. | None |
+| Rule on, nothing done yet | Disk checked just now | Your code stays. | None |
 | Rule could not check | Disk not checked for {age} | The same | Check again |
 
 - **Rule row:** Clear by itself when space runs short; on: Clear by itself below {size} GB free. **Its list:** What the
@@ -211,9 +212,12 @@ None.
 - 2026-12-25: the security review ran builds that moved only `deps` (Cargo 1.95) or a piece's `fingerprint` (1.100), so a
   folder built seconds ago counted as unused for three hours. Rule 2 now counts every folder a build writes in.
 - 2026-12-25: more from the security review. A folder of which only a part could be deleted is told and logged as a part
-  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. What Git tracks is compared as
-  the disk compares names, without case and in one Unicode form. The log names a platform only when it reads as one.
+  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. Whether a `target`
+  holds something Git tracks is asked of the disk, which alone knows which spellings are one folder. The log names a platform only when it reads as one.
 - 2026-12-25: the figure is read four folders at once at the utility quality of service, not one at a time at background
   priority. In the built app the first figure took about 70 seconds at load 4, where the design had said 6 to 18.
   Measured on 14 `target` folders with 1.5 million files, warm, at load 4: one at a time 22 s at normal priority, 32 s
   at utility and 60 s in the background; four at once 8 s at utility and 22 s in the background.
+- 2026-12-25: joined with the act door's one turn for each change (`docs/architecture/acts.md` section 3). A clear waits
+  only for another clear, never for a change of the repository, because it can take minutes. Its log line holds the
+  mark of its repository that nobody can read back. A quit is the door's own, and cuts a clear before its next file.

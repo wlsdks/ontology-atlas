@@ -258,7 +258,7 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
-  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const insightNodeList = insight?.nodes;
   const agentKnownSlugs = useMemo(
@@ -301,8 +301,8 @@ export function ProjectDetailPage({
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
-    // When the walk could compare none of this project's concepts, the project has no paths.
-    const compared = insightNodes.some((node) => evidence.states.has(node.id) && isProjectConcept(node, project.slug));
+    // When none of this project's concepts could be compared nor left untold, the project has no paths.
+    const compared = insightNodes.some((node) => (evidence.states.has(node.id) || evidence.untold.has(node.id)) && isProjectConcept(node, project.slug));
     const evidenceAvailability = evidence.availability === "measured" && !compared ? "no-paths" : evidence.availability;
     const evidenceMeasured = evidenceAvailability === "measured";
     const domainNameById = new Map<string, string>();
@@ -315,6 +315,7 @@ export function ProjectDetailPage({
       projectSlug: project.slug,
       reviewRows: review.rows,
       stalePaths: evidenceMeasured ? evidence.stalePaths : NO_STALE_PATHS,
+      untold: evidence.untold,
       undefinedSlugs: conceptGaps.definition,
       domainNameById,
       locale,
@@ -446,7 +447,7 @@ export function ProjectDetailPage({
           counts={holdings}
           updated={updated && t("heroUpdatedAt", { date: updated })}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-          toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          toReview={toCheck.reviewIds.size > 0 || (evidenceMeasured && toCheck.untold === 0) ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           reviewCount={toCheck.reviewIds.size}
           showMarks={!noDomains}
         />

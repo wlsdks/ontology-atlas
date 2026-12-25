@@ -3,8 +3,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use act_door::Turn;
+
 use super::aside::{Aside, Ready, is_free, on_another_disk};
-use super::{Act, GitPutBackAnswer, HeldFile, Left, OnlyAct, Standing, store};
+use super::{Act, GitPutBackAnswer, HeldFile, Left, Standing, store};
 use crate::coded_error::coded;
 
 /// What one file needs, out of the store so that nothing waits for the disk.
@@ -15,6 +17,7 @@ struct Wanted {
     left: Left,
     is_withheld: bool,
     can_copy: bool,
+    is_unstaged: bool,
 }
 
 impl Wanted {
@@ -26,14 +29,18 @@ impl Wanted {
             left: file.left.clone(),
             is_withheld: file.is_withheld,
             can_copy: file.text().is_some(),
+            is_unstaged: file.is_unstaged,
         }
     }
 }
 
 /// `number` is a file's or an act's. Each file is let go once it is back, so one that fails leaves
 /// the rest held.
-pub(super) fn put_back(repo_root: &Path, number: u32) -> Result<GitPutBackAnswer, String> {
-    let _only_act = OnlyAct::wait(repo_root);
+pub(super) fn put_back(
+    turn: &Turn,
+    repo_root: &Path,
+    number: u32,
+) -> Result<GitPutBackAnswer, String> {
     let wanted: Vec<Wanted> = {
         let store = store();
         let here = store.acts.iter().filter(|held| held.repo_root == repo_root);
@@ -45,16 +52,17 @@ pub(super) fn put_back(repo_root: &Path, number: u32) -> Result<GitPutBackAnswer
     if wanted.is_empty() {
         return Ok(GitPutBackAnswer::Gone);
     }
+    let unstaged = wanted.iter().any(|file| file.is_unstaged);
     let mut changed = Vec::new();
     for file in wanted {
-        if write(repo_root, &file)? {
+        if write(turn, repo_root, &file)? {
             let_go(file.number);
         } else {
             changed.push(file);
         }
     }
     if changed.is_empty() {
-        return Ok(GitPutBackAnswer::Back);
+        return Ok(GitPutBackAnswer::Back { unstaged });
     }
     Ok(GitPutBackAnswer::ChangedSince {
         withheld: changed.iter().any(|file| file.is_withheld),
@@ -80,7 +88,7 @@ fn let_go(number: u32) {
 }
 
 /// Whether the file is back: not when its place holds what the act did not leave there.
-fn write(repo_root: &Path, file: &Wanted) -> Result<bool, String> {
+fn write(turn: &Turn, repo_root: &Path, file: &Wanted) -> Result<bool, String> {
     let failed =
         |error: std::io::Error| coded("git-put-back-failed", format!("{}: {error}", file.path));
     let place = repo_root.join(&file.path);
@@ -98,7 +106,7 @@ fn write(repo_root: &Path, file: &Wanted) -> Result<bool, String> {
         return Ok(false);
     }
     let ready = Ready::beside(&place, &file.was).map_err(failed)?;
-    let replaced = Aside::take(repo_root, &file.path, Act::Discard)
+    let replaced = Aside::take(turn, repo_root, &file.path, Act::Discard)
         .map_err(|error| on_another_disk(&error).unwrap_or_else(|| failed(error)))?;
     if !file.left.is_still(&replaced.standing()) {
         replaced.give_back()?;

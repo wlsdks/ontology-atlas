@@ -29,24 +29,26 @@ The folder's own files decide, never a setting (`VaultShape`, from
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Today, Map, Flow,
-  Organization, Measures, Deliverables, Automations, Agents and Git, with no
+  enough) and no concept is an organization folder. Its rail is
+  [Teach the AI](teach-ai.md), Today, Map, Flow, Organization, Measures,
+  Deliverables, Git, Agents and Automations, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
-  pages this folder never has. Below `lg` the bottom bar shows Today, Map,
-  Organization, Measures and Deliverables. In the installed
+  pages this folder never has. While no document carries one of the seven
+  types, the rail is Teach the AI, Organization, Git and Agents; the tiles left
+  out keep their addresses and `G` keys, and the first typed document brings
+  them at once. In the installed
   app `/` opens `/today` once the folder holds a document carrying
-  one of the seven types, and `/organization`
-  while it holds none, so a folder of only broken documents opens where its
-  problems are listed. A codebase folder and the website never show Today,
-  Flow, Measures or Deliverables: in the app their address moves a codebase
-  folder to its map, so switching folders never lands on a dead end, and a
-  notice says why ("Measures is only in an organization folder, so this opened
+  one of the seven types, and `/teach` while it holds none. A codebase folder and the website never show Teach the AI, Today,
+  Flow, Measures or Deliverables: in the app a link to one moves a codebase
+  folder to its map, and a notice says why ("Measures is only in an organization folder, so this opened
   the map of {folder}."); the website answers with the not-found screen.
-  Wiki and Automations keep their address in every folder, but switching from a
-  folder whose menu has the screen to one whose menu lacks it moves to that
-  folder's map and says so ("{folder} has no Wiki in its menu, so this opened
-  its map."). Opening either by a key, a settings row or a run's door still
-  opens it.
+- Changing the folder, by the switcher, New or Back, keeps the screen when the
+  new folder's rail draws it. When it does not, the folder's own first screen
+  opens (Teach the AI, Today, the Wiki or the Map) and a notice names it:
+  "{folder} does not have the screen you were on, so this opened Today." One
+  rule answers for every screen and every kind of folder
+  (`src/app/providers/FolderScreen.tsx`). A screen the rail leaves out still
+  opens by a key, a settings row or a run's door.
 - An empty folder, or no folder, shows the codebase rail.
 - A folder of plain documents becomes one from the map's first card, with Use
   as an organization folder. The documents it counts are copied into
@@ -57,9 +59,9 @@ The folder's own files decide, never a setting (`VaultShape`, from
   Markdown documents the app counts are copied; a PDF beside them is added
   with Add sources.
 
-`g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
-and `g e` to Measures where the rail shows them. Flow has no place in the
-bottom bar: it is read at a desk.
+`g h` goes to Teach the AI, `g t` to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
+and `g e` to Measures in every organization folder, also while the rail leaves
+the tile out.
 
 ## The start stage
 
@@ -570,7 +572,7 @@ say), lands on the map's first card, which carries one quiet line: Notes and
 documents from a customer organization, not code? with **Use as an
 organization folder**. It runs the same starter writer with the same choice,
 which adds only `organization/_template.md` and `sources/` and moves, copies
-or deletes none of the person's files, then opens Organization. Files already
+or deletes none of the person's files, then opens Teach the AI. Files already
 at the folder's top level are not offered as sources: the Wiki's copy takes
 only files the person picked or dropped, so the person adds them through Add
 sources.
@@ -740,8 +742,8 @@ one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
 image), the file is empty, or it could not be read, with the reason when it is
 known. Escape and Close return focus to the file's name.
 
-**Copy what to ask** puts the Not known yet rows on the clipboard as a
-checklist, one heading per role to ask.
+**Copy what to ask** puts what people said differently, then the Not known yet
+rows on the clipboard as a checklist, one heading per role to ask.
 
 When the crate set claims aside, one line above the list counts them and
 names the first reason; it selects a list of every one with its reason. When
@@ -852,8 +854,9 @@ answer with its claims. Then, per seat, **Ask** (open questions naming the
 seat), **Could settle** (other places where accounts differ, each saying why:
 said one side, is one of the answers, or decides this), **Promised** and
 **Owed to them** (open commitments, past due marked), **Said about them**
-(stances others said about the seat or its unit), and **Last said** (its five
-newest standing claims and how many more). A line that reaches the seat
+(stances others said about the seat or its unit), and **Last said** (its
+standing claims, newest first; five show, then a press shows the rest, and the
+copied brief holds them all). A line that reaches the seat
 through its unit says so. A section with nothing is left out; a seat with
 nothing says so in one line. With no seat ticked the right side asks who will
 be in the room; a folder with no seat says the seats come from the sources.
@@ -1602,7 +1605,7 @@ that will show without Today.
 | `blocked` | an open promise past its due day, or due within two days (today counts as zero) | its standing promisers |
 | `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
 | `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
-| `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
+| `oneSeat` | a role that alone decides three or more decisions, or is the only access grant of a system some work uses; it names everything that role alone decides or grants | none |
 | `thinLoadBearing` | a thin answer on a document four or more other documents link to, on a relation those documents act through (`LOAD_BEARING_RELATIONS`: who owns, grants access, does, decides or promises; what is used, needed, due or decided; who wants or opposes a goal) | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
 
 The state words hold no step between `promised` and `done`, so every open

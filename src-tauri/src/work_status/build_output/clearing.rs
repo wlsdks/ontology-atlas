@@ -42,6 +42,7 @@ struct Tally {
     /// Which press it is and what was free, once the first folder had its turn.
     begun: Option<(u64, u64)>,
     cleared: u64,
+    /// Folders with something that could not be deleted, those of which a part went included.
     failed: u64,
     /// Bytes the disk should have gained.
     returned: u64,
@@ -149,11 +150,12 @@ impl Folder {
         checked_again(root, &self.place, *step, &**computer).map_err(|_| FolderNotCleared::Stays)
     }
 
-    /// No path, and no name of a repository or a branch.
+    /// No path, and no name of a repository or a branch; the repository's mark says neither.
     pub(crate) fn recorded(&self, last_used: SystemTime) -> Record {
         let place = &self.place;
         let unused = SystemTime::now().duration_since(last_used);
         let mut record = Record::default()
+            .in_repository(&self.press.root)
             .name("tool", "cargo")
             .name(
                 "step",
@@ -198,6 +200,7 @@ impl Folder {
                 self.press.count(|tally| {
                     tally.cleared += 1;
                     tally.returned = tally.returned.saturating_add(returned);
+                    tally.failed += u64::from(extent == ClearedExtent::Partly);
                 });
                 Became::Done(ClearedFolder {
                     free_bytes: self.press.free().map(ByteSize::of),
@@ -365,14 +368,19 @@ impl Ends {
             let volume = self.computer.volume(&self.root);
             let free = volume.map_or(self.free_before, |volume| volume.free);
             let gained = free.saturating_sub(self.free_before);
+            let gained_bytes = ByteSize::of(gained);
             if gained >= self.tally.returned / 10 {
-                return ClearEnding::Cleared {
-                    gained_bytes: ByteSize::of(gained),
+                return match self.tally.failed {
+                    0 => ClearEnding::Cleared { gained_bytes },
+                    _ => ClearEnding::ClearedInPart { gained_bytes },
                 };
             }
             let is_overtaken = self.of.now().presses != self.press;
             if since.elapsed() >= settles_for || is_overtaken || self.of.is_quitting() {
-                return ClearEnding::FreeSpaceDidNotGrow;
+                return match self.tally.failed {
+                    0 => ClearEnding::FreeSpaceDidNotGrow,
+                    _ => ClearEnding::ClearedInPart { gained_bytes },
+                };
             }
             std::thread::sleep((settles_for / 30).min(Duration::from_secs(1)));
         }

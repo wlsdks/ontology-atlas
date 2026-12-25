@@ -5,15 +5,15 @@ use serde_json::json;
 
 use super::ordered_json::{self, Json};
 use super::protocol::{
-    AgentTurnEventBody, AgentTurnRequest, GateAnswer, NoticeCode, ProviderName, TurnErrorCode,
+    AgentTurnEventBody, AgentTurnRequest, NoticeCode, ProviderName, TurnErrorCode,
 };
 use super::provider::AgentTool;
 use super::rounds::{
     AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND, AGENT_TURN_VAULT_CHAR_CAP, CONSTRUCTION_ROUND_CAP,
     CONSTRUCTION_VAULT_CHAR_CAP, Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server,
-    Sink, StopFlag, run_turn,
+    Sink, StopFlag, Tell, run_turn,
 };
-use super::tool_branches::{GateQuestion, ServerReply};
+use super::tool_branches::{GateAnswer, GateQuestion, ServerReply};
 use crate::vault_agent_tools::REPLY_CHAR_CAP;
 
 enum Answers {
@@ -86,7 +86,7 @@ impl Server for Folder {
 struct SendEveryRead;
 
 impl Gate for SendEveryRead {
-    fn ask(&mut self, _question: &GateQuestion<'_>) -> Option<GateAnswer> {
+    fn ask(&mut self, _question: &GateQuestion<'_>, _: &mut Tell<'_>) -> Option<GateAnswer> {
         Some(GateAnswer::Read { send: true })
     }
 }

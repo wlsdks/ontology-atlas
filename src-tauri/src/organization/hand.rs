@@ -66,7 +66,7 @@ fn read_file(vault: &VaultRoot, path: &str) -> Result<Option<String>, String> {
 
 /// Whether anything is at the folder path `path`; a path that cannot be looked at counts as
 /// taken, so a name is never given to a place that may hold something.
-fn taken(root_path: &str, path: &str) -> bool {
+pub(super) fn taken(root_path: &str, path: &str) -> bool {
     let Ok(relative) = normalize_relative_path(path) else {
         return true;
     };
@@ -81,7 +81,7 @@ fn taken(root_path: &str, path: &str) -> bool {
 
 /// Each file of `write`, read again now: a file that is no longer the text the write was made
 /// from is refused as changed.
-fn prepare_files(vault: &VaultRoot, write: HandWrite) -> Result<Vec<FileWrite>, String> {
+pub(super) fn prepare_files(vault: &VaultRoot, write: HandWrite) -> Result<Vec<FileWrite>, String> {
     write
         .files
         .into_iter()
@@ -150,7 +150,7 @@ async fn take_back(root_path: &str, done: Vec<FileWrite>) -> Vec<String> {
 }
 
 /// Writes every file in order; when one fails, the ones before it are taken back.
-async fn write_all(root_path: &str, files: Vec<FileWrite>) -> Result<(), String> {
+pub(super) async fn write_all(root_path: &str, files: Vec<FileWrite>) -> Result<(), String> {
     let mut done = Vec::with_capacity(files.len());
     for file in files {
         match write_one(root_path, &file).await {

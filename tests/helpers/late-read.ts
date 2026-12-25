@@ -1,7 +1,7 @@
 import type { OperationFailure } from '@/shared/contract/failure';
 import type * as WorkStatus from '@/shared/lib/work-status/tauri-work-status';
 import type * as WorkStatusField from '@/shared/lib/work-status/tauri-work-status-field';
-import { type Operations, type ReadName, replyOf } from '@/shared/lib/atlas-client/call';
+import { type Operations, replyOf } from '@/shared/lib/atlas-client/call';
 
 /** What the app rejects a read with whose deadline passed; `afterMs` is the pause that read asks for. */
 export const lateRead = (afterMs = 60_000): OperationFailure => ({ code: 'deadline-passed', class: 'not-now', retry: { kind: 'after', afterMs } });
@@ -13,7 +13,7 @@ export const lateAfter = (ms: number, afterMs?: number) => () => new Promise<nev
 
 /** A page's read of one operation, faked: `vi.fn<ReadOf<'work_status_read'>>()` takes only an answer Rust can give. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each wrapper takes its own arguments; the answer is what is held.
-export type ReadOf<Name extends ReadName> = (...args: any[]) => Promise<Operations[Name]['output']>;
+export type ReadOf<Name extends keyof Operations> = (...args: any[]) => Promise<Operations[Name]['output']>;
 
 type Fakes = Record<string, (...args: never[]) => unknown>;
 type Wrappers = typeof WorkStatus & typeof WorkStatusField;

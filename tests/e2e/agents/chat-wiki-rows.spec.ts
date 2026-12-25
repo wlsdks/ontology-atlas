@@ -42,7 +42,7 @@ test('a page is one row that opens it, finished reads are one line, and the rule
   await expect(page).toHaveURL(/page=wiki(%2F|\/)architecture/);
 });
 
-test('the box undoes this request up to an edited file, and closing it confirms nothing', async ({ page }) => {
+test('the box undoes this request but for an edited file, and closing it confirms nothing', async ({ page }) => {
   const turn = await openWikiTurn(page);
   await turn.ask('Write two pages.');
   await turn.leave([{ paths: ['wiki/a.md'] }, { paths: ['wiki/b.md'] }]);
@@ -56,17 +56,18 @@ test('the box undoes this request up to an edited file, and closing it confirms 
   await expect(box.getByTestId('agent-undo-saved')).toHaveText('3 files, saved');
   await box.getByTestId('agent-undo-request-button').click();
   await expect(box.getByTestId('agent-undo-refused')).toContainText('wiki/c.md');
-  await expect(box.getByTestId('agent-undo-saved')).toHaveText('2 files, saved');
-  await expect(box.locator('[data-testid="agent-undo-file"][data-undone="true"]')).toHaveText(/wiki\/d\.md/);
+  await expect(box.getByTestId('agent-undo-saved')).toHaveText('1 file, saved');
+  await expect(box.locator('[data-testid="agent-undo-file"][data-undone="true"]')).toHaveText([/wiki\/a\.md/, /wiki\/d\.md/]);
 
   await box.getByTestId('agent-undo-earlier-toggle').click();
-  await expect(box.getByTestId('agent-undo-group-button')).toBeDisabled();
-  await expect(box.getByTestId('agent-undo-group')).toContainText('changed again later');
+  // Its page went back with this request, so nothing stands over the earlier one any more.
+  await expect(box.getByTestId('agent-undo-group-button')).toBeEnabled();
+  await expect(box.getByTestId('agent-undo-group')).not.toContainText('changed again later');
 
   await box.getByRole('button', { name: 'Collapse' }).click();
   await expect(page.getByTestId('agent-undo-saved-line')).toHaveText('3 files saved');
   await page.getByTestId('agent-undo-reopen').click();
-  await expect(box.getByTestId('agent-undo-request-button')).toHaveText('Undo 2');
+  await expect(box.getByTestId('agent-undo-request-button')).toHaveText('Undo 1');
 });
 
 const LONG = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1} of an answer that is long enough to scroll the conversation well past its rows.`).join('\n\n');

@@ -1,27 +1,48 @@
-import type { ActName, Failed, Operations } from '@/shared/lib/atlas-client/call';
-import type { ActAsk, Ended, Offer } from '@/shared/lib/atlas-client/press';
+import type { Became, Offer, Step } from '@/shared/lib/atlas-client/act';
+import type { Acts, Failed, Operations } from '@/shared/lib/atlas-client/call';
 
-/** What the page sends under a name. */
-type AskOf<Name extends keyof Operations> = Name extends ActName ? ActAsk<Name> : Operations[Name]['input'];
-
-/** What Rust can answer under a name: the operation's output, for an act its offer or its ends, or a refusal with one of its codes. */
-export type AnswerOf<Name extends keyof Operations> =
-  | (Name extends ActName ? Offer<Name> | Ended<Name>[] : Operations[Name] extends { output: infer Output } ? Output : never)
-  | { refused: Failed<Operations[Name]['code'] | SharedRustCode> };
+/** What Rust can answer under a name: the operation's output, or a refusal with one of its codes. */
+export type AnswerOf<Name extends keyof Operations> = Operations[Name]['output'] | { refused: Failed<Operations[Name]['code'] | SharedRustCode> };
 
 /** The codes every operation can be refused with, which its own row does not repeat. */
 type SharedRustCode = Exclude<Failed['code'], 'bridge-broken'>;
 
 /** Operations a test answers in place of Rust. An answer Rust cannot give does not compile. */
-export type OperationFakes = { [Name in keyof Operations]?: (input: AskOf<Name>) => AnswerOf<Name> | Promise<AnswerOf<Name>> };
+export type OperationFakes = { [Name in keyof Operations]?: (input: Operations[Name]['input']) => AnswerOf<Name> | Promise<AnswerOf<Name>> };
+
+type Refusal<Name extends keyof Acts> = { refused: Failed<Acts[Name]['code'] | SharedRustCode> };
+
+/** What a test says of an act: what its offer shows, and what became of each target once it is pressed. */
+export interface ActFake<Name extends keyof Acts> {
+  offer: (input: Acts[Name]['input']) => { shown: Acts[Name]['shown'] } | Refusal<Name>;
+  press: (tell: (step: Step<Name>) => void) => Became<Name>[] | Refusal<Name> | Promise<Became<Name>[] | Refusal<Name>>;
+}
+
+/** Acts a test carries out in place of Rust. An ending Rust cannot give does not compile. */
+export type ActFakes = { [Name in keyof Acts]?: ActFake<Name> };
+
+type AnyActFake = { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
+type Asked = { ask: 'offer'; input: unknown } | { ask: 'press'; id: string; steps: { onmessage: (step: unknown) => void } };
+
+let offersMade = 0;
+
+/** An offer is pressed by the id it was given, as Rust gives each a new one. */
+function answerOf(act: string, fake: AnyActFake, asked: Asked): unknown {
+  if (asked.ask === 'press') return fake.press((step) => asked.steps.onmessage(step));
+  const offered = fake.offer(asked.input);
+  if ('refused' in offered) return offered;
+  offersMade += 1;
+  return { act, id: `offer-${offersMade}`, ...offered } as Offer<keyof Acts>;
+}
 
 const unstubbed = (command: string): Promise<unknown> => Promise.reject(new Error(`unstubbed native command: ${command}`));
 
 /** An `invoke` that answers `fakes` as Rust does, and hands any other command to `other`. */
-export const invokeOf = (fakes: OperationFakes, other: (command: string, input: unknown) => unknown = unstubbed) =>
+export const invokeOf = (fakes: OperationFakes & ActFakes, other: (command: string, input: unknown) => unknown = unstubbed) =>
   async (command: string, input?: unknown): Promise<unknown> => {
     if (!Object.hasOwn(fakes, command)) return other(command, input);
-    const answer = await (fakes as Record<string, (input: unknown) => unknown>)[command]!(input);
+    const fake = (fakes as Record<string, ((input: unknown) => unknown) | AnyActFake>)[command]!;
+    const answer = await (typeof fake === 'function' ? fake(input) : answerOf(command, fake, input as Asked));
     if (typeof answer === 'object' && answer !== null && 'refused' in answer) throw answer.refused;
     return answer;
   };

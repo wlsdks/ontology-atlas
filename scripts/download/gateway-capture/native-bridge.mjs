@@ -193,7 +193,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "git_history":
         return gitHistory(input.limit, input.path, repository);
       case "summary_freshness":
-        return { checked: false, verdicts: [], unavailable: [] };
+        return { checked: false, verdicts: [], unavailable: [], cutShort: [] };
       case "read_project_source_bindings":
       case "read_project_source":
       case "propose_project_source":

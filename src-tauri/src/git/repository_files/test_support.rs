@@ -35,12 +35,36 @@ impl Planted {
 
     /// One with a first commit of `files`.
     pub(in crate::git) fn new(label: &str, files: &[(&str, &str)]) -> Self {
-        let planted = Self::unborn(label);
-        for (path, text) in files {
-            planted.write(path, text);
+        Self::made(label, &format!("{files:?}"), |planted| {
+            for (path, text) in files {
+                planted.write(path, text);
+            }
+            planted.commit_all("first");
+        })
+    }
+
+    /// One after `build`, which runs once for all tests that ask for `recipe` from one line: see
+    /// [`test_git_settings::ready`].
+    #[track_caller]
+    pub(in crate::git) fn made(label: &str, recipe: &str, build: impl FnOnce(&Self)) -> Self {
+        const HOURS: &str = "hours";
+        let dir = crate::test_folder::TestFolder::plain(label);
+        test_git_settings::ready(recipe, &dir, |folder| {
+            let mut planted = Self::unborn("building");
+            fs::create_dir(folder).unwrap();
+            let work = folder.join("work");
+            fs::rename(&planted.work, &work).unwrap();
+            planted.work = work;
+            build(&planted);
+            fs::write(folder.join(HOURS), planted.hours.get().to_string()).unwrap();
+        });
+        let hours = fs::read_to_string(dir.join(HOURS)).unwrap();
+        fs::remove_file(dir.join(HOURS)).unwrap();
+        Self {
+            work: dir.join("work"),
+            dir,
+            hours: Cell::new(hours.parse().unwrap()),
         }
-        planted.commit_all("first");
-        planted
     }
 
     fn run(&self, folder: &Path, args: &[&str]) -> Output {

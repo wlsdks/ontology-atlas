@@ -4,8 +4,6 @@
 import type { Reading } from './reading';
 
 export interface WorkStatusOperations {
-  /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
-  build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
   /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
   build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
   /** Ends a clear of build output after the folder being cleared. */
@@ -26,8 +24,10 @@ export interface WorkStatusOperations {
   work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
   /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
   work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
-  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one. */
+  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+  /** Whether a command started by the agent of an Atlas conversation still runs, or null where the running programs cannot be told. */
+  work_status_left_running: { kind: 'fetch'; input: WorkStatusLeftRunningInput; output: boolean | null; code: never };
   /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
   /** Whether anything changed in the worktree the open folder stands in, without reading it. */
@@ -36,6 +36,17 @@ export interface WorkStatusOperations {
   work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
   /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
   work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
+}
+
+export interface WorkStatusActs {
+  /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
+  build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+  /** Asks one development server that an agent session started to end, and says whether it did. */
+  server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
+  /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
+  work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+  /** Makes the branches and worktrees again that one press of the cleanup removed. */
+  work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
 }
 
 export type AcpAgent = { pid: number,
@@ -58,7 +69,11 @@ export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
  */
-worktreeId: string, pid: number, state: AgentSessionState,
+worktreeId: string, pid: number,
+/**
+ * None: the list was not read lately, and what it last said of the session no longer stands.
+ */
+state: AgentSessionState | null,
 /**
  * One line of at most 60 characters; never written, logged or sent anywhere but the page.
  * Absent while names are switched off, or when the list gives none.
@@ -158,6 +173,11 @@ export type AgentTool = "claudeCode" | "codex";
 export type AskedBranch = string;
 
 /**
+ * The ports of one server, ascending, as the row of that server shows them.
+ */
+export type AskedPorts = Array<number>;
+
+/**
  * The repository a caller names. Its folder is reached only through its grant, which is asked
  * when a read runs and never while the input decodes: decoding runs on the main thread, where a
  * folder on a drive that does not answer would freeze the window.
@@ -252,9 +272,59 @@ changedAt: number | null,
  */
 isNew: boolean, };
 
+export type CleanupItem = {
+/**
+ * `branch:<name>`, `worktree:<id>`, or `listed:<n>` for a worktree that is never a candidate.
+ */
+key: string, branch: string | null, sha: string,
+/**
+ * The worktree's folder name; `null` for a branch without one.
+ */
+worktree: string | null,
+/**
+ * The worktree's folder from the repository's top; `null` too for one outside it, which is
+ * never removed.
+ */
+place: string | null, lastCommitAt: Moment | null, };
+
+export type CleanupKept = { item: CleanupItem, reason: KeptReason, };
+
+export type CleanupLeft = "nothing" | "branch" | "folder";
+
+/**
+ * The press goes through `remove` from first to last, so a step's `n` is a place in it.
+ */
+export type CleanupPlan = { baseBranch: string, fetch: FetchState,
+/**
+ * When the fetch the plan was judged from ended.
+ */
+fetchedAt: Moment | null,
+/**
+ * Oldest last commit first.
+ */
+remove: Array<CleanupItem>, kept: Array<CleanupKept>, };
+
+export type CleanupPutBack = {
+/**
+ * The removal's item keys in the order they are made again: the last removed comes first.
+ */
+keys: Array<string>, };
+
+/**
+ * The disk's free bytes stand around the change of this one target; what the press gained is the
+ * last `freeAfterBytes` minus the first `freeBeforeBytes`.
+ */
+export type CleanupRemoved = { left: CleanupLeft, freeBeforeBytes: ByteSize | null, freeAfterBytes: ByteSize | null, };
+
+export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped" | "settings-stopped" | "still-stands";
+
 export type ClearEnding = { "kind": "cleared",
 /**
  * How much the free space of the disk grew.
+ */
+gainedBytes: ByteSize, } | { "kind": "cleared-in-part",
+/**
+ * How much the free space of the disk grew, 0 included.
  */
 gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "nothing-to-clear" } | { "kind": "failed" };
 
@@ -297,6 +367,8 @@ subject: string,
  * Seconds since the epoch.
  */
 at: number | null, };
+
+export type FetchState = "fetched" | "failed" | "no-remote";
 
 export type FieldFolder = {
 /**
@@ -402,7 +474,24 @@ worktrees: { [key in string]: WorktreePulse }, };
  */
 export type HandKey = { pid: number, subagent: number | null, };
 
+/**
+ * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
+ */
+export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+
 export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding, };
+
+export type LeftAgent = { pid: number, tool: AgentTool,
+/**
+ * Seconds since the epoch.
+ */
+startedAt: number | null,
+/**
+ * Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
+ */
+lastHereMs: number, program: LeftAgentProgram, };
+
+export type LeftAgentProgram = "running" | "ended";
 
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load
@@ -546,9 +635,9 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * None: no Stop for this one.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it.
  */
-stop: ServerStopOffer | null, };
+stopPid: number | null, };
 
 export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };
 
@@ -564,10 +653,30 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
- * Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
- * keep their id from sample to sample; anything else about the process stays in Rust.
+ * The server as its row shows it. The offer refuses one that is no longer so.
  */
-export type ServerStopOffer = { id: number, };
+export type ServerStopInput = { repositoryPath: AskedRepository, pid: number,
+/**
+ * The second since the epoch in which it started.
+ */
+startSecond: number, ports: AskedPorts,
+/**
+ * The agent session it runs for.
+ */
+sessionPid: number, };
+
+/**
+ * What became of a server that got the signal.
+ */
+export type ServerStopped = { "kind": "stopped",
+/**
+ * What it held just before the signal.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "still-running", ports: Array<number>, } | { "kind": "port-closed",
+/**
+ * What it holds then.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "again", ports: Array<number>, } | { "kind": "port-held", ports: Array<number>, } | { "kind": "ended-unchecked" };
 
 /**
  * One session's own command tree, whichever folders it works in.
@@ -729,6 +838,14 @@ readSerial?: number | null,
  */
 steps: boolean, };
 
+export type WorkStatusCleanupInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusCleanupPutBackInput = {
+/**
+ * The offer the removal was pressed on.
+ */
+removal: string, };
+
 export type WorkStatusCommandLineInput = { command: string, };
 
 export type WorkStatusFieldInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>,
@@ -752,6 +869,8 @@ export type WorkStatusFieldNamesInput = { repositoryPath: AskedRepository, gener
 export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusLeftRunningInput = { agentPid: number, };
 
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**
@@ -913,7 +1032,12 @@ acpAgents: Array<AcpAgent>,
 /**
  * Agent programs whose own working folder lies in this worktree and in no deeper one.
  */
-agentProcesses: Array<WorktreeProcess>, };
+agentProcesses: Array<WorktreeProcess>,
+/**
+ * Agent programs that worked here and do so no more, the last to leave first. One that is at
+ * work in another folder is not told, nor one from before Atlas started.
+ */
+leftAgents?: Array<LeftAgent>, };
 
 /**
  * Where a worktree's head stands against the base branch (`main` in most repositories).

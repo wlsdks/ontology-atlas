@@ -3,12 +3,13 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use act_door::{
-    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, PageMint,
-    PendingFetch, PendingPress, Step,
+    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, OnStep,
+    PageMint, PendingFetch, Step,
 };
 use atlas_contract::FailureClass;
+use serde::Deserialize;
 use serde_json::Value;
-use tauri::ipc::{Invoke, InvokeBody, Response};
+use tauri::ipc::{Channel, Invoke, InvokeBody, JavaScriptChannelId, Response};
 use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(test)]
@@ -34,10 +35,7 @@ pub(crate) fn catalogue_of<R: Runtime>(
     app: &AppHandle<R>,
     register: Register<R>,
 ) -> Result<Catalogue, CatalogueFault> {
-    // Without a log folder there is no door in the app's state, and every press is refused.
-    let door = app.try_state::<Door>();
-    let door = door.map_or_else(Door::default, |door| door.inner().clone());
-    let mut catalogue = CatalogueBuilder::with_door(door);
+    let mut catalogue = CatalogueBuilder::with_door(app.state::<Door>().inner().clone());
     register(app, &mut catalogue);
     catalogue.build()
 }
@@ -72,8 +70,10 @@ impl<R: Runtime> PageTransport<R> {
                 true
             }
             Ok(Dispatched::Acting(press)) => {
-                let press = with_its_steps_logged(&invoke, press);
-                self.wait_for(invoke, press);
+                match steps_of(&invoke) {
+                    Ok(on_step) => self.wait_for(invoke, press.telling(on_step)),
+                    Err(failure) => self.failures_logged.reply(invoke, Err(failure)),
+                }
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
@@ -120,12 +120,28 @@ impl<R: Runtime> PageTransport<R> {
     }
 }
 
-fn with_its_steps_logged<R: Runtime>(invoke: &Invoke<R>, press: PendingPress) -> PendingFetch {
-    let act = invoke.message.command().to_string();
-    press.telling(Box::new(move |step: Step| {
+/// Where a press tells each step: the channel the page sent with it, if it wants to hear them.
+#[derive(Deserialize)]
+struct ToldSteps {
+    steps: Option<JavaScriptChannelId>,
+}
+
+fn steps_of<R: Runtime>(invoke: &Invoke<R>) -> Result<OnStep, Failure> {
+    let message = &invoke.message;
+    let told = match message.payload() {
+        InvokeBody::Json(asked) => ToldSteps::deserialize(asked).map_err(Failure::InvalidInput)?,
+        InvokeBody::Raw(_) => ToldSteps { steps: None },
+    };
+    let steps: Option<Channel<Step>> = told.steps.map(|id| id.channel_on(message.webview()));
+    let act = message.command().to_string();
+    Ok(Box::new(move |step| {
         if let Some(error) = step.disk_error() {
             let disk = kind_and_number(error);
             log::warn!("a line of {act} is not in the act log{disk}");
+        }
+        if let Some(steps) = &steps {
+            // A window that is gone hears nothing; the change goes on without it.
+            let _ = steps.send(step);
         }
     }))
 }

@@ -32,7 +32,7 @@ Record `4ad7e639` and its test stay as they are.
 
 - Every workspace crate states a kind and a domain in its manifest, and the register in
   `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/confined-files/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+  `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   program; a service crate never depends on a service crate; a rule crate depends on a rule crate
@@ -98,6 +98,7 @@ One request, top to bottom:
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
+| `agent-writes` | rule | conversations | whether an agent's read or write goes without a card, one line for each tool; the budget of removals; built | a file, the setting Ask before every write, the state of a turn's undo; the three requests of a hosted agent the page still answers: a read in the vault, a lookup in the code folder, an edit in a fix's own worktree |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
 | `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
@@ -292,7 +293,7 @@ for it, and its manifest, its member line and its dependency line are three more
 - For C. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
   crates by `family_boundary.rs`. The app crate is the one level with no such test.
-- A transport that may call only `dispatch` is what makes invariant I2 checkable inside the app crate: no
+- A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
 **The legacy list.** One committed file lists today's 44 modules and their 191 edges. The test fails
