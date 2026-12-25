@@ -3,6 +3,7 @@ import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { addressOfText, screenPathOf } from "@/shared/lib/navigation/app-address";
+import { useSaysGone } from "@/shared/ui/fields/gone-file";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { ArrowLeft, CopyPlus, Eye } from "lucide-react";
@@ -113,12 +114,15 @@ function EditorContent({
   // Not before load, or a stale manifest right after a write settles on not-found.
   const listed = Boolean(targetSlug) && projectsLoaded;
   const found = listed ? allProjects.find((p) => p.slug === targetSlug) : undefined;
+  /** The document left the folder under words nobody saved: the form stays until they are copied or let go. */
+  const holdsGone = mode === "edit" && listed && !found && project !== null && isDirty;
+  const saysGone = useSaysGone(holdsGone);
   if (found && (found !== project || missing || loading)) {
     setProject(found);
     // The empty state can precede a rehydrating vault; recover when the real project arrives.
     setMissing(false);
     setLoading(false);
-  } else if (listed && !found && allProjects.length > 0 && !missing) {
+  } else if (listed && !found && allProjects.length > 0 && !missing && !holdsGone) {
     setMissing(true);
     setLoading(false);
   }
@@ -359,6 +363,7 @@ function EditorContent({
             writeDisabled={
               mode === "create" ? !projectMutations.canCreate : !projectMutations.canEdit
             }
+            isGone={saysGone}
             openVaultAction={<OpenVaultCta testId="project-write-disabled-open-folder" />}
           />
         </section>

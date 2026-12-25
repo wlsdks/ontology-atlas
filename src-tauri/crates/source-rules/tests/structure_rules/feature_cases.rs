@@ -17,8 +17,13 @@ const LIST: &str = "act_door::operations! { pub(crate) register for super::Needs
                     cue lamp_light::LampLight; fetch lamp_hours::LampHours; \
                     act lamp_smash::LampSmash; }";
 
-/// What the rules say of the feature `lamp` with `text` added to its module `place`.
+/// What the rules say of the feature `lamp`, which reads a shelf of its own, with `text` added to its
+/// module `place`.
 fn lamp(place: &str, text: &str) -> Vec<String> {
+    told(place, text, &[("lamp", "the shelf it stands on")])
+}
+
+fn told(place: &str, text: &str, elsewhere: &[(&str, &str)]) -> Vec<String> {
     let files = [
         (TOP, "use tauri::AppHandle; use crate::MAIN_WINDOW_LABEL;"),
         ("operations", LIST),
@@ -36,7 +41,7 @@ fn lamp(place: &str, text: &str) -> Vec<String> {
         modules.extend(planted(path.trim_end_matches("::"), &text));
     }
     let crates = ["act_door", "atlas_contract", "vault_edit"].map(String::from);
-    offences(&modules, &BTreeSet::from(crates))
+    offences(&modules, &BTreeSet::from(crates), elsewhere)
 }
 
 #[test]
@@ -131,16 +136,83 @@ fn a_feature_changes_a_file_where_its_act_performs_and_nowhere_else() {
 #[test]
 fn a_feature_uses_of_the_app_only_what_is_listed_for_it() {
     for (writes, named) in [
-        ("fn tidy() { crate::vault::write_note(); }", "vault"),
-        ("use super::super::super::super::git::commit;", "git"),
+        (
+            "fn tidy() { crate::vault::write_note(); }",
+            "vault::write_note",
+        ),
+        ("use crate::vault::GrantedVault;", "vault::GrantedVault"),
+        (
+            "use super::super::super::super::git::commit;",
+            "git::commit",
+        ),
         ("fn tidy() { vault_edit::apply(); }", "vault_edit"),
     ] {
-        let place = if named == "git" { LIGHT } else { TOP };
+        let place = if named == "git::commit" { LIGHT } else { TOP };
         let found = lamp(place, writes);
         let wanted = format!("uses `{named}` of the app");
         assert!(
             matches!(found.as_slice(), [one] if one.starts_with("[T18]") && one.contains(&wanted)),
             "{found:#?}"
         );
+    }
+}
+
+#[test]
+fn a_feature_reads_the_open_folder_by_the_names_in_it() {
+    let reads = "use crate::vault::{AskedVault, VaultFiles, VaultRefused}; \
+                 fn read(vault: &AskedVault) { vault.files()?.read_text(\"plan.md\"); }";
+    assert_eq!(told(HOURS, reads, &[]), Vec::<String>::new());
+    let claims = "fn claims(vault: &crate::vault::AskedVault) { vault.claim(\"plan.md\"); }";
+    assert_eq!(told(SMASH, claims, &[]), Vec::<String>::new());
+    for (takes, named) in [
+        (
+            "fn read(vault: &AskedVault) { vault.granted(); }",
+            "granted",
+        ),
+        (
+            "fn read(vault: &AskedVault) { vault.as_named(); }",
+            "as_named",
+        ),
+    ] {
+        only(
+            &told(HOURS, takes, &[]),
+            &format!(
+                "[T18] `ontology_atlas::features::lamp::operations::lamp_hours` asks a folder for `{named}`"
+            ),
+        );
+    }
+}
+
+#[test]
+fn a_feature_that_reaches_a_disk_by_itself_is_named_with_what_it_reads_there() {
+    for (place, reaches) in [
+        (HOURS, "fn read() { std::fs::read(\"hours\"); }"),
+        (
+            HOURS,
+            "use std::fs::{self}; fn read() { fs::read(\"hours\"); }",
+        ),
+        (
+            HOURS,
+            "use std::fs::File; fn read() { File::open(\"hours\"); }",
+        ),
+        (
+            HOURS,
+            "fn read(shelf: &std::path::Path) { shelf.exists(); }",
+        ),
+        (
+            HOURS,
+            "fn read(shelf: &std::path::Path) { shelf.read_dir(); }",
+        ),
+        (SMASH, "fn smash() { std::fs::remove_file(\"lamp\"); }"),
+        (
+            "operations::lamp_smash::pieces",
+            "fn one() { std::fs::metadata(\"lamp\"); }",
+        ),
+    ] {
+        only(
+            &told(place, reaches, &[]),
+            &format!("[T8] `ontology_atlas::features::lamp::{place}` reaches a disk by itself"),
+        );
+        assert_eq!(lamp(place, reaches), Vec::<String>::new(), "{reaches}");
     }
 }

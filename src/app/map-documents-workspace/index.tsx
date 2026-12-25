@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useMapAddress } from '@/entities/vault-session';
-import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';

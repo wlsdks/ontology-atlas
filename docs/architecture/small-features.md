@@ -49,7 +49,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    - **Drawn on one screen**, it has no `shell`: export the part from `src/features/desk-lamp/index.ts`, and one
      file of `src/views/` or `src/widgets/` draws `<FeaturePart id="deskLamp"><DeskLamp /></FeaturePart>`
      (`@/shared/ui/features/feature-part`).
-2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
+2. `src/features/desk-lamp/messages/<locale>/deskLamp.json` holds its words, for `en`, `ko`, `ja` and `zh`:
    `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
    and never formal (the `-haeyo` ending), and Japanese uses full-width punctuation.
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
@@ -83,9 +83,33 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `@/shared/lib/atlas-client/call` is typed from then on. Ask only when `nativeInvoke()` of
    `@/shared/lib/desktop-shell/native-invoke` is not `null`: on the website nobody answers.
    A test of the page answers the call with `invokeOf` from `tests/helpers/fake-operations.ts`.
+   **What it reads of the open folder** it takes as an `AskedVault` in its input, which the page fills with the
+   folder's path, and reads by the names below it. Nothing else of the folder reaches a feature, and no path:
+
+   ```rust
+   #[wire(input)]
+   pub(super) struct LampNotesInput {
+       vault_path: AskedVault,
+   }
+   // In `fetch`, with `type Failure = VaultRefused`:
+   let files = input.vault_path.files().map_err(Halt::Refused)?;
+   for note in files.notes().map_err(Halt::Refused)? {
+       let text = files.read_text(&note).map_err(Halt::Refused)?;
+   }
+   ```
+
+   `notes()` names every Markdown file and `names(folder)` what stands in one folder; `read_text` and
+   `open_file` read one. A hidden file, or one named like a credential, is not there. An act claims a file with
+   `vault_path.claim(name)` and takes it away with `remove_file`, while it still holds what was shown. A test
+   of the feature grants a `TestFolder` with `EnforcedScope::granting`.
 7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
-   `failures.<code>`. An operation that reads a person's files outside the open folder has its section in
+   `failures.<code>`; one of the app's own, as every code of `VaultRefused`, has the app's. An operation that reads a disk outside the open folder is named in
+   `REACHES_ELSEWHERE` of the same file as `MAY_USE`, below, and has its section in
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
+
+**Where it can stand** is what `Feature` in `src/shared/lib/features/feature.ts` names, and one screen. A row in
+Needs you, a tab or a layer of the map has no place there yet, because no feature on the list asked for one: the
+first that does adds it to `Feature` as `shell` and `settings` were added, and the next pays one line.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
 short list `MAY_USE` in `src-tauri/crates/source-rules/tests/structure_rules/feature_folders.rs`; a module of the app
@@ -93,7 +117,7 @@ that only reads joins that list with what it is for. It uses no other feature. W
 to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
 
 **What it changes.** Its own stored choices, and what an act of its own changes. The file of a `fetch`, and
-modules below it, may read a disk or run a program and change neither. The file of an act, and modules below
+modules below it, may read the open folder or run a program and change neither. The file of an act, and modules below
 it, may change both, but not where it only reads: `offer`, `look`, `recorded` and `claims`. No check sees what
 a program changes, so run none in those four that writes.
 
@@ -165,5 +189,5 @@ Before the pull request, `pnpm checks:changed -- --run --slice` picks what else 
 | its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
 | its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
 | each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
-| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch or an act, and changes a file only where an act performs | `pnpm catalogue:check` |
+| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads the open folder only through its grant, in a fetch or an act, and changes a file only where an act performs | `pnpm catalogue:check` |
 | no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

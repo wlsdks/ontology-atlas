@@ -15,7 +15,7 @@ import { selectOnAgentsPage } from "@/shared/lib/agent-chat/agents-page-selectio
 import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
-import { gitHostPlatformFrom } from "@/shared/lib/git/git-install-guide";
+import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { firstMapSource, mapsCode, openedProjectOf } from "@/shared/lib/vault-folder/project-vault-dir";
 import { useIsToBeSent } from "@/widgets/acp-chat-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
@@ -27,7 +27,7 @@ const NONE_READ: ReadonlySet<string> = new Set();
 
 /** Harness refuses its reads on Windows, so the Map offers no way there. */
 function harnessReadsHere(): boolean {
-  return gitHostPlatformFrom(navigator.userAgent) !== "windows";
+  return hostPlatformFrom(navigator.userAgent) !== "windows";
 }
 
 /**

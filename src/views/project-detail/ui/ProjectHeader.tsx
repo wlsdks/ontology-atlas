@@ -15,6 +15,8 @@ export function ProjectHeader({
   editable,
   onSaveName,
   onSaveDescription,
+  isGone,
+  onHoldsWords,
   readOnly,
   actions,
 }: {
@@ -24,6 +26,9 @@ export function ProjectHeader({
   editable: boolean;
   onSaveName: (next: string) => Promise<void>;
   onSaveDescription: (next: string) => Promise<void>;
+  /** The project's document left the folder while words are held. */
+  isGone: boolean;
+  onHoldsWords: (holds: boolean) => void;
   /** The website's way to open a folder, drawn only when the page cannot edit. */
   readOnly: ReactNode;
   actions: ReactNode;
@@ -39,6 +44,8 @@ export function ProjectHeader({
             value={name}
             editable={editable}
             onSave={onSaveName}
+            isGone={isGone}
+            onHoldsWords={onHoldsWords}
             ariaLabel={t("inlineNameAria")}
             className={`min-w-0 truncate ${PAGE_TITLE}`}
           />
@@ -56,6 +63,8 @@ export function ProjectHeader({
               }
               editable={descriptionEditable}
               onSave={onSaveDescription}
+              isGone={isGone}
+              onHoldsWords={onHoldsWords}
               ariaLabel={t("inlineDescriptionAria")}
               placeholder={t("inlineDescriptionPlaceholder")}
               dataTestId="project-detail-description"

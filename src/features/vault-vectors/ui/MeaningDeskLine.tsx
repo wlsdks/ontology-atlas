@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 import { controlClass } from '@/shared/ui/control-class';
 import { progressPercent } from '@/shared/lib/locale-text/progress-format';

@@ -246,7 +246,8 @@ function untoldByFeatures(contracts: typeof CONTRACTS, wordsOf: (folder: string,
     return locales.flatMap((locale) => {
       const told = wordsOf(folder, locale).failures ?? {};
       return [
-        ...[...codes].filter((code) => typeof told[code] !== 'string').map((code) => `[R-ERR-12] code \`${code}\` of ${file} has no sentence in ${locale}: add \`failures.${code}\` to ${folder}/messages/${locale}/`),
+        // A code of the app's own, as a folder that was not granted, has the app's sentence.
+        ...[...codes].filter((code) => typeof told[code] !== 'string' && catalogues.get(locale)![code] === undefined).map((code) => `[R-ERR-12] code \`${code}\` of ${file} has no sentence in ${locale}: add \`failures.${code}\` to ${folder}/messages/${locale}/`),
         ...Object.keys(told).filter((code) => !codes.has(code)).map((code) => `[R-PAGE-6] \`failures.${code}\` in ${folder}/messages/${locale}/ is the code of no failure: delete it`),
       ];
     });
@@ -333,7 +334,7 @@ describe('every coded failure reaches a person in their language', () => {
 
   it('gives each code of a feature a sentence in its own words', () => {
     expect(untoldByFeatures(CONTRACTS, wordsOfFeature)).toEqual([]);
-    const lamp = [{ file: 'src/features/planted-lamp/contract.ts', operations: [{ codes: ['lamp-is-out'] }] }] as unknown as typeof CONTRACTS;
+    const lamp = [{ file: 'src/features/planted-lamp/contract.ts', operations: [{ codes: ['lamp-is-out', 'vault-root-not-granted'] }] }] as unknown as typeof CONTRACTS;
     expect(untoldByFeatures(lamp, (_, locale) => (locale === 'en' ? { failures: { 'lamp-is-lost': 'The lamp is lost.' } } : { failures: { 'lamp-is-out': 'x' } }))).toEqual([
       expect.stringMatching(/^\[R-ERR-12\] code `lamp-is-out` .* no sentence in en/),
       expect.stringMatching(/^\[R-PAGE-6\] `failures\.lamp-is-lost`/),

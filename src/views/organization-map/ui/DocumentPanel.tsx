@@ -49,6 +49,8 @@ export function DocumentPanel({
   onFindWay,
   findingWay,
   onDescribe,
+  isGone = false,
+  onHoldsWords,
   writeBlocked = null,
   removal,
   ruling,
@@ -75,6 +77,9 @@ export function DocumentPanel({
   findingWay?: boolean;
   /** Writes the document's description; absent outside the app. A failed write rejects, so the words stay. */
   onDescribe?: (text: string, shown: string) => Promise<void>;
+  /** The document left the folder while its description is being written. */
+  isGone?: boolean;
+  onHoldsWords?: (holds: boolean) => void;
   /** Why the description cannot be written, nor the document removed, now, or `null`. */
   writeBlocked?: string | null;
   /**
@@ -203,6 +208,8 @@ export function DocumentPanel({
             value={summary ?? ''}
             view={summary ? <span title={summary} className="line-clamp-3">{summary}</span> : undefined}
             onSave={onDescribe}
+            isGone={isGone}
+            onHoldsWords={onHoldsWords}
             ariaLabel={t('map.hand.description.label')}
             placeholder={t('map.hand.description.placeholder')}
             dataTestId="organization-map-panel-description"

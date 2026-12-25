@@ -46,6 +46,7 @@ import {
   TagsStackFields,
   type ProjectFormBinding,
 } from "./project-form-fields";
+import { GoneFileNote, wordsUnderLabels } from "@/shared/ui/fields/gone-file";
 import { CreateActionRow, DangerRow, EditSaveBand, StickySaveSeat } from "./project-form-action-rows";
 import { ErrorBanner, WriteDisabledBanner } from "./project-form-banners";
 import { ProjectFormPreview } from "./ProjectFormPreview";
@@ -65,9 +66,14 @@ interface Props {
   onDelete?: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   writeDisabled?: boolean;
+  /** The project's document left the folder: nothing can be saved, and the words stay to be copied. */
+  isGone?: boolean;
   /** Opens a folder from the write-locked banner; injected because FSD forbids feature→feature imports. */
   openVaultAction?: ReactNode;
 }
+
+/** The fields a person writes words in, in the order of the form. */
+const WORD_FIELDS = ["name", "nameEn", "description", "detail", "tagsCsv", "stackCsv", "linksText", "owner"] as const;
 
 /** The foldable section of the edit form that holds each field a save can refuse. */
 const EDIT_SECTION_OF_FIELD: Partial<Record<keyof ProjectFormValues, string>> = {
@@ -105,6 +111,7 @@ export function ProjectForm({
   onDelete,
   onDirtyChange,
   writeDisabled = false,
+  isGone = false,
   openVaultAction,
 }: Props) {
   const t = useTranslations("settings.projectForm");
@@ -510,11 +517,12 @@ export function ProjectForm({
           writeDisabled={writeDisabled}
           hasClash={hasClash}
           isAside={words.isAside}
+          goneWords={isGone ? wordsUnderLabels(WORD_FIELDS.filter((field) => words.own[field] !== savedValues[field]).map((field) => [t(`fields.${field}`), words.own[field] ?? ""])) : null}
           onCancel={onCancel}
           onChooseBehavior={chooseBehavior}
         />
         <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} className="px-3 pb-2" />
-        {hasClash ? null : errorBanner}
+        {isGone ? <GoneFileNote testId="project-form-gone" className="px-3 pb-2" /> : hasClash ? null : errorBanner}
       </StickySaveSeat>
 
       <ProjectFormSectionNav />
@@ -574,7 +582,7 @@ export function ProjectForm({
         {operationsFields}
       </FormSection>
 
-      {onDelete && (
+      {onDelete && !isGone && (
         <DangerRow projectName={values.name} submitting={submitting} deleting={deleting} onDelete={handleDelete} />
       )}
     </form>

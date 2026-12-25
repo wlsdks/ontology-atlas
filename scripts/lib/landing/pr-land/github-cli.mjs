@@ -78,6 +78,26 @@ export function ghRun(args, { allowFailure = false } = {}) {
   }
 }
 
+const DROPPED = /dial tcp|timed? ?out|connection re(?:set|fused)|no such host|unexpected EOF|TLS handshake|HTTP 50[234]/i;
+const SECONDS_BEFORE_ASKING_AGAIN = [5, 15, 30, 60];
+
+export function sleepBlocking(seconds) {
+  // A landing does one thing after another, so its waits block; a signal still ends the process.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.round(seconds * 1000));
+}
+
+function throughDrops(ask, sleep) {
+  for (const seconds of SECONDS_BEFORE_ASKING_AGAIN) {
+    try {
+      return ask();
+    } catch (error) {
+      if (!DROPPED.test(error.message)) throw error;
+      sleep(seconds);
+    }
+  }
+  return ask();
+}
+
 const PR_FIELDS = [
   'number',
   'state',
@@ -105,10 +125,11 @@ function untilGreen(rows) {
 }
 
 /** The GitHub side of `deps`, over the `gh` CLI. */
-export function createGithub(slug, run = ghRun) {
+export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
   const read = (args) => readOutcome(run(args, { allowFailure: true }));
+  /** For a request that only reads: a wait of half an hour outlives a connection that drops for a minute. */
   const json = (args) => {
-    const out = run(args);
+    const out = throughDrops(() => run(args), sleep);
     try {
       return JSON.parse(out);
     } catch {

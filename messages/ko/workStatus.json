@@ -429,7 +429,7 @@
     "clear": "비우기",
     "clearMore": "{size} GB 더 비우기",
     "clearing": "빌드 결과물 비우는 중",
-    "stop": "멈추기",
+    "stop": "중지",
     "result": "{when} · 빌드 결과물을 비워 {size} GB 늘었어요",
     "resultShort": "{when} · 빌드 결과물을 비워 {size} GB 늘었어요",
     "noGain": "비웠지만 남은 공간은 그대로예요",

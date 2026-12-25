@@ -524,6 +524,9 @@ impl Project {
         let built = cargo
             .args(["build", "--offline", "--jobs", "2"])
             .env("CARGO_INCREMENTAL", "1")
+            // Whoever runs this may keep a compiler cache in their own settings, which refuses the line above.
+            .env("RUSTC_WRAPPER", "")
+            .env("RUSTC_WORKSPACE_WRAPPER", "")
             .current_dir(self.folder.path())
             .output()
             .unwrap();

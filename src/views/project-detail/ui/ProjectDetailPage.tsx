@@ -20,6 +20,8 @@ import {
   controlClass,
   useToast,
 } from "@/shared/ui";
+import { useSaysGone } from "@/shared/ui/fields/gone-file";
+import { useKeptWhileEdited } from "@/shared/lib/navigation/use-kept-while-edited";
 import { cn } from "@/shared/lib/cn";
 import {
   projectEditAddress,
@@ -222,7 +224,14 @@ export function ProjectDetailPage({
     [projectsQuery.projects, slug],
   );
   const sourceSettled = projectsQuery.loaded || projectsQuery.error !== null;
-  const project: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
+  const inFolder: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
+  const [holdsInPlace, setHoldsInPlace] = useState(false);
+  const vaultDocs = useVaultDocs();
+  const read = useMemo(() => inFolder && { project: inFolder, note: noteOfProject(inFolder, vaultDocs) }, [inFolder, vaultDocs]);
+  const { shown, isGone } = useKeptWhileEdited(read, slug, holdsInPlace);
+  const project = shown?.project ?? null;
+  const projectDoc = shown?.note;
+  const saysGone = useSaysGone(isGone);
   const related: Project[] = resolved ? resolved.related : initialRelated;
 
   const locale = useLocale();
@@ -253,8 +262,8 @@ export function ProjectDetailPage({
     (projectsQuery.loaded || projectsQuery.error !== null) &&
     !projectsQuery.projects.some((listed) => listed.slug === slug);
   useEffect(() => {
-    if (projectMissing) void navigate({ ...projectsDoorAddress, replace: true });
-  }, [projectMissing, projectsDoorAddress, navigate]);
+    if (projectMissing && !isGone) void navigate({ ...projectsDoorAddress, replace: true });
+  }, [projectMissing, isGone, projectsDoorAddress, navigate]);
 
   const { insight } = useOntologyInsight();
   const insightNodes = insight?.nodes ?? [];
@@ -271,7 +280,6 @@ export function ProjectDetailPage({
     [insightNodeList],
   );
 
-  const vaultDocs = useVaultDocs();
   const projectSlug = project?.slug ?? null;
   const askHoldings = useCallback(
     async (at: OpenVaultIdentity) =>
@@ -302,7 +310,6 @@ export function ProjectDetailPage({
 
   // After the guards, so the Git walk and the review reads run only for a found project.
   function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps, docDates }: ProjectNowFacts) {
-    const projectDoc = noteOfProject(project, vaultDocs);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
@@ -434,12 +441,15 @@ export function ProjectDetailPage({
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
+          isGone={saysGone}
+          onHoldsWords={setHoldsInPlace}
           readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" />}
           actions={
             <ProjectActions
               project={project}
               displayName={displayName ?? null}
               canManage={canManageProject}
+              isGone={saysGone}
               fullEditAddress={projectEditAddress(project.slug, { returnTo: projectReturnTo })}
               projectReturnTo={projectReturnTo}
               documentAddress={documentAddress}

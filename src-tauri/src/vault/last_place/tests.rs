@@ -244,13 +244,11 @@ fn a_folder_taken_off_the_list_loses_its_record_even_once_it_is_gone_from_disk()
     store.write(&root, sample(), 1).unwrap();
     store.write(Path::new("/elsewhere"), sample(), 2).unwrap();
     std::fs::remove_dir(&gone).unwrap();
-    // The launch's store, which `vault_index_forget` deletes through. A path no record was ever
-    // written for (only a granted folder gets one) deletes nothing.
-    super::initialize(folder.path().join("data").join("last-places.json"));
+    // Only a granted folder gets a record: a path without one deletes nothing.
     let before = std::fs::read(&path).unwrap();
-    super::forget(Path::new("/never/listed"));
+    store.forget_unlisted(Path::new("/never/listed"));
     assert_eq!(std::fs::read(&path).unwrap(), before);
-    super::forget(&root);
+    store.forget_unlisted(&root);
     assert!(store.read(&root).is_none());
     assert!(store.read(Path::new("/elsewhere")).is_some());
 }
@@ -323,7 +321,7 @@ fn another_builds_places_go_once_no_build_opened_them_for_thirty_days() {
     opened(&stale, 31);
     opened(&foreign, 31);
     opened(&shared, 31);
-    super::initialize(shared.clone());
+    store.note_opened(std::time::SystemTime::now());
     assert!(recent.exists());
     assert!(!stale.parent().unwrap().exists());
     assert!(foreign.exists(), "a file no build writes is left");

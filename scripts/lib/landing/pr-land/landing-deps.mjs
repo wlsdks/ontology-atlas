@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { makeGit } from '../../../landing/bundle-branches.mjs';
 import { clearLanded } from '../../worktrees/finished-work.mjs';
 import { runFastChecks } from './fast-checks.mjs';
-import { createGithub, ghRun } from './github-cli.mjs';
+import { createGithub, ghRun, sleepBlocking } from './github-cli.mjs';
 import { appendLanding } from './landing-log.mjs';
 import { runSharedTests } from './shared-tests.mjs';
 
@@ -46,11 +46,6 @@ export function createGit(cwd) {
     },
     isAncestor: (ancestor, descendant) => git.try('merge-base', '--is-ancestor', ancestor, descendant).status === 0,
   };
-}
-
-function sleepBlocking(seconds) {
-  // A landing does one thing after another, so its waits block; a signal still ends the process.
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.round(seconds * 1000));
 }
 
 export function defaultDeps(io = console) {

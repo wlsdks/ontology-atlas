@@ -3,7 +3,8 @@ import { useTranslations } from "use-intl";
 
 import { useChangesSinceBaseline } from "@/features/vault-ontology";
 import type { CopyFeedbackState } from "@/shared/lib/clipboard/use-copy-feedback";
-import { gitHostPlatformFrom, gitInstallGuide } from "@/shared/lib/git/git-install-guide";
+import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
+import { gitInstallGuide } from "@/shared/lib/git/git-install-guide";
 import { Button, controlClass } from "@/shared/ui";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -13,7 +14,7 @@ import { SETUP_ACTION_PLACEMENT, SetupFrame, SessionChangeSummary } from "./setu
 /** No Git on this computer: why, where to get it and a press that looks again (the degradation card of `surfaces.md`). */
 export function NotInstalled({ onRecheck }: { onRecheck: () => void }) {
   const t = useTranslations("atlasGit");
-  const guide = gitInstallGuide(gitHostPlatformFrom(navigator.platform || navigator.userAgent));
+  const guide = gitInstallGuide(hostPlatformFrom(navigator.platform || navigator.userAgent));
   const options = [guide.primary, ...guide.alternatives];
   return (
     <SetupFrame

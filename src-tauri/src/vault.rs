@@ -41,6 +41,8 @@ mod write;
 
 // May Atlas touch this folder?
 
+/// All that a feature gets of an [`AskedVault`]: names below it, and never a path.
+pub(crate) use asked_vault::VaultFiles;
 /// The vault an operation's caller names, opened once its grant is asked, and why it was not.
 pub(crate) use asked_vault::{AskedVault, VaultRefused};
 /// A folder that passed the check, and what is read in it.

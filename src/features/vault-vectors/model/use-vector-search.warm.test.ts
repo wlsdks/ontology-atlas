@@ -7,7 +7,7 @@ vi.mock('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors', async (or
   ...(await original<typeof import('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors')>()),
   warmVectors: native.warm,
 }));
-vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ vaultIndexPreference: { use: () => 'on' } }));
+vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { use: () => 'on' } }));
 vi.mock('@/shared/lib/vault-folder/vault-vectors/vault-vector-source', () => ({ vaultVectorSource: { use: () => ({ source: { kind: 'builtin' }, paused: false }) } }));
 vi.mock('./vector-store', () => {
   const ready = { phase: 'ready', filesDone: 40, filesTotal: 40 } as Partial<VectorStatus>;
