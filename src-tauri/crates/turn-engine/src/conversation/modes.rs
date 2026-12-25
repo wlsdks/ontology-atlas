@@ -216,8 +216,9 @@ impl Conversation {
         self.modes.asking == Asking::ByTheRule
             || match &self.view().mode {
                 Some(mode) => self.mode_kind(mode) == ModeKind::Asks,
-                // A program that states no modes has none that skips asking.
-                None => self.listed_modes.is_empty(),
+                // A program recorded to ask that states no modes has none that skips asking. Of any other
+                // nothing is known.
+                None => self.listed_modes.is_empty() && self.asking_mode().is_some(),
             }
     }
 

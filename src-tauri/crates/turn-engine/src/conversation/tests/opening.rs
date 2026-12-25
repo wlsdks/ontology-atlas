@@ -255,6 +255,23 @@ fn a_program_that_ends_as_it_starts_is_broken_and_can_be_opened_again() {
 }
 
 #[test]
+fn only_a_recorded_program_may_ask_without_a_mode() {
+    let unknown = agent_programs::adapter_of("lantern-acp");
+    for (adapter, asking, is_sent) in [
+        (unknown, Asking::EveryWrite, false),
+        (unknown, Asking::ByTheRule, true),
+        (claude(), Asking::EveryWrite, true),
+    ] {
+        let mut chat = Chat::new(adapter);
+        chat.opens_as = json!({ "sessionId": SESSION });
+        chat.begin(beginning(Resume::New, asking));
+        chat.opens();
+        chat.asks("Go.");
+        assert_eq!(chat.wrote.contains(&"session/prompt".to_string()), is_sent);
+    }
+}
+
+#[test]
 fn a_program_with_no_recording_gets_no_request_while_every_write_asks() {
     let unknown = agent_programs::adapter_of("lantern-acp");
     for (asking, is_sent) in [(Asking::EveryWrite, false), (Asking::ByTheRule, true)] {
