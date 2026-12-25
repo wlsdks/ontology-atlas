@@ -173,14 +173,19 @@ impl Conversation {
         matches!(self.view().phase, Phase::AtRest | Phase::Broken { .. })
     }
 
-    /// An answer did not reach the program, which waits for it without end: nothing else will either.
+    /// An answer did not reach the program, which waits for it without end: nothing else will either. A
+    /// turn that is being stopped has its deadline already, and is no failure.
     pub(crate) fn answer_not_written(&mut self) {
         self.log(LogNote::AnswerNotWritten);
+        if self.turn.as_ref().is_some_and(Turn::is_stopping) {
+            return;
+        }
         let trouble = Trouble::NotWritten;
         let phase = Phase::Broken {
             trouble: trouble.clone(),
         };
         self.end_turn(TurnOutcome::Failed { trouble }, phase.clone());
+        self.close_every_ask();
         self.publish_changed(Change::Phase { phase });
         self.effects
             .push_back(Effect::EndProgram(EndBecause::NotWritten));
@@ -196,9 +201,7 @@ impl Conversation {
         self.client.starts_again();
         self.waiting.clear();
         self.heard.clear();
-        for ask in self.asks.open_where(|_| true) {
-            self.close_ask(ask, Closing::ProgramEnded);
-        }
+        self.close_every_ask();
         let outcome = match how {
             ProgramEnd::Asked => TurnOutcome::Stopped,
             ProgramEnd::ByItself => TurnOutcome::Failed {
@@ -220,9 +223,21 @@ impl Conversation {
         self.tell_standing();
     }
 
+    fn close_every_ask(&mut self) {
+        for ask in self.asks.open_where(|_| true) {
+            self.close_ask(ask, Closing::ProgramEnded);
+        }
+    }
+
     fn phase_without_program(&self, how: ProgramEnd) -> Phase {
         let is_stopping = self.turn.as_ref().is_some_and(Turn::is_stopping);
         match &self.view().phase {
+            // It took no answer because it was ending.
+            Phase::Broken {
+                trouble: Trouble::NotWritten,
+            } if how == ProgramEnd::ByItself => Phase::Broken {
+                trouble: Trouble::ProgramEnded,
+            },
             Phase::Broken { trouble } => Phase::Broken {
                 trouble: trouble.clone(),
             },

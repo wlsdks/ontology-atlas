@@ -71,6 +71,11 @@ impl<Cell, Command, Line> Mailbox<Cell, Command, Line> {
         self.lines.is_some()
     }
 
+    /// A line that waits already, for an actor that must know it before it goes on with a command.
+    pub fn waiting_line(&mut self) -> Option<Line> {
+        self.lines.as_mut()?.try_recv().ok()
+    }
+
     /// What the cell holds now, which then counts as heard.
     pub fn cell(&mut self) -> watch::Ref<'_, Cell> {
         self.cell.borrow_and_update()

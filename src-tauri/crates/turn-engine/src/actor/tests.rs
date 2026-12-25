@@ -2,6 +2,7 @@
 //! and the real judge between them.
 
 mod judged;
+mod lost_answers;
 mod nobody_waits;
 mod played;
 mod taken_back;

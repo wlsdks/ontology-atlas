@@ -107,7 +107,7 @@ impl ConversationHandle {
     }
 
     /// A program was started and is to be spoken to; what it says goes to the lines this answers. Whether
-    /// every write asks is the setting's. It may come before the end of the program before it was told.
+    /// every write asks is the setting's. It may come as soon as the end of the program before it was told.
     pub async fn open(
         &self,
         beginning: Beginning,

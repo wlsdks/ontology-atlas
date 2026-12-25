@@ -110,7 +110,10 @@ impl<H: Host> Actor<H> {
                 Next::Cell => {}
                 Next::Command(command) => self.take(command, now),
                 Next::Line(said) => self.hear(said, now),
-                Next::LinesEnded => self.program_ended(ProgramEnd::ByItself),
+                Next::LinesEnded => {
+                    self.host.end_program(EndBecause::NotHeard);
+                    self.program_ended(ProgramEnd::ByItself);
+                }
                 Next::Time => self.pass_time(now),
                 Next::Closed => return self.let_go(now),
             }
@@ -181,6 +184,17 @@ impl<H: Host> Actor<H> {
         mut beginning: Beginning,
         now: Instant,
     ) -> Result<ProgramLines, AlreadyRuns> {
+        // Its end may have been told, and commands come before lines.
+        for _ in 0..WAITING_LINES {
+            if self.conversation.has_no_program() {
+                break;
+            }
+            let Some(said) = self.mailbox.waiting_line() else {
+                break;
+            };
+            self.hear(said, now);
+            self.do_what_follows(now);
+        }
         if !self.conversation.has_no_program() {
             return Err(AlreadyRuns);
         }
@@ -206,7 +220,7 @@ impl<H: Host> Actor<H> {
             Command::Answer(answer, told) => {
                 let _ = told.send(self.answer(&answer));
             }
-            Command::Allow(judged, told) => self.arrived(*judged, told),
+            Command::Allow(judged, told) => self.arrived(*judged, told, now),
             Command::ChooseModel(model, told) => {
                 let _ = told.send(self.conversation.choose_model(model, now));
             }
@@ -438,7 +452,13 @@ impl<H: Host> Actor<H> {
 
     /// Back from the door. A line still on its way may wait at a full pipe, and what is handed to the
     /// host after it could not be taken back.
-    fn arrived(&mut self, judged: JudgedAnswer, told: oneshot::Sender<AllowTaken>) {
+    fn arrived(&mut self, judged: JudgedAnswer, told: oneshot::Sender<AllowTaken>, now: Instant) {
+        let current = self.judging.as_ref().map(|judging| judging.asked.id);
+        if current != Some(judged.asked.id) {
+            // Too late, and the one that waits may still be good.
+            let _ = told.send(self.allow(judged, now));
+            return;
+        }
         if let Some((_, before)) = self.carried.replace((judged, told)) {
             // Its question is no longer the one that is judged.
             let _ = before.send(AllowTaken::NotSent(Answered::NotAsked));
