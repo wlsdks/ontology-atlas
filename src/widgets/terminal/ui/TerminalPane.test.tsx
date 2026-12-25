@@ -283,6 +283,25 @@ describe('typing', () => {
     await typed('日本\r');
   });
 
+  it('tells of an Enter as it goes to the program, and of none that ends a line, a paste or a choice', async () => {
+    render(pane());
+    const target = await field();
+    const heard = vi.fn(() => program.heard.typed);
+    terminal.onEnter(heard);
+    compose(target, 'compositionstart', '');
+    compose(target, 'compositionupdate', '한');
+    key(target, { key: 'Enter', keyCode: 229 });
+    compose(target, 'compositionend', '한');
+    key(target, { key: 'Enter', keyCode: 13, shiftKey: true });
+    key(target, { key: 'Enter', keyCode: 13, altKey: true });
+    await said('\x1b[?2004h');
+    act(() => terminal.type('one\ntwo\n'));
+    expect(heard).not.toHaveBeenCalled();
+    input(target, 'insertText', '가');
+    key(target, { key: 'Enter', keyCode: 13 });
+    expect(heard, 'in the event itself').toHaveBeenCalledOnce();
+  });
+
   it('sends a space once, after the syllable before it', async () => {
     render(pane());
     const target = await field();

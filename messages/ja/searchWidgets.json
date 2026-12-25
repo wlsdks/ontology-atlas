@@ -211,7 +211,9 @@
       "goTo_deliverables": "成果物へ移動",
       "switchFolder": "別のフォルダを開く",
       "toggleTaskList": "作業リストをたたむ、または開く",
-      "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く"
+      "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
+      "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",
+      "closeChangedFile": "読んでいる変更したファイルを閉じる"
     },
     "keys": {
       "drag": "ドラッグ",
