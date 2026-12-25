@@ -9,8 +9,9 @@
 //!   `meaning-transition-record` owns the text of a record.
 #![deny(unsafe_code)]
 
+#[cfg(test)]
+use ::test_folder;
+
 pub mod analysis_append;
 pub mod meaning_transition_archive;
-#[cfg(test)]
-mod test_folder;
 pub mod undo_commands;
