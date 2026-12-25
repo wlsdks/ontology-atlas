@@ -27,11 +27,32 @@ pub(super) struct Registry {
     pub(super) next_start: u64,
     /// Runtimes being removed; a start of one waits.
     pub(super) on_hold: HashSet<String>,
+    pub(super) takes: Takes,
 }
+
+/// Whether an agent may still start.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) enum Takes {
+    #[default]
+    Agents,
+    /// The app quits and has ended its agents: nothing would end one that comes now.
+    None,
+}
+
+/// The app quit while the agent started.
+pub(super) const APP_QUITS: &str = "app-quits";
 
 pub(super) struct StartingChat {
     pub(super) runtime_id: String,
     pub(super) folder: PathBuf,
+    pub(super) program: ProgramOfStart,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum ProgramOfStart {
+    NotYet,
+    /// It runs, or is about to, and only the start itself could end it.
+    MayRun,
 }
 
 impl Registry {
@@ -90,7 +111,7 @@ pub(crate) struct HostedAgent {
 #[derive(Default)]
 pub(crate) struct AcpSessions {
     registry: Mutex<Registry>,
-    /// Told when a runtime is no longer being removed.
+    /// Told when a runtime is no longer being removed, and when a start is over.
     pub(super) hold_over: Condvar,
 }
 
@@ -271,7 +292,7 @@ impl AcpSessions {
     }
 
     /// Registers a started session; one whose page went since `page` was read is registered
-    /// orphaned.
+    /// orphaned. Refused once the app quits: whoever started the agent ends it.
     pub(super) fn insert_session(
         &self,
         session_id: String,
@@ -289,6 +310,9 @@ impl AcpSessions {
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         let mut registry = self.map()?;
+        if registry.takes == Takes::None {
+            return Err(APP_QUITS.to_string());
+        }
         drop(tauri::async_runtime::spawn(write_lines(stdin, queued)));
         let is_same_page = registry.generation(&page.label) == page.generation;
         let (registered, holder) = match held_by {

@@ -798,6 +798,40 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     assert!(!sessions.contains("started"));
 }
 
+#[test]
+fn an_agent_that_starts_while_the_app_quits_is_refused_and_waited_for() {
+    let sessions = AcpSessions::default();
+    let page = sessions.page_of("main");
+    let looks = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    let runs = sessions.begin_start("claude-acp", PathBuf::from("/vault"));
+    assert_eq!(runs.may_run(), Ok(()));
+
+    assert!(sessions.drain_keys().unwrap().is_empty());
+    let session = NewSession {
+        held_by: super::registry::HeldBy::App,
+        runtime_id: "claude-acp".to_string(),
+        key: ProcessKey::fixture(91),
+        page,
+        vault_root: PathBuf::from("/vault"),
+        fix: None,
+        kept_allows: KeptAllows::None,
+    };
+    let late = sessions.insert_session("late".to_string(), session, tokio::io::sink());
+    assert_eq!(late, Err("app-quits".to_string()), "nothing would end it");
+    assert!(!sessions.contains("late"));
+    assert!(
+        !sessions.starts_are_over(Duration::ZERO),
+        "its own start still ends it"
+    );
+
+    drop(runs);
+    assert!(
+        sessions.starts_are_over(Duration::ZERO),
+        "the other runs no program"
+    );
+    assert_eq!(looks.may_run(), Err("app-quits".to_string()));
+}
+
 /// The real stdout reader records an agent's request before it hands the line to the page, so
 /// an answer can never arrive ahead of its record.
 #[test]

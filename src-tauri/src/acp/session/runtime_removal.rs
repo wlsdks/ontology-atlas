@@ -5,7 +5,7 @@
 use super::AcpSessions;
 use super::agent_process::terminate_tree;
 use super::ending::Ending;
-use super::registry::{Registry, StartingChat};
+use super::registry::{APP_QUITS, ProgramOfStart, Registry, StartingChat, Takes};
 use machine_calls::process_key::ProcessKey;
 use std::path::PathBuf;
 use std::sync::{MutexGuard, PoisonError};
@@ -23,9 +23,24 @@ pub(crate) struct Start<'a> {
     id: u64,
 }
 
+impl Start<'_> {
+    /// Asked right before the program runs: from here a quit waits for this start.
+    pub(super) fn may_run(&self) -> Result<(), String> {
+        let mut registry = self.sessions.registry_or_broken();
+        if registry.takes == Takes::None {
+            return Err(APP_QUITS.to_string());
+        }
+        if let Some(start) = registry.starting.get_mut(&self.id) {
+            start.program = ProgramOfStart::MayRun;
+        }
+        Ok(())
+    }
+}
+
 impl Drop for Start<'_> {
     fn drop(&mut self) {
         self.sessions.registry_or_broken().starting.remove(&self.id);
+        self.sessions.hold_over.notify_all();
     }
 }
 
@@ -78,6 +93,7 @@ impl AcpSessions {
             StartingChat {
                 runtime_id: runtime_id.to_string(),
                 folder,
+                program: ProgramOfStart::NotYet,
             },
         );
         Start { sessions: self, id }
