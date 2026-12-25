@@ -81,7 +81,7 @@ export function diskSnapshot({ root, head = 'one' }) {
   return createSnapshot({ root, files, tree: JSON.stringify([...files].sort()), head });
 }
 
-export function checkout(run) {
+export async function checkout(run) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'kept-passes-')));
   const write = (path, text) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -89,7 +89,7 @@ export function checkout(run) {
   };
   try {
     for (const [path, text] of Object.entries(FILES)) write(path, text);
-    return run({ root, write, restore: (path) => write(path, FILES[path]) });
+    return await run({ root, write, restore: (path) => write(path, FILES[path]) });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

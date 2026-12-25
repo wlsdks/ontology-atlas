@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -61,9 +61,9 @@ describe('branch-range fallback', () => {
     assert.deepEqual(result.paths, []);
   });
 
-  it('plans the branch range when the working tree is clean, and says which scope it used', () => {
+  it('plans the branch range when the working tree is clean, and says which scope it used', async () => {
     const output = [];
-    const exitCode = runSuggestFocusedChecks({
+    const exitCode = await runSuggestFocusedChecks({
       argv: [],
       stdout: { write: (text) => output.push(text) },
       stderr: { write: () => {} },
@@ -77,9 +77,9 @@ describe('branch-range fallback', () => {
     assert.doesNotMatch(text, /no changed paths/);
   });
 
-  it('keeps the working tree ahead of the branch range when both have something to say', () => {
+  it('keeps the working tree ahead of the branch range when both have something to say', async () => {
     const output = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: [],
       stdout: { write: (text) => output.push(text) },
       stderr: { write: () => {} },
@@ -91,7 +91,7 @@ describe('branch-range fallback', () => {
     assert.doesNotMatch(text, /origin\/main\.\.\.HEAD/);
   });
 
-  it('names the vault notes whose code the change edits, until the change edits the note too', () => {
+  it('names the vault notes whose code the change edits, until the change edits the note too', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'atlas-stale-notes-'));
     try {
       const files = { 'src/auth/token.ts': 'export {};\n', 'docs/ontology/capabilities/auth.md': '---\nslug: capabilities/auth\nkind: capability\nelements: [src/auth/]\n---\n' };
@@ -99,14 +99,14 @@ describe('branch-range fallback', () => {
         mkdirSync(join(cwd, name, '..'), { recursive: true });
         writeFileSync(join(cwd, name), text);
       }
-      const said = (changed) => {
+      const said = async (changed) => {
         const output = [];
-        const status = runSuggestFocusedChecks({ argv: [], cwd, quarantine: { entries: [] }, stdout: { write: (text) => output.push(text) }, spawn: gitStub({ head: changed.map((name) => `${name}\n`).join('') }) });
+        const status = await runSuggestFocusedChecks({ argv: [], cwd, quarantine: { entries: [] }, stdout: { write: (text) => output.push(text) }, spawn: gitStub({ head: changed.map((name) => `${name}\n`).join('') }) });
         assert.equal(status, 0);
         return output.join('');
       };
-      assert.match(said(['src/auth/token.ts']), /1 vault note\(s\) describe code this change edits[^\n]*\n {2}docs\/ontology\/capabilities\/auth\.md \(src\/auth\/token\.ts\)\n/);
-      assert.doesNotMatch(said(Object.keys(files)), /vault note/);
+      assert.match(await said(['src/auth/token.ts']), /1 vault note\(s\) describe code this change edits[^\n]*\n {2}docs\/ontology\/capabilities\/auth\.md \(src\/auth\/token\.ts\)\n/);
+      assert.doesNotMatch(await said(Object.keys(files)), /vault note/);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -114,11 +114,11 @@ describe('branch-range fallback', () => {
 });
 
 describe('focused check suggestion CLI', () => {
-  it('rejects unsupported options before planning or executing checks', () => {
+  it('rejects unsupported options before planning or executing checks', async () => {
     for (const argv of [['--', '--json'], ['--', '--rnu', 'src/shared/lib/cn.ts'], ['--', '--run', '--json', 'src/shared/lib/cn.ts']]) {
       const output = [], errors = [];
       let spawned = 0;
-      const status = runSuggestFocusedChecks({
+      const status = await runSuggestFocusedChecks({
         argv,
         stdout: { write: text => output.push(text) },
         stderr: { write: text => errors.push(text) },
@@ -131,9 +131,9 @@ describe('focused check suggestion CLI', () => {
     }
   });
 
-  it('preserves a dash-prefixed filename through planning and execution', () => {
+  it('preserves a dash-prefixed filename through planning and execution', async () => {
     const output = [], commands = [];
-    const status = runSuggestFocusedChecks({
+    const status = await runSuggestFocusedChecks({
       argv: ['--run', './--fixture.ts'],
       exists: () => true,
       stdout: { write: text => output.push(text) },
@@ -144,11 +144,11 @@ describe('focused check suggestion CLI', () => {
     assert.match(output.join(''), /\.\/--fixture\.ts/);
   });
 
-  it('normalizes the pnpm separator and prints help without git', () => {
+  it('normalizes the pnpm separator and prints help without git', async () => {
     assert.deepEqual(stripLeadingSeparator(['--', '--help']), ['--help']);
 
     const output = [];
-    const exitCode = runSuggestFocusedChecks({
+    const exitCode = await runSuggestFocusedChecks({
       argv: ['--', '--help'],
       stdout: { write: (text) => output.push(text) },
       spawn() {
@@ -163,9 +163,9 @@ describe('focused check suggestion CLI', () => {
     assert.equal(output.join(''), `${suggestFocusedChecksUsage()}\n`);
   });
 
-  it('uses explicit paths when provided', () => {
+  it('uses explicit paths when provided', async () => {
     const output = [];
-    const exitCode = runSuggestFocusedChecks({
+    const exitCode = await runSuggestFocusedChecks({
       argv: ['--', '.mcp.json'],
       stdout: { write: (text) => output.push(text) },
       spawn() {
@@ -177,10 +177,10 @@ describe('focused check suggestion CLI', () => {
     assert.match(output.join(''), /pnpm test:mcp:registration/);
   });
 
-  it('reads tracked and untracked changed paths from git by default', () => {
+  it('reads tracked and untracked changed paths from git by default', async () => {
     const output = [];
     const calls = [];
-    const exitCode = runSuggestFocusedChecks({
+    const exitCode = await runSuggestFocusedChecks({
       argv: [],
       stdout: { write: (text) => output.push(text) },
       spawn(command, args, options) {
@@ -198,9 +198,9 @@ describe('focused check suggestion CLI', () => {
     assert.match(output.join(''), /pnpm test:checks:changed/);
   });
 
-  it('surfaces git failures as focused-check diagnostics', () => {
+  it('surfaces git failures as focused-check diagnostics', async () => {
     const diagnostics = [];
-    const exitCode = runSuggestFocusedChecks({
+    const exitCode = await runSuggestFocusedChecks({
       argv: [],
       stderr: { write: (text) => diagnostics.push(text) },
       stdout: { write() {} },
@@ -231,9 +231,9 @@ describe('focused check suggestion CLI', () => {
 });
 
 describe('focused checks --run', () => {
-  it('runs every recommendation in order', () => {
+  it('runs every recommendation in order', async () => {
     const ran = [];
-    const code = runFocusedChecks({
+    const code = await runFocusedChecks({
       commands: [{ command: 'a' }, { command: 'b' }],
       stdout: { write() {} },
       spawn(command) {
@@ -245,9 +245,9 @@ describe('focused checks --run', () => {
     assert.deepEqual(ran, ['a', 'b']);
   });
 
-  it('stops at the first failure and passes its exit code through', () => {
+  it('stops at the first failure and passes its exit code through', async () => {
     const ran = [];
-    const code = runFocusedChecks({
+    const code = await runFocusedChecks({
       commands: [{ command: 'ok' }, { command: 'bad' }, { command: 'never' }],
       stdout: { write() {} },
       spawn(command) {
@@ -260,8 +260,8 @@ describe('focused checks --run', () => {
     assert.deepEqual(ran, ['ok', 'bad']);
   });
 
-  it('counts a spawn that reports no status as a failure, never turning unknown into a pass', () => {
-    const code = runFocusedChecks({
+  it('counts a spawn that reports no status as a failure, never turning unknown into a pass', async () => {
+    const code = await runFocusedChecks({
       commands: [{ command: 'x' }],
       stdout: { write() {} },
       spawn: () => ({}),
@@ -269,14 +269,14 @@ describe('focused checks --run', () => {
     assert.equal(code, 1);
   });
 
-  it('exits 0 when there is nothing to run, so absence is not a failure', () => {
-    assert.equal(runFocusedChecks({ commands: [], stdout: { write() {} } }), 0);
+  it('exits 0 when there is nothing to run, so absence is not a failure', async () => {
+    assert.equal(await runFocusedChecks({ commands: [], stdout: { write() {} } }), 0);
   });
 
-  it('`--run` does not leak into paths', () => {
+  it('`--run` does not leak into paths', async () => {
     // Without filtering, that string is treated as a changed file and the recommendations change entirely.
     const ran = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', '--run', 'src/shared/lib/cn.ts'],
       stdout: { write() {} },
       spawn(command, options) {
@@ -297,9 +297,9 @@ describe('focused checks --run', () => {
     );
   });
 
-  it('without `--run` nothing is executed and only recommendations are made', () => {
+  it('without `--run` nothing is executed and only recommendations are made', async () => {
     let spawned = 0;
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', 'src/shared/lib/cn.ts'],
       stdout: { write() {} },
       spawn() {
@@ -327,11 +327,11 @@ describe('deleted paths', () => {
     assert.ok(!paths.includes('src/widgets/gone/Deleted.tsx'), 'a deleted file remained');
   });
 
-  it('does not filter hand-given paths, so a not-yet-existing file set can be asked about in advance', () => {
+  it('does not filter hand-given paths, so a not-yet-existing file set can be asked about in advance', async () => {
     // The docs describe `pnpm checks:changed -- <path...>` as a way to ask about files
     // you are **planning** to touch. Requiring existence there would kill that use.
     const output = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', 'src/views/not-yet/NewPage.tsx'],
       stdout: { write: (text) => output.push(text) },
       spawn: () => ({ status: 0, stdout: '' }),
@@ -439,9 +439,9 @@ it('overlapping default Node invocations execute each file once without losing t
 });
 
 describe('focused checks --slice', () => {
-  it('keeps a slice\'s per-file gates and its crates\' proof, and leaves the slow and repo-wide checks to the integration tree', () => {
+  it('keeps a slice\'s per-file gates and its crates\' proof, and leaves the slow and repo-wide checks to the integration tree', async () => {
     const output = [], ran = [];
-    const status = runSuggestFocusedChecks({
+    const status = await runSuggestFocusedChecks({
       argv: ['--', '--run', '--slice', 'src/shared/lib/cn.ts', 'src/views/unknowns/model/settle-batch.ts', 'src-tauri/src/lib.rs', 'src-tauri/Cargo.toml', 'messages/en/common.json'],
       stdout: { write: text => output.push(text) },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -463,9 +463,9 @@ describe('focused checks --slice', () => {
     assert.match(output.join(''), /^--slice: \d+ slow or repo-wide check\(s\) left for the integration tree: .*\bknip\b.*\brust:lint:windows\b.*\bplaywright\b.*\.$/m);
   });
 
-  it('runs a spec that reads the built site against a build, even alone', () => {
+  it('runs a spec that reads the built site against a build, even alone', async () => {
     const ran = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', '--run', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
       stdout: { write() {} },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -475,7 +475,7 @@ describe('focused checks --slice', () => {
     assert.equal(ran[spec - 1], 'pnpm build:unless-built');
   });
 
-  it('names another worktree changing the same file, on a local run only', (t) => {
+  it('names another worktree changing the same file, on a local run only', async (t) => {
     const { CI } = process.env;
     t.after(() => { if (CI === undefined) delete process.env.CI; else process.env.CI = CI; });
     const answers = {
@@ -484,9 +484,9 @@ describe('focused checks --slice', () => {
       'diff --name-only HEAD --': 'package.json\n',
       'diff --name-only origin/main --': 'package.json\n',
     };
-    const listing = () => {
+    const listing = async () => {
       const output = [];
-      runSuggestFocusedChecks({
+      await runSuggestFocusedChecks({
         argv: [],
         stdout: { write: (text) => output.push(text) },
         spawn: (_command, args) => ({ status: 0, stdout: answers[args.join(' ')] ?? '' }),
@@ -494,14 +494,14 @@ describe('focused checks --slice', () => {
       return output.join('');
     };
     delete process.env.CI;
-    assert.match(listing(), /\[worktrees\][^\n]*\n {2}theirs \(\/w\/theirs\) 1 file: package\.json\n/);
+    assert.match((await listing()), /\[worktrees\][^\n]*\n {2}theirs \(\/w\/theirs\) 1 file: package\.json\n/);
     process.env.CI = 'true';
-    assert.doesNotMatch(listing(), /\[worktrees\]/);
+    assert.doesNotMatch((await listing()), /\[worktrees\]/);
   });
 
-  it('lists a spec that reads the built site as it runs, so a copied line passes', () => {
+  it('lists a spec that reads the built site as it runs, so a copied line passes', async () => {
     const output = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
       stdout: { write: (text) => output.push(text) },
       spawn() { return { status: 0, stdout: '' }; },
@@ -510,9 +510,9 @@ describe('focused checks --slice', () => {
     assert.ok(listed.length > 0 && listed.every((line) => line.includes('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ')), listed.join('\n'));
   });
 
-  it('lets a path named with --deleted select the rules it matches, and opens no file for it', () => {
+  it('lets a path named with --deleted select the rules it matches, and opens no file for it', async () => {
     const ran = [];
-    const status = runSuggestFocusedChecks({
+    const status = await runSuggestFocusedChecks({
       argv: ['--', '--run', '--deleted=src-tauri/crates/vault-document/src/gone.rs', '--deleted=src/gone.ts'],
       stdout: { write() {} },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -522,9 +522,9 @@ describe('focused checks --slice', () => {
     assert.ok(!ran.some((c) => c.includes('gone')), 'a linter handed a deleted path fails on it');
   });
 
-  it('reads a named path that has no file as deleted when it runs, and says so', () => {
+  it('reads a named path that has no file as deleted when it runs, and says so', async () => {
     const ran = [], output = [];
-    const status = runSuggestFocusedChecks({
+    const status = await runSuggestFocusedChecks({
       argv: ['--', '--run', 'src-tauri/crates/vault-document/src/gone.rs', 'src/gone.ts', 'src/gone.test.ts', 'src/shared/lib/cn.ts'],
       stdout: { write: (text) => output.push(text) },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -536,7 +536,7 @@ describe('focused checks --slice', () => {
     assert.match(output.join(''), /read as deleted: .*gone\.rs, src\/gone\.ts, src\/gone\.test\.ts/);
   });
 
-  it('runs the Unknowns specs for an edit to the screen or its reader', () => {
+  it('runs the Unknowns specs for an edit to the screen or its reader', async () => {
     for (const path of [
       'src/views/unknowns/ui/UnknownsPage.tsx',
       'src/views/unknowns/model/settle-batch.ts',
@@ -544,7 +544,7 @@ describe('focused checks --slice', () => {
       'src-tauri/crates/vault-document/src/recorded_unknowns.rs',
     ]) {
       const ran = [];
-      runSuggestFocusedChecks({
+      await runSuggestFocusedChecks({
         argv: ['--', '--run', path],
         stdout: { write() {} },
         spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -554,9 +554,9 @@ describe('focused checks --slice', () => {
     }
   });
 
-  it('runs the specs that measure the page bar and its toolbar row for an edit to either', () => {
+  it('runs the specs that measure the page bar and its toolbar row for an edit to either', async () => {
     const ran = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', '--run', 'src/shared/ui/layout/page-header-bar.tsx'],
       stdout: { write() {} },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
@@ -567,9 +567,9 @@ describe('focused checks --slice', () => {
     }
   });
 
-  it('plans no Rust lane for a slice that leaves src-tauri alone', () => {
+  it('plans no Rust lane for a slice that leaves src-tauri alone', async () => {
     const output = [];
-    runSuggestFocusedChecks({
+    await runSuggestFocusedChecks({
       argv: ['--', '--slice', 'src/shared/lib/cn.ts'],
       stdout: { write: text => output.push(text) },
       spawn() { return { status: 0, stdout: '' }; },
@@ -599,9 +599,9 @@ describe('focused checks --run prepares the site-data program for the checks tha
     },
   };
 
-  function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false, reach = REACH } = {}) {
+  async function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false, reach = REACH } = {}) {
     const ran = [], output = [], asked = [], reachRoots = [];
-    const code = runFocusedChecks({
+    const code = await runFocusedChecks({
       commands: commands.map((command) => ({ command })),
       cwd: '/checkout',
       stdout: { write: (text) => output.push(text) },
@@ -613,36 +613,36 @@ describe('focused checks --run prepares the site-data program for the checks tha
     return { code, ran, asked, reachRoots, output: output.join('') };
   }
 
-  it('builds the missing program once before the first browser spec, however many run', () => {
-    const run = play([SPEC_A, 'pnpm lint', SPEC_B]);
+  it('builds the missing program once before the first browser spec, however many run', async () => {
+    const run = await play([SPEC_A, 'pnpm lint', SPEC_B]);
     assert.equal(run.code, 0);
     assert.deepEqual(run.ran, ['pnpm lint', BUILD, SPEC_A, SPEC_B]);
     assert.deepEqual(run.asked, ['/checkout']);
   });
 
-  it('spends no build when the program is as new as its sources', () => {
-    const run = play([SPEC_A, 'pnpm lint'], { refusal: null });
+  it('spends no build when the program is as new as its sources', async () => {
+    const run = await play([SPEC_A, 'pnpm lint'], { refusal: null });
     assert.deepEqual(run.ran, ['pnpm lint', SPEC_A]);
   });
 
-  it('never asks about the program for a run without browser specs, or one stopped before them', () => {
-    const none = play(['pnpm lint', 'pnpm docs:links']);
+  it('never asks about the program for a run without browser specs, or one stopped before them', async () => {
+    const none = await play(['pnpm lint', 'pnpm docs:links']);
     assert.deepEqual(none.ran, ['pnpm lint', 'pnpm docs:links']);
     assert.deepEqual(none.asked, []);
-    const stopped = play(['pnpm lint', SPEC_A], { failing: ['pnpm lint'] });
+    const stopped = await play(['pnpm lint', SPEC_A], { failing: ['pnpm lint'] });
     assert.deepEqual(stopped.ran, ['pnpm lint']);
     assert.deepEqual(stopped.asked, []);
   });
 
-  it('builds the program before a Node test file or a script that runs some, which start it unseen', () => {
+  it('builds the program before a Node test file or a script that runs some, which start it unseen', async () => {
     for (const command of ['pnpm agents:check', 'pnpm test:docs-vault', 'pnpm vault:validate', 'pnpm exec node --test scripts/a.test.mjs']) {
-      assert.deepEqual(play(['pnpm lint', command]).ran, ['pnpm lint', BUILD, command], command);
+      assert.deepEqual((await play(['pnpm lint', command])).ran, ['pnpm lint', BUILD, command], command);
     }
   });
 
-  it('runs no browser spec after a failed build and names the build command as the failure', () => {
+  it('runs no browser spec after a failed build and names the build command as the failure', async () => {
     for (const keepGoing of [false, true]) {
-      const run = play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });
+      const run = await play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });
       assert.equal(run.code, 1);
       assert.deepEqual(run.ran, [BUILD], `keepGoing ${keepGoing}`);
       assert.match(run.output, /could not build the site-data program the browser specs and Vitest files below run/);
@@ -650,35 +650,35 @@ describe('focused checks --run prepares the site-data program for the checks tha
     }
   });
 
-  it('builds the stale program once before the first Vitest file whose imports reach its staleness check', () => {
+  it('builds the stale program once before the first Vitest file whose imports reach its staleness check', async () => {
     const lint = 'pnpm exec eslint --max-warnings 0 src/map/plain.ts';
     const related = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' src/map/flat-layout.ts`;
-    const run = play([lint, `pnpm exec vitest run ${PLAIN_TEST}`, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
+    const run = await play([lint, `pnpm exec vitest run ${PLAIN_TEST}`, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
     assert.equal(run.code, 0);
     assert.deepEqual(run.ran, [lint, `pnpm exec vitest run ${PLAIN_TEST}`, BUILD, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
     assert.deepEqual(run.asked, ['/checkout']);
     assert.deepEqual(run.reachRoots, ['/checkout'], 'the import graph is read once per run');
   });
 
-  it('builds nothing for Vitest files that never reach the program, and asks nothing when no file does', () => {
-    const plain = play([`pnpm exec vitest run ${PLAIN_TEST}`, `pnpm exec vitest related --run src/map/plain.ts`]);
+  it('builds nothing for Vitest files that never reach the program, and asks nothing when no file does', async () => {
+    const plain = await play([`pnpm exec vitest run ${PLAIN_TEST}`, `pnpm exec vitest related --run src/map/plain.ts`]);
     assert.deepEqual(plain.asked, []);
     assert.deepEqual(plain.ran, [`pnpm exec vitest run ${PLAIN_TEST}`, 'pnpm exec vitest related --run src/map/plain.ts']);
-    const contracts = play(['pnpm exec vitest run tests/contract/names-the-module.contract.test.ts']);
+    const contracts = await play(['pnpm exec vitest run tests/contract/names-the-module.contract.test.ts']);
     assert.deepEqual(contracts.asked, [], 'a contract only names the module as text');
-    const unused = play(['pnpm test:run'], { reach: { testsReaching: () => ({ unit: [], perf: [] }) } });
+    const unused = await play(['pnpm test:run'], { reach: { testsReaching: () => ({ unit: [], perf: [] }) } });
     assert.deepEqual(unused.asked, []);
   });
 
-  it('spends no build when the program a Vitest file runs is as new as its sources', () => {
-    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`], { refusal: null });
+  it('spends no build when the program a Vitest file runs is as new as its sources', async () => {
+    const run = await play([`pnpm exec vitest run ${LAYOUT_TEST}`], { refusal: null });
     assert.deepEqual(run.ran, [`pnpm exec vitest run ${LAYOUT_TEST}`]);
     assert.deepEqual(run.asked, ['/checkout']);
   });
 
-  it('runs no Vitest file that needs the program after a failed build, but still runs the rest', () => {
+  it('runs no Vitest file that needs the program after a failed build, but still runs the rest', async () => {
     const plain = 'pnpm docs:links';
-    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
+    const run = await play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
     assert.equal(run.code, 1);
     assert.deepEqual(run.ran, [plain, BUILD]);
   });
@@ -701,10 +701,10 @@ describe('focused checks --run prepares the site-data program for the checks tha
     assert.equal(vitestRunsSiteData(`pnpm exec vitest related --run ${SITE_DATA_MODULE}`, () => readTestReach()), laysOut);
   });
 
-  it('lists the build a copied browser spec needs only while the program is not ready', () => {
-    const listing = (refusal) => {
+  it('lists the build a copied browser spec needs only while the program is not ready', async () => {
+    const listing = async (refusal) => {
       const output = [];
-      runSuggestFocusedChecks({
+      await runSuggestFocusedChecks({
         argv: ['--', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
         stdout: { write: (text) => output.push(text) },
         spawn() { return { status: 0, stdout: '' }; },
@@ -712,8 +712,8 @@ describe('focused checks --run prepares the site-data program for the checks tha
       });
       return output.join('');
     };
-    assert.ok(listing(NOT_BUILT).includes(`the checks above run the site-data program; build it first: ${NOT_BUILT}`));
-    assert.doesNotMatch(listing(null), /site-data/);
+    assert.ok((await listing(NOT_BUILT)).includes(`the checks above run the site-data program; build it first: ${NOT_BUILT}`));
+    assert.doesNotMatch((await listing(null)), /site-data/);
   });
 });
 
@@ -729,7 +729,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
   const B = 'pnpm exec vitest run src/b.test.ts';
   const KNIP = 'pnpm knip';
 
-  function repository(run) {
+  async function repository(run) {
     const root = mkdtempSync(join(tmpdir(), 'focused-resume-'));
     try {
       for (const [path, text] of Object.entries(FILES)) {
@@ -740,7 +740,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
       git('init', '-q');
       git('add', '.');
       git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
-      return run({ root, store: createPassStore(join(root, '.git/atlas-check-passes')) });
+      return await run({ root, store: createPassStore(join(root, '.git/atlas-check-passes')) });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -764,9 +764,9 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     return { ran, spawn };
   }
 
-  const go = ({ root, store }, play, options = {}) => {
+  const go = async ({ root, store }, play, options = {}) => {
     const output = [];
-    const code = runFocusedChecks({
+    const code = await runFocusedChecks({
       commands: [{ command: A }, { command: B }, { command: KNIP }],
       // This file runs in CI too, where the runner itself would ignore the records it tests.
       env: {},
@@ -777,147 +777,147 @@ describe('focused checks --run resumes, batches and keeps going', () => {
   };
   const fixSpawnCwd = (play, root) => ({ ...play, spawn: (command, args, options) => play.spawn(command, args, { cwd: root, ...options }) });
 
-  it('skips a step that passed on the same inputs and reruns it after its input changes', () => repository((ctx) => {
+  it('skips a step that passed on the same inputs and reruns it after its input changes', () => repository(async (ctx) => {
     const first = fixSpawnCwd(runner(), ctx.root);
-    assert.equal(go(ctx, first).code, 0);
+    assert.equal((await go(ctx, first)).code, 0);
     const withoutFlags = (command) => command.split(' ').filter((token) => !token.startsWith('--')).join(' ');
     assert.deepEqual(first.ran.map(withoutFlags), [KNIP, 'pnpm exec vitest run src/a.test.ts src/b.test.ts'], 'static first, both tests in one run');
 
     const second = fixSpawnCwd(runner(), ctx.root);
-    const again = go(ctx, second);
+    const again = await go(ctx, second);
     assert.deepEqual(second.ran, []);
     assert.match(again.output, /skip \(passed just now on the same inputs\): pnpm exec vitest run src\/a\.test\.ts/);
 
     writeFileSync(join(ctx.root, 'src/a.ts'), 'export const a = 2;\n');
     const third = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, third);
+    await go(ctx, third);
     assert.deepEqual(third.ran, [KNIP, A], 'a.test reaches a.ts; b.test does not; knip is keyed on the whole tree');
   }));
 
-  it('never records a failure, runs it first next time, and --fresh ignores the records', () => repository((ctx) => {
+  it('never records a failure, runs it first next time, and --fresh ignores the records', () => repository(async (ctx) => {
     const failing = fixSpawnCwd(runner({ failing: ['src/a.test.ts'] }), ctx.root);
-    const failed = go(ctx, failing, { keepGoing: true });
+    const failed = await go(ctx, failing, { keepGoing: true });
     assert.equal(failed.code, 1);
     assert.match(failed.output, /in this batch, failed: src\/a\.test\.ts/);
     assert.match(failed.output, /1 failed; [^\n]*:\n {2}pnpm exec vitest run src\/a\.test\.ts\n\[/, 'only the file that failed');
 
     const next = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, next);
+    await go(ctx, next);
     assert.equal(next.ran.length, 1, 'knip passed alone and is skipped');
     assert.match(next.ran[0], /src\/a\.test\.ts src\/b\.test\.ts$/,
       'b.test passed inside a batch that exited non-zero, so it was not recorded');
 
     const fresh = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, fresh, { fresh: true });
+    await go(ctx, fresh, { fresh: true });
     assert.equal(fresh.ran.length, 2, 'every step runs again under --fresh');
   }));
 
   describe('one pass per test file near a change', () => {
     const BESIDE = [{ command: 'pnpm exec vitest run src/a.test.ts src/b.test.ts src/scan.test.ts', eachFile: true }];
-    const run = (ctx, play = runner()) => {
+    const run = async (ctx, play = runner()) => {
       const spy = fixSpawnCwd(play, ctx.root);
-      const { output, code } = go(ctx, spy, { commands: BESIDE });
+      const { output, code } = await go(ctx, spy, { commands: BESIDE });
       return { output, code, files: spy.ran.flatMap((command) => command.split(' ').filter((token) => /\.test\.ts$/.test(token))) };
     };
-    const withScan = (test) => () => repository((ctx) => {
+    const withScan = (test) => () => repository(async (ctx) => {
       writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 1;\n');
       writeFileSync(join(ctx.root, 'src/a.ts'), "export { deep as a } from './deep';\n");
       writeFileSync(join(ctx.root, 'src/scan.test.ts'), "import { readdirSync } from 'node:fs';\nreaddirSync('docs');\n");
-      return test(ctx);
+      return await test(ctx);
     });
 
-    it('is used again on another branch only while everything the file reads is the same', withScan((ctx) => {
-      assert.deepEqual(run(ctx).files, ['src/a.test.ts', 'src/b.test.ts', 'src/scan.test.ts']);
-      const same = run(ctx);
+    it('is used again on another branch only while everything the file reads is the same', withScan(async (ctx) => {
+      assert.deepEqual((await run(ctx)).files, ['src/a.test.ts', 'src/b.test.ts', 'src/scan.test.ts']);
+      const same = await run(ctx);
       assert.deepEqual(same.files, []);
       assert.match(same.output, /skip 3 of 3 test files near the change: each passed with everything it reads unchanged/);
       // A merge brings a change two imports below a.test.ts, which nothing of this branch names.
       writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 2;\n');
-      const merged = run(ctx);
+      const merged = await run(ctx);
       assert.deepEqual(merged.files, ['src/a.test.ts', 'src/scan.test.ts'], 'the pass of a.test.ts is stale and refused; b.test.ts reads none of it');
     }));
 
-    it('is refused to a test that scans folders as soon as any file differs', withScan((ctx) => {
-      run(ctx);
+    it('is refused to a test that scans folders as soon as any file differs', withScan(async (ctx) => {
+      await run(ctx);
       writeFileSync(join(ctx.root, 'unrelated.md'), 'new\n');
-      assert.deepEqual(run(ctx).files, ['src/scan.test.ts']);
+      assert.deepEqual((await run(ctx)).files, ['src/scan.test.ts']);
     }));
 
-    it('is not kept when a file changed while the test ran, even one put back afterwards', withScan((ctx) => {
+    it('is not kept when a file changed while the test ran, even one put back afterwards', withScan(async (ctx) => {
       const play = runner();
-      run(ctx, { ...play, spawn: (command, ...rest) => {
+      await run(ctx, { ...play, spawn: (command, ...rest) => {
         if (command !== 'git') writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 3;\n');
         return play.spawn(command, ...rest);
       } });
       writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 1;\n');
-      assert.ok(run(ctx).files.includes('src/a.test.ts'));
+      assert.ok((await run(ctx)).files.includes('src/a.test.ts'));
     }));
   });
 
-  it('stops at the first failure by default and reports every failure with keepGoing', () => repository((ctx) => {
+  it('stops at the first failure by default and reports every failure with keepGoing', () => repository(async (ctx) => {
     const stop = fixSpawnCwd(runner({ exit: { [KNIP]: 4 } }), ctx.root);
-    const stopped = go(ctx, stop);
+    const stopped = await go(ctx, stop);
     assert.equal(stopped.code, 4);
     assert.deepEqual(stop.ran, [KNIP]);
     assert.match(stopped.output, /The remaining checks did not run/);
 
     const all = fixSpawnCwd(runner({ exit: { [KNIP]: 4 }, failing: ['src/b.test.ts'] }), ctx.root);
-    const kept = go(ctx, all, { keepGoing: true });
+    const kept = await go(ctx, all, { keepGoing: true });
     assert.equal(kept.code, 4, 'the first failure\'s exit code');
     assert.match(kept.output, /in this batch, failed: src\/b\.test\.ts;/);
     assert.match(kept.output, /2 failed; [^\n]*:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/b\.test\.ts\n\[/,
       'every failure with the command that reruns just the file that failed');
   }));
 
-  it('reads and writes no record under CI', () => repository((ctx) => {
-    go(ctx, fixSpawnCwd(runner(), ctx.root));
+  it('reads and writes no record under CI', () => repository(async (ctx) => {
+    await go(ctx, fixSpawnCwd(runner(), ctx.root));
     const inCi = fixSpawnCwd(runner(), ctx.root);
-    const run = go(ctx, inCi, { env: { CI: 'true' } });
+    const run = await go(ctx, inCi, { env: { CI: 'true' } });
     assert.equal(inCi.ran.length, 2, 'a kept pass is not read');
     assert.match(run.output, /took \d+s; no kept pass was used\n$/);
 
     writeFileSync(join(ctx.root, 'src/a.ts'), 'export const a = 3;\n');
-    go(ctx, fixSpawnCwd(runner(), ctx.root), { env: { CI: 'true' } });
+    await go(ctx, fixSpawnCwd(runner(), ctx.root), { env: { CI: 'true' } });
     const local = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, local);
+    await go(ctx, local);
     assert.deepEqual(local.ran, [KNIP, A], 'what passed in CI was not kept');
   }));
 
-  it('says what the kept passes saved, from the time each took when it passed', () => repository((ctx) => {
-    go(ctx, fixSpawnCwd(runner(), ctx.root));
+  it('says what the kept passes saved, from the time each took when it passed', () => repository(async (ctx) => {
+    await go(ctx, fixSpawnCwd(runner(), ctx.root));
     const passes = join(ctx.root, '.git/atlas-check-passes/passes');
     for (const name of readdirSync(passes)) {
       const record = JSON.parse(readFileSync(join(passes, name), 'utf8'));
       assert.equal(typeof record.seconds, 'number');
       writeFileSync(join(passes, name), JSON.stringify({ ...record, seconds: 61 }));
     }
-    assert.match(go(ctx, fixSpawnCwd(runner(), ctx.root)).output, /took \d+s; 3 kept passes saved about 3m 03s\n$/);
+    assert.match((await go(ctx, fixSpawnCwd(runner(), ctx.root))).output, /took \d+s; 3 kept passes saved about 3m 03s\n$/);
   }));
 
-  it('ends a keep-going run at a failing generator, build or type check, and at nothing else', () => repository((ctx) => {
+  it('ends a keep-going run at a failing generator, build or type check, and at nothing else', () => repository(async (ctx) => {
     const TYPES = 'pnpm typecheck';
     const DOCS = 'pnpm docs-vault:build';
     const BUILD = 'pnpm build:unless-built';
     const PERF = 'pnpm desktop:perf';
     const commands = [{ command: DOCS }, { command: TYPES }, { command: A }, { command: `${BUILD} && ${PERF}` }, { command: 'pnpm build' }];
-    const played = (exit) => {
+    const played = async (exit) => {
       const all = fixSpawnCwd(runner({ exit }), ctx.root);
-      return { ...go(ctx, all, { commands, keepGoing: true, fresh: true }), ran: all.ran };
+      return { ...(await go(ctx, all, { commands, keepGoing: true, fresh: true })), ran: all.ran };
     };
     for (const [failing, ran] of [[DOCS, [DOCS]], [TYPES, [DOCS, TYPES]], [BUILD, [DOCS, TYPES, A, BUILD]]]) {
-      const run = played({ [failing]: 2 });
+      const run = await played({ [failing]: 2 });
       assert.deepEqual([run.code, run.ran], [2, ran], failing);
       assert.match(run.output, new RegExp(`the run ended at \`${failing}\``));
     }
-    const run = played({ [PERF]: 2 });
+    const run = await played({ [PERF]: 2 });
     assert.equal(run.ran.at(-1), 'pnpm build', 'the rest still runs');
     assert.match(run.output, /reruns just what failed:\n {2}pnpm build:unless-built && pnpm desktop:perf\n/);
   }));
 
-  it('ends a step that stops printing, names it with its silence, and goes on', { skip: process.platform === 'win32' }, () => repository(({ root }) => {
+  it('ends a step that stops printing, names it with its silence, and goes on', { skip: process.platform === 'win32' }, () => repository(async ({ root }) => {
     const hung = `'${process.execPath}' -e 'setInterval(() => {}, 1000)'`;
     const output = [];
-    const code = runFocusedChecks({
+    const code = await runFocusedChecks({
       commands: [{ command: hung }, { command: 'true' }], cwd: root, stdout: { write: (text) => output.push(text) },
       scripts: {}, store: null, heavySlots: false, silentLimit: (command) => (command === hung ? 300 : 60_000), keepGoing: true,
     });
@@ -926,7 +926,44 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     assert.ok(output.join('').includes(`just what failed:\n  ${hung}  # ended after 0.3 s without output\n`), output.join(''));
   }));
 
-  it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {
+  describe('Rust beside the rest', { skip: process.platform === 'win32' }, () => {
+    /** Real shell lines, where `cargo` is only a word in a comment that puts the line in the Rust lane. */
+    const lanes = async (root, commands) => {
+      const output = [];
+      const started = Date.now();
+      const code = await runFocusedChecks({
+        commands: commands.map((command) => ({ command })), cwd: root, stdout: { write: (text) => output.push(text) },
+        scripts: {}, store: null, heavySlots: false, lanes: true, siteDataRefusal: () => null,
+      });
+      return { code, output: output.join(''), seconds: (Date.now() - started) / 1000 };
+    };
+    const meets = (own, other) => `touch ${own}; for i in $(seq 400); do test -e ${other} && break; sleep 0.02; done; test -e ${other}`;
+
+    it('runs one of each at the same time, and says all of a step under its own name', () => repository(async ({ root }) => {
+      const rust = `${meets('a', 'b')} && echo rust-said # cargo test`;
+      const run = await lanes(root, [rust, `${meets('b', 'a')} && echo rest-said`]);
+      assert.equal(run.code, 0, run.output);
+      assert.match(run.output, /1 Rust check\(s\) beside 1 other\(s\)/);
+      assert.match(run.output, /2 passed/);
+    }));
+
+    it('ends what runs beside the first failure, and starts nothing after it', () => repository(async ({ root }) => {
+      const run = await lanes(root, ['touch started; sleep 60; touch survived # cargo test', 'touch later # cargo test', 'until test -e started; do sleep 0.02; done; exit 3']);
+      assert.equal(run.code, 3, run.output);
+      assert.ok(run.seconds < 30, `${run.seconds} s`);
+      assert.match(run.output, /\] 1 failed; each line/, 'the ended step is no failure of its own');
+      assert.deepEqual([existsSync(join(root, 'survived')), existsSync(join(root, 'later'))], [false, false]);
+    }));
+
+    it('waits for the quick checks, and runs a step that measures time alone at the end', () => repository(async ({ root }) => {
+      const note = (name) => `echo ${name} >> order`;
+      await lanes(root, [`${note('time')} # playwright test`, `${note('rust')} # cargo test`, `${note('rest')}`, `pnpm knip || ${note('static')}`]);
+      const order = readFileSync(join(root, 'order'), 'utf8').trim().split('\n');
+      assert.deepEqual([order[0], order.at(-1), order.length], ['static', 'time', 4]);
+    }));
+  });
+
+  it('fails a batched file Vitest did not run, as it fails alone', () => repository(async (ctx) => {
     const play = runner();
     const partial = { ...play, spawn: (command, args, options) => {
       if (command === 'git') return play.spawn(command, args, options);
@@ -935,22 +972,22 @@ describe('focused checks --run resumes, batches and keeps going', () => {
       writeFileSync(report, JSON.stringify({ testResults: [{ name: join(ctx.root, 'src/a.test.ts'), status: 'passed' }] }));
       return { status: 0 };
     } };
-    const result = go(ctx, partial, { commands: [{ command: A }, { command: B }] });
+    const result = await go(ctx, partial, { commands: [{ command: A }, { command: B }] });
     assert.equal(result.code, 1);
     assert.match(result.output, /no test file matched: src\/b\.test\.ts/);
   }));
 
-  it('counts a batch that failed outside any file as a failure of every member', () => repository((ctx) => {
+  it('counts a batch that failed outside any file as a failure of every member', () => repository(async (ctx) => {
     const play = runner();
     const crashing = { ...play, spawn: (command, args, options) => (command === 'git' ? play.spawn(command, args, options) : (play.ran.push(command), { status: 1 })) };
-    const result = go(ctx, crashing, { keepGoing: true, commands: [{ command: A }, { command: B }] });
+    const result = await go(ctx, crashing, { keepGoing: true, commands: [{ command: A }, { command: B }] });
     assert.match(result.output, /failed outside any one file/);
     const next = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, next, { commands: [{ command: A }, { command: B }] });
+    await go(ctx, next, { commands: [{ command: A }, { command: B }] });
     assert.equal(next.ran.length, 1, 'neither member was recorded');
   }));
 
-  it('records no member of a batch that exited non-zero, even one its report marks passed', () => repository((ctx) => {
+  it('records no member of a batch that exited non-zero, even one its report marks passed', () => repository(async (ctx) => {
     // An unhandled error is attributed to no file: b.test may have thrown it while its tests passed.
     const play = runner();
     const unhandled = { ...play, spawn: (command, args, options) => {
@@ -961,10 +998,10 @@ describe('focused checks --run resumes, batches and keeps going', () => {
       writeFileSync(report, JSON.stringify({ testResults }));
       return { status: 1 };
     } };
-    const result = go(ctx, unhandled, { keepGoing: true, commands: [{ command: A }, { command: B }] });
+    const result = await go(ctx, unhandled, { keepGoing: true, commands: [{ command: A }, { command: B }] });
     assert.equal(result.code, 1);
     const next = fixSpawnCwd(runner(), ctx.root);
-    go(ctx, next, { commands: [{ command: A }, { command: B }] });
+    await go(ctx, next, { commands: [{ command: A }, { command: B }] });
     assert.equal(next.ran.length, 1);
     assert.match(next.ran[0], /src\/a\.test\.ts src\/b\.test\.ts$/, 'both members run again');
   }));
@@ -984,22 +1021,22 @@ describe('focused checks --run resumes, batches and keeps going', () => {
   }
   const withBuild = { commands: [{ command: KNIP }, { command: B }, { command: BUILD }], scripts: { knip: 'node knip.mjs', 'docs-vault:build': 'node build.mjs' } };
 
-  it('runs a generator before every test and never skips it, even on the same tree', () => repository((ctx) => {
+  it('runs a generator before every test and never skips it, even on the same tree', () => repository(async (ctx) => {
     const first = building(ctx.root, '{"n":1}\n');
-    assert.equal(go(ctx, first, withBuild).code, 0);
+    assert.equal((await go(ctx, first, withBuild)).code, 0);
     assert.equal(first.ran[0], BUILD, 'the generator runs before any check reads its output');
 
     rmSync(join(ctx.root, 'src/entities/docs-vault'), { recursive: true });
     const fresh = building(ctx.root, '{"n":1}\n');
-    const again = go(ctx, fresh, withBuild);
+    const again = await go(ctx, fresh, withBuild);
     assert.deepEqual(fresh.ran, [BUILD], 'a worktree without the output builds it; the rest passed on that output');
     assert.match(again.output, /skip \(passed just now on the same inputs\): pnpm knip/);
   }));
 
-  it('reruns a step that reads generated output when the output changes on the same tree', () => repository((ctx) => {
-    go(ctx, building(ctx.root, '{"n":1}\n'), withBuild);
+  it('reruns a step that reads generated output when the output changes on the same tree', () => repository(async (ctx) => {
+    await go(ctx, building(ctx.root, '{"n":1}\n'), withBuild);
     const changed = building(ctx.root, '{"n":2}\n');
-    go(ctx, changed, withBuild);
+    await go(ctx, changed, withBuild);
     assert.deepEqual(changed.ran, [BUILD, KNIP],
       'knip is keyed on the tree and the generated output, read after the build wrote it');
   }));
@@ -1031,10 +1068,10 @@ describe('quarantined files', () => {
   const PLANTED_UNIT = 'src/shared/lib/cn.test.ts';
   const registry = { entries: [{ file: PLANTED_SPEC }, { file: PLANTED_UNIT }] };
 
-  for (const [mode, ...flags] of [['the tests beside the change'], ['every test it reaches', '--wide']]) it(`runs no check for a planted quarantined spec or Vitest file, as CI leaves them out, with ${mode}`, () => {
+  for (const [mode, ...flags] of [['the tests beside the change'], ['every test it reaches', '--wide']]) it(`runs no check for a planted quarantined spec or Vitest file, as CI leaves them out, with ${mode}`, async () => {
     const output = [];
     const ran = [];
-    const status = runSuggestFocusedChecks({
+    const status = await runSuggestFocusedChecks({
       argv: ['--run', ...flags, PLANTED_SPEC, PLANTED_UNIT, 'src/shared/lib/cn.ts'],
       stdout: { write: (text) => output.push(text) },
       spawn(command) {

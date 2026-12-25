@@ -129,6 +129,12 @@ a lower priority (nice 10), so your own programs come first; Playwright and
 `*.perf.*` steps keep the ordinary one, because they measure frames and time.
 CI gets neither.
 
+**Rust beside the rest.** With two slots a local run starts two checks at a time: what
+Cargo builds in one lane, since those wait for each other's lock, and the other checks in
+the second. The quick static checks and what failed last time run before both, and
+browser and timing steps alone after them. The first failure ends what runs beside it,
+unless `--keep-going` is given.
+
 **What a run prints.** A step that passed prints its time, and only the tests that
 needed a retry; a failed one prints its cause and the path of its whole output,
 kept three days under the temporary folder (`scripts/lib/ci/step-output.mjs`).

@@ -89,26 +89,26 @@ function refusalsOf(units, { refusal }, context) {
 }
 
 /**
- * Runs one split row. `run(command)` starts a command and gives its exit code. Returns the code, the
+ * Runs one split row. `run(command)` starts a command and resolves its exit code. Returns the code, the
  * command that reruns what failed, `build` when a build before it failed, how many units ran, and
  * the seconds the skipped ones took when they passed.
  */
-export function runSlowStep(row, {
+export async function runSlowStep(row, {
   root, env = process.env, store, fresh = false, run, say, clock = Date.now,
   snapshotOf = repositorySnapshot, options = {},
 }) {
   const { slow: step, prepare = [] } = row;
   const adapter = step.kind === 'browser' ? ADAPTERS.browser : ADAPTERS.rust;
   const nothing = { ran: 0, skipped: 0, saved: 0 };
-  const build = () => {
+  const build = async () => {
     for (const command of prepare) {
-      const code = run(command);
+      const code = await run(command);
       if (code !== 0) return { ...nothing, code, build: true, rerun: command };
     }
     return null;
   };
   // The built folders are a spec's input, so they are built before anything is looked up.
-  const failedFirst = step.kind === 'browser' ? build() : null;
+  const failedFirst = step.kind === 'browser' ? await build() : null;
   if (failedFirst) return failedFirst;
   const read = () => (store ? adapter.read(step, { root, env, prepare, snapshot: snapshotOf({ root }), ...options }) : null);
   const before = read();
@@ -128,12 +128,12 @@ export function runSlowStep(row, {
     if (left.includes(unit)) say(`${unit} counts every file as its input until declared-climbs.mjs says what this reads: ${climbs.join('; ')}`);
   }
   if (before && left.length === 0) return { ...nothing, code: 0, skipped: found.size, saved };
-  const failedLater = step.kind === 'browser' ? null : build();
+  const failedLater = step.kind === 'browser' ? null : await build();
   if (failedLater) return failedLater;
 
   const started = clock();
   if (!before) {
-    const code = run(row.command);
+    const code = await run(row.command);
     return { ...nothing, code, ran: 1, rerun: [...prepare, row.command].join(' && ') };
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-kept-'));
@@ -145,7 +145,7 @@ export function runSlowStep(row, {
     if (step.kind === 'rust-test') writeFileSync(config, junitConfig(report));
     const command = step.runCommand(left, step.kind === 'rust-test' ? config : report);
     say(`running ${step.partCommand(left)}`);
-    code = run(command);
+    code = await run(command);
     try { text = readFileSync(report, 'utf8'); } catch { text = null; }
   } finally {
     rmSync(directory, { recursive: true, force: true });

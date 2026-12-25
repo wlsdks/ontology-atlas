@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Runs one focused-check step and ends it when it stops printing, so a hung step costs minutes and
- * has a name instead of holding the run forever. The runner waits in `spawnSync` and cannot watch
- * anything itself, so this process stands between them:
+ * has a name instead of holding the run forever. This process stands between the runner and the step,
+ * so a signal to it ends the step with everything the step started:
  *
  *   node scripts/lib/ci/watched-step.mjs --silent-limit-ms=<ms> [--log=<file>] -- <shell command>
  *
