@@ -53,13 +53,31 @@ A settings file for each run named one hook for fifteen events, as the hooks pag
 | Continued with `--resume` | the terminal shows the earlier talk; the hooks tell only of the start |
 | What a hook costs | 2 ms of processor time as a line of `/bin/sh`, 14 ms as Python, each time it is called |
 
+## Tried on a Mac, with a real model on a plan
+
+2026-12-25, the same Claude Code 2.1.358 on macOS 27.3, mostly Sonnet 5.6, hooks from a settings file for the run. Every case of the first table that was tried again held.
+
+| Case | Figure or what was seen | Holds |
+|---|---|---|
+| the terminal answers first, Yes and Escape | a late answer from the hook changed nothing | yes |
+| nobody answers | the question stayed in the terminal. By default the hook ends after 600 s; with a timeout of 86,400 s its answer still counted after 640 s and after 3,660 s | yes |
+| a plan's approval | `PermissionRequest` for `ExitPlanMode`, with the plan's text; answered from the hook | seen |
+| **a background agent asks** | `PermissionRequest` comes and Allow works, but **the terminal shows no question while the hook waits** (looked at after 10, 30 and 60 s), and no notice; it appears 0.1 s after the hook ends | **against rule 7 of the plan** |
+| a picture from the clipboard | Ctrl-V in the terminal; the event names it and the model saw it | seen |
+| Korean with the system's input method | five sentences, one message, heard letter for letter with Atlas's own rule for typed text (`attach-typed-text.ts`); the terminal library alone broke them | yes, 1 message |
+| hooks off; the owner's own beside | the terminal works; both run | yes |
+| time of a `/bin/sh` hook for a line | 3.3 ms, 95 of 100 under 3.8 ms; through a socket with `nc` 4.1 ms, 95 of 100 under 4.5 to 5.4 ms. Line: 5 ms | yes, the socket way narrowly |
+| part 2: needed the terminal because no hook told | 1 of 370 messages and answers (58 in, 67 out, 245 permissions); the one was a folder's trust question. Line: 1 in 20 | yes |
+
+The 370 came from scripts, most of them permissions for one kind of task, not from a person's day. The hook's raw events held the test messages' words until the trial's folder was deleted that evening, against the plan's rule for part 2; only counts were kept. The trust question's preselected answer is "No, exit".
+
 ## What Atlas has, and what is missing
 
 - Has: a terminal service in Rust that opens the person's Claude Code with a settings file for one run (`terminal-host/src/hand_over.rs`), marks that
   tell when it runs and ends, and a turn engine whose conversations run behind one runner trait
   ([turn engine](../architecture/turn-engine.md), section 2.2). This would be a third runner; the page and the judge stay.
 - Missing: the hook's way back to Atlas, the runner, and a "see the terminal" switch.
-- Not known: pictures, the approval of a plan, background agents, a question that waits for hours, sign-in, macOS, and a real model on a plan.
+- Not known: sign-in, and a person's own working day.
 
 ## So
 

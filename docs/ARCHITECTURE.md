@@ -381,6 +381,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
+| `session-signals` | foundation | hosted-sessions | `src-tauri/crates/session-signals` |
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
 | `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
 | `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
@@ -426,6 +427,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
+| `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
 | `git-calls` | area | repository | `src-tauri/crates/git-calls` |

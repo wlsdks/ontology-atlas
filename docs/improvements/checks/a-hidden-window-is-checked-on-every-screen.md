@@ -4,17 +4,18 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-25
-result: "a repeated look left running is named on all 17 screens; the covered app uses 0.1% of one core"
+result: "a repeated look left running is named on all 17 screens; the app under the desktop uses 0.1% of one core"
 ---
 
 # Every screen is checked for work that goes on in a hidden window
 
 ## The problem
 
-A report said the app used 0.37 of a core at rest. We could not repeat it. The one 0.37 on record
-is 0.37% of a core, for the calls Monitor makes, so the unit was probably lost on the way; that is
-likely, not shown. The search did show a gap: each part that looks again and again had its own test
-for a hidden window, and nothing looked at a whole screen.
+A report said the app used 0.37 of a core at rest. This file first said we could not repeat it. We
+had measured the window in sight and under the desktop, not behind another window of its own size.
+There macOS calls it visible, and Monitor of 2.17.13 used 13% on average and 37% for five seconds
+while agents worked. The search also showed a gap: each part that looks again and again had its own
+test for a hidden window, and nothing looked at a whole screen.
 
 ## What we did
 
@@ -28,7 +29,7 @@ measures the processor there too.
 No product code changed. Percent of one core over 240 s, all processes of the app, one run each on
 an Apple M5 Pro in use by other work (2026-12-25):
 
-| Screen | In sight | Covered |
+| Screen | In sight | Under the desktop |
 |---|---|---|
 | Monitor | 2.7 | 0.09 |
 | Map | 0.7 | 0.10 |
@@ -43,6 +44,7 @@ A limit on processor time in the shared checks: a busy machine changes that figu
 
 ## What it can miss, and when to go back
 
+A window behind another one: the page is not told it is hidden, so this check says nothing of it.
 Work in Rust that no page asks for, and a look the faked app refuses, which then comes only once a
 minute; the spec answers two such looks itself. Opening the app is not rest: it takes 13 to 20 s of
 processor time.
@@ -53,4 +55,5 @@ Our own search for the 0.37.
 
 ## Commits or pull requests
 
-The pull request that added the test. The 0.37%: `docs/architecture/migration.md`, S08.
+#5293 added the test. [Branches are compared only where a screen says what
+collides](../app-speed/branches-are-compared-only-where-shown.md) came from the corrected measurement.

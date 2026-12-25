@@ -148,6 +148,9 @@ taken back), **Stop**, and **the before and after** (two pictures, where, what w
 of this computer opens in the signed app; the view follows a drag of the divider without a visible gap; a picture in under 300 ms; closing gives back 90% of its memory within 60 s; Atlas's page stays usable while the view hangs; real pointer events reach it.
 If scrolling, typing or opening fails, the fallback is Chrome in its own window, and the owner is asked.
 
+**Measured the same evening** ([figures](../research/2026-12-25-which-engine-shows-the-page.md#tried-on-a-mac)): every line passed but the divider, twice, so the engine stays and the plan changes here. Slice 1 starts with the divider:
+while it is dragged, the page's last picture stands in the page's place, and the live page comes back when it is let go. A picture takes about 4 ms; that this hides the gap is **not tried**. It is recorded again before anything else of slice 1 is built.
+
 ## Acceptance criteria
 
 1. **The press finds the file.** Given the sample apps of the probe (React 18 and 19, Vue 3, Svelte 5), when the button's label is pressed, then the card names the file that draws it, and the line where the framework tells it. *New, in the built app.*
@@ -175,3 +178,4 @@ None open. The owner chose the engine on 2026-12-25; the figures of slice 0 come
 
 - 2026-12-25: first draft, after the engine was settled the same day.
 - 2026-12-25: the permission holds for every agent of the project, as the owner chose for desktop apps, and the record names who pressed.
+- 2026-12-25: slice 0 measured. The divider missed its line, so slice 1 begins with it; the pass lines stay as they were.

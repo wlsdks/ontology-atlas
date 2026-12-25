@@ -511,6 +511,7 @@ can find more, a branch without a worktree among them; the question counts what 
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 Until it is opened, a dot on the Worktrees tab says so from every other tab.
+Work itself has no tabs and says nothing of it, so branches are not compared there.
 
 ## What this screen reads
 
