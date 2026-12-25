@@ -20,10 +20,11 @@ export function restWhileCovered(): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: state });
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => state() === 'hidden' });
 
-  listen<boolean>(COVERED_EVENT, ({ payload }) => {
+  // Refused, it goes to the app's log, and the page works on behind another window as it did before.
+  void listen<boolean>(COVERED_EVENT, ({ payload }) => {
     if (payload === covered) return;
     covered = payload;
     // A page macOS hides itself is hidden either way.
     if (systemState() === 'visible') document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-  }).catch(() => undefined); // The page then works on behind another window, as it did before.
+  });
 }

@@ -84,24 +84,29 @@ pub(crate) fn is_covered(windows: &[ScreenWindow], own: i64) -> bool {
 #[cfg(target_os = "macos")]
 mod watch {
     use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use tauri::{AppHandle, Emitter, Runtime};
 
-    /// What the page hears: `true` once every point is hidden, `false` once any shows.
+    /// What the page hears: `true` once every point stayed hidden for a while, `false` once any shows.
     const COVERED_EVENT: &str = "window-covered";
     const LOOK_EVERY: Duration = Duration::from_secs(1);
-    /// While covered, so a page that shows again moves again before a person has looked at it.
-    const LOOK_EVERY_COVERED: Duration = Duration::from_millis(250);
+    /// A page that comes back reads everything again, which costs more than going on for a few
+    /// seconds: a person who steps between two windows never makes it rest.
+    const RESTS_AFTER: Duration = Duration::from_secs(10);
+    /// While the page rests, so a page that shows again moves again before a person has looked at it.
+    const LOOK_EVERY_RESTING: Duration = Duration::from_millis(250);
 
     struct Sight {
         is_focused: bool,
+        covered_since: Option<Instant>,
         /// What the page was last told.
         told: bool,
     }
 
     static SIGHT: Mutex<Sight> = Mutex::new(Sight {
         is_focused: false,
+        covered_since: None,
         told: false,
     });
     static FOCUS_LEFT: Condvar = Condvar::new();
@@ -132,10 +137,17 @@ mod watch {
                 );
                 let every = {
                     let mut sight = sight();
-                    let covered = covered && !sight.is_focused;
-                    tell(&app, &mut sight, covered);
-                    if covered {
-                        LOOK_EVERY_COVERED
+                    if covered && !sight.is_focused {
+                        let since = *sight.covered_since.get_or_insert_with(Instant::now);
+                        if since.elapsed() >= RESTS_AFTER {
+                            tell(&app, &mut sight, true);
+                        }
+                    } else {
+                        sight.covered_since = None;
+                        tell(&app, &mut sight, false);
+                    }
+                    if sight.told {
+                        LOOK_EVERY_RESTING
                     } else {
                         LOOK_EVERY
                     }
@@ -152,6 +164,7 @@ mod watch {
         let mut sight = sight();
         sight.is_focused = is_focused;
         if is_focused {
+            sight.covered_since = None;
             tell(app, &mut sight, false);
         } else {
             FOCUS_LEFT.notify_one();

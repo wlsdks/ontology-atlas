@@ -19,10 +19,10 @@ full-size windows stand, so Atlas went on working where nobody could see it.
 
 While another program is in front, Atlas asks macOS where the windows on the screen stand, once a
 second, and works out whether solid ones hide every point of its own
-(`src-tauri/src/app_shell/covered_window.rs`). The page is told yes or no and says it is hidden where
-every screen already looks (`src/shared/lib/desktop-shell/covered-window.ts`). While covered it looks
-four times a second, so it moves again at once. The last picture stays, so nothing is blank. No
-title or content of another window is read.
+(`src-tauri/src/app_shell/covered_window.rs`). After ten seconds the page is told, and says it is
+hidden where every screen already looks (`src/shared/lib/desktop-shell/covered-window.ts`). From then
+Atlas looks four times a second, so the page moves again at once when one edge shows. The last picture
+stays, so nothing is blank. No title or content of another window is read.
 
 ## What it saved
 
@@ -39,7 +39,8 @@ One look costs 0.07 ms of processor time with 11 windows open.
 
 ## What we compared it with
 
-Hiding the web view itself: it would be blank for a moment on return.
+Hiding the web view itself: it would be blank for a moment on return. Resting at once: coming back
+reads everything again, 2 to 3 s of processor time, a loss for a person who steps between two windows.
 
 ## What it can miss, and when to go back
 
