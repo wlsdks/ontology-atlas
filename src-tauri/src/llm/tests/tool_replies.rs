@@ -13,7 +13,6 @@ use crate::vault_agent_tools::AgentFolder;
 use model_calls::cloud_model::CLOUD_MODEL_REFUSED;
 use model_calls::provider_name::ProviderName;
 
-#[cfg(unix)]
 fn no_scope() -> AuditScopeInput {
     AuditScopeInput {
         nodes: vec![],
@@ -23,7 +22,6 @@ fn no_scope() -> AuditScopeInput {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out() {
     let vault = TestFolder::new("llm-verify-chat-tool-reply");
@@ -72,7 +70,6 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
     fs::remove_dir_all(&vault).ok();
 }
 
-#[cfg(unix)]
 #[test]
 fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_a_local_one() {
     let reply = format!(

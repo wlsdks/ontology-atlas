@@ -36,3 +36,9 @@ impl AsRef<Path> for TestFolder {
         &self.path
     }
 }
+
+impl AsRef<std::ffi::OsStr> for TestFolder {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}

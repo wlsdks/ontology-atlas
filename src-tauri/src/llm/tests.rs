@@ -1,3 +1,4 @@
+#[cfg(unix)]
 mod tool_replies;
 
 use std::fs;
