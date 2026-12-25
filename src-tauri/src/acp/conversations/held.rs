@@ -113,8 +113,10 @@ impl RunningProgram {
         self.was_asked.store(true, Ordering::Release);
         self.is_ending.store(true, Ordering::Release);
         let became = programs.end(&self.session, how);
-        let is_gone = matches!(became, Ok(Tree::Gone));
-        self.went_on.store(!is_gone, Ordering::Release);
+        let went_on = became
+            .as_ref()
+            .map_or(true, |tree| *tree == Tree::StillRuns);
+        self.went_on.store(went_on, Ordering::Release);
         became
     }
 }

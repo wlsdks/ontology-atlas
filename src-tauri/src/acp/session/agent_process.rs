@@ -7,7 +7,7 @@ use std::time::Duration;
 #[cfg(any(unix, windows))]
 const GRACEFUL_EXIT_WAIT: Duration = Duration::from_millis(1_000);
 
-/// How long [`end_tree`] leaves a tree to end by itself, from when it is no longer [`spared`]. Twice the
+/// How long [`end_tree`] leaves a tree to end by itself, from when its [`Force`] is no longer a person's to say. Twice the
 /// wait of [`terminate_tree`], so where a Stop is what ended the program, its `KILL` comes first and
 /// finds something to end: with only exited processes left macOS answers `EPERM`, which it reports as
 /// a failed Stop.
@@ -66,31 +66,37 @@ fn signal_group_or_leader(
     }
 }
 
-/// Sends the tree `target` leads its `TERM`, unless it had one. A Stop and the thread that sees the
-/// exit it causes both end the tree, and a second `TERM` ends a program that listens for one in the
-/// middle of what it does on it, such as a save.
+/// When [`end_tree`] ends by force what a tree that was asked to end left running.
 #[cfg(unix)]
-fn ask_to_end(target: ProcessKey) -> Result<(), String> {
-    use std::sync::{Mutex, PoisonError};
-    /// The trees asked so far. A key is a few bytes, one per end in the app's life.
-    static ASKED: Mutex<Vec<ProcessKey>> = Mutex::new(Vec::new());
-    // Held over the signal, so the thread that sees the exit it causes finds the key here.
-    let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
-    if !asked.contains(&target) {
-        signal_group_or_leader(target, machine_calls::signal::Signal::TERM)?;
-        asked.push(target);
-    }
-    Ok(())
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Force {
+    AfterItsWait,
+    /// A person can still say so: never before [`kill_tree`] or [`terminate_tree`] is called for it.
+    OnceSaid,
 }
 
-/// The trees whose end is a person's to force: [`end_tree`] leaves alone what one of them left running,
-/// however long it takes, until [`kill_tree`] or [`terminate_tree`] says otherwise.
+/// The trees asked so far. A key is a few bytes, one per end in the app's life.
 #[cfg(unix)]
-fn spared() -> std::sync::MutexGuard<'static, std::collections::HashSet<ProcessKey>> {
-    use std::collections::HashSet;
+fn asked_trees() -> std::sync::MutexGuard<'static, std::collections::HashMap<ProcessKey, Force>> {
+    use std::collections::HashMap;
     use std::sync::{LazyLock, Mutex, PoisonError};
-    static SPARED: LazyLock<Mutex<HashSet<ProcessKey>>> = LazyLock::new(Mutex::default);
-    SPARED.lock().unwrap_or_else(PoisonError::into_inner)
+    static ASKED: LazyLock<Mutex<HashMap<ProcessKey, Force>>> = LazyLock::new(Mutex::default);
+    ASKED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Sends the tree `target` leads its `TERM`, unless it had one. A Stop and the thread that sees the
+/// exit it causes both end the tree, and a second `TERM` ends a program that listens for one in the
+/// middle of what it does on it, such as a save. Without a `force` the one said before stands.
+#[cfg(unix)]
+fn ask_to_end(target: ProcessKey, force: Option<Force>) -> Result<(), String> {
+    // Held over the signal, so the thread that sees the exit it causes finds the key here.
+    let mut asked = asked_trees();
+    let said = asked.get(&target).copied();
+    if said.is_none() {
+        signal_group_or_leader(target, machine_calls::signal::Signal::TERM)?;
+    }
+    asked.insert(target, force.or(said).unwrap_or(Force::AfterItsWait));
+    Ok(())
 }
 
 /// Why [`start`] gave no process.
@@ -229,13 +235,8 @@ fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), Strin
 pub(crate) fn ask_tree(target: ProcessKey) -> Result<Tree, String> {
     #[cfg(unix)]
     {
-        spared().insert(target);
-        ask_to_end(target)?;
-        let became = wait_until_gone(std::time::Instant::now() + ASKED_EXIT_WAIT, target)?;
-        if became == Tree::Gone {
-            spared().remove(&target);
-        }
-        Ok(became)
+        ask_to_end(target, Some(Force::OnceSaid))?;
+        wait_until_gone(std::time::Instant::now() + ASKED_EXIT_WAIT, target)
     }
     #[cfg(not(unix))]
     {
@@ -247,7 +248,7 @@ pub(crate) fn ask_tree(target: ProcessKey) -> Result<Tree, String> {
 pub(crate) fn kill_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
-        spared().remove(&target);
+        asked_trees().insert(target, Force::AfterItsWait);
         kill_at(std::time::Instant::now(), target)
     }
     #[cfg(not(unix))]
@@ -261,8 +262,8 @@ pub(crate) fn kill_tree(target: ProcessKey) -> Result<(), String> {
 pub(crate) fn terminate_trees(targets: &[ProcessKey]) {
     #[cfg(unix)]
     let ends = {
-        spared().retain(|target| !targets.contains(target));
-        let asked: Vec<_> = targets.iter().map(|target| ask_to_end(*target)).collect();
+        let ask = |target: &ProcessKey| ask_to_end(*target, Some(Force::AfterItsWait));
+        let asked: Vec<_> = targets.iter().map(ask).collect();
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         let targets = targets.iter().zip(asked);
         targets.map(move |(target, asked)| asked.and_then(|()| kill_at(deadline, *target)))
@@ -279,8 +280,7 @@ pub(crate) fn terminate_trees(targets: &[ProcessKey]) {
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
-        spared().remove(&target);
-        ask_to_end(target)?;
+        ask_to_end(target, Some(Force::AfterItsWait))?;
         kill_at(std::time::Instant::now() + GRACEFUL_EXIT_WAIT, target)
     }
     #[cfg(windows)]
@@ -304,8 +304,9 @@ pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<Ex
     #[cfg(unix)]
     {
         // An error leaves nothing to ask: the exited process alone answers `EPERM` on macOS.
-        let _ = ask_to_end(key);
-        machine_calls::signal::outwait_group(child, OWNED_TREE_WAIT, || spared().contains(&key));
+        let _ = ask_to_end(key, None);
+        let is_a_persons = || asked_trees().get(&key) == Some(&Force::OnceSaid);
+        machine_calls::signal::outwait_group(child, OWNED_TREE_WAIT, is_a_persons);
     }
     #[cfg(not(unix))]
     if let Err(err) = terminate_tree(key) {
