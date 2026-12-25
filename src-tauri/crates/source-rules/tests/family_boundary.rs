@@ -58,11 +58,12 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 45] = [
+const FAMILY: [(&str, &[&str]); 46] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
     ),
+    ("build-output", &[]),
     ("iso-time", &[]),
     ("secret-text", &[]),
     ("whole-characters", &["memchr"]),

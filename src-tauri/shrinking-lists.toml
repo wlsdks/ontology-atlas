@@ -466,7 +466,6 @@ edges = [
   "acp -> library",
   "acp -> llm",
   "acp -> lower_hex",
-  "acp -> system_calls",
   "acp -> terminal_profiles",
   "acp -> vault",
   "acp -> verbatim",

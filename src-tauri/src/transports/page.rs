@@ -32,7 +32,7 @@ pub(crate) fn handler<R: Runtime>(
     PageTransport::new(Arc::new(mint), register).before(command_list)
 }
 
-fn catalogue_of<R: Runtime>(
+pub(crate) fn catalogue_of<R: Runtime>(
     app: &AppHandle<R>,
     register: Register<R>,
 ) -> Result<Catalogue, CatalogueFault> {

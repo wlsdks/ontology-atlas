@@ -1,6 +1,6 @@
-//! Win32 calls about a process with no safe wrapper in the standard library: its creation time, a job
-//! that ends every process in it, and letting a process started suspended run. Each function is safe
-//! to call; the `unsafe` stays inside it.
+//! Win32 calls with no safe wrapper in the standard library: a process's creation time, a job that
+//! ends every process in it, letting a process started suspended run, and the free space of a volume.
+//! Each function is safe to call; the `unsafe` stays inside it.
 
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -208,4 +208,25 @@ pub(crate) fn resume_thread(thread: std::os::windows::io::BorrowedHandle<'_>) ->
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+/// Bytes the current user may still write on the volume holding `path`.
+pub(crate) fn free_space(path: &std::path::Path) -> io::Result<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut available = 0u64;
+    // SAFETY: `wide` is NUL-terminated and `available` outlives the call; the two totals the
+    // call may also fill are null, which it accepts.
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &raw mut available,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(available)
 }

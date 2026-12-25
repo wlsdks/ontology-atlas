@@ -203,13 +203,14 @@ A signal takes a process key since S05b (`src-tauri/crates/machine-calls/src/pro
 
 ### 4.3 The disk is full
 
-Reads go on: they write nothing. What stops is anything that must be recorded, with one exception
-the owner decided on 2026-12-21 (record D7): an *unrecorded stop*. It is the only case in which an
-effect happens before its line is on disk.
+Reads go on: they write nothing. What stops is anything that must be recorded, with two exceptions,
+the only cases in which an effect happens before its line is on disk: an *unrecorded stop*, which the
+owner decided on 2026-12-21 (record D7), and the clearing of build output, which is what makes room.
 
 | | The system | The person |
 |---|---|---|
 | **An act that changes something** (remove a worktree, start an agent, allow a card, send a prompt) | refused with `cannot-record`; the effect port is never reached | a banner: "Atlas cannot write its record (the disk is full). It will not change anything until it can. You can still stop things." |
+| **Clearing build output**, which the next build makes again (built) | runs, with every other check. Each folder's line is written right after it, as there is room by then ([acts.md](acts.md) 7) | what was cleared, as on any other day |
 | **A stop or a revocation** (end an agent, cancel a turn, pause a run, refuse a card; switch on Ask before every write, switch a read off, unlist a folder, withdraw a bot, remove a connector or a key) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded.", or what was taken away and "Not recorded."; a revocation that removes stored data adds "its stored data is removed once Atlas can record it" |
 | **The log can be written again** | before any other line, one note line per unrecorded stop or revocation: what ran, on what, for which caller and when, marked as written after the fact; then each waiting stored-data step runs as a logged act | the row's mark changes to "Recorded afterwards" |
 | **The app exits before the log returns** | the notes are lost | nothing more: the person was told at the press |
@@ -219,7 +220,7 @@ effect happens before its line is on disk.
 - A ledger write that fails stops the run before anything is sent; the run shows "paused: cannot
   write the ledger".
 - Agents will hit the full disk themselves; Atlas shows what they then report.
-- **Held by** I6, whose one exception this is. Only acts declared as taking something away (`TAKES_AWAY_ONLY`) accept the unrecorded
+- **Held by** I6, whose two exceptions these are. Only an act that declares `REMOVES_REMADE` is handed the form whose line follows, and only acts declared as taking something away (`TAKES_AWAY_ONLY`) accept the unrecorded
   form of the log proof ([acts.md](acts.md), section 7).
 - **Proved by** *log that cannot be written*: the log port fails; every act in the catalogue is
   performed; exactly the four stops reach an effect port, every other counting port reads zero, and
