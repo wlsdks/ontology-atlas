@@ -6,7 +6,7 @@ import { FIT_LOCALES } from "./locales";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
 
-/** Merged's first section: the last work that changed code, the files of it, and the way to a question about one. */
+/** Merged's last section: the last work that changed code, the files of it, and the way to a question about one. */
 
 const BRANCH = "feat/charge-in-two-steps";
 const UNCITED = Array.from({ length: 5 }, (_, at) => `src/ledger/step-${at}.ts`);
@@ -32,6 +32,7 @@ for (const locale of FIT_LOCALES) {
 
     const opened = page.locator(`[data-testid="last-work-file"][data-path="${UNCITED[2]}"]`);
     const toggle = opened.getByRole("button").first();
+    await toggle.scrollIntoViewIfNeeded();
     const before = await toggle.boundingBox();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
