@@ -81,3 +81,8 @@ export function timelineColumns(changes: readonly DigestChange[], range: Briefin
   }
   return columns;
 }
+
+/** A day always has its hours to show; days or weeks compare nothing until two of them hold a change. */
+export function hasTimesToCompare(changes: readonly DigestChange[], range: BriefingRange, unit: TimelineUnit): boolean {
+  return unit === 'minute' || timelineColumns(changes, range, unit).filter(column => column.changes.length > 0).length > 1;
+}
