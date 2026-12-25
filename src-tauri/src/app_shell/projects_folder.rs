@@ -39,10 +39,12 @@ pub(crate) fn projects_folder_pick(
     dialog_title: String,
 ) -> Result<Option<String>, String> {
     crate::blocking::in_place(|| {
-        rfd::FileDialog::new()
-            .set_title(&dialog_title)
-            .pick_folder()
+        picked(&dialog_title)
             .map(|picked| folder.look_through(&picked))
             .transpose()
     })
+}
+
+fn picked(title: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new().set_title(title).pick_folder()
 }
