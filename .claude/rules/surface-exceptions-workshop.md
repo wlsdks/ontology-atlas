@@ -191,7 +191,7 @@ The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only. The 
 | Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id |
 | When | on an ask of the page while Work shows; no timer; one Git process at a time for a repository, 15 s for a question |
 | Write, keep | nothing on disk; the last answer in memory, names and counts |
-| Never | file text returned, logged or kept; a file whose name may hold a secret opened or counted, only named; a link followed; an ignored file; a path from the page beside the granted repository; a worktree that is no task's |
+| Never | file text returned, logged or kept; a count of a file whose name may hold a secret, which is only named: Atlas opens none, and Git compares a tracked one itself; a link followed; an ignored file; a path from the page beside the granted repository; a worktree that is no task's |
 | Gate, record | `src-tauri/crates/task-changes/tests/`; `docs/specs/2026-12-24-start-work.md`, rule 5; `01b5d13d` |
 
 Another folder, file text, an act or a timer needs a record.
