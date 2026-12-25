@@ -17,6 +17,8 @@ const WAITING_STEPS: usize = 1024;
 /// A step, and when the conversation told it.
 #[derive(Debug)]
 enum Told {
+    /// The agent's own name for the conversation, by which its undo is kept.
+    Conversation(String),
     Step(UndoStep, i64),
     /// The program is to be let write: answered once what others saved until now is set apart.
     BeforeWrite(String, i64, oneshot::Sender<()>),
@@ -35,6 +37,7 @@ struct OpenTurn {
 
 struct Undo {
     vault: String,
+    /// Empty until the agent named it, which is before its first turn.
     conversation: String,
     open: Option<OpenTurn>,
     /// Asked for and not yet read. More closes asked for meanwhile are this same one.
@@ -56,11 +59,11 @@ const fn may(may: CallMay) -> ToolMay {
 }
 
 impl UndoOfTurns {
-    pub(super) fn kept_for(vault: String, conversation: String) -> Self {
+    pub(super) fn kept_in(vault: String) -> Self {
         let (tell, steps) = mpsc::channel(WAITING_STEPS);
         let undo = Undo {
             vault,
-            conversation,
+            conversation: String::new(),
             open: None,
             is_group_due: false,
         };
@@ -68,8 +71,16 @@ impl UndoOfTurns {
         Self(tell)
     }
 
+    pub(super) fn is_of(&self, conversation: &str) {
+        self.send(Told::Conversation(conversation.to_string()));
+    }
+
     pub(super) fn tell(&self, step: UndoStep) {
-        if self.0.try_send(Told::Step(step, now_ms())).is_err() {
+        self.send(Told::Step(step, now_ms()));
+    }
+
+    fn send(&self, told: Told) {
+        if self.0.try_send(told).is_err() {
             log::warn!("agent undo: a step of a turn was lost");
         }
     }
@@ -97,6 +108,10 @@ impl Undo {
                 Err(_) => steps.recv().await,
             };
             match told {
+                Some(Told::Conversation(named)) => {
+                    self.end().await;
+                    self.conversation = named;
+                }
                 Some(Told::Step(step, at)) => self.take(step, at).await,
                 Some(Told::BeforeWrite(call, at, done)) => {
                     self.set_others_apart(&call, at).await;

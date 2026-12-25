@@ -44,7 +44,8 @@ const PATH_ARGUMENTS: [&str; 6] = [
     "targetPath",
 ];
 
-pub(crate) fn path_arguments(arguments: &Arguments) -> impl Iterator<Item = &Value> {
+/// The arguments that name a file or a folder.
+pub fn path_arguments(arguments: &Arguments) -> impl Iterator<Item = &Value> {
     PATH_ARGUMENTS
         .iter()
         .filter_map(|name| arguments.get(*name))

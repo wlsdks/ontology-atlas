@@ -1,0 +1,228 @@
+use std::sync::Mutex;
+
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, PerformsProven, Record};
+use agent_protocol::{OptionId, ToolCallId};
+use atlas_contract::{
+    Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
+};
+use tauri::async_runtime::block_on;
+use turn_engine::{AllowTaken, Answered, AskId, CallDoes, JudgedAnswer, PersonAnswer, Rest};
+
+use turn_judge::Allowed;
+
+use crate::acp::conversations::Conversations;
+use crate::acp::conversations::held::{HeldConversation, locked};
+use crate::acp::conversations::operations::agent_start::LONGEST_NAME;
+
+/// What an agent asks for, answered by the person's press or by the judge's proof.
+pub(crate) struct RequestAnswer;
+
+#[wire(input)]
+pub(crate) struct RequestAnswerInput {
+    conversation: Text<LONGEST_NAME>,
+    card: u32,
+    option: Text<LONGEST_NAME>,
+    /// Whether the turn's later removals go without a card too.
+    allows_later_removals: bool,
+}
+
+pub(crate) struct RequestAnswerTarget {
+    conversation: String,
+    answer: Answer,
+}
+
+enum Answer {
+    OfThePerson(PersonAnswer),
+    /// Taken by the one change it is good for.
+    OfTheJudge(Box<Mutex<Option<JudgedAnswer>>>),
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) enum RequestAnswerSeen {
+    /// This card is open. What it shows never changes.
+    Card(AskId),
+    /// The engine itself holds the proof against the question and the turn as they are.
+    ProvenThere,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RequestAnswerFailure {
+    ConversationGone,
+    NotOpen,
+    NotOffered,
+    /// The turn may do less than when it was judged, so it is judged again.
+    JudgedAgain,
+}
+
+#[lists_codes]
+impl FailureCode for RequestAnswerFailure {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::ConversationGone => "request-conversation-gone",
+            Self::NotOpen => "request-not-open",
+            Self::NotOffered => "request-not-offered",
+            Self::JudgedAgain => "request-judged-again",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::ConversationGone | Self::NotOpen | Self::JudgedAgain => FailureClass::Changed,
+            Self::NotOffered => FailureClass::Invalid,
+        }
+    }
+}
+
+impl Operation for RequestAnswer {
+    const NAME: &'static str = "request_answer";
+    const SUMMARY: &'static str = "Answers what an agent asks before a tool call.";
+}
+
+impl Act for RequestAnswer {
+    type Input = RequestAnswerInput;
+    type Shown = ();
+    type Did = ();
+    type Failure = RequestAnswerFailure;
+}
+
+const fn word_of(allowed: &Allowed) -> &'static str {
+    match allowed {
+        Allowed::Reads { .. } => "reads",
+        Allowed::EditsFix { .. } => "edits-fix",
+        Allowed::Applies { .. } => "applies",
+    }
+}
+
+/// A call that may write waits until what others changed before it is a step of the undo of its own.
+fn before_it_writes(conversation: &HeldConversation, call: Option<&ToolCallId>, may: CallDoes) {
+    if let Some(call) = call.filter(|_| may != CallDoes::Reads) {
+        block_on(conversation.undo.before_write(call.as_str().to_string()));
+    }
+}
+
+impl Performs<RequestAnswer> for Conversations {
+    type Target = RequestAnswerTarget;
+    type Seen = RequestAnswerSeen;
+
+    fn offer(&self, input: RequestAnswerInput, _: &Budget) -> OfferOf<RequestAnswer, Self> {
+        let answer = PersonAnswer {
+            ask: AskId::told(input.card),
+            option: OptionId::new(input.option.as_str()),
+            rest: if input.allows_later_removals {
+                Rest::Allowed
+            } else {
+                Rest::Asks
+            },
+        };
+        let target = RequestAnswerTarget {
+            conversation: input.conversation.as_str().to_string(),
+            answer: Answer::OfThePerson(answer),
+        };
+        let seen = Performs::<RequestAnswer>::look(self, &target).map_err(Halt::Refused)?;
+        Ok(Offered {
+            shown: (),
+            targets: vec![(target, seen)],
+        })
+    }
+
+    fn look(
+        &self,
+        target: &RequestAnswerTarget,
+    ) -> Result<RequestAnswerSeen, RequestAnswerFailure> {
+        let conversation = self.get(&target.conversation);
+        let conversation = conversation.ok_or(RequestAnswerFailure::ConversationGone)?;
+        match &target.answer {
+            Answer::OfTheJudge(_) => Ok(RequestAnswerSeen::ProvenThere),
+            Answer::OfThePerson(answer) => {
+                let card = conversation.card(answer.ask);
+                let card = card.ok_or(RequestAnswerFailure::NotOpen)?;
+                Ok(RequestAnswerSeen::Card(card.id))
+            }
+        }
+    }
+
+    fn recorded(target: &RequestAnswerTarget, _: &RequestAnswerSeen) -> Record {
+        let record = Record::default().name("conversation", &target.conversation);
+        match &target.answer {
+            Answer::OfThePerson(answer) => record.name("option", answer.option.as_str()),
+            Answer::OfTheJudge(judged) => match &*locked(judged) {
+                Some(judged) => record.name("allowed", word_of(judged.proof().allowed())),
+                None => record,
+            },
+        }
+    }
+
+    fn perform(
+        &self,
+        cleared: Cleared<'_, RequestAnswerTarget, RequestAnswerSeen>,
+    ) -> Became<(), RequestAnswerFailure> {
+        let target = cleared.target();
+        let Some(conversation) = self.get(&target.conversation) else {
+            return Became::NotDone(RequestAnswerFailure::ConversationGone);
+        };
+        match &target.answer {
+            Answer::OfThePerson(answer) => answered(&conversation, answer),
+            Answer::OfTheJudge(judged) => {
+                let judged = locked(judged).take();
+                let judged = judged.ok_or(RequestAnswerFailure::NotOpen);
+                judged.map_or_else(Became::NotDone, |judged| allowed(&conversation, judged))
+            }
+        }
+    }
+
+    fn claims(targets: &[(RequestAnswerTarget, RequestAnswerSeen)]) -> Vec<Claim> {
+        let names = targets.iter().map(|(target, _)| &target.conversation);
+        names
+            .map(|name| Claim::named("answers", name.as_str()))
+            .collect()
+    }
+}
+
+fn answered(
+    conversation: &HeldConversation,
+    answer: &PersonAnswer,
+) -> Became<(), RequestAnswerFailure> {
+    let Some(card) = conversation.card(answer.ask) else {
+        return Became::NotDone(RequestAnswerFailure::NotOpen);
+    };
+    if card.allows_by(&answer.option) {
+        before_it_writes(conversation, card.call.as_ref(), card.does);
+    }
+    match block_on(conversation.handle.answer(answer.clone())) {
+        Ok(Answered::Taken) => Became::Done(()),
+        Ok(Answered::NotOffered) => Became::NotDone(RequestAnswerFailure::NotOffered),
+        Ok(Answered::NotAsked | Answered::AlreadySo(_) | Answered::LeftToPerson) => {
+            Became::NotDone(RequestAnswerFailure::NotOpen)
+        }
+        Err(_) => Became::NotDone(RequestAnswerFailure::ConversationGone),
+    }
+}
+
+fn allowed(
+    conversation: &HeldConversation,
+    judged: JudgedAnswer,
+) -> Became<(), RequestAnswerFailure> {
+    let may = match judged.proof().allowed() {
+        Allowed::Reads { .. } => CallDoes::Reads,
+        Allowed::EditsFix { .. } | Allowed::Applies { .. } => CallDoes::Writes,
+    };
+    before_it_writes(conversation, judged.call(), may);
+    match block_on(conversation.handle.allow(judged)) {
+        Ok(AllowTaken::Sent) => Became::Done(()),
+        Ok(AllowTaken::JudgedAgain) => Became::NotDone(RequestAnswerFailure::JudgedAgain),
+        Ok(AllowTaken::NotSent(_)) => Became::NotDone(RequestAnswerFailure::NotOpen),
+        Err(_) => Became::NotDone(RequestAnswerFailure::ConversationGone),
+    }
+}
+
+impl PerformsProven<RequestAnswer> for Conversations {
+    type Proof = JudgedAnswer;
+
+    fn proven(&self, judged: JudgedAnswer) -> (RequestAnswerTarget, RequestAnswerSeen) {
+        let target = RequestAnswerTarget {
+            conversation: judged.conversation().to_string(),
+            answer: Answer::OfTheJudge(Box::new(Mutex::new(Some(judged)))),
+        };
+        (target, RequestAnswerSeen::ProvenThere)
+    }
+}

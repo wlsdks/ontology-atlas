@@ -443,6 +443,7 @@ impl<H: Host> Actor<H> {
             None => Some(Command::NotAllowed(ask)),
         });
         self.host.allow(JudgedAnswer {
+            conversation: Arc::clone(&self.held_in),
             asked,
             subject,
             proof,

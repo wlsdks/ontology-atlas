@@ -11,6 +11,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
         runtime_id: runtime_id.to_string(),
         key: ProcessKey::fixture(pid),
         page: sessions.page_of("main"),
+        held_by: super::super::registry::HeldBy::Page,
         vault_root: PathBuf::from("/work").join(id),
         fix: None,
     };

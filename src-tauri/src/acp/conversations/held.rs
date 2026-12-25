@@ -1,0 +1,209 @@
+//! Which conversations the app holds, and what each is reached by.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use act_door::{Door, StreamOwner};
+use tauri::{AppHandle, Manager, Runtime};
+use turn_engine::{AskId, Asking, Card, ConversationHandle, Standing};
+
+use super::facts::CheckDocument;
+use super::operations::{AgentConversation, ConversationItem};
+use super::undo::UndoOfTurns;
+use crate::acp::session::held_program::Programs;
+use crate::acp::session::hosted_agents::HostedAgents;
+
+/// What holding a conversation needs of the app.
+pub(crate) struct NeedsOfConversations {
+    pub(crate) programs: Arc<dyn Programs>,
+    pub(crate) agents: HostedAgents,
+    pub(crate) door: Door,
+    /// Another module of the app knows which documents Atlas checks, and how.
+    pub(crate) check: CheckDocument,
+}
+
+/// The conversations with agents that the app holds, whichever page shows them.
+#[derive(Clone)]
+pub(crate) struct Conversations(Arc<Shared>);
+
+struct Shared {
+    /// `None` where no app stands behind it, and no conversation can be begun.
+    needs: Option<NeedsOfConversations>,
+    held: Mutex<HashMap<String, Arc<HeldConversation>>>,
+    asking: Mutex<Asking>,
+}
+
+/// One conversation. It ends once nobody holds this any more.
+pub(super) struct HeldConversation {
+    pub(super) id: String,
+    /// The label of the window it was begun in, and ends with.
+    pub(super) window: String,
+    pub(super) runtime_id: String,
+    /// The vault as it was opened.
+    pub(super) vault: String,
+    /// The fix it works on.
+    pub(super) fix_id: Option<String>,
+    pub(super) handle: ConversationHandle,
+    pub(super) shown: Arc<StreamOwner<AgentConversation>>,
+    pub(super) undo: UndoOfTurns,
+    pub(super) program: Arc<ProgramNow>,
+    pub(super) known: Arc<Mutex<Known>>,
+}
+
+/// What is known of a conversation without asking its task.
+pub(super) struct Known {
+    pub(super) standing: Standing,
+    /// The agent's own name for it, by which its undo is kept.
+    pub(super) session: Option<String>,
+    /// Those open now.
+    pub(super) cards: Vec<Arc<Card>>,
+}
+
+impl Known {
+    pub(super) const NOTHING_YET: Self = Self {
+        standing: Standing::NoProgram,
+        session: None,
+        cards: Vec::new(),
+    };
+}
+
+/// The program a conversation speaks to now, or spoke to last.
+#[derive(Default)]
+pub(super) struct ProgramNow(Mutex<Option<RunningProgram>>);
+
+#[derive(Clone)]
+pub(super) struct RunningProgram {
+    pub(super) session: String,
+    /// Set before Atlas ends it, so its end is told as asked for.
+    pub(super) was_asked: Arc<AtomicBool>,
+}
+
+pub(super) fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl ProgramNow {
+    pub(super) fn get(&self) -> Option<RunningProgram> {
+        locked(&self.0).clone()
+    }
+
+    pub(super) fn set(&self, program: RunningProgram) {
+        *locked(&self.0) = Some(program);
+    }
+}
+
+impl RunningProgram {
+    /// Blocks until it is gone.
+    pub(super) fn end(&self, programs: &dyn Programs) -> Result<(), String> {
+        self.was_asked.store(true, Ordering::Release);
+        programs.end(&self.session)
+    }
+}
+
+/// Which program would hear it. Another start would have replaced the one a press was made for.
+#[derive(PartialEq, Eq)]
+pub(crate) struct ProgramSeen(Option<String>);
+
+impl HeldConversation {
+    pub(super) fn program_seen(&self) -> ProgramSeen {
+        ProgramSeen(self.program.get().map(|program| program.session))
+    }
+
+    pub(super) fn card(&self, id: AskId) -> Option<Arc<Card>> {
+        let known = locked(&self.known);
+        known.cards.iter().find(|card| card.id == id).cloned()
+    }
+
+    pub(super) fn show(&self, item: ConversationItem) {
+        show(&self.shown, item);
+    }
+}
+
+pub(super) fn show(shown: &StreamOwner<AgentConversation>, item: ConversationItem) {
+    if let Err(error) = shown.publish(item) {
+        log::warn!("a change of a conversation was not shown: {error}");
+    }
+}
+
+impl Conversations {
+    pub(crate) fn begun_with(needs: NeedsOfConversations) -> Self {
+        Self::of_needs(Some(needs))
+    }
+
+    fn of_needs(needs: Option<NeedsOfConversations>) -> Self {
+        Self(Arc::new(Shared {
+            needs,
+            held: Mutex::default(),
+            // Until the page tells the person's setting, every write asks.
+            asking: Mutex::new(Asking::EveryWrite),
+        }))
+    }
+
+    /// The conversations of `app`, or none that can be begun where the app has not set them up.
+    pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
+        let held = app.try_state::<Self>();
+        held.map_or_else(|| Self::of_needs(None), |held| held.inner().clone())
+    }
+
+    pub(super) fn needs(&self) -> Option<&NeedsOfConversations> {
+        self.0.needs.as_ref()
+    }
+
+    pub(super) fn get(&self, id: &str) -> Option<Arc<HeldConversation>> {
+        locked(&self.0.held).get(id).cloned()
+    }
+
+    pub(super) fn all(&self) -> Vec<Arc<HeldConversation>> {
+        locked(&self.0.held).values().cloned().collect()
+    }
+
+    pub(super) fn keep(&self, conversation: Arc<HeldConversation>) {
+        let id = conversation.id.clone();
+        locked(&self.0.held).insert(id, conversation);
+    }
+
+    /// Lets it go: its program ends, and its turn with it.
+    pub(super) fn let_go(&self, id: &str) -> Option<Arc<HeldConversation>> {
+        locked(&self.0.held).remove(id)
+    }
+
+    /// No page comes back for the conversations of a closed window.
+    pub(crate) fn window_closed(&self, window: &str) {
+        let gone: Vec<_> = {
+            let mut held = locked(&self.0.held);
+            held.extract_if(|_, conversation| conversation.window == window)
+                .collect()
+        };
+        drop(gone);
+    }
+
+    /// Whether the undo of a turn of this agent's conversation goes on, whatever page comes and goes.
+    pub(crate) fn hold(&self, session: &str) -> bool {
+        let is_it =
+            |held: &Arc<HeldConversation>| locked(&held.known).session.as_deref() == Some(session);
+        locked(&self.0.held).values().any(is_it)
+    }
+
+    pub(super) fn asking(&self) -> Asking {
+        *locked(&self.0.asking)
+    }
+
+    /// Takes the person's setting for every conversation, those begun later too.
+    pub(super) fn ask(&self, asking: Asking) {
+        // Under the lock, so one that begins meanwhile takes the old setting and is told the new one, or
+        // takes the new one.
+        let mut setting = locked(&self.0.asking);
+        *setting = asking;
+        for conversation in self.all() {
+            conversation.handle.ask(asking);
+        }
+    }
+
+    /// Keeps `conversation` under the setting as it stands at that moment.
+    pub(super) fn keep_asking(&self, conversation: Arc<HeldConversation>) {
+        let setting = locked(&self.0.asking);
+        conversation.handle.ask(*setting);
+        self.keep(conversation);
+    }
+}

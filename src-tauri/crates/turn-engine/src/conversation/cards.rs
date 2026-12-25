@@ -7,12 +7,19 @@ use std::sync::Arc;
 use super::remark::{Refusal, Remark};
 use super::turn::TurnId;
 use crate::protocol::question::Question;
-use agent_protocol::{Json, ModeId, OptionId, OptionKind, RequestId};
+use agent_protocol::{Json, ModeId, OptionId, OptionKind, RequestId, ToolCallId};
 
 /// A question by Atlas's own number: a program numbers its questions again each time it starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[wire(output)]
 pub struct AskId(u32);
+
+impl AskId {
+    /// As the page was told it.
+    pub const fn told(number: u32) -> Self {
+        Self(number)
+    }
+}
 
 /// A question for the judge, with what it was asked under.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +90,8 @@ pub enum AskBecause {
 pub struct Card {
     pub id: AskId,
     pub turn: Option<TurnId>,
+    /// The call it is about, where the program named one.
+    pub call: Option<ToolCallId>,
     /// What the program sent, which may leave the arguments out where the program told of the call before.
     pub request: Option<Json>,
     /// The arguments that were judged and that an allow is for. The row of the call may say others by now.
@@ -90,9 +99,18 @@ pub struct Card {
     pub arguments: Option<Json>,
     /// The files that were judged beside them.
     pub files: Vec<String>,
+    /// The answers that let it go.
+    pub allowing: Vec<OptionId>,
     pub subject: Subject,
     pub does: CallDoes,
     pub because: AskBecause,
+}
+
+impl Card {
+    /// Whether `option` would let the call go, as the program states its options.
+    pub fn allows_by(&self, option: &OptionId) -> bool {
+        self.allowing.contains(option)
+    }
 }
 
 /// How a question ended.

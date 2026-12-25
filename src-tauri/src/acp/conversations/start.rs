@@ -1,0 +1,182 @@
+//! Begins a conversation, and gives one whose program ended a new one.
+
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+
+use act_door::StreamOwner;
+use agent_programs::adapter_of;
+use agent_protocol::ModeId;
+use tauri::async_runtime::block_on;
+use turn_engine::{Beginning, HeldIn, HolderRemark, Standing, hold};
+
+use super::Conversations;
+use super::facts::FactsOf;
+use super::held::{
+    HeldConversation, Known, NeedsOfConversations, ProgramNow, RunningProgram, locked,
+};
+use super::host::{AppHost, Writer};
+use super::operations::{ConversationItem, ConversationShown, ProgramShown};
+use super::undo::UndoOfTurns;
+use crate::acp::launch::codex_config::VaultServer;
+use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked};
+
+/// Which conversation a start is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Place {
+    pub(super) id: String,
+    pub(super) window: String,
+    pub(super) runtime_id: String,
+    /// The vault as it was opened.
+    pub(super) vault: String,
+    pub(super) fix_id: Option<String>,
+    /// The name its sessions give the Atlas server.
+    pub(super) atlas_server: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NotStarted {
+    /// The app itself is not there to start one.
+    NoApp,
+    AlreadyRuns,
+    /// The conversation says why.
+    ProgramFailed,
+}
+
+impl Conversations {
+    /// Blocks until its program runs and is spoken to.
+    pub(super) fn start(
+        &self,
+        place: &Place,
+        folder: String,
+        vault_server: VaultServer,
+        beginning: Beginning,
+    ) -> Result<(), NotStarted> {
+        let needs = self.needs().ok_or(NotStarted::NoApp)?;
+        let conversation = self.get(&place.id).unwrap_or_else(|| {
+            let begun = Arc::new(self.begun(needs, place));
+            self.keep_asking(Arc::clone(&begun));
+            begun
+        });
+        if locked(&conversation.known).standing != Standing::NoProgram {
+            return Err(NotStarted::AlreadyRuns);
+        }
+        let asked = ProgramAsked {
+            window: place.window.clone(),
+            runtime_id: place.runtime_id.clone(),
+            cwd: folder,
+            fix_id: place.fix_id.clone(),
+            vault_server,
+        };
+        let started = needs.programs.start(asked).map_err(|why| {
+            log::warn!("an agent did not start: {why}");
+            conversation.show(ConversationItem::NotStarted { why });
+            NotStarted::ProgramFailed
+        })?;
+        speak(needs, &conversation, started, beginning)
+    }
+
+    fn begun(&self, needs: &NeedsOfConversations, place: &Place) -> HeldConversation {
+        let shown = Arc::new(StreamOwner::new(ConversationShown::default()));
+        let program = Arc::new(ProgramNow::default());
+        let known = Arc::new(Mutex::new(Known::NOTHING_YET));
+        let undo = UndoOfTurns::kept_in(place.vault.clone());
+        let host = AppHost {
+            conversations: self.clone(),
+            programs: Arc::clone(&needs.programs),
+            door: needs.door.clone(),
+            program: Arc::clone(&program),
+            shown: Arc::clone(&shown),
+            known: Arc::clone(&known),
+            undo: undo.clone(),
+            facts: FactsOf {
+                agents: needs.agents.clone(),
+                session: String::new(),
+                vault: place.vault.clone(),
+                check: Arc::clone(&needs.check),
+            },
+            writer: Writer::through(Arc::clone(&needs.programs), Arc::clone(&shown)),
+        };
+        let held_in = HeldIn {
+            conversation: place.id.clone(),
+            atlas_server: place.atlas_server.clone(),
+        };
+        let adapter = adapter_of(&place.runtime_id);
+        let runtime = tauri::async_runtime::handle();
+        let held = hold(runtime.inner(), held_in, adapter, self.asking(), host);
+        let id = place.id.clone();
+        drop(tauri::async_runtime::spawn(async move {
+            if let Err(failed) = held.ends.await {
+                log::error!("the task of conversation {id} failed: {failed}");
+            }
+        }));
+        HeldConversation {
+            id: place.id.clone(),
+            window: place.window.clone(),
+            runtime_id: place.runtime_id.clone(),
+            vault: place.vault.clone(),
+            fix_id: place.fix_id.clone(),
+            handle: held.handle,
+            shown,
+            undo,
+            program,
+            known,
+        }
+    }
+}
+
+/// Has the conversation speak to a program that just started.
+fn speak(
+    needs: &NeedsOfConversations,
+    conversation: &Arc<HeldConversation>,
+    started: HeldProgram,
+    mut beginning: Beginning,
+) -> Result<(), NotStarted> {
+    let running = RunningProgram {
+        session: started.session.clone(),
+        was_asked: Arc::new(AtomicBool::new(false)),
+    };
+    if conversation.fix_id.is_some() {
+        match started.fix {
+            Some(fix) => {
+                beginning.work_mode = Some(ModeId::new(fix.mode));
+                if let Some(serde_json::Value::Object(meta)) = fix.session_meta {
+                    let told = beginning.opening.meta.get_or_insert_default();
+                    told.extend(meta);
+                }
+            }
+            None => beginning.remarks.push(HolderRemark::CommandsAsk),
+        }
+    }
+    // Before the conversation says so itself, or a second start would find none.
+    locked(&conversation.known).standing = Standing::Starting;
+    // Before the conversation is told: its first line goes to this program.
+    conversation.program.set(running.clone());
+    let program = ProgramShown {
+        session: started.session,
+        pid: started.pid,
+    };
+    conversation.show(ConversationItem::Program { program });
+    let Ok(Ok(lines)) = block_on(conversation.handle.open(beginning)) else {
+        if let Err(error) = running.end(needs.programs.as_ref()) {
+            log::warn!("an agent nobody speaks to kept running: {error}");
+        }
+        return Err(NotStarted::AlreadyRuns);
+    };
+    let (beside, notice) = (Arc::downgrade(conversation), Arc::downgrade(conversation));
+    (started.listen)(Listener {
+        lines,
+        beside: Box::new(move |line| {
+            if let Some(conversation) = beside.upgrade() {
+                conversation.show(ConversationItem::Beside { line });
+            }
+        }),
+        notice: Box::new(move |notice_told| {
+            if let Some(conversation) = notice.upgrade() {
+                let notice = notice_told;
+                conversation.show(ConversationItem::Notice { notice });
+            }
+        }),
+        was_asked: running.was_asked,
+    });
+    Ok(())
+}
