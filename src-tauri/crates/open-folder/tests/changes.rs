@@ -326,6 +326,55 @@ fn folders_and_skipped_folders_come_and_go_with_what_they_hold() {
     });
 }
 
+/// A folder the system would not list for a moment (no permission, too many open files) says nothing of
+/// the notes in it.
+#[cfg(unix)]
+#[test]
+fn the_files_of_a_folder_that_cannot_be_listed_stay_until_it_can() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = shop();
+    vault.write("sources/plan.pdf", "pdf", SAVED_AT);
+    vault.write("notes/shop.png", "png", SAVED_AT);
+    let mut opened = vault.open(7);
+    let before = opened.webview.lists();
+    let allow = |mode| {
+        for folder in ["notes", "sources"] {
+            let permissions = fs::Permissions::from_mode(mode);
+            fs::set_permissions(vault.root.join(folder), permissions).unwrap();
+        }
+    };
+
+    allow(0o000);
+    if fs::read_dir(vault.root.join("notes")).is_ok() {
+        return; // Root may list every folder.
+    }
+    vault.write(
+        "capabilities/refund.md",
+        "---\nkind: capability\n---\n",
+        SAVED_AT,
+    );
+    opened.rescan();
+    let while_unlisted = opened.webview.lists();
+    allow(0o755);
+
+    vault.remove("capabilities/refund.md");
+    opened.rescan();
+    assert_eq!(opened.webview.lists(), before);
+    let text = while_unlisted.to_string();
+    for path in [
+        "notes/plain",
+        "sources/plan.pdf",
+        "notes/shop.png",
+        "capabilities/refund",
+    ] {
+        assert!(text.contains(path), "{path} left the map");
+    }
+
+    vault.remove("notes/plain.md");
+    opened.rescan();
+    assert!(!opened.webview.lists().to_string().contains("notes/plain"));
+}
+
 #[test]
 fn a_note_too_large_to_read_is_named_and_never_read() {
     let vault = shop();

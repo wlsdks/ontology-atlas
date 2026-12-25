@@ -9,7 +9,9 @@ use confined_files::{ConfinedPath, FileStamp, VaultRoot};
 use rayon::prelude::*;
 
 use crate::changed_paths::{ChangedFile, HeldPaths, PathBatch, Plan, plan};
-use crate::files::{Cancelled, HeldNote, NoteFile, NoteRead, list, read_note, read_notes, source};
+use crate::files::{
+    Cancelled, HeldNote, NoteFile, NoteRead, UnlistedFolders, list, read_note, read_notes, source,
+};
 use crate::graph::Scope;
 use crate::held_rows::{HeldRows, NextNotes};
 use crate::message::{FolderFailure, RowChanges};
@@ -85,6 +87,8 @@ pub(crate) struct Folder {
     pub rows: HeldRows,
     /// Of each note, in the order of `rows.notes`.
     stamps: Vec<FileStamp>,
+    /// Whether the read met a folder it could not list whole, so notes may be there that no row names.
+    pub has_unlisted_folders: bool,
 }
 
 impl Folder {
@@ -192,7 +196,12 @@ impl Folder {
             Scope::Whole,
             sent,
         );
-        let folder = Self { root, rows, stamps };
+        let folder = Self {
+            root,
+            rows,
+            stamps,
+            has_unlisted_folders: !listing.unlisted.is_empty(),
+        };
         Ok((folder, kept, Box::new(last)))
     }
 
@@ -263,7 +272,7 @@ impl Folder {
             .keys()
             .copied()
             .chain(self.rows.notice.unread_notes.iter().map(String::as_str))
-            .filter(|path| !listed.contains(path))
+            .filter(|path| !listed.contains(path) && !listing.unlisted.may_hold(path))
             .map(|path| (Arc::from(path), NoteRead::Gone));
         let changed: Vec<NoteFile> = listing
             .notes
@@ -280,8 +289,24 @@ impl Folder {
         notes.extend(changed.iter().map(|note| note.path.clone()).zip(read));
         Ok(Update {
             notes,
-            sources: kept_if_equal(&self.rows.sources, listing.sources),
-            images: kept_if_equal(&self.rows.images, listing.images),
+            sources: kept_if_equal(
+                &self.rows.sources,
+                with_unlisted(
+                    listing.sources,
+                    &self.rows.sources,
+                    &listing.unlisted,
+                    |row| &row.path,
+                ),
+            ),
+            images: kept_if_equal(
+                &self.rows.images,
+                with_unlisted(
+                    listing.images,
+                    &self.rows.images,
+                    &listing.unlisted,
+                    |path| path,
+                ),
+            ),
             notice: listing.notice,
         })
     }
@@ -501,6 +526,27 @@ fn take<Row: ?Sized>(list: &mut Arc<Vec<Arc<Row>>>, name: &str, name_of: impl Fn
     if let Ok(at) = list.binary_search_by(|held| order::compare(name_of(held), name)) {
         Arc::make_mut(list).remove(at);
     }
+}
+
+/// The rows listed now, with each held one that may still be in a folder the system would not list.
+fn with_unlisted<Row: ?Sized>(
+    mut listed: Vec<Arc<Row>>,
+    held: &[Arc<Row>],
+    unlisted: &UnlistedFolders,
+    path_of: impl Fn(&Row) -> &str,
+) -> Vec<Arc<Row>> {
+    if unlisted.is_empty() {
+        return listed;
+    }
+    let named: HashSet<&str> = listed.iter().map(|row| path_of(row)).collect();
+    let mut may_be_there: Vec<Arc<Row>> = held
+        .iter()
+        .filter(|row| unlisted.may_hold(path_of(row)) && !named.contains(path_of(row)))
+        .cloned()
+        .collect();
+    listed.append(&mut may_be_there);
+    order::sort_by_name(&mut listed, |row| path_of(row));
+    listed
 }
 
 fn kept_if_equal<Row: ?Sized + PartialEq>(

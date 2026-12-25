@@ -28,7 +28,31 @@ pub(crate) struct Listing {
     pub sources: Vec<Arc<SourceFileRow>>,
     pub images: Vec<Arc<str>>,
     pub notice: WalkNotice,
+    pub unlisted: UnlistedFolders,
 }
+
+/// The folders the system would not list whole. What they hold is not known, so a file missing from
+/// the listing is not gone when it lies below one.
+#[derive(Debug, Default)]
+pub(crate) struct UnlistedFolders(Vec<String>);
+
+impl UnlistedFolders {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn may_hold(&self, path: &str) -> bool {
+        self.0.iter().any(|folder| {
+            folder == VAULT_ROOT_FOLDER
+                || path
+                    .strip_prefix(folder.as_str())
+                    .is_some_and(|below| below.starts_with('/'))
+        })
+    }
+}
+
+/// The walk's name for the vault's own folder.
+const VAULT_ROOT_FOLDER: &str = ".";
 
 /// Lists the folder, O(files). An error is the folder itself refusing to be listed.
 pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
@@ -74,6 +98,7 @@ pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
             skipped_note_dirs: sorted(composed(outcome.skipped_with_notes)),
             unread_notes: Vec::new(),
         },
+        unlisted: UnlistedFolders(composed(outcome.unreadable_folders)),
     })
 }
 
