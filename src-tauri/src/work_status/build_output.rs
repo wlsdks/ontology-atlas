@@ -196,7 +196,7 @@ impl BuildOutput {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(windows)))]
     fn rule_file(&self) -> PathBuf {
         self.0.rules.file().unwrap()
     }

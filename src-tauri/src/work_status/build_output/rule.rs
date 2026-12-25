@@ -101,7 +101,7 @@ impl RuleStore {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(windows)))]
     pub(super) fn file(&self) -> Option<PathBuf> {
         self.path.clone()
     }
