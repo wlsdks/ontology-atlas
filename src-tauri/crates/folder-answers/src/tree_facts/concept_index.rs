@@ -71,7 +71,7 @@ pub struct RealmCrossing {
 pub(super) fn concept_index(folder: &FolderRows, language: ReaderLanguage) -> ConceptIndex {
     let graph = concept_graph(folder, language);
     let (concepts, depths) = IndexTree::new(&graph, language.names())
-        .rows(&graph)
+        .rows()
         .into_iter()
         .map(|row| (row.concept, row.depth))
         .unzip();

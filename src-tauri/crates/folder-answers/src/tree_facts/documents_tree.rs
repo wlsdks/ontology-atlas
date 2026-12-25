@@ -76,7 +76,7 @@ pub(super) fn documents_order(
     rows.iter()
         .map(|&(path, _)| FolderOrder {
             path: path.into(),
-            order: tree.shown(path),
+            order: tree.shown(path).to_vec(),
         })
         .filter(|folder| folder.order.iter().zip(0..).any(|(&at, own)| at != own))
         .collect()

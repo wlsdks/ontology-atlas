@@ -242,7 +242,7 @@ pub struct HeldGraph {
 }
 
 impl HeldGraph {
-    pub fn graph(&self, language: &str) -> ConceptGraph {
+    pub fn graph(&self, language: &str) -> ConceptGraph<'_> {
         ConceptGraph::new(
             self.concepts.iter().map(|concept| concept.row(language)),
             self.relations.iter().map(HeldRelation::row),

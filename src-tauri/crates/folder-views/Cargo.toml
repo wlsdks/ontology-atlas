@@ -1,7 +1,7 @@
 [package]
 name = "folder-views"
 version = "0.1.0"
-description = "The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole once and then changed only where a saved file changed it"
+description = "The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole from the folder's rows"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

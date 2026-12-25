@@ -1,23 +1,23 @@
 # folder-views
 
-The lists a folder is read as. The holder of an open folder hands over its rows, keeps what it gets
-back, and after a save hands over only what changed. Nothing here reads a file, and every answer
-names a row by its position in the holder's own list.
+The lists a folder is read as. The holder of an open folder hands over its rows and gets the lists
+back. Nothing here reads a file, and every answer names a row by its position in the holder's own list.
 
-| List | Whole | After a change |
-|---|---|---|
-| Index of the map | `IndexTree::new` | `ConceptGraph::update`, then `IndexTree::update` |
-| Documents tree, in four orders | `DocumentTree::new` | `DocumentTree::update` |
-| Notes about a project | `RelatedDocuments::new` | `RelatedDocuments::update` |
-| Collections, counts and shape of the folder | `FolderDocuments::new` | `FolderDocuments::update` |
-| Wiki index | `WikiIndex::new` | `WikiIndex::update` |
-| Source groups | `SourceGroups::new` | `SourceGroups::update` |
-| Map census, domain census, degrees, nearest domains, project metrics, realm ledger | a function over `ConceptGraph` | the same function |
-| Tags of the collection on screen, Sources table | `tag_index`, `source_table` | the same function |
+| List | Made by |
+|---|---|
+| Index of the map | `IndexTree::new` over a `ConceptGraph` |
+| Containers, degrees | methods of `ConceptGraph` |
+| Map census, domain census, nearest domains, project metrics, realm ledger | a function over a `ConceptGraph` |
+| Documents tree, in four orders | `DocumentTree::new` |
+| Notes about a project | `related_documents` |
+| Collections, counts and shape of the folder | `FolderDocuments::new` |
+| Tags of the collection on screen | `tag_index` |
+| Wiki index | `WikiIndex::new`, then `WikiIndex::update` |
+| Source groups, Sources table | `SourceGroups::new`, `source_table` |
 
-The lists of the last two rows have no update on purpose. Each is made whole from numbers already
-held in under 0.4 ms at 20,000 notes, and one moved concept can change any row of them, so following
-a change would cost a second copy of the answer to save less than a frame can show.
+Every list is made whole when it is asked for, and only the wiki index also follows a change: the
+Library holds it between questions. Whole, each of the others takes a few milliseconds at 20,000
+notes, less than a second way to reach the same list would be worth.
 
 A name's order comes from the caller: `NameOrder::new(collation::compare_text, collation::sort_key)`
 for a language whose tables `answer-format` has. The crate holds no tables.
@@ -27,5 +27,6 @@ for a language whose tables `answer-format` has. The crate holds no tables.
 - `tests/recorded_lists.rs`: equal, in Korean, English, Japanese and Chinese, to what the app's
   TypeScript answered for recorded folders before each list moved here. The recorded files are no
   longer written: each holds its input beside the answers.
-- `tests/edit_batches.rs`: equal to the list made whole after each of 200 random batches of changes.
+- `tests/wiki_index_changes.rs`: a followed wiki index is equal to the one made whole after each of
+  200 random batches of changes.
 - Times: `scripts/folder-views/write-timing-input.mjs` names the two commands.
