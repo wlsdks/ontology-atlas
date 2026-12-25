@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
-use crate::protocol::goldens::{Entry, GLUED, PROGRAMS, all_goldens, entries, value};
+use crate::test_goldens::{Entry, GLUED, PROGRAMS, all_goldens, entries, value};
 
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.
@@ -93,8 +93,25 @@ fn every_message_of_an_agent_means_the_same_when_it_is_written_back_and_read_aga
     for (name, golden) in all_goldens() {
         for line in agent_lines(golden) {
             let Ok(said) = line.said() else { continue };
+            let mut said = said.clone();
+            if let AgentSaid::Asks {
+                ask: AgentAsk::Permission(request),
+                ..
+            } = &mut said
+            {
+                // As it was sent: written back, it has another order and one of each member.
+                request.whole = None;
+            }
             let again = AgentLine::read(said.line().expect("a line"));
-            assert_eq!(again.said(), Ok(said), "{name}: {}", line.raw());
+            let mut again = again.into_said();
+            if let Ok(AgentSaid::Asks {
+                ask: AgentAsk::Permission(request),
+                ..
+            }) = &mut again
+            {
+                request.whole = None;
+            }
+            assert_eq!(again, Ok(said), "{name}: {}", line.raw());
             messages += 1;
         }
     }

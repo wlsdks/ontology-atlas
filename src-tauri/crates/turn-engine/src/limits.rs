@@ -3,13 +3,31 @@
 
 use std::time::Duration;
 
-/// The longest line an agent may send.
-pub const LONGEST_LINE_BYTES: usize = 16 * 1024 * 1024; // not a budget: it is the fact N21, held by the app's line reader
-/// What is kept of a longer line. Agents write a message's id and method before its `params`.
-pub const LINE_FRONT_BYTES: usize = 4 * 1024; // not a budget: it holds two short members
-
 /// How long a program may take over a call. A turn has no such limit: it can take minutes.
 pub(crate) const CALL_ANSWER: Duration = Duration::from_secs(45); // not a budget: a first start downloads the program and restarts it
 /// A change of mode touches only the program's own state, and writes may go unasked until it is
 /// answered.
 pub(crate) const MODE_ANSWER: Duration = Duration::from_secs(5); // not a budget: past it the turn is stopped
+/// How long a stopped turn may take to end before its program is ended.
+pub(crate) const STOP_ANSWER: Duration = Duration::from_secs(5); // Q47
+
+/// How long the look at the disk and the door may take over one question. Past it the person is asked, and
+/// a later word on it finds its card.
+pub(crate) const JUDGE_ANSWER: Duration = Duration::from_secs(10); // not a budget: a card is never wrong, only slower
+/// How long a turn waits for its undo to be taken. Past it its writes ask.
+pub(crate) const UNDO_ANSWER: Duration = Duration::from_secs(30); // not a budget: a large folder on a slow disk takes seconds
+/// Each open question keeps its whole request. One more is refused.
+pub(crate) const OPEN_QUESTIONS: usize = 64; // not a budget: a program asks about the few calls it runs at once
+
+/// Past this a tool's answer is kept as its length, its hash and its count.
+pub(crate) const KEPT_OUTPUT_LETTERS: usize = 64 * 1024; // not a budget: a row needs no more than the count
+/// The files a call may name on its row.
+pub(crate) const CALLED_FILES: usize = 2000; // not a budget: as many as one question about files may name
+pub(crate) const CALLED_FILE_BYTES: usize = 1024; // not a budget: the longest path the open folder reads
+pub(crate) const PLAN_ENTRIES: usize = 100; // not a budget: a longer plan is no plan a person follows
+pub(crate) const PLAN_ENTRY_LETTERS: usize = 2000; // not a budget: as for the entries
+
+/// What waits for a conversation before whoever sends it waits too. The conversation takes each at
+/// once, so more of them wait only while its task gets no thread.
+pub(crate) const WAITING_COMMANDS: usize = 64; // not a budget: a person and one host send them
+pub(crate) const WAITING_LINES: usize = 8; // not a budget: as many of the longest line as may be held at once

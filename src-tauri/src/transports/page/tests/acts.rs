@@ -143,7 +143,7 @@ impl Acting {
     }
 
     fn told(&self) -> Vec<(CallbackFn, usize, Value)> {
-        let told = std::mem::take(&mut *self.0.channel.lock().unwrap());
+        let told = std::mem::take(&mut *self.0.channel.0.lock().unwrap());
         let read = |body| match body {
             Body::Json(text) => serde_json::from_str(&text).unwrap(),
             Body::Raw(bytes) => panic!("a step is JSON: {bytes:?}"),

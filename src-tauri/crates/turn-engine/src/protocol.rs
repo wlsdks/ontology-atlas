@@ -1,7 +1,4 @@
-//! The agent protocol, JSON-RPC 2.0 with one message a line.
+//! The client of the agent protocol.
 
 pub(crate) mod client;
-#[cfg(test)]
-mod goldens;
 pub(crate) mod question;
-pub(crate) mod wire;

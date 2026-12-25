@@ -154,10 +154,10 @@ the waiting ones; the engine's move (S16) makes them survive it.
 
 | | |
 |---|---|
-| **The system** | Signals: one frame stays on its way and the slot table fills, one slot per topic; nothing else is kept. A stream stops at Q27 unacknowledged; its owner goes on folding, so status stays right. When the page takes frames again, each stopped stream resumes from its last acknowledged position, or from a snapshot when the owner no longer holds it |
+| **The system** | Signals: one frame stays on its way and the slot table fills, one slot per topic; nothing else is kept. A stream stops at Q27 unacknowledged, and Atlas also holds the one larger body its page was reading; its owner goes on folding, so status stays right. When the page takes frames again, each stopped stream resumes from its last acknowledged position, or from a snapshot when the owner no longer holds it |
 | **The person** | After the page recovers: the present. Never a replay of what it missed |
 | **Held by** | I10, I7 |
-| **Proved by** | *page that never acknowledges*: a scripted agent sends 100 MiB of output to a link that takes nothing; the bytes held for that link never pass Q27; the conversation's status still changes |
+| **Proved by** | *page that never acknowledges*: a scripted agent sends 100 MiB of output to a link that takes nothing; the bytes held for that link never pass Q27 and one body larger than it, which the page was reading; the conversation's status still changes |
 
 Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit (VERIFIED
 `tauri-2.11.6/src/ipc/channel.rs:37,48,71`; the same at `tauri-2.13.1`).

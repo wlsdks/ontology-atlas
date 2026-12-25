@@ -55,8 +55,12 @@ export function afterWrite(state: FollowState, landedTop: number): FollowState {
   return { ...state, lastTop: landedTop };
 }
 
-export function resumeFollowing(state: FollowState): FollowState {
-  return { ...state, following: true };
+/**
+ * The person asked for the end. It starts from where the box stands: rows that left just before may
+ * have moved it up, and against the place recorded before that it would read as the person leaving.
+ */
+export function resumeFollowing(state: FollowState, box: ScrollBox): FollowState {
+  return { following: true, lastTop: box.clientHeight === 0 ? state.lastTop : box.scrollTop };
 }
 
 /**

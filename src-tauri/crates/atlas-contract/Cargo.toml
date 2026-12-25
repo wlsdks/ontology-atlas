@@ -19,7 +19,8 @@ typescript = ["dep:ts-rs"]
 [dependencies]
 # Reads and writes the one form of a `Moment`.
 iso-time = { path = "../iso-time" }
-serde = { version = "1", features = ["derive"] }
+# `rc`: what several readers share is written as itself.
+serde = { version = "1", features = ["derive", "rc"] }
 # Holds the fields of a record that another build wrote.
 serde_json = "1.0.157"
 # Declares the TypeScript of a type from its Rust; MIT, already in the lock file. Never shipped.
