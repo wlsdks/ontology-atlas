@@ -4,7 +4,7 @@
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   answerFor,
@@ -567,6 +567,7 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
 
 describe('AcpChatPanel composer — IME composition', () => {
   it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
+    onTestFinished(vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel').mockRestore);
     await bootSession();
     const box = screen.getByRole('textbox') as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: '결제 흐름을 요약해 줘' } });

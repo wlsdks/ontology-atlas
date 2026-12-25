@@ -1,10 +1,11 @@
 //! One question of the disk at a time, each with an end. A disk that hangs cannot be told to let go,
 //! so the thread that waits on it is left behind and another one goes on.
 
+use std::collections::HashMap;
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use confined_files::{EntryKind, ProbeEntry, ProbeFolder, ProbedEnds};
@@ -16,15 +17,30 @@ const STOP_WITHIN: Duration = Duration::from_millis(50);
 /// How many folders may give no answer before the look ends: each leaves a thread behind.
 pub(crate) const MOST_LEFT_BEHIND: u32 = 8;
 
+/// What stands at a name, asked of the name alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Standing {
+    /// A link is a link.
+    pub(crate) kind: EntryKind,
+    pub(crate) is_in_the_cloud: bool,
+}
+
 /// The folder a look goes through, by paths below it with `/`. What is asked of it stays inside it and
 /// on this disk: a link anywhere on the way leads nowhere, and what is only in the cloud is not touched,
 /// since a question of it downloads it.
 pub(crate) trait Disk: Send + Sync {
     fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>>;
-    /// `None` when nothing is there; a link is a link.
-    fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>>;
+    /// `None` when nothing is there.
+    fn standing_at(&self, path: &str) -> io::Result<Option<Standing>>;
     fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds>;
-    fn is_cloud_at(&self, path: &str) -> bool;
+
+    fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>> {
+        Ok(self.standing_at(path)?.map(|standing| standing.kind))
+    }
+
+    fn is_cloud_at(&self, path: &str) -> bool {
+        matches!(self.standing_at(path), Ok(Some(standing)) if standing.is_in_the_cloud)
+    }
 
     /// Every folder above `path` is a folder of this disk.
     fn is_reached(&self, path: &str) -> bool {
@@ -68,16 +84,51 @@ impl Disk for ProbeFolder {
         self.list(folder)
     }
 
-    fn kind_at(&self, path: &str) -> io::Result<Option<EntryKind>> {
-        Ok(self.facts(path)?.map(|facts| facts.kind))
+    fn standing_at(&self, path: &str) -> io::Result<Option<Standing>> {
+        Ok(self.facts(path)?.map(|facts| Standing {
+            kind: facts.kind,
+            is_in_the_cloud: facts.is_only_in_the_cloud,
+        }))
     }
 
     fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
         self.read_ends(file, head, tail)
     }
+}
 
-    fn is_cloud_at(&self, path: &str) -> bool {
-        self.is_only_in_the_cloud(path)
+/// The disk for the length of one look at one folder, which asks what stands at a name once. Every
+/// question below a folder asks for each folder above it again: 29 for one repository, of 4 names.
+pub(crate) struct AskedOnce<'a, D: Disk + ?Sized> {
+    disk: &'a D,
+    known: Mutex<HashMap<String, Option<Standing>>>,
+}
+
+impl<'a, D: Disk + ?Sized> AskedOnce<'a, D> {
+    pub(crate) fn of(disk: &'a D) -> Self {
+        Self {
+            disk,
+            known: Mutex::default(),
+        }
+    }
+}
+
+impl<D: Disk + ?Sized> Disk for AskedOnce<'_, D> {
+    fn list_at(&self, folder: &str) -> io::Result<Vec<ProbeEntry>> {
+        self.disk.list_at(folder)
+    }
+
+    fn standing_at(&self, path: &str) -> io::Result<Option<Standing>> {
+        let known = || self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(standing) = known().get(path) {
+            return Ok(*standing);
+        }
+        let standing = self.disk.standing_at(path)?;
+        known().insert(path.to_string(), standing);
+        Ok(standing)
+    }
+
+    fn ends_at(&self, file: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
+        self.disk.ends_at(file, head, tail)
     }
 }
 
@@ -171,4 +222,60 @@ fn worker<D: Disk + ?Sized + 'static>(disk: &Arc<D>) -> Sender<Job<D>> {
         }
     });
     jobs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A repository at every folder, which keeps what it was asked for.
+    #[derive(Default)]
+    struct Counting {
+        asked: Mutex<Vec<String>>,
+    }
+
+    impl Disk for Counting {
+        fn list_at(&self, _: &str) -> io::Result<Vec<ProbeEntry>> {
+            Ok(Vec::new())
+        }
+        fn standing_at(&self, path: &str) -> io::Result<Option<Standing>> {
+            self.asked.lock().expect("the names").push(path.to_string());
+            if path.ends_with("broken") {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            Ok(Some(Standing {
+                kind: EntryKind::Directory,
+                is_in_the_cloud: false,
+            }))
+        }
+        fn ends_at(&self, _: &str, _: u64, _: u64) -> io::Result<ProbedEnds> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+    }
+
+    #[test]
+    fn one_look_asks_the_disk_once_for_each_name_and_the_next_asks_anew() {
+        let disk = Counting::default();
+        for _ in 0..2 {
+            let once = AskedOnce::of(&disk);
+            assert!(!once.is_only_in_the_cloud("team/shop"));
+            assert!(once.list("team/shop").is_ok());
+            assert_eq!(once.kind("team/shop/.git"), Some(EntryKind::Directory));
+        }
+        let look = ["team", "team/shop", "team/shop/.git"];
+        assert_eq!(
+            *disk.asked.lock().expect("the names"),
+            [look, look].concat()
+        );
+    }
+
+    #[test]
+    fn a_refusal_is_told_each_time() {
+        let disk = Counting::default();
+        let once = AskedOnce::of(&disk);
+        for _ in 0..2 {
+            let refused = once.list("broken").expect_err("a refusal");
+            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        }
+    }
 }

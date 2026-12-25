@@ -1,5 +1,6 @@
 {
   "leaveHint": "Command and semicolon leave the terminal.",
+  "leaveHintLinux": "Control, Shift and semicolon leave the terminal.",
   "ended": "The program has ended.",
   "problem": "The terminal had a problem. What you just typed may not have arrived.",
   "drop": "Drop to type the path",

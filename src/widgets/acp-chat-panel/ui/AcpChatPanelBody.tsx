@@ -13,6 +13,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
+import type { UnsentWords } from '../model/stray-words';
 import { useCommandLeft } from '../model/use-command-left';
 import { useLeaveConversation } from '../model/use-leave-conversation';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -112,9 +113,9 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   onTypedRequestSettled?: () => void;
   /** The person stopped the connection the opening request waits on; `over` once they start something else instead. */
   onStoppedRequest?: (nonce: number, over?: boolean) => void;
-  /** Typed requests another panel of this dock could not send, for this composer; taking them empties the list. */
-  handedRequests?: readonly unknown[];
-  takeHandedRequests?: () => readonly HeldRequest[];
+  /** Typed requests another panel of this dock could not send, for this composer; each stays in the list until it is there. */
+  handedRequests?: readonly UnsentWords[];
+  dropHandedRequests?: (inBox: readonly HeldRequest[]) => void;
 }
 
 const NO_SUGGESTIONS: readonly ChatSuggestion[] = [];
@@ -129,6 +130,8 @@ const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).a
 
 /** A screen whose own rules decide writes, and a fix, are not of these: no rule of a screen reaches the app. */
 export type HeldChatPanelBodyProps = Omit<AcpChatPanelBodyProps, 'autoDecide' | 'fixId' | 'useSession'>;
+
+export { HolderUnknown } from './chat-panel/HolderUnknown';
 
 /** The panel of a conversation that the app holds. */
 export function HeldChatPanelBody(props: HeldChatPanelBodyProps) {
@@ -169,7 +172,7 @@ export function AcpChatPanelBody({
   onTypedRequestSettled,
   onStoppedRequest,
   handedRequests,
-  takeHandedRequests,
+  dropHandedRequests,
   judgeWrite,
   autoDecide,
   suggestions = [],
@@ -433,8 +436,8 @@ export function AcpChatPanelBody({
     setNextStepsDismissed,
     onTypedRequestChange,
     onTypedRequestSettled,
-    handedRequests,
-    takeHandedRequests,
+    handedRequests: isBoxElsewhere ? undefined : handedRequests,
+    dropHandedRequests,
   });
 
   const { restartedOpeningNonceRef, openingNonce, openingWaiting } = useOpeningRequest({
@@ -648,7 +651,7 @@ export function AcpChatPanelBody({
       lastTurnUpdateAt,
       work: mappingWork,
       otherRequestWaiting: waitingLead !== null || openingWaiting,
-      send,
+      send: (text, shown, take) => send(text, shown, undefined, take),
       newConversation: async () => {
         setHistoryOpen(false);
         setPresentationOpen(false);

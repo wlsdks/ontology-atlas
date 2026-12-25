@@ -80,7 +80,7 @@ export function useRefusalWords(): (why: Refusal) => string {
         // Of a task its row says it; this is the box, which keeps the text.
         return accountWordsOf(why.why, true);
       case 'notSupportedHere':
-        return t('macOnly');
+        return t('notHere');
       case 'notGranted':
       case 'folderUnfinished':
       case 'folderUnknown':

@@ -91,7 +91,7 @@ impl Conversation {
 
     pub(super) fn mark_ended_early(&mut self) {
         let how = self.unmarked.take();
-        let mark = how.and_then(|how| how.mark(since_last_request(&self.view().rows)));
+        let mark = how.and_then(|how| how.mark(false, since_last_request(&self.view().rows)));
         if let Some(mark) = mark {
             self.add_remark(mark);
         }

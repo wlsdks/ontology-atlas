@@ -144,7 +144,7 @@ fn both_conversations_come_back_and_the_first_is_still_tried_first() {
     assert_eq!(kept["conversations"], json!([task.session, spare]));
 
     fs::remove_file(&out_of_reach).unwrap();
-    desk.work.settings.have_begun = |asked| asked.to_vec();
+    desk.work.settings.have_begun = |_, asked| asked.to_vec();
     desk.restart();
     desk.work.continue_task(only(&desk).id, SIZE).unwrap();
     let row = only(&desk);

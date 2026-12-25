@@ -193,7 +193,10 @@ between verify and the line lets nothing through.
 
 After that line a stop or a narrowing is too late, and the agent's status does not say whether the
 write happened (2.6). The engine then says "allowed before you stopped it; it may have been written"
-and settles by the disk or the undo store, never by `failed`.
+and settles by the disk or the undo store, never by `failed`. So it does when a later answer cannot be
+written and the program is ended for that. A program may leave such a call out of the history it tells
+again, so Atlas keeps with a stopped request whether the agent had begun, and the opened conversation
+does not say that nothing was written.
 
 | Where a mandate is carried | What decides it | Its test |
 |---|---|---|
@@ -348,6 +351,9 @@ A program that leaves the asking mode is set back once in a request. If it refus
 5 s or leaves again, the turn is stopped by the usual stop, and the person is told that files may have
 been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
 nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
+A program that states no modes counts as asking only where its adapter was recorded to ask, never where
+nothing is known of it. A request also waits for a mode that the person chose and the program has not
+taken yet, for until then the mode it last told proves nothing.
 
 **What each program keeps of an allow given for good**, measured 2026-12-25 on one Mac, once each, with the two
 pinned versions. "Asks again" is a request for the very same step:

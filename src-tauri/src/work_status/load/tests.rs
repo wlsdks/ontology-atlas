@@ -368,8 +368,8 @@ mod on_this_mac {
     const SCRATCH: &str = "ATLAS_LOAD_TEST_SCRATCH";
     const TEST_NAME: &str =
         "an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read";
-    /// Not the last command, or `bash` would become the child instead of starting it.
-    const STARTS_THE_CHILD: &str = "cd \"$ATLAS_LOAD_TEST_WORKTREE\" && \"$0\" \"$@\"; true";
+    /// The shell becomes the child, so the agent has one child and not two.
+    const BECOMES_THE_CHILD: &str = "cd \"$ATLAS_LOAD_TEST_WORKTREE\" && exec \"$0\" \"$@\"";
 
     /// The agent, which starts this test binary to run only this test, as its child in worktree A.
     /// The planted text rides in an argument (a `--skip` filter that matches no test) and in the
@@ -378,7 +378,7 @@ mod on_this_mac {
         let (_, module) = module_path!().split_once("::").unwrap();
         let mut command = Command::new(agent);
         command
-            .args(["-c", STARTS_THE_CHILD])
+            .args(["/bin/sh", "-c", BECOMES_THE_CHILD])
             .arg(std::env::current_exe().expect("this program"))
             .args([
                 "--exact",

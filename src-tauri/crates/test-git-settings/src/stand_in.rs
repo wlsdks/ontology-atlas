@@ -41,16 +41,40 @@ pub fn write_stand_in(path: &Path, body: &str) {
     }
 }
 
-/// Places `bash` at `path` under that file's name. The kernel names a script after its shell, so a test
-/// about a process's name needs a program that is none. It has run once, to its end, when this
-/// returns: `syspolicyd`, which checks it, has crashed in the second a new program was killed. One that
-/// crashes within 20 minutes of its start stays away for the rest of them, and no program starts.
+/// Compiled here, since macOS 15 ends a copy of its own `bash` with SIGILL once it is signed anew.
+const PROGRAM: &str = r#"
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(int count, char **words) {
+  char ignored;
+  if (write(1, "\n", 1) < 0) return 1;
+  if (count == 1) {
+    while (read(0, &ignored, 1) > 0) {}
+    return 0;
+  }
+  pid_t child = fork();
+  if (child == 0) {
+    execv(words[1], words + 1);
+    _exit(127);
+  }
+  waitpid(child, 0, 0);
+  sleep(60);
+  return 0;
+}
+"#;
+
+/// Places a small program at `path` under that file's name. The kernel names a script after its shell,
+/// so a test about a process's name needs a program that is none. It has run once, to its end, when
+/// this returns: `syspolicyd`, which checks it, has crashed in the second a new program was killed. One
+/// that crashes within 20 minutes of its start stays away for the rest of them, and no program starts.
 ///
-/// `-c 'read -r _'` with a piped input stays until the test ends it and leaves nothing behind.
+/// It writes a line break once it runs. Without arguments it stays until its input ends; with some, it
+/// runs them as a child, by a whole path, and stays a minute after that child.
 ///
 /// # Panics
 ///
-/// When the program cannot be placed, or the system never lets it begin.
+/// When the program cannot be compiled or placed, or the system never lets it begin.
 pub fn place_program(path: &Path) {
     fs::copy(small_program(), path).expect("the program is placed");
     first_run(path, FIRST_RUN_LIMIT);
@@ -62,21 +86,20 @@ fn small_program() -> PathBuf {
     if !shared.exists() {
         fs::create_dir_all(folder).expect("a folder for the shared program");
         let own = folder.join(format!("program-{}", std::process::id()));
-        fs::copy("/bin/bash", &own).expect("the system's bash");
-        // macOS kills a copy of its own programs that still has its signature.
-        #[cfg(target_os = "macos")]
-        {
-            let signed = Command::new("/usr/bin/codesign")
-                .args(["--force", "--sign", "-"])
-                .arg(&own)
-                .output()
-                .expect("codesign runs");
-            let said = String::from_utf8_lossy(&signed.stderr);
-            assert!(signed.status.success(), "codesign: {said}");
-        }
+        let source = own.with_added_extension("c");
+        fs::write(&source, PROGRAM).expect("the source is written");
+        // Rust links with it, so a computer that built this test has it.
+        let compiled = Command::new("cc")
+            .arg("-o")
+            .args([&own, &source])
+            .output()
+            .expect("the C compiler runs");
+        let said = String::from_utf8_lossy(&compiled.stderr);
+        assert!(compiled.status.success(), "cc: {said}");
         // Refused where another process was first; its file is as good.
         let _ = fs::hard_link(&own, &shared);
         let _ = fs::remove_file(&own);
+        let _ = fs::remove_file(&source);
     }
     shared
 }
@@ -107,6 +130,7 @@ fn first_run(program: &Path, limit: Duration) {
     let mut run = Command::new(program)
         .env(FIRST_RUN, "1")
         .stdin(Stdio::null())
+        .stdout(Stdio::null())
         .spawn()
         .expect("the stand-in starts");
     let ended = loop {
@@ -170,7 +194,6 @@ mod tests {
         let program = folder.path().join("codex");
         place_program(&program);
         let mut runs = Command::new(&program)
-            .args(["-c", "echo; read -r _"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
