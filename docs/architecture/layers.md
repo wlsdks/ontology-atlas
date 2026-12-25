@@ -358,11 +358,12 @@ three rounds, which agree (the last row: the second of two):
 | `worktree-conflicts` | 2,552 | 0.3 | 2.3 |
 | `confined-files`, then the app | — | 11.2 | 256 |
 
-So a crate of about 27,000 lines is small enough, and more crates than these buy little. The last row is what
+So a crate of about 27,000 lines is small enough, and more crates than these buy little. The three above it, *model
+calls*, *Git review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
 this does not better: a change to what everything stands on compiles all of it again, today and after.
 
-*What it does not buy.* Counted with every crate of the workspace, the lines a landed change compiles again fall
-by about 12 % at the median: 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
+*What it does not buy.* Counted with every crate of the workspace, even 63 crates cut the lines a landed change
+compiles again by only about 12 % at the median; twelve were not replayed that way. 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
 changes edits a median of 50 files in 8 domains, and no cut makes that small.
 
 *Weighed and left.* About 50 to 120 crates with ports (90 % fewer lines at the median, for 85 names behind ports and a
@@ -383,8 +384,8 @@ modules); no cut and fewer compiles only.
 A move changes paths and visibility only; an edit is another pull request. A step can be taken back alone while
 nothing later stands on it; after that they come back last in, first out.
 
-**Would make us switch.** A pilot (*model calls*, S39) whose one-line build is not under a tenth of the app's, or a
-build from nothing more than 5 % dearer than before S38. Then what has not left stays, and the figure is written here.
+**Would make us switch.** A pilot (*model calls*, S39) whose one-line build takes more than 15 % of the app's
+instructions (its 36,782 lines should take about 13 %), or a build from nothing more than 5 % dearer than before S38. Then what has not left stays, and the figure is written here.
 
 ### 4.5 Where the three largest parts live
 
