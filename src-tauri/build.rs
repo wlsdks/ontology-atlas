@@ -13,7 +13,9 @@ fn main() {
     if app_manifest::targets_windows_msvc() {
         attributes = attributes
             .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
-        app_manifest::embed_in_every_target(Path::new(env!("CARGO_MANIFEST_DIR")));
+        app_manifest::embed_in_every_target(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("windows-app-manifest.xml"),
+        );
     }
     place_mcp_stand_in();
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
