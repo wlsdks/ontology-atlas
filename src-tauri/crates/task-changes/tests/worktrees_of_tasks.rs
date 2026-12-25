@@ -10,6 +10,8 @@
 mod changes;
 #[path = "tasks/cost.rs"]
 mod cost;
+#[path = "tasks/landings.rs"]
+mod landings;
 #[path = "tasks/shop.rs"]
 mod shop;
 #[path = "tasks/two_tasks.rs"]
