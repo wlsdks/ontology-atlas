@@ -508,8 +508,6 @@ pub struct Signature<'a> {
 pub enum KeepRefusal {
     /// The job's name is empty or longer than [`HAND_TITLE_MAX_CHARS`].
     Name,
-    /// Another job of the folder has the name a job is to get.
-    NameTaken,
     /// The job's sentence has no words.
     Sentence,
     /// What the answer is about is empty, too long, or holds the `[[` or `]]` that marks a blank.
@@ -534,7 +532,6 @@ impl KeepRefusal {
     pub fn code(self) -> &'static str {
         match self {
             Self::Name => "name",
-            Self::NameTaken => "name-taken",
             Self::Sentence => "sentence",
             Self::About => "about",
             Self::Words => "words",
@@ -651,36 +648,46 @@ pub struct RenamedJob {
     pub after: String,
 }
 
-/// The file of the job at `path` under the name a person typed: its `title:` and, when it says the
+/// Why a job does not get another name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenameRefusal {
+    /// It is empty, longer than [`HAND_TITLE_MAX_CHARS`], or marks a blank.
+    Name,
+    /// Another job of the folder has it.
+    NameTaken,
+    /// The file writes its title in a way that does not read back under another name.
+    TitleShape,
+}
+
+/// The file `held` of a job under the name a person typed: its `title:` and, when it says the
 /// old name, its first heading. The file keeps its place, and no entry changes: each says what was
 /// said on its day. A name another job has is refused, not numbered: the person chose it.
 pub fn rename_job(
     folder: &RulesFolder,
-    path: &str,
+    held: &RulesDocument,
     typed: &str,
-) -> Result<RenamedJob, KeepRefusal> {
-    let held = folder.document(path)?;
+) -> Result<RenamedJob, RenameRefusal> {
     let name = name_of(typed)
         .filter(|name| !marks_a_blank(name))
-        .ok_or(KeepRefusal::Name)?;
+        .ok_or(RenameRefusal::Name)?;
     let is_taken = folder.documents.iter().any(|other| {
         other.path != held.path && fact_name_key(&other.file.title) == fact_name_key(&name)
     });
     if is_taken {
-        return Err(KeepRefusal::NameTaken);
+        return Err(RenameRefusal::NameTaken);
     }
     let before = held.text.clone();
     let after = if name == held.file.title {
         before.clone()
     } else {
-        under_name(&held.text, &held.file.title, &name).ok_or(KeepRefusal::ReadBack)?
+        under_name(&held.text, &held.file.title, &name).ok_or(RenameRefusal::TitleShape)?
     };
     let expected = RulesFile {
         title: name.clone(),
         ..held.file.clone()
     };
     if RulesFile::read(&after).as_ref() != Ok(&expected) {
-        return Err(KeepRefusal::ReadBack);
+        return Err(RenameRefusal::TitleShape);
     }
     Ok(RenamedJob {
         name,

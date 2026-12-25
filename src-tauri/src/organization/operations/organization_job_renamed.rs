@@ -3,9 +3,9 @@ use std::time::Duration;
 use atlas_contract::{
     Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, lists_codes, wire,
 };
-use organization_documents::{KeepRefusal, rename_job};
+use organization_documents::{RenameRefusal, rename_job};
 
-use crate::organization::jobs::{JobFailure, JobPath, Typed, jobs_of};
+use crate::organization::jobs::{JobFailure, JobPath, Typed, job_at, jobs_of};
 use crate::organization::reads::Reads;
 use crate::vault::AskedVault;
 
@@ -59,18 +59,6 @@ impl FailureCode for RenameFailure {
     }
 }
 
-impl From<KeepRefusal> for RenameFailure {
-    fn from(refusal: KeepRefusal) -> Self {
-        match refusal {
-            KeepRefusal::Name => Self::JobName,
-            KeepRefusal::NameTaken => Self::JobNameTaken,
-            KeepRefusal::NoJob => Self::Job(JobFailure::JobMissing),
-            KeepRefusal::ReadBack => Self::JobTitleShape,
-            _ => Self::Job(JobFailure::JobUnreadable),
-        }
-    }
-}
-
 impl Operation for OrganizationJobRenamed {
     const NAME: &'static str = "organization_job_renamed";
     const SUMMARY: &'static str =
@@ -94,10 +82,16 @@ impl Fetches<OrganizationJobRenamed> for Reads {
         input: OrganizationJobRenamedInput,
         _: &Budget,
     ) -> Result<JobRenamed, Halt<RenameFailure>> {
-        let folder =
-            jobs_of(&input.vault_path).map_err(|failure| Halt::Refused(RenameFailure::Job(failure)))?;
-        let renamed = rename_job(&folder, input.job_path.as_str(), input.name.as_str())
-            .map_err(|refusal| Halt::Refused(refusal.into()))?;
+        let refused = |failure| Halt::Refused(RenameFailure::Job(failure));
+        let folder = jobs_of(&input.vault_path).map_err(refused)?;
+        let held = job_at(&folder, &input.job_path).map_err(refused)?;
+        let renamed = rename_job(&folder, held, input.name.as_str()).map_err(|refusal| {
+            Halt::Refused(match refusal {
+                RenameRefusal::Name => RenameFailure::JobName,
+                RenameRefusal::NameTaken => RenameFailure::JobNameTaken,
+                RenameRefusal::TitleShape => RenameFailure::JobTitleShape,
+            })
+        })?;
         Ok(JobRenamed {
             name: renamed.name,
             before: renamed.before,
