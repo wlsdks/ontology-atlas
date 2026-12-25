@@ -361,7 +361,7 @@ fn editor_moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<S
         let mut pieces = target.split('#');
         let file = pieces.next().unwrap_or_default();
         let anchor = pieces.next().unwrap_or_default();
-        if resolved_link(file, referrer) != names.from {
+        if resolved_link(file, referrer).as_deref() != Some(names.from) {
             return whole.to_string();
         }
         changed = true;

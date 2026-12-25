@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use answer_format::whitespace::trim;
+use vault_document::path_from_folder;
 
 /// Where wiki pages lie; a bare name inside it names a page in it.
 const WIKI_PREFIX: &str = "wiki/";
@@ -50,7 +51,7 @@ pub(super) fn targets(body: &str, from: &str) -> Vec<Arc<str>> {
 }
 
 /// The slug a relative link to a `.md` file names from `folder`; `None` for a web address, an
-/// anchor and any other file.
+/// anchor, any other file and a file outside the vault.
 fn slug_of_address(address: &str, folder: &str) -> Option<String> {
     let is_web = ["http://", "https://"].iter().any(|scheme| {
         address
@@ -62,17 +63,7 @@ fn slug_of_address(address: &str, folder: &str) -> Option<String> {
         return None;
     }
     let file = address.split('#').next().unwrap_or_default();
-    let mut parts: Vec<&str> = Vec::new();
-    for part in folder.split('/').chain(file.split('/')) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            _ => parts.push(part),
-        }
-    }
-    let path = parts.join("/");
+    let path = path_from_folder(folder, file)?;
     Some(path.strip_suffix(".md").unwrap_or(&path).to_string())
 }
 
@@ -140,6 +131,11 @@ mod tests {
             .map(ToString::to_string)
             .collect();
         assert_eq!(targets, ["notes/b", "x/y", "name"]);
+    }
+
+    #[test]
+    fn a_link_out_of_the_vault_names_no_note() {
+        assert!(targets("[repo](../../README.md)", "notes/n").is_empty());
     }
 
     #[test]

@@ -42,6 +42,7 @@ mod reader_threads;
 mod recorded_unknowns;
 mod reference_index;
 mod relations;
+mod relative_path;
 mod review;
 mod row_document;
 pub mod schema;
@@ -95,6 +96,7 @@ pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution, nfc, tai
 pub use relations::{
     NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };
+pub use relative_path::path_from_folder;
 pub use review::{Review, describe_review};
 pub use row_document::{RowDocument, UnverifiedLine};
 pub use search_text::title_terms;

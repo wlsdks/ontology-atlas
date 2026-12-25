@@ -1,32 +1,21 @@
 //! Markdown links written from the folder of the note that holds them, `[Cart](../capabilities/cart.md)`:
 //! the note one points at, and how one to another note is written.
 
+use vault_document::path_from_folder;
+
 fn folder_of(slug: &str) -> &str {
     slug.rfind('/')
         .map_or("", |at| slug.get(..at).unwrap_or_default())
 }
 
 /// The slug a Markdown link `target` in the note `referrer` points at, resolved from its folder.
-pub(crate) fn resolved_link(target: &str, referrer: &str) -> String {
-    let relative = target.strip_prefix("./").unwrap_or(target);
-    let folder = folder_of(referrer);
-    let joined = if folder.is_empty() {
-        relative.to_string()
-    } else {
-        format!("{folder}/{relative}")
-    };
-    let mut stack: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                stack.pop();
-            }
-            other => stack.push(other),
-        }
+/// `None` when it leads out of the vault.
+pub(crate) fn resolved_link(target: &str, referrer: &str) -> Option<String> {
+    let mut path = path_from_folder(folder_of(referrer), target)?;
+    if path.ends_with(".md") {
+        path.truncate(path.len() - ".md".len());
     }
-    let path = stack.join("/");
-    path.strip_suffix(".md").unwrap_or(&path).to_string()
+    Some(path)
 }
 
 /// The link from the note `referrer` to the note `to`, relative to the referrer's folder.
