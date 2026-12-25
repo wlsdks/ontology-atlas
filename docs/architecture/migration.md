@@ -765,21 +765,21 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | M |
 
-| | **S40. The other ten crates leave, from the bottom** |
+| | **S40. The other crates leave, side by side** |
 |---|---|
-| Does | one crate a pull request, in the order of the table in [layers.md](layers.md) 4.4: `vault`, what is kept beside it, `git`, `library`, `upkeep`, the vault's agent, `acp`, `work_status`, the harness, the vault's screens. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it |
-| Needs | S39 passed, its build times measured before and after, and the owner's word on whether to go on and in which order |
+| Does | one crate a pull request, by the table and the order of [layers.md](layers.md) 4.4: `granted-vault`; the thin edges go down; `git-calls` and `connected-code`; the areas on them. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it. A rule that lets the edges between areas only shrink comes with the thin edges; what an area may name of `model-calls` is held (T24) before the first area that uses it leaves |
+| Needs | S39 passed; the owner's word was given on 2026-12-25 |
 | Fails today | the list of modules is not empty |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
 | Size | L |
 
-| | **S41. The two largest are cut inside** |
+| | **S41. The largest are cut inside** |
 |---|---|
-| Does | the small helpers that tie files in circles go down (`valid_hash` of `git/briefing.rs`, three lines, ties the largest), then *Git review* and *work screen* part into about five crates |
+| Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates |
 | Needs | the crate has left (S39, S40) |
-| Fails today | one line changed in *Git review* compiles 63,726 lines |
+| Fails today | one line changed in *Git review* compiles 58,565 lines with tests |
 | Rollback | last in, first out |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -1584,3 +1584,9 @@ pass the door (S10).
     before, the app's tests would have reached the person's own keychain once the store stood in another crate.
   - The size rule waits for the first crate that is over it: this one is not.
   - The owner decides on S40 from the measured times.
+- 2026-12-25: the crates of S40 stand side by side, not in a line (layers.md 4.4). The owner gave the word for S40 and for this
+  shape the same day.
+  - Outside reading said that a line of crates gains least, and the plan was one. An engineer who had not drawn it tried to refuse the new
+    shape and made it better: `workarounds` goes low whole, and *work screen* needs nothing of *Git review*.
+  - The same check found what it does not buy: with every crate counted the median change compiles as much as before.
+  - Two errors of the old text: `rfc3339` cannot stay in the app, and the crate of what is kept beside a vault was a bag.
