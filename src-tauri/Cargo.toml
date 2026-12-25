@@ -73,6 +73,7 @@ members = [
   "crates/started-work",
   "crates/task-changes",
   "crates/model-calls",
+  "crates/granted-vault",
   "crates/changed-file",
 ]
 
@@ -173,6 +174,9 @@ terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
 # The key store in memory in place of the system's, planted answers, and a connection's name with its
 # TypeScript declaration. No build that ships has them (`crates/model-calls/src/secrets.rs`).
 model-calls = { path = "crates/model-calls", features = ["test-hooks", "typescript"] }
+# A folder nobody granted counts as granted, planted grants, and what a save was made over with its
+# TypeScript declaration. No build that ships has them (`crates/granted-vault/src/grants.rs`).
+granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -291,6 +295,9 @@ started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
 model-calls = { path = "crates/model-calls" }
+# The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
+# `vault`.
+granted-vault = { path = "crates/granted-vault" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -360,8 +367,6 @@ whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The records of a vault as the page is told them (`src/vault/operations/`).
-vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
 meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a

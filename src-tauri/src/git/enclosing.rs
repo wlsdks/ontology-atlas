@@ -1,6 +1,6 @@
 //! The Git work tree the open folder lies in, its own top included, which Merged reads when the
 //! project records no code folder. Opening the folder already granted it
-//! (`src-tauri/src/vault/grants.rs`), so reading it asks for nothing new.
+//! (`src-tauri/crates/granted-vault/src/grants.rs`), so reading it asks for nothing new.
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"

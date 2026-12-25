@@ -1,6 +1,8 @@
 use std::path::Path;
 
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use serde_json::{Value, json};
+use tokio::runtime::{Builder, Runtime};
 
 use crate::acp::operations::register;
 use crate::acp::session::AcpSessions;
@@ -8,8 +10,8 @@ use crate::acp::session::AcpSessions;
 use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::test_folder::TestFolder;
-use crate::vault::AskedPage as Page;
-use crate::vault::initialize_undo_store;
+use crate::transports::page::tests::MINT;
+use crate::vault::{EnforcedScope, initialize_undo_store};
 use crate::workarounds::fix_worktree::FixStarts;
 
 const ASKED: &str = "agent_request_verdict";
@@ -30,6 +32,39 @@ impl AgentsOfTheApp for Running {
 
     fn starts(&self) -> &FixStarts {
         &self.starts
+    }
+}
+
+/// The catalogue over a pool whose threads hold the grant of one vault.
+struct Page {
+    catalogue: Catalogue,
+    pool: Runtime,
+}
+
+impl Page {
+    fn granting_to(register: impl FnOnce(&mut CatalogueBuilder), vault: &Path) -> Self {
+        let vault = vault.to_path_buf();
+        let mut catalogue = CatalogueBuilder::default();
+        register(&mut catalogue);
+        Self {
+            catalogue: catalogue.build().expect("no name twice"),
+            pool: Builder::new_multi_thread()
+                .enable_time()
+                .on_thread_start(move || {
+                    std::mem::forget(EnforcedScope::granting(std::slice::from_ref(&vault)));
+                })
+                .build()
+                .expect("a pool"),
+        }
+    }
+
+    fn reply_to(&self, fetch: &str, input: &Value) -> Result<Value, Failure> {
+        let asked = self.catalogue.dispatch(&MINT.caller(), fetch, input)?;
+        let Dispatched::Pending(fetch) = asked else {
+            panic!("the vault is read on the thread that asks");
+        };
+        let answer = self.pool.block_on(fetch.run())?;
+        Ok(serde_json::from_str(&answer.into_string()).expect("JSON"))
     }
 }
 

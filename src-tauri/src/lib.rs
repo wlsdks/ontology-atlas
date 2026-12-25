@@ -19,6 +19,7 @@ use ::confined_files::directory_handles;
 use ::confined_files::folder_entries as confined_files;
 use ::confined_files::verbatim;
 use atlas_contract::coded_error;
+use granted_vault as vault;
 use machine_calls::home;
 use model_calls::llm_audit;
 use std::io::Write;
@@ -81,7 +82,6 @@ mod transports;
 mod unsafe_confined;
 mod update_install;
 mod update_offer;
-mod vault;
 mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
@@ -117,14 +117,18 @@ use webview_verify::{
     map_entry_diagnostic,
 };
 
+// A release that has the vault's `test-hooks` would open a folder nobody granted.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
+
 #[cfg(target_os = "macos")]
-const FILE_MANAGER: vault::launch::FileManager = vault::launch::FileManager {
+const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
     select: app_shell::select_in_finder,
 };
 /// Explorer and Linux file managers open the parent with the folder selected.
 #[cfg(not(target_os = "macos"))]
-const FILE_MANAGER: vault::launch::FileManager = vault::launch::FileManager {
+const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::reveal_in_file_manager,
     select: app_shell::reveal_in_file_manager,
 };
@@ -461,7 +465,7 @@ pub fn run() {
             vault::launch::initialize(
                 app_data.as_deref(),
                 |folder| git::find_repo_root(folder).ok().flatten(),
-                FILE_MANAGER,
+                FILE_BROWSER,
             );
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));

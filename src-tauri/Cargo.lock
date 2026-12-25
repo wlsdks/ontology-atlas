@@ -2492,6 +2492,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "granted-vault"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-file-scan",
+ "agent-undo",
+ "analysis-archive-format",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "futures-util",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "notify-debouncer-full",
+ "open-folder",
+ "project-source",
+ "raw-source-text",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "vault-index",
+ "vault-records",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "gtk"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4256,6 +4294,7 @@ dependencies = [
  "flate2",
  "folder-answers",
  "futures-util",
+ "granted-vault",
  "hardened-git",
  "icu_collator",
  "icu_normalizer",
@@ -4322,7 +4361,6 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-index",
- "vault-records",
  "vault-validation",
  "whole-characters",
  "wiki-pages",

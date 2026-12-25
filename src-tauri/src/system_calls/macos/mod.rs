@@ -7,14 +7,6 @@ pub(crate) mod typed_text;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;
 
-/// Moves the calling thread to the utility quality-of-service class; answers the error number,
-/// 0 when it moved.
-pub(crate) fn lower_current_thread_to_utility() -> i32 {
-    // SAFETY: changes only the calling thread's own scheduling class; the class is a constant
-    // and the relative priority 0 is in range.
-    unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) }
-}
-
 /// Moves the calling thread to the background quality-of-service class, the lowest macOS
 /// schedules work in; answers the error number, 0 when it moved.
 pub(crate) fn lower_current_thread_to_background() -> i32 {
