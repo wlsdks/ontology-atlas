@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// elsewhere, when set and not empty. Without it the account's record from the operating system
 /// (`dirs::home_dir`), so a launch with neither variable, as a Windows app has no `HOME`, still has
 /// one. None only when neither names a folder.
-pub(crate) fn home_folder() -> Option<PathBuf> {
+pub fn home_folder() -> Option<PathBuf> {
     home_from(
         std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }),
         dirs::home_dir,

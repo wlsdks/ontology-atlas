@@ -1,7 +1,7 @@
 [package]
 name = "machine-calls"
 version = "0.1.0"
-description = "The only code that lists, signals or measures the processes of this computer, where its programs are found, and what room its disks have"
+description = "The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -15,6 +15,11 @@ domain = "machine"
 # The scripted source, keys made by hand and a look at a bare process id, for tests of other crates.
 # The app's test builds ask for it; a build that ships does not.
 test-hooks = []
+
+[dependencies]
+# The account's record of its home folder, while no variable names one; the same dirs 7 tauri
+# already resolves.
+dirs = "7"
 
 [target.'cfg(unix)'.dependencies]
 # The process records of macOS, which `rustix` does not wrap.
