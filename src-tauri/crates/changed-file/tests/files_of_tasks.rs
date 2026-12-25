@@ -4,7 +4,12 @@
     clippy::disallowed_types,
     reason = "the tests plant files, links and programs, and run the plain git"
 )]
-#![expect(clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 #[path = "files/hostile.rs"]
 mod hostile;

@@ -1,5 +1,12 @@
 //! The operation over real repositories, with the app's own rule of what is secret.
 
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -206,12 +213,13 @@ fn a_hidden_file_that_is_no_secret_shows_its_lines() {
     }
 }
 
+type Way<'a> = &'a dyn Fn(&Path);
+
 /// What the text went through on its way from `.env` to `notes.ts`.
 #[test]
 fn a_text_that_came_from_a_secret_file_is_withheld() {
     let edited = SECRET.replace("HOST=a", "HOST=c");
     let moved = |task: &Path| fs::rename(task.join(".env"), task.join("notes.ts")).unwrap();
-    type Way<'a> = &'a dyn Fn(&Path);
     let ways: [(&str, &str, Way<'_>); 11] = [
         ("staged move", "secret-name", &|task| {
             git(task, &["mv", ".env", "notes.ts"]);

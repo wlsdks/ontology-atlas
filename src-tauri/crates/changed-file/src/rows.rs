@@ -100,8 +100,8 @@ fn are_shown(changes: &[Change]) -> Vec<bool> {
         return vec![true; changes.len()];
     }
     let mut are_shown = vec![false; changes.len()];
-    let changed = changes.iter().enumerate();
-    for (at, _) in changed.filter(|(_, change)| **change != Change::Same) {
+    let numbered = changes.iter().enumerate();
+    for (at, _) in numbered.filter(|(_, change)| **change != Change::Same) {
         let near = at.saturating_sub(AROUND_A_CHANGE)..=at + AROUND_A_CHANGE;
         for at in near {
             if let Some(is_shown) = are_shown.get_mut(at) {

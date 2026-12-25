@@ -154,7 +154,7 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             WHAT_IS_SECRET,
-            git::is_picture,
+            crate::git::is_picture,
             git::environment_before_hardening,
         ),
     );
