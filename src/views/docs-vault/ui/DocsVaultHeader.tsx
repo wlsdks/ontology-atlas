@@ -19,6 +19,7 @@ export function DocsVaultHeader({
   setAdvancedOpen,
   openContract,
   openDocTabs,
+  tabKindOf,
   selectedSlug,
   handleSelect,
   handleCloseDocTab,
@@ -35,6 +36,7 @@ export function DocsVaultHeader({
   setAdvancedOpen: (open: boolean) => void;
   openContract: () => void;
   openDocTabs: ComponentProps<typeof DocsVaultTabStrip>['tabs'];
+  tabKindOf: ComponentProps<typeof DocsVaultTabStrip>['kindOf'];
   selectedSlug: string | null;
   handleSelect: (slug: string, query?: string) => void;
   handleCloseDocTab: (slug: string) => void;
@@ -113,7 +115,7 @@ export function DocsVaultHeader({
       ) : null}
     </div>
   );
-  // `self-stretch` fills the header height so the active tab covers the baseline.
+  // `self-stretch` fills the header height so the open tab stands on its page.
   const tabsZone = (
     <div
       data-docs-header-zone="tabs"
@@ -121,6 +123,7 @@ export function DocsVaultHeader({
     >
       <DocsVaultTabStrip
         tabs={openDocTabs}
+        kindOf={tabKindOf}
         activeSlug={selectedSlug}
         onActivate={handleSelect}
         onClose={handleCloseDocTab}
@@ -149,16 +152,12 @@ export function DocsVaultHeader({
   // lifts the header over the reading pane so its dropdowns are not covered. Keep it
   // below `--z-map-scrim` (25) and `--z-dialog` (60).
   return (
-    <header className={cn("relative isolate z-10 flex flex-none items-center bg-[color:var(--color-panel)] h-11 min-h-0 flex-nowrap gap-2 px-4 py-0", hostsTreeTools && "gap-0")}>
+    <header className={cn("relative isolate z-10 flex flex-none items-center bg-[color:var(--color-canvas)] h-11 min-h-0 flex-nowrap gap-2 px-4 py-0", hostsTreeTools && "gap-0")}>
       {showPageHeading ? (
         <h1 className="sr-only">
           {legacyDocumentMode ? t('compatibility.title') : t('header.title')}
         </h1>
       ) : null}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-px bg-[color:var(--color-border-soft)]"
-      />
       {onlyCreate ? (
         <DocsHeaderTile
           icon={<Plus size={ICON_SIZE.lg} aria-hidden />}

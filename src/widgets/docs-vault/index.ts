@@ -18,6 +18,7 @@ export type { DocsTreeGroup, DocsTreeSort } from './model/use-documents-order';
 export { DocsVaultBacklinks } from './ui/DocsVaultBacklinks';
 export { DocumentBand, DocumentBandFold, type DocumentBandMark } from './ui/DocumentBand';
 export { DOCUMENT_COLUMN, DocumentActions, DocumentHead } from './ui/DocumentHead';
+export { DocumentPath, type DocumentPlace } from './ui/DocumentPlace';
 export { DocsVaultEditor } from './ui/DocsVaultEditor';
 export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';
 export { DocsVaultViewer } from './ui/DocsVaultViewer';

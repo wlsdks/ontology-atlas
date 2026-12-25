@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useTranslations } from "use-intl";
-import { FileText, X } from "lucide-react";
+import { X } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { IconButton } from "@/shared/ui";
 import type { DocTab } from "../../lib/doc-tabs/doc-tabs";
 import { controlClass } from '@/shared/ui/control-class';
+import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
+import { PAGE_GROUND } from '@/shared/ui/page-ground';
 
 export interface DocsVaultTabStripProps {
   tabs: DocTab[];
+  /** The kind a tab's document is drawn as on the map; null draws the page mark. */
+  kindOf: (slug: string) => string | null;
   activeSlug: string | null;
   onActivate: (slug: string) => void;
   onClose: (slug: string) => void;
@@ -18,6 +22,7 @@ export interface DocsVaultTabStripProps {
 /** `nav` + `aria-current`, not `role="tablist"`: with no `tabpanel` or roving tabindex that role promises arrow keys. */
 export function DocsVaultTabStrip({
   tabs,
+  kindOf,
   activeSlug,
   onActivate,
   onClose,
@@ -113,7 +118,7 @@ export function DocsVaultTabStrip({
               ? "left"
               : undefined
       }
-      className="docs-vault-tab-strip flex h-full min-w-0 flex-1 items-stretch overflow-x-auto"
+      className="docs-vault-tab-strip flex h-full min-w-0 flex-1 items-stretch overflow-x-auto pl-3 [--map-node-hole-fill:var(--map-node-stroke-element)]"
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >
       {tabs.map((tab) => {
@@ -124,10 +129,10 @@ export function DocsVaultTabStrip({
             data-token="docs-tab"
             data-active={active ? "true" : undefined}
             className={cn(
-              "group relative flex h-full flex-none items-stretch transition-colors",
+              "group relative mt-1.5 flex flex-none items-stretch rounded-t-card transition-colors",
               active
-                ? "bg-[color:var(--color-canvas)]"
-                : "hover:bg-[color:var(--color-overlay-2)]",
+                ? PAGE_GROUND
+                : "hover:bg-[color:var(--color-overlay-1)]",
             )}
             style={{
               minWidth: "var(--docs-tab-min)",
@@ -150,14 +155,14 @@ export function DocsVaultTabStrip({
                 shape: "row",
                 stacked: true,
                 size: "sm",
-                tone: active ? "default" : "muted",
+                tone: active ? "strong" : "muted",
                 className: cn(
-                  "min-w-0 flex-1 gap-1.5 pl-3 pr-1",
+                  "min-w-0 flex-1 gap-1.5 rounded-tl-card pl-3 pr-1",
                   !active && "group-hover:text-[color:var(--color-text-secondary)]",
                 ),
               })}
             >
-              <FileText size={ICON_SIZE.md} aria-hidden className="flex-none" />
+              <OntologyMapKindGlyph kind={kindOf(tab.slug) ?? ""} size={ICON_SIZE.md} className="flex-none" />
               <span className="min-w-0 flex-1 truncate text-left">{tab.title}</span>
             </button>
             <IconButton
@@ -181,12 +186,6 @@ export function DocsVaultTabStrip({
             >
               <X size={ICON_SIZE.md} aria-hidden />
             </IconButton>
-            {active ? (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[2px] bg-[color:var(--color-indigo-brand)]"
-              />
-            ) : null}
           </div>
         );
       })}

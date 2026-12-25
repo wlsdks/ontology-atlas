@@ -595,6 +595,15 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     },
     [runManualWrite, showNotSaved, vault],
   );
+  /** The `path:` of the chosen concept; `null` takes it out. Throws once the person was told why. */
+  const saveCodePath = useCallback(
+    async (path: string | null, message: string) => {
+      if (documentLost) refuseLostDocument();
+      if (!nodeEditTarget || !selectedOntologyNode) return;
+      await saveKeysInPlace({ target: nodeEditTarget, node: selectedOntologyNode }, { path }, {}, message);
+    },
+    [documentLost, nodeEditTarget, refuseLostDocument, saveKeysInPlace, selectedOntologyNode],
+  );
   const renameConcept = useCallback(
     async (next: string) => {
       const name = next.trim();
@@ -696,9 +705,9 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     return {
       saveNodeExplanation: tracked(saveNodeExplanation), applyMeaningEditor: tracked(applyMeaningEditor),
       createNode: tracked(createNodeFromForm), addConceptInGroup: tracked(addConceptInGroup),
-      renameConcept: tracked(renameConcept), saveConceptDescription: tracked(saveConceptDescription), deleteConcept: tracked(deleteConcept),
+      renameConcept: tracked(renameConcept), saveConceptDescription: tracked(saveConceptDescription), saveCodePath: tracked(saveCodePath), deleteConcept: tracked(deleteConcept),
     };
-  }, [addConceptInGroup, applyMeaningEditor, createNodeFromForm, deleteConcept, renameConcept, saveConceptDescription, saveNodeExplanation]);
+  }, [addConceptInGroup, applyMeaningEditor, createNodeFromForm, deleteConcept, renameConcept, saveCodePath, saveConceptDescription, saveNodeExplanation]);
   return {
     ...handEdits,
     canCreateNode, createNodeOpen, setCreateNodeOpen, nodeEditTarget, agentActivityStatus,
