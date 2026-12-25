@@ -64,7 +64,7 @@ Every operation has the same two halves, in one file: *what it is* (a name, a on
 types), and *how its domain answers it*. The first half is all the catalogue, the page and an agent
 ever see.
 
-**A failure tells an agent what to do next.** Every failure code will carry (S17) one plain line for the
+**A failure tells an agent what to do next.** Every failure code will carry (S17a) one plain line for the
 caller: what was wrong and what to do instead. One agent runtime sends errors such as bad input or
 a missing tool back to the model as an ordinary reply, so the model corrects itself and goes on
 (SOURCE systems S25). Today a refused call gives an agent of Atlas a bare code, so it retries blindly
@@ -154,7 +154,7 @@ code that nothing answers any more.
 
 Nothing else is written by hand but the sentence of a failure code, in four locales. The page can call the
 operation with typed input and output, a browser spec can fake it with a typed reply, and
-`pnpm catalogue:find` finds it (section 3). That an agent in a turn is offered it as a tool comes with S17.
+`pnpm catalogue:find` finds it (section 3). That an agent in a turn is offered it as a tool comes with S17a.
 
 The list is typed, so it is also a check: `query file::Q;` compiles only when the type after
 `register for` implements `Answers<Q>`. An operation registered against the wrong domain does not build.
@@ -227,9 +227,9 @@ Two things a type does not hold, so a review looks for them: that `perform` touc
 it was handed, and that it answers `Became::Unknown` wherever Atlas cannot tell whether the change happened.
 
 **Planned, not built.** An act has no authority class, so nothing says in code which of its ports an act may
-use; that and the table of who may ask for which act come with S17 (T7, T9). `settled`, the act's one judge
+use; that and the table of who may ask for which act come with S17a (T7, T9). `settled`, the act's one judge
 of whether it happened, and the suite of three scripted worlds that proves it are T21's. The slug of the
-written exception an operation stands on is not named in code either (T10, S17).
+written exception an operation stands on is not named in code either (T10, S17a).
 
 ---
 
@@ -643,7 +643,7 @@ test ([facts.md](facts.md)), and the policy row applies.
 |---|---|---|
 | Rust | commands, a plan store with its own mutex and expiry, a private log writer, undo, Windows stubs (`work_status/cleanup.rs:51,53,103-113,177-348`, and three files beside it); four names in the handler list | `operations/<name>.rs` with what the act is, and `offer`, `look`, `recorded` and `perform` in its domain; its test file; one line in `operations.rs` |
 | Offer, verify, log, receipt | written again in each act; two of three acts lack them | the door's, once |
-| Authority | not stated | one row in the authority table, printed by the failing test (S17) |
+| Authority | not stated | one row in the authority table, printed by the failing test (S17a) |
 | Page | bridge, run model, dialog (`tauri-cleanup.ts:60-87`; `cleanup-run.ts`; `CleanupDialog.tsx`) | generated types; one shared offer dialog draws any act's targets |
 | For agents | not available | an agent's request becomes an offer in Needs you; nothing runs until a person presses, or an allowance covers it |
 | Policy | exception text, spec, record | the same: an act is a one-way change |
@@ -727,7 +727,7 @@ addition from the scaffold and the failing tests alone. Budget Q24 is stated aga
 | Adding | At best, by hand | True when | Otherwise, by hand | Ideas | Generated | First green check |
 |---|---|---|---|---|---|---|
 | a query, a fetch, a cue or a stream | 2 new files and 1 line, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: its variant with a word and a class in the operation's file, plus 4 locale files; the page's type and the check that asks for the sentences follow from the word. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
-| an act | 2 new files, 2 lines, by `pnpm operation:new -- --kind=act` | its domain already reads and changes that kind of thing | a new effect: a function in the foundation crate that owns the outside, and its scripted source. A new target kind: how to find it and look at it again. Undo: a second act. An exception: its text and a record. Always: 4 locale files, and a control on a screen that asks for it | 15, of which 3 only when they apply | 1 file; the authority table with S17 | the tests of its domain |
+| an act | 2 new files, 2 lines, by `pnpm operation:new -- --kind=act` | its domain already reads and changes that kind of thing | a new effect: a function in the foundation crate that owns the outside, and its scripted source. A new target kind: how to find it and look at it again. Undo: a second act. An exception: its text and a record. Always: 4 locale files, and a control on a screen that asks for it | 15, of which 3 only when they apply | 1 file; the authority table with S17a | the tests of its domain |
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `playbook:check` (S23) |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
 | an agent program | 2 new files, 1 line | it speaks the protocol with no quirk and keeps no session files | session files: a parser. Goldens recorded from the real program. Until ratchet R12 is zero, the old lists as well. Typically 4 to 6 files | 9 | 1 file | the adapter suite |
@@ -778,7 +778,7 @@ their State in [detail/rulebook.md](detail/rulebook.md), section 7.
 - every user fails to compile, by name: Rust users through `ListeningPorts::NAME`, page users through the
   generated map;
 - with S23, T14 names any shipped playbook that still lists it;
-- with S17, T7 names its row in the authority table, if it was an act.
+- with S17a, T7 names its row in the authority table, if it was an act.
 
 T2 is what makes that list complete: nothing can name an operation in a way the compilers and those
 two tests do not see. A person's own playbook file that names a removed operation loads with that name

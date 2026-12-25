@@ -283,7 +283,7 @@ fn folder_signed_in(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
 ) -> Result<Option<bool>, String> {
-    if !super::SETS_UP_IN_APP.contains(&runtime_id) {
+    if !agent_programs::signs_in_atlas(runtime_id) {
         return Err("unsupported".to_string());
     }
     with_real_probe(home, path_env, app_data, |probe| {

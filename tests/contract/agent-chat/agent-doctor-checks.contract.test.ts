@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { GATED_SESSION_MODE } from '@/features/acp-session/model/runtime-wiring/runtime-gate';
 
 import en from '../../../messages/en.json';
 import ko from '../../../messages/ko.json';
@@ -34,13 +33,6 @@ function constList(name: string): string[] {
 const CHECK_IDS = constList('CHECK_IDS');
 const REPAIRABLE_IDS = constList('REPAIRABLE_IDS');
 
-/** Launcher ids and exact modes from Rust's measured session-mode table. */
-const RUST_SESSION_MODE_GATE = [
-  ...(/const SESSION_MODE_GATE: &\[\(&str, &str\)\] = &\[([^\]]*)\]/
-    .exec(DOCTOR_RS)?.[1] ?? '')
-    .matchAll(/\("([^"]+)",\s*"([^"]+)"\)/g),
-].map((m) => [m[1], m[2]] as const);
-
 const locales = { ko, en } as const;
 
 describe('integration check — checks and copy', () => {
@@ -55,18 +47,6 @@ describe('integration check — checks and copy', () => {
     for (const id of REPAIRABLE_IDS) {
       expect(CHECK_IDS, `registered as fixable but not in the check list: ${id}`).toContain(id);
     }
-  });
-
-  /**
-   * **There are two gate tables and they must not diverge.**
-   *
-   * The screen opens the session (`GATED_SESSION_MODE`) while Rust diagnoses it. If
-   * they disagree, the doctor reports "no gate" while the screen opens a
-   * conversation, or the reverse. Both are lies the user cannot detect.
-   */
-  it('the session-mode gate table is the same on screen and in Rust', () => {
-    expect(DOCTOR_RS).toMatch(/const SESSION_MODE_GATE: &\[\(&str, &str\)\] = &\[[^\]]*\];/);
-    expect(Object.fromEntries(RUST_SESSION_MODE_GATE)).toEqual(GATED_SESSION_MODE);
   });
 
   for (const [tag, messages] of Object.entries(locales)) {

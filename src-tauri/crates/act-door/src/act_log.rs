@@ -4,6 +4,7 @@
 //! failed too. A line says of its target only what the act put in its `Record`: numbers, short names,
 //! the last part of a path, and a mark of its repository that nobody can read back.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -32,6 +33,8 @@ const KEPT_BYTES: usize = 768 * 1024;
 const KEPT_JUDGED_BYTES: usize = 192 * 1024;
 /// How a line ended that a person dismissed: nothing else is known of the change.
 const SEEN: &str = "seen";
+/// How one ended whose act could not tell whether it was made.
+pub(crate) const UNKNOWN: &str = "unknown";
 const NAME_CHARACTERS: usize = 120;
 const REPOSITORY: &str = "repository";
 const MARK_CHARACTERS: usize = 32;
@@ -133,6 +136,8 @@ impl BegunBy {
 pub(crate) struct Change {
     pub offer: OfferId,
     pub n: usize,
+    /// How many targets the offer has.
+    pub of: usize,
     pub by: BegunBy,
 }
 
@@ -167,6 +172,7 @@ enum Says<'a> {
         act: &'static str,
         #[serde(skip_serializing_if = "Option::is_none")]
         by: Option<&'static str>,
+        of: usize,
         will: &'a Words,
     },
     Became {
@@ -178,6 +184,7 @@ enum Says<'a> {
         act: &'static str,
         #[serde(skip_serializing_if = "Option::is_none")]
         by: Option<&'static str>,
+        of: usize,
         will: &'a Words,
         became: &'a str,
         #[serde(skip_serializing_if = "Words::is_empty")]
@@ -208,8 +215,19 @@ impl Unended {
     }
 }
 
+/// What an earlier Atlas left of a request it was pressed for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Receipt {
+    /// Each target of its offer has its ending in the log.
+    Ended,
+    /// One of them was never begun, has no ending, or one that says nobody could tell.
+    CannotTell,
+}
+
 pub(crate) struct ActLog {
     file: OwnLog,
+    /// As the log stood when this Atlas took it.
+    receipts: HashMap<OfferId, (String, Receipt)>,
     /// As the log stood when this Atlas took it.
     unended: Vec<Unended>,
 }
@@ -217,12 +235,24 @@ pub(crate) struct ActLog {
 impl ActLog {
     pub(crate) fn take(folder: &Path) -> Result<Self, OwnLogRefused> {
         let mut unended = Vec::new();
+        let mut receipts = HashMap::new();
         let file = OwnLog::lock_and_open(&folder.join(LOG), &folder.join(LOCK), |held| {
             let lines = HeldLines::of(held);
             unended = lines.unended();
+            receipts = lines.receipts();
             (held.len() > CUT_PAST_BYTES).then(|| lines.cut_to(KEPT_BYTES, KEPT_JUDGED_BYTES))
         })?;
-        Ok(Self { file, unended })
+        Ok(Self {
+            file,
+            receipts,
+            unended,
+        })
+    }
+
+    /// `None` for the id of another act too, as a live offer is not found under another's name.
+    pub(crate) fn receipt(&self, act: &str, id: OfferId) -> Option<Receipt> {
+        let (of_act, receipt) = self.receipts.get(&id)?;
+        (of_act == act).then_some(*receipt)
     }
 
     pub(crate) fn unended(&self) -> &[Unended] {
@@ -237,8 +267,8 @@ impl ActLog {
         will: &Record,
     ) -> io::Result<LineStands> {
         let will = &will.words_of(change);
-        let by = change.by.word();
-        self.add_to(change, Says::Will { act, by, will }, Durable::Yes)?;
+        let (by, of) = (change.by.word(), change.of);
+        self.add_to(change, Says::Will { act, by, of, will }, Durable::Yes)?;
         Ok(LineStands(()))
     }
 
@@ -254,6 +284,7 @@ impl ActLog {
         let says = Says::Afterwards {
             act,
             by: change.by.word(),
+            of: change.of,
             will: &will.words_of(change),
             became,
             after: &after.words_of(change),

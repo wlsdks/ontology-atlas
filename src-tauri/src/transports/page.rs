@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use act_door::{
-    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, OfferId,
-    OnStep, PageMint, PendingFetch, Step,
+    AnswerJson, Caller, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure,
+    OnStep, PageMint, PendingFetch, RequestId, Step,
 };
 use atlas_contract::FailureClass;
 use serde::Deserialize;
@@ -67,33 +67,40 @@ impl<R: Runtime> PageTransport<R> {
         self,
         command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
     ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-        move |invoke| match self.dispatch(&invoke) {
-            Err(Failure::UnknownOperation) => command_list(invoke),
-            Ok(Dispatched::Pending(fetch)) => {
-                self.wait_for(Call::of(invoke), fetch);
-                true
-            }
-            Ok(Dispatched::Acting(press)) => {
-                let call = Call::pressing(press.request(), invoke);
-                match steps_of(&call) {
-                    Ok(on_step) => self.wait_for(call, press.telling(on_step)),
-                    Err(failure) => self.failures_logged.reply(call, Err(failure)),
+        move |invoke| {
+            let caller = self.mint.caller();
+            let request = caller.request();
+            match self.dispatch(&caller, &invoke) {
+                Err(Failure::UnknownOperation) => command_list(invoke),
+                Ok(Dispatched::Pending(fetch)) => {
+                    self.wait_for(Call::of(request, invoke), fetch);
+                    true
                 }
-                true
-            }
-            Ok(Dispatched::Streaming(ask)) => {
-                let answer = streams::answer(&invoke, ask);
-                self.failures_logged.reply(Call::of(invoke), answer);
-                true
-            }
-            Ok(Dispatched::Answered(answer)) => {
-                let answer = Ok(json(answer));
-                self.failures_logged.reply(Call::of(invoke), answer);
-                true
-            }
-            Err(failure) => {
-                self.failures_logged.reply(Call::of(invoke), Err(failure));
-                true
+                Ok(Dispatched::Acting(press)) => {
+                    let call = Call::pressing(press.request().into(), invoke);
+                    match steps_of(&call) {
+                        Ok(on_step) => self.wait_for(call, press.telling(on_step)),
+                        Err(failure) => self.failures_logged.reply(call, Err(failure)),
+                    }
+                    true
+                }
+                Ok(Dispatched::Streaming(ask)) => {
+                    let answer = streams::answer(&invoke, ask);
+                    self.failures_logged
+                        .reply(Call::of(request, invoke), answer);
+                    true
+                }
+                Ok(Dispatched::Answered(answer)) => {
+                    let answer = Ok(json(answer));
+                    self.failures_logged
+                        .reply(Call::of(request, invoke), answer);
+                    true
+                }
+                Err(failure) => {
+                    self.failures_logged
+                        .reply(Call::of(request, invoke), Err(failure));
+                    true
+                }
             }
         }
     }
@@ -109,14 +116,14 @@ impl<R: Runtime> PageTransport<R> {
         });
     }
 
-    fn dispatch(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
+    fn dispatch(&self, caller: &Caller, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
         let message = &invoke.message;
         let input = match message.payload() {
             InvokeBody::Json(input) => input,
             InvokeBody::Raw(_) => &Value::Null,
         };
         self.catalogue(message.webview_ref().app_handle()).dispatch(
-            &self.mint.caller(),
+            caller,
             message.command(),
             input,
         )
@@ -137,36 +144,34 @@ struct Call<R: Runtime> {
     asked: Asked,
 }
 
-/// The operation, and the request that a press is a part of: a person reports a failure by it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// The operation, and the one ask of it: a person reports a failure by its id.
+#[derive(Debug, Clone)]
 struct Asked {
     operation: String,
-    request: Option<OfferId>,
+    request: RequestId,
+    is_press: bool,
 }
 
 impl<R: Runtime> Call<R> {
-    fn of(invoke: Invoke<R>) -> Self {
+    fn of(request: RequestId, invoke: Invoke<R>) -> Self {
         let asked = Asked {
             operation: invoke.message.command().to_string(),
-            request: None,
+            request,
+            is_press: false,
         };
         Self { invoke, asked }
     }
 
-    fn pressing(request: OfferId, invoke: Invoke<R>) -> Self {
-        let mut call = Self::of(invoke);
-        call.asked.request = Some(request);
+    fn pressing(request: RequestId, invoke: Invoke<R>) -> Self {
+        let mut call = Self::of(request, invoke);
+        call.asked.is_press = true;
         call
     }
 }
 
 impl fmt::Display for Asked {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.operation)?;
-        match self.request {
-            Some(request) => write!(formatter, " (request {request})"),
-            None => Ok(()),
-        }
+        write!(formatter, "{} (request {})", self.operation, self.request)
     }
 }
 
@@ -210,9 +215,18 @@ fn kind_and_number(error: &std::io::Error) -> String {
 }
 
 /// The failures in the app log, by what was asked and code, of each operation since it last answered.
-/// A read that fails at every poll is one line, not one a second; each request that fails has its own.
+/// A read that fails at every poll is one line of a released app, not one a second: the next ones are at
+/// the debug level, which only a development build keeps. Each press that fails has its own.
 #[derive(Default)]
-struct FailuresLogged(Mutex<HashSet<(Asked, &'static str)>>);
+struct FailuresLogged(Mutex<HashSet<LoggedFailure>>);
+
+#[derive(PartialEq, Eq, Hash)]
+struct LoggedFailure {
+    operation: String,
+    /// Of a press alone, since each has a line of its own.
+    press: Option<RequestId>,
+    code: &'static str,
+}
 
 impl FailuresLogged {
     /// The page receives what a `#[tauri::command]` would send it: the value alone, or the
@@ -227,8 +241,8 @@ impl FailuresLogged {
             }
             Err(failure) => {
                 let code = failure.code();
-                if self.is_new(&asked, code) {
-                    let level = match failure.class() {
+                let level = if self.is_new(&asked, code) {
+                    match failure.class() {
                         FailureClass::Defect => log::Level::Error,
                         FailureClass::Invalid
                         | FailureClass::NotAllowed
@@ -236,23 +250,29 @@ impl FailuresLogged {
                         | FailureClass::Superseded
                         | FailureClass::NotNow
                         | FailureClass::Outside => log::Level::Warn,
-                    };
-                    let disk = failure.disk_error().map(kind_and_number);
-                    let disk = disk.unwrap_or_default();
-                    log::log!(level, "operation {asked} failed: {code}{disk}");
-                }
-                invoke.resolver.reject(failure.told());
+                    }
+                } else {
+                    log::Level::Debug
+                };
+                let disk = failure.disk_error().map(kind_and_number);
+                let disk = disk.unwrap_or_default();
+                log::log!(level, "operation {asked} failed: {code}{disk}");
+                invoke.resolver.reject(failure.told_of(asked.request));
             }
         }
     }
 
     fn is_new(&self, asked: &Asked, code: &'static str) -> bool {
         let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        logged.insert((asked.clone(), code))
+        logged.insert(LoggedFailure {
+            operation: asked.operation.clone(),
+            press: asked.is_press.then_some(asked.request),
+            code,
+        })
     }
 
     fn forget(&self, operation: &str) {
         let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        logged.retain(|(failed, _)| failed.operation != operation);
+        logged.retain(|failed| failed.operation != operation);
     }
 }
