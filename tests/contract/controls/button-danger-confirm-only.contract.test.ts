@@ -29,6 +29,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/organization-map/ui/RemoveConfirm.tsx": {
     row: "Remove an organization document — the question the panel's bin opens, naming what points here, beside Cancel.",
   },
+  "src/views/teach-ai/ui/JobMenu.tsx": {
+    row: "Remove a taught job — the question its tab's menu opens, naming what goes and the file, beside Cancel.",
+  },
   "src/views/work-status/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },

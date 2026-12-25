@@ -155,7 +155,7 @@ export function WorkspacePane({
   // The folder lists' own words, so one folder reads the same number here and on the start screen.
   const counts = folderCountsLabel(
     contents.folderKind === 'fde'
-      ? { ...contents, organization: { documents: contents.organizationDocumentCount, sources: contents.sourceCount } }
+      ? { ...contents, organization: { documents: contents.organizationDocumentCount, jobs: contents.taughtJobCount, sources: contents.sourceCount } }
       : contents,
     tSwitch,
   );

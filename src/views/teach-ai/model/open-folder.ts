@@ -1,6 +1,6 @@
 import { runQuietTurn } from '@/features/acp-session';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
-import { firstJobRequest, jobCasesRequest, keepJobAnswer, readJobAnswer, taughtJob, taughtJobs } from '@/shared/lib/organization/taught-jobs';
+import { firstJobRequest, jobCasesRequest, jobRenamed, keepJobAnswer, readJobAnswer, taughtJob, taughtJobs } from '@/shared/lib/organization/taught-jobs';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { nativeOrganizationUndoHandWrite } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
@@ -16,6 +16,7 @@ const CALLS: TeachCalls = {
   // Marked as the app's own, or the folder's change notices announce the file as changed outside.
   keep: (rootPath, answer, day) => withinAppWriteWindow(rootPath, () => keepJobAnswer(rootPath, answer, day ?? todayStamp())),
   undo: (rootPath, receipt) => withinAppWriteWindow(rootPath, () => nativeOrganizationUndoHandWrite(rootPath, receipt)),
+  renamed: jobRenamed,
   turn: runQuietTurn,
   now: () => Date.now(),
 };
