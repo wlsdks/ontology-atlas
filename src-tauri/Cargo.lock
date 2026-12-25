@@ -6995,6 +6995,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
 
 [[package]]
+name = "tower-watch"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "control-tower",
+ "session-signals",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tracing"
 version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"

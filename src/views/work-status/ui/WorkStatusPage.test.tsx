@@ -26,6 +26,8 @@ const env = vi.hoisted(() => ({
   went: null as object | null,
   /** Tasks started before stand on Work. */
   hasTasks: false,
+  /** Every repository whose branches the page asked to compare. */
+  compared: [] as string[],
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
@@ -50,6 +52,12 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', async (importOriginal) => 
   ...(await importOriginal<typeof import('@/shared/lib/work-status/tauri-work-status')>()),
   isWorkStatusAvailable: () => true,
   setLoadRead: async (on: boolean) => void env.loadTold.push(on),
+}));
+vi.mock('@/entities/harness-conflicts', () => ({
+  useHarnessConflicts: (repository: string | null) => {
+    if (repository !== null) env.compared.push(repository);
+    return { count: null };
+  },
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -90,7 +98,7 @@ const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => 
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, compared: [] });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -129,6 +137,18 @@ describe('Monitor and the connected code folder', () => {
     fireEvent.click(screen.getByTestId('monitor-to-work'));
     expect(env.went).not.toBeNull();
     expect(env.went).not.toHaveProperty('view', 'resources');
+  });
+
+  it('compares branches for the tabs, which say what collides, and never for Work, which does not', async () => {
+    Object.assign(env, { heldAtMs: Date.now(), bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    const work = mount();
+    expect(await screen.findByTestId('work-screen')).toBeInTheDocument();
+    expect(env.root).toBe('/work/shop');
+    expect(env.compared).toEqual([]);
+    work.unmount();
+    mount({ view: 'resources' });
+    expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
+    expect(env.compared).toContain('/work/shop');
   });
 
   it('asks for a code folder in the words of what is chosen so far', async () => {
