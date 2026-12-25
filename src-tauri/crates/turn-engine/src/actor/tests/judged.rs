@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::played::{Played, judged, still, terms};
+use super::played::{Played, answer_of, judged, still, terms};
 use crate::actor::*;
 use crate::conversation::tests::request;
 use crate::conversation::{AskBecause, CallDoes, Remark};
@@ -133,8 +133,8 @@ fn an_answer_that_comes_after_the_end_of_its_turn_changes_nothing() {
         app.answers("session/prompt", json!({ "stopReason": "end_turn" }))
             .await;
         let next = app.handle.prompt(request("Again."), terms()).await;
-        assert!(next.unwrap().is_ok());
-        let taken = app.handle.allow(judged).await;
+        assert!(next.unwrap().answer.is_ok());
+        let taken = answer_of(app.handle.allow(judged).await);
         app.settle().await;
         app.gives_undo(UndoTaken::Ready).await;
         if let Some((_, found)) = app.question() {

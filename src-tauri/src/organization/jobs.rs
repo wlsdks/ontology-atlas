@@ -19,6 +19,8 @@ use crate::vault::{AskedVault, VaultRefused};
 
 /// The path of a job's file, `organization/rules/<name>.md`, as an answer named it.
 pub(crate) type JobPath = Text<1_024>;
+/// The path of a document of the folder, without `.md`.
+pub(crate) type DocumentPath = Text<1_024>;
 /// The longest sentence, answer or name a person types here: some pages of text.
 pub(crate) type Typed = Text<20_000>;
 
@@ -83,9 +85,17 @@ pub(super) fn job_at<'a>(
 
 /// Every job of the vault `asked`.
 pub(super) fn jobs_of(asked: &AskedVault) -> Result<RulesFolder, JobFailure> {
+    jobs_in(&root_of(asked)?)
+}
+
+/// The vault `asked`, opened.
+pub(super) fn root_of(asked: &AskedVault) -> Result<VaultRoot, JobFailure> {
     let vault = asked.granted().map_err(JobFailure::Vault)?;
-    let root = vault.open().map_err(|_| JobFailure::JobsUnreadable)?;
-    RulesFolder::read(&root).map_err(|_| JobFailure::JobsUnreadable)
+    vault.open().map_err(|_| JobFailure::JobsUnreadable)
+}
+
+pub(super) fn jobs_in(root: &VaultRoot) -> Result<RulesFolder, JobFailure> {
+    RulesFolder::read(root).map_err(|_| JobFailure::JobsUnreadable)
 }
 
 /// A case to do again.
@@ -170,6 +180,9 @@ enum JobForm {
         name: Typed,
         sentence: Typed,
         answer: Option<SaidForm>,
+        /// The work of the folder it was begun from.
+        #[serde(default)]
+        work: Option<DocumentPath>,
     },
     Kept {
         job_path: JobPath,
@@ -210,10 +223,12 @@ impl JobForm {
                 name,
                 sentence,
                 answer,
+                work,
             } => ToKeep::NewJob {
                 name: name.as_str(),
                 sentence: sentence.as_str(),
                 answer: answer.as_ref().map(SaidForm::words),
+                work: work.as_ref().map(Text::as_str),
             },
             Self::Kept { job_path, answer } => ToKeep::Rule {
                 path: job_path.as_str(),

@@ -12,7 +12,7 @@ use super::effect::{Effect, EndBecause, LogNote, Memory, Remembered};
 use super::ended_early::{EndedRequest, marked};
 use super::history::{History, Loading, Screen};
 use super::modes::{Chat, ModesBefore, is_known};
-use super::remark::Remark;
+use super::remark::{HolderRemark, Remark};
 use super::rows::{RowBody, RowChange};
 use super::trouble::Trouble;
 use super::view::{Change, Past, PastConversation, Phase};
@@ -35,6 +35,8 @@ pub struct Beginning {
     pub work_mode: Option<ModeId>,
     /// Of every conversation this may open.
     pub remembered: Vec<Remembered>,
+    /// What its holder has to say of the program as it opens.
+    pub remarks: Vec<HolderRemark>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +47,8 @@ pub enum Resume {
     /// `first` where the program lists it, else the newest it lists, else a new one.
     Latest {
         first: Option<SessionId>,
+        /// Conversations of work that stands apart, which are nobody's newest.
+        apart: Vec<SessionId>,
     },
 }
 
@@ -88,6 +92,9 @@ impl Conversation {
         }
         self.client.starts_again();
         self.modes.begin(beginning.asking, beginning.modes_before);
+        for says in &beginning.remarks {
+            self.remark(says.clone());
+        }
         self.publish(Change::Phase {
             phase: Phase::Starting,
         });
@@ -185,11 +192,12 @@ impl Conversation {
         else {
             return None;
         };
-        let Resume::Latest { first } = resume else {
+        let Resume::Latest { first, apart } = resume else {
             return None;
         };
         let asked = rows.iter().find(|row| Some(&row.session) == first.as_ref());
-        Some(asked.or_else(|| rows.first())?.session.clone())
+        let newest = || rows.iter().find(|row| !apart.contains(&row.session));
+        Some(asked.or_else(newest)?.session.clone())
     }
 
     fn load_or_make(&mut self, start: Start, session: Option<SessionId>, now: Instant) {

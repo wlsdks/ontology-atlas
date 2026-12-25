@@ -7,13 +7,14 @@ import { ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
 import { newCase, newWork, type JobWork } from '../model/job-work';
+import { NO_FIRST } from '../model/teach-folder';
 import type { JobActs } from '../model/use-job-acts';
 import { JobTabs } from './JobTabs';
 
 const words = messages.teachAi;
 
 function show(over: Partial<JobWork> = {}, acts: Partial<JobActs> = {}) {
-  const given = { rename: vi.fn(async () => null as string | null), lookAt: vi.fn(() => null), remove: vi.fn(async () => null as string | null), ...acts };
+  const given = { rename: vi.fn(async () => null as string | null), link: vi.fn(async () => null as string | null), lookAt: vi.fn(() => null), remove: vi.fn(async () => null as string | null), ...acts };
   const works = [{ ...newWork('a', 'Quotes', 'q.md'), ...over }, newWork('b', 'Refunds', 'r.md')];
   const onCopy = vi.fn();
   const strip = createRef<HTMLDivElement>();
@@ -21,7 +22,7 @@ function show(over: Partial<JobWork> = {}, acts: Partial<JobActs> = {}) {
     <IntlProvider locale="ko" messages={messages}>
      <ToastProvider>
       <button type="button">elsewhere</button>
-      <JobTabs works={works} open={open} isAdding={false} first={{ text: '', run: null, trouble: null }} strip={strip} acts={given} onCopy={onCopy} onOpen={() => undefined} onOpenNew={() => undefined} />
+      <JobTabs works={works} open={open} isAdding={false} first={NO_FIRST} strip={strip} acts={given} onCopy={onCopy} onOpen={() => undefined} onOpenNew={() => undefined} />
      </ToastProvider>
     </IntlProvider>
   );
@@ -138,4 +139,20 @@ it('leaves the focus where a person went meanwhile, and still says why nothing w
     if (why) expect(await screen.findByText(why)).toBeTruthy();
     cleanup();
   }
+});
+
+it('lets a job go from its work in one press, and offers that to no other job', () => {
+  const work = { path: 'organization/work/quotes', title: 'Quotes for shops' };
+  const link = vi.fn(async () => null);
+  show({ work }, { link });
+  fireEvent.click(tab());
+  const row = screen.getByTestId('teach-unlink');
+  expect(row.textContent).toBe(`${words.jobs.unlink}${work.title}`);
+  fireEvent.click(row);
+  expect(link.mock.calls).toEqual([['a', null]]);
+  expect(document.activeElement).toBe(tab());
+  cleanup();
+  show();
+  fireEvent.click(tab());
+  expect(screen.queryByTestId('teach-unlink')).toBeNull();
 });

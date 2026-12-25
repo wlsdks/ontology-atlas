@@ -20,6 +20,17 @@ use agent_protocol::{PromptBlock, StopReason, TurnEnded};
 #[wire(output)]
 pub struct TurnId(pub(super) u32);
 
+impl TurnId {
+    /// As the page was told it.
+    pub const fn told(number: u32) -> Self {
+        Self(number)
+    }
+
+    pub(crate) const fn number(self) -> u32 {
+        self.0
+    }
+}
+
 impl fmt::Display for TurnId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)

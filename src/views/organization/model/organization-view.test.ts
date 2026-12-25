@@ -10,7 +10,7 @@ describe('the view the address keeps', () => {
     const work = document('organization/work/order', 'work');
     const role = document('organization/roles/lead', 'role');
     const goal = document('organization/goals/faster', 'goal');
-    expect(landingView(overview({ documents: [role, work], workBands: [{ work: work.slug, holds: [] }] }))).toBe('list');
+    expect(landingView(overview({ documents: [role, work], workBands: [{ work: work.slug, holds: [], jobs: [] }] }))).toBe('list');
     expect(landingView(overview({ documents: [goal, role] }))).toBe('chart');
     expect(landingView(overview({ documents: [goal] }))).toBe('list');
     expect(landingView(null)).toBe('list');

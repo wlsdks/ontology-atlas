@@ -1,7 +1,11 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use tokio::sync::oneshot;
 use turn_judge::Asking;
 
 use super::ProgramLines;
+use super::delivery::Taken;
 use super::host::{AllowTaken, JudgedAnswer, Says, TurnTerms, UndoTaken};
 use crate::conversation::{
     AlreadyRuns, Answered, AskId, Beginning, NotChosen, NotSent, ProgramEnd, Request, TurnId,
@@ -18,6 +22,21 @@ pub(super) struct Pressing {
 impl Pressing {
     pub(super) const fn new(asking: Asking) -> Self {
         Self { asking, stop: None }
+    }
+}
+
+/// The last turn that was opened. Told before anybody is told of the turn, so a stop of a later one names
+/// none there ever was.
+#[derive(Debug, Clone, Default)]
+pub(super) struct LastTurn(Arc<AtomicU32>);
+
+impl LastTurn {
+    pub(super) fn is(&self, turn: TurnId) {
+        self.0.store(turn.number(), Ordering::Release);
+    }
+
+    pub(super) fn has_opened(&self, turn: TurnId) -> bool {
+        turn.number() <= self.0.load(Ordering::Acquire)
     }
 }
 
@@ -71,12 +90,12 @@ pub(super) enum Command {
     Prompt(
         Request,
         Box<TurnTerms>,
-        oneshot::Sender<Result<TurnId, NotSent>>,
+        oneshot::Sender<Taken<Result<TurnId, NotSent>>>,
     ),
-    Answer(PersonAnswer, oneshot::Sender<Answered>),
-    Allow(Box<JudgedAnswer>, oneshot::Sender<AllowTaken>),
-    ChooseModel(ModelId, oneshot::Sender<Result<(), NotChosen>>),
-    ChooseMode(ModeId, oneshot::Sender<Result<(), NotChosen>>),
+    Answer(PersonAnswer, oneshot::Sender<Taken<Answered>>),
+    Allow(Box<JudgedAnswer>, oneshot::Sender<Taken<AllowTaken>>),
+    ChooseModel(ModelId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
+    ChooseMode(ModeId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
     /// The ones below answer what the conversation had its host do; `None` is a host that let the
     /// question go.
     Judged(AskId, Option<Box<Says>>),

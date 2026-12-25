@@ -3,7 +3,7 @@
 
 use super::agent_process;
 use super::first_run::FirstRun;
-use super::registry::{NewSession, Registered, WindowPage};
+use super::registry::{HeldBy, NewSession, Registered, WindowPage};
 use super::{AcpSessions, fix_scope};
 use crate::acp;
 use crate::acp::launch::codex_config::{self, VaultServer};
@@ -29,6 +29,7 @@ pub(super) struct Asked {
     pub(super) cwd: String,
     pub(super) fix_id: Option<String>,
     pub(super) vault_server: VaultServer,
+    pub(super) held_by: HeldBy,
 }
 
 /// A registered agent whose output nobody reads yet.
@@ -278,6 +279,7 @@ pub(super) fn start(
         runtime_id: asked.runtime_id,
         key,
         page,
+        held_by: asked.held_by,
         vault_root: folder.root,
         fix: folder.fix,
     };
@@ -286,7 +288,7 @@ pub(super) fn start(
         Ok((registered, stdout, stderr))
     });
     match registered {
-        Ok((Registered::ForPage, stdout, stderr)) => Ok(Started {
+        Ok((Registered::Held, stdout, stderr)) => Ok(Started {
             session_id,
             child,
             key,

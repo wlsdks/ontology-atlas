@@ -867,6 +867,39 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_ruled_out_carries_the_newest_ruling_to_take_back_and_a_standing_one_none() {
+        let on = day("2026-11-25");
+        let claims = [
+            threshold("700", "2026-11-21", ""),
+            threshold("500", "2026-11-01", "    ruled_out: 2026-11-20\n"),
+            threshold("500", "2026-11-02", ""),
+            threshold("500", "2026-11-03", ""),
+        ]
+        .concat();
+        let ruling_of = |claims: &str, answer: &str| {
+            let folder = folder_of(THRESHOLD, "decision", claims);
+            let read = crate::overview::overview(&folder, &on);
+            let given = &read.documents[0].relations[0].answers;
+            let given = given.iter().find(|given| given.answer == answer).unwrap();
+            given.ruling.clone()
+        };
+        assert_eq!(ruling_of(&claims, "500"), None);
+
+        let folder = folder_of(THRESHOLD, "decision", &claims);
+        let shown = shown_of(&folder, THRESHOLD, "threshold");
+        let ruled = rule_out(folder, THRESHOLD, "threshold", "700", &shown, &on).unwrap();
+        let written = |text: &str| {
+            let (_, rest) = text.split_once("claims:\n").unwrap();
+            rest.split_once("---\n").unwrap().0.to_string()
+        };
+        assert_eq!(ruling_of(&written(&ruled.text), "700"), None);
+        let made = ruling_of(&written(&ruled.text), "500").unwrap();
+        assert_eq!((&made.claims, made.on.as_str()), (&ruled.ids, "2026-11-25"));
+        let back = restore_ruled_out(THRESHOLD, &ruled.text, &made.claims, &made.on).unwrap();
+        assert_eq!(written(&back.text), claims);
+    }
+
+    #[test]
     fn undo_keeps_what_was_written_beside_its_date() {
         let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25")).unwrap();
         let line = "ruled_out: 2026-11-25";

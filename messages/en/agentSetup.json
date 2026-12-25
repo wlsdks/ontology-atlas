@@ -31,7 +31,7 @@
     "cancel": "Cancel",
     "fromNode": "It comes from nodejs.org.",
     "deleteApp": "Deleting the app leaves all of this on this computer",
-    "deleteAppHow": "To delete the programs and your sign-in, open Claude in Agent setup and press “Remove…” before you delete the app. Your chats and the connector stay either way.",
+    "deleteAppHow": "To delete the programs and your sign-in, go to Agents, open Details in the ⋯ menu of Claude's chat and press “Remove…” before you delete the app. Your chats and the connector stay either way.",
     "total": "Downloads about {size}.",
     "thenSignIn": "Then you connect Claude in Agents.",
     "terminal": "Nothing changes in your terminal.",

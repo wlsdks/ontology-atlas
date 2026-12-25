@@ -2,9 +2,10 @@
 
 use std::path::Path;
 
+use agent_accounts::Account;
 use terminal_host::{
     ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
-    State, Terminals,
+    State, StatusLine, Terminals,
 };
 use uuid::Uuid;
 
@@ -12,6 +13,14 @@ use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
 
 /// What Claude Code leaves with where it refuses to start.
 const REFUSED: u8 = 1;
+
+/// Where a task's terminals open: in its folder, on its account.
+#[derive(Clone, Copy)]
+pub(crate) struct At<'a> {
+    pub(crate) folder: &'a Path,
+    /// None for the terminal's own.
+    pub(crate) account: Option<&'a Account>,
+}
 
 /// What Claude Code is started for.
 #[derive(Clone, Copy)]
@@ -78,38 +87,42 @@ pub(crate) fn is_stuck(terminal: &TaskTerminal) -> bool {
 
 pub(crate) fn open_agent(
     host: &Terminals,
-    folder: &Path,
+    place: At<'_>,
     size: Size,
     session: Uuid,
     message: String,
     conversation: Conversation,
+    status_line: Option<StatusLine>,
 ) -> Result<String, UnopenedAgent> {
     let start = match conversation {
         Conversation::First => ClaudeStart::First { session, message },
         Conversation::Continue => ClaudeStart::Continue { session, message },
         Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
     };
-    open(host, folder, size, Program::Claude(start))
+    open(host, place, size, Program::Claude(start), status_line)
 }
 
 pub(crate) fn open_shell(
     host: &Terminals,
-    folder: &Path,
+    place: At<'_>,
     size: Size,
 ) -> Result<String, UnopenedAgent> {
-    open(host, folder, size, Program::Shell)
+    open(host, place, size, Program::Shell, None)
 }
 
 fn open(
     host: &Terminals,
-    folder: &Path,
+    place: At<'_>,
     size: Size,
     program: Program,
+    status_line: Option<StatusLine>,
 ) -> Result<String, UnopenedAgent> {
     let opening = Opening {
-        folder: folder.to_path_buf(),
+        folder: place.folder.to_path_buf(),
         size,
         program,
+        account: place.account.map(|account| account.folder.clone().into()),
+        status_line,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
@@ -126,6 +139,7 @@ impl From<UnopenedAgent> for Refusal {
         match why {
             UnopenedAgent::TooManyTerminals { most } => Self::TooManyTerminals { most },
             UnopenedAgent::NoTerminal { reason } => Self::NoTerminal { reason },
+            UnopenedAgent::Account { why } => Self::Account { why },
             UnopenedAgent::Ended => Self::Ended,
         }
     }

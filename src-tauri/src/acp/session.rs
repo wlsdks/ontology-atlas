@@ -7,6 +7,7 @@ pub(crate) mod bounded_line;
 mod ending;
 mod first_run;
 pub(crate) mod fix_scope;
+pub(crate) mod held_program;
 pub(crate) mod hosted_agents;
 pub(crate) mod placement;
 mod registry;
@@ -55,6 +56,7 @@ pub(crate) fn acp_start(
             } else {
                 VaultServer::NotHanded
             },
+            held_by: registry::HeldBy::Page,
         };
         let started = start::start(app, &sessions, page, asked)?;
         Ok(stream::tell_page(app, started, on_event))

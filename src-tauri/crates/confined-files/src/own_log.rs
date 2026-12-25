@@ -9,8 +9,11 @@ use crate::fault_points::{Operation, flush, perform, perform_read, write_whole};
 use crate::literal_path::literal_path;
 use crate::plain_file::{create_append, open_append};
 
+mod in_turn;
 #[cfg(test)]
 mod tests;
+
+pub use in_turn::{InTurn, lock_in_turn};
 
 /// Whether an append returns before its line is on the disk itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

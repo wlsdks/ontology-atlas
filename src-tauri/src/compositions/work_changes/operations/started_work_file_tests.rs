@@ -13,10 +13,11 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_accounts::Accounts;
 use atlas_contract::{Budget, Fetch, Fetches};
 use serde_json::{Value, json};
-use started_work::{BaseLine, Settings, StartedWork};
-use terminal_host::Terminals;
+use started_work::{BaseLine, OwnStatusLine, Settings, StartedWork};
+use terminal_host::{SignIns, Terminals};
 
 use super::{StartedWorkFile, StartedWorkFileInput};
 use crate::compositions::work_changes::reads::Reads;
@@ -32,6 +33,8 @@ const SETTINGS: Settings = Settings {
         })
     },
     have_begun: |_| Vec::new(),
+    holds_conversation: |_, _, _| false,
+    own_status_line: |_, _| OwnStatusLine::None,
 };
 const TASK: &str = "00000000-0000-4000-8000-000000000001";
 const PLANTED: &str = "hunter2";
@@ -67,7 +70,7 @@ impl Desk {
         });
         fs::write(kept.join(format!("{TASK}.json")), line.to_string()).unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/sh"));
-        let work = StartedWork::new(SETTINGS, host);
+        let work = StartedWork::new(SETTINGS, host, Accounts::default(), SignIns::default());
         work.keep_in(&kept);
         let reads = Reads::of(
             work,

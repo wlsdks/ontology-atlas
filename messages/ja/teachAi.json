@@ -12,10 +12,19 @@
     "progress": "{of}件中{done}件",
     "new": "新しい仕事",
     "all": "仕事{count}件",
-    "menu": "{job}のメニュー"
+    "menu": "{job}のメニュー",
+    "unlink": "組織の仕事とのつながりを外す"
   },
   "first": {
     "question": "どの仕事を教えますか？",
+    "questionFor": "{work}、どう進めますか？",
+    "leftOut": "資料によって答えが違うため外しました：{subjects}。正しい方が分かれば書いてください。",
+    "cameFrom": "残りは、さきほど見ていた{work}から取り込みました。",
+    "cameFromAll": "さきほど見ていた{work}から取り込みました。",
+    "keptTyped": "書きかけの文があるので、そのままにしました。",
+    "fillInstead": "{work}の内容に置き換える",
+    "already": "{work}をすでに教えたなら",
+    "pickJob": "教えた仕事を選ぶ",
     "placeholder": "例：お客様に聞かれたら見積書を書く。名刺200枚は1,500円です。",
     "quotes": "見積書を書く",
     "report": "週報を書く",
@@ -155,6 +164,9 @@
     "changedSince": "その後ファイルが変わったため、何も戻していません。",
     "failed": "元に戻せませんでした。何も変えていません。",
     "renamed": "名前を変更しました",
+    "linked": "{job}を{work}につなげました",
+    "unlinked": "{job}のつながりを外しました",
+    "replaced": "書きかけの文を{work}の内容に置き換えました",
     "removed": "仕事を削除しました",
     "removedLine": "削除した仕事",
     "letGo": "元に戻すを閉じる"

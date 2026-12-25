@@ -8,6 +8,8 @@ import en from '../../../../../messages/en.json';
 import { boxOf, type StartBox as Box } from '../../model/work/work-desk';
 import { StartBox } from './StartBox';
 
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 afterEach(cleanup);
 
 function draw(box: Partial<Box> = {}, unusable?: string) {
@@ -84,4 +86,14 @@ it('says where a pasted picture goes, and takes pasted text as text', () => {
   expect(screen.queryByRole('alert')).toBeNull();
   paste('');
   expect(screen.getByRole('alert')).toHaveTextContent('Paste');
+});
+
+it('says that the account let nothing start, keeps the text, and leads to Agents', () => {
+  const { field } = draw({ refusal: { is: 'account', why: { is: 'folderGone' } } });
+  const says = screen.getByTestId('work-box-says');
+  expect(says).toHaveTextContent(en.workStatus.taskAccount.folderGone);
+  expect(says).toHaveTextContent(en.workStatus.taskAccount.textKept);
+  expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
+  expect(field).toHaveValue('fix login');
+  expect(screen.getByTestId('work-box-start')).toBeEnabled();
 });

@@ -17,7 +17,7 @@ const bandHolds = (...slugs: string[]) => slugs.map((slug) => ({ slug, alsoIn: [
 function twoWorks(): OrganizationOverviewJson {
   const overview = structuredClone(FIXTURE_OVERVIEW);
   overview.documents.push({ slug: PAYOUT, type: "work", title: "Payout", summary: "", relations: [], openQuestions: [{ text: "Who checks the payout?", ask: null }, { text: "Which bank?", ask: null }], hasReading: false });
-  (overview.workBands as unknown[]).push({ work: PAYOUT, holds: bandHolds(PAYOUT) });
+  (overview.workBands as unknown[]).push({ work: PAYOUT, holds: bandHolds(PAYOUT), jobs: [] });
   return overview;
 }
 
@@ -77,6 +77,25 @@ test("the answer a person chose stands in one row that says what the document st
   await expect(rows).toHaveText(chosen);
 });
 
+test("an answer ruled out is put back from its record, long after the message with Undo left", async ({ page }) => {
+  await openOrganization(page, twoWorks());
+  await band(page, REFUNDS).getByRole("button", { name: "9 days, This is right" }).click();
+  const toasts = page.locator("[data-sonner-toast]");
+  await toasts.getByRole("button", { name: "Undo" }).waitFor();
+  await page.getByTestId("app-nav-rail-item-flow").click();
+  await expect(toasts).toHaveCount(0, { timeout: 20_000 });
+  await page.getByTestId("app-nav-rail-item-organization").click();
+
+  await band(page, REFUNDS).getByRole("button", { name: "9 days" }).first().click();
+  const detail = page.getByTestId("organization-detail");
+  await detail.getByTestId("organization-put-back").click();
+  await expect(detail.getByTestId("organization-put-back")).toHaveCount(0);
+  await expect(detail.locator("[data-compare-title]")).toBeFocused();
+  await expect(detail.getByTestId("organization-compare").getByTestId("organization-settle")).toHaveCount(2);
+  const { restored } = await page.evaluate(() => (window as unknown as OrganizationBridgeWindow).__organization);
+  expect(restored).toHaveLength(1);
+});
+
 test("a record says its days as the comparison does, and leaves a file's name as it is", async ({ page }) => {
   await openOrganization(page, twoWorks());
   await page.getByTestId("organization-differ").click();
@@ -101,7 +120,7 @@ test("a reading takes the order again, and leaves open the comparison the person
   const read = twoWorks();
   const arrived = "organization/work/closing";
   read.documents.push({ slug: arrived, type: "work", title: "Closing", summary: "", relations: [], openQuestions: [], hasReading: false });
-  read.workBands = [{ work: arrived, holds: bandHolds(arrived) }, ...(read.workBands as unknown[])];
+  read.workBands = [{ work: arrived, holds: bandHolds(arrived), jobs: [] }, ...(read.workBands as unknown[])];
   await setOverview(page, read);
   expect((await bands(page)).slice(0, 2)).toEqual([REFUNDS, PAYOUT]);
   await harness.answer(page, "Done.");

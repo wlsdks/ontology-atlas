@@ -69,10 +69,10 @@ pub(super) struct WindowPage {
     generation: Generation,
 }
 
-/// Whether the page that asked for a session still holds it when it is registered.
+/// Whether whoever asked for a session still holds it when it is registered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Registered {
-    ForPage,
+    Held,
     /// The page went while the session started; nothing will answer it.
     Orphaned,
 }
@@ -98,10 +98,20 @@ pub(super) struct NewSession {
     pub(super) runtime_id: String,
     pub(super) key: ProcessKey,
     pub(super) page: WindowPage,
+    pub(super) held_by: HeldBy,
     /// Normalized by `acp_start`.
     pub(super) vault_root: PathBuf,
     /// Set only for a session begun for one fix.
     pub(super) fix: Option<fix_scope::FixSession>,
+}
+
+/// Who answers what the agent asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum HeldBy {
+    /// Its conversation is gone with the page.
+    Page,
+    /// Its conversation stands in the app, which a page that reloads finds again.
+    App,
 }
 
 pub(super) struct AcpSessionHandle {
@@ -175,6 +185,8 @@ impl Exchange {
 pub(super) enum Holder {
     #[default]
     Page,
+    /// No page's coming or going ends it, but the window's end does.
+    App,
     /// The page reloaded or closed: no screen will answer the agent's next request.
     Orphaned,
 }
@@ -218,6 +230,7 @@ impl AcpSessions {
                 runtime_id: "claude-acp".to_string(),
                 key: ProcessKey::fixture(pid),
                 page: self.page_of("main"),
+                held_by: HeldBy::Page,
                 vault_root,
                 fix: None,
             },
@@ -238,6 +251,7 @@ impl AcpSessions {
             runtime_id: "claude-acp".to_string(),
             key: ProcessKey::fixture(36),
             page: self.page_of("main"),
+            held_by: HeldBy::Page,
             vault_root: folder.to_path_buf(),
             fix,
         };
@@ -263,16 +277,18 @@ impl AcpSessions {
             runtime_id,
             key,
             page,
+            held_by,
             vault_root,
             fix,
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         let mut registry = self.map()?;
         drop(tauri::async_runtime::spawn(write_lines(stdin, queued)));
-        let (registered, holder) = if registry.generation(&page.label) == page.generation {
-            (Registered::ForPage, Holder::Page)
-        } else {
-            (Registered::Orphaned, Holder::Orphaned)
+        let is_same_page = registry.generation(&page.label) == page.generation;
+        let (registered, holder) = match held_by {
+            HeldBy::App => (Registered::Held, Holder::App),
+            HeldBy::Page if is_same_page => (Registered::Held, Holder::Page),
+            HeldBy::Page => (Registered::Orphaned, Holder::Orphaned),
         };
         registry.sessions.insert(
             session_id,

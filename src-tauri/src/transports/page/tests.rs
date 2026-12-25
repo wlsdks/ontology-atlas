@@ -252,6 +252,8 @@ impl Page {
             .manage(started_work::StartedWork::new(
                 crate::STARTED_WORK,
                 terminal_host::Terminals::default(),
+                agent_accounts::Accounts::default(),
+                terminal_host::SignIns::default(),
             ))
             .manage(door)
             .manage(acts::Labels::default())

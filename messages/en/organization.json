@@ -31,6 +31,8 @@
   "settle": "This is right",
   "ruledOutToast": "{count, plural, one {Ruled out the other answer} other {Ruled out the other # answers}}",
   "undo": "Undo",
+  "putBack": "Put back",
+  "putBackToast": "Put the answer back",
   "ruledOut": "Ruled out {date}",
   "replaced": "Replaced",
   "ended": "No longer exists",
@@ -951,7 +953,12 @@
     "alsoIn": "also used in {title}",
     "moreQuestions": "Show {count} to ask",
     "moreKnown": "Show {count} more on record",
-    "more": "Show {count} more"
+    "more": "Show {count} more",
+    "teach": "Teach the AI this work",
+    "taught": "Open what you taught",
+    "teachScope": "The AI only writes drafts. It does not send them to anyone or place orders.",
+    "subjectAnswers": "{subject} ({answers})",
+    "subjectsMore": "{subjects} and {count} more"
   },
   "pairs": {
     "label": "Which accounts differ",

@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
-import { chatLaneOf } from './agent-paths';
-import { chatAgentListOf, nextStepOf, selectedEntryOf } from './chat-agents';
+import { chatAgentListOf } from './chat-agents';
 
 /** As detection answers: a program found on this computer has its path. */
 const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
@@ -54,38 +53,5 @@ describe('chat agent list', () => {
     expect(ids(list.others)).toEqual(['gemini', 'zeta']);
     // Installed or not, the row says the one thing true of it here, never "Install needed".
     expect(new Set(list.others.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
-  });
-
-  it('keeps a selection that still exists, else falls back to the first on this computer, then the first of all', () => {
-    const list = chatAgentListOf([runtime('gemini', 'cli-missing'), runtime('zeta', 'ready')], AGENT_CLIENTS, true);
-    expect(selectedEntryOf(list, 'gemini')?.id).toBe('gemini');
-    expect(selectedEntryOf(list, 'gone')?.id).toBe('zeta');
-    expect(selectedEntryOf(chatAgentListOf([runtime('gemini', 'cli-missing')], AGENT_CLIENTS, true), null)?.id).toBe('gemini');
-    expect(selectedEntryOf({ chats: [], others: [] }, null)).toBeNull();
-  });
-});
-
-describe('next step', () => {
-  it('names one thing to do for each lane', () => {
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'ready'), true), false)).toBeNull();
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), false), false)).toBeNull();
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), true), false)).toBe('loginUnconfirmed');
-    expect(nextStepOf(chatLaneOf(runtime('codex-acp', 'node-missing'), true), false)).toBe('needsNode');
-    expect(nextStepOf(chatLaneOf(runtime('gemini', 'cli-unknown', { website: 'https://example.com' }), true), false)).toBe('cantDetect');
-  });
-
-  it('splits a sign-in by who holds it: the app, the terminal with a known command, or the agent\'s guide', () => {
-    const codex = chatLaneOf(runtime('codex-acp', 'login-needed', { website: 'https://example.com' }), true);
-    expect(nextStepOf(codex, true)).toBe('signInTerminal');
-    expect(nextStepOf(codex, false)).toBe('signInGuide');
-  });
-
-  it('points an agent to install to its own guide', () => {
-    expect(nextStepOf(chatLaneOf(runtime('gemini', 'cli-missing', { website: 'https://example.com' }), true), false)).toBe('installGuide');
-  });
-
-  it('sends an agent with no in-app chat to MCP', () => {
-    expect(nextStepOf(chatLaneOf(null, true), false)).toBe('noChat');
-    expect(nextStepOf(chatLaneOf(runtime('gemini', 'ready', { isolated: false }), true), false)).toBe('noChat');
   });
 });

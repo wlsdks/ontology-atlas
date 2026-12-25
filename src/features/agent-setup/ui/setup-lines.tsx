@@ -6,8 +6,8 @@ import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { sizeLabel, type SetupError, type SetupPlan } from '../model/agent-setup';
 import type { SetupProgress } from '../model/use-agent-setup';
 
-/** An install's failure in words, each saying what to do about it. */
-export function SetupErrorLine({ error }: { error: SetupError }) {
+/** An install's failure in words, each saying what to do about it; `unknown` stands for one nobody can name. */
+export function SetupErrorLine({ error, unknown }: { error: SetupError; unknown?: string }) {
   const t = useTranslations('agentSetup.error');
   const failureSentence = useFailureSentence();
   switch (error.code) {
@@ -29,7 +29,7 @@ export function SetupErrorLine({ error }: { error: SetupError }) {
     case 'noPermission':
       return t(error.code);
     case 'installFailed':
-      return failureSentence(error.detail, t('installFailed'), 'other-program').sentence;
+      return failureSentence(error.detail, unknown ?? t('installFailed'), 'other-program').sentence;
     case 'unsupported':
     case 'stopped':
     case 'planChanged':
