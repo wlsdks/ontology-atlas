@@ -1,3 +1,4 @@
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
@@ -105,7 +106,7 @@ export async function stopSetup(runtimeId: string): Promise<void> {
 export async function signInForTheApp(runtimeId: string, way: SignInWay): Promise<boolean> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
-  const checks = await invoke<{ id: string; state: string }[]>('acp_repair', { runtimeId, checkId: 'login', way });
+  const checks = await invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId: 'login', way });
   return !checks.some((check) => check.id === 'login' && check.state === 'problem');
 }
 
@@ -140,7 +141,7 @@ export async function removeSetup(runtimeId: string): Promise<RemovedSetup> {
 export async function signOutOfTheApp(runtimeId: string): Promise<RemovedSetup> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
-  const checks = await invoke<readonly { id: string; state: string }[]>('acp_reset_connection', { runtimeId });
+  const checks = await invoke<AcpCheck[]>('acp_reset_connection', { runtimeId });
   const login = checks.find((check) => check.id === 'login')?.state;
   return { nodeKept: null, chatsEnded: false, signedOut: login === 'problem' ? 'done' : login === 'ok' ? 'computer' : 'unknown' };
 }

@@ -7,7 +7,7 @@ import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import ko from '../../../../messages/ko.json';
-import type { AcpCheck } from '../model/acp-doctor';
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import { useAgentDoctor } from './use-agent-doctor';
 
 /** What the doctor shows before a download, and an install event that must outlive an older held one. */

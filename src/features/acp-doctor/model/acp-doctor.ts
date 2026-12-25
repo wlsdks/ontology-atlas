@@ -1,18 +1,8 @@
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /** Bridge to `src-tauri/src/acp/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
-
-/** 1:1 with Rust's `AcpCheck`. A new field turns the contract test red first. */
-export interface AcpCheck {
-  id: string;
-  state: 'ok' | 'problem' | 'unknown';
-  fixable: boolean;
-  /** An earlier step is blocked, so no action is recommended for this one; its state still shows. */
-  blocked: boolean;
-  /** A machine-measured fact (a path, a reason); never invented, so it may be absent. */
-  detail?: string | null;
-}
 
 export async function diagnoseAgent(runtimeId: string): Promise<AcpCheck[]> {
   const invoke = nativeInvoke();
