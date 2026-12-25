@@ -9,7 +9,8 @@
  * With `--log` the step's output goes to that file and only its cause is printed when it fails
  * (`step-output.mjs`); the file of a step that passed is removed.
  *
- * The step gets a process group of its own and no input. Its exit code is passed on, and is
+ * The step gets a process group of its own and no input. A program of that group that still runs after
+ * the step is ended, and fails a step that passed. Its exit code is passed on, and is
  * `SILENT_EXIT` when it was ended for silence.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
+import { describeLeft, endLeftPrograms, programsOfGroup } from './left-programs.mjs';
 import { failureExcerpt, retriedTests } from './step-output.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -134,7 +136,7 @@ async function endStep(pid, processes, graceMs) {
 const LAST_OUTPUT_MS = 1000;
 
 /** Resolves the step's exit code, or `SILENT_EXIT` once it and everything it started were ended. */
-export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, out = process.stdout, error = process.stderr }) {
+export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, timeToEndMs, out = process.stdout, error = process.stderr }) {
   const child = spawn(command, { shell: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const silence = createSilenceCounter();
   let ending = null;
@@ -163,6 +165,8 @@ export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, ou
   });
   clearInterval(ticking);
   await ending;
+  const left = ending || !signalGroup(child.pid, 0) ? [] : await endLeftPrograms(() => programsOfGroup(child.pid), { timeToEndMs });
+  if (left.length > 0) error.write(describeLeft(left));
   // Unreferenced, so a step whose output closed at once does not wait for the timer.
   await Promise.race([closed, new Promise((resolve) => { setTimeout(resolve, LAST_OUTPUT_MS).unref(); })]);
   child.stdout.destroy();
@@ -171,7 +175,7 @@ export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, ou
   if (endedCode === SILENT_EXIT) {
     error.write(`[focused-checks] ended after ${describeSilence(limitMs)} without output, with every process it started: ${command}\n${waitingFor}`);
   }
-  return endedCode ?? code;
+  return endedCode ?? (code || (left.length > 0 ? 1 : 0));
 }
 
 const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;

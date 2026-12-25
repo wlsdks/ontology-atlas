@@ -73,11 +73,21 @@ describe('a watched step', { skip: process.platform === 'win32' && 'the runner d
     assert.deepEqual([code, out.text(), error.text()], [3, 'said\n', 'warned\n']);
   });
 
-  it('does not wait for a process the step left running with its output open', async () => {
+  it('does not wait for a process that left the step\'s group with its output open', async () => {
     const out = sink();
-    const code = await runWatched('sleep 600 & echo $!', { limitMs: HANG_DETECTOR_MS, out: out.stream, error: sink().stream });
+    const command = node('const { pid } = require("node:child_process").spawn("sleep", ["600"], { detached: true, stdio: "inherit" }); console.log(pid); process.exit()');
+    const code = await runWatched(command, { limitMs: HANG_DETECTOR_MS, out: out.stream, error: sink().stream });
     process.kill(Number(out.text()), 'SIGKILL');
     assert.equal(code, 0);
+  });
+
+  it('fails a step that passed and left a program, names it and ends it', async () => {
+    const error = sink();
+    const code = await runWatched('sleep 62 & exit 0', { limitMs: 5 * MINUTE_MS, timeToEndMs: 100, out: sink().stream, error: error.stream });
+    assert.equal(code, 1);
+    const pid = Number(/^ {2}(\d+): sleep 62$/m.exec(error.text())[1]);
+    assert.equal(processRuns(pid), false);
+    assert.equal(await runWatched('sleep 0.2 & exit 0', { limitMs: 5 * MINUTE_MS, out: sink().stream, error: error.stream }), 0, 'one that ends by itself in time');
   });
 
   it('ends a silent step with every process it started, in other groups and past an ignored interrupt, and names the one it waited for', async (t) => {
