@@ -760,7 +760,8 @@ offers Undo, which returns it to the comparison. `organization_rule` answers whi
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. When one of them is no longer as the ruling left it,
-nothing is restored and a toast says so. Open questions name the role to ask. When the person
+nothing is restored and a toast says so. **Put back** beside an answer ruled out takes its newest
+ruling back the same way, whenever that was: Undo leaves with its toast. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. An open promise has Record the
 outcome beside its title, which stays in view ("Recording how a promise

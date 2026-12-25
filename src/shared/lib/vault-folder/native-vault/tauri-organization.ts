@@ -38,6 +38,8 @@ export interface OverviewAnswer {
   claims: OverviewClaim[];
   /** What identifies each claim that is not ruled out: what somebody who says it is not so was shown. */
   claimIds: string[];
+  /** Of an answer ruled out, the ruling `nativeOrganizationRestore` takes back. */
+  ruling?: OrganizationRuling;
 }
 
 export interface OverviewRelation {

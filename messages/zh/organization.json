@@ -31,6 +31,8 @@
   "settle": "这个是对的",
   "ruledOutToast": "已排除其他 {count} 个答案",
   "undo": "撤销",
+  "putBack": "取消排除",
+  "putBackToast": "已取消排除",
   "ruledOut": "{date} 已排除",
   "replaced": "已变更",
   "ended": "已不存在",

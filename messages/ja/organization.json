@@ -31,6 +31,8 @@
   "settle": "これが正しい",
   "ruledOutToast": "ほかの答え{count}件を除外しました",
   "undo": "元に戻す",
+  "putBack": "除外を取り消す",
+  "putBackToast": "除外を取り消しました",
   "ruledOut": "{date}に除外",
   "replaced": "変更",
   "ended": "なくなった",
