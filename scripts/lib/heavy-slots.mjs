@@ -61,12 +61,16 @@ export function slotCount(env = process.env, cores = availableParallelism()) {
  * 6.4 cores on average instead of 8.7 and took a third longer, with the same CPU seconds
  * (2026-12-20, load 11-16), so the cap lowers the peak that spins the fans, not the work. A number
  * the caller set stays; CI has the whole machine.
+ *
+ * nextest starts twice as many: each of its tests is a process of its own, and most of the app's wait
+ * for Git, a clock or another program. Six at once kept 3 cores busy for 206 s, twelve 6 cores for
+ * 107 s (2026-12-25).
  */
 export function shareOfMachine(env = process.env, cores = availableParallelism()) {
   if (env.CI) return {};
-  const share = String(Math.max(2, Math.floor((cores * 2) / 3 / slotCount(env, cores))));
-  return Object.fromEntries(['CARGO_BUILD_JOBS', 'NEXTEST_TEST_THREADS', 'RUST_TEST_THREADS', 'VITEST_MAX_WORKERS']
-    .filter((name) => !env[name]).map((name) => [name, share]));
+  const share = Math.max(2, Math.floor((cores * 2) / 3 / slotCount(env, cores)));
+  const shares = { CARGO_BUILD_JOBS: share, NEXTEST_TEST_THREADS: share * 2, RUST_TEST_THREADS: share, VITEST_MAX_WORKERS: share };
+  return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
