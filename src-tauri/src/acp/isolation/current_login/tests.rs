@@ -40,7 +40,9 @@ impl Computer {
 
     fn sign_in_here(&self) {
         std::fs::create_dir_all(self.folder().dir()).expect("the sign-in");
-        std::fs::write(self.folder().dir().join(".credentials.json"), "{}").expect("the sign-in");
+        for file in [".credentials.json", ".atlas-signed-in-here"] {
+            std::fs::write(self.folder().dir().join(file), "{}").expect("the sign-in");
+        }
     }
 }
 
@@ -100,6 +102,55 @@ fn a_sign_in_of_the_whole_computer_needs_none_here() {
     write_stand_in(&computer.cli, "exit 0");
     assert_eq!(computer.login(), Some(CurrentLogin::Computer));
     assert!(!computer.app_data.exists());
+}
+
+/// A sign-in that nobody made through Atlas (an older version's copy) is not used, though `claude`
+/// would answer with it.
+#[test]
+fn a_sign_in_without_the_mark_starts_nothing() {
+    let computer = Computer::new();
+    computer.sign_in_here();
+    let dir = computer.folder().dir();
+    std::fs::remove_file(dir.join(".atlas-signed-in-here")).unwrap();
+    assert_eq!(computer.login(), Some(CurrentLogin::SignedOut));
+    assert_eq!(
+        computer.folder().may_start(),
+        Err("sign-in-needed".to_owned())
+    );
+    assert!(!dir.join(".asked").exists(), "claude was asked about it");
+}
+
+/// An Anthropic Console sign-in lies outside Atlas's folder. It is named as the computer's also where
+/// Atlas signed in too, since signing Atlas's out leaves the chats signed in; and after that press
+/// the answer is still "signed in", so nothing may say "signed out" from the deletion alone.
+#[test]
+fn signing_out_does_not_hide_that_the_computer_is_signed_in() {
+    let computer = Computer::new();
+    let profile = computer.base.join("anthropic-default-profile");
+    std::fs::write(&profile, "made up").unwrap();
+    write_stand_in(
+        &computer.cli,
+        &format!(
+            "[ -e '{}' ] || [ -e \"$CLAUDE_CONFIG_DIR/.credentials.json\" ]",
+            profile.display()
+        ),
+    );
+    computer.sign_in_here();
+    assert_eq!(computer.login(), Some(CurrentLogin::Computer));
+    let sign_out = || {
+        let time = std::time::Duration::from_secs(3);
+        super::super::clear_app_folder("claude-acp", &computer.app_data, time).unwrap();
+    };
+    sign_out();
+    assert!(!computer.folder().dir().join(".credentials.json").exists());
+    assert_eq!(computer.login(), Some(CurrentLogin::Computer));
+    assert_eq!(computer.folder().may_start(), Ok(()));
+
+    std::fs::remove_file(&profile).unwrap();
+    computer.sign_in_here();
+    assert_eq!(computer.login(), Some(CurrentLogin::App));
+    sign_out();
+    assert_eq!(computer.login(), Some(CurrentLogin::SignedOut));
 }
 
 /// A sign-in made here that lapsed is the person's to renew: nothing else answers for it, and silence

@@ -2,7 +2,8 @@
 // `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml sign_in::bindings`.
 
 /**
- * Every way `claude auth login --help` offers (2.1.358). The person picks one; none is the default
- * here, since only they know which account pays.
+ * The ways that sign in Atlas's own folder and nothing else. The person picks one; none is the default
+ * here, since only they know which account pays. `claude auth login --console` is left out: it signs in
+ * the whole computer and can end its subscription sign-in, so people make that one in a terminal.
  */
-export type SignInWay = "plan" | "console" | "sso";
+export type SignInWay = "plan" | "sso";

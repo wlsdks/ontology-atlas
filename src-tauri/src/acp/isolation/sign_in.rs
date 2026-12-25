@@ -307,27 +307,25 @@ fn end_and_wait(attempt: Option<Arc<Attempt>>) -> Result<(), StillRunning> {
     }
 }
 
-/// Every way `claude auth login --help` offers (2.1.358). The person picks one; none is the default
-/// here, since only they know which account pays.
+/// The ways that sign in Atlas's own folder and nothing else. The person picks one; none is the default
+/// here, since only they know which account pays. `claude auth login --console` is left out: it signs in
+/// the whole computer and can end its subscription sign-in, so people make that one in a terminal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum SignInWay {
     /// A Claude subscription.
     Plan,
-    /// Anthropic Console, billed by use.
-    Console,
     /// The organization's own sign-in.
     Sso,
 }
 
 impl SignInWay {
-    pub(crate) const ALL: [Self; 3] = [Self::Plan, Self::Console, Self::Sso];
+    pub(crate) const ALL: [Self; 2] = [Self::Plan, Self::Sso];
 
     fn flag(self) -> &'static str {
         match self {
             Self::Plan => "--claudeai",
-            Self::Console => "--console",
             Self::Sso => "--sso",
         }
     }

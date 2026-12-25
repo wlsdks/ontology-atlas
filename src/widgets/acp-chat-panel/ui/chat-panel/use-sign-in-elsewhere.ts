@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
 
 import { signInHolder, type SignInHolder } from '@/features/acp-doctor';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { onAcpRuntimesChanged, onAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-/** Opens the chat again once Agents has signed this agent in; what was typed waits for its Send. */
+/** Opens the chat again once Agents has signed this agent in or found it signed in; what was typed waits for its Send. */
 export function useSignedInOnAgents({ runtimeId, needed, retry }: { runtimeId: string; needed: boolean; retry: () => void }) {
   const live = useLatestRef(retry);
-  useEffect(() => (needed ? onAcpRuntimesChanged((signedIn) => {
-    if (signedIn === runtimeId) live.current();
-  }) : undefined), [live, needed, runtimeId]);
+  useEffect(() => {
+    if (!needed) return undefined;
+    const open = (signedIn: string | null) => {
+      if (signedIn === runtimeId) live.current();
+    };
+    const stops = [onAcpRuntimesChanged(open), onAgentReady(open)];
+    return () => stops.forEach((stop) => stop());
+  }, [live, needed, runtimeId]);
 }
 
 /**

@@ -76,9 +76,10 @@ and the installer come from, refuses a command that differs from its line, and r
 when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with that
 step's own size, a bar that fills while Node.js arrives and only moves while npm works, since npm
-reports no bytes, and a Stop. When it ends the card on this page asks how to sign in: a Claude subscription, a
-company sign-in (SSO) or Anthropic Console, none chosen, because no browser opens before the person
-said how. Beside the map the same card ends in one button that opens Claude here, because this page
+reports no bytes, and a Stop. When it ends the card on this page asks how to sign in: a Claude subscription or a
+company sign-in (SSO), none chosen, because no browser opens before the person said how. One line below says that an
+Anthropic Console sign-in made in a terminal is used here too: Atlas offers none of its own, since that one signs in the whole
+computer and can end its Claude subscription sign-in. Beside the map the same card ends in one button that opens Claude here, because this page
 is the only place that signs in. While the browser is open the card asks every 3 seconds whether the
 sign-in landed. Then the page says that the chat can be opened, and opens none by itself. The card can open the sign-in page again, the same way, which
 takes the place of the one that waits, or cancel the sign-in, which it says is ending until it has. A
@@ -120,7 +121,7 @@ once (`npm config get cache`) and Atlas keeps the answer. One Node.js install ru
 **Whose sign-in.** Claude's chats sign in for themselves, in Atlas's own folder. No code of Atlas
 reads, copies, links or compares a Claude sign-in made in a terminal. Opening a screen changes nothing itself; it asks
 `claude` whether that folder is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in
-when Atlas's folder is, or when the sign-in is this computer's: a Console profile in the home folder, or an organization's
+when Atlas's folder is, or when the sign-in is this computer's: an Anthropic Console sign-in made in a terminal, or an organization's
 managed settings, answers in an empty folder too, so nobody is asked. Claude's page
 names which one its chats use. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
 the question, also when the app quits, because one ended halfway can sign a person out. No answer is not read as signed out,
@@ -133,12 +134,14 @@ Linux it is a file in the folder.
 **The copy older versions made.** Before 2026-12-25 Atlas copied the terminal's sign-in into its folder. The first time the
 folder is prepared after that, Atlas deletes that copy, and never signs it out, because it is the terminal's own. It deletes only
 the keychain item named after its own folder, or its own link to the terminal's file, and only when the person did not sign in there
-from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there. If the keychain does not let the copy go,
+from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there, but no chat uses
+a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude. If the keychain does not let the copy go,
 no chat starts on it, and it asks to connect Claude here.
 
-**Sign out** has a row of its own while Atlas holds a sign-in. After one question it deletes that sign-in from Atlas's folder and
+**Sign out** has a row of its own while the sign-in Atlas holds is the one its chats use. While the computer's own sign-in answers, the
+row says so and offers no Sign out. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
 ends its open chats, by the same path as Reconnect; the programs, past chats and the terminal's sign-in stay. It is a deletion on this
-computer, not `claude auth logout`.
+computer, not `claude auth logout`. Atlas then asks again, and says so when chats are still signed in through the computer or when it could not tell.
 
 **Remove** is one row that names what else Atlas holds of this agent: programs, with the sign-in,
 or a file an earlier press left. It is not offered because a keychain is silent, when
@@ -244,7 +247,7 @@ The latest figures per agent live in memory (`src/entities/agent-usage/`) and
 change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
-- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in here, which asks how first (the check in a chat leads to this page instead); the app then runs Claude Code's own `auth login` with that way (`--claudeai`, `--sso` or `--console`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
+- **Connection check** — Re-evaluate seven steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in here, which asks how first (the check in a chat leads to this page instead); the app then runs Claude Code's own `auth login` with that way (`--claudeai` or `--sso`) for its folder, and the person signs in in their browser or presses Cancel sign-in. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains

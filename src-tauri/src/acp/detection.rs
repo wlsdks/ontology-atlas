@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use machine_calls::program_search::joined_without_unjoinable;
 
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
-use super::isolation::{ClaudeFolder, CurrentLogin, chatted_before, isolation_for};
+use super::isolation::{ClaudeFolder, chatted_before, isolation_for};
 use super::launch::adapter_bin_name;
 use super::registry::{RegistryLaunch, registry};
 use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
@@ -209,9 +209,9 @@ pub(crate) fn detect_for_app(
         app_data_dir,
         path_env: &child_path.to_string_lossy(),
     };
-    claude.state = match folder.current_login() {
-        Some(CurrentLogin::SignedOut) => "login-needed",
-        Some(CurrentLogin::App | CurrentLogin::Computer) => "ready",
+    claude.state = match folder.chats_are_signed_in() {
+        Some(false) => "login-needed",
+        Some(true) => "ready",
         None => "login-unknown",
     }
     .to_string();

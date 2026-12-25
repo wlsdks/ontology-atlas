@@ -12,7 +12,7 @@ import zh from '../../../../messages/zh.json';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import { AgentSetupCard } from '../ui/AgentSetupCard';
-import { signInForTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SetupProgressEvent, type SignInState } from './agent-setup';
+import { signInForTheApp, signOutOfTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SetupProgressEvent, type SignInState } from './agent-setup';
 import { setRemoveError } from './remove-error';
 import { useSetupUnderWay } from './setup-under-way';
 import { forgetSheetRequest, requestSetupSheet } from './sheet-request';
@@ -63,7 +63,7 @@ function fakeComputer(first: SetupPlan) {
     signIn: vi.fn(() => new Promise<boolean>(() => undefined)),
     stopSignIn: vi.fn(async () => undefined),
     remove: vi.fn(async () => NOTHING_KEPT),
-    signOut: vi.fn(async () => ({ ...NOTHING_KEPT, signedOut: true })),
+    signOut: vi.fn(async () => ({ ...NOTHING_KEPT, signedOut: 'done' as const })),
     signInState: vi.fn(async (): Promise<SignInState> => {
       state.probes += 1;
       return state.browserDone ? 'signedIn' : 'waiting';
@@ -870,8 +870,16 @@ describe('AgentSetupCard, stopped', () => {
     expect(screen.getByTestId('agent-setup-remove').parentElement!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
   });
 
-  it('signs out of the chats alone after one question, and says so where the rows stood', async () => {
+  /** The answer after the deletion is what the person reads: the computer may be signed in some other way. */
+  it.each([
+    ['problem', en.agentSetup.signOut.done],
+    ['ok', en.agentSetup.signOut.doneComputer],
+    ['unknown', en.agentSetup.signOut.doneUnknown],
+  ])('signs out of the chats alone after one question, and a login that reads %s after it is told as it is', async (state, sentence) => {
     const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app', removes: { program: false, node: false, signIn: 'app' } } });
+    const asked = vi.fn(async () => [{ id: 'login', state }]);
+    native.invoke = asked as never;
+    deps.signOut = signOutOfTheApp;
     const Page = () => {
       const [removed, setRemoved] = useState<RemovedSetup | null>(null);
       return <AgentSetupCard runtimeId="claude-acp" removeOnly removed={removed} onRemoved={setRemoved} deps={deps} />;
@@ -880,12 +888,20 @@ describe('AgentSetupCard, stopped', () => {
     await settle();
     expect(screen.queryByTestId('agent-setup-remove'), 'nothing else is held').toBeNull();
     fireEvent.click(screen.getByTestId('agent-setup-sign-out'));
-    expect(deps.signOut).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('agent-setup-sign-out-confirmed'));
     await settle();
-    expect(deps.signOut).toHaveBeenCalledExactlyOnceWith('claude-acp');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('acp_reset_connection', { runtimeId: 'claude-acp' });
     expect(deps.remove).not.toHaveBeenCalled();
-    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(en.agentSetup.signOut.done);
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(sentence);
+  });
+
+  it('offers no Sign out while the computer\'s own sign-in answers, and says whose it is', async () => {
+    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'computer', removes: { program: true, node: true, signIn: 'app' } } });
+    render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" removeOnly deps={deps} /></IntlProvider>);
+    await settle();
+    expect(screen.queryByTestId('agent-setup-sign-out')).toBeNull();
+    expect(screen.getByTestId('agent-setup-signed-in-by-computer')).toHaveTextContent(en.agentSetup.signOut.computer);
   });
 
   it('says on Agents that Claude is set up to chat, not that it answers there', async () => {

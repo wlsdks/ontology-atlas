@@ -6,6 +6,7 @@ import ko from '../../../../messages/ko.json';
 import { forgetSheetRequest, requestSetupSheet } from '@/features/agent-setup';
 import { useSheetRequested } from '@/features/agent-setup/model/sheet-request';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
+import { onAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
@@ -184,6 +185,18 @@ describe('chat agents tab', () => {
     const calls = detection.calls;
     fireEvent.click(find);
     expect(detection.calls).toBe(calls + 1);
+  });
+
+  it('tells a waiting chat which agents answered signed in, and no other', async () => {
+    detection.list = [runtime('claude-acp', 'Claude', 'ready'), runtime('codex-acp', 'Codex', 'login-needed')];
+    const heard = vi.fn();
+    const stop = onAgentReady(heard);
+    await renderPage();
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+    fireEvent.click(await screen.findByTestId('agents-find-again'));
+    await waitFor(() => expect(heard.mock.calls.length).toBeGreaterThan(1));
+    stop();
+    expect(new Set(heard.mock.calls.flat())).toEqual(new Set(['claude-acp']));
   });
 
   it('reads the setup card again at Find agents again, so a Node.js installed meanwhile counts', async () => {

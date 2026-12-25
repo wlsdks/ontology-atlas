@@ -63,7 +63,8 @@ export function AgentRemoval({
   if (removed) return <Removed plan={plan} removed={removed} removing={removing} />;
   const words = wordsOf(plan);
   /* A silent keychain counts as holding a sign-in: the press asks it. */
-  const signedIn = (plan?.facts.removes.signIn ?? 'none') !== 'none';
+  const byComputer = plan?.facts.signIn === 'computer';
+  const signedIn = !byComputer && (plan?.facts.removes.signIn ?? 'none') !== 'none';
   const confirm = (act: () => void) => () => {
     setAsking(null);
     act();
@@ -77,6 +78,11 @@ export function AgentRemoval({
   return (
     <section data-testid="agent-setup-removal" className={BOX}>
       {error ? <RemoveErrorLine error={error} /> : null}
+      {byComputer ? (
+        <p data-testid="agent-setup-signed-in-by-computer" className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+          {tSignOut('computer')}
+        </p>
+      ) : null}
       {signedIn ? (
         <HeldRow label={tSignOut('row')}>
           <Button variant="outline" size="sm" className="shrink-0" data-testid="agent-setup-sign-out" disabled={removing} onClick={() => setAsking('signOut')}>
@@ -217,6 +223,9 @@ function RemoveErrorLine({ error }: { error: RemoveError }) {
   );
 }
 
+/** The deletion alone does not say that chats are signed out. */
+const SIGNED_OUT = { done: 'done', computer: 'doneComputer', unknown: 'doneUnknown' } as const;
+
 /** Stands where the row stood until the person leaves, picks another agent or sets it up again. */
 function Removed({ plan, removed, removing }: { plan: SetupPlan | null; removed: RemovedSetup; removing: boolean }) {
   const t = useTranslations('agentSetup.remove');
@@ -230,7 +239,7 @@ function Removed({ plan, removed, removing }: { plan: SetupPlan | null; removed:
     <div ref={line} tabIndex={-1} role="status" data-testid="agent-setup-removed" className={`${BOX} outline-hidden`}>
       <div className="grid min-h-8 min-w-0 grid-cols-[auto_minmax(0,1fr)] content-center items-baseline gap-x-2 gap-y-0.5 break-keep text-body leading-prose">
         <Check size={ICON_SIZE.sm} aria-hidden className="self-center text-[color:var(--color-success-text-a90)]" />
-        <p className="text-[color:var(--color-text-primary)]">{removed.signedOut ? tSignOut('done') : t('done')}</p>
+        <p className="text-[color:var(--color-text-primary)]">{removed.signedOut ? tSignOut(SIGNED_OUT[removed.signedOut]) : t('done')}</p>
         {removed.nodeKept ? (
           <p className="col-start-2 text-[color:var(--color-text-secondary)]">{t(removed.nodeKept.because === 'inUse' ? 'doneNodeInUse' : 'doneNode')}</p>
         ) : null}
