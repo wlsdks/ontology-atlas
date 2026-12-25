@@ -4,6 +4,7 @@
 
 pub(crate) mod bounded_command;
 pub(crate) mod clearing;
+mod conversations;
 pub(crate) mod detection;
 pub(crate) mod doctor;
 pub(crate) mod install;
