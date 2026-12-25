@@ -546,6 +546,28 @@ fn a_shell_that_never_reads_its_startup_files_to_the_end_is_ended_by_force() {
 }
 
 #[test]
+fn a_shell_stuck_before_a_start_does_not_hold_back_the_next_press() {
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", CLAUDE);
+    home.startup("trap '' HUP; while [ -e $HOME/stuck ]; do sleep 0.05; done");
+    fs::write(home.at("stuck"), "").unwrap();
+    let sign_ins = home.sign_ins(Limits {
+        startup_before_a_start: Duration::from_secs(1),
+        ..Limits::default()
+    });
+    let before_a_start = Question {
+        folder: Some(home.at("bin")),
+        ..CLAUDE_ASKED
+    };
+    let told = sign_ins.ask(&before_a_start, Duration::from_secs(10));
+    assert_eq!(told, Some(Answered::NoShell));
+    fs::remove_file(home.at("stuck")).unwrap();
+    sign_ins.forget_answered(&before_a_start);
+    let told = sign_ins.ask(&before_a_start, Duration::from_secs(10));
+    assert!(matches!(told, Some(Answered::Program { .. })), "{told:?}");
+}
+
+#[test]
 fn a_start_takes_no_answer_from_before_but_waits_for_a_question_that_runs() {
     let home = Home::new("/bin/zsh");
     home.tool("claude", CLAUDE);
