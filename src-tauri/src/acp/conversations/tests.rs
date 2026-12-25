@@ -51,6 +51,7 @@ struct StandIn {
     /// A file keeps an allow that it was not told to ask about.
     keeps_an_allow: Arc<AtomicBool>,
     asking: Arc<Mutex<Vec<Asking>>>,
+    orphans_ended: Arc<AtomicU32>,
     written: mpsc::Sender<Value>,
     listeners: mpsc::Sender<(String, Listener)>,
     ended: Arc<Mutex<Vec<String>>>,
@@ -124,6 +125,10 @@ impl Programs for StandIn {
         self.keeps_an_allow.load(Ordering::Relaxed)
     }
 
+    fn end_orphans(&self) {
+        self.orphans_ended.fetch_add(1, Ordering::Relaxed);
+    }
+
     fn end(&self, session: &str) -> Result<(), String> {
         self.ended.lock().unwrap().push(session.to_string());
         self.reached(Reach::End);
@@ -165,6 +170,7 @@ impl App {
             refuses_to_start: Arc::default(),
             keeps_an_allow: Arc::default(),
             asking: Arc::default(),
+            orphans_ended: Arc::default(),
             written: says,
             listeners: listens,
             ended: Arc::default(),
@@ -517,6 +523,16 @@ fn every_write_asks_from_the_moment_the_person_says_so_in_what_begins_later_too(
     let card = app.card(&talk);
     app.presses(&talk, card, "reject").unwrap();
     assert_eq!(app.answered(7), "reject");
+}
+
+#[test]
+fn the_setting_ends_the_agents_no_page_holds_as_it_goes_on() {
+    let app = App::new("orphans");
+    let ended = || app.programs.orphans_ended.load(Ordering::Relaxed);
+    app.cue("agents_asking", &json!({ "everyWrite": false }));
+    assert_eq!(ended(), 0, "one that works by the rule was ended");
+    app.cue("agents_asking", &json!({ "everyWrite": true }));
+    assert_eq!(ended(), 1);
 }
 
 #[test]

@@ -66,6 +66,8 @@ pub(crate) trait Programs: Send + Sync {
     fn send(&self, session: &str, line: String) -> Sent;
     /// Whether it may write without a question by an allow it keeps in a file. Blocks: it reads the file.
     fn keeps_an_allow(&self, session: &str) -> bool;
+    /// Ends each program whose page is gone, held by a conversation or not. Never waits.
+    fn end_orphans(&self);
     /// Blocks until its whole process group is gone.
     fn end(&self, session: &str) -> Result<(), String>;
 }
@@ -105,6 +107,10 @@ impl Programs for AppHandle {
 
     fn keeps_an_allow(&self, session: &str) -> bool {
         self.state::<AcpSessions>().keeps_an_allow(session)
+    }
+
+    fn end_orphans(&self) {
+        super::ending::end_orphans(self);
     }
 
     fn end(&self, session: &str) -> Result<(), String> {

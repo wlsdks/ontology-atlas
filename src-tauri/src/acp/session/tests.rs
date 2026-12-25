@@ -666,6 +666,29 @@ fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
     assert!(!sessions.contains("working"));
 }
 
+/// A page that loads anew holds no agent of the page before it, so it can neither ask for one nor stop it.
+#[test]
+fn an_orphan_that_works_is_ended_where_every_write_is_to_ask() {
+    let sessions = sessions_in_windows(&[("left", 87, "main"), ("other", 88, "second")]);
+    for session in ["left", "other"] {
+        let prompt = request("1", "session/prompt");
+        assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
+    }
+    assert!(sessions.orphans().unwrap().is_empty());
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert!(ending.is_empty(), "it was to end its turn");
+
+    let ended = Mutex::new(Vec::new());
+    let record = |key: ProcessKey| {
+        ended.lock().unwrap().push(key.pid());
+        Ok(())
+    };
+    let orphans = sessions.orphans().unwrap();
+    assert_eq!(sessions.end_each(orphans, record), Ok(()));
+    assert_eq!(ended_pids(&ended), vec![87]);
+    assert!(sessions.contains("other"));
+}
+
 /// An orphan kept for its turn is ended once the agent answers its last prompt: no page will
 /// send it another. One with a second prompt still in flight runs on.
 #[test]

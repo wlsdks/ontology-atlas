@@ -8,7 +8,7 @@ export interface ConversationsOperations {
   agent_programs_in_app: { kind: 'fetch'; input: AgentProgramsInAppInput; output: ProgramsInApp; code: never };
   /** Stops the turn an agent works on, whatever waits before it. */
   agent_turn_stop: { kind: 'cue'; input: AgentTurnStopInput; output: null; code: 'conversation-gone' };
-  /** Tells the conversations the app holds whether every write of an agent asks. */
+  /** Tells the app whether every write of an agent asks. */
   agents_asking: { kind: 'cue'; input: AgentsAskingInput; output: null; code: never };
 }
 

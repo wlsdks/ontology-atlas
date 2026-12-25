@@ -22,7 +22,13 @@ impl Conversations {
     }
 
     /// One that begins meanwhile looks for itself once it runs.
-    pub(super) fn end_each_that_keeps_an_allow(&self) {
+    pub(super) fn end_each_that_may_write_unasked(&self) {
+        if self.asking() != Asking::EveryWrite {
+            return;
+        }
+        if let Some(needs) = self.needs() {
+            needs.programs.end_orphans();
+        }
         let conversations = self.clone();
         drop(spawn_blocking(move || {
             for conversation in conversations.all() {
