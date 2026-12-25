@@ -1,5 +1,8 @@
 //! A Unix call with no safe form, for tests alone: `Command` can hold a start only in `pre_exec`.
 
+#[cfg(test)]
+mod held_start_tests;
+
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 

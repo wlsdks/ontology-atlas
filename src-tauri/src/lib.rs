@@ -3,7 +3,7 @@
     reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
               holds only the agent turn's tree, which denies it again (`crates/vault-agent/src/llm/agent_turn.rs`)"
 )]
-// `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
+// `unsafe` lives only in `app_shell/system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
 // descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
 // outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
@@ -23,10 +23,16 @@ use connected_code::code_reader;
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
+use model_calls::meaning;
+// All the updater may ask of the network: one GET.
+use model_calls::{
+    fetch::Get,
+    http::{Flow, Receive, Stop},
+};
 use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
-use vault_agent::{agent_setup, jev, vault_agent_tools};
+use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
 use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
 };
@@ -51,8 +57,6 @@ mod act_crash_tests;
 mod app_shell;
 #[cfg(test)]
 mod area_crates;
-mod blocking;
-mod child_process;
 mod compositions;
 mod features;
 mod git;
@@ -62,18 +66,15 @@ mod keychain_scan;
 mod layout_golden_tests;
 #[cfg(test)]
 mod library_bindings_tests;
-mod llm;
-mod secrets;
-#[allow(unsafe_code)]
-mod system_calls;
+#[cfg(test)]
+mod model_commands_tests;
+#[cfg(test)]
+mod no_console;
 mod transports;
 #[cfg(test)]
 mod tree_facts_bindings_tests;
 #[cfg(test)]
 mod unsafe_confined;
-mod update_install;
-mod update_offer;
-mod webview_verify;
 #[cfg(test)]
 mod work_screen_tests;
 
@@ -91,6 +92,12 @@ use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
 use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
+use app_shell::webview_verify::stays_out_of_sight;
+use app_shell::webview_verify::{
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
+    map_entry_diagnostic, starts_without_a_window, write_verify_line,
+};
+#[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
     GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
@@ -98,14 +105,10 @@ use app_shell::window::{
     show_main_window,
 };
 use vault::VaultWatcherState;
-#[cfg(target_os = "macos")]
-use webview_verify::stays_out_of_sight;
-pub(crate) use webview_verify::write_verify_line;
-use webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
-    map_entry_diagnostic, starts_without_a_window,
-};
 
+// A release whose keys go to the store in memory would lose each of them as it quits.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!model_calls::secrets::KEYS_STAND_IN);
 // A release that has the vault's `test-hooks` would open a folder nobody granted.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
@@ -317,12 +320,22 @@ const DEFAULT_APP_LOCALE: &str = "en";
 const MALLOC_LARGE_CACHE_ENV: &str = "MallocLargeCache";
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::meaning::is_embed_worker(args)
+    meaning::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::meaning::run_embed_worker()
+    meaning::run_embed_worker()
+}
+
+/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
+/// say that a key is saved, and lose it on quitting.
+fn refuse_a_store_in_memory() {
+    let is_in_memory = model_calls::secrets::KEYS_STAND_IN;
+    assert!(
+        !is_in_memory,
+        "this build is for tests and keeps no keys: start the app with `pnpm desktop:dev`"
+    );
 }
 
 #[expect(
@@ -333,14 +346,14 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
-    secrets::refuse_a_store_in_memory();
+    refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
     git_calls::refuse_the_git_of_a_test();
     acp::isolation::refuse_the_keychain_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
-    system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
+    app_shell::system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
-        system_calls::environment::set_before_any_thread(
+        app_shell::system_calls::environment::set_before_any_thread(
             "PATH",
             acp::detection::search_path::sanitized_process_path(&path),
         );
@@ -348,16 +361,16 @@ pub fn run() {
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
     if app_shell::webkit_graphics::would_paint_a_blank_window() {
-        system_calls::environment::set_before_any_thread(
+        app_shell::system_calls::environment::set_before_any_thread(
             app_shell::webkit_graphics::WEBKIT_DMABUF_ENV,
             "1",
         );
     }
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
-    system_calls::macos::typed_text::keep_typed_text_as_typed();
+    app_shell::system_calls::macos::typed_text::keep_typed_text_as_typed();
     // Before the updater plugin's first check, which builds a client of its own.
-    llm::install_tls_provider();
+    model_calls::http::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
     if starts_without_a_window() {
@@ -444,7 +457,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_updater::Builder::new()
                 .default_version_comparator(|current, remote| {
-                    update_offer::offers_update(&current, &remote.version)
+                    app_shell::update_offer::offers_update(&current, &remote.version)
                 })
                 .build(),
         )
@@ -557,7 +570,7 @@ pub fn run() {
                     .keep_in(&store);
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
-                let launched = webview_verify::launch_folders();
+                let launched = app_shell::webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
@@ -578,7 +591,7 @@ pub fn run() {
                 );
             }
 
-            update_install::grant_in_place_install(
+            app_shell::update_install::grant_in_place_install(
                 app.handle(),
                 tauri::utils::platform::bundle_type().as_ref(),
             )?;
@@ -645,7 +658,7 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(
+                app_shell::webview_verify::spawn_webview_verify(
                     &window,
                     vault::launch::grant_launch_vault_root,
                 );
@@ -663,9 +676,9 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
-            update_offer::update_required_system_version,
-            update_install::update_install_target,
-            update_install::update_download_package,
+            app_shell::update_offer::update_required_system_version,
+            app_shell::update_install::update_install_target,
+            app_shell::update_install::update_download_package,
             acp::runtime::acp_node_plan,
             acp::runtime::acp_install_node,
             acp::runtime::acp_install_plan,
@@ -902,9 +915,9 @@ pub fn run() {
             open_vault::commands::open_vault_doc_dates,
             open_vault::commands::open_vault_tree_facts,
             app_shell::app_log::log_webview_error,
-            secrets::secret_set,
-            secrets::secret_status,
-            secrets::secret_clear,
+            llm::commands::secret_set,
+            llm::commands::secret_status,
+            llm::commands::secret_clear,
             jev::jev_secret_set,
             jev::jev_secret_status,
             jev::jev_secret_clear,
@@ -1144,7 +1157,7 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        finish_work(door, blocking::EXIT_DRAIN_LIMIT, git::end_runs())
+        finish_work(door, actor_kit::blocking::EXIT_DRAIN_LIMIT, git::end_runs())
     } else {
         CutShort::NOTHING
     }
@@ -1290,7 +1303,7 @@ mod shutdown_tests {
         );
         assert_eq!(shutdown_for(&RunEvent::Ready, false), Shutdown::None);
         let mut stopped = false;
-        assert!(!crate::blocking::is_closing());
+        assert!(!actor_kit::blocking::is_closing());
         assert_eq!(
             shut_down(
                 shutdown_for(&RunEvent::Exit, true),
@@ -1303,7 +1316,7 @@ mod shutdown_tests {
         );
         assert!(stopped);
         assert!(
-            crate::blocking::is_closing(),
+            actor_kit::blocking::is_closing(),
             "exit returned without waiting for running file or keychain work"
         );
     }
@@ -1333,7 +1346,7 @@ mod shutdown_tests {
             CutShort::NOTHING
         );
         assert!(!stopped);
-        assert!(!crate::blocking::is_closing());
+        assert!(!actor_kit::blocking::is_closing());
     }
 
     /// The door is closed before this closure and drained after it. The tests of build output prove what
@@ -1476,7 +1489,7 @@ mod startup_tests {
             "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",
             "manage(git::ToolReplies(vault_agent_tools::replies_sent_in))",
-            "letlaunched=webview_verify::launch_folders();",
+            "letlaunched=app_shell::webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",
         ];

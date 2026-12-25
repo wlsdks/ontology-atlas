@@ -7824,6 +7824,7 @@ dependencies = [
  "agent-undo",
  "answer-format",
  "atlas-contract",
+ "command-pool",
  "confined-files",
  "futures-util",
  "git-calls",

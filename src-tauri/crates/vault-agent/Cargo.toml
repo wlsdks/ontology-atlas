@@ -25,6 +25,8 @@ actor-kit = { path = "../actor-kit" }
 agent-undo = { path = "../agent-undo" }
 answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
+# Where the commands of a key wait for the system's key store.
+command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }

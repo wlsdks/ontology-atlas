@@ -15,7 +15,7 @@ use terminal_host::{Answered, By, Question, SignIns, Tool};
 use uuid::Uuid;
 
 use super::started_work::Told;
-use crate::blocking::run_blocking;
+use command_pool::run_blocking;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 

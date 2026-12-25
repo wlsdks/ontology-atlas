@@ -437,24 +437,10 @@ spelled_before_the_rules = [
 ]
 
 modules = [
-  "blocking",
-  "child_process",
   "git",
-  "llm",
-  "secrets",
-  "system_calls",
-  "update_install",
-  "update_offer",
-  "webview_verify",
 ]
 
 edges = [
-  "app_shell -> blocking",
-  "app_shell -> child_process",
-  "app_shell -> system_calls",
-  "app_shell -> webview_verify",
-  "secrets -> blocking",
-  "update_install -> llm",
 ]
 
 area_edges = [

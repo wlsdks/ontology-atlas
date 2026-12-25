@@ -1,3 +1,5 @@
+//! The commands that ask a model stand in several crates; what holds of all of them is held here.
+
 use std::fs;
 use std::path::Path;
 
@@ -5,8 +7,7 @@ use std::path::Path;
 fn no_command_here_hands_the_key_back_to_the_webview() {
     // Each command is bound to its return type; the bare String is the request id, never a key.
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut files = vec![fs::read_to_string(root.join("llm.rs")).unwrap()];
-    production_sources(&root.join("llm"), &mut files);
+    let mut files = Vec::new();
     let of_the_turn = root.join("../crates/vault-agent/src");
     files.push(fs::read_to_string(of_the_turn.join("llm.rs")).unwrap());
     production_sources(&of_the_turn.join("llm"), &mut files);
@@ -30,11 +31,14 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     }
     assert_eq!(
         signatures.len(),
-        9,
-        "only the vault/source connection probes, the source briefing, the agent turn and its \
+        12,
+        "only the saving, telling and erasing of a key, the vault/source connection probes, the source briefing, the agent turn and its \
          gate, the Compile turn, and request prepare/cancel"
     );
     let allowed = [
+        ("fn secret_set(", "Result<SecretStatus, String>"),
+        ("fn secret_status(", "Result<SecretStatus, String>"),
+        ("fn secret_clear(", "Result<SecretStatus, String>"),
         ("fn secret_verify(", "Result<LlmVerifyResult, String>"),
         ("fn source_model_verify(", "Result<LlmVerifyResult, String>"),
         (

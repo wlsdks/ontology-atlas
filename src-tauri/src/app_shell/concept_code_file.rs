@@ -8,7 +8,7 @@ use std::pin::Pin;
 use folder_answers::evidence::{ConceptCodeFolder, LinkedCodeFile};
 use serde::Deserialize;
 
-use crate::blocking::run_blocking;
+use command_pool::run_blocking;
 
 /// The concept has no code folder that can be read now, or got another while the chooser was open.
 const NO_FOLDER: &str = "concept-code-file-no-folder";

@@ -6,4 +6,5 @@
 pub use super::agent_turn::command::*;
 pub use super::agent_turn::compile::command::*;
 pub use super::requests::*;
+pub use super::secrets::*;
 pub use super::verify::*;

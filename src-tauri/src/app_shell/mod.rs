@@ -19,12 +19,17 @@ pub(crate) mod projects_folder;
 pub(crate) mod quit;
 pub(crate) mod save_text_file;
 pub(crate) mod started_work;
+#[allow(unsafe_code)]
+pub(crate) mod system_calls;
 pub(crate) mod terminal;
 pub(crate) mod title_bar;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;
+pub(crate) mod update_install;
+pub(crate) mod update_offer;
 #[cfg(any(target_os = "linux", test))]
 pub(crate) mod webkit_graphics;
+pub(crate) mod webview_verify;
 pub(crate) mod window;
 
 pub(crate) use atlas_contract::coded_error::reveal_failure;
@@ -131,7 +136,7 @@ pub(crate) fn select_in_finder(path: &Path) -> Result<(), String> {
 
 #[cfg(target_os = "macos")]
 fn finished_opening(command: Command, limit: std::time::Duration) -> Result<(), String> {
-    use crate::child_process::command_output::{CaptureError, run_to_exit};
+    use machine_calls::command_output::{CaptureError, run_to_exit};
     const MAX_BYTES: u64 = 64 * 1024;
     match run_to_exit(command, limit, MAX_BYTES) {
         Ok((status, _)) if status.success() => Ok(()),

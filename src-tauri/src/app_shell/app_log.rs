@@ -9,7 +9,7 @@ pub(crate) async fn reveal_app_log_dir(app: AppHandle) -> Result<(), String> {
         .path()
         .app_log_dir()
         .map_err(|err| super::reveal_failure(err.to_string()))?;
-    crate::blocking::run_blocking(move || reveal_log_dir(dir).map_err(super::reveal_failure)).await
+    command_pool::run_blocking(move || reveal_log_dir(dir).map_err(super::reveal_failure)).await
 }
 
 fn reveal_log_dir(dir: PathBuf) -> Result<(), String> {
