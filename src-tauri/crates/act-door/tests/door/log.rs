@@ -137,7 +137,7 @@ fn a_target_the_disk_refused_is_never_begun_by_the_same_press() {
         let _full = FaultRun::under(&log_of(&data), 1, Fault::DiskFull);
         atlas.pressed(&offer)
     };
-    let refused = not_done("cannot-record", "outside", &json!({ "kind": "never" }));
+    let refused = not_done(&offer, "cannot-record", "outside");
     assert_eq!(told, Ok(json!([refused.clone(), refused])));
     assert_eq!(atlas.pressed(&offer), told, "there is room again");
     assert_eq!(atlas.effects(), 0);

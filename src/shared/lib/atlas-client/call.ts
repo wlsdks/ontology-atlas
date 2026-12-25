@@ -28,8 +28,8 @@ export type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extend
 /** What any ask can fail with: a code of Rust's dispatcher, or the one the page makes below. */
 export type SharedCode = DoorCode | 'bridge-broken';
 
-/** A failure by its closed set of codes. */
-export type Failed<Code extends string = SharedCode> = OperationFailure & { code: Code };
+/** A failure by its closed set of codes. `requestId` is in the logs too, and absent of an ask Rust never heard. */
+export type Failed<Code extends string = SharedCode> = OperationFailure & { code: Code; requestId?: string };
 
 /**
  * What became of an ask. A caller cannot use the value without asking whether it failed. An

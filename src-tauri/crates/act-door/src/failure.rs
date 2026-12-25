@@ -2,9 +2,34 @@ use std::io;
 use std::time::Duration;
 
 use atlas_contract::{DoorCode, FailureClass, FailureCode, Millis, OperationFailure, Retry};
+use serde::{Serialize, Serializer};
+
+use crate::RequestId;
 
 /// The wait for something that is only starting. A late read says its own.
 const SOON: Duration = Duration::from_millis(250);
+
+/// What a caller is told of an ask that did not happen, by which its lines in the logs are found.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToldFailure {
+    #[serde(flatten)]
+    failure: OperationFailure,
+    #[serde(serialize_with = "as_text")]
+    request_id: RequestId,
+}
+
+impl ToldFailure {
+    /// The same ask never can: only a new one helps.
+    pub(crate) fn for_good(mut self) -> Self {
+        self.failure.retry = Retry::Never;
+        self
+    }
+}
+
+fn as_text<S: Serializer>(request: &RequestId, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(request)
+}
 
 /// Why a dispatched call did not happen.
 #[derive(Debug, thiserror::Error)]
@@ -90,6 +115,13 @@ impl Failure {
     }
 
     /// What a transport sends its caller.
+    pub fn told_of(&self, request: RequestId) -> ToldFailure {
+        ToldFailure {
+            failure: self.told(),
+            request_id: request,
+        }
+    }
+
     pub fn told(&self) -> OperationFailure {
         OperationFailure {
             code: self.code(),

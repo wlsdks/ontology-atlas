@@ -122,7 +122,7 @@ fn what_changed_since_the_offer_is_left_alone() {
     let offer = atlas.offer(1, "add");
     atlas.world.change_the_number();
     let told = atlas.pressed(&offer).unwrap();
-    let changed = not_done("target-changed", "changed", &json!({ "kind": "never" }));
+    let changed = not_done(&offer, "target-changed", "changed");
     assert_eq!(told, json!([changed]));
     assert_eq!(atlas.effects(), 0);
     assert_eq!(atlas.log(), ["will", "target-changed"]);
@@ -147,7 +147,7 @@ fn an_act_that_refuses_a_target_says_so_in_its_own_code() {
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer_of("probe_alone", &json!({ "isRefused": true }));
     let told = atlas.pressed(&offer).unwrap();
-    let refused = not_done("probe-refused", "outside", &json!({ "kind": "never" }));
+    let refused = not_done(&offer, "probe-refused", "outside");
     assert_eq!(told, json!([refused]));
     assert_eq!(atlas.log(), ["will", "probe-refused"]);
 }
