@@ -113,6 +113,16 @@ fn reads_a_window_of_a_file_in_the_connected_folder() {
 
 #[cfg(unix)]
 #[test]
+fn a_secret_written_out_in_a_file_is_hidden() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.put("notes.txt", "one\nAPI_KEY=swordfish\n");
+    let lines = f.read("notes.txt").unwrap().lines;
+    assert_eq!(lines, ["one", "API_KEY=••••"]);
+}
+
+#[cfg(unix)]
+#[test]
 fn reads_a_hangul_path_as_it_is_on_disk() {
     let f = Fixture::new();
     let _scope = f.grant();

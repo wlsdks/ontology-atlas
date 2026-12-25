@@ -519,7 +519,7 @@ fn a_stopped_read_ends_at_once_kills_its_git_and_starts_no_other() {
     let bin = base.join("bin");
     std::fs::create_dir(&bin).expect("bin");
     let started = base.join("started");
-    support::write_stand_in(
+    test_git_settings::write_stand_in(
         &bin.join("git"),
         &format!(
             "case \" $* \" in *' log '*) echo $$ > '{0}.part'; mv '{0}.part' '{0}'; while kill -0 {2}; do sleep 0.2; done; exit;; esac\nexec '{1}' \"$@\"",

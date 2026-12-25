@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, t
 
 import { cn } from "@/shared/lib/cn";
 
+import { CodeLineText } from "../authored-text/code-line-text";
 import { linesHeight } from "./lines-height";
 
 export interface ChangedLine {
@@ -129,10 +130,10 @@ const Line = memo(function Line({ line, labels, measured, isOneKind }: { line: C
         {line.pieces.map((piece, at) =>
           piece.marked && kind ? (
             <mark key={at} className={MARK[kind]}>
-              {piece.text}
+              <CodeLineText line={piece.text} />
             </mark>
           ) : (
-            piece.text
+            <CodeLineText key={at} line={piece.text} />
           ),
         )}
         {/* An empty line still holds its row, and stays a line in a copy. */}

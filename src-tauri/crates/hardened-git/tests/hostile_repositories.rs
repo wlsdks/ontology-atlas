@@ -156,7 +156,7 @@ mod executing_config {
             real.trim(),
             count = count.display(),
         );
-        support::write_stand_in(&program, &body);
+        test_git_settings::write_stand_in(&program, &body);
         let mut environment = isolated_environment();
         environment.retain(|(name, _)| name != "PATH");
         environment.push(("PATH".into(), folder.into()));
@@ -253,7 +253,7 @@ mod executing_config {
             empty.display(),
             plain_git(base.path(), &["--exec-path"]).trim(),
         );
-        support::write_stand_in(&folder.join("git"), &body);
+        test_git_settings::write_stand_in(&folder.join("git"), &body);
         let mut environment = isolated_environment();
         environment.retain(|(name, _)| name != "PATH");
         environment.push(("PATH".into(), folder.into()));
@@ -838,7 +838,7 @@ fn the_questions_before_a_run_count_against_its_timeout() {
     support::plain_git(&repo, &["config", "filter.x.clean", "cat"]);
     let slow = base.join("slow");
     std::fs::create_dir_all(&slow).expect("folder");
-    support::write_stand_in(
+    test_git_settings::write_stand_in(
         &slow.join("git"),
         "sleep 1\nPATH=${PATH#*:} exec git \"$@\"",
     );

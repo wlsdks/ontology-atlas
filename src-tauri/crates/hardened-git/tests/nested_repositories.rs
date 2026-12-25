@@ -475,7 +475,8 @@ fn a_submodule_is_found_whatever_else_its_mode_says() {
 mod planted_programs {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
-    use support::{plain_git_lenient, write_stand_in};
+    use support::plain_git_lenient;
+    use test_git_settings::write_stand_in;
 
     /// Starting a `git` for each submodule would take longer than the `git status` it guards.
     #[test]

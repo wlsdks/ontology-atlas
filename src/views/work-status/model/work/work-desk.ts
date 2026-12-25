@@ -180,6 +180,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   const tidied = new Set<string>();
   const numbers = new Map<string, number>();
   let asked = 0;
+  /**
+   * Tasks whose Continue was pressed, until a list asked after its answer (this number) is taken: the button
+   * stands that long, and a second press on it would be refused for the agent the first one opened.
+   */
+  const continuing = new Map<string, number>();
 
   function set(next: Partial<DeskState>) {
     state = { ...state, ...next };
@@ -244,6 +249,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const told = await link.list();
     // An answer that a later question overtook says what was, not what is.
     if (turn !== asked) return;
+    for (const [id, answeredAt] of continuing) if (turn > answeredAt) continuing.delete(id);
     if (told.is === 'done') take(told.value);
     // Another system has no task, which is known, and not still being asked.
     else if (told.why.is === 'notSupportedHere' && state.tasks === null) take([]);
@@ -314,21 +320,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return told.is === 'done' ? told.value : null;
   }
 
-  /** The Continue under way, by task. */
-  const continuing = new Map<string, Promise<void>>();
-
-  /** A second press while the first is under way is the same wish: asked again, Rust would refuse it, and the refusal would stay. */
-  function continueTask(id: string): Promise<void> {
-    const underWay = continuing.get(id) ?? goOnWith(id).finally(() => continuing.delete(id));
-    continuing.set(id, underWay);
-    return underWay;
-  }
-
-  async function goOnWith(id: string) {
+  async function continueTask(id: string) {
+    if (continuing.has(id)) return;
+    continuing.set(id, Infinity);
+    const ask: typeof link.continueTask = async (...parts) => {
+      try {
+        return await link.continueTask(...parts);
+      } finally {
+        continuing.set(id, asked);
+      }
+    };
     const task = taskOf(id);
     // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
     const isReopened = task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
-    const terminal = await openAnother(id, task && agentTerminalOf(task), link.continueTask);
+    const terminal = await openAnother(id, task && agentTerminalOf(task), ask);
     if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
   }
 

@@ -170,7 +170,8 @@ since it, and the sentences that lean on it: first the capabilities a changed
 element belongs to, which a question to the agent carries too. Lines are read
 when the page opens, under the sentence and the file's name, which stand there
 at once; **Still right** waits for them. Git's reader withholds them when they may hold a secret,
-and then nothing of that file is shown or sent. A change without lines to show,
+and then nothing of that file is shown or sent; a secret written out in another file is
+[hidden in its line](../git.md#secrets-in-shown-code). A change without lines to show,
 such as one of spaces alone, leaves the code as it is now.
 
 Three things answer a finding:

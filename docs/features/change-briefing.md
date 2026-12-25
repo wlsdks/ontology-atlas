@@ -83,7 +83,8 @@ the newest work is shown.
   newer work starts afresh.
 - A long change is previewed from its first change outside the imports, two lines above it
   (`model/patch-lines.ts`); Show more gives the whole of it in order. A file whose name may hold a
-  secret says its lines are withheld, with no Retry.
+  secret says its lines are withheld, with no Retry. A secret written out in another file is drawn as
+  `••••` ([which ones](./git.md#secrets-in-shown-code)).
 - The pane beside the files tells what each concept that cites the chosen file says, and opens its document or
   the map. **Check this description** stands on a concept To review asks about, and goes to that question.
 - The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
