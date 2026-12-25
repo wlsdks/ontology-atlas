@@ -48,7 +48,7 @@ export type StartedWorkRefusal =
   | { is: 'folderReplaced' }
   | { is: 'folderUnfinished' }
   | { is: 'folderUnknown' }
-  /** The account of Claude Code cannot be opened: `folderGone`, `notListed`, or `listLost`; for a new folder `noConversation`, `otherAccount`, `notSignedIn` or `notKnown`. */
+  /** The account of Claude Code cannot be opened: `folderGone`, `noConversation`, `shellDecides`, `notListed`, or `listLost`; for a new folder also `otherAccount`, `notSignedIn` or `notKnown`. */
   | { is: 'account'; why: AccountRefusal }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
@@ -136,6 +136,8 @@ export interface TaskAccount {
   folder: string;
   /** Without its folder there is no Continue: the conversation is in it. `repickAccount` names it again. */
   folderIsThere: boolean;
+  /** False where the conversation has begun and is not in the folder, as in one made anew: no Continue either. */
+  conversationIsThere: boolean;
 }
 
 export interface StartedTask {

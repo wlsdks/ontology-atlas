@@ -54,6 +54,7 @@ fn signed_in(answer: Option<&Answered>) -> SignedIn {
         Some(Answered::Program { sign_in, .. }) => match sign_in {
             SignIn::SignedIn { address } => SignedIn::As(address.clone()),
             SignIn::SignedOut => SignedIn::Nobody,
+            SignIn::ShellDecides => SignedIn::AsTheShellDecides,
             SignIn::Key { .. } | SignIn::NotAsked | SignIn::Unclear => SignedIn::Unknown,
         },
         _ => SignedIn::Unknown,
@@ -69,19 +70,28 @@ fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
 }
 
 /// None when the person's shell and the tool took longer than [`PATIENCE`]. The tool is still asked,
-/// and the next call waits for the same answer.
+/// and the next call waits for the same answer. With `afresh` no answer of before is given: the person
+/// signed in or out since.
 #[tauri::command]
 pub(crate) async fn agent_sign_in(
     sign_ins: State<'_, SignIns>,
     tool: Tool,
     account: Option<AccountId>,
+    afresh: Option<bool>,
 ) -> Result<Option<SignInTold>, String> {
     let sign_ins = sign_ins.inner().clone();
     waiting(move || {
         let account = account.unwrap_or_default();
+        let ask = |account: Option<String>| {
+            let account = account.map(Into::into);
+            let question = Question { tool, account };
+            if afresh == Some(true) {
+                sign_ins.forget(&question);
+            }
+            sign_ins.ask(&question, PATIENCE)
+        };
         if tool == Tool::Codex {
-            let account = None;
-            let answer = sign_ins.ask(&Question { tool, account }, PATIENCE)?;
+            let answer = ask(None)?;
             return Some(SignInTold::Seen(SignInSeen {
                 answer,
                 before: None,
@@ -92,7 +102,7 @@ pub(crate) async fn agent_sign_in(
             Ok(folder) => folder,
             Err(why) => return Some(SignInTold::Refused(Told::Refused { why })),
         };
-        let answer = ask_in(&sign_ins, folder)?;
+        let answer = ask(folder)?;
         let signed_in = signed_in(Some(&answer));
         let same_as = match &signed_in {
             SignedIn::As(Some(address)) => Accounts::of_the_app().with_address(address),
@@ -361,6 +371,9 @@ mod tests {
             to_value(Refusal::ListLost { why }).unwrap(),
             json!({ "is": "listLost", "why": "damaged" })
         );
+        let shell_decides = json!({ "is": "shellDecides" });
+        assert_eq!(to_value(Refusal::ShellDecides).unwrap(), shell_decides);
+        assert_eq!(to_value(SignIn::ShellDecides).unwrap(), shell_decides);
         let usage = agent_accounts::Usage::Figures(agent_accounts::Figures {
             five_hour: Some(agent_accounts::Limit {
                 percent: 43.5,
@@ -382,7 +395,7 @@ mod tests {
             json!({ "is": "done", "value": {
                 "accounts": [{
                     "id": "computer", "name": null, "folder": null, "address": null,
-                    "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
+                    "shellDecides": false, "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
                     "usage": { "is": "afterAnswer" },
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },

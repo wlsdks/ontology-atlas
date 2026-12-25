@@ -198,7 +198,7 @@ fn nothing_is_made_for_an_account_that_cannot_be_opened() {
 }
 
 /// Hands the status line of its settings what `<account's folder>.usage` holds, once `answer` is there.
-const TELLS_USAGE: &str = r#"#!/bin/sh
+const TELLS_USAGE: &str = r#"#!/usr/bin/env node
 for one; do case $one in --sett*=*) settings=${one#*=} ;; esac; done
 until [ -e "$HOME/answer" ]; do sleep 0.01; done
 [ -z "$settings" ] || /bin/cat "$CLAUDE_CONFIG_DIR.usage" | /bin/sh -c "$(/usr/bin/plutil -extract statusLine.command raw -o - "$settings")" >> "$HOME/said/lines"
@@ -216,8 +216,9 @@ fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
     desk.write_program("home/bin/claude", TELLS_USAGE);
     let resets_at = epoch_milliseconds(SystemTime::now()) / 1000 + 3600;
     let accounts = [("first", 43.0), ("second", 7.5)].map(|(name, percent)| {
+        let talk = desk.at(name).join("projects/-shop/a.jsonl");
         let usage = format!(
-            r#"{{"rate_limits":{{"five_hour":{{"used_percentage":{percent},"resets_at":{resets_at}}}}}}}"#
+            r#"{{"transcript_path":{talk:?},"rate_limits":{{"five_hour":{{"used_percentage":{percent},"resets_at":{resets_at}}}}}}}"#
         );
         fs::write(desk.at(&format!("{name}.usage")), usage).unwrap();
         (AccountId::Own(desk.account(name)), percent)
@@ -245,6 +246,124 @@ fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
     }
     let lines = desk.said("lines").unwrap();
     assert!(lines.contains("the line of first\n") && lines.contains("the line of second\n"));
+
+    // Another person signs in to the first, whose terminal is still open.
+    let kim = SignedIn::As(Some("kim@x".into()));
+    let accounts_list = &desk.work.accounts;
+    accounts_list.told(accounts[0].0, &kim).unwrap();
+    for _ in 0..2 {
+        assert_eq!(usage(accounts[0].0), Usage::AfterAnswer);
+    }
+    assert!(matches!(usage(accounts[1].0), Usage::Figures(_)));
+}
+
+#[test]
+fn a_chosen_account_is_refused_where_the_person_s_shell_decides_it_and_a_plain_start_goes_on() {
+    let desk = Desk::new();
+    let account = AccountId::Own(desk.account("first"));
+    let task = desk.started_on(account);
+    desk.wait_for_began_in("first", task.session);
+    desk.press_enter(task.id);
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+
+    // By the folder it is in, as people with two accounts write it.
+    let by_folder = "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=$HOME/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }\n";
+    let startup = fs::read_to_string(desk.at("home/.zshrc")).unwrap();
+    fs::write(desk.at("home/.zshrc"), format!("{startup}{by_folder}")).unwrap();
+    let shell_decides = Refusal::Account {
+        why: AccountRefusal::ShellDecides,
+    };
+    let before = desk.said("calls");
+    let on = |account| {
+        let ask = Ask {
+            account,
+            ..desk.ask("fix logout")
+        };
+        desk.work.start(&Turns::of_the_app(), &ask)
+    };
+    let refused = StartAnswer::Refused {
+        why: shell_decides.clone(),
+    };
+    assert_eq!(on(account), refused);
+    let going_on = desk.work.continue_task(task.id, SIZE);
+    assert_eq!(going_on, Err(shell_decides.clone()));
+    assert_eq!(desk.said("calls"), before, "Claude Code was started");
+    assert_eq!(desk.work.list().unwrap().len(), 1);
+    fs::create_dir(desk.at("home/private")).unwrap();
+    let plain = desk.started_on(AccountId::Terminal);
+    desk.wait_for_began_in("home/private", plain.session);
+
+    // What only the tool's own answer showed holds as well, until it says otherwise.
+    fs::write(desk.at("home/.zshrc"), startup).unwrap();
+    let told = |signed_in: &SignedIn| {
+        desk.work.accounts.told(account, signed_in).unwrap();
+    };
+    told(&SignedIn::AsTheShellDecides);
+    assert_eq!(on(account), refused);
+    let going_on = desk.work.continue_task(task.id, SIZE);
+    assert_eq!(going_on, Err(shell_decides));
+    told(&SignedIn::As(Some("first@x".into())));
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_agent(task.id, Agent::Running);
+}
+
+#[test]
+fn a_begun_task_goes_on_only_where_the_account_s_folder_holds_its_conversation() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    let task = desk.started_on(AccountId::Own(account));
+    desk.wait_for_began_in("first", task.session);
+    desk.press_enter(task.id);
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    let row = |desk: &Desk| desk.work.list().unwrap().remove(0);
+    assert!(row(&desk).can_continue);
+
+    let moved = desk.move_folder("first", "moved");
+    fs::create_dir(desk.at("first")).unwrap();
+    fs::write(desk.at("first/.claude.json"), "{}").unwrap();
+    let calls = desk.said("calls");
+    for _ in 0..2 {
+        let row = row(&desk);
+        let own = row.account.unwrap();
+        assert!(own.folder_is_there && !own.conversation_is_there);
+        assert!(!row.can_continue);
+        let why = AccountRefusal::NoConversation;
+        let refused = Err(Refusal::Account { why });
+        assert_eq!(desk.work.continue_task(row.id, SIZE), refused);
+        desk.restart();
+    }
+    assert_eq!(desk.said("calls"), calls, "Claude Code was started");
+    let id = row(&desk).id;
+    desk.work
+        .repick_account(id, &moved, &SignedIn::Nobody)
+        .unwrap();
+    assert!(row(&desk).can_continue);
+}
+
+#[test]
+fn a_task_whose_conversation_never_began_goes_on_without_one_in_the_folder() {
+    let mut desk = Desk::new();
+    let account = desk.account("first");
+    fs::write(desk.at("home/said/refuse"), "").unwrap();
+    let task = desk.started_on(AccountId::Own(account));
+    desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    assert!(desk.work.list().unwrap()[0].can_continue);
+    desk.restart();
+    assert!(desk.work.list().unwrap()[0].can_continue);
+}
+
+#[test]
+fn a_project_gets_an_account_only_where_the_person_gave_its_folder() {
+    let mut desk = Desk::new();
+    let account = AccountId::Own(desk.account("first"));
+    let (shop, before) = (desk.at("shop"), desk.chosen());
+    desk.work.settings.is_granted = |_| false;
+    let refused = desk.work.use_in_project(account, &shop);
+    assert_eq!(refused, Err(AccountRefusal::NotGranted));
+    assert_eq!(desk.chosen(), before);
+    desk.work.settings.is_granted = |_| true;
+    desk.work.use_in_project(account, &shop).unwrap();
+    assert_eq!(desk.chosen(), account);
 }
 
 #[test]

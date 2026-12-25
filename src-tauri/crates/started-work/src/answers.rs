@@ -246,6 +246,9 @@ pub struct TaskAccount {
     pub folder: String,
     /// Without its folder the task cannot go on: its conversation is there.
     pub folder_is_there: bool,
+    /// False where the task's conversation is known to have begun and the folder does not hold it, as in
+    /// one that was made anew. It cannot go on then either.
+    pub conversation_is_there: bool,
 }
 
 /// Each is what Git and the disk say now, whatever was kept.
@@ -379,6 +382,7 @@ mod tests {
                 name: "Work".into(),
                 folder: "/of/work".into(),
                 folder_is_there: false,
+                conversation_is_there: true,
             }),
             commit: None,
             started_at: 1,
@@ -432,6 +436,7 @@ mod tests {
                 "name": "Work",
                 "folder": "/of/work",
                 "folderIsThere": false,
+                "conversationIsThere": true,
             },
             "commit": null,
             "startedAt": 1,

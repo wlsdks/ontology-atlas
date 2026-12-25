@@ -289,6 +289,9 @@ fn a_damaged_list_is_never_an_empty_one_until_an_account_is_added() {
 
 const HOUR: i64 = 60 * 60 * 1000;
 
+/// When a terminal was opened that no change of a sign-in comes after.
+const AFTER: i64 = i64::MAX;
+
 fn now() -> i64 {
     epoch_milliseconds(SystemTime::now())
 }
@@ -320,10 +323,10 @@ fn each_account_keeps_its_last_figures_until_their_window_starts_anew() {
     let work = AccountId::Own(desk.add("work", "sam@work"));
     assert_eq!(desk.usage(work), Usage::AfterAnswer);
     let (old, new) = (figures(12.0, now() - HOUR), figures(43.5, now()));
-    desk.accounts.told_usage(work, Some(new));
-    desk.accounts.told_usage(work, Some(old));
-    desk.accounts.told_usage(work, None);
-    desk.accounts.told_usage(AccountId::Terminal, None);
+    desk.accounts.told_usage(work, AFTER, Some(new));
+    desk.accounts.told_usage(work, AFTER, Some(old));
+    desk.accounts.told_usage(work, AFTER, None);
+    desk.accounts.told_usage(AccountId::Terminal, AFTER, None);
     desk.restart();
     assert_eq!(desk.usage(work), Usage::Figures(new));
     assert_eq!(
@@ -334,7 +337,7 @@ fn each_account_keeps_its_last_figures_until_their_window_starts_anew() {
 
     let mut passed = figures(44.0, now() + 1);
     passed.five_hour.as_mut().unwrap().resets_at = now() - 1;
-    desk.accounts.told_usage(work, Some(passed));
+    desk.accounts.told_usage(work, AFTER, Some(passed));
     let left = Figures {
         five_hour: None,
         ..passed
@@ -342,9 +345,9 @@ fn each_account_keeps_its_last_figures_until_their_window_starts_anew() {
     assert_eq!(desk.usage(work), Usage::Figures(left));
     passed.weekly.as_mut().unwrap().resets_at = now() - 1;
     passed.read_at += 1;
-    desk.accounts.told_usage(work, Some(passed));
+    desk.accounts.told_usage(work, AFTER, Some(passed));
     assert_eq!(desk.usage(work), Usage::AfterAnswer);
-    desk.accounts.told_usage(work, None);
+    desk.accounts.told_usage(work, AFTER, None);
     assert_eq!(desk.usage(work), Usage::NotGiven);
     let file = fs::read_to_string(desk.at("data/usage.json")).unwrap();
     assert!(!file.contains("sam@") && !file.contains("/work"), "{file}");
@@ -360,7 +363,7 @@ fn the_figures_of_another_sign_in_are_forgotten() {
         let Usage::Figures(figures) = told else {
             unreachable!()
         };
-        desk.accounts.told_usage(work, Some(figures));
+        desk.accounts.told_usage(work, AFTER, Some(figures));
     };
     tell(&desk);
     desk.accounts.told(work, &signed_in("sam@work")).unwrap();
@@ -378,6 +381,136 @@ fn the_figures_of_another_sign_in_are_forgotten() {
 }
 
 #[test]
+fn a_terminal_from_before_another_sign_in_tells_no_figure_of_it() {
+    let mut desk = Desk::new();
+    let work = AccountId::Own(desk.add("work", "sam@work"));
+    let before = now();
+    desk.accounts
+        .told_usage(work, before, Some(figures(43.0, before)));
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    // It answers on, perhaps still as the one before, and Atlas is started again meanwhile.
+    for _ in 0..2 {
+        let later = figures(44.0, now() + HOUR);
+        desk.accounts.told_usage(work, before, Some(later));
+        assert_eq!(desk.usage(work), Usage::AfterAnswer);
+        desk.accounts.told_usage(work, before, None);
+        assert_eq!(desk.usage(work), Usage::AfterAnswer);
+        desk.restart();
+    }
+    let new = figures(7.0, now());
+    desk.accounts.told_usage(work, AFTER, Some(new));
+    desk.accounts
+        .told_usage(work, before, Some(figures(44.0, now() + HOUR)));
+    assert_eq!(desk.usage(work), Usage::Figures(new));
+}
+
+#[test]
+fn no_address_and_no_figure_is_shown_where_the_person_s_shell_decides_the_account() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let id = desk.add("work", "sam@work");
+    let own = AccountId::Own(id);
+    for account in [AccountId::Terminal, own] {
+        accounts.told(account, &signed_in("sam@work")).unwrap();
+        accounts.told_usage(account, now(), Some(figures(43.0, now())));
+        let row = || {
+            let rows = accounts.list(None).unwrap().accounts;
+            rows.into_iter().find(|row| row.id == account).unwrap()
+        };
+        let shell = &SignedIn::AsTheShellDecides;
+        for _ in 0..2 {
+            assert_eq!(accounts.told(account, shell), Ok(None));
+            accounts.told(account, &SignedIn::Unknown).unwrap();
+            let row = row();
+            assert_eq!((row.address, row.shell_decides), (None, true));
+            assert_eq!(row.usage, Usage::AfterAnswer);
+        }
+        let is_open = accounts.to_open(account).map(|_| ());
+        let refused = Err(Refusal::ShellDecides);
+        assert_eq!(is_open, if account == own { refused } else { Ok(()) });
+
+        accounts.told(account, &signed_in("sam@work")).unwrap();
+        assert_eq!(row().address.as_deref(), Some("sam@work"));
+        assert!(accounts.to_open(account).is_ok());
+    }
+    let shell = &SignedIn::AsTheShellDecides;
+    let found = accounts.found_one(&desk.account_folder("new")).unwrap();
+    assert_eq!(accounts.add(found.id, shell), Err(Refusal::ShellDecides));
+    let moved = desk.at("new").display().to_string();
+    assert_eq!(
+        accounts.repick(id, &moved, shell),
+        Err(Refusal::ShellDecides)
+    );
+}
+
+#[test]
+fn of_two_changes_at_once_both_are_kept() {
+    for is_one_atlas in [true, false] {
+        let desk = Desk::new();
+        let id = desk.add("work", "a@x");
+        let other = if is_one_atlas {
+            desk.accounts.clone()
+        } else {
+            let other = Accounts::default();
+            other.keep_in(&desk.at("data"));
+            other
+        };
+        let project = desk.at("shop");
+        fs::create_dir(&project).unwrap();
+        let gate = std::sync::Barrier::new(2);
+        for round in 0..200 {
+            let account = [AccountId::Terminal, AccountId::Own(id)][round % 2];
+            let name = format!("Work {round}");
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    gate.wait();
+                    desk.accounts.use_in_project(account, &project).unwrap();
+                });
+                scope.spawn(|| {
+                    gate.wait();
+                    other.rename(id, &name).unwrap();
+                });
+            });
+            let listed = desk.accounts.list(Some(&project)).unwrap();
+            let is_own = true;
+            let chosen = Some(Chosen::Account {
+                id: account,
+                is_own,
+            });
+            let kept = (listed.accounts[1].name.as_deref(), listed.chosen);
+            assert_eq!(kept, (Some(&*name), chosen), "{round} {is_one_atlas}");
+        }
+    }
+}
+
+#[test]
+fn what_a_later_atlas_wrote_of_an_account_or_a_project_is_written_back() {
+    let desk = Desk::new();
+    let id = desk.add("work", "a@x");
+    let project = desk.at("shop");
+    fs::create_dir(&project).unwrap();
+    let accounts = &desk.accounts;
+    accounts
+        .use_in_project(AccountId::Own(id), &project)
+        .unwrap();
+    let file = desk.at("data/accounts.json");
+    let read = || serde_json::from_slice::<serde_json::Value>(&fs::read(&file).unwrap()).unwrap();
+    let mut later = read();
+    later["accounts"][0]["colour"] = "red".into();
+    later["projects"][0]["until"] = 7.into();
+    fs::write(&file, later.to_string()).unwrap();
+    accounts.rename(id, "Work").unwrap();
+    accounts.take_off(id).unwrap();
+    accounts.put_back(id).unwrap();
+    accounts
+        .use_in_project(AccountId::Terminal, &project)
+        .unwrap();
+    later["accounts"][0]["name"] = "Work".into();
+    later["projects"][0]["account"] = "computer".into();
+    assert_eq!(read(), later);
+}
+
+#[test]
 fn a_newer_usage_file_is_kept_as_it_is() {
     let desk = Desk::new();
     let file = desk.at("data/usage.json");
@@ -385,10 +518,12 @@ fn a_newer_usage_file_is_kept_as_it_is() {
     fs::create_dir_all(desk.at("data")).unwrap();
     fs::write(&file, newer).unwrap();
     let told = figures(43.0, now());
-    desk.accounts.told_usage(AccountId::Terminal, Some(told));
+    desk.accounts
+        .told_usage(AccountId::Terminal, AFTER, Some(told));
     assert_eq!(desk.usage(AccountId::Terminal), Usage::AfterAnswer);
     assert_eq!(fs::read_to_string(&file).unwrap(), newer);
     fs::write(&file, "{").unwrap();
-    desk.accounts.told_usage(AccountId::Terminal, Some(told));
+    desk.accounts
+        .told_usage(AccountId::Terminal, AFTER, Some(told));
     assert_eq!(desk.usage(AccountId::Terminal), Usage::Figures(told));
 }

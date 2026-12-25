@@ -391,6 +391,7 @@ pub fn run() {
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
+                    terminal_host::Terminals::clear_what_a_crash_left();
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

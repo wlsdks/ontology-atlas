@@ -6,9 +6,9 @@
 //! which goes with the terminal.
 
 use std::ffi::OsString;
-use std::fs::OpenOptions;
+use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -17,8 +17,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::json;
 use tempfile::TempDir;
 
+use crate::composed_folder::composed;
 use crate::opening::{Limit, StatusLine, Tell, Usage};
+use crate::own_claude::{CLAUDE_ITSELF, WHOSE};
 
+const FOLDER_PREFIX: &str = "atlas-status-line-";
+const SETTINGS_FILE: &str = "settings.json";
 const FIGURES: &str = "figures";
 const LONGEST_FIGURES: u64 = 200;
 /// No window is longer than a week, and the clocks of two computers differ.
@@ -30,10 +34,14 @@ const DRAWN_BY: Duration = Duration::from_secs(10);
 const SETTINGS: &str = "ATLAS_SETTINGS";
 const SETTINGS_OF: &str = "ATLAS_SETTINGS_OF";
 
-/// Whether the file is handed over: not where a startup file named another folder, whose status line
-/// Atlas did not read, and not where what the shell calls `claude` brings settings of its own, one of
-/// which would be lost. A program that is a shell's script is looked through for them.
-pub(crate) const DECIDES: &str = r#"atlas_settings=; [ "${CLAUDE_CONFIG_DIR-}" != "$ATLAS_SETTINGS_OF" ] || case "$(alias claude 2>/dev/null; typeset -f claude 2>/dev/null; atlas_file=$(command -v claude); [ -f "$atlas_file" ] && /usr/bin/head -n 1 "$atlas_file" 2>/dev/null | /usr/bin/grep -aq "^#!.*sh" && /usr/bin/grep -a -m 1 -- --settings "$atlas_file")" in *--settings*) ;; *) atlas_settings=$ATLAS_SETTINGS;; esac; unset ATLAS_SETTINGS ATLAS_SETTINGS_OF; "#;
+/// Whether the file is handed over: only where the shell opens Claude Code itself and no startup file named
+/// another folder, whose status line Atlas did not read. Of two settings Claude Code takes the last, so
+/// one the person brings would be lost, and what it forbids with it.
+pub(crate) fn decides() -> String {
+    format!(
+        r#"atlas_settings=; [ "${{CLAUDE_CONFIG_DIR-}}" = "$ATLAS_SETTINGS_OF" ] && [ "{WHOSE}" = {CLAUDE_ITSELF} ] && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS ATLAS_SETTINGS_OF; "#
+    )
+}
 pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_settings"}"#;
 
 /// Reads the data in the shell itself, as a program for each figure would run several times a second.
@@ -42,7 +50,8 @@ pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_setting
 /// The person's line gets the data first, to the last byte, and never waits. A line that reads none of it
 /// ends that `printf`, in a shell of its own: this one would write what is left into the figures. Each figure is cut to digits and a point. They
 /// are written when they are new, or when the conversation grew since: a line that is drawn again and
-/// again without an answer must not make them look fresh.
+/// again without an answer must not make them look fresh. Nothing is written of a conversation outside the
+/// account's folder: the person's shell opened another account than Atlas shows.
 const TAKES: &str = r#"exec 2>/dev/null; atlas_data=$(/bin/cat; echo .); atlas_data=${atlas_data%.}; (printf '%s' "$atlas_data"); umask 077
 atlas_figure() { atlas_part=${atlas_data#*"\"$1\":{"}; [ "$atlas_part" != "$atlas_data" ] || atlas_part=; atlas_part=${atlas_part%%\}*}; atlas_one=${atlas_part#*"\"$2\":"}; [ "$atlas_one" != "$atlas_part" ] || atlas_one=; atlas_one=${atlas_one%%[!0-9.]*}; atlas_new="$atlas_new ${atlas_one:--}"; }
 case $atlas_data in
@@ -50,21 +59,29 @@ case $atlas_data in
 *'"total_api_duration_ms":0,'*) atlas_new=waiting ;;
 *) atlas_new=none ;;
 esac
+case $atlas_data in *"\"transcript_path\":\"$atlas_in/projects/"*) ;; *) exit ;; esac
 atlas_talk=${atlas_data#*'"transcript_path":"'}; atlas_talk=${atlas_talk%%'"'*}
 atlas_old=; IFS= read -r atlas_old < "$atlas_to"
 if [ "$atlas_new" != "$atlas_old" ] || [ ! -e "$atlas_talk" ] || [ "$atlas_talk" -nt "$atlas_to" ]; then printf '%s\n' "$atlas_new" > "$atlas_to"; fi"#;
 
 /// The two stand in a pipeline, so the person's command is read by the shell Claude Code gives it, with
 /// the data on its input, and its status is the line's. A command that shell cannot read fails alone.
-fn command(figures: &Path, own: Option<&str>) -> Option<String> {
+fn command(figures: &Path, account: &Path, own: Option<&str>) -> Option<String> {
     let quoted = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
     let figures = quoted(figures.to_str()?);
+    // As it stands within the data, without the two quotes around it.
+    let account = json!(composed(account)?).to_string();
+    let account = quoted(account.strip_prefix('"')?.strip_suffix('"')?);
     let own = quoted(own.unwrap_or(":"));
-    Some(format!("{{ atlas_to={figures}; {TAKES}\n}} | eval {own}"))
+    Some(format!(
+        "{{ atlas_to={figures}; atlas_in={account}; {TAKES}\n}} | eval {own}"
+    ))
 }
 
 struct Held {
     figures: PathBuf,
+    /// Locked as long as this Atlas runs, so [`clear_left`] knows the folder for one in use.
+    _settings: File,
     /// Is removed as this is dropped.
     _folder: TempDir,
 }
@@ -82,21 +99,25 @@ impl HandedOver {
     pub(crate) fn new(
         line: &StatusLine,
         account: Option<&Path>,
+        home: &Path,
     ) -> io::Result<(Self, [(&'static str, OsString); 2])> {
         let folder = tempfile::Builder::new()
-            .prefix("atlas-status-line-")
+            .prefix(FOLDER_PREFIX)
+            .permissions(Permissions::from_mode(0o700))
             .tempdir()?;
         let figures = folder.path().join(FIGURES);
-        let command = command(&figures, line.own.as_deref());
+        let opens_in = account.map_or_else(|| home.join(".claude"), Path::to_path_buf);
+        let command = command(&figures, &opens_in, line.own.as_deref());
         let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
         let settings = json!({ "statusLine": { "type": "command", "command": command } });
-        let file = folder.path().join("settings.json");
+        let file = folder.path().join(SETTINGS_FILE);
         let mut options = OpenOptions::new();
         let mut opened = options
             .write(true)
             .create_new(true)
             .mode(0o600)
             .open(&file)?;
+        opened.try_lock()?;
         opened.write_all(settings.to_string().as_bytes())?;
         let read_in = account.map(|folder| folder.as_os_str().to_owned());
         let variables = [
@@ -106,6 +127,7 @@ impl HandedOver {
         let handed_over = Self {
             held: Mutex::new(Some(Held {
                 figures,
+                _settings: opened,
                 _folder: folder,
             })),
             tell: line.tell.clone(),
@@ -138,6 +160,27 @@ impl HandedOver {
     /// Claude Code never drew this line, as where hooks are switched off.
     pub(crate) fn is_silent(&self) -> bool {
         !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
+    }
+}
+
+/// Removes the folders in `temporary` that a crash of Atlas left. One whose file another Atlas holds locked
+/// stays, and so does one without the file, which may be just begun.
+pub(crate) fn clear_left(temporary: &Path) {
+    let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
+    let ours = entries.filter(|entry| {
+        let name = entry.file_name();
+        let is_named_so = name
+            .as_encoded_bytes()
+            .starts_with(FOLDER_PREFIX.as_bytes());
+        // The entry itself, so no link is followed.
+        is_named_so && entry.file_type().is_ok_and(|kind| kind.is_dir())
+    });
+    for folder in ours {
+        let is_left = File::open(folder.path().join(SETTINGS_FILE))
+            .is_ok_and(|settings| settings.try_lock().is_ok());
+        if is_left {
+            let _ = fs::remove_dir_all(folder.path());
+        }
     }
 }
 

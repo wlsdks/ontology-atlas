@@ -25,6 +25,8 @@ mod carrier;
 #[cfg(target_os = "macos")]
 mod claude_line;
 #[cfg(target_os = "macos")]
+mod composed_folder;
+#[cfg(target_os = "macos")]
 mod control_sequences;
 #[cfg(target_os = "macos")]
 mod end_rule;
@@ -39,6 +41,8 @@ mod history;
 #[cfg(not(target_os = "macos"))]
 mod not_supported;
 mod opening;
+#[cfg(target_os = "macos")]
+mod own_claude;
 #[cfg(target_os = "macos")]
 #[expect(
     unsafe_code,

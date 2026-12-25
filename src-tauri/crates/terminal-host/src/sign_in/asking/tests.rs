@@ -55,6 +55,14 @@ impl Home {
         fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// A [`CLAUDE`] that says which folder it was asked in as `says` does, `$CLAUDE_CONFIG_DIR` in it. It is
+    /// a program for Node.js, as a script that names a folder is taken for the person's own.
+    fn claude_that_says(&self, instead_of: &str, says: &str) {
+        std::os::unix::fs::symlink("/bin/sh", self.at("bin/node")).unwrap();
+        let script = CLAUDE.replace("#!/bin/sh", "#!/usr/bin/env node");
+        self.tool("claude", &script.replace(instead_of, says));
+    }
+
     fn asked(&self) -> usize {
         fs::read_to_string(self.at("asked")).map_or(0, |asked| asked.lines().count())
     }
@@ -145,8 +153,7 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
     for shell in SHELLS {
         let home = Home::new(shell);
         home.startup("export CLAUDE_CONFIG_DIR=of@the.file");
-        let names_its_folder = CLAUDE.replace("sam@work.example", "'\"$CLAUDE_CONFIG_DIR\"'");
-        home.tool("claude", &names_its_folder);
+        home.claude_that_says("sam@work.example", "'\"$CLAUDE_CONFIG_DIR\"'");
         let sign_ins = home.sign_ins(Limits::default());
         let on = |account: Option<&str>| {
             let account = account.map(Into::into);
@@ -163,6 +170,95 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
         assert_eq!(on(Some("/one@work")), "/one@work", "{shell}");
         assert_eq!(on(None), "of@the.file", "{shell}");
     }
+}
+
+#[test]
+fn no_account_is_named_where_the_person_s_shell_opens_another_one() {
+    let cases = [
+        // Read in the alias or the function, so nothing is asked.
+        ("alias claude='CLAUDE_CONFIG_DIR=/private claude'", 0, true),
+        (
+            "claude() { case $PWD in *shop*) CLAUDE_CONFIG_DIR=/private command claude \"$@\" ;; *) command claude \"$@\" ;; esac; }",
+            0,
+            true,
+        ),
+        // Seen by what the tool says of its folder.
+        (
+            "private() { CLAUDE_CONFIG_DIR=/private command claude \"$@\"; }; claude() { private \"$@\"; }",
+            1,
+            true,
+        ),
+        ("claude() { command claude \"$@\"; }", 1, false),
+        ("export CLAUDE_CONFIG_DIR=/private", 1, false),
+    ];
+    for shell in SHELLS {
+        for (startup, asked, decides) in cases {
+            let home = Home::new(shell);
+            let folder = r#""configDirectory": "'"$CLAUDE_CONFIG_DIR"'", "email""#;
+            home.claude_that_says("\"email\"", folder);
+            home.startup(startup);
+            let sign_ins = home.sign_ins(Limits::default());
+            let (tool, account) = (Tool::Claude, Some("/of/work/".into()));
+            let told = sign_ins.ask(&Question { tool, account }, PATIENCE);
+            let Some(Answered::Program { sign_in, .. }) = told else {
+                panic!("{shell} {startup}: {told:?}")
+            };
+            let expected = if decides {
+                SignIn::ShellDecides
+            } else {
+                at_work()
+            };
+            assert_eq!(sign_in, expected, "{shell} {startup}");
+            assert_eq!(home.asked(), asked, "{shell} {startup}");
+        }
+    }
+}
+
+#[test]
+fn a_question_after_a_sign_in_never_gets_an_answer_from_before() {
+    let home = Home::new("/bin/zsh");
+    // Who is signed in as a question begins, told once `go` is there.
+    let begins = "address=$(cat \"$HOME/address\"); echo \"$*\"";
+    let script = CLAUDE.replace("echo \"$*\"", begins);
+    let script = script.replace("[ -t 0 ]", &format!("{}\n[ -t 0 ]", waits_for("go")));
+    home.tool(
+        "claude",
+        &script.replace("sam@work.example", "'\"$address\"'"),
+    );
+    let sign_in_as = |address| fs::write(home.at("address"), address).unwrap();
+    let address = |told: Option<Answered>| match told {
+        Some(Answered::Program {
+            sign_in: SignIn::SignedIn { address },
+            ..
+        }) => address,
+        other => panic!("{other:?}"),
+    };
+    let is_asked = |times: usize| {
+        let file = home.at("asked");
+        fs::read_to_string(file).is_ok_and(|asked| asked.matches("auth status").count() == times)
+    };
+    let sign_ins = home.sign_ins(Limits::default());
+    sign_in_as("old@x");
+    assert_eq!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO), None);
+    until("the first question", || is_asked(1));
+
+    // The person signs in while it runs, and presses twice.
+    sign_in_as("new@x");
+    sign_ins.forget(&CLAUDE_ASKED);
+    assert_eq!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO), None);
+    sign_ins.forget(&CLAUDE_ASKED);
+    assert_eq!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO), None);
+    assert!(is_asked(1), "a second question beside the first");
+    fs::write(home.at("go"), "").unwrap();
+    let told = sign_ins.ask(&CLAUDE_ASKED, PATIENCE);
+    assert_eq!(address(told).as_deref(), Some("new@x"));
+    assert!(is_asked(2), "each press asked");
+
+    // One that was told is not told again either.
+    sign_in_as("newest@x");
+    sign_ins.forget(&CLAUDE_ASKED);
+    let told = sign_ins.ask(&CLAUDE_ASKED, PATIENCE);
+    assert_eq!(address(told).as_deref(), Some("newest@x"));
 }
 
 #[test]

@@ -54,8 +54,12 @@ pub enum Usage {
 #[derive(Debug, Serialize, Deserialize)]
 struct Line {
     account: AccountId,
+    /// When another sign-in was seen in the account's folder. A terminal opened before may tell the
+    /// figures of the one before for as long as it is open.
+    #[serde(default)]
+    since: i64,
     #[serde(flatten)]
-    figures: Figures,
+    figures: Option<Figures>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -80,34 +84,55 @@ fn read(file: &Path) -> Result<StoredRecord<KeptUsage>, StoredError> {
     read.map_err(StoredError::from)
 }
 
+fn lines(file: &Path) -> Vec<Line> {
+    let own = read(file).ok().and_then(StoredRecord::own);
+    own.map_or_default(|kept| kept.into_inner().accounts)
+}
+
 /// The figures as they are kept. None of a file that cannot be read, which the next answer replaces.
 pub(crate) fn load(file: &Path) -> Vec<(AccountId, Figures)> {
-    let own = read(file).ok().and_then(StoredRecord::own);
-    let lines = own.map_or_default(|kept| kept.into_inner().accounts);
+    let lines = lines(file).into_iter();
     lines
-        .into_iter()
-        .map(|line| (line.account, line.figures))
+        .filter_map(|line| Some((line.account, line.figures?)))
         .collect()
 }
 
-/// Keeps `figures` of `account`, or none, unless newer ones are kept.
-pub(crate) fn keep(
-    file: &Path,
-    account: AccountId,
-    figures: Option<Figures>,
-) -> Result<(), StoredError> {
+/// Whether a terminal opened at `opened_at` may be on a sign-in before the one of `account` now.
+pub(crate) fn is_of_before(file: &Path, account: AccountId, opened_at: i64) -> bool {
+    let mut lines = lines(file).into_iter();
+    lines.any(|line| line.account == account && opened_at <= line.since)
+}
+
+/// Keeps `figures` of `account`, unless newer ones are kept.
+pub(crate) fn keep(file: &Path, account: AccountId, figures: Figures) -> Result<(), StoredError> {
     let known = load(file).into_iter().find(|(one, _)| *one == account);
-    let is_known = match (&known, &figures) {
-        (Some((_, known)), Some(figures)) => known.read_at >= figures.read_at,
-        (known, figures) => known.is_none() && figures.is_none(),
-    };
-    if is_known {
+    if known.is_some_and(|(_, known)| known.read_at >= figures.read_at) {
         return Ok(());
     }
+    write(file, account, |line| line.figures = Some(figures))
+}
+
+/// Another sign-in was seen in the folder of `account` at `since`.
+pub(crate) fn forget(file: &Path, account: AccountId, since: i64) -> Result<(), StoredError> {
+    write(file, account, |line| {
+        (line.since, line.figures) = (since, None);
+    })
+}
+
+fn write(file: &Path, account: AccountId, how: impl Fn(&mut Line)) -> Result<(), StoredError> {
     let mut kept = read(file)?.or_first(KeptUsage::new)?;
-    kept.accounts.retain(|line| line.account != account);
-    let line = figures.map(|figures| Line { account, figures });
-    kept.accounts.extend(line);
+    let lines = &mut kept.accounts;
+    let at = lines.iter().position(|line| line.account == account);
+    let mut line = at.map_or(
+        Line {
+            account,
+            since: 0,
+            figures: None,
+        },
+        |at| lines.remove(at),
+    );
+    how(&mut line);
+    lines.push(line);
     let text = serde_json::to_vec(&*kept).map_err(std::io::Error::from)?;
     replace_stored(file, &mut kept, &text).map(|_| ())
 }

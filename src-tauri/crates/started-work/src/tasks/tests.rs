@@ -27,8 +27,9 @@ const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
 /// a file `refused-<session>` for a conversation out of reach, and Enter ends it. It keeps its sessions where
-/// `CLAUDE_CONFIG_DIR` says.
-const STAND_IN: &str = r#"#!/bin/sh
+/// `CLAUDE_CONFIG_DIR` says. Its first line is that of the package for Node.js: another script would be taken
+/// for the person's own.
+const STAND_IN: &str = r#"#!/usr/bin/env node
 cd "$HOME/said" || exit 9
 echo "$OLDPWD" >> folders
 kept="${CLAUDE_CONFIG_DIR:-.}"
@@ -91,6 +92,7 @@ impl Desk {
         let root = folder.path().canonicalize().unwrap();
         let home = root.join("home");
         fs::create_dir_all(home.join("bin")).unwrap();
+        std::os::unix::fs::symlink("/bin/sh", home.join("bin/node")).unwrap();
         fs::create_dir(home.join("said")).unwrap();
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));

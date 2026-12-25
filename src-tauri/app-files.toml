@@ -70,9 +70,16 @@ newer_case = "a_newer_list_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "agent-accounts/accounts.lock"
+owner = "agent_accounts::accounts"
+written_by = ["Accounts::turn"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
 path = "agent-accounts/usage.json"
 owner = "agent_accounts::kept_usage"
-written_by = ["keep"]
+written_by = ["write"]
 kind = "record"
 format = 1
 cap = "one, a line an account"

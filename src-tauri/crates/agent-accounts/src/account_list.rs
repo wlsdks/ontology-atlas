@@ -54,6 +54,9 @@ pub struct Account {
     /// The address the person last saw here and took for theirs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// As [`AccountList`]'s.
+    #[serde(flatten)]
+    pub(crate) later: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +65,9 @@ pub(crate) struct ProjectChoice {
     pub(crate) repository: PathBuf,
     /// One that left the list stays here, so the project opens on no other in silence.
     pub(crate) account: AccountId,
+    /// As [`AccountList`]'s.
+    #[serde(flatten)]
+    pub(crate) later: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

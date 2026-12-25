@@ -259,6 +259,8 @@ impl Task {
             branch: line.branch,
             folder: line.worktree,
             account_is_there: line.account.is_none(),
+            has_begun: line.has_begun,
+            conversation_is_there: true,
             account: line.account,
             commit: None,
             started_at: line.started_at,
@@ -286,6 +288,7 @@ impl Task {
         line.account.clone_from(&self.account);
         line.conversations = self.conversations().collect();
         line.started_at = self.started_at;
+        line.has_begun = self.has_begun;
         line
     }
 

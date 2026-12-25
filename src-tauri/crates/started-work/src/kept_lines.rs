@@ -45,6 +45,9 @@ pub(crate) struct KeptLine {
     /// The first one, and the spare where there is one.
     pub(crate) conversations: Vec<Uuid>,
     pub(crate) started_at: i64,
+    /// Without it the conversation may have begun as well.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) has_begun: bool,
     /// Fields of a later build, written back as they were found.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -63,14 +66,16 @@ impl KeptLine {
             account: None,
             conversations: Vec::new(),
             started_at: 0,
+            has_begun: false,
             later: Map::new(),
         }
     }
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
-    /// began stay.
+    /// began, or saw begin, stay.
     fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
+        self.has_begun |= standing.has_begun;
         for conversation in standing.conversations {
             if !self.conversations.contains(&conversation) {
                 self.conversations.push(conversation);

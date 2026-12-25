@@ -15,10 +15,13 @@ use crate::Size;
 use crate::account::Account;
 use crate::claude_line::{account_variables, line_shell};
 use crate::environment::environment;
-use crate::pseudo_terminal::{Start, start};
+use crate::pseudo_terminal::{Start, Started, start};
 use crate::terminals::{login_name, of_atlas};
 
 const LONGEST_ANSWER: usize = 256 * 1024;
+
+/// How long a start waits for the shell to say whose account it opens.
+const SHELL_ANSWERS_BY: Duration = Duration::from_secs(10);
 
 /// The questions to the tools. One runs at a time, because two at once may renew one sign-in and
 /// lose it, and what each told is shared for a while.
@@ -61,8 +64,19 @@ struct Held {
 }
 
 enum Stands {
-    Asked,
+    /// By the thread with this number.
+    Asked(Uuid),
     Answered(Answered, Instant),
+}
+
+impl Held {
+    fn asked_by(&mut self, question: &Question, by: Uuid) -> Option<&mut Stands> {
+        let mut questions = self.questions.iter_mut();
+        let is_it = |stands: &Stands| matches!(stands, Stands::Asked(asked) if *asked == by);
+        questions
+            .find(|(asked, stands)| asked == question && is_it(stands))
+            .map(|(_, stands)| stands)
+    }
 }
 
 impl Shared {
@@ -90,12 +104,13 @@ impl Shared {
         turn
     }
 
-    fn answered(&self, question: &Question, turn: Option<Uuid>, answer: Answered) {
+    /// The turn is over. An answer to a question that was forgotten meanwhile is dropped.
+    fn answered(&self, question: &Question, asked: Uuid, turn: Option<Uuid>, answer: Answered) {
         let mut held = self.held();
         held.running.take_if(|(running, _)| turn == Some(*running));
-        held.questions.retain(|(asked, _)| asked != question);
-        let stands = Stands::Answered(answer, Instant::now());
-        held.questions.push((question.clone(), stands));
+        if let Some(stands) = held.asked_by(question, asked) {
+            *stands = Stands::Answered(answer, Instant::now());
+        }
         drop(held);
         self.changed.notify_all();
     }
@@ -114,11 +129,13 @@ impl SignIns {
                 Some(Stands::Answered(answer, at)) if at.elapsed() < shared.limits.shared => {
                     return Some(answer.clone());
                 }
-                Some(Stands::Asked) => {}
+                Some(Stands::Asked(_)) => {}
                 _ => {
+                    let asked = Uuid::new_v4();
                     held.questions.retain(|(asked, _)| asked != question);
-                    held.questions.push((question.clone(), Stands::Asked));
-                    self.begin(question);
+                    held.questions
+                        .push((question.clone(), Stands::Asked(asked)));
+                    self.begin(question, asked);
                 }
             }
             let left = until.saturating_duration_since(Instant::now());
@@ -130,21 +147,32 @@ impl SignIns {
         }
     }
 
+    /// The next [`Self::ask`] puts `question` anew, after one that runs: that may have begun before the
+    /// person signed in or out. It is not ended, and nobody gets its answer.
+    pub fn forget(&self, question: &Question) {
+        let Self(shared) = self;
+        let mut held = shared.held();
+        held.questions.retain(|(asked, _)| asked != question);
+    }
+
     /// Never waits for the lock, which its caller holds.
-    fn begin(&self, question: &Question) {
+    fn begin(&self, question: &Question, number: Uuid) {
         let (shared, asked) = (Arc::clone(&self.0), question.clone());
         let thread = thread::Builder::new().name("sign-in question".into());
         let began = thread.spawn(move || {
             let turn = shared.take_turn();
-            let answered = |answer| shared.answered(&asked, Some(turn), answer);
+            let answered = |answer| shared.answered(&asked, number, Some(turn), answer);
+            let is_forgotten = shared.held().asked_by(&asked, number).is_none();
             match shared.account() {
+                // Dropped: this only gives the turn on.
+                _ if is_forgotten => answered(Answered::NoShell),
                 Some(account) => put(&account, &asked, shared.limits.startup, answered),
                 None => answered(Answered::NoShell),
             }
         });
         if began.is_err() {
             let (shared, asked) = (Arc::clone(&self.0), question.clone());
-            shared.answered(&asked, None, Answered::NoShell);
+            shared.answered(&asked, number, None, Answered::NoShell);
         }
     }
 
@@ -163,25 +191,43 @@ impl SignIns {
     }
 }
 
-/// Puts `question` to the tool, tells the answer, and collects the shell once it ended.
-fn put(account: &Account, question: &Question, startup: Duration, told: impl FnOnce(Answered)) {
+/// Whether the person's shell, begun in `folder`, names the folder of an account itself. It runs no tool.
+pub(crate) fn shell_decides(account: &Account, folder: &Path) -> bool {
     let name = Name::new();
-    let line = name.line(question);
-    let mut variables = environment(account, &account.home, of_atlas);
-    variables.extend(account_variables(
-        question.account.as_deref().map(Path::new),
-        true,
-    ));
+    let line = name.line_of_the_shell();
+    let Some(mut started) = begun(account, folder, &line, None) else {
+        return false;
+    };
+    let shown = read_until_told(&started.atlas_side.file, &name, SHELL_ANSWERS_BY);
+    drop(started.atlas_side);
+    // A startup file may ignore that its terminal closed.
+    let _ = thread::Builder::new()
+        .name("shell that answered".into())
+        .spawn(move || started.program.wait());
+    shown.is_some_and(|shown| name.says_the_shell_decides(&shown))
+}
+
+fn begun(account: &Account, folder: &Path, line: &str, opens_in: Option<&Path>) -> Option<Started> {
+    let mut variables = environment(account, folder, of_atlas);
+    variables.extend(account_variables(opens_in, true));
     let shell = line_shell(&account.shell);
     let started = start(Start {
         program: &shell,
         called: login_name(&shell),
-        arguments: ["-i", "-c", &line].map(OsStr::new).to_vec(),
+        arguments: ["-i", "-c", line].map(OsStr::new).to_vec(),
         environment: variables,
-        folder: &account.home,
+        folder,
         size: Size { cols: 80, rows: 24 },
     });
-    let Ok(mut started) = started else {
+    started.ok()
+}
+
+/// Puts `question` to the tool, tells the answer, and collects the shell once it ended.
+fn put(account: &Account, question: &Question, startup: Duration, told: impl FnOnce(Answered)) {
+    let name = Name::new();
+    let line = name.line(question);
+    let opens_in = question.account.as_deref().map(Path::new);
+    let Some(mut started) = begun(account, &account.home, &line, opens_in) else {
         return told(Answered::NoShell);
     };
     let shown = read_until_told(&started.atlas_side.file, &name, startup);

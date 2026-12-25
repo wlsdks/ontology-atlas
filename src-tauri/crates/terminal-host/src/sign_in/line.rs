@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 use super::{Answered, Question, SignIn, Tool};
 use crate::claude_line::SET_CHOSEN_FOLDER;
+use crate::composed_folder::is_the_same;
+use crate::own_claude::{OF_THE_SHELL, WHOSE};
 
 /// An address is no longer than this, whatever a tool says.
 const LONGEST_ADDRESS: usize = 320;
@@ -41,7 +43,8 @@ impl Name {
             Tool::Codex => ("codex", "codex login status"),
         };
         let asks = format!(
-            "atlas_told=$({question} </dev/null); atlas_left=$?; {}; {}; {}",
+            "{}; atlas_told=$({question} </dev/null); atlas_left=$?; {}; {}; {}",
+            tell("folder", "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"),
             tell("key", "${ANTHROPIC_AUTH_TOKEN:+ANTHROPIC_AUTH_TOKEN}"),
             tell("key", "${CLAUDE_CODE_OAUTH_TOKEN:+CLAUDE_CODE_OAUTH_TOKEN}"),
             tell("told", "$atlas_left:${atlas_told}"),
@@ -49,7 +52,8 @@ impl Name {
         let asks = match tool {
             Tool::Codex => asks,
             Tool::Claude => format!(
-                r#"IFS=. read -r atlas_a atlas_b atlas_c <<< "${{atlas_version%%[!0-9.]*}}"; [ $((${{atlas_a:-0}} * 1000000 + ${{atlas_b:-0}} * 1000 + ${{atlas_c:-0}})) -ge {ASKED_SINCE} ] && {{ {asks}; }}"#
+                r#"atlas_whose={WHOSE}; {}; IFS=. read -r atlas_a atlas_b atlas_c <<< "${{atlas_version%%[!0-9.]*}}"; [ $((${{atlas_a:-0}} * 1000000 + ${{atlas_b:-0}} * 1000 + ${{atlas_c:-0}})) -ge {ASKED_SINCE} ] && [ "$atlas_whose" != {OF_THE_SHELL} ] && {{ {asks}; }}"#,
+                tell("whose", "${atlas_whose}"),
             ),
         };
         let account = match asked.account {
@@ -62,6 +66,16 @@ impl Name {
             tell("version", "${atlas_version}"),
             tell("end", ""),
         )
+    }
+
+    /// The line that tells only whether the shell itself decides whose account opens.
+    pub(super) fn line_of_the_shell(&self) -> String {
+        let Self(name) = self;
+        format!(r#"{BEFORE}; builtin printf "%s" "{name}whose:{WHOSE}{name}{name}end:{name}""#)
+    }
+
+    pub(super) fn says_the_shell_decides(&self, shown: &[u8]) -> bool {
+        contains(shown, &format!("{0}whose:{OF_THE_SHELL}{0}", self.0))
     }
 
     /// Whether the shell read its startup files and runs the line: from here on the tool may run.
@@ -95,8 +109,9 @@ impl Name {
             Some((status, told)) => {
                 let keys = parts.iter().filter_map(|part| part.strip_prefix("key:"));
                 let key = keys.map(str::trim).find(|key| !key.is_empty());
-                sign_in(tool, status, told, key)
+                sign_in(tool, status, told, key, step("folder"))
             }
+            None if step("whose") == Some(OF_THE_SHELL) => SignIn::ShellDecides,
             None if step("end").is_some() => SignIn::NotAsked,
             None => SignIn::Unclear,
         };
@@ -131,24 +146,38 @@ struct ClaudeStatus {
     api_provider: Option<String>,
     api_key_source: Option<String>,
     email: Option<String>,
+    config_directory: Option<String>,
 }
 
-fn sign_in(tool: Tool, status: &str, told: &str, key: Option<&str>) -> SignIn {
+/// `asked_in` is the folder the shell had for the tool.
+fn sign_in(
+    tool: Tool,
+    status: &str,
+    told: &str,
+    key: Option<&str>,
+    asked_in: Option<&str>,
+) -> SignIn {
     match (tool, status) {
         (Tool::Codex, "0") => SignIn::SignedIn { address: None },
         (Tool::Codex, "1") => SignIn::SignedOut,
-        (Tool::Claude, "0" | "1") => claude_sign_in(told, key).unwrap_or(SignIn::Unclear),
+        (Tool::Claude, "0" | "1") => claude_sign_in(told, key, asked_in).unwrap_or(SignIn::Unclear),
         _ => SignIn::Unclear,
     }
 }
 
-fn claude_sign_in(told: &str, key: Option<&str>) -> Option<SignIn> {
+fn claude_sign_in(told: &str, key: Option<&str>, asked_in: Option<&str>) -> Option<SignIn> {
     // An alias may print a line of its own first.
     let object = told.get(told.find('{')?..)?;
     let status: ClaudeStatus = serde_json::Deserializer::from_str(object)
         .into_iter()
         .next()?
         .ok()?;
+    // What the shell calls `claude` may start something else that names a folder.
+    if let (Some(folder), Some(asked_in)) = (&status.config_directory, asked_in)
+        && !is_the_same(folder, asked_in.as_ref())
+    {
+        return Some(SignIn::ShellDecides);
+    }
     if !status.logged_in {
         return Some(SignIn::SignedOut);
     }
@@ -186,7 +215,7 @@ mod tests {
     use super::*;
 
     fn claude(told: &str, key: Option<&str>) -> SignIn {
-        sign_in(Tool::Claude, "0", told, key)
+        sign_in(Tool::Claude, "0", told, key, None)
     }
 
     fn key(name: &str) -> SignIn {
@@ -207,7 +236,10 @@ mod tests {
         assert_eq!(claude(&format!("hello\n{signed_in}\nbye"), None), at_work);
 
         let nobody = r#"{"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"}"#;
-        assert_eq!(sign_in(Tool::Claude, "1", nobody, None), SignIn::SignedOut);
+        assert_eq!(
+            sign_in(Tool::Claude, "1", nobody, None, None),
+            SignIn::SignedOut
+        );
 
         let by_key =
             r#"{"loggedIn": true, "authMethod": "api_key", "apiKeySource": "ANTHROPIC_API_KEY"}"#;
@@ -228,14 +260,30 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_about_another_folder_names_no_account() {
+        let told =
+            r#"{"loggedIn": true, "email": "sam@x.example", "configDirectory": "/of/private"}"#;
+        let in_the = |folder| sign_in(Tool::Claude, "0", told, None, Some(folder));
+        assert_eq!(in_the("/of/work"), SignIn::ShellDecides);
+        let address = Some("sam@x.example".into());
+        assert_eq!(in_the("/of//private/"), SignIn::SignedIn { address });
+    }
+
+    #[test]
     fn an_answer_atlas_cannot_read_is_never_a_no() {
         for told in ["", "Login method: Claude Max", "{", r#"{"loggedIn": "no"}"#] {
             assert_eq!(claude(told, None), SignIn::Unclear, "{told:?}");
         }
         let nobody = r#"{"loggedIn": false}"#;
         for status in ["2", "127", "137", ""] {
-            assert_eq!(sign_in(Tool::Claude, status, nobody, None), SignIn::Unclear);
-            assert_eq!(sign_in(Tool::Codex, status, "", None), SignIn::Unclear);
+            assert_eq!(
+                sign_in(Tool::Claude, status, nobody, None, None),
+                SignIn::Unclear
+            );
+            assert_eq!(
+                sign_in(Tool::Codex, status, "", None, None),
+                SignIn::Unclear
+            );
         }
         let planted = "{\"loggedIn\": true, \"email\": \"sam@work.example\u{202e}\"}";
         assert_eq!(claude(planted, None), SignIn::SignedIn { address: None });

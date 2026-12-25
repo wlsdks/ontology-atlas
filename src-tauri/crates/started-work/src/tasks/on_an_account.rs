@@ -33,7 +33,7 @@ fn figures(
 
 impl StartedWork {
     /// What an agent opened at `place` is handed, so that it says how much of its account's plan is used.
-    pub(super) fn status_line(&self, place: At<'_>) -> Option<StatusLine> {
+    pub(super) fn status_line(&self, place: At<'_>, opened_at: i64) -> Option<StatusLine> {
         let folder = place.account.map(|account| Path::new(&account.folder));
         let own = match (self.settings.own_status_line)(place.folder, folder) {
             OwnStatusLine::Command(command) => Some(command),
@@ -44,12 +44,12 @@ impl StartedWork {
         let id = account_id(place.account.map(|account| account.id));
         let tell = Arc::new(move |usage| match usage {
             Usage::NoAnswer => {}
-            Usage::NotGiven => accounts.told_usage(id, None),
+            Usage::NotGiven => accounts.told_usage(id, opened_at, None),
             Usage::Figures {
                 five_hour,
                 weekly,
                 read_at,
-            } => accounts.told_usage(id, Some(figures(five_hour, weekly, read_at))),
+            } => accounts.told_usage(id, opened_at, Some(figures(five_hour, weekly, read_at))),
         });
         Some(StatusLine { own, tell })
     }
@@ -62,50 +62,59 @@ impl StartedWork {
         }
         let of_the_silent: Vec<_> = {
             let held = self.held();
-            let tasks = held.tasks.iter().filter(|task| {
-                let last = task.last_agent.as_ref();
-                last.is_some_and(|last| silent.contains(&last.terminal))
+            let tasks = held.tasks.iter().filter_map(|task| {
+                let last = task.last_agent.as_ref()?;
+                let is_silent = silent.contains(&last.terminal);
+                is_silent.then_some((task, last.opened_at))
             });
             tasks
-                .map(|task| {
+                .map(|(task, opened_at)| {
                     let account = task.account.as_ref().map(|account| account.id);
-                    (
-                        account_id(account),
-                        task.conversations().collect::<Vec<_>>(),
-                    )
+                    let conversations = task.conversations().collect::<Vec<_>>();
+                    (account_id(account), opened_at, conversations)
                 })
                 .collect()
         };
-        for (account, conversations) in of_the_silent {
+        for (account, opened_at, conversations) in of_the_silent {
             if !(self.settings.have_begun)(&conversations).is_empty() {
-                self.accounts.told_usage(account, None);
+                self.accounts.told_usage(account, opened_at, None);
             }
         }
     }
 
     /// Takes over what the list of accounts says of a task's account now, as after its folder was
-    /// picked again, and looks whether the folder is there. One that left the list stays as it was.
+    /// picked again, and looks whether the folder is there and holds the task's conversation. One that left
+    /// the list stays as it was.
     pub(super) fn follow_accounts(&self) {
         let known: Vec<_> = {
             let held = self.held();
             let known = held.tasks.iter();
             known
-                .filter_map(|task| Some((task.id, task.account.clone()?)))
+                .filter_map(|task| {
+                    let conversations = task.conversations().collect::<Vec<_>>();
+                    let account = task.account.clone()?;
+                    Some((task.id, account, task.folder.clone(), conversations))
+                })
                 .collect()
         };
-        for (id, was) in known {
+        for (id, was, worktree, conversations) in known {
             let account = self
                 .accounts
                 .as_listed(was.id)
                 .unwrap_or_else(|| was.clone());
             let is_there = account.folder_is_there();
-            let is_new = account != was;
+            let holds = self.settings.holds_conversation;
+            let holds_it = is_there && holds(account.folder.as_ref(), &worktree, &conversations);
+            let mut is_new = account != was;
             let is_kept = {
                 let mut held = self.held();
                 let Some(task) = held.find(id) else { continue };
                 self.accounts.is_of_a_task(&account.folder);
                 task.account = Some(account);
                 task.account_is_there = is_there;
+                is_new |= holds_it && !task.has_begun;
+                task.has_begun |= holds_it;
+                task.conversation_is_there = holds_it || !task.has_begun;
                 task.is_kept
             };
             if is_new && is_kept {
@@ -126,15 +135,37 @@ impl StartedWork {
         self.accounts.use_in_project(account, repository)
     }
 
-    pub(super) fn check_account(&self, id: Uuid) -> Result<(), Refusal> {
+    /// Whether the task can go on with its account. That of the terminal is whichever the shell opens.
+    pub(super) fn check_account(&self, id: Uuid, folder: &Path) -> Result<(), Refusal> {
         self.follow_accounts();
-        let mut held = self.held();
-        if held.find(id).ok_or(Refusal::Unknown)?.account_is_there {
-            return Ok(());
+        let refused = |why| Err(Refusal::Account { why });
+        let account = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            if !task.account_is_there {
+                return refused(AccountRefusal::FolderGone);
+            }
+            if !task.conversation_is_there {
+                return refused(AccountRefusal::NoConversation);
+            }
+            task.account.as_ref().map(|account| account.id)
+        };
+        match account {
+            Some(id) if self.accounts.is_of_the_shell(AccountId::Own(id)) => {
+                refused(AccountRefusal::ShellDecides)
+            }
+            Some(_) => self.check_shell(folder),
+            None => Ok(()),
         }
-        Err(Refusal::Account {
-            why: AccountRefusal::FolderGone,
-        })
+    }
+
+    /// Whether `claude` opens on the account Atlas chooses, in a shell that begins in `folder`.
+    pub(super) fn check_shell(&self, folder: &Path) -> Result<(), Refusal> {
+        if self.host.shell_decides_the_account(folder) {
+            let why = AccountRefusal::ShellDecides;
+            return Err(Refusal::Account { why });
+        }
+        Ok(())
     }
 
     /// How many tasks have a program running on this account.

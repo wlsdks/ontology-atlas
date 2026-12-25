@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::account::SYSTEM_SHELL;
 use crate::agent_marks::AgentMarks;
-use crate::hand_over::{DECIDES, OPTION};
+use crate::hand_over::{OPTION, decides};
 use crate::opening::{ClaudeStart, Refusal};
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
@@ -89,9 +89,9 @@ pub(crate) fn claude_line(
     }
     let has_message = !message.trim().is_empty();
     let (decides, option) = if hands_over {
-        (DECIDES, OPTION)
+        (decides(), OPTION)
     } else {
-        ("", "")
+        (String::new(), "")
     };
     let begin = |session: &Uuid| {
         let message = if has_message { " -- \"$1\"" } else { "" };

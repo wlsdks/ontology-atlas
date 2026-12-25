@@ -13,6 +13,8 @@ mod line;
 
 #[cfg(target_os = "macos")]
 pub use asking::SignIns;
+#[cfg(target_os = "macos")]
+pub(crate) use asking::shell_decides;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +63,9 @@ pub enum SignIn {
     SignedOut,
     /// A Claude Code whose question can lose a sign-in, or whose version could not be read.
     NotAsked,
+    /// The person's shell names the folder of an account itself as it opens the tool, so whose account a
+    /// terminal opens is not Atlas's to say.
+    ShellDecides,
     /// The tool ended without an answer Atlas can read.
     Unclear,
 }
@@ -75,6 +80,8 @@ impl SignIns {
     pub fn ask(&self, _question: &Question, _patience: std::time::Duration) -> Option<Answered> {
         Some(Answered::NotSupportedHere)
     }
+
+    pub fn forget(&self, _question: &Question) {}
 }
 
 #[cfg(test)]

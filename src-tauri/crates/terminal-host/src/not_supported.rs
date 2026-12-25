@@ -1,4 +1,3 @@
-#[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 
 use crate::{Listed, Opening, Page, Refusal, Size};
@@ -56,6 +55,12 @@ impl Terminals {
     pub fn hear_usage(&self) -> Vec<String> {
         Vec::new()
     }
+
+    pub fn shell_decides_the_account(&self, _folder: &Path) -> bool {
+        false
+    }
+
+    pub fn clear_what_a_crash_left() {}
 
     pub fn detach_pages(&self) {}
 

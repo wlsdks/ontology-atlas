@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use confined_files::{
-    ProbeFolder, StoredError, epoch_milliseconds, is_same_folder, prune_set_aside, real_path,
-    remove_left_temporaries,
+    InTurn, OwnLogRefused, ProbeFolder, StoredError, epoch_milliseconds, is_same_folder,
+    lock_in_turn, prune_set_aside, real_path, remove_left_temporaries,
 };
 use serde::Serialize;
+use serde_json::Map;
 use uuid::Uuid;
 
 use crate::account_list::{
@@ -17,6 +18,9 @@ use crate::kept_usage::{self, Figures, Usage};
 
 pub const MOST_ACCOUNTS: usize = 16;
 
+/// A change takes milliseconds, so an Atlas that holds the files longer stands still.
+const LONGEST_TURN: Duration = Duration::from_secs(5);
+
 /// What the tool said of a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignedIn {
@@ -25,6 +29,8 @@ pub enum SignedIn {
     Nobody,
     /// It was not asked, gave no answer, or uses a key before any sign-in.
     Unknown,
+    /// The person's shell names a folder itself as it opens the tool, whatever Atlas chose.
+    AsTheShellDecides,
 }
 
 /// A folder that may hold an account and is not on the list. Its id asks about it and adds it.
@@ -43,6 +49,8 @@ pub struct AccountRow {
     pub folder: Option<String>,
     /// The address last accepted.
     pub address: Option<String>,
+    /// The person's shell decided the account when the tool was asked last, so the address is not told.
+    pub shell_decides: bool,
     pub folder_is_there: bool,
     pub opens_new_tasks: bool,
     /// The projects that are still on the disk and have this account for their own.
@@ -87,6 +95,9 @@ pub enum Refusal {
     NotSignedIn,
     /// The tool did not say who is signed in there.
     NotKnown,
+    /// The person's shell names the folder of an account itself as it opens the tool, so another would
+    /// open than the one that was chosen.
+    ShellDecides,
     /// Another account is signed in there. `now` is None where the tool names no address.
     OtherAccount {
         now: Option<String>,
@@ -135,8 +146,16 @@ pub struct Accounts(Arc<Shared>);
 struct Shared {
     file: OnceLock<PathBuf>,
     usage_file: OnceLock<PathBuf>,
+    lock_file: OnceLock<PathBuf>,
+    /// Held as long as a file here is read, changed and written.
+    turn: Mutex<()>,
     looks_in: OnceLock<Places>,
     memory: Mutex<Memory>,
+}
+
+struct Turn<'a> {
+    _here: MutexGuard<'a, ()>,
+    _everywhere: Option<InTurn>,
 }
 
 /// Where an account may be signed in already.
@@ -153,6 +172,8 @@ struct Memory {
     taken_off: Vec<TakenOff>,
     /// The address the tool last named, for the person to accept.
     seen: Vec<(AccountId, String)>,
+    /// Where the shell decided when the tool was asked last.
+    of_the_shell: Vec<AccountId>,
     /// The folders tasks run on, which may be of accounts that left the list.
     of_tasks: Vec<String>,
     /// The accounts whose last answer brought no figure.
@@ -185,6 +206,28 @@ impl Accounts {
         remove_left_temporaries(folder, now);
         let _ = self.0.file.set(folder.join("accounts.json"));
         let _ = self.0.usage_file.set(folder.join("usage.json"));
+        let _ = self.0.lock_file.set(folder.join("accounts.lock"));
+    }
+
+    /// Lets one change at a time read and write the files, of this Atlas and of any other.
+    fn turn(&self) -> Result<Turn<'_>, Refusal> {
+        let here = self.0.turn.lock().unwrap_or_else(PoisonError::into_inner);
+        let everywhere = match self.0.lock_file.get() {
+            Some(file) => match lock_in_turn(file, LONGEST_TURN) {
+                Ok(held) => Some(held),
+                Err(error @ OwnLogRefused::HeldByAnother) => {
+                    let reason = error.to_string();
+                    return Err(Refusal::NotKept { reason });
+                }
+                // A disk without locks: a write is still refused where the file changed meanwhile.
+                Err(_) => None,
+            },
+            None => None,
+        };
+        Ok(Turn {
+            _here: here,
+            _everywhere: everywhere,
+        })
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
@@ -204,6 +247,7 @@ impl Accounts {
         how: impl Fn(&mut AccountList) -> Result<T, Refusal>,
     ) -> Result<T, Refusal> {
         let file = self.0.file.get().ok_or(Refusal::NotSupportedHere)?;
+        let _turn = self.turn()?;
         change(file, begins, how)
     }
 
@@ -211,14 +255,18 @@ impl Accounts {
     pub fn list(&self, repository: Option<&Path>) -> Result<Listed, Refusal> {
         let list = self.load()?;
         let usage = self.usage();
+        let of_the_shell = self.memory().of_the_shell.clone();
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
+            shell_decides: of_the_shell.contains(&id),
             name: account.map(|account| account.name.clone()),
             folder: account.map(|account| account.folder.clone()),
-            address: account.map_or_else(
-                || list.terminal_address.clone(),
-                |account| account.address.clone(),
-            ),
+            address: account
+                .map_or_else(
+                    || list.terminal_address.clone(),
+                    |account| account.address.clone(),
+                )
+                .filter(|_| !of_the_shell.contains(&id)),
             folder_is_there: account.is_none_or(|account| is_there(&account.folder)),
             opens_new_tasks: list.new_tasks == id,
             used_in: list
@@ -274,8 +322,15 @@ impl Accounts {
         }
     }
 
-    /// Claude Code told how much of `id`'s plan is used. None where an answer brought no figure.
-    pub fn told_usage(&self, id: AccountId, figures: Option<Figures>) {
+    /// Claude Code told in a terminal opened at `opened_at` how much of `id`'s plan is used. None where an
+    /// answer brought no figure. Nothing is taken of a terminal from before another sign-in was seen.
+    pub fn told_usage(&self, id: AccountId, opened_at: i64, figures: Option<Figures>) {
+        let file = self.0.usage_file.get();
+        // What cannot be written now is told again at the next look.
+        let Ok(_turn) = self.turn() else { return };
+        if file.is_some_and(|file| kept_usage::is_of_before(file, id, opened_at)) {
+            return;
+        }
         {
             let without = &mut self.memory().without_figures;
             without.retain(|one| *one != id);
@@ -283,8 +338,7 @@ impl Accounts {
                 without.push(id);
             }
         }
-        // What cannot be written now is told again at the next look.
-        if let (Some(file), Some(_)) = (self.0.usage_file.get(), figures) {
+        if let (Some(file), Some(figures)) = (file, figures) {
             let _ = kept_usage::keep(file, id, figures);
         }
     }
@@ -292,8 +346,9 @@ impl Accounts {
     /// The figures were of another sign-in, or of an account that is gone.
     fn forget_usage(&self, id: AccountId) {
         self.memory().without_figures.retain(|one| *one != id);
-        if let Some(file) = self.0.usage_file.get() {
-            let _ = kept_usage::keep(file, id, None);
+        if let (Some(file), Ok(_turn)) = (self.0.usage_file.get(), self.turn()) {
+            let now = epoch_milliseconds(SystemTime::now());
+            let _ = kept_usage::forget(file, id, now);
         }
     }
 
@@ -306,8 +361,16 @@ impl Accounts {
         if !is_there(&account.folder) {
             return Err(Refusal::FolderGone);
         }
+        if self.is_of_the_shell(AccountId::Own(id)) {
+            return Err(Refusal::ShellDecides);
+        }
         self.is_of_a_task(&account.folder);
         Ok(Some(account))
+    }
+
+    /// Whether the person's shell decided, not Atlas, when the tool was asked last about `id`.
+    pub fn is_of_the_shell(&self, id: AccountId) -> bool {
+        self.memory().of_the_shell.contains(&id)
     }
 
     /// As the list has it now, which a task follows as long as its account is on it.
@@ -364,6 +427,18 @@ impl Accounts {
     /// Notes what the tool said of `id`. The first address is taken for the person's; another one
     /// later waits for [`Self::accept`], and the address before it is the answer.
     pub fn told(&self, id: AccountId, signed_in: &SignedIn) -> Result<Option<String>, Refusal> {
+        match signed_in {
+            SignedIn::AsTheShellDecides => {
+                if !self.is_of_the_shell(id) {
+                    self.memory().of_the_shell.push(id);
+                    self.forget_usage(id);
+                }
+            }
+            SignedIn::As(_) | SignedIn::Nobody => {
+                self.memory().of_the_shell.retain(|one| *one != id);
+            }
+            SignedIn::Unknown => {}
+        }
         let SignedIn::As(Some(address)) = signed_in else {
             return Ok(None);
         };
@@ -455,6 +530,7 @@ impl Accounts {
             SignedIn::As(address) => address.clone(),
             SignedIn::Nobody => return Err(Refusal::NotSignedIn),
             SignedIn::Unknown => return Err(Refusal::NotKnown),
+            SignedIn::AsTheShellDecides => return Err(Refusal::ShellDecides),
         };
         let own_name = Path::new(&folder)
             .file_name()
@@ -465,6 +541,7 @@ impl Accounts {
             name: name.unwrap_or_else(|| folder.clone()),
             folder,
             address,
+            later: Map::new(),
         };
         self.change(true, |list| {
             put_on(list, &account)?;
@@ -555,11 +632,15 @@ impl Accounts {
             if !list.has(id) {
                 return Err(Refusal::NotListed);
             }
-            list.projects.retain(|one| one.repository != repository);
-            list.projects.push(ProjectChoice {
-                repository: repository.clone(),
-                account: id,
-            });
+            let mut projects = list.projects.iter_mut();
+            match projects.find(|one| one.repository == repository) {
+                Some(project) => project.account = id,
+                None => list.projects.push(ProjectChoice {
+                    repository: repository.clone(),
+                    account: id,
+                    later: Map::new(),
+                }),
+            }
             Ok(())
         })
     }
@@ -574,6 +655,7 @@ pub(crate) fn repicked(
 ) -> Result<(), Refusal> {
     match signed_in {
         SignedIn::Unknown => return Err(Refusal::NotKnown),
+        SignedIn::AsTheShellDecides => return Err(Refusal::ShellDecides),
         SignedIn::As(now) if account.address.is_some() && account.address != *now => {
             return Err(Refusal::OtherAccount { now: now.clone() });
         }

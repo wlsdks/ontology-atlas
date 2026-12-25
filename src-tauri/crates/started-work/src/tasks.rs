@@ -144,6 +144,10 @@ struct Task {
     account: Option<Account>,
     /// As it was looked at last.
     account_is_there: bool,
+    /// A conversation of its was seen, in this run or an earlier one.
+    has_begun: bool,
+    /// Whether the account's folder holds a conversation that has begun.
+    conversation_is_there: bool,
     commit: Option<String>,
     started_at: i64,
     phase: Phase,
@@ -163,6 +167,7 @@ struct Task {
 
 struct LastAgent {
     terminal: String,
+    opened_at: i64,
     way: Way,
 }
 
@@ -327,6 +332,9 @@ impl StartedWork {
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
         let project = Project::read(&ask.repository, &self.settings)?;
+        if account.is_some() {
+            self.check_shell(&project.top)?;
+        }
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
@@ -361,6 +369,8 @@ impl StartedWork {
             branch: branch.clone(),
             account,
             account_is_there: true,
+            has_begun: false,
+            conversation_is_there: true,
             commit: Some(project.from.commit.clone()),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
@@ -393,8 +403,8 @@ impl StartedWork {
     /// have changed the folder Claude Code keeps its conversations in. Returns the terminal's id.
     pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
         self.forget_sent_messages();
-        self.check_folder(id)?;
-        self.check_account(id)?;
+        let folder = self.check_folder(id)?;
+        self.check_account(id, &folder)?;
         let way = self.claim_agent(id)?;
         // A spare is on the disk before Claude Code begins it.
         self.keep(id);
@@ -464,6 +474,7 @@ impl StartedWork {
             )
         };
         let message = message.unwrap_or_default();
+        let opened_at = epoch_milliseconds(SystemTime::now());
         let at = At {
             folder: &folder,
             account: account.as_ref(),
@@ -475,13 +486,17 @@ impl StartedWork {
             session,
             message,
             way.conversation,
-            self.status_line(at),
+            self.status_line(at, opened_at),
         )?;
         let mut held = self.held();
         held.own(id, &terminal);
         if let Some(task) = held.find(id) {
             let terminal = terminal.clone();
-            task.last_agent = Some(LastAgent { terminal, way });
+            task.last_agent = Some(LastAgent {
+                terminal,
+                opened_at,
+                way,
+            });
         }
         if held.is_broken_off(id) {
             drop(held);
@@ -581,6 +596,7 @@ impl StartedWork {
             return;
         }
         let begun = (self.settings.have_begun)(&waiting);
+        let mut first_seen = Vec::new();
         for task in &mut self.held().tasks {
             let seen: Vec<Uuid> = task
                 .conversations()
@@ -589,6 +605,15 @@ impl StartedWork {
             if !seen.is_empty() {
                 task.begun.extend(seen);
                 task.message = None;
+                if !task.has_begun {
+                    task.has_begun = true;
+                    first_seen.push((task.id, task.is_kept));
+                }
+            }
+        }
+        for (id, is_kept) in first_seen {
+            if is_kept {
+                self.keep(id);
             }
         }
     }
@@ -824,6 +849,7 @@ impl Task {
                 name: account.name.clone(),
                 folder: account.folder.clone(),
                 folder_is_there: self.account_is_there,
+                conversation_is_there: self.conversation_is_there,
             }),
             commit: self.commit.clone(),
             started_at: self.started_at,
@@ -836,7 +862,8 @@ impl Task {
             can_continue: self.phase == Phase::Ready
                 && !runs_agent
                 && !is_elsewhere
-                && self.account_is_there,
+                && self.account_is_there
+                && self.conversation_is_there,
             holds_message: self.message.is_some() && !self.may_have_sent(all),
             conversation_not_found,
             unsent: self.message.clone().filter(|_| is_unsent),

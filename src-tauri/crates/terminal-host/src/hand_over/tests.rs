@@ -22,12 +22,13 @@ impl Drawn {
     fn new() -> Self {
         let folder = tempfile::Builder::new().prefix("it's ").tempdir().unwrap();
         let figures = folder.path().join(FIGURES);
-        fs::write(folder.path().join("talk"), "").unwrap();
+        fs::create_dir(folder.path().join("projects")).unwrap();
+        fs::write(folder.path().join("projects/talk"), "").unwrap();
         Self { folder, figures }
     }
 
     fn data(&self, limits: &str, answered: bool) -> String {
-        data(limits, answered, &self.folder.path().join("talk"))
+        data(limits, answered, &self.folder.path().join("projects/talk"))
     }
 
     /// Runs `line` as Claude Code runs one. Its output, and whether it ended well.
@@ -46,7 +47,8 @@ impl Drawn {
     }
 
     fn draw(&self, own: Option<&str>, data: &str) -> (String, bool) {
-        Self::run(&command(&self.figures, own).unwrap(), data)
+        let line = command(&self.figures, self.folder.path(), own);
+        Self::run(&line.unwrap(), data)
     }
 
     fn told(&self) -> Option<Usage> {
@@ -95,7 +97,8 @@ fn a_person_s_line_prints_and_ends_as_it_does_without_atlas() {
 #[test]
 fn a_person_s_line_that_never_ends_still_leaves_the_figures() {
     let drawn = Drawn::new();
-    let line = command(&drawn.figures, Some("exec /bin/sleep 30")).unwrap();
+    let own = Some("exec /bin/sleep 30");
+    let line = command(&drawn.figures, drawn.folder.path(), own).unwrap();
     let mut child = Command::new("/bin/sh")
         .args(["-c", &line])
         .stdin(Stdio::piped())
@@ -132,9 +135,60 @@ fn only_the_four_figures_are_written_down() {
 }
 
 #[test]
+fn the_figures_of_a_conversation_outside_the_account_are_not_written_down() {
+    let drawn = Drawn::new();
+    let decomposed = "/of/a \"\u{1112}\u{116c}\\/";
+    let line = command(&drawn.figures, Path::new(decomposed), Some("echo mine")).unwrap();
+    let told_in = |talk: &str| {
+        let _ = fs::remove_file(&drawn.figures);
+        let data = data(BOTH, true, Path::new(talk));
+        assert_eq!(Drawn::run(&line, &data), ("mine\n".into(), true));
+        drawn.told().is_some()
+    };
+    assert!(told_in("/of/a \\\"\u{d68c}\\\\/projects/-shop/a.jsonl"));
+    for other in ["/of/private", "/of/a", "/of/a \\\"\u{d68c}\\\\2"] {
+        assert!(
+            !told_in(&format!("{other}/projects/-shop/a.jsonl")),
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
+    let line = StatusLine {
+        own: None,
+        tell: std::sync::Arc::new(|_| {}),
+    };
+    let (held, variables) = HandedOver::new(&line, None, Path::new("/home")).unwrap();
+    let file = std::path::PathBuf::from(&variables[0].1);
+    let folder = file.parent().unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(folder), mode(&file)), (0o700, 0o600));
+
+    let temporary = folder.parent().unwrap();
+    let left = |name: &str| {
+        let left = tempfile::Builder::new().prefix(name).tempdir_in(temporary);
+        let left = left.unwrap().keep();
+        fs::write(left.join("settings.json"), "{}").unwrap();
+        left
+    };
+    let (mine, others) = (left(FOLDER_PREFIX), left("other-status-line-"));
+    let a_link = temporary.join(format!("{FOLDER_PREFIX}link-{}", uuid::Uuid::new_v4()));
+    std::os::unix::fs::symlink(&others, &a_link).unwrap();
+    clear_left(temporary);
+    let stand = [&file, &mine, &others, &a_link].map(|path| path.exists());
+    fs::remove_file(&a_link).unwrap();
+    fs::remove_dir_all(&others).unwrap();
+    assert_eq!(stand, [true, false, true, true]);
+    held.finish();
+    assert!(!folder.exists());
+}
+
+#[test]
 fn a_line_drawn_again_without_an_answer_makes_no_figure_newer() {
     let drawn = Drawn::new();
-    let talk = drawn.folder.path().join("talk");
+    let talk = drawn.folder.path().join("projects/talk");
     let at = |file: &Path, seconds| {
         let file = OpenOptions::new().write(true).open(file).unwrap();
         file.set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
