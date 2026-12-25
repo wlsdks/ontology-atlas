@@ -16,6 +16,7 @@ import {
   bundleManifest,
   bundleProgramPath,
   bundleProgramProblems,
+  BUNDLE_LICENCE_FILES,
   bundleProvenance,
   bundleSelectorScript,
   registryInvariantProblems,
@@ -262,7 +263,7 @@ describe('the image', () => {
   it('copies from the repository root, since that is the context a directory uses', () => {
     assert.match(DOCKERFILE, /build context is the repository root/);
     for (const line of DOCKERFILE.split('\n').filter((row) => row.startsWith('COPY ') && !row.startsWith('COPY --from='))) {
-      assert.match(line, /^COPY (?:src-tauri\/|LICENSE)/, `a root-context build needs a repository-relative source: ${line}`);
+      assert.match(line, /^COPY (?:src-tauri\/|LICENSE )/, `a root-context build needs a repository-relative source: ${line}`);
     }
     assert.match(DOCKERFILE, /docker build -f mcp\/Dockerfile -t ontology-atlas-mcp \./);
   });
@@ -281,7 +282,10 @@ describe('the image', () => {
   });
 
   it('carries the licence its own labels claim', () => {
-    assert.match(DOCKERFILE, /^COPY LICENSE \/usr\/share\/licenses\/ontology-atlas-mcp\/LICENSE$/m);
+    assert.ok(
+      DOCKERFILE.includes(`\nCOPY ${BUNDLE_LICENCE_FILES.join(' ')} /usr/share/licenses/ontology-atlas-mcp/\n`),
+      'the image holds the same crates as the bundle, so it carries the same licence files',
+    );
     assert.match(DOCKERFILE, /org\.opencontainers\.image\.licenses="MIT"/);
   });
 });
