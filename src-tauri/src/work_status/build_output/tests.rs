@@ -40,6 +40,8 @@ const SCALE: u64 = 1_000;
 const FILE_BYTES: u64 = (FILE as u64) * SCALE;
 const DISK: u64 = 1_000_000_000_000;
 const HOUR: Duration = Duration::from_hours(1);
+/// How long a clear waits here for its space to show.
+const SETTLES_FOR: Duration = Duration::from_millis(300);
 
 type AtSize = Box<dyn FnMut(&Path) + Send>;
 
@@ -51,8 +53,8 @@ struct StandIn {
     is_apfs: AtomicBool,
     /// What is mounted there.
     other_volume: Mutex<Option<PathBuf>>,
-    /// What the disk says is free, whatever goes, and for how many more reads.
-    stuck_at: Mutex<Option<(u64, u64)>>,
+    /// What the disk says is free, whatever goes.
+    stuck_at: Mutex<Option<u64>>,
     /// What else fills the disk.
     taken: AtomicU64,
     /// Done as each folder's size is read.
@@ -81,11 +83,8 @@ impl Computer for StandIn {
         let mut contents = HashSet::new();
         contents_below(&self.folder, &mut contents);
         let mut free = DISK - contents.len() as u64 * FILE_BYTES - self.taken.load(SeqCst);
-        if let Some((stuck_at, left)) = &mut *self.stuck_at.lock().unwrap()
-            && *left > 0
-        {
-            *left -= 1;
-            free = *stuck_at;
+        if let Some(stuck_at) = *self.stuck_at.lock().unwrap() {
+            free = stuck_at;
         }
         let mounted = self.other_volume.lock().unwrap();
         let is_elsewhere = mounted
@@ -167,6 +166,11 @@ fn git(folder: &Path, args: &[&str]) {
 
 /// `main` and the linked worktree `other`, neither built in.
 fn desk() -> Desk {
+    desk_waiting(SETTLES_FOR)
+}
+
+/// [`desk`], where a clear waits up to `settles_for` for its space to show.
+fn desk_waiting(settles_for: Duration) -> Desk {
     let folder = TestFolder::canonical("build-output");
     let main = folder.join("main");
     fs::create_dir(&main).unwrap();
@@ -189,7 +193,7 @@ fn desk() -> Desk {
     });
     let build_output = BuildOutput::on(
         Some(computer.clone()),
-        Duration::from_millis(300),
+        settles_for,
         RuleStore::in_folder(Some(folder.join("app-data"))),
     );
     let app = tauri::test::mock_app();
@@ -873,22 +877,24 @@ fn the_page_is_told_what_goes_on() {
 
 #[test]
 fn space_that_shows_late_is_waited_for_and_none_at_all_is_said() {
-    let desk = desk();
-    let profile = desk.main().join("target/debug");
-    let build = || {
-        built(&profile, 3 * HOUR);
-        desk.read(false)["freeBytes"].as_u64().unwrap()
+    let build_and_stick = |desk: &Desk| {
+        built(&desk.main().join("target/debug"), 3 * HOUR);
+        let free = desk.read(false)["freeBytes"].as_u64().unwrap();
+        *desk.computer.stuck_at.lock().unwrap() = Some(free);
     };
-    // More reads than the press makes, fewer than the wait.
-    *desk.computer.stuck_at.lock().unwrap() = Some((build(), 16));
+    // The space shows once the wait for it was seen, so that wait is a long one.
+    let desk = desk_waiting(10 * SETTLES_FOR);
+    build_and_stick(&desk);
     desk.clear("incremental");
     assert_eq!(desk.read(false)["clearing"]["phase"], "awaiting-space");
     assert_eq!(desk.read(false)["figure"], Value::Null);
+    *desk.computer.stuck_at.lock().unwrap() = None;
     let ending = desk.at_rest(false)["lastClear"]["ending"].clone();
     let gained = json!({ "kind": "cleared", "gainedBytes": 2 * FILE_BYTES });
     assert_eq!(ending, gained);
 
-    *desk.computer.stuck_at.lock().unwrap() = Some((build(), u64::MAX));
+    let desk = desk_waiting(SETTLES_FOR);
+    build_and_stick(&desk);
     desk.clear("incremental");
     let told = desk.at_rest(false);
     assert_eq!(
@@ -1160,6 +1166,8 @@ fn every_folder_gives_its_cheap_part_before_any_goes_whole() {
     with_free(&desk, 95);
     desk.check();
     assert!(!newer.join("incremental").exists());
+    assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    desk.check();
     assert!(!oldest.join("deps").exists(), "one whole folder was enough");
     assert!(newer.join("deps").exists());
     let steps = desk.begun_by_the_rule();
@@ -1319,16 +1327,20 @@ fn space_that_shows_late_costs_no_whole_folder() {
     let newer = built(&desk.main().join("target/debug"), 3 * HOUR);
     let oldest = built(&desk.other().join("target/debug"), 9 * HOUR);
     desk.set_rule(&json!("gb100")).unwrap();
-    // Four `incremental` files are enough, and the disk shows one of them for a while.
+    // Four `incremental` files are enough, and the disk shows one of them until after the wait.
     with_free(&desk, 96);
     let computer = Arc::clone(&desk.computer);
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
-        *computer.stuck_at.lock().unwrap() = Some((97_000_000_000, 20));
+        *computer.stuck_at.lock().unwrap() = Some(97_000_000_000);
     }));
     desk.check();
     *desk.computer.at_size.lock().unwrap() = None;
     assert!(!newer.join("incremental").exists());
     assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    *desk.computer.stuck_at.lock().unwrap() = None;
+    desk.check();
+    assert!(newer.join("deps").exists() && oldest.join("deps").exists());
+    assert_eq!(desk.build_output.now().presses, 1, "no second step began");
     assert_eq!(desk.rule()["hasFailed"], false);
 }
 
@@ -1338,7 +1350,7 @@ fn a_clear_that_frees_nothing_is_told_and_ends_there() {
     let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
     desk.set_rule(&json!("gb100")).unwrap();
     with_free(&desk, 40);
-    *desk.computer.stuck_at.lock().unwrap() = Some((40_000_000_000, u64::MAX));
+    *desk.computer.stuck_at.lock().unwrap() = Some(40_000_000_000);
     desk.check();
     assert!(!profile.join("incremental").exists());
     assert!(profile.join("deps").exists(), "a snapshot may hold it all");
