@@ -27,7 +27,6 @@ use crate::work_screen_tests::scenes::{clearing_scene, rule_scene};
 use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene};
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
-use crate::workarounds::operations;
 
 mod conversations;
 
@@ -83,7 +82,7 @@ fn deletion_scene(door: Door) -> Scene {
     let starts = Arc::<FixStarts>::default();
     let started = start_in(&turn, &starts, &fixes, &repo, "folder:src", "focusLater").unwrap();
     let mut catalogue = CatalogueBuilder::with_door(door);
-    operations::register(&mut catalogue, &Fixes::of_a_test(starts, fixes));
+    crate::fix_operations::register(&mut catalogue, &Fixes::of_a_test(starts, fixes));
     Scene {
         catalogue,
         input: json!({ "branch": started.branch }),

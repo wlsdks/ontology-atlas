@@ -1,42 +1,32 @@
-//! T24: a module with a front door says in its top file what others may ask, and its commands,
-//! operations, reads and launch stand behind it for the root alone. The root names them by their path,
-//! so the compiler lets every module name one. Every file is read, its tests too. No file, the root
-//! included, takes a door under another name or whole: what is named through that would not be seen.
+//! T24: what a crate cut from the app lends the app stands in the `use` lines of `src/lib.rs`. The root
+//! alone names such a crate, found by its manifest (`kind = "area"`); every other file, its tests too,
+//! asks through what the root lends, as `crate::vault`. So no module of the app needs a list of its own,
+//! and a crate that leaves next is held from its first day.
+//!
+//! What a crate opens for the root to wire (its commands, operations, reads and launch) no other file
+//! names through what is lent either. No file, the root included, takes what is lent under a second name or
+//! whole: what is named through that would not be seen.
 //!
 //! The network has the same kind of door: outside `model-calls`, `reqwest` lends the names of its headers
-//! and nothing that sends. And that crate has the app's own door: only `src/llm.rs` with what stands
-//! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has. A crate
-//! that left the app takes of it what `TAKEN_BY_CRATES` names, and no more.
-//!
-//! `vault` is the crate `granted-vault` under the name the root gives it. The root alone writes the
-//! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
-//!
-//! `git-calls` and `connected-code` left the app in the same way. `src/git.rs` lends the first, and
-//! `git-review` with its parts beside it; the root `code_reader` of the second, and no other module writes their
-//! names. The root lends the modules of `source-library`, `vault-archives`, `agent-harness`,
-//! `agent-hosting`, `work-screen` and `vault-screens` too, `workarounds` whole, and those of
-//! `vault-agent`, whose turn of a model `src/llm.rs` lends.
-//! `gray-area`, `automations` and `vault-search` it lends to none: the root alone wires them.
+//! and nothing that sends. Another crate takes of `model-calls` what `TAKEN_BY_CRATES` names, and no more,
+//! and of `granted-vault` nothing that is there for the root.
 
 use std::collections::BTreeSet;
 
+use crate::app_crate;
 use crate::tree_names::File;
 
-/// The modules of the app crate that have a front door.
-const DOORS: [&str; 4] = ["git", "llm", "open_vault", "vault"];
-/// What stands behind a door for the root alone.
+/// What a crate opens for the root alone.
 const BEHIND: [&str; 4] = ["commands", "launch", "operations", "reads"];
-const ROOT: &str = "src/lib.rs";
+pub const ROOT: &str = "src/lib.rs";
 /// The one crate that names the HTTP client.
 const NETWORK: &str = "crates/model-calls/src/";
-/// The one module of the app that names the client's builder, to hold the updater to the same client.
-const UPDATER_CHECK: &str = "src/llm.rs";
-/// The library that asks models, and the modules of the app that lend it to the others.
+/// The one file of the app that names the client's builder, to hold the updater plugin to the same client.
+const UPDATER_CHECK: &str = "src/app_shell/update_install.rs";
+/// The library that asks models.
 const MODEL_CALLS: &str = "model_calls";
-const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
-/// What each area crate may take of `model-calls`, each name with all below it. A crate that leaves the
-/// app adds its line, with what `src/llm.rs` lent it.
+/// What each area crate may take of `model-calls`, each name with all below it.
 const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
     ("agent-hosting", &["fetch", "http", "secrets"]),
     (
@@ -61,106 +51,54 @@ const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
     ),
     ("vault-search", &["meaning"]),
 ];
-/// The library that keeps the opened folders, which the root lends as `vault`.
+/// The library that keeps the opened folders.
 const GRANTED_VAULT: &str = "granted_vault";
 const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
-/// The other libraries cut from the app, the module that lends each to the others beside the root, and
-/// what the others ask.
-const LENT: [(&str, Option<&str>, &str); 18] = [
-    ("agent_hosting", None, "`crate::acp` or `crate::connectors`"),
-    ("git_calls", Some("git"), "`crate::git`"),
-    ("git_review", Some("git"), "`crate::git`"),
-    ("connected_code", None, "`crate::code_reader`"),
-    ("shown_changes", Some("git"), "`crate::git`"),
-    ("document_recheck", Some("git"), "`crate::git`"),
-    ("git_history", Some("git"), "`crate::git`"),
-    ("stopped_merge", Some("git"), "`crate::git`"),
-    (
-        "source_library",
-        None,
-        "`crate::library` or `crate::project_source`",
-    ),
-    (
-        "vault_archives",
-        None,
-        "`crate::agent_undo`, `crate::analysis_archive` or `crate::meaning_transition_archive`",
-    ),
-    (
-        "agent_harness",
-        None,
-        "`crate::harness_improve`, `crate::harness_scopes` or `crate::agent_files`",
-    ),
-    (
-        "vault_agent",
-        Some("llm"),
-        "`crate::llm`, `crate::vault_agent_tools`, `crate::jev` or `crate::agent_setup`",
-    ),
-    (
-        "work_screen",
-        None,
-        "`crate::work_status` or `crate::harness_conflicts`",
-    ),
-    ("workarounds", None, "`crate::workarounds`"),
-    ("gray_area", None, "for nothing of `gray-area`"),
-    ("automations", None, "for nothing of `automations`"),
-    ("vault_search", None, "for nothing of `vault-search`"),
-    (
-        "vault_screens",
-        None,
-        "`crate::open_vault`, `crate::organization`, `crate::source_search` or `crate::source_text`",
-    ),
-];
 
-fn is_of(file: &File, module: &str) -> bool {
-    file.place
-        .strip_prefix("src/")
-        .and_then(|place| place.strip_prefix(module))
-        .is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
+/// The names the root's `use` lines lend of the crates `areas`, by the names of their libraries.
+pub fn lent(root: &str, areas: &BTreeSet<String>) -> BTreeSet<String> {
+    let root = syn::parse_file(root).expect("the root parses");
+    let brought = app_crate::passed_on(&root.items).into_iter();
+    let of_an_area = brought.filter(|(_, from)| areas.contains(from.trim_start_matches(':')));
+    of_an_area.map(|(name, _)| name).collect()
 }
 
-pub fn offences(files: &[File]) -> Vec<String> {
-    let others = files
-        .iter()
-        .filter(|file| file.place.starts_with("src/") && file.place != ROOT);
-    let named = |file: &File, door: &str, behind: &str| {
-        let is_past =
-            |pair: &[String]| matches!(pair, [module, part] if module == door && part == behind);
-        let mut paths = file.paths.iter();
-        paths.any(|path| path.windows(2).any(is_past))
-    };
-    let hidden = files
-        .iter()
-        .filter(|file| file.place.starts_with("src/"))
+/// A file of the app that names, through what the root lends, what is there for the root alone, or that
+/// takes what is lent under a second name or whole.
+pub fn offences(files: &[File], lent: &BTreeSet<String>) -> Vec<String> {
+    let of_the_app = || files.iter().filter(|file| file.place.starts_with("src/"));
+    let past = of_the_app()
+        .filter(|file| file.place != ROOT)
         .flat_map(|file| {
-            let ways = DOORS.into_iter().filter(|door| hides(file, door));
-            ways.map(|door| {
+            let pairs = file.paths.iter().flat_map(|path| path.windows(2));
+            let behind = pairs.filter_map(|pair| match pair {
+                [door, part] if lent.contains(door) && BEHIND.contains(&part.as_str()) => {
+                    Some((door, part))
+                }
+                _ => None,
+            });
+            let behind: BTreeSet<(&String, &String)> = behind.collect();
+            behind.into_iter().map(|(door, part)| {
                 format!(
-                    "[T24] `{}` takes `{door}` under another name or whole: name what you ask of it",
+                    "[T24] `{}` names `{door}::{part}`: only `lib.rs` does, to wire the app: ask \
+                     through what the root of its crate names",
                     file.place
                 )
             })
         });
-    others
-        .flat_map(|file| {
-            let ways = DOORS
-                .into_iter()
-                .flat_map(|door| BEHIND.map(|behind| (door, behind)));
-            let past =
-                ways.filter(|(door, behind)| !is_of(file, door) && named(file, door, behind));
-            past.map(|(door, behind)| {
-                format!(
-                    "[T24] `{}` names `{door}::{behind}`: only `lib.rs` does, to wire the app: ask \
-                     through what `src/{door}.rs` names",
-                    file.place
-                )
-            })
+    let hidden = of_the_app().flat_map(|file| {
+        let doors = lent.iter().filter(|door| hides(file, door));
+        doors.map(|door| {
+            format!(
+                "[T24] `{}` takes `{door}` under another name or whole: name what you ask of it",
+                file.place
+            )
         })
-        .chain(hidden)
-        .collect()
+    });
+    past.chain(hidden).collect()
 }
 
-/// Whether `file` renames `door` or takes everything in it. In a door's own files `self` and `super`
-/// lead to its inner modules, which have names of their own.
+/// Whether `file` renames `door` or takes everything in it.
 fn hides(file: &File, door: &str) -> bool {
     file.renamed.iter().any(|path| {
         let mut parts = path.iter().map(String::as_str);
@@ -184,23 +122,7 @@ pub fn second_clients(files: &[File]) -> Vec<String> {
         .filter(|file| file.paths.iter().any(|path| is_client(file, path)))
         .map(|file| {
             format!(
-                "[T24] `{}` names `reqwest`: ask `src/llm.rs` for a `Get`, or send a body with its line",
-                file.place
-            )
-        })
-        .collect()
-}
-
-/// A module of the app that names the crate `model-calls` itself, past what its two doors lend.
-pub fn past_the_lenders(files: &[File]) -> Vec<String> {
-    let lends = |file: &File| LENDERS.into_iter().any(|lender| is_of(file, lender));
-    files
-        .iter()
-        .filter(|file| file.place.starts_with("src/") && !lends(file))
-        .filter(|file| file.paths.iter().flatten().any(|part| part == MODEL_CALLS))
-        .map(|file| {
-            format!(
-                "[T24] `{}` names `{MODEL_CALLS}`: ask through what `src/llm.rs` and `src/secrets.rs` name",
+                "[T24] `{}` names `reqwest`: take the `Get` that `src/lib.rs` lends, or send a body with its line",
                 file.place
             )
         })
@@ -240,54 +162,47 @@ pub fn past_its_line(files: &[File]) -> Vec<String> {
         .collect()
 }
 
-/// A module of the app that writes the name of the crate `granted-vault`, or another crate that names
-/// what stands behind its door.
+/// Another crate that names what `granted-vault` opens for the root of the app.
 pub fn past_the_vault(files: &[File]) -> Vec<String> {
-    let is_past = |file: &File, path: &[String]| {
-        let mut parts = path
-            .iter()
-            .skip_while(|part| *part != GRANTED_VAULT)
-            .skip(1);
-        let behind = parts.next();
-        if file.place.starts_with("src/") {
-            behind.is_some()
-        } else {
-            behind.is_some_and(|part| BEHIND.contains(&part.as_str()))
-        }
+    let is_past = |path: &Vec<String>| {
+        let mut parts = path.iter().skip_while(|part| *part != GRANTED_VAULT);
+        parts
+            .nth(1)
+            .is_some_and(|part| BEHIND.contains(&part.as_str()))
     };
     files
         .iter()
-        .filter(|file| file.place != ROOT && !file.place.starts_with(GRANTED_VAULT_FILES))
-        .filter(|file| hides(file, GRANTED_VAULT) || file.paths.iter().any(|path| is_past(file, path)))
+        .filter(|file| {
+            file.place.starts_with("crates/") && !file.place.starts_with(GRANTED_VAULT_FILES)
+        })
+        .filter(|file| hides(file, GRANTED_VAULT) || file.paths.iter().any(is_past))
         .map(|file| {
             format!(
-                "[T24] `{}` goes past the door of `{GRANTED_VAULT}`: ask `crate::vault` in the app, and \
-                 in a crate only what the root of `granted-vault` names",
+                "[T24] `{}` goes past the door of `{GRANTED_VAULT}`: ask only what the root of \
+                 `granted-vault` names",
                 file.place
             )
         })
         .collect()
 }
 
-/// A module of the app that writes the name of a crate of [`LENT`] in place of asking who lends it.
-pub fn past_who_lends(files: &[File]) -> Vec<String> {
+/// A file of the app other than the root that names a library of `areas`.
+pub fn past_the_root(files: &[File], areas: &BTreeSet<String>) -> Vec<String> {
     let of_the_app = files
         .iter()
         .filter(|file| file.place.starts_with("src/") && file.place != ROOT);
     of_the_app
         .flat_map(|file| {
             // A name alone is a variable's, unless a `use` renames it.
-            let names = |library: &str| {
+            let names = move |library: &&String| {
                 let mut paths = file.paths.iter();
-                paths.any(|path| matches!(&path[..], [root, _, ..] if root == library))
+                paths.any(|path| matches!(&path[..], [root, _, ..] if root == *library))
                     || hides(file, library)
             };
-            let past = LENT.into_iter().filter(move |(library, lender, _)| {
-                !lender.is_some_and(|lender| is_of(file, lender)) && names(library)
-            });
-            past.map(|(library, _, ask)| {
+            areas.iter().filter(names).map(|library| {
                 format!(
-                    "[T24] `{}` names `{library}`: ask {ask}, which the root of the app lends",
+                    "[T24] `{}` names `{library}`: the root of the app alone names a crate cut from it: \
+                     ask through what a `use` line of `src/lib.rs` lends, or have the root pass it in",
                     file.place
                 )
             })

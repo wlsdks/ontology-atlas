@@ -7,7 +7,7 @@ import { inTurn } from './repository/turn-wait';
 
 /**
  * Typed wrappers over the Tauri commands in `src-tauri/crates/git-review/src/`, which owns the contract. The
- * trust invariants of `git.rs` hold here too: push and pull only on explicit opt-in, no automatic
+ * trust invariants of `lib.rs` there hold here too: push and pull only on explicit opt-in, no automatic
  * `git init`, and every call follows a user click. Without Tauri every wrapper returns `null`.
  * Expected failures reject with a string that `gitErrorMessage` turns into one line.
  */

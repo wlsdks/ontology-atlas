@@ -16,7 +16,13 @@ use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::coded_error::coded;
-use crate::llm::{Flow, Get, Receive, Stop};
+use crate::{Flow, Get, Receive, Stop};
+
+/// The updater plugin has no TLS of its own: its HTTPS is the feature this crate names on the
+/// reqwest both link. This stops compiling when a plugin release links another reqwest, whose
+/// update checks would fail with every test green.
+const _: fn(tauri_plugin_updater::UpdaterBuilder) -> tauri_plugin_updater::UpdaterBuilder =
+    |updater| updater.configure_client(|client: reqwest::ClientBuilder| client);
 
 /// Larger than any package a release ships, so a runaway answer stops instead of filling the disk.
 const MAX_PACKAGE_BYTES: u64 = 1024 * 1024 * 1024;

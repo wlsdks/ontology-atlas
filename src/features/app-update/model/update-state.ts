@@ -6,7 +6,7 @@ import { definePreference } from '@/shared/lib/preferences/preference-storage/de
 /** A Linux system package: downloaded and checked by Atlas, installed by the person. */
 export type PackageFormat = 'deb' | 'rpm';
 
-/** How this build takes an update, as `src-tauri/src/update_install.rs` reads it. */
+/** How this build takes an update, as `src-tauri/src/app_shell/update_install.rs` reads it. */
 export type InstallTarget =
   /** The macOS app, or an unmarked build: the updater replaces it. */
   | { kind: 'inPlace' }
@@ -318,7 +318,7 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 
 /**
  * The feed's version is `X.Y.Z+<source tree>` so the app can tell two builds of one version apart
- * (`src-tauri/src/update_offer.rs`). A person reads `X.Y.Z`, and Later remembers that.
+ * (`src-tauri/src/app_shell/update_offer.rs`). A person reads `X.Y.Z`, and Later remembers that.
  */
 export function releaseVersion(feedVersion: string): string {
   return feedVersion.split('+', 1)[0] ?? feedVersion;

@@ -9,6 +9,7 @@ mod agent_turn;
 pub mod commands;
 mod folder_side;
 mod requests;
+mod secrets;
 mod verify;
 
 use model_calls::{chat, http, local_endpoint, logged};

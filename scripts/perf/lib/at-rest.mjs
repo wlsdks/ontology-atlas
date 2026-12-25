@@ -6,7 +6,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { childrenOf, webkitHelpers } from './macos-memory.mjs';
 
-/** Starts the app with no window (`src-tauri/src/webview_verify/mod.rs`). */
+/** Starts the app with no window (`src-tauri/src/app_shell/webview_verify.rs`). */
 export const AT_REST_ENV = 'ONTOLOGY_ATLAS_VERIFY_AT_REST';
 const MB = 1048576;
 const SAMPLE_MS = 5000;

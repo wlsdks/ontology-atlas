@@ -75,8 +75,8 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: '../crates/vault-agent/src/llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
   { file: '../crates/vault-screens/src/organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
   { file: '../crates/vault-screens/src/organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
-  { file: 'update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
-  { file: 'update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
+  { file: 'app_shell/update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
+  { file: 'app_shell/update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
   { file: '../crates/vault-agent/src/vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
 ];
 
@@ -96,7 +96,7 @@ const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
 
 /**
  * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
- * worker as they are. Any other hands the worker on with `crate::blocking::in_place`, or with
+ * worker as they are. Any other hands the worker on with `actor_kit::blocking::in_place`, or with
  * `in_place_to_the_end` where a quit has to wait for it, before it waits: once as many commands wait as the runtime has workers, nothing else on it moves.
  * This file sees a wait only in the command's own file, one call deep. A wait in another file, or
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
@@ -308,7 +308,7 @@ describe('a command that waits hands its async worker on', () => {
 
     expect(
       [...new Set(holding)],
-      'wrap the body in `crate::blocking::in_place(|| { … })`, or, when no call leaves memory, name the ' +
+      'wrap the body in `actor_kit::blocking::in_place(|| { … })`, or, when no call leaves memory, name the ' +
         'command under NEVER_WAIT_ON_A_WORKER with what it does',
     ).toEqual([]);
   });
@@ -335,10 +335,10 @@ describe('a command that waits hands its async worker on', () => {
     const handsOn = [
       '#[tauri::command(async)]',
       'pub fn read(path: String) -> Result<String, String> {',
-      '    crate::blocking::in_place(|| fs::read_to_string(path).map_err(|err| err.to_string()))',
+      '    actor_kit::blocking::in_place(|| fs::read_to_string(path).map_err(|err| err.to_string()))',
       '}',
     ].join('\n');
-    const holds = handsOn.replace('crate::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
+    const holds = handsOn.replace('actor_kit::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
 
     const builtPerPlatform = [
       holds.replace('#[tauri::command(async)]', '#[cfg(not(windows))]\n#[tauri::command(async)]'),

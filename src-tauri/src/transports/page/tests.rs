@@ -195,7 +195,7 @@ fn command_list() -> impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'stati
         count_on_a_channel,
         named_twice,
         crate::vault::read_vault_binary_file,
-        crate::update_offer::update_required_system_version,
+        crate::app_shell::update_offer::update_required_system_version,
     ]
 }
 

@@ -1,26 +1,11 @@
 //! The three commands that save, tell of and erase a model's key. The key store itself is
 //! `model_calls::secrets`'.
 
-use crate::blocking::run_blocking;
-use model_calls::secrets::{
-    SecretStatus, secret_clear_blocking, secret_set_blocking, secret_status_blocking,
-};
+use command_pool::run_blocking;
+pub use model_calls::secrets::SecretStatus;
 #[cfg(test)]
 use model_calls::secrets::{command_answers, read_secret, test_key_store};
-
-// A release whose keys go to the store in memory would lose each of them as it quits.
-#[cfg(not(any(test, debug_assertions)))]
-const _: () = assert!(!model_calls::secrets::KEYS_STAND_IN);
-
-/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
-/// say that a key is saved, and lose it on quitting.
-pub(crate) fn refuse_a_store_in_memory() {
-    let is_in_memory = model_calls::secrets::KEYS_STAND_IN;
-    assert!(
-        !is_in_memory,
-        "this build is for tests and keeps no keys: start the app with `pnpm desktop:dev`"
-    );
-}
+use model_calls::secrets::{secret_clear_blocking, secret_set_blocking, secret_status_blocking};
 
 /// An empty key is rejected; erasing goes through `secret_clear`.
 /// Async: a Keychain prompt waits on the person and must not freeze the window.
@@ -31,7 +16,7 @@ pub async fn secret_set(provider: String, secret: String) -> Result<SecretStatus
 
 #[tauri::command(async)]
 pub fn secret_status(provider: String) -> Result<SecretStatus, String> {
-    crate::blocking::in_place(|| secret_status_blocking(provider))
+    actor_kit::blocking::in_place(|| secret_status_blocking(provider))
 }
 
 /// Absent counts as success, but any other failure is reported.

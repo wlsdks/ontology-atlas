@@ -37,7 +37,7 @@ pub(crate) fn place_main_window_buttons(app: &AppHandle) {
     let Ok(ns_window) = window.ns_window() else {
         return;
     };
-    crate::system_calls::macos::title_bar::place_window_buttons(
+    crate::app_shell::system_calls::macos::title_bar::place_window_buttons(
         ns_window,
         TITLE_BAR_HEIGHT_PT,
         |index, metrics| {

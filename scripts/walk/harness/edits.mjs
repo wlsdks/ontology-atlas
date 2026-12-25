@@ -63,7 +63,7 @@ const TRASH_OF_A_CRATE = `pub mod hidden_walk {
 export const HARNESS_EDITS = [
   edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
-  edit("src-tauri/src/lib.rs", "mod webview_verify;\n", "mod webview_verify;\npub(crate) mod hidden_walk;\n"),
+  edit("src-tauri/src/lib.rs", "mod transports;\n", "mod transports;\npub(crate) mod hidden_walk;\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
   edit(
     "src-tauri/src/lib.rs",
@@ -79,7 +79,7 @@ export const HARNESS_EDITS = [
     "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            git_review::hidden_walk::trash_with(hidden_walk::to_trash);\n            show_main_window(app.handle());\n            apply_verify_window_size",
   ),
   edit(
-    "src-tauri/src/webview_verify/mod.rs",
+    "src-tauri/src/app_shell/webview_verify.rs",
     `    cfg!(target_os = "macos")
         && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
         && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()

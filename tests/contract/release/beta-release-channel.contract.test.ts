@@ -156,16 +156,16 @@ function assertTreeIdentity(files: Record<string, string>): void {
   if (!files[PROMOTE_SCRIPT].includes("version: updaterManifestVersion(version, readTree(options.repo, betaSha)),")) {
     throw new Error("promotion's manifest does not name the beta's tree");
   }
-  const offer = files["src-tauri/src/update_offer.rs"];
+  const offer = files["src-tauri/src/app_shell/update_offer.rs"];
   if (!offer.includes('option_env!("ATLAS_BUILD_TREE")')) throw new Error("the app does not read the embedded tree");
-  if (!/\.default_version_comparator\(\|current, remote\| \{\s+update_offer::offers_update\(&current, &remote\.version\)/.test(files["src-tauri/src/lib.rs"])) {
+  if (!/\.default_version_comparator\(\|current, remote\| \{\s+app_shell::update_offer::offers_update\(&current, &remote\.version\)/.test(files["src-tauri/src/lib.rs"])) {
     throw new Error("the updater does not use update_offer's comparator");
   }
 }
 
 describe("a stable release names its source, so another beta of its version is offered it", () => {
   const files = Object.fromEntries(
-    [RELEASE_WORKFLOW, FILES_WORKFLOW, PROMOTE_WORKFLOW, PROMOTE_SCRIPT, "src-tauri/src/update_offer.rs", "src-tauri/src/lib.rs"].map((file) => [
+    [RELEASE_WORKFLOW, FILES_WORKFLOW, PROMOTE_WORKFLOW, PROMOTE_SCRIPT, "src-tauri/src/app_shell/update_offer.rs", "src-tauri/src/lib.rs"].map((file) => [
       file,
       readFileSync(file, "utf8"),
     ]),

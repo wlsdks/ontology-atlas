@@ -1,5 +1,5 @@
-//! The app crate's modules, which of them name which, and the commands its handler list answers,
-//! against `shrinking-lists.toml`.
+//! The app crate's modules, which stand in its named places alone and name one another nowhere, and the
+//! commands its handler list answers, against `shrinking-lists.toml`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -11,7 +11,7 @@ use crate::tree_names::Offender;
 use crate::words::{self, Words};
 
 const APP: &str = "ontology_atlas";
-/// Where new code of the app crate goes; every other module is on the list.
+/// Every module of the app crate that ships.
 const PLACES: [&str; 4] = ["app_shell", "transports", "compositions", FEATURES];
 pub const FEATURES: &str = "features";
 /// The crates a transport calls the dispatcher by.
@@ -29,9 +29,6 @@ pub struct Lists {
     pub kept_names: BTreeSet<String>,
     /// The types that crossed to the page before `#[wire(…)]`.
     pub spelled_before_the_rules: BTreeSet<String>,
-    pub modules: BTreeSet<String>,
-    /// `from -> to`.
-    pub edges: BTreeSet<String>,
     /// R17, which `family_boundary.rs` holds; here it is only kept when the file is written again.
     pub area_edges: BTreeSet<String>,
     /// R4: `<kind of read>: <module>`, of every shipped crate.
@@ -69,8 +66,6 @@ impl Lists {
             shell_commands: list("shell_commands"),
             kept_names: list("kept_names"),
             spelled_before_the_rules: list("spelled_before_the_rules"),
-            modules: list("modules"),
-            edges: list("edges"),
             area_edges: list("area_edges"),
             unowned_reads: list("unowned_reads"),
             waits: list("waits"),
@@ -89,8 +84,6 @@ impl Lists {
             ("shell_commands", &self.shell_commands),
             ("kept_names", &self.kept_names),
             ("spelled_before_the_rules", &self.spelled_before_the_rules),
-            ("modules", &self.modules),
-            ("edges", &self.edges),
             ("area_edges", &self.area_edges),
             ("unowned_reads", &self.unowned_reads),
             ("waits", &self.waits),
@@ -120,8 +113,6 @@ impl Lists {
                 &self.spelled_before_the_rules,
                 &other.spelled_before_the_rules,
             ),
-            modules: both(&self.modules, &other.modules),
-            edges: both(&self.edges, &other.edges),
             area_edges: self.area_edges.clone(),
             unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
             waits: both(&self.waits, &other.waits),
@@ -140,17 +131,16 @@ impl Lists {
 
     pub fn counts(&self) -> String {
         format!(
-            "R1: {} commands; R4: {} reads; R8: {} locks, threads and queues; R11: {} modules, {} edges",
+            "R1: {} commands; R4: {} reads; R8: {} locks, threads and queues",
             self.commands.len(),
             self.unowned_reads.len(),
-            self.waits.len(),
-            self.modules.len(),
-            self.edges.len()
+            self.waits.len()
         )
     }
 }
 
-/// What stands in the source now, and where a transport or a composition names what it may not.
+/// What stands in the source now, what stands in no named place, and where one of the places names what
+/// it may not.
 pub struct AppCrate {
     pub now: Lists,
     pub misplaced: Vec<String>,
@@ -162,19 +152,23 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
         .iter()
         .find(|module| module.path == APP)
         .expect("the app crate has a root");
-    let passed_on = passed_on(root);
+    let passed_on = passed_on(&root.items);
     let (shell_commands, commands) = handler_list(&words::of(root));
-    let mut now = Lists {
+    let now = Lists {
         commands,
         shell_commands,
-        modules: tops
-            .iter()
-            .filter(|name| !PLACES.contains(name))
-            .map(ToString::to_string)
-            .collect(),
         ..Lists::default()
     };
-    let mut misplaced = BTreeSet::new();
+    let homeless = tops.iter().filter(|name| !PLACES.contains(name));
+    let mut misplaced: BTreeSet<String> = homeless
+        .map(|name| {
+            format!(
+                "[T20] `{name}` is a module of the app crate beside its named places: a new domain \
+                 starts as a crate: `pnpm operation:new -- --domain=<new>`; what joins two domains \
+                 goes in `compositions/`, what needs the window in `app_shell/`"
+            )
+        })
+        .collect();
     for module in modules {
         let Some(from) = top(&module.path) else {
             continue;
@@ -182,13 +176,16 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
         let words = words::of(module);
         for to in named_modules(module, &words, &passed_on) {
             if to != from && tops.contains(to.as_str()) {
-                if from == "transports" {
-                    misplaced.insert(transport_offence(&module.path, &to));
-                }
-                // Nothing but the root may name a feature, so what one uses ties no two modules.
-                if from != FEATURES {
-                    now.edges.insert(format!("{from} -> {to}"));
-                }
+                match from {
+                    "transports" => misplaced.insert(transport_offence(&module.path, &to)),
+                    // What a feature may name has a rule of its own (`feature_folders.rs`).
+                    FEATURES => false,
+                    _ => misplaced.insert(format!(
+                        "[R11] `{}` names `{to}`: no place of the app crate names another: pass the \
+                         value in where the root calls, or put what both need in a crate",
+                        module.path
+                    )),
+                };
             }
         }
         for path in &words.paths {
@@ -263,24 +260,29 @@ fn named_modules(
         .collect()
 }
 
-/// The module behind each name the root's `use` lines bring, by which others reach it.
-fn passed_on(root: &Module) -> BTreeMap<String, String> {
+/// The module or library behind each name the root's `use` lines bring, by which others reach it. A path
+/// that starts with `::` is a library's, though a module here may have its name, and keeps the mark.
+pub fn passed_on(root: &[Item]) -> BTreeMap<String, String> {
     let mut names = BTreeMap::new();
-    for item in &root.items {
+    for item in root {
         if let Item::Use(line) = item {
-            // A path that starts with `::` is a library's, though a module here may have its name.
-            let library = line.leading_colon.as_ref().map(|_| "::");
-            brought(&line.tree, library, &mut names);
+            let first = match &line.tree {
+                UseTree::Path(path) => path.ident.to_string(),
+                UseTree::Name(name) => name.ident.to_string(),
+                UseTree::Rename(renamed) => renamed.ident.to_string(),
+                UseTree::Group(_) | UseTree::Glob(_) => String::new(),
+            };
+            let library = line.leading_colon.as_ref().map(|_| format!("::{first}"));
+            brought(&line.tree, library.as_deref(), &mut names);
         }
     }
     names
 }
 
 fn brought(tree: &UseTree, first: Option<&str>, names: &mut BTreeMap<String, String>) {
-    let mut keep = |name: &syn::Ident| {
-        if let Some(first) = first {
-            names.insert(name.to_string(), first.to_string());
-        }
+    let mut keep = |name: &syn::Ident, own: &syn::Ident| {
+        let from = first.map_or_else(|| own.to_string(), String::from);
+        names.insert(name.to_string(), from);
     };
     match tree {
         UseTree::Path(path) => {
@@ -290,8 +292,8 @@ fn brought(tree: &UseTree, first: Option<&str>, names: &mut BTreeMap<String, Str
             let first = first.or(own);
             brought(&path.tree, first, names);
         }
-        UseTree::Name(name) => keep(&name.ident),
-        UseTree::Rename(renamed) => keep(&renamed.rename),
+        UseTree::Name(name) => keep(&name.ident, &name.ident),
+        UseTree::Rename(renamed) => keep(&renamed.rename, &renamed.ident),
         UseTree::Group(group) => {
             for part in &group.items {
                 brought(part, first, names);
@@ -441,19 +443,6 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
         &committed.spelled_before_the_rules,
         &now.spelled_before_the_rules,
     ));
-    offences.extend(now.modules.difference(&committed.modules).map(|name| {
-        format!(
-            "[T20] `{name}` is a new module of the app crate: a new domain starts as a crate: \
-             `pnpm operation:new -- --domain=<new>`; what joins two domains goes in \
-             `compositions/`, what needs the window in `app_shell/`"
-        )
-    }));
-    offences.extend(now.edges.difference(&committed.edges).map(|edge| {
-        format!(
-            "[R11] `{edge}` is a new edge between two modules of the app crate: pass the \
-             value in where the root calls, or put what both need in a crate"
-        )
-    }));
     let new_reads: Vec<&String> = now
         .unowned_reads
         .difference(&committed.unowned_reads)
@@ -479,17 +468,5 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
         ));
     }
     offences.extend(wait_offences(&committed.waits, &now.waits));
-    let gone: Vec<&str> = committed
-        .modules
-        .difference(&now.modules)
-        .chain(committed.edges.difference(&now.edges))
-        .map(String::as_str)
-        .collect();
-    if !gone.is_empty() {
-        offences.push(format!(
-            "[R11] gone from the app crate's module graph: {}: run {LOWER}",
-            gone.join(", ")
-        ));
-    }
     offences
 }

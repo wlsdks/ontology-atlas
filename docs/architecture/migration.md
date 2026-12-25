@@ -782,7 +782,7 @@ start at once. S32 was dropped.
 |---|---|
 | Does | one crate a pull request, by the table and the order of [layers.md](layers.md) 4.4: `granted-vault`; the thin edges go down; `git-calls` and `connected-code`; the areas on them. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it. A rule that lets the edges between areas only shrink comes with the thin edges; what an area may name of `model-calls` is held (T24) before the first area that uses it leaves |
 | Needs | S39 passed; the owner's word was given on 2026-12-25 |
-| Stands today | on 2026-12-26 all eleven areas have left the app crate on one integration branch, not yet on `main`. The lists `modules` and `edges` still hold what stays in the app |
+| Stands today | on 2026-12-26 all eleven areas have left the app crate and the lists `modules` and `edges` are gone, on one integration branch, not yet on `main` |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
@@ -1652,3 +1652,10 @@ pass the door (S10).
   was the last.
   - The lists `modules` and `edges` do not empty by this alone: what they still name is no area. It is the doors `git` and `llm`,
     `secrets`, the leaves `blocking`, `child_process` and `system_calls`, the updater's two modules and the window's checks.
+- 2026-12-26: the lists `modules` and `edges` are gone, with T23 and the table of who may lend what.
+  - `git`, `llm`, `blocking` and `child_process` only passed names on: the root or the caller names the crate itself. The commands of
+    `secrets` went to `vault-agent`, beside the other commands of a model's key.
+  - `system_calls`, the window's checks and the updater went into `app_shell`. The updater is no crate: it takes one GET of
+    `model-calls`, and R17 takes no new edge between areas.
+  - The rule reads better without exceptions: a module beside the named places fails, one place that names another fails, and
+    the root alone names a crate cut from the app.

@@ -180,8 +180,6 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
 tempfile = "3"
-# The store in memory that the tests of a key reach (`src/secrets.rs`).
-keyring-core = "1.1"
 tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
@@ -279,10 +277,10 @@ tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
 # Without the plugin's `rustls-tls`: that feature links `ring` as a second provider only to install
 # it when no default exists. Its HTTPS is the `rustls-no-provider` named on reqwest above, while
-# both link one reqwest (`src/llm.rs` checks that).
+# both link one reqwest (`src/app_shell/update_install.rs` checks that).
 tauri-plugin-updater = { version = "2.14.1", default-features = false }
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
-# lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
+# lets `app_shell/update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"
 tauri-plugin-process = "2.4.0"
 # A packaged `.app` has nowhere to print. Every `println!` in this crate is inside `#[cfg(test)]`,
@@ -301,7 +299,7 @@ tauri-plugin-window-state = "2.5.1"
 log = "0.4"
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
-# Where a command waits, and what a quit waits for (`src/blocking.rs`).
+# Where a command waits, and what a quit waits for (`src/app_shell/act_door.rs`).
 actor-kit = { path = "crates/actor-kit" }
 # The first on the runtime every command runs on.
 command-pool = { path = "crates/command-pool" }
@@ -326,7 +324,7 @@ agent-accounts = { path = "crates/agent-accounts" }
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
-# What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
+# What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
 # `vault`.
@@ -335,9 +333,9 @@ granted-vault = { path = "crates/granted-vault" }
 vault-search = { path = "crates/vault-search" }
 # Checked reads inside the code folder connected to a vault: `lib.rs` names its two modules.
 connected-code = { path = "crates/connected-code" }
-# Every run of Git, which repository a folder is in and whose turn it is; `src/git.rs` lends it.
+# Every run of Git, which repository a folder is in and whose turn it is: `lib.rs` names it.
 git-calls = { path = "crates/git-calls" }
-# What the Git screens and Changes show, and what a press does to a repository; `src/git.rs` lends it.
+# What the Git screens and Changes show, and what a press does to a repository: `lib.rs` names it.
 git-review = { path = "crates/git-review" }
 # Whether the chosen documents still say what the connected code does; the root alone names it.
 gray-area = { path = "crates/gray-area" }
@@ -355,7 +353,7 @@ vault-archives = { path = "crates/vault-archives" }
 # The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
 agent-harness = { path = "crates/agent-harness" }
 # A model's turn with the folder's tools, the Jev check and the server Connect writes: `lib.rs` names its
-# modules and `src/llm.rs` lends the turn.
+# modules.
 vault-agent = { path = "crates/vault-agent" }
 # The count of a repository's workarounds and the worktrees their fixes are made in.
 workarounds = { path = "crates/workarounds" }

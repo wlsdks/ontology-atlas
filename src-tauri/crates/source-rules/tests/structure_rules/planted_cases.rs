@@ -6,7 +6,6 @@ use crate::app_crate::{self, Lists};
 use crate::inputs;
 use crate::lines_afterwards;
 use crate::machine_reads;
-use crate::module_cycles;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
 use crate::turns;
@@ -246,13 +245,15 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
 }
 
 #[test]
-fn a_module_that_names_the_features_is_a_new_edge() {
-    let vault = ("vault", "use crate::features::register;");
-    let named = app("", &[("features", ""), vault]);
-    assert!(named.now.edges.contains("vault -> features"));
-    let feature = ("features::lamp", "use crate::vault::root;");
-    let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
-    assert!(of_a_feature.now.edges.is_empty());
+fn a_place_that_names_the_features_is_refused_and_what_a_feature_names_is_held_elsewhere() {
+    let shell = ("app_shell", "use crate::features::register;");
+    only(
+        &app("", &[("features", ""), shell]).misplaced,
+        "[R11] `ontology_atlas::app_shell` names `features`",
+    );
+    let feature = ("features::lamp", "use crate::compositions::root;");
+    let of_a_feature = app("", &[("features", ""), feature, ("compositions", "")]);
+    assert!(of_a_feature.misplaced.is_empty());
 }
 
 /// An app crate of a root and the modules given.
@@ -266,44 +267,16 @@ fn app(root: &str, modules: &[(&str, &str)]) -> app_crate::AppCrate {
 }
 
 #[test]
-fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
+fn a_new_command_fails_and_a_gone_one_lowers_the_list() {
     let handlers = "fn run() { on(tauri::generate_handler![vault::open, app_shell::tray::hide]); }";
-    let before = app(
-        handlers,
-        &[
-            ("vault", "fn a() {}"),
-            ("git", "use crate::vault::a;"),
-            ("app_shell", ""),
-        ],
-    )
-    .now;
+    let before = app(handlers, &[("app_shell", "")]).now;
     assert_eq!(before.commands, BTreeSet::from(["open".to_string()]));
-    assert_eq!(before.edges, BTreeSet::from(["git -> vault".to_string()]));
     assert!(app_crate::list_offences(&before, &before).is_empty());
 
     let more = handlers.replace("vault::open", "vault::open, vault::shut");
-    let after = app(
-        &more,
-        &[
-            ("vault", "fn a() { crate::git::b() }"),
-            ("git", "use crate::vault::a;"),
-            ("rooms", ""),
-            ("compositions", ""),
-        ],
-    )
-    .now;
-    let offences = app_crate::list_offences(&before, &after);
-    let starts: Vec<&str> = offences
-        .iter()
-        .filter_map(|line| line.split(' ').next())
-        .collect();
-    assert_eq!(starts, ["[T16]", "[T20]", "[R11]"], "{offences:#?}");
-    let fell = app_crate::list_offences(&after, &before);
-    let starts: Vec<&str> = fell
-        .iter()
-        .filter_map(|line| line.split(' ').next())
-        .collect();
-    assert_eq!(starts, ["[R1]", "[R11]"], "{fell:#?}");
+    let after = app(&more, &[("app_shell", "")]).now;
+    only(&app_crate::list_offences(&before, &after), "[T16]");
+    only(&app_crate::list_offences(&after, &before), "[R1]");
     let renamed = Lists {
         kept_names: BTreeSet::from(["read_shelf_text".to_string()]),
         ..before.clone()
@@ -323,98 +296,82 @@ fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
 }
 
 #[test]
-fn a_cycle_of_modules_is_refused_by_its_shortest_way() {
-    let edges = |lines: &[&str]| {
-        lines
-            .iter()
-            .map(ToString::to_string)
-            .collect::<BTreeSet<_>>()
-    };
-    let pair = module_cycles::offence(&edges(&["git -> vault", "vault -> git"]));
-    assert!(
-        pair.is_some_and(
-            |said| said.contains("2 modules") && said.contains("`git -> vault -> git`")
-        )
-    );
-    let long = [
-        "acp -> git",
-        "acp -> vault",
-        "git -> llm",
-        "llm -> vault",
-        "vault -> acp",
+fn a_module_beside_the_named_places_is_refused_whatever_it_holds() {
+    let places = [
+        ("app_shell", ""),
+        ("transports", ""),
+        ("compositions", ""),
+        ("features", ""),
     ];
-    let said = module_cycles::offence(&edges(&long)).expect("a cycle");
-    assert!(said.starts_with("[T23] 4 modules"), "{said}");
-    assert!(said.contains("`acp -> vault -> acp`"), "{said}");
-    let through_three = edges(&["acp -> git", "git -> vault", "home -> acp", "vault -> acp"]);
-    let said = module_cycles::offence(&through_three).expect("a cycle");
-    assert!(
-        said.contains("3 modules") && said.contains("`acp -> git -> vault -> acp`"),
-        "{said}"
-    );
-    // Two ways down to one module, and one module above all, are no cycle.
-    let near_miss = [
-        "acp -> git",
-        "acp -> vault",
-        "git -> vault",
-        "vault -> home",
-        "acp -> home",
-    ];
-    assert_eq!(module_cycles::offence(&edges(&near_miss)), None);
+    assert_eq!(app("", &places).misplaced, Vec::<String>::new());
+    for name in ["rooms", "vault", "app_shell_two", "lib"] {
+        let mut modules = places.to_vec();
+        modules.push((name, "fn a() {}"));
+        only(
+            &app("", &modules).misplaced,
+            &format!("[T20] `{name}` is a module of the app crate beside its named places"),
+        );
+    }
+    let deep = [("compositions", ""), ("compositions::rooms", "")];
+    assert!(app("", &deep).misplaced.is_empty());
 }
 
 #[test]
-fn an_edge_is_seen_however_it_is_spelled() {
-    let root = "pub(crate) use vault::scope::{canonical_root, other as renamed};";
+fn no_place_names_another_however_it_is_spelled() {
+    let root = "pub(crate) use app_shell::scope::{canonical_root, other as renamed};";
+    let of = |text: &str| app(root, &[("app_shell", ""), ("compositions", text)]).misplaced;
     for text in [
-        "use crate::vault::a;",
-        "use crate::{git::own, vault::{a, b}};",
-        "fn f() { crate::vault::a() }",
-        "fn f() { log::info!(\"{}\", crate::vault::a()) }",
-        "fn f() { super::vault::a() }",
+        "use crate::app_shell::a;",
+        "use crate::{act_door::own, app_shell::{a, b}};",
+        "fn f() { crate::app_shell::a() }",
+        "fn f() { log::info!(\"{}\", crate::app_shell::a()) }",
+        "fn f() { super::app_shell::a() }",
         "fn f() { crate::canonical_root() }",
         "use crate::renamed;",
-        "#[derive(Serialize)] struct A { #[serde(with = \"crate::vault::ms\")] at: u64 }",
-        "fn f(a: crate::vault::A) {}",
+        "#[derive(Serialize)] struct A { #[serde(with = \"crate::app_shell::ms\")] at: u64 }",
+        "fn f(a: crate::app_shell::A) {}",
     ] {
-        let edges = app(root, &[("vault", ""), ("git", text)]).now.edges;
-        assert_eq!(
-            edges,
-            BTreeSet::from(["git -> vault".to_string()]),
-            "{text}"
+        only(
+            &of(text),
+            "[R11] `ontology_atlas::compositions` names `app_shell`",
         );
     }
-    let inner = app(
-        root,
-        &[
-            ("vault", ""),
-            ("git", ""),
-            ("git::log", "use super::super::vault::a; use super::own;"),
-        ],
+    let inner = [
+        ("app_shell", ""),
+        ("compositions", ""),
+        (
+            "compositions::log",
+            "use super::super::app_shell::a; use super::own;",
+        ),
+    ];
+    only(
+        &app(root, &inner).misplaced,
+        "[R11] `ontology_atlas::compositions::log` names `app_shell`",
     );
-    assert_eq!(inner.now.edges.len(), 1);
-    let none = app(
-        root,
-        &[
-            ("vault", ""),
-            (
-                "git",
-                "/// See `crate::vault`.\nfn f() { vault::a(); say(\"crate vault\") }",
-            ),
-        ],
+    let other_way = [
+        ("app_shell", "use crate::compositions::a;"),
+        ("compositions", ""),
+    ];
+    only(
+        &app(root, &other_way).misplaced,
+        "[R11] `ontology_atlas::app_shell` names `compositions`",
     );
-    assert!(none.now.edges.is_empty());
-    // A library with the name of a module here, lent to the others by the root.
-    let modules = [("vault", ""), ("git", "use crate::scope::a;")];
-    let library = app("use ::vault::scope;", &modules);
-    assert!(library.now.edges.is_empty());
-    assert_eq!(app("use vault::scope;", &modules).now.edges.len(), 1);
+    let unsaid = "/// See `crate::app_shell`.\nfn f() { app_shell::a(); say(\"crate app_shell\") }";
+    assert!(of(unsaid).is_empty());
+    // A library with the name of a place here, lent to the others by the root.
+    let modules = [("app_shell", ""), ("compositions", "use crate::scope::a;")];
+    assert!(
+        app("use ::app_shell::scope;", &modules)
+            .misplaced
+            .is_empty()
+    );
+    assert_eq!(app("use app_shell::scope;", &modules).misplaced.len(), 1);
 }
 
 #[test]
 fn a_transport_calls_only_the_dispatcher_and_a_composition_has_no_window() {
-    let of = |place: &str, text: &str| app("", &[("vault", ""), (place, text)]).misplaced;
-    only(&of("transports::page", "use crate::vault::a;"), "[T17]");
+    let of = |place: &str, text: &str| app("", &[("app_shell", ""), (place, text)]).misplaced;
+    only(&of("transports::page", "use crate::app_shell::a;"), "[T17]");
     only(
         &of("transports::page", "fn f() { machine_facts::load() }"),
         "[T17]",

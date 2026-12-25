@@ -293,9 +293,8 @@ function takesATurn(command, checks) {
 /**
  * Lines that joined a list of what the app crate still holds from before the catalogue. The Rust test
  * asks for the line of whatever the code has, so a line typed by hand would satisfy it. `before` is
- * the file at the merge base, or `null` when there is none to compare with. One module gone and one
- * new is a module renamed, and its edges are read under its new name; so is one area crate, which may
- * leave the app under another name than its working one. A part of an area (`parts`: what each was cut
+ * the file at the merge base, or `null` when there is none to compare with. One area crate gone and one
+ * new is a crate renamed, and its edges are read under its new name. A part of an area (`parts`: what each was cut
  * from) is read as that area: an edge of it joins where the area had the same one, or inside the area.
  */
 export function joinedLines(before, after, checks, parts = {}) {
@@ -308,7 +307,6 @@ export function joinedLines(before, after, checks, parts = {}) {
   };
   const underNewNames = (edges = [], names) => edges.map((edge) => edge.split(' -> ').map((name) => names[name] ?? name).join(' -> '));
   const crates = (edges = []) => [...new Set(edges.flatMap((edge) => edge.split(' -> ')))];
-  const modules = renamed(was.modules, now.modules);
   const areas = renamed(crates(was.area_edges), crates(now.area_edges).filter((name) => !(name in parts)));
   const whole = (edge) => edge.split(' -> ').map((name) => parts[name] ?? name);
   const hadWhole = new Set(underNewNames(was.area_edges, areas).map((edge) => whole(edge).join(' -> ')));
@@ -319,8 +317,6 @@ export function joinedLines(before, after, checks, parts = {}) {
     ...joined('commands')
       .filter((name) => !takesATurn(name, checks))
       .map((name) => refused('R1', 'commands', name, 'declare it as an operation, `pnpm operation:new`; only a command that takes a repository\'s turn joins, which `--kind=act --changes=repository` writes')),
-    ...(Object.keys(modules).length > 0 ? [] : joined('modules')).map((name) => refused('T20', 'modules', name, 'a new domain starts as a crate, `pnpm operation:new -- --domain=<new>`')),
-    ...joined('edges', underNewNames(was.edges, modules)).map((edge) => refused('R11', 'edges', edge, 'pass the value in where the root calls, or put what both modules need in a crate')),
     ...(hadAreas ? joined('area_edges', underNewNames(was.area_edges, areas)) : []).filter((edge) => !opensNothing(edge)).map((edge) => refused('R17', 'area_edges', edge, 'have the root pass it in, or put what both crates need in a crate below')),
   ];
 }

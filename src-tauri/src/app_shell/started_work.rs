@@ -12,7 +12,7 @@ use started_work::{
 use tauri::State;
 use uuid::Uuid;
 
-use crate::blocking::run_blocking;
+use command_pool::run_blocking;
 
 #[derive(Serialize)]
 #[serde(tag = "is", rename_all = "camelCase")]

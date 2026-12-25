@@ -12,8 +12,8 @@ use tauri::State;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use terminal_host::{Kind, Refusal, Size, State as Life, Terminals};
 
-use crate::blocking::run_blocking;
 use crate::coded_error::coded;
+use command_pool::run_blocking;
 
 /// `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
 #[cfg_attr(test, derive(ts_rs::TS))]

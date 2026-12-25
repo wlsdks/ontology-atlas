@@ -51,7 +51,7 @@ describe('what a scaffold writes in the repository as it is', () => {
     ...domains(ROOT).flatMap(({ id, contract }) => ['query', 'fetch', 'cue', 'stream'].map((kind) => [{ ...ASK, domain: id, ...(contract && { feature: true }), kind, name: 'scaffold_trial_rows' }, next])),
     [{ ...NEW_DOMAIN, name: 'scaffold_trial_rows' }, budget(quality, 'the first of a new domain')],
     [{ ...ASK, domain: 'work-status', kind: 'act', changes: 'no-way-back', name: 'scaffold_trial_rows' }, budget(quality, 'An act')],
-    [{ ...ASK, domain: 'git', kind: 'act', changes: 'repository', name: 'scaffold_trial_rows' }, budget(quality, "A change under a repository's turn")],
+    [{ ...ASK, domain: 'git-review', kind: 'act', changes: 'repository', name: 'scaffold_trial_rows' }, budget(quality, "A change under a repository's turn")],
     [{ ...ASK, domain: 'agent-attention', feature: true, kind: 'act', changes: 'file', name: 'scaffold_trial_rows' }, budget(quality, 'A checked save')],
   ];
 
@@ -205,19 +205,21 @@ describe('what changes something', () => {
     assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Streams extends TrialFactsStreams \{\}$/m);
   });
 
-  it('of a repository is a command that holds its turn, in the module that owns it', () => {
+  it('of a repository is a command that holds its turn, in the crate that owns it', () => {
     const { root, make, once, read } = planted();
-    const turn = { ...ACT, changes: 'repository', domain: 'desks' };
+    const turn = { ...ACT, changes: 'repository', domain: 'shelf-care' };
     make(turn);
-    once('src-tauri/src/desks.rs', '\npub(crate) mod shelf_clearing;');
-    once('src-tauri/src/lib.rs', '\n            desks::shelf_clearing::shelf_clearing,\n');
+    once('src-tauri/crates/shelf-care/src/lib.rs', '\nmod shelf_clearing;');
+    once('src-tauri/crates/shelf-care/src/commands.rs', '\npub use super::shelf_clearing::*;');
+    once('src-tauri/src/lib.rs', '\n            shelf_care::commands::shelf_clearing,\n');
     once('src-tauri/shrinking-lists.toml', 'commands = [\n  "read_shelf_text",\n  "shelf_clearing",\n]');
-    once('src-tauri/src/desks/shelf_clearing.rs', '#[tauri::command]\npub(crate) async fn shelf_clearing(');
-    once('src-tauri/src/desks/shelf_clearing.rs', '.wait([Claim::repository(&repository)])');
-    assert.doesNotMatch(read('src-tauri/src/desks/shelf_clearing.rs'), /new.turn/);
-    once('src-tauri/src/desks/shelf_clearing_tests.rs', '\nfn shelf_clearing_looks_again_once_it_holds_the_turn() {');
+    once('src-tauri/crates/shelf-care/src/shelf_clearing.rs', '#[tauri::command]\npub async fn shelf_clearing(');
+    once('src-tauri/crates/shelf-care/src/shelf_clearing.rs', '.wait([Claim::repository(&repository)])');
+    assert.doesNotMatch(read('src-tauri/crates/shelf-care/src/shelf_clearing.rs'), /new.turn/);
+    once('src-tauri/crates/shelf-care/src/shelf_clearing_tests.rs', '\nfn shelf_clearing_looks_again_once_it_holds_the_turn() {');
     assert.throws(() => plan({ ...ASK, ...turn, domain: 'planted-lamp', feature: true }, root), /stays when the feature leaves/);
     assert.throws(() => plan({ ...ASK, ...turn, domain: 'nowhere' }, root), /`nowhere` is none/);
+    assert.throws(() => plan({ ...ASK, ...turn, domain: 'desks' }, root), /`desks` is none/);
   });
 
   it("of a person's file is a checked save of a feature, tested against another program", () => {
@@ -234,7 +236,7 @@ describe('what changes something', () => {
     const steps = (change) => nextSteps(plan({ ...ASK, ...ACT, ...change }, root), { ...ASK, ...ACT, ...change });
     assert.match(steps({}), /`Seen` holds every fact[\s\S]*Door::with_log_in[\s\S]*catalogue:check/);
     assert.doesNotMatch(steps({}), /NEVER_WAITS/);
-    assert.match(steps({ changes: 'repository', domain: 'desks' }), /is lent `&Turn`[\s\S]*otherwise only shrinks/);
+    assert.match(steps({ changes: 'repository', domain: 'shelf-care' }), /is lent `&Turn`[\s\S]*otherwise only shrinks/);
     assert.match(steps({ changes: 'file', domain: 'planted-lamp', feature: true }), /name the file[\s\S]*pnpm vitest run/);
   });
 });

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const observerSource = await readFile(new URL('../../src-tauri/src/webview_verify/map_entry_observer.js', import.meta.url), 'utf8');
+const observerSource = await readFile(new URL('../../src-tauri/src/app_shell/webview_verify/map_entry_observer.js', import.meta.url), 'utf8');
 
 function createHarness({ href = 'tauri://localhost/ko/', unsupported = false, childFrame = false, webviewLabel = 'main' } = {}) {
   let now = 0;

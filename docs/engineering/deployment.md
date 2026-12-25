@@ -103,7 +103,7 @@ the next `-beta.N`.
 `desktop:verify-download -- --require-updater --tree=<tree>` refuses anything
 else. A release build embeds its source tree (`ATLAS_BUILD_TREE`), and the app
 offers an equal version only when the trees differ
-(`src-tauri/src/update_offer.rs`): someone on `v2.5.0-beta.1` is offered a
+(`src-tauri/src/app_shell/update_offer.rs`): someone on `v2.5.0-beta.1` is offered a
 `v2.5.0` promoted from `-beta.2`, and the promoted build is not offered itself.
 The update card shows `X.Y.Z` alone. A local build embeds no tree and compares
 versions alone.

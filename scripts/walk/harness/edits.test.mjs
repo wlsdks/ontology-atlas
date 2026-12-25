@@ -18,7 +18,7 @@ function rustSources() {
 }
 
 /** Where the words stand in a test's own text and nothing is opened. */
-const NOT_A_CALL = new Set(["src-tauri/src/child_process/no_console.rs"]);
+const NOT_A_CALL = new Set(["src-tauri/src/no_console.rs"]);
 
 test("every edit still fits the source it changes", () => {
   for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {

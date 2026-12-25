@@ -1,14 +1,16 @@
-//! The crate's `unsafe` stays in `system_calls/` on every host, that of `machine-calls` in its
+//! The crate's `unsafe` stays in `app_shell/system_calls/` on every host, that of `machine-calls` in its
 //! `macos` and `windows` modules and that of each crate cut from the app in its `system_calls`.
 //! `#![deny(unsafe_code)]` in `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
 //! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
 //! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
-//! only where the crate sets it, and the keyword appears only in `system_calls/`.
+//! only where the crate sets it, and the keyword appears only in that folder.
 
 use std::path::{Path, PathBuf};
 
 use crate::area_crates::area_crates;
 
+const OF_THE_APP: &str = "app_shell/system_calls/";
+/// Of each crate cut from the app.
 const CONFINED_FOLDER: &str = "system_calls/";
 
 /// The source with comments and string, byte-string, raw-string and character literals turned
@@ -200,7 +202,7 @@ fn f<'a>(x: &'a str) -> &'a str { x } // unsafe"##;
     );
 }
 
-/// `lib.rs` denies the lint for the crate and allows it on `mod system_calls` alone; `main.rs`
+/// `lib.rs` denies the lint for the crate and `app_shell/mod.rs` allows it on `mod system_calls` alone; `main.rs`
 /// forbids it. Naming it anywhere else, an `allow` above any item, reopens the crate.
 #[test]
 fn the_unsafe_code_lint_is_set_only_where_the_crate_confines_it() {
@@ -210,13 +212,15 @@ fn the_unsafe_code_lint_is_set_only_where_the_crate_confines_it() {
         without_spaces(code)
     };
     assert!(code_of("lib.rs").contains("#![deny(unsafe_code)]"));
-    assert!(code_of("lib.rs").contains("#[allow(unsafe_code)]modsystem_calls;"));
+    assert!(
+        code_of("app_shell/mod.rs").contains("#[allow(unsafe_code)]pub(crate)modsystem_calls;")
+    );
     assert!(code_of("main.rs").contains("#![forbid(unsafe_code)]"));
     let named: Vec<String> = sites(&sources, "unsafe_code")
         .into_iter()
         .map(|site| site.split(':').next().unwrap().to_string())
         .collect();
-    assert_eq!(named, ["lib.rs", "lib.rs", "main.rs"]);
+    assert_eq!(named, ["app_shell/mod.rs", "lib.rs", "main.rs"]);
 }
 
 #[test]
@@ -225,11 +229,11 @@ fn unsafe_code_is_written_only_under_system_calls() {
     let all = sites(&sources, "unsafe");
     let (inside, outside): (Vec<String>, Vec<String>) = all
         .into_iter()
-        .partition(|site| site.starts_with(CONFINED_FOLDER));
+        .partition(|site| site.starts_with(OF_THE_APP));
     assert!(!inside.is_empty(), "the confined folder is read");
     assert!(
         outside.is_empty(),
-        "[R-DOC-4] unsafe code outside {CONFINED_FOLDER}: {outside:?}"
+        "[R-DOC-4] unsafe code outside {OF_THE_APP}: {outside:?}"
     );
 }
 
@@ -321,7 +325,7 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
 /// folder's `OnceLock`. Only the writers' own file is exempt, not the whole confined folder.
 #[test]
 fn each_environment_write_is_called_only_from_its_one_place() {
-    const WRITERS_FILE: &str = "system_calls/environment.rs";
+    const WRITERS_FILE: &str = "app_shell/system_calls/environment.rs";
     let sources = crate_sources();
     let callers_of = |writer: &str| -> Vec<(String, usize)> {
         sites(&sources, writer)

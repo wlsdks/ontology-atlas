@@ -290,17 +290,17 @@ fn build_webview_verify_ai_settings_script(base_url: &str) -> String {
 }
 
 /// Measures whether progress reaches the screen, not install success.
-const ACP_INSTALL_VERIFY_SCRIPT: &str = include_str!("acp_install_verify.js");
+const ACP_INSTALL_VERIFY_SCRIPT: &str = include_str!("webview_verify/acp_install_verify.js");
 
 /// Clicks for real: the plugin import, network round trip and `getVersion()` exist
 /// only in the installed app.
-const APP_UPDATE_VERIFY_SCRIPT: &str = include_str!("app_update_verify.js");
+const APP_UPDATE_VERIFY_SCRIPT: &str = include_str!("webview_verify/app_update_verify.js");
 
-const AI_SETTINGS_VERIFY_SCRIPT: &str = include_str!("ai_settings_verify.js");
+const AI_SETTINGS_VERIFY_SCRIPT: &str = include_str!("webview_verify/ai_settings_verify.js");
 
 /// Runs a turn and a Stop through the panel only the real runner can answer, recording the turn's
 /// channel events, the panel and the Stop timings for the verifier.
-const AGENT_TURN_VERIFY_SCRIPT: &str = include_str!("agent_turn_verify.js");
+const AGENT_TURN_VERIFY_SCRIPT: &str = include_str!("webview_verify/agent_turn_verify.js");
 
 fn build_webview_verify_agent_turn_script(slug: &str, vault_root: &str) -> String {
     AGENT_TURN_VERIFY_SCRIPT
@@ -352,7 +352,7 @@ async fn report_agent_turn_verify(window: &tauri::WebviewWindow) {
 }
 
 /// The file bytes are the probe.
-const DOM_MARKER_PROBE_SCRIPT: &str = include_str!("dom_marker_probe.js");
+const DOM_MARKER_PROBE_SCRIPT: &str = include_str!("webview_verify/dom_marker_probe.js");
 
 /// Swaps the address for the client router. Only soft-navigating surfaces (map,
 /// workshop) change screen, so pair `--require-webview-route` with the route's own
@@ -715,7 +715,7 @@ mod tests {
 
     #[test]
     fn webview_verify_probe_reports_the_map_engine_and_drawn_canvas() {
-        let source = include_str!("dom_marker_probe.js");
+        let source = include_str!("webview_verify/dom_marker_probe.js");
 
         assert!(source.contains("topologyMapEngine"));
         // Guards against a canvas that exists but draws nothing.
