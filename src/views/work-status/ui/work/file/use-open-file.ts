@@ -143,7 +143,8 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   };
   const onFocusMoved = (target: Element) => {
     if (target.closest('[data-open-file]')) return setAt({ place: 'file', isTypingInSight: true });
-    const terminal = target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null;
+    // An answer is written over the terminal, and none of it is typed there.
+    const terminal = target.closest('[data-work-ask]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
     // The find bar takes letters too, and stands where the file does.
     setAt({ place: terminal, isTypingInSight: terminal !== terminalId || (target.closest('.xterm') !== null && !hidesCursor()) });
   };

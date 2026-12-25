@@ -561,5 +561,25 @@
       }
     ],
     "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."
+  },
+  "task-ask-not-waiting": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "sentence": "workStatus.answerHere.leftForTerminal"
+      }
+    ],
+    "why": "The request went on in the terminal or was answered there; the card says that nothing was sent from it."
+  },
+  "task-ask-answer-does-not-fit": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "sentence": "workStatus.answerHere.failed"
+      }
+    ],
+    "why": "A page defect: the card offers only answers that fit. It says that the answer was not sent and that the terminal takes one."
   }
 }

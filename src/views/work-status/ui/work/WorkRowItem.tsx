@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
 import type { TaskChangesRead } from '../../model/work/changes-reader';
+import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
+import { pageAsks } from './answer/page-asks';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
@@ -35,20 +37,25 @@ export interface WorkRowItemProps {
   /** The stage beside the list offers Continue for it already. */
   continuesThere: boolean;
   nowMs: number;
+  /** When Claude Code's own list was read. */
+  sessionsReadAtMs: number;
   onChoose: () => void;
   onContinue: () => void;
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, changes, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
-  const waits = waitsForPerson(session);
+  const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
+  const ask = asks.find((one) => one.task === task?.id && !isAnsweredUnseen(one, session?.agent.goesOn === true, sessionsReadAtMs)) ?? null;
+  const isWaitListed = waitsForPerson(session);
+  const waits = isWaitListed || ask !== null;
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
   const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
-  const glyph = glyphOf(task, session, spell);
-  const askedAtMs = waits ? session.agent.ask!.sinceMs : null;
+  const glyph = waits ? 'waits' : glyphOf(task, session, spell);
+  const askedAtMs = isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const element = line.current;
@@ -81,7 +88,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
+              <span className="min-w-0 flex-1"><TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
             </span>
           )}

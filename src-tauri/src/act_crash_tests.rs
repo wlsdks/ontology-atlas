@@ -19,6 +19,8 @@ use crate::acp::conversations::tests::scenes::{
     answer_scene, choice_scene, end_scene, prompt_scene, start_scene,
 };
 use crate::acp::session::AcpSessions;
+#[cfg(target_os = "macos")]
+use crate::compositions::task_asks::tests::ask_answer_scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
@@ -53,6 +55,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("fix_worktree_delete", deletion_scene),
     ("request_answer", answer_scene),
     ("server_stop", stop_scene),
+    #[cfg(target_os = "macos")]
+    ("task_ask_answer", ask_answer_scene),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
@@ -60,6 +64,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
 /// Offered on a Mac's own disk alone, so no other system has a scene to crash. Their lines name no
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
+/// Atlas hosts terminals on a Mac alone. Its line says nothing of what was asked.
+const OF_A_TERMINAL: &str = "task_ask_answer";
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
@@ -207,16 +213,17 @@ enum Left {
 /// The act alone, up to its death at operation `at`; whether it died, and what it left.
 fn crashed(act: &str, at: usize) -> (bool, Left) {
     let folder = TestFolder::canonical("crash");
-    let own_temporary = folder.join("tmp");
-    fs::create_dir(&own_temporary).unwrap();
+    // Short: macOS takes no path over 103 letters for a socket, and a hosted terminal has one in here.
+    let own_temporary = tempfile::Builder::new().prefix("").rand_bytes(4).tempdir();
+    let own_temporary = own_temporary.unwrap();
     let test = "act_crash_tests::an_atlas_that_dies_as_it_acts";
-    // Whatever it made goes with `folder`: it dies before it could clear up.
+    // Whatever it made goes with these two folders: it dies before it could clear up.
     let atlas = Command::new(std::env::current_exe().unwrap())
         .args([test, "--ignored", "--exact", "--nocapture"])
         .env(ACT, act)
         .env(FOLDER, &*folder)
         .env(DIES, format!("dies:{at}:{}", log_folder(&folder).display()))
-        .env("TMPDIR", &own_temporary)
+        .env("TMPDIR", own_temporary.path())
         .output()
         .unwrap();
     let has_died = atlas.status.code() == Some(DIED);
@@ -242,7 +249,8 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
             let this = (&json!(act), &json!(pressed.request), &json!(0));
             assert_eq!(named, this, "[T21] at {at}");
             let says_on_what = one["on"].is_string();
-            assert_eq!(says_on_what, !OF_THE_DISK.contains(&act), "[T21] {one}");
+            let is_unnamed = OF_THE_DISK.contains(&act) || act == OF_A_TERMINAL;
+            assert_eq!(says_on_what, !is_unnamed, "[T21] {one}");
             if has_happened {
                 Left::CutOffAfter
             } else {
@@ -269,6 +277,7 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
+        assert!(registered.remove(OF_A_TERMINAL));
     }
     let with_scene: BTreeSet<_> = SCENES.iter().map(|(act, _)| *act).collect();
     assert_eq!(

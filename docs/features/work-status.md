@@ -10,10 +10,12 @@ routes: [/work-status]
 
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. On macOS and Linux it is also where a person hands a task
-to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
-(`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
-code keep the name Work status, and this document calls its other tabs Monitor. A contract test
+busy, and what is not merged yet. On macOS and Linux it is also where a person
+hands a task to Claude Code.
+
+It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
+Monitor, Running, Agents and Workshop before; the route and the code keep the
+name Work status, and this document calls its other tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -41,9 +43,20 @@ terminals on the right, under
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
   shows the agent's own note and the length, never a part. Where nothing names
-  the request it says to answer in the terminal. A press opens its terminal, where it is
-  answered. While the hand or the keyboard is in the list no row moves or grows,
+  the request it says to answer in the terminal. A press opens its terminal.
+  While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
+- **Answer here.** What the agent asks stands over the top of its terminal, whole:
+  a command one step a line, an edit as changed lines with a line end that alone
+  changes said in words, a file's text, a plan (as its source where Markdown
+  would leave a letter out), or its questions with their options and a line for
+  an own answer. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
+  stands in the terminal and one answer counts; any key or click there takes it
+  back, and half-written words stay to be copied. Buttons take no press in the
+  first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
+  over an open changed file, it is one line. What an agent beside the main
+  conversation asks is answered in the terminal alone, and so is
+  every question on a Linux computer without `/bin/zsh`.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
 - **Changed files.** Above the terminals stand the files the task changed since
