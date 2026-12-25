@@ -1,3 +1,4 @@
+#[cfg(any(target_os = "macos", test))]
 const MAX_PROBE_OUTPUT_BYTES: u64 = 1024 * 1024;
 
 /// The exit code beside the output, for a program whose codes tell "no" from "could not say".

@@ -297,7 +297,6 @@ pub(crate) fn prepare_for_sign_in(
 
 /// What a start answers while a copy that must not be used is still in the keychain; the chat then
 /// shows its sign-in card, whose press waits for the person's password.
-#[cfg(target_os = "macos")]
 const SIGN_IN_NEEDED: &str = "sign-in-needed";
 
 fn prepare_folder(

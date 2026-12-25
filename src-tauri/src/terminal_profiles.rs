@@ -13,6 +13,7 @@ pub(crate) const MAX_TERMINAL_PROFILES: usize = 16;
 
 /// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not
 /// followed.
+#[cfg(target_os = "macos")]
 pub(crate) fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
     counted_terminal_profile_homes(home).homes
 }

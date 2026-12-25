@@ -9,8 +9,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 #[cfg(target_os = "macos")]
+use super::NotRemoved;
+#[cfg(target_os = "macos")]
 use super::keychain::{self, Lookup, item_of_folder, look_up};
-use super::{NotRemoved, signed_in_here};
+use super::signed_in_here;
 
 /// The file that says no copy is in the folder's keychain item any more, so an item found later is
 /// the person's own, whether or not its sign-in left the mark.
