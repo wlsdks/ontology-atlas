@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::copied_sign_in::{Held, held_in};
-use super::sign_in_question::{ANSWER_WAIT, About, Said, ask, held_by_a_shell, who};
+use super::sign_in_question::{ANSWER_WAIT, About, Said, ask, by_itself, held_by_a_shell, who};
 
 /// The sign-in a conversation started now would use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -118,7 +118,7 @@ impl ClaudeFolder<'_> {
         let empty = tempfile::tempdir().ok()?;
         ask(
             About::Computer(self.cli.to_path_buf()),
-            self.question_about(empty.path().to_path_buf(), |cli| Command::new(cli)),
+            self.question_about(empty.path().to_path_buf(), by_itself),
             empty,
             ANSWER_WAIT,
         )
@@ -134,7 +134,6 @@ impl ClaudeFolder<'_> {
         let (cli, path_env) = (self.cli.to_path_buf(), self.path_env.to_owned());
         move || {
             let mut command = started(&cli);
-            crate::child_process::no_console::hide_console(&mut command);
             crate::child_process::working_dir::run_from_temp_dir(&mut command);
             crate::acp::launch::runtime_environment::apply_runtime_environment(
                 &mut command,

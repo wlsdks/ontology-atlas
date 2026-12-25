@@ -14,6 +14,8 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::child_process::no_console::hide_console;
+
 /// How long a caller waits for the answer. A multiple of the measured times (claude 300 ms, codex
 /// 45 ms).
 pub(crate) const ANSWER_WAIT: Duration = Duration::from_secs(5);
@@ -132,12 +134,19 @@ fn answer_of(command: &impl Fn() -> Command, reads: Option<&Path>) -> Option<Sai
     run_to_its_end(command(), reads).filter(|said| !said.signed_in)
 }
 
+/// `claude` itself, with no console window of its own on Windows.
+pub(super) fn by_itself(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    hide_console(&mut command);
+    command
+}
+
 /// `claude` as a child of a shell that holds what it prints until it is done: with the app gone, only
 /// the shell finds nobody reading, and `claude` finishes what it may be renewing.
 #[cfg(unix)]
 pub(super) fn held_by_a_shell(program: &Path) -> Command {
     let mut command = Command::new("/bin/sh");
-    command
+    hide_console(&mut command)
         .arg("-c")
         .arg(r#"trap "" HUP PIPE; told=$("$0" "$@"); left=$?; printf %s "$told"; exit $left"#)
         .arg(program);
@@ -147,7 +156,7 @@ pub(super) fn held_by_a_shell(program: &Path) -> Command {
 /// Windows has no such shell, so there `claude` prints to nowhere and no address is known.
 #[cfg(not(unix))]
 pub(super) fn held_by_a_shell(program: &Path) -> Command {
-    Command::new(program)
+    by_itself(program)
 }
 
 fn run_to_its_end(mut command: Command, reads: Option<&Path>) -> Option<Said> {
