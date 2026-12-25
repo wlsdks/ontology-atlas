@@ -10,7 +10,7 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
 use crate::overview::folder_signals;
-use crate::shape::{DUE, Day, DocumentType, STATE};
+use crate::shape::{DUE, Day, DocumentType, ENDED, ENDED_WITHOUT_DATE, STATE};
 use crate::signals::{Signals, commitment_closed, latest_due, past_due};
 
 pub(crate) const PROMISED_BY: &str = "promised_by";
@@ -39,6 +39,7 @@ pub(crate) struct Reading<'a> {
     pub(crate) signals: Signals,
     /// The open questions of each seat's `ask`, by the seat's slug, in the folder's order.
     pub(crate) asks: HashMap<&'a str, Vec<(&'a str, &'a OpenQuestion)>>,
+    today: Day,
 }
 
 impl<'a> Reading<'a> {
@@ -61,7 +62,16 @@ impl<'a> Reading<'a> {
             folder,
             signals: folder_signals(folder, today),
             asks,
+            today: today.clone(),
         }
+    }
+
+    /// The day the unit or role `at` ended, or [`ENDED_WITHOUT_DATE`]. `None` while it stands, also
+    /// when the day it is to end is known.
+    pub(crate) fn ended(&self, at: usize) -> Option<&'a str> {
+        self.standing_answers(at, ENDED)
+            .into_iter()
+            .find(|day| *day == ENDED_WITHOUT_DATE || *day <= self.today.as_str())
     }
 
     pub(crate) fn title_of(&self, slug: &'a str) -> &'a str {

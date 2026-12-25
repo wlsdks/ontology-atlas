@@ -419,6 +419,18 @@ mod tests {
             codes(PATH, &later, CurrentFile::Text(&later)),
             (vec![], vec![])
         );
+        let spaced = mine.replace("## My reading\n", "## My reading \n");
+        assert_ne!(spaced, mine);
+        assert_eq!(
+            codes(
+                PATH,
+                &document(None, "", "above 500"),
+                CurrentFile::Text(&spaced)
+            )
+            .0,
+            ["reading-changed"],
+            "a space after the heading leaves the section the person's"
+        );
         let changed_after_the_sub_heading = later.replace("After the call.", "Rewritten.");
         assert_eq!(
             codes(

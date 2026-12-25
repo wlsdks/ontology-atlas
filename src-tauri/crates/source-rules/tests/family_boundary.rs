@@ -378,6 +378,7 @@ const FAMILY: [(&str, &[&str]); 55] = [
     (
         "organization-documents",
         &[
+            "answer-format",
             // What the page is told of a taught job.
             "atlas-contract",
             "confined-files",

@@ -7,7 +7,9 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use vault_document::Document;
 
-use crate::organization_document::{OrganizationDocument, Unreadable, text_to_the_end_under};
+use crate::organization_document::{
+    OrganizationDocument, Unreadable, lines_with_headings, text_to_the_end_under,
+};
 use crate::shape::is_date;
 use crate::source_text::squash;
 
@@ -164,7 +166,8 @@ pub(crate) struct ReadDeliverable {
     pub(crate) kind: Option<DeliverableKind>,
     pub(crate) title: Option<String>,
     pub(crate) written: Option<String>,
-    pub(crate) mine: bool,
+    /// `None` when the file could not be read.
+    pub(crate) mine: Option<bool>,
     pub(crate) sections: Result<Vec<ReadSection>, DeliverableProblem>,
 }
 
@@ -178,7 +181,7 @@ pub(crate) fn read_deliverable(
         kind: None,
         title: None,
         written: None,
-        mine: false,
+        mine: None,
         sections: Ok(Vec::new()),
     };
     if let Some(reason) = &file.unreadable {
@@ -189,6 +192,10 @@ pub(crate) fn read_deliverable(
         ));
         return read;
     }
+    let document = Document::from_text(&file.text);
+    let body = document.body();
+    let (headings, preamble, mine) = split_sections(&body);
+    read.mine = Some(mine);
     let frontmatter = match OrganizationDocument::read(file.text.as_str()) {
         Ok(document) => document,
         Err(reason) => {
@@ -211,10 +218,6 @@ pub(crate) fn read_deliverable(
     read.written = text_of("written")
         .filter(|day| is_date(day))
         .map(str::to_string);
-    let document = Document::from_text(&file.text);
-    let body = document.body();
-    let (headings, preamble, mine) = split_sections(&body);
-    read.mine = mine;
     read.sections = shape_problem(&frontmatter, &read, headings.len(), preamble).map_or_else(
         || {
             let states = read.kind.map_or(&[][..], DeliverableKind::sections_state);
@@ -307,15 +310,14 @@ type RawSection<'a> = (String, Vec<&'a str>);
 /// The body's `## ` sections in order, up to `## Mine`; whether anything but blank lines and
 /// headings comes before the first; and whether there is a `## Mine`.
 fn split_sections(body: &str) -> (Vec<RawSection<'_>>, bool, bool) {
-    let mine_line = format!("## {MINE}");
     let mut sections: Vec<RawSection<'_>> = Vec::new();
     let mut preamble = false;
-    for line in body.lines() {
-        if line == mine_line {
+    for (line, heading) in lines_with_headings(body) {
+        if heading == Some(MINE) {
             return (sections, preamble, true);
         }
-        if let Some(heading) = line.strip_prefix("## ") {
-            sections.push((heading.trim().to_string(), Vec::new()));
+        if let Some(heading) = heading {
+            sections.push((heading.to_string(), Vec::new()));
             continue;
         }
         match sections.last_mut() {
@@ -533,7 +535,7 @@ mod tests {
             ]
         );
         assert_eq!(found.kind, Some(DeliverableKind::Weekly));
-        assert!(!found.mine);
+        assert_eq!(found.mine, Some(false));
     }
 
     #[test]
@@ -569,10 +571,18 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_file_with_broken_properties_is_still_the_person_s() {
+        let broken = "---\ntype: [weekly\n---\n\n## One\n\n## Mine\nSent.\n";
+        let found = read(broken);
+        assert!(found.sections.is_err());
+        assert_eq!(found.mine, Some(true));
+    }
+
+    #[test]
     fn a_last_section_headed_mine_is_not_counted_and_runs_to_the_end() {
         let with_mine = format!("{WEEKLY}\n## Mine\nMy own note.\n\n## Later\nMore.\n");
         let found = read(&with_mine);
-        assert!(found.mine);
+        assert_eq!(found.mine, Some(true));
         assert_eq!(found.sections.map(|sections| sections.len()), Ok(5));
         assert_eq!(mine_of(&with_mine), "My own note.\n\n## Later\nMore.");
         let mine_too_early = WEEKLY.replace("## Five\n", "## Mine\n");

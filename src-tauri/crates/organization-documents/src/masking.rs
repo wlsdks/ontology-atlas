@@ -65,17 +65,23 @@ pub(crate) fn mask(text: &str) -> String {
 /// `text`, typed by the person whose job it is, with only identity and card numbers masked.
 pub(crate) fn mask_own_words(text: &str) -> String {
     mask_numbers(&without_hidden(text), |text, before| {
-        let chain = Chain::read(text);
-        // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
-        let is_account = chain.groups == [14] && names_an_account(before);
-        if is_account {
-            return None;
-        }
-        let is_named = chain.groups == [3, 2, 4] && names_any(before, &US_IDENTITY_WORDS);
-        identity(text, before, &chain)
-            .or_else(|| is_named.then_some((chain.length, REGISTRATION_MASK)))
-            .or_else(|| card(text, &chain))
+        Chain::readings(text)
+            .iter()
+            .find_map(|chain| own_number(text, before, chain))
     })
+}
+
+/// The number `text` starts with, whose first digits are `chain`, of the kinds masked in a person's
+/// own words.
+fn own_number(text: &str, before: &str, chain: &Chain) -> Option<Found> {
+    // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
+    if chain.groups == [14] && names_an_account(before) {
+        return None;
+    }
+    let is_named = chain.groups == [3, 2, 4] && names_any(before, &US_IDENTITY_WORDS);
+    identity(text, before, chain)
+        .or_else(|| is_named.then_some((chain.length, REGISTRATION_MASK)))
+        .or_else(|| card(text, chain))
 }
 
 /// `text` without the characters that show nothing and change nothing a reader of these languages
@@ -248,14 +254,20 @@ type Found = (usize, &'static str);
 
 /// The number of any kind that `text` starts with. `before` is the text up to it.
 fn number_at(text: &str, before: &str) -> Option<Found> {
-    let chain = Chain::read(text);
+    Chain::readings(text)
+        .iter()
+        .find_map(|chain| number_of(text, before, chain))
+}
+
+/// [`number_at`], when the first digits of `text` are `chain`.
+fn number_of(text: &str, before: &str, chain: &Chain) -> Option<Found> {
     let is_us_identity = chain.groups == [3, 2, 4]
         && (!goes_on_a_code(before) || names_any(before, &US_IDENTITY_WORDS));
-    identity(text, before, &chain)
+    identity(text, before, chain)
         .or_else(|| is_us_identity.then_some((chain.length, REGISTRATION_MASK)))
         .or_else(|| Some((phone_length(text)?, PHONE_MASK)))
-        .or_else(|| Some((long_card_length(text, &chain)?, CARD_MASK)))
-        .or_else(|| card(text, &chain))
+        .or_else(|| Some((long_card_length(text, chain)?, CARD_MASK)))
+        .or_else(|| card(text, chain))
         .or_else(|| {
             let is_card = |(digits, _): &(Vec<u32>, usize)| is_card_number(digits);
             let (_, length) = joined(text, &[4; 4], |character| character == '.')
@@ -413,6 +425,7 @@ fn is_dash(character: char) -> bool {
 const CHAIN_DIGITS_MAX: usize = 20;
 
 /// Groups of digits joined by single dashes, spaces around them allowed.
+#[derive(Clone)]
 struct Chain {
     digits: Vec<u32>,
     groups: Vec<usize>,
@@ -421,8 +434,19 @@ struct Chain {
 }
 
 impl Chain {
+    /// What the first digits of `text` can be, the longest first. A dash with a space beside it may
+    /// join two groups of one number or part two numbers, so the digits before each such dash are a
+    /// reading too.
+    fn readings(text: &str) -> Vec<Self> {
+        let mut ended_at_a_spaced_dash = Vec::new();
+        let whole = Self::read(text, &mut ended_at_a_spaced_dash);
+        std::iter::once(whole)
+            .chain(ended_at_a_spaced_dash.into_iter().rev())
+            .collect()
+    }
+
     /// Nothing for more digits than any number has.
-    fn read(text: &str) -> Self {
+    fn read(text: &str, ended_at_a_spaced_dash: &mut Vec<Self>) -> Self {
         let mut chain = Self {
             digits: Vec::new(),
             groups: Vec::new(),
@@ -453,7 +477,11 @@ impl Chain {
             let Some(after) = dash.strip_prefix(is_dash) else {
                 return chain;
             };
-            rest = Reader(after.strip_prefix(' ').unwrap_or(after));
+            let next = after.strip_prefix(' ').unwrap_or(after);
+            if dash.len() < rest.0.len() || next.len() < after.len() {
+                ended_at_a_spaced_dash.push(chain.clone());
+            }
+            rest = Reader(next);
         }
     }
 
@@ -992,6 +1020,41 @@ mod tests {
             ("bank\n110123456789", "bank\n110123456789"),
         ] {
             assert_eq!(mask(typed), masked, "{typed}");
+        }
+    }
+
+    #[test]
+    fn digits_after_a_spaced_dash_hide_no_number_before_it() {
+        for (typed, masked) in [
+            (
+                "900101-1234567 - 010-1234-5678",
+                "******-******* - ***-****-****",
+            ),
+            ("4111-1111-1111-1111 - 12/27", "****-****-****-**** - 12/27"),
+            (
+                "123-45-6789 - 010-1234-5678",
+                "******-******* - ***-****-****",
+            ),
+            (
+                "900101 - 1234567 - 2026-12-24",
+                "******-******* - 2026-12-24",
+            ),
+        ] {
+            assert_eq!(mask(typed), masked);
+        }
+        for (typed, masked) in [
+            (
+                "900101-1234567 - 010-1234-5678",
+                "******-******* - 010-1234-5678",
+            ),
+            ("900101-1234567 - 3", "******-******* - 3"),
+            ("4111-1111-1111-1111 - 12/27", "****-****-****-**** - 12/27"),
+        ] {
+            assert_eq!(mask_own_words(typed), masked);
+        }
+        for kept in ["2026-12-24 - 2026-12-25", "1200 - 1500", "3-4 - 5-6"] {
+            assert_eq!(mask(kept), kept);
+            assert_eq!(mask_own_words(kept), kept);
         }
     }
 
