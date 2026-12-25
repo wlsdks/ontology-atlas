@@ -466,7 +466,7 @@ describe("scope registry: URL query keys", () => {
   });
 
   it("Rust accepts exactly the place keys the page stores", () => {
-    const source = readFileSync(join(process.cwd(), "src-tauri/src/vault/last_place.rs"), "utf8");
+    const source = readFileSync(join(process.cwd(), "src-tauri/crates/granted-vault/src/last_place.rs"), "utf8");
     const list = /const PLACE_KEYS: \[&str; \d+\] = \[([^\]]*)\]/.exec(source)?.[1];
     expect(list, "`PLACE_KEYS` in last_place.rs is where this test reads Rust's list").toBeDefined();
     const rust = [...list!.matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort();

@@ -6,6 +6,9 @@
 //! The network has the same kind of door: outside `model-calls`, `reqwest` lends the names of its headers
 //! and nothing that sends. And that crate has the app's own door: only `src/llm.rs` with what stands
 //! below it, `src/secrets.rs` and the root name it, so what they do not lend no other module has.
+//!
+//! `vault` is the crate `granted-vault` under the name the root gives it. The root alone writes the
+//! crate's own name, so every ask of the app passes the door above, and no other crate passes it.
 
 use crate::tree_names::File;
 
@@ -21,6 +24,9 @@ const UPDATER_CHECK: &str = "src/llm.rs";
 /// The library that asks models, and the modules of the app that lend it to the others.
 const MODEL_CALLS: &str = "model_calls";
 const LENDERS: [&str; 3] = ["llm", "secrets", "lib"];
+/// The library that keeps the opened folders, which the root lends as `vault`.
+const GRANTED_VAULT: &str = "granted_vault";
+const GRANTED_VAULT_FILES: &str = "crates/granted-vault/";
 
 pub fn offences(files: &[File]) -> Vec<String> {
     let others = files
@@ -118,6 +124,35 @@ pub fn past_the_lenders(files: &[File]) -> Vec<String> {
         .map(|file| {
             format!(
                 "[T24] `{}` names `{MODEL_CALLS}`: ask through what `src/llm.rs` and `src/secrets.rs` name",
+                file.place
+            )
+        })
+        .collect()
+}
+
+/// A module of the app that writes the name of the crate `granted-vault`, or another crate that names
+/// what stands behind its door.
+pub fn past_the_vault(files: &[File]) -> Vec<String> {
+    let is_past = |file: &File, path: &[String]| {
+        let mut parts = path
+            .iter()
+            .skip_while(|part| *part != GRANTED_VAULT)
+            .skip(1);
+        let behind = parts.next();
+        if file.place.starts_with("src/") {
+            behind.is_some()
+        } else {
+            behind.is_some_and(|part| BEHIND.contains(&part.as_str()))
+        }
+    };
+    files
+        .iter()
+        .filter(|file| file.place != ROOT && !file.place.starts_with(GRANTED_VAULT_FILES))
+        .filter(|file| hides(file, GRANTED_VAULT) || file.paths.iter().any(|path| is_past(file, path)))
+        .map(|file| {
+            format!(
+                "[T24] `{}` goes past the door of `{GRANTED_VAULT}`: ask `crate::vault` in the app, and \
+                 in a crate only what the root of `granted-vault` names",
                 file.place
             )
         })

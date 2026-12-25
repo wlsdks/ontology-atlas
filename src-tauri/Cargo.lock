@@ -1100,6 +1100,7 @@ dependencies = [
  "libc",
  "log",
  "nix",
+ "notify-debouncer-full",
  "proptest",
  "regex",
  "rustix",
@@ -2515,6 +2516,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "granted-vault"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-file-scan",
+ "agent-undo",
+ "analysis-archive-format",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "folder-answers",
+ "folder-projects",
+ "futures-util",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "notify-debouncer-full",
+ "open-folder",
+ "project-source",
+ "raw-source-text",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "vault-index",
+ "vault-records",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "gtk"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3424,6 +3464,7 @@ dependencies = [
 name = "machine-calls"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "libc",
  "machine-calls",
  "rustix",
@@ -4262,6 +4303,7 @@ name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
  "act-door",
+ "actor-kit",
  "agent-accounts",
  "agent-file-scan",
  "agent-programs",
@@ -4276,12 +4318,14 @@ dependencies = [
  "build-output",
  "changed-file",
  "confined-files",
+ "control-tower",
  "dirs",
  "dunce",
  "flate2",
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "granted-vault",
  "hardened-git",
  "icu_collator",
  "icu_normalizer",
@@ -4341,6 +4385,7 @@ dependencies = [
  "tokenizers 1.0.0",
  "tokio",
  "toml",
+ "tower-watch",
  "ts-rs",
  "turn-engine",
  "turn-judge",
@@ -4350,7 +4395,6 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-index",
- "vault-records",
  "vault-validation",
  "whole-characters",
  "wiki-pages",

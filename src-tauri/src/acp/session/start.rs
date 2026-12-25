@@ -280,9 +280,10 @@ pub(super) fn start(
     asked: Asked,
 ) -> Result<Started, String> {
     let folder = Folder::of(app, &asked)?;
-    let _start = sessions.begin_start(&asked.runtime_id, folder.root.clone());
+    let start = sessions.begin_start(&asked.runtime_id, folder.root.clone());
     let found = Found::on_this_computer(app, &asked.runtime_id, &folder)?;
     let (mut command, kept_allows) = found.command(&folder, asked.vault_server, asked.asking)?;
+    start.may_run()?;
     let (mut child, key) =
         agent_process::start(&mut command).map_err(|err| format!("spawn-failed:{err}"))?;
     let seq = ACP_SESSION_SEQ.fetch_add(1, Ordering::Relaxed);

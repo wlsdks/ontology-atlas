@@ -8,6 +8,9 @@ use syn::{Item, UseTree};
 
 use crate::shipped_source::Module;
 
+/// More roots than a name passes; two that lend a name to each other end here.
+const ROOTS_ON_A_WAY: usize = 4;
+
 /// What a module's `use` lines, those inside its functions included, make a first name mean.
 pub struct Names {
     pub module: String,
@@ -69,7 +72,7 @@ impl Names {
             let mut flat = Vec::new();
             flatten(&line.tree, &mut Vec::new(), &mut flat);
             for (name, parts) in flat {
-                let full = if line.leading_colon.is_some() {
+                let full = if line.leading_colon.is_some() || names.is_a_crate(&parts) {
                     parts.join("::")
                 } else {
                     names.resolve(&parts)
@@ -87,6 +90,13 @@ impl Names {
         names
     }
 
+    /// Whether a `use` line names a crate alone, as `use granted_vault as vault;` does.
+    fn is_a_crate(&self, parts: &[String]) -> bool {
+        matches!(parts, [name] if !matches!(name.as_str(), "crate" | "self" | "super")
+            && !self.children.contains(name)
+            && !self.own.contains(name))
+    }
+
     /// The names a crate's root brings, by the path others reach them by; none of another module.
     fn passes_on(&self) -> BTreeMap<String, String> {
         if self.module.contains("::") {
@@ -99,15 +109,19 @@ impl Names {
         self.imported.iter().filter_map(reached).collect()
     }
 
-    /// `path` as it is called where it is defined, when it goes through a crate's root.
-    fn followed(&self, path: String) -> String {
-        let mut ends = path.match_indices("::").map(|(at, _)| at).skip(1);
-        let end = ends.next().unwrap_or(path.len());
-        let (through, rest) = path.split_at(end);
-        match self.passed_on.get(through) {
-            Some(full) => format!("{full}{rest}"),
-            None => path,
+    /// `path` as it is called where it is defined, when it goes through a crate's root: the root of the
+    /// app that lends a crate, then the root of that crate.
+    fn followed(&self, mut path: String) -> String {
+        for _ in 0..ROOTS_ON_A_WAY {
+            let mut ends = path.match_indices("::").map(|(at, _)| at).skip(1);
+            let end = ends.next().unwrap_or(path.len());
+            let (through, rest) = path.split_at(end);
+            let Some(full) = self.passed_on.get(through) else {
+                break;
+            };
+            path = format!("{full}{rest}");
         }
+        path
     }
 
     fn resolve(&self, parts: &[String]) -> String {

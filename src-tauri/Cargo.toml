@@ -77,6 +77,7 @@ members = [
   "crates/session-signals",
   "crates/tower-watch",
   "crates/model-calls",
+  "crates/granted-vault",
   "crates/changed-file",
 ]
 
@@ -177,11 +178,16 @@ terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
 # The key store in memory in place of the system's, planted answers, and a connection's name with its
 # TypeScript declaration. No build that ships has them (`crates/model-calls/src/secrets.rs`).
 model-calls = { path = "crates/model-calls", features = ["test-hooks", "typescript"] }
+# A folder nobody granted counts as granted, planted grants, and what a save was made over with its
+# TypeScript declaration. No build that ships has them (`crates/granted-vault/src/grants.rs`).
+granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 # Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
+# One state of a quit for each test thread.
+actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
 # A scripted process list, keys made by hand and a look at a bare process id.
 machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # One reading of load made from a process table a test writes.
@@ -264,6 +270,8 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+# Where a command waits, and what a quit waits for (`src/blocking.rs`).
+actor-kit = { path = "crates/actor-kit" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
@@ -291,6 +299,9 @@ started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
 model-calls = { path = "crates/model-calls" }
+# The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
+# `vault`.
+granted-vault = { path = "crates/granted-vault" }
 changed-file = { path = "crates/changed-file" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
@@ -363,8 +374,6 @@ whole-characters = { path = "crates/whole-characters" }
 # What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
 # the MCP server list (`src/connectors.rs`).
 secret-text = { path = "crates/secret-text" }
-# The records of a vault as the page is told them (`src/vault/operations/`).
-vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
 meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
@@ -426,15 +435,20 @@ tauri-plugin-notification = "2.8.1"
 # for the menu-bar item (`NSLocale`, one more feature of the same crate) and the window buttons on
 # the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). A discarded
 # file goes to the Trash through `NSFileManager`, one more feature again, and the system's rewriting of
-# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The native
-# file panels come from `rfd`, which enables its own AppKit panel features.
+# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
+# menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
+# `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
+# which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Who waits, and the watch that keeps it true, for the menu bar.
+control-tower = { path = "crates/control-tower" }
+tower-watch = { path = "crates/tower-watch" }
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }

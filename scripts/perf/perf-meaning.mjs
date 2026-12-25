@@ -13,8 +13,8 @@
 // deleted unless --keep.
 //
 // `--builtin [--model-store=<dir>]` measures the app itself instead: its job and search
-// (`src-tauri/src/vault/vectors.rs`) with the built-in model in a real worker, driven by the release
-// test `vault::vectors::tests::measure`, one process per vault (default 2,000 and 10,000 files).
+// (`src-tauri/crates/granted-vault/src/vectors.rs`) with the built-in model in a real worker, driven by the release
+// test `vectors::tests::measure`, one process per vault (default 2,000 and 10,000 files).
 // The model store must already be ready: `pnpm perf:builtin-model -- --model-dir=<files> --only=prepare`
 // makes it from local files at the default `--model-store`; nothing is downloaded. It reports
 // passages per second, the app's peak footprint while preparing and its heap composition (vmmap
@@ -38,7 +38,7 @@ const MB = 1024 * 1024;
 const PREP_LIMIT_MINUTES = 60;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const BUILTIN_STORE = join(tmpdir(), 'atlas-perf-builtin-model', 'store');
-const BUILTIN_TEST = 'vault::vectors::tests::measure::a_folder_prepared_and_asked_on_this_computer';
+const BUILTIN_TEST = 'vectors::tests::measure::a_folder_prepared_and_asked_on_this_computer';
 
 function parseArgs(argv) {
   const options = { files: [], shapes: [], models: DEFAULT_MODELS, sample: 1024, queries: 50, numCtx: null, ollama: DEFAULT_OLLAMA, keep: false, builtin: false, modelStore: BUILTIN_STORE };
@@ -266,7 +266,7 @@ async function heapOf(pid) {
 function builtinRun(options, vault, indexDir) {
   const questions = join(ROOT, 'tests', 'fixtures', 'meaning-search', 'questions.json');
   const child = spawn('cargo', [
-    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'ontology-atlas', '--lib',
+    'test', '--release', '--manifest-path', join(ROOT, 'src-tauri/Cargo.toml'), '-p', 'granted-vault', '--lib',
     '--features', 'vault-index/index-dir-override', '--',
     '--ignored', '--nocapture', '--exact', BUILTIN_TEST,
   ], {

@@ -236,8 +236,8 @@ fn a_flagged_line_is_where_its_literal_starts_after_comments_and_long_strings() 
     assert_eq!(flagged_lines(&source), vec![6, 8]);
 }
 
-/// Outside the one place, no string literal of the app crate's source names the program or holds
-/// a keychain verb, but for the known data lines; inside it, the name stands only in the command
+/// Outside the one place, no string literal in the source of the app crate or of a crate cut from it
+/// names the program or holds a keychain verb, but for the known data lines; inside it, the name stands only in the command
 /// that no test build compiles.
 #[test]
 fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
@@ -245,6 +245,11 @@ fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
     let mut files = vec![crate_dir.join("build.rs")];
     rust_files(&crate_dir.join("src"), &mut files);
     rust_files(&crate_dir.join("tests"), &mut files);
+    for (_, area) in crate::area_crates::area_crates() {
+        files.extend(Some(area.join("build.rs")).filter(|file| file.exists()));
+        rust_files(&area.join("src"), &mut files);
+        rust_files(&area.join("tests"), &mut files);
+    }
     assert!(
         files.len() > 100,
         "the scan read {} files; it is not reading the crate",

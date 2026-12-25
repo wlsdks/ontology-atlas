@@ -112,6 +112,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
                   changes={row.kind === 'task' ? changesOf(row.task) : null}
                   continuesThere={row.key === continuesThere}
                   nowMs={nowMs}
+                  sessionsReadAtMs={monitor.sessionsReadAtMs}
                   onChoose={() => onChoose(row)}
                   onContinue={() => onContinue(row.key)}
                 />

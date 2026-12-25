@@ -170,6 +170,8 @@ export interface RunningAgent {
   startedAtMs: number | null;
   /** Whether Claude Code's own list names its session; a program alone may still be loading or asking for trust. */
   isListed: boolean;
+  /** Whether that list says in as many words that it works or rests, so it waits for nobody. */
+  goesOn: boolean;
   /** Its own session stands in no worktree here: `worktreeId` is only one it ran a command in. */
   isVisitor: boolean;
   /** The session's own name; `null` shows its branch. */
@@ -722,6 +724,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
     isListed: session !== null,
+    goesOn: session?.state === 'working' || session?.state === 'replied',
     isVisitor: candidate.isVisitor === true,
     name,
     branch: home.branch,
@@ -834,6 +837,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     pid: null,
     startedAtMs,
     isListed: false,
+    goesOn: false,
     isVisitor: false,
     name: remembered?.name ?? null,
     branch: worktree.branch,

@@ -21,7 +21,7 @@ from, and then it compared nothing.
 Every save now carries one of four statements: over this text, over this time (for bytes that are no
 text), a new file, or a named reason to write unread. There is no default, in Rust or in the page.
 The writer compares right before it replaces the file. The page has one door,
-`src/shared/lib/vault-folder/checked-save.ts`; `src-tauri/src/vault/save_over.rs` holds the
+`src/shared/lib/vault-folder/checked-save.ts`; `src-tauri/crates/granted-vault/src/save_over.rs` holds the
 statements.
 
 Three tests make every kind of edit on generated notes while another program writes the same files

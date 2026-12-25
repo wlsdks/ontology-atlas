@@ -69,5 +69,9 @@ tempfile = "3"
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# Whether a watcher is told of a created file that is deleted; the release the app watches with.
+notify-debouncer-full = "0.8"
+
 [lints]
 workspace = true

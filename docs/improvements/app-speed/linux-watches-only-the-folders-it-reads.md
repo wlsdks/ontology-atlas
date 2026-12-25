@@ -22,7 +22,7 @@ watches, shared with their editor, and each file a build wrote there woke the ap
 On Linux the app walks the folder by the rule its own reading uses and watches those folders one by
 one, with `.ontology-atlas` and `.codex`, whose files it reads too. When a folder is made, renamed or
 removed, or a cache tag comes or goes, it corrects the list before it tells anybody of the change
-(`src-tauri/src/vault/watch/read_folders.rs`).
+(`src-tauri/crates/granted-vault/src/watch/read_folders.rs`).
 
 ## What it saved
 

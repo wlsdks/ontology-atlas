@@ -79,6 +79,10 @@
         "title": "Atlas closed before it recorded how deleting the fix {on} ended",
         "look": "Its place there has a button if any of it is left: “Discard the fix”, “Delete the worktree and branch” or “Delete what is left”. Each asks first, and shows what goes."
       },
+      "task_ask_answer": {
+        "title": "Atlas closed before it recorded how your answer to an agent ended",
+        "look": "The agent stopped with Atlas. Continue its task in Work, and it asks again if it still needs an answer."
+      },
       "server_stop": {
         "title": "Atlas closed before it recorded how stopping the server on {on} ended",
         "look": "It may have stopped or still run. Resources in Work lists it if it still uses the port."

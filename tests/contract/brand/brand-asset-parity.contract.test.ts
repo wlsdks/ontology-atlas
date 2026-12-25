@@ -13,7 +13,6 @@ import {
   mascotDetailForLogicalSize,
   readMascotMasters,
   readMascotMotionRows,
-  readMascotTrayTemplates,
 } from '../../../scripts/brand/build-brand-assets.mjs';
 import { ICON_RASTER_PLAN } from '../../../scripts/brand/build-brand-raster.mjs';
 
@@ -30,12 +29,10 @@ describe('pixel mascot brand parity', () => {
     }
   });
 
-  it('every declared master, motion row and menu-bar template reads as the RGBA grid it declares', () => {
+  it('every declared master and motion row reads as the RGBA grid it declares', () => {
     // Each reader throws on a missing file, another size or a PNG without an alpha channel.
     expect(Object.values(readMascotMasters()).every(({ base64 }) => base64.length > 100)).toBe(true);
     expect(Object.keys(readMascotMotionRows()).sort()).toEqual(Object.keys(MASCOT_MOTION_ROWS).sort());
-    const { oneX, twoX } = readMascotTrayTemplates();
-    expect([twoX.width, twoX.height]).toEqual([oneX.width * 2, oneX.height * 2]);
   });
 
   it('logical sizes select the authored miniatures before Retina scaling', () => {

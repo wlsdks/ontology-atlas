@@ -30,6 +30,8 @@ pub struct ProbeFacts {
     pub size: u64,
     /// The modification time in whole milliseconds since the epoch, as Node's `Math.trunc(mtimeMs)`.
     pub modified_ms: i64,
+    /// Kept in the cloud and not on this disk, so that listing or reading it would download it.
+    pub is_only_in_the_cloud: bool,
 }
 
 /// The two ends of a file, so a log of any length costs the same to look at.
@@ -117,6 +119,7 @@ impl ProbeFolder {
             kind,
             size: metadata.len(),
             modified_ms,
+            is_only_in_the_cloud: only_in_the_cloud(&metadata),
         }))
     }
 
@@ -254,7 +257,8 @@ mod tests {
         let whole = probe.read_ends("log", 9, 4).expect("reads");
         assert_eq!(whole.head, b"first....last");
         assert!(whole.is_whole && whole.tail.is_empty());
-        assert!(!probe.is_only_in_the_cloud("log"));
+        let facts = probe.facts("log").expect("facts").expect("there");
+        assert!(!facts.is_only_in_the_cloud);
     }
 
     #[cfg(unix)]

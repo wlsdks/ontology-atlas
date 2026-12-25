@@ -129,7 +129,7 @@ S14 (wire types), S15 and S16 (the engine and the judge), S17 (agent acts), S18 
    (`src-tauri/crates/confined-files/src/write_plan.rs:221-248,399-494`).
 5. One line is appended to `.ontology-atlas/activity.jsonl` (`audit/activity_log.rs:58-70`).
 6. The app's watcher sees the change after its 500 ms debounce and sends the page a batch
-   (`src-tauri/src/vault/watch.rs:267-284`), which the page applies
+   (`src-tauri/crates/granted-vault/src/watch.rs:267-284`), which the page applies
    (`TauriVaultWatchBridge.tsx:32-35`).
 
 This path is already close to the target: steps 2 to 4 are the write contract the rest of Atlas

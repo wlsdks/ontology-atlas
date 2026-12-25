@@ -184,7 +184,7 @@ export const DECLARED_CLIMBS = {
     reads: ['src/features/*/contract.ts', 'src/shared/contract'],
     notRead: ['src'],
   },
-  'src-tauri/src/vault/index.rs': {
+  'src-tauri/crates/granted-vault/src/index.rs': {
     why: 'climbs only in temporary folders: between granted ones, and to where a record is kept',
     climbs: [
       '"path": folder.parent().unwrap()',

@@ -317,9 +317,9 @@ module that is none of the named places fails with "a new domain starts as a cra
 
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
-the modules stand so: the leaves (`home`, `blocking`, `system_calls` and their kind);
-`confined_files`, `secrets`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads
-or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
+the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
+`secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
+(`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
 `code_reader` and `harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
 `library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
@@ -332,7 +332,7 @@ built. The names are working names, settled as each leaves.
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
 | `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
-| `granted-vault` | `vault`, whole | 15,507 | `model-calls` | 79 % |
+| `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
 | `git-calls` | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
 | `connected-code` | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
 | `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
@@ -369,13 +369,18 @@ not seconds; the first crates that leave this way are measured. Known practice a
 shrinks. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
-kind. The walk of an open folder, the long spelling of a Windows path and the text of a hash are in
-`confined-files`, `coded_error` is in `atlas-contract`, and what hides a console window is in
-`machine-calls`. `rfc3339` becomes a foundation crate of its own when its first user leaves: five of the areas use it, it needs a
-library, and `iso-time` takes none.
+kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
+a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window and
+finds the home folder is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` becomes a
+foundation crate of its own when its first user leaves: five of the areas use it, it needs a library, and `iso-time`
+takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
+
+*What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
+does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without
+it the crate's tests stop before the first one. `family_boundary.rs` refuses an area that lacks it.
 
 *Why this order.* Nothing leaves before what it stands on: `granted-vault`; the thin edges; `git-calls` and `connected-code`; then the
 areas on them, two at a time, since each edits the same shared lists; `agent-hosting`, `gray-area` and `vault-screens`; `automations`.
@@ -517,7 +522,7 @@ every start. *Would make us switch:* a program Atlas must start that refuses to 
 *Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
 has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
 needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
-followed (`vault/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
+followed (`granted-vault/src/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
 handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
 the granted folder, which the planted-junction test of S27 tries.
 

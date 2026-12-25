@@ -33,7 +33,7 @@
     reason = "the test reads the workspace and starts Cargo and Clippy on planted crates"
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -916,6 +916,94 @@ fn an_area_crate_has_no_lint_file_of_its_own() {
     assert!(offences.is_empty(), "{}", offences.join("\n"));
     assert!(area_offence("vault-desk", true).is_some_and(|line| line.contains("`vault-desk`")));
     assert_eq!(area_offence("vault-desk", false), None);
+}
+
+/// The workspace crates of `packages` that hold Tauri's window half, or stand on one that does: a test
+/// program of theirs may link its menu code. O(crates x edges).
+fn reaching_the_windows_menu(packages: &[Value]) -> BTreeSet<&str> {
+    let holds = |package: &Value| {
+        let mut dependencies = package["dependencies"].as_array().into_iter().flatten();
+        dependencies.any(|dependency| {
+            let mut features = dependency["features"].as_array().into_iter().flatten();
+            dependency["name"] == "tauri"
+                && (dependency["uses_default_features"] == true
+                    || features.any(|feature| feature == "wry"))
+        })
+    };
+    let name = |package: &'_ Value| package["name"].as_str().map(str::to_string);
+    let mut reaching: BTreeSet<String> = packages
+        .iter()
+        .filter(|it| holds(it))
+        .filter_map(name)
+        .collect();
+    loop {
+        let stands_on_one = |package: &Value| {
+            let mut dependencies = package["dependencies"].as_array().into_iter().flatten();
+            dependencies.any(|it| it["name"].as_str().is_some_and(|it| reaching.contains(it)))
+        };
+        let more: Vec<String> = packages
+            .iter()
+            .filter(|it| stands_on_one(it))
+            .filter_map(name)
+            .collect();
+        let before = reaching.len();
+        reaching.extend(more);
+        if reaching.len() == before {
+            break;
+        }
+    }
+    let names = packages
+        .iter()
+        .filter_map(|package| package["name"].as_str());
+    names.filter(|name| reaching.contains(*name)).collect()
+}
+
+/// `build` is the text of a crate's build script, empty without one.
+fn manifest_offences(packages: &[Value], build: impl Fn(&str) -> String) -> Vec<String> {
+    let reaching = reaching_the_windows_menu(packages);
+    let areas = packages.iter().filter(|package| is_an_area(package));
+    areas
+        .filter_map(|package| package["name"].as_str())
+        .filter(|name| reaching.contains(name))
+        .filter(|name| !build(name).contains("app_manifest::embed_in_every_target("))
+        .map(|name| {
+            format!(
+                "area crate `{name}` links Tauri's menu code and no Windows manifest, so its tests \
+                 cannot start there: copy `granted-vault/build.rs`"
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn an_area_crate_that_links_the_menu_code_embeds_the_windows_manifest() {
+    let metadata = workspace_metadata();
+    let packages = metadata["packages"].as_array().expect("packages");
+    let build = |name: &str| {
+        fs::read_to_string(crates_folder().join(name).join("build.rs")).unwrap_or_default()
+    };
+    assert!(reaching_the_windows_menu(packages).contains("granted-vault"));
+    assert_eq!(manifest_offences(packages, build), Vec::<String>::new());
+
+    let area = |name: &str, on: Value| json!({ "name": name, "metadata": { "atlas": { "kind": AREA } }, "dependencies": [on] });
+    let tauri = |defaults: bool, features: &[&str]| json!({ "name": "tauri", "uses_default_features": defaults, "features": features });
+    let planted = [
+        area("vault-desk", tauri(false, &["wry"])),
+        area("vault-lamp", tauri(true, &[])),
+        area("vault-shelf", json!({ "name": "vault-desk" })),
+        area("vault-ink", tauri(false, &[])),
+    ];
+    let offences = manifest_offences(&planted, |_| String::new());
+    assert_eq!(offences.len(), 3, "{offences:?}");
+    for (offence, name) in offences
+        .iter()
+        .zip(["vault-desk", "vault-lamp", "vault-shelf"])
+    {
+        assert!(
+            offence.starts_with(&format!("area crate `{name}` ")),
+            "{offence}"
+        );
+    }
 }
 
 /// What the app refuses, as code of an area crate, and the reason each refusal gives.

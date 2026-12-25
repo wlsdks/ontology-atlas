@@ -19,6 +19,9 @@ fn agent(id: &str, project: &str, doing: Doing) -> Agent {
         },
         title: None,
         doing,
+        place: String::new(),
+        is_in_background: false,
+        is_from_before: false,
     }
 }
 
@@ -266,10 +269,12 @@ fn a_source_that_is_asked_no_more_goes_with_its_agents_and_its_late_answers() {
 fn since_is_kept_while_an_agent_does_the_same_and_begins_anew_when_it_does_another() {
     let mut tower = asking([sessions()]);
     for (second, doing, expected) in [
-        (0, Doing::Works, 0),
-        (10, Doing::WaitsForLeave, 10),
-        (400, Doing::WaitsForLeave, 10),
-        (410, Doing::Works, 410),
+        // It may have worked for hours before Atlas first looked.
+        (0, Doing::Works, None),
+        (5, Doing::Works, None),
+        (10, Doing::WaitsForLeave, Some(10)),
+        (400, Doing::WaitsForLeave, Some(10)),
+        (410, Doing::Works, Some(410)),
     ] {
         tower.read(
             &sessions(),
@@ -277,8 +282,33 @@ fn since_is_kept_while_an_agent_does_the_same_and_begins_anew_when_it_does_anoth
             at(second),
         );
         let since_at = tower.answer().projects[0].rows[0].since_at;
-        assert_eq!(since_at, at(expected), "at {second} s");
+        assert_eq!(since_at, expected.map(at), "at {second} s");
     }
+}
+
+#[test]
+fn what_changed_while_the_list_was_lost_has_no_time() {
+    let mut tower = asking([sessions()]);
+    tower.read(&sessions(), Ok(vec![]), at(0));
+    for second in [10, 20] {
+        tower.read(&sessions(), Err(NotRead), at(second));
+    }
+    let waiting = agent("1", "atlas", Doing::WaitsForLeave);
+    tower.read(&sessions(), Ok(vec![waiting]), at(900));
+    assert_eq!(tower.answer().projects[0].rows[0].since_at, None);
+}
+
+#[test]
+fn the_project_that_waits_longest_comes_first() {
+    let mut tower = asking([sessions()]);
+    let shop = agent("1", "shop", Doing::WaitsForLeave);
+    let atlas = agent("2", "atlas", Doing::WaitsForLeave);
+    tower.read(&sessions(), Ok(vec![]), at(0));
+    tower.read(&sessions(), Ok(vec![shop.clone()]), at(10));
+    tower.read(&sessions(), Ok(vec![shop, atlas]), at(20));
+    let answer = tower.answer();
+    let names: Vec<_> = answer.projects.iter().map(|it| it.name.as_str()).collect();
+    assert_eq!(names, ["shop", "atlas"]);
 }
 
 #[test]
@@ -291,13 +321,14 @@ fn an_agent_named_twice_is_one_and_its_wait_still_ages() {
         vec![works, waiting],
     ] {
         let mut tower = asking([sessions()]);
-        for second in [0, 10, 300] {
+        tower.read(&sessions(), Ok(vec![]), at(0));
+        for second in [5, 10, 300] {
             tower.read(&sessions(), Ok(read.clone()), at(second));
         }
         let answer = tower.answer();
         assert_eq!(said(&answer), waits(1));
         assert_eq!(answer.projects[0].rows.len(), 1);
-        assert_eq!(answer.projects[0].rows[0].since_at, at(0));
+        assert_eq!(answer.projects[0].rows[0].since_at, Some(at(5)));
     }
 }
 

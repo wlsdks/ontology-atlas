@@ -17,6 +17,7 @@ import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-fo
 import type { Analyses, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
+import { fakeOperations } from "./fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -299,7 +300,7 @@ export interface DesktopRuntimeOptions {
   folders?: Record<string, Record<string, string>>;
   /**
    * Folders that exist but that the app holds no grant for: every command naming one rejects
-   * with `vault-root-not-granted`, as `src-tauri/src/vault/scope.rs` does. The recent list draws
+   * with `vault-root-not-granted`, as `src-tauri/crates/granted-vault/src/scope.rs` does. The recent list draws
    * such a row as one it cannot vouch for (`unknown`) and the launch counts it as present, not
    * as a vanished folder.
    */
@@ -783,7 +784,7 @@ export async function installDesktopRailRuntime(
       };
       /**
        * The native watcher sees the whole folder, so it reports the app's own writes as well, once
-       * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/src/vault/watch.rs`): after
+       * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/crates/granted-vault/src/watch.rs`): after
        * the write has answered and the app has marked the file as its own.
        */
       const WATCH_DEBOUNCE_MS = 500;
@@ -1660,6 +1661,7 @@ export async function installDesktopRailRuntime(
     },
   );
   await serveProjectSource(page, options.goneCodeFolders);
+  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }) });
 }
 
 interface ProposedDocument {

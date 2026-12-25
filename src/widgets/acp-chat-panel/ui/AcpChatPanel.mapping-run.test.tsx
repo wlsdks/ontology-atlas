@@ -29,10 +29,12 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
-vi.mock('@tauri-apps/api/core', async (original) => ({
-  ...await original<typeof import('@tauri-apps/api/core')>(),
-  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
-}));
+/** The app holds no agent program here, so the chat of the map is the page's own. */
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const { invokeOf } = await import('@/tests/helpers/fake-operations');
+  const { writeRuleFakes } = await import('@/tests/helpers/write-rule-stand-in');
+  return { ...await original<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf({ ...writeRuleFakes, agent_programs_in_app: () => ({ programs: [] }) }) };
+});
 
 vi.mock('use-intl', () => {
   const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
@@ -194,6 +196,26 @@ describe('the map conversation maps the rest of the code from one press', () => 
     await agentStarts(4, 'thinking');
     await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(2));
     act(() => workRuns.stopRun(`mapping:${FOLDER}`));
+  });
+
+  it('sends nothing more once it is stopped while its agent begins anew', async () => {
+    writeAskBeforeEveryWrite(true);
+    vault.uncovered = 96;
+    renderMapConversation();
+    await agentStarts(1);
+    fireEvent.click(await screen.findByTestId('mapping-run-action'));
+    await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
+    writeRule.keptAllow = 'goes-unasked';
+    await agentStarts(2);
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(3));
+    writeRule.keptAllow = 'none';
+    act(() => workRuns.stopRun(`mapping:${FOLDER}`));
+    await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
+    await agentStarts(3);
+    await act(async () => {});
+    expect(sentOf('session/prompt')).toEqual([]);
+    expect(document.querySelectorAll('[data-acp-entry="user"]')).toHaveLength(0);
+    expect(keptPanels.read()[0]?.busy).toBe(false);
   });
 
   it('gives its place to a permission card, and stands again once the card is answered', async () => {

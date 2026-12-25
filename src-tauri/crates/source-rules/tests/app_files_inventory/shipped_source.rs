@@ -12,7 +12,7 @@ use syn::{Attribute, Item, Meta, Token};
 /// The programs in the app's bundle: the app itself, and the `externalBin` of `tauri.conf.json`.
 const BUNDLED_PROGRAMS: [&str; 2] = ["ontology-atlas", "mcp-server"];
 
-/// One module of a shipped crate, named as its source names it (`ontology_atlas::vault::grants`).
+/// One module of a shipped crate, named as its source names it (`granted_vault::grants`).
 pub struct Module {
     pub path: String,
     pub items: Vec<Item>,

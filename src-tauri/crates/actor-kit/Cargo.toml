@@ -1,7 +1,7 @@
 [package]
 name = "actor-kit"
 version = "0.1.0"
-description = "What long-lived and waiting work is built from: the slots that bound how much of it runs at once, the lane that reads one source for everyone who asks, and the stream that tells what one owner holds to each who attached"
+description = "What long-lived and waiting work is built from: where work that waits runs and what a quit waits for, the slots that bound how much of it runs at once, the lane that reads one source for everyone who asks, and the stream that tells what one owner holds to each who attached"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -14,6 +14,10 @@ domain = "shared"
 [lib]
 doctest = false
 
+[features]
+# One state of a quit for each test thread, for the tests of the app. No build that ships has it.
+test-hooks = []
+
 [dependencies]
 # Why a fact is unknown, in the one list the page also reads.
 atlas-contract = { path = "../atlas-contract" }
@@ -21,7 +25,8 @@ atlas-contract = { path = "../atlas-contract" }
 serde_json = "1.0.157"
 thiserror = "2"
 # The blocking pool, the semaphore and the timer of the runtime Tauri already starts.
-tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
+# `rt-multi-thread` names `block_in_place` (`src/blocking.rs`).
+tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time"] }
 
 [dev-dependencies]
 # Draws the interleavings a stream must survive; the workspace already tests with it. MIT or Apache-2.0.

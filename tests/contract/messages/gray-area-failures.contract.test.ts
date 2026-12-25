@@ -12,7 +12,7 @@ import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
  * on. A failure no code names is said as unknown, so what another module passes on is renamed at the
  * door of these files.
  */
-const MINTED_IN = (file: string) => /^src\/(?:gray_area(?:\.rs$|\/)|vault\/project_binding\.rs$)/.test(file);
+const MINTED_IN = (file: string) => /^(?:src\/gray_area(?:\.rs$|\/)|crates\/granted-vault\/src\/project_binding\.rs$)/.test(file);
 const CODE = '([a-z]+(?:[-_][a-z]+)+)';
 const AS_FAILURE = new RegExp(`(?:Err\\((?:json!\\(|format!\\()*|ok_or\\(|\\|[\\w: ]*\\|\\s*|=>\\s*|code ==\\s*)"${CODE}[":]|"${CODE}"\\s*\\.into\\(\\)`, 'g');
 const TESTS = /#\[cfg\((?:all\()?test\b[^\]]*\]\s*(?:#\[[\s\S]*?\]\s*)*mod\b/;

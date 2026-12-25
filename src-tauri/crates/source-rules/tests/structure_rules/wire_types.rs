@@ -24,7 +24,7 @@ const BY_HAND: [&str; 8] = [
     "agent_protocol::rpc_error",
     "wire_shape",
     "atlas_contract",
-    "ontology_atlas::vault::asked_vault",
+    "granted_vault::asked_vault",
     "ontology_atlas::work_status::asked_repository",
 ];
 

@@ -49,6 +49,7 @@ import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { FeatureSeats } from "./FeatureSeats";
+import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
 import { SEVERAL_PROJECTS } from "@/shared/config/several-projects";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
@@ -177,6 +178,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
           <MeaningRunSeat />
           <WorkRunSeat />
           <FeatureSeats />
+          <SessionListChoice />
           <AppUpdateSurface />
         </>
       }
