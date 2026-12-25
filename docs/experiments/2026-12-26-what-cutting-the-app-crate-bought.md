@@ -114,7 +114,7 @@ cause. Nine of 12 *before* runs also had failing tests; the other three took 133
 
 **Feature.** Two of the three files fewer were test stand-ins one agent forgot.
 
-**Nothing lost.** All 337 commands and 101 operations remain. Eight test names are gone, each renamed or replaced. A
+**Nothing lost.** All 337 commands and 60 operations remain. Eight test names are gone, each renamed or replaced. A
 tester who had not seen the change found no fault from it in any moved area, but tried no real agent account, stored key
 or local model.
 

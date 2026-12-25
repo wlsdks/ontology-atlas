@@ -799,7 +799,7 @@ start at once. S32 was dropped.
 | On Linux, Windows | the same on all three |
 | Size | L |
 
-**How S38 to S41 are judged.** Written on 2026-12-26, before the first area left, so that the result cannot choose
+**How S38 to S41 are judged.** Written on 2026-12-26, when a pilot alone (`model-calls`) had left, so that the result cannot choose
 its own measure. *Before* is `e02cdc8fae`, the last commit with every module in the app crate; *after* is `main`
 when S41 has landed. Both are built in turn on the same quiet machine, three rounds each, and counted in
 processor instructions beside the seconds. The `tech-writer` writes one post in `docs/experiments/`, also when a
