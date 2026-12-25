@@ -9,6 +9,13 @@ const RESTORE_WINDOW_MS = 4_000;
 /** Input that says the person moves the scroller now, so nothing moves it back under them. */
 const PERSON_MOVES = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
 
+const memoryOf = (key: string) => `scroll:${key}`;
+
+/** Whether a place below the top is kept under `key`: without one, a screen's own place (a marked block) stands. */
+export function hasKeptScroll(key: string): boolean {
+  return (readArrivalMemory<number>(memoryOf(key)) ?? 0) > 0;
+}
+
 /**
  * A ref for a scroller that stands where the person left it when they come back to its screen, by
  * Back or by the rail alike. The place is kept in memory for the app's run under `key`, which names the
@@ -26,7 +33,7 @@ export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(
   return useCallback((node: T | null) => {
     const release = setRef(also, node);
     if (!node || key === null) return release;
-    const memory = `scroll:${key}`;
+    const memory = memoryOf(key);
     let settle: (() => void) | null = null;
 
     const restore = () => {
