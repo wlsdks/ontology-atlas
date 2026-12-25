@@ -7,6 +7,7 @@
     "unverified": "Unverified · {count}",
     "unverifiedUncounted": "Unverified",
     "merged": "Merged",
+    "mergedNew": "Merged · {count}",
     "label": "Review views"
   },
   "lastWork": {
@@ -296,5 +297,19 @@
   "groupFiles": "Files in this group",
   "findFile": "Find a changed file",
   "fileMatches": "{count} of {total, plural, one {# file} other {# files}}",
-  "noMatchingFiles": "No matching files. Change or clear the search."
+  "noMatchingFiles": "No matching files. Change or clear the search.",
+  "sinceLook": "Since you last looked",
+  "since": {
+    "label": "Since {when}",
+    "earlier": "The look before",
+    "later": "The latest look",
+    "none": "No new merges in this computer's copy of {branch}.",
+    "fetched": "Last fetch {when}. Anything merged after that is not here yet.",
+    "fetchedNow": "Last fetch just now. Anything merged after that is not here yet.",
+    "neverFetched": "No fetch of {branch} is recorded, so merges on the remote may be missing here.",
+    "fetchInGit": "Fetch in Git",
+    "first": "Next time, Merged opens on what was merged after this visit.",
+    "gone": "{branch} no longer has the commit you last saw, as after a force push. This shows changes dated {day} or later. You may have seen some, and changes with older dates can be missing.",
+    "cut": "This copy of the repository holds only part of its history, and the commit you last saw is outside it. This shows the changes it has from {day}. To get the rest, run git fetch --unshallow."
+  }
 }

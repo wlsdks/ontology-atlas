@@ -30,7 +30,10 @@ import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type Bri
 import { briefingRange, groupSourceAreas, isOfConcept, localDate, movePeriod, NOT_LOOKED_AT, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
+import { isRepositoryOf, sinceRange } from '../model/since-period';
 import { useBriefing } from '../model/use-briefing';
+import { useLookKept } from '../model/use-look-kept';
+import { useMergedPeriod, type MergedPeriod } from '../model/use-merged-period';
 import { useEnclosingRepository } from '../model/use-enclosing-repository';
 import { useStartProjectGit } from '../model/use-start-project-git';
 import { historyRead, historySource } from '@/shared/lib/project-source/history-source';
@@ -57,6 +60,7 @@ import { ReviewHeaps } from './recheck/ReviewHeaps';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
+import { SinceLines, SinceSteps } from './SincePeriodBar';
 import { NoTagsStage } from './releases/NoTagsStage';
 import { ReleasesView } from './releases/ReleasesView';
 import { briefingStatus, digestPartialCount, isReadFailure, isUngranted, needsSourceChoice, releaseStatus } from '../model/briefing-status';
@@ -101,7 +105,6 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const memory = sourceChoice ? `source-briefing:${sourceChoice}` : vault.handle ? `${identity}:change-briefing` : "source-briefing:unselected";
   const hydrated = useHydrated();
   const today = localDate(new Date());
-  const [period, setPeriod] = useArrivalMemory<BriefingPeriod>(memory && `${memory}:period`, 'day');
   const [grouping, setGrouping] = useArrivalMemory<Grouping>(`${memory}:grouping`, 'date');
   const byRelease = grouping === 'release';
   const [chosenAnchor, setAnchor] = useArrivalMemory<string | null>(memory && `${memory}:anchor:${today}`, null);
@@ -217,17 +220,24 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const latestKey = JSON.stringify([root, readProject, today]);
   const latestDay = latest?.key === latestKey ? latest.day : undefined;
   const anchor = chosenAnchor ?? latestDay ?? today;
-  const range = briefingRange(period, anchor, custom?.from, custom?.to);
+  const merged = useMergedPeriod(root, vault.handle && !sourceChoice ? readProject : null, memory);
+  const { period, choose: setPeriod } = merged;
+  const since = byRelease ? null : merged.since;
+  const isDeciding = !byRelease && merged.isDeciding;
+  const sinceChanges = since?.changes ?? null;
+  const range = since ? sinceRange(Date.parse(since.start.at), sinceChanges?.data ?? null, today) : briefingRange(period === 'since' ? 'day' : period, anchor, custom?.from, custom?.to);
   const invalidDraft = period === 'custom' && !briefingRange('custom', anchor, from, to);
-  const dated = useBriefing(root, readProject, byRelease ? null : range, vault.lastLoadedAt);
+  const dated = useBriefing(root, readProject, byRelease || isDeciding || sinceChanges ? null : range, vault.lastLoadedAt);
   const releases = useReleaseReading(root, readProject, byRelease, memory);
-  const source = historySource({ picked, vault: vaultPath, project: boundSlug, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
+  const source = historySource({ picked, vault: vaultPath, project: boundSlug, enclosing, readStatus: byRelease ? releases.list?.status : (sinceChanges ?? dated).data?.status });
   const resolving = source.kind === 'resolving';
   useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
-  const data = byRelease ? releases.span : dated.data;
-  const loading = byRelease ? releases.spanLoading : dated.loading;
-  const error = byRelease ? releases.spanError : dated.error;
-  const refresh = byRelease ? releases.refresh : dated.refresh;
+  const isTurning = since?.isTurning ?? false;
+  const shown = sinceChanges ?? dated;
+  const data = byRelease ? releases.span : isTurning ? null : shown.data;
+  const loading = byRelease ? releases.spanLoading : isDeciding || isTurning || shown.loading;
+  const error = byRelease ? releases.spanError : !isTurning && shown.error;
+  const refresh = byRelease ? releases.refresh : () => { since?.refresh(); dated.refresh(); };
   /* A read not bound to one project is of a repository every project here may lie in. */
   const { conceptGroups, conceptTitles, conceptDomains, digest, hasWork } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, readProject ? project : null, vaultPath, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? conceptGroups : null;
@@ -284,7 +294,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const repositoryMemory = data ? `${JSON.stringify(['source-narrative', data.sourceRoot, data.snapshot, range ? `${range.start} – ${range.end}` : ''])}:repository` : null;
   const [repository, setRepository] = useArrivalMemory(repositoryMemory, '');
   const codeHeadingRef = useRef<HTMLHeadingElement>(null);
-  function changePeriod(next: BriefingPeriod) {
+  function changePeriod(next: MergedPeriod) {
     if (next === 'custom' && !custom) {
       const initial = { from: range?.start ?? anchor, to: range?.end ?? anchor };
       setFrom(initial.from);
@@ -466,7 +476,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   /* The summary counts work, so a period with only Atlas's own commits is as empty there as one with none. */
   const summaryStatus = status === null && !byRelease && data?.status === 'measured' && !hasWork ? 'empty' : status;
   const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
-  const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && summaryStatus === 'empty';
+  const seekingLatest = !byRelease && !since && chosenAnchor === null && period === 'day' && latestDay === undefined && summaryStatus === 'empty';
   useEffect(() => {
     if (!seekingLatest || !root) return;
     let cancelled = false;
@@ -474,6 +484,11 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     void findLatestChangeDay(read, today).then(day => { if (!cancelled) setLatest({ key: latestKey, day }); }, () => { if (!cancelled) setLatest({ key: latestKey, day: null }); });
     return () => { cancelled = true; };
   }, [seekingLatest, root, readProject, today, latestKey]);
+  const isNothingNew = since !== null && data !== null && summaryStatus === 'empty';
+  /* The list whose newest commit the person is taken to have seen: the latest look's, or any day on a first visit. */
+  const lookInView = since?.which === 'latest' ? since.look : byRelease ? null : merged.firstLook;
+  const isListDrawn = tab === 'merged' && view === 'digest' && Boolean(validData) && !loading && !seekingLatest;
+  const isLookKept = useLookKept(lookInView && vaultPath && isListDrawn ? { vaultPath, line: lookInView.line, tip: lookInView.tip } : null);
   const [pullRepository, setPullRepository] = useState<{ scope: string; repository: string | null } | null>(null);
   const wantsPullLinks = Boolean(digest?.groups.some(group => group.changes.some(change => change.number !== null)));
   useEffect(() => {
@@ -483,7 +498,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     return () => { cancelled = true; };
   }, [wantsPullLinks, data, scopeKey]);
   const githubRepository = pullRepository?.scope === scopeKey ? pullRepository.repository : null;
-  const clockFormat = new Intl.DateTimeFormat(locale, period === 'day' && !byRelease ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { month: 'short', day: 'numeric' });
+  const clockFormat = new Intl.DateTimeFormat(locale, !byRelease && (since ? range?.start === range?.end : period === 'day') ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { month: 'short', day: 'numeric' });
   const formatTime = (committedAt: string) => { const at = new Date(committedAt); return Number.isNaN(at.getTime()) ? '' : clockFormat.format(at); };
   function readAgain() {
     setLatest(null);
@@ -493,7 +508,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     const day = latestDay !== undefined ? latestDay : await findLatestChangeDay(readHistory, today);
     setLatest({ key: latestKey, day });
     if (!day) return;
-    if (period === 'custom') setPeriod('day');
+    if (period === 'custom' || period === 'since') setPeriod('day');
     setAnchor(day);
   }
   function openOriginals() {
@@ -533,7 +548,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       items={[
         { key: 'recheck', label: recheckTab, testId: 'changes-tab-recheck' },
         { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
-        { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
+        { key: 'merged', label: merged.newCount > 0 ? t('tabs.mergedNew', { count: merged.newCount }) : t('tabs.merged'), testId: 'changes-tab-merged' },
       ]} />
   </nav> : undefined;
   const unverifiedTab = hasTabs && (showsUnverified || unverifiedOpenedFor === identity)
@@ -575,17 +590,20 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>);
+  const moveAnchor = (direction: number) => { if (period !== 'since') setAnchor(movePeriod(period, anchor, direction)); };
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
     options={[{ value: 'date', label: releaseCopy('byDate') }, { value: 'release', label: releaseCopy('byRelease') }]} />;
   const periodBar = <section aria-label={t('period')} className="flex min-w-0 flex-wrap items-center gap-2">
     {groupingControl}
-    {!byRelease && <>
-    <div className="flex min-h-8 min-w-0 items-center gap-1 basis-auto">
-      {period !== 'custom' && <IconButton label={t('previous')} onClick={() => setAnchor(movePeriod(period, anchor, -1))}><ChevronLeft size={16} /></IconButton>}
-      <p data-testid="briefing-range" className="min-w-0 break-words px-1 text-title font-[var(--font-weight-strong)]">{range ? periodLabel(period, range, locale, today) : t('invalidRange')}</p>
-      {period !== 'custom' && <IconButton label={t('next')} onClick={() => setAnchor(movePeriod(period, anchor, 1))}><ChevronRight size={16} /></IconButton>}
-    </div>
-    <Select size="md" ariaLabel={t('period')} value={period} onChange={value => changePeriod(value as BriefingPeriod)} options={PERIODS.map(value => ({ value, label: t(value) }))} />
+    {since && <SinceSteps since={since} today={today} onTurn={merged.turn} />}
+    {!byRelease && !since && <div className="flex min-h-8 min-w-0 items-center gap-1 basis-auto">
+      {period !== 'custom' && <IconButton label={t('previous')} onClick={() => moveAnchor(-1)}><ChevronLeft size={16} /></IconButton>}
+      <p data-testid="briefing-range" className="min-w-0 break-words px-1 text-title font-[var(--font-weight-strong)]">{range && period !== 'since' ? periodLabel(period, range, locale, today) : t('invalidRange')}</p>
+      {period !== 'custom' && <IconButton label={t('next')} onClick={() => moveAnchor(1)}><ChevronRight size={16} /></IconButton>}
+    </div>}
+    {!byRelease && <Select size="md" ariaLabel={t('period')} value={period} onChange={value => changePeriod(value as MergedPeriod)} options={[...(merged.canSince ? [{ value: 'since', label: t('sinceLook') }] : []), ...PERIODS.map(value => ({ value, label: t(value) }))]} />}
+    {since && isNothingNew && latestDay !== null && <Button variant="ghost" size="sm" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>}
+    {!byRelease && !since && <>
     <IconButton label={t('chooseDates')} aria-haspopup="dialog" aria-expanded={datesOpen} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setDatesOpen(true); }}><CalendarDays size={16} /></IconButton>
     {period !== 'custom' && range && (today < range.start || today > range.end) && <Button variant="ghost" size="sm" onClick={() => setAnchor(today)}>{t('today')}</Button>}
     </>}
@@ -619,10 +637,11 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     {(showsRecheck || isOpening) && recheckPanel}
     <div {...mergedPanel} hidden={showsRecheck || isOpening} className="flex flex-1 flex-col">
     <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      {view === 'digest' && !sourceMissing && hasTabs && !sourceChoice ? <LastWorkSection last={lastWork} saysCodeUnreached={recheck.unreached.length > 0} asked={askedConcepts} onReview={reviewConcept} /> : null}
-      {view === 'digest' && !sourceMissing && <div className="space-y-3">
-        <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
+      {view === 'digest' && !sourceMissing && !isDeciding && <div className={since ? 'space-y-2' : 'space-y-3'}>
+        <h2 data-testid="change-digest-title" className={hasTabs ? 'sr-only' : 'text-title font-[var(--font-weight-strong)]'}>{t('digestTitle')}</h2>
         {periodBar}
+        {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={isRepositoryOf(since.look.sourceRoot, vaultPath)} />}
+        {!byRelease && merged.firstLook && <p role="status" data-testid="since-first" className="min-h-5 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{isLookKept ? t('since.first') : null}</p>}
       </div>}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} newerGrants={status === 'sourceUngrantedNewer'} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
@@ -638,15 +657,16 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && digestStatus !== 'noTags' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
       </section>}
-      {view === 'digest' && !byRelease && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
+      {view === 'digest' && !byRelease && !since && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
       {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} onChooseRepository={() => void chooseRepository()} />}
-      {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
+      {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} saysPurpose={!since} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
       {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
+      {view === 'digest' && !sourceMissing && !isDeciding && digestStatus !== 'loading' && hasTabs && !sourceChoice ? <LastWorkSection last={lastWork} saysCodeUnreached={recheck.unreached.length > 0} asked={askedConcepts} onReview={reviewConcept} /> : null}
     </div>
     {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
       <header className="space-y-4 border-b border-[color:var(--color-border-soft)] pb-5">

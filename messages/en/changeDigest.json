@@ -31,6 +31,7 @@
   "goLatest": "Go to the latest changes",
   "partial": "Only the newest {count, plural, one {# change of this period was} other {# changes of this period were}} read. Choose a shorter period to see the rest.",
   "partialOther": "Part of this period could not be read, so these counts are incomplete. Choose a shorter period to read more.",
+  "partialHistoryCut": "Only the newest commits of this repository were cloned, so what its oldest commit here changed is not counted.",
   "kinds": "Kinds of work",
   "kind": {
     "feat": "{count, plural, one {New feature} other {New features}}",

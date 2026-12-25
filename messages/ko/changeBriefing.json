@@ -7,6 +7,7 @@
     "unverified": "미검증 · {count}",
     "unverifiedUncounted": "미검증",
     "merged": "머지된 변경",
+    "mergedNew": "머지된 변경 · {count}",
     "label": "리뷰 보기"
   },
   "lastWork": {
@@ -296,5 +297,19 @@
   "groupFiles": "이 묶음의 파일",
   "findFile": "변경된 파일 찾기",
   "fileMatches": "전체 {total}개 중 {count}개",
-  "noMatchingFiles": "일치하는 파일이 없어요. 검색어를 바꾸거나 지워보세요."
+  "noMatchingFiles": "일치하는 파일이 없어요. 검색어를 바꾸거나 지워보세요.",
+  "sinceLook": "마지막으로 본 뒤",
+  "since": {
+    "label": "{when} 이후",
+    "earlier": "그 전에 본 뒤",
+    "later": "마지막으로 본 뒤",
+    "none": "이 컴퓨터에 있는 {branch} 브랜치에 새로 머지된 변경이 없어요.",
+    "fetched": "마지막 페치 {when}. 그 뒤에 머지된 변경은 아직 여기 없어요.",
+    "fetchedNow": "방금 페치했어요. 그 뒤에 머지된 변경은 아직 여기 없어요.",
+    "neverFetched": "{branch} 브랜치를 페치한 기록이 없어요. 원격에 머지된 변경이 여기 빠져 있을 수 있어요.",
+    "fetchInGit": "Git 화면에서 페치",
+    "first": "다음에는 이번 방문 뒤에 머지된 변경부터 보여줘요.",
+    "gone": "마지막으로 본 커밋이 {branch} 브랜치에 더는 없어요. 강제 푸시 뒤에 이럴 수 있어요. {day}부터의 변경을 보여줘요. 이미 본 변경이 있을 수 있고, 날짜가 더 이른 변경은 빠질 수 있어요.",
+    "cut": "이 저장소 사본에는 기록이 일부만 있고, 마지막으로 본 커밋은 그 안에 없어요. {day}부터 남아 있는 변경만 보여줘요. 나머지는 git fetch --unshallow로 가져올 수 있어요."
+  }
 }

@@ -7,6 +7,7 @@
     "unverified": "未验证 · {count}",
     "unverifiedUncounted": "未验证",
     "merged": "已合并的变更",
+    "mergedNew": "已合并的变更 · {count}",
     "label": "审阅视图"
   },
   "lastWork": {
@@ -296,5 +297,19 @@
   "groupFiles": "此分组中的文件",
   "findFile": "查找更改的文件",
   "fileMatches": "共 {total} 个文件，匹配 {count} 个",
-  "noMatchingFiles": "没有匹配的文件。请更改或清除搜索词。"
+  "noMatchingFiles": "没有匹配的文件。请更改或清除搜索词。",
+  "sinceLook": "上次查看之后",
+  "since": {
+    "label": "{when} 之后",
+    "earlier": "再上一次查看之后",
+    "later": "上次查看之后",
+    "none": "这台电脑上的 {branch} 分支没有新合并的变更。",
+    "fetched": "上次获取：{when}。此后合并的变更尚未出现在这里。",
+    "fetchedNow": "刚刚获取过。此后合并的变更尚未出现在这里。",
+    "neverFetched": "没有获取 {branch} 分支的记录，远程已合并的变更可能未显示在这里。",
+    "fetchInGit": "在 Git 页面获取",
+    "first": "下次将从这次查看之后合并的变更开始显示。",
+    "gone": "{branch} 分支中已经没有你上次看到的提交，强制推送后可能会这样。这里显示日期为 {day} 及之后的变更。其中可能有你看过的，日期更早的变更也可能缺失。",
+    "cut": "此仓库副本只有部分历史，其中没有你上次看到的提交。这里显示其中 {day} 及之后的变更。运行 git fetch --unshallow 可获取其余部分。"
+  }
 }
