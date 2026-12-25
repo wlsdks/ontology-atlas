@@ -5,14 +5,17 @@
 //!   that goes: for the offer, right before its turn, and once more with Cargo's locks held.
 //! - `clearing` clears one folder, and says how a whole press ended once its last folder is let go.
 //! - `measuring` reads what a press would give back, behind what a person waits for.
+//! - `rule` keeps under which amount Atlas clears by itself, and `watch` does it, once a minute.
 
 mod clearing;
 mod computer;
 mod find;
 mod measuring;
+mod rule;
 #[cfg(test)]
 pub(crate) mod tests;
 mod told;
+mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,24 +23,34 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use ::build_output::{FreeBytes, KeepFree};
 use atlas_contract::{ByteSize, Moment};
+use confined_files::repository_folder;
 use tauri::{AppHandle, Manager, Runtime};
+use tokio::sync::Notify;
 
 pub(super) use clearing::Folder;
+use clearing::LeftAlone;
 use computer::Computer;
 use measuring::GivenUp;
+use rule::{Rule, RuleStore};
 pub(super) use told::{
-    BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputStep, ClearEnding,
-    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
-    WhyNotOffered,
+    Amount, BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputRuleSet,
+    BuildOutputRuleTold, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent, ClearedFolder,
+    ClearingStep, FolderNotCleared, LastBuildOutputClear, RuleNotSet, WhyNotOffered,
 };
+pub(crate) use watch::watch_from_now_on;
 
 /// How long freed space may take to show on the disk.
 const SETTLES_FOR: Duration = Duration::from_secs(30);
 
 /// The app's one owner of build output.
 #[derive(Clone)]
-pub(crate) struct BuildOutput(Arc<Shared>);
+pub(crate) struct BuildOutput(
+    Arc<Shared>,
+    /// The amount after which a clear of the person's rule ends; `None` for a press.
+    Option<KeepFree>,
+);
 
 struct Shared {
     /// `None` where clearing is not offered.
@@ -47,9 +60,13 @@ struct Shared {
     /// Held while a figure is read, so that one is read at a time.
     reads_one: Mutex<()>,
     now: Mutex<Now>,
+    rules: RuleStore,
+    /// Whether the watch looks now and not in a minute.
+    wake: Notify,
 }
 
-/// What the page is told, and what goes on.
+/// What the page is told, and what goes on. A repository is named by [`repository_folder`], so all its
+/// worktrees are one.
 #[derive(Default)]
 struct Now {
     repositories: HashMap<PathBuf, OfRepository>,
@@ -57,7 +74,17 @@ struct Now {
     measuring: Option<(PathBuf, GivenUp)>,
     /// How many presses began. One that began later takes `clearing` over from the one before.
     presses: u64,
-    clearing: Option<BuildOutputClearing>,
+    /// With the repository it is in: only its own page is told of it, and can stop it.
+    clearing: Option<(PathBuf, BuildOutputClearing)>,
+    /// How often a clear was asked to stop.
+    stops: u64,
+    watched: watch::WatchedAll,
+    /// By every clear of a rule since Atlas started.
+    gained_by_rules: u64,
+    /// By which of its worktrees each repository was asked after last.
+    opened: HashMap<PathBuf, PathBuf>,
+    /// What a clear of the rule found it could not clear.
+    left_alone: LeftAlone,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -69,19 +96,34 @@ struct OfRepository {
 impl BuildOutput {
     pub(super) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         if app.try_state::<Self>().is_none() {
-            app.manage(Self::on(computer::this_computer(), SETTLES_FOR));
+            let rules = RuleStore::in_folder(app.path().app_data_dir().ok());
+            app.manage(Self::on(computer::this_computer(), SETTLES_FOR, rules));
         }
         app.state::<Self>().inner().clone()
     }
 
-    fn on(computer: Option<Arc<dyn Computer>>, settles_for: Duration) -> Self {
-        Self(Arc::new(Shared {
+    /// For a clear of the person's rule, which ends once `keep` is free.
+    pub(super) fn keeping_free(self, keep: KeepFree) -> Self {
+        Self(self.0, Some(keep))
+    }
+
+    /// Whether the clear is the rule's and made the room it was for.
+    fn has_made_room(&self, free: Option<u64>) -> bool {
+        let made = self.1.zip(free);
+        made.is_some_and(|(keep, free)| keep.holds(FreeBytes(free)))
+    }
+
+    fn on(computer: Option<Arc<dyn Computer>>, settles_for: Duration, rules: RuleStore) -> Self {
+        let shared = Shared {
             computer,
             settles_for,
             is_quitting: AtomicBool::new(false),
             reads_one: Mutex::default(),
             now: Mutex::default(),
-        }))
+            rules,
+            wake: Notify::new(),
+        };
+        Self(Arc::new(shared), None)
     }
 
     /// `root` is a repository the person granted.
@@ -95,33 +137,116 @@ impl BuildOutput {
             Ok(_) => return not_offered(WhyNotOffered::Volume),
             Err(_) => return not_offered(WhyNotOffered::Unread),
         };
-        self.now().asked_at = Some(Instant::now());
+        let repository = repository_folder(root);
+        {
+            let mut now = self.now();
+            now.asked_at = Some(Instant::now());
+            now.opened.insert(repository.clone(), root.to_path_buf());
+        }
         if reads_figure {
             self.measure(root);
         }
+        let rule = self.rule_told(&repository, volume.total);
         let now = self.now();
-        let told = now.repositories.get(root).copied().unwrap_or_default();
+        let told = now
+            .repositories
+            .get(&repository)
+            .copied()
+            .unwrap_or_default();
         BuildOutputRead::Offered {
             disk_bytes: ByteSize::of(volume.total),
             free_bytes: ByteSize::of(volume.free),
             figure: told.figure,
             is_measuring: now.measuring.as_ref().is_some_and(|(of, _)| of == root),
-            clearing: now.clearing,
+            clearing: now.clearing_in(&repository),
             last_clear: told.last_clear,
+            rule,
         }
+    }
+
+    /// `None` where the file could not be read: the page then shows no rule to change.
+    fn rule_told(&self, repository: &Path, disk_bytes: u64) -> Option<BuildOutputRuleTold> {
+        let keeps_free = self.0.rules.of(repository).ok()?;
+        let watched = self.now().watched.get(repository).copied();
+        let watched = watched.filter(|_| keeps_free.is_some());
+        Some(BuildOutputRuleTold {
+            keeps_free: keeps_free.map(Amount::into),
+            choices: rule::choices(disk_bytes).map(Amount::into).to_vec(),
+            checked_at: watched.map(|watched| watched.checked_at),
+            is_running_out: watched.is_some_and(|watched| watched.is_running_out),
+            has_failed: watched.is_some_and(|watched| watched.has_failed),
+        })
+    }
+
+    pub(super) fn rule_of(&self, root: &Path) -> Result<Option<Amount>, RuleNotSet> {
+        let rule = self.0.rules.of(&repository_folder(root));
+        rule.map_err(|_| RuleNotSet::NotWritten)
+    }
+
+    /// A clear the rule began asks for it again before each folder, so this ends one too.
+    pub(super) fn set_rule(&self, root: &Path, keep: Option<Amount>) -> Result<(), RuleNotSet> {
+        let repository = repository_folder(root);
+        let rule = keep.map(|amount| Rule {
+            amount,
+            folder: root.to_path_buf(),
+        });
+        let set = self.0.rules.set(&repository, rule);
+        set.map_err(|_| RuleNotSet::NotWritten)?;
+        self.check_soon(&repository);
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn rule_file(&self) -> PathBuf {
+        self.0.rules.file().unwrap()
+    }
+
+    /// Whether `amount` is one of the amounts offered for the disk of `root`.
+    pub(super) fn offers(&self, root: &Path, amount: Amount) -> bool {
+        let computer = self.0.computer.as_ref();
+        let volume = computer.and_then(|computer| computer.volume(root).ok());
+        volume.is_some_and(|disk| disk.is_local_apfs && rule::choices(disk.total).contains(&amount))
     }
 
     /// Ends a clear after the folder that goes now.
     pub(super) fn stop(&self) {
-        if let Some(clearing) = &mut self.now().clearing
+        self.now().stop();
+    }
+
+    pub(super) fn gained_by_rules(&self) -> ByteSize {
+        ByteSize::of(self.now().gained_by_rules)
+    }
+
+    /// The free space of the fullest disk on which a rule can clear no more.
+    pub(super) fn runs_out(&self) -> Option<ByteSize> {
+        let computer = self.0.computer.as_ref()?;
+        let watched = self.now().watched.clone();
+        let short = watched.iter().filter(|(_, watched)| watched.is_running_out);
+        let free = short.filter_map(|(of, _)| Some(computer.volume(of).ok()?.free));
+        free.min().map(ByteSize::of)
+    }
+}
+
+impl Now {
+    fn clearing_in(&self, repository: &Path) -> Option<BuildOutputClearing> {
+        let (of, clearing) = self.clearing.as_ref()?;
+        (of == repository).then_some(*clearing)
+    }
+
+    fn stop(&mut self) {
+        if let Some((_, clearing)) = &mut self.clearing
             && clearing.phase == ClearPhase::Clearing
         {
             clearing.phase = ClearPhase::Stopping;
+            self.stops += 1;
         }
     }
+}
 
+impl BuildOutput {
     fn phase(&self) -> Option<ClearPhase> {
-        self.now().clearing.map(|clearing| clearing.phase)
+        let now = self.now();
+        now.clearing.as_ref().map(|(_, clearing)| clearing.phase)
     }
 
     fn is_quitting(&self) -> bool {
@@ -137,6 +262,7 @@ impl BuildOutput {
 pub(crate) fn stop_on_exit<R: Runtime>(app: &AppHandle<R>) {
     if let Some(build_output) = app.try_state::<BuildOutput>() {
         build_output.0.is_quitting.store(true, Ordering::Relaxed);
+        build_output.0.wake.notify_one();
     }
 }
 

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::{ActLog, CUT_PAST_BYTES, Change, KEPT_BYTES, Record};
+use super::{ActLog, BegunBy, CUT_PAST_BYTES, Change, KEPT_BYTES, Record};
 use crate::door::OfferId;
 
 fn log_holding(folder: &tempfile::TempDir, lines: &str) -> PathBuf {
@@ -47,11 +47,17 @@ fn a_change_with_its_ending_is_named_no_more() {
         let change = Change {
             offer,
             n: usize::try_from(n).unwrap(),
+            by: BegunBy::Person,
         };
         log.will(change, "probe", &record).unwrap();
     }
     let after = Record::default();
-    log.became(Change { offer, n: 0 }, "done", &after).unwrap();
+    let first = Change {
+        offer,
+        n: 0,
+        by: BegunBy::Person,
+    };
+    log.became(first, "done", &after).unwrap();
     drop(log);
     let log = ActLog::take(folder.path()).unwrap();
     let [one] = log.unended() else {
@@ -188,6 +194,7 @@ fn a_line_knows_its_repository_again_from_any_worktree_and_holds_no_path_of_it()
         let change = Change {
             offer: OfferId::new(),
             n: 0,
+            by: BegunBy::Person,
         };
         let record = Record::default().in_repository(&shop);
         log.will(change, "probe", &record).unwrap();
@@ -195,6 +202,7 @@ fn a_line_knows_its_repository_again_from_any_worktree_and_holds_no_path_of_it()
     let without = Change {
         offer: OfferId::new(),
         n: 0,
+        by: BegunBy::Person,
     };
     log.will(without, "probe", &Record::default()).unwrap();
     drop(log);

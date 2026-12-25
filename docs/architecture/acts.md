@@ -431,6 +431,15 @@ set, so every cell can be tested (invariant I14):
 
 A **scope** is a named pure function in a rule crate, written once and table-tested:
 `own_task_agents`, `own_attempt`, `made_by_this_run`, `merged_or_clean`, `named_by_definition`.
+**A rule of a person, built.** A person may set a rule that begins an act later with nobody there to press.
+It is no caller: nothing arrives over a transport, so there is no kind to forge and no cell to read. The code
+that watches for the rule calls `Door::by_rule`, which makes the offer and begins it in one step, through the
+same claims, second look and log. It compiles only for an act that declares `REMOVES_REMADE`, so a rule can
+remove nothing but what is made again. One act does, `build_output_clear`. Nobody
+watches, so the act's own look asks before each change whether the person still wants it: `build_output`
+reads the rule and the grant again, and refuses once the amount is free. A stop or a failure of one step
+ends the rule's clear; it never goes on to a larger one. Record: `7367e8e8`.
+
 No act writes a caller rule in its own code, and no operation carries a list of
 callers.
 
@@ -556,6 +565,8 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
 
+An act a rule began, and no press, has `"by":"rule"` on its lines; a line without `by` is a person's.
+
 The second line also holds `after`, where the act has a fact to add that there was none of before its change:
 free space, for build output.
 
@@ -571,7 +582,7 @@ reads the log, until it quits; so a press on a disk that filled up since finds t
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
-never as text, which may name a path. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
+never as text, which may name a path. Not built: the kind of any other caller on a line, step lines, and the unrecorded stop,
 which the first stop that is an act brings (S16, S17).
 
 **A full disk: the line may follow the change, for output that is made again.** An act that clears build

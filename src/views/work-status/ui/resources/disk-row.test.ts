@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
-import { clearableGb, diskFiguresOf, diskRowOf, gainedGb } from './disk-row';
+import { clearableGb, diskFiguresOf, diskRowOf, gainedGb, offersRule } from './disk-row';
 
 const GB = 1_000_000_000;
 const answers = buildOutputAnswers();
@@ -31,6 +31,13 @@ describe('the line, the note and the button', () => {
     ['failed', ['failed', 'slower', 'clear incremental']],
     ['nothingToClear', ['nothing', 'inUse', null]],
     ['noOutput', ['none', null, null]],
+    ['ruleChecked', ['ruleChecked', 'ruled', null]],
+    ['ruleCleared', ['ruleResult 44', 'ruled', null]],
+    ['ruleClearing', ['clearing', 'slower', null]],
+    ['ruleMissed', ['ruleMissed', 'stays', null]],
+    ['ruleRunsOut', ['nothing', 'inUse', null]],
+    ['ruleFailed', ['failed', 'stays', null]],
+    ['ruleGainedNothing', ['noGain', 'stays', null]],
   ] satisfies [State, unknown[]][])('of %s', (state, expected) => {
     expect(drawn(state)).toEqual(expected);
   });
@@ -40,13 +47,46 @@ describe('the line, the note and the button', () => {
     expect(drawn('somethingToClear', true)).toEqual(drawn('somethingToClear'));
   });
 
+  it('offer merged worktrees under a rule only once it has nothing left', () => {
+    expect(drawn('ruleRunsOut', true)).toEqual(['nothing', 'inUseMerged', 'cleanUp']);
+    expect(drawn('ruleChecked', true)).toEqual(drawn('ruleChecked'));
+  });
+
+  it('credit the rule with its own clears alone', () => {
+    const { ruleCleared } = answers;
+    const pressed = { ...ruleCleared, lastClear: { ...ruleCleared.lastClear!, isByRule: false } };
+    expect(diskRowOf(pressed, false).line.key).toBe('ruleChecked');
+  });
+
+  it('say that the disk was not checked before what an older check found', () => {
+    const { ruleMissed, ruleRunsOut } = answers;
+    const old = { ...ruleRunsOut, rule: { ...ruleRunsOut.rule!, checkedAt: ruleMissed.rule!.checkedAt } };
+    expect(diskRowOf(old, false).line.key).toBe('ruleMissed');
+    const nineMinutes = Date.parse(answers.ruleChecked.rule!.checkedAt!) + 9 * 60_000;
+    expect(diskRowOf(answers.ruleChecked, false, nineMinutes).line.key).toBe('ruleChecked');
+  });
+
+  it('are amber by the rule where one is on, and by a tenth of the disk where none is', () => {
+    const tone = (disk: Parameters<typeof diskFiguresOf>[0]) => diskFiguresOf(disk).tone;
+    expect(tone(answers.ruleRunsOut)).toBe('low');
+    expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
+    expect(tone({ ...answers.ruleGainedNothing, freeBytes: 90 * GB })).toBe('low');
+    expect(tone({ ...answers.somethingToClear, freeBytes: 90 * GB })).toBe('low');
+  });
+
+  it('leave the rule out where there is nothing it could clear, unless it is on', () => {
+    const row = (state: State) => offersRule(answers[state], diskRowOf(answers[state], false));
+    expect([row('noOutput'), row('somethingToClear'), row('ruleChecked')]).toEqual([false, true, true]);
+    expect(offersRule({ ...answers.somethingToClear, rule: null }, diskRowOf(answers.somethingToClear, false))).toBe(false);
+  });
+
   it('offer step two before any press where step one gives nothing, with what it costs', () => {
     const disk = { ...answers.somethingToClear, figure: { ...answers.somethingToClear.figure!, incrementalBytes: 0 } };
     expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'line', sizeGb: 150 }, note: 'startsOver', button: { kind: 'clear', step: 'whole-profile' } });
   });
 
   it('tell what went when a clear is stopped, and offer the rest of the same step', () => {
-    const disk = { ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared' as const, gainedBytes: 12 * GB } } };
+    const disk = { ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared' as const, gainedBytes: 12 * GB }, isByRule: false } };
     expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, note: 'slower', button: { kind: 'clearMore', step: 'incremental', sizeGb: 80 } });
   });
 
@@ -56,13 +96,13 @@ describe('the line, the note and the button', () => {
   });
 
   it('say that something could not be deleted where that kept the space from growing, and else what came back', () => {
-    const after = (gainedBytes: number) => diskRowOf({ ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared-in-part' as const, gainedBytes } } }, false);
+    const after = (gainedBytes: number) => diskRowOf({ ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared-in-part' as const, gainedBytes }, isByRule: false } }, false);
     expect(after(0.03 * GB)).toEqual({ line: { key: 'partly' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: false } });
     expect(after(12 * GB)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, button: { kind: 'clearMore' } });
   });
 
   it('go back to the figure after a clear that found nothing', () => {
-    const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const } } };
+    const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const }, isByRule: false } };
     expect(diskRowOf(disk, false).line.key).toBe('nothing');
   });
 });
