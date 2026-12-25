@@ -43,15 +43,15 @@ check once on the whole change, the slow ones included.
 A local run is not the whole of what CI runs. Of the unit tests it runs the
 changed ones and those nearest to each changed file: the tests that import it, or
 else those of its first importers that have any; of the Rust tests, each changed crate and the changed modules of the app.
-A changed file that holds macOS code also keeps the app modules and crates that
-use it directly, because its pull request may start no Mac. The last line names
+A changed file that holds macOS code also keeps the crates and the parts of app
+modules (`git::document`, not all of `git`) that use it directly, because its pull request may start no Mac. The last line names
 what is left to the pull request's CI, whose plan reads the whole mapping
 (`scripts/lib/ci/local-run.mjs`); `--wide` runs that here too, for a defect CI
 found further away.
 
 `--run` orders the checks (the generators `docs-vault:build` and
-`messages:build`, then the last run's failures, fast static checks, tests, and
-slow builds, Rust and browsers), runs Vitest files and `node --test` files of
+`messages:build`, then the last run's failures, fast static checks, contracts and
+clippy, other tests, and slow builds, Rust and browsers), runs Vitest files and `node --test` files of
 the same flags in one process each, and stops at the first failure;
 `--keep-going` runs everything, unless a generator, a build or the type check
 fails, which ends it since everything after would fail for the same reason. The

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import { canTakeQuietTurn } from '@/features/acp-session';
 import { afterRest } from '@/shared/lib/scheduling/delays';
@@ -41,7 +41,8 @@ export function useTeachFolder(rootPath: string, folderStamp: unknown) {
     if (route !== 'checking') folder.handTo(runtimeId);
   }, [folder, route, runtimeId]);
 
-  useEffect(() => void folder.arrive(), [folder]);
+  // Before the first paint: a job asked for elsewhere is open in it.
+  useLayoutEffect(() => void folder.arrive(), [folder]);
 
   const seen = useRef(folderStamp);
   useEffect(() => {

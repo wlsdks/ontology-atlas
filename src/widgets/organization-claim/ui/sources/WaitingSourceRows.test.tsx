@@ -47,3 +47,15 @@ it('keeps the day of a note it cannot read, and reads a note number again once a
   view.rerender(rows([NOTE]));
   expect((await screen.findByTestId('organization-waiting-words')).textContent).toBe('The second note of that number');
 });
+
+it('says which sources were read and which wait for the next reading, and folds only those past the number shown', () => {
+  const sources = Array.from({ length: 9 }, (_, index) => `sources/file-${index}.md`);
+  render(
+    <IntlProvider locale="en" messages={en} timeZone="UTC">
+      <WaitingSourceRows rootPath="/acme" sources={sources} label="Sources" onOpen={() => {}} shown={8} stateOf={(source) => (source === sources[0] ? 'read' : source === sources[7] ? 'next' : 'waits')} />
+    </IntlProvider>,
+  );
+  const drawn = screen.getAllByTestId('organization-waiting-source');
+  expect(drawn.map((row) => row.textContent)).toEqual(['file-0.mdRead', ...Array.from({ length: 6 }, (_, index) => `file-${index + 1}.md`), 'file-7.mdRead next time']);
+  expect(screen.getByRole('button', { name: 'Show all (9)' })).toBeInTheDocument();
+});

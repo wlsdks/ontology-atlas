@@ -818,8 +818,8 @@ export function suggestFocusedChecksUsage() {
 Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
 --deleted=<path>, --help and -h. The unit tests are the changed ones and those
 nearest to each changed file along its importers; the Rust tests are those of
-the changed crates and app modules, with the direct users of a changed file that
-holds macOS code. The pull request's CI runs the unit tests within two imports and the
+the changed crates and app modules, with the parts of modules that directly use a
+changed file that holds macOS code. The pull request's CI runs the unit tests within two imports and the
 portable crates; main's next run starts the tests further away; the other Rust tests run on main, up to four hours after the
 merge. --wide runs them all here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
@@ -828,8 +828,8 @@ touched crates' tests and clippy still run. --deleted names a path that is gone,
 rules it matches still count and no file tool opens it; with --run, a named path
 that has no file is read the same way. Prefix a path beginning with a dash with ./.
 
---run orders the checks (last run's failures, fast static checks, tests, slow
-builds), runs Vitest and node --test files of the same flags in one process, and
+--run orders the checks (last run's failures, fast static checks, contracts and
+clippy, other tests, Rust tests and slow builds), runs Vitest and node --test files of the same flags in one process, and
 skips a step that passed on the same inputs: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its test files'
 import closure or the whole content tree. A browser step starts only the spec
