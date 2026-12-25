@@ -679,10 +679,6 @@ name: PlainText | null,
  */
 script: PlainText | null,
 /**
- * How many processes the row stands for; more than one is never a session's and has no Stop.
- */
-processes: number,
-/**
  * The name of its working folder, after the name of one above it when that tells more; empty
  * when there is none to show.
  */
@@ -696,7 +692,8 @@ startedAt: number | null,
  */
 memoryBytes: number | null,
 /**
- * The process a stop names, with the start and the ports of this row; none: no Stop for it.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it, as
+ * for every row of more than one process.
  */
 stopPid: number | null, };
 
