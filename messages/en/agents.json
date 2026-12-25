@@ -209,11 +209,10 @@
     }
   },
   "chat": {
-    "listLabel": "Coding agents",
     "detecting": "Looking for agents on this computer…",
     "empty": {
-      "title": "No agent to chat with yet",
-      "body": "Atlas can install Claude and sign you in from here. If you already have an agent, look again."
+      "title": "Claude and Codex aren't here yet",
+      "body": "With either one you can start working with AI in this app."
     },
     "website": "Website",
     "signedIn": "Signed in",
@@ -221,9 +220,6 @@
     "next": {
       "loginUnconfirmed": {
         "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
-      },
-      "signInTerminal": {
-        "body": "{agent} uses the terminal's sign-in. Run the command below, then press Find agents again."
       },
       "signInGuide": {
         "body": "Sign in as {agent}'s guide says, then press Find agents again."
@@ -235,18 +231,12 @@
         "body": "Read the install guide, or press Find agents again if it is already installed."
       },
       "needsNode": {
-        "body": "Check and fix installs Node.js into the app's folder and checks the download's hash."
+        "body": "Chatting in the app needs Node.js. Check and fix installs it into the app's folder and checks the download's hash."
       },
       "needsUv": {
         "body": "Check and fix shows what is missing and fixes what the app can, in place."
-      },
-      "noChat": {
-        "title": "No in-app chat yet",
-        "body": "This agent runs outside the app's permission check, so the app opens no chat with it. Connect it over MCP to use this folder from its own terminal."
       }
     },
-    "command": "Command to run in the terminal",
-    "copyCommand": "Copy",
     "copyCommandName": "Copy command: {command}",
     "details": "Details",
     "facts": {
@@ -259,20 +249,39 @@
       "guardOn": "Goes through the app's permission check",
       "guardOff": "Runs outside the app's permission check",
       "verifiedNo": "Not verified yet",
-      "none": "None"
+      "none": "None",
+      "program": "Program"
     },
     "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
-    "ownSignIn": "Its own sign-in",
-    "terminalSignIn": "The terminal's sign-in",
-    "needsAccount": "You need a paid Claude plan or an Anthropic Console account.",
-    "pickWay": "Choosing one opens your browser",
-    "waiting": "Finish signing in in your browser",
-    "waitingNext": "This moves on by itself",
+    "waiting": "Finish signing in in your browser.",
+    "waitingNext": "This page goes on by itself.",
     "stop": "Stop",
     "others": "{count, plural, one {# other agent} other {# other agents}}",
-    "hideOthers": "Hide other agents",
     "more": "More for {agent}'s chat",
-    "errorDetails": "Error details"
+    "errorDetails": "Error details",
+    "othersSome": "{names} and more",
+    "check": "Check connection",
+    "close": "Close",
+    "detailsOf": "About {agent}",
+    "checkOf": "{agent} connection check",
+    "noChat": "No chat in the app yet.",
+    "noChatMcp": "To use this folder from a terminal, connect it over MCP.",
+    "here": "On this computer",
+    "notYet": "Not here yet",
+    "needs": "What it needs",
+    "needsPlan": "A paid Claude plan or Anthropic Console",
+    "atlasInstalls": "Atlas installs it",
+    "signInAfter": "Then you sign in in the browser",
+    "installsItself": "You install it",
+    "guideFirst": "Sign in in a terminal and you can chat with {agent} in the app too.",
+    "signInByCommand": "Sign in with <command></command> in a terminal to see it here",
+    "signInOnce": "Sign in once to chat with {agent} in the app. It is apart from the terminal's sign-in.",
+    "pickAccount": "Which account should it sign in with? Your browser opens once you choose.",
+    "unconfirmed": "Couldn't confirm the sign-in.",
+    "installFirst": "Set up {agent} first to chat in the app.",
+    "needsNodeFirst": "Chatting in the app needs Node.js. Setting up installs it.",
+    "installFailed": "Couldn't install it.",
+    "nothingInstalled": "Nothing new was installed. The error details say what stopped it."
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",
@@ -309,27 +318,21 @@
     "undoFailed": "This could not be undone, and nothing was changed."
   },
   "accounts": {
-    "newTasks": "New tasks open with this account",
-    "opensWith": "Opens with {whose, select, computer {your terminal's account} other {{name}}}",
     "usedIn": "Used in {project}",
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
     "computer": "Terminal account",
     "menu": "More for {name}",
-    "chatRow": "Chat by the map",
-    "chatOwn": "Signed in separately",
-    "program": "Program",
-    "change": "Change",
-    "alias": "Opens through an alias in your shell",
+    "chatRow": "Atlas chat",
     "missing": "Your shell does not find the command {command}.",
-    "choose": "Choose the program…",
-    "unchoose": "Go back to what the shell finds",
-    "notIt": "This file does not answer as {agent}. Choose the {command} program.",
     "checking": "Checking…",
     "noAnswer": "Your shell did not answer in {seconds} seconds. A slow shell set-up file can cause this.",
     "signedOut": "Not signed in",
+    "updateToSee": "Update Claude Code to see the account",
+    "notRead": "Couldn't check the account",
+    "shellDecides": "Your shell settings decide the account",
+    "key": "API key",
     "endsSoon": "Sign-in ends on {date}",
     "keyUsed": "This key is used before {whose, select, all {every account} computer {your terminal's account} other {the {name} account}}",
-    "switched": "The sign-in of {whose, select, computer {your terminal's account} other {the {name} account}} has changed",
     "before": "It was {before}",
     "accept": "Use the new account",
     "folderGone": "The folder is not there",
@@ -352,11 +355,10 @@
     "inUse": "{count, plural, one {# task is} other {# tasks are}} running with this account. End {count, plural, one {it} other {them}}, then try again.",
     "add": {
       "action": "Add account",
-      "here": "Already signed in",
-      "elsewhere": "Another app's folder",
-      "elsewhereWhat": "If that app changes the sign-in or deletes the folder, it changes here too, and the name shown can lag behind.",
-      "looking": "Looking…",
-      "none": "No other account found",
+      "here": "Accounts already signed in on this computer.",
+      "elsewhereWhat": "Another app manages this folder. If you change the sign-in there, it changes here too.",
+      "looking": "Looking for accounts signed in on this computer…",
+      "none": "No other account was found. If you signed in with another folder, choose that folder.",
       "use": "Add",
       "chooseFolder": "Choose another folder…",
       "notSignedIn": "There is no {agent} sign-in in this folder. Choose the folder you signed in with.",
@@ -369,7 +371,48 @@
       "consoleWarn": "Choosing Anthropic Console can end your Claude subscription sign-in on this computer.",
       "stop": "Stop",
       "notFinished": "The sign-in did not finish, so nothing was added.",
-      "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again."
-    }
+      "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again.",
+      "title": "Add a {agent} account",
+      "useName": "Add {address}",
+      "hereWhat": "Atlas neither reads nor copies the sign-in."
+    },
+    "usage": {
+      "fiveHour": "5-hour",
+      "weekly": "Weekly",
+      "afterAnswer": "No usage received yet",
+      "none": "No usage came for this account",
+      "codex": "Codex usage can't be shown yet"
+    },
+    "refused": {
+      "otherAccount": "This folder belongs to another account.",
+      "notListed": "This account is not on the list.",
+      "tooMany": "The list holds up to {most} accounts.",
+      "nameEmpty": "Type a name.",
+      "notKept": "Could not save that. Try again.",
+      "listDamaged": "The list of accounts could not be read. Adding an account again starts a new list.",
+      "listNewer": "A newer Atlas wrote this list of accounts. Update Atlas.",
+      "listUnreadable": "The list of accounts could not be read.",
+      "signInChanged": "The sign-in changed meanwhile. If the account shown now is right, press again."
+    },
+    "column": {
+      "account": "Account",
+      "fiveHour": "5-hour usage",
+      "weekly": "Weekly usage",
+      "newTasks": "New tasks open with"
+    },
+    "chatSentence": {
+      "own": "Chat with {agent} in this app. It is signed in apart from the accounts above.",
+      "same": "Chat with {agent} in this app. It uses the {agent} sign-in above.",
+      "named": "Chat with {agent} in this app. It is signed in on its own as {address}.",
+      "plain": "Chat with {agent} in this app."
+    },
+    "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",
+    "signInEnded": "Start a new task with this account and type <command></command> to sign in again",
+    "askAgain": "Check again",
+    "checkSignIn": "Check the sign-in again",
+    "signInChanged": "This account's sign-in has changed",
+    "shellNoUsage": "Your shell settings can change the account, so its usage isn't shown",
+    "keyForAll": "<key></key> comes before every account",
+    "addAgain": "Add an account again to start a new list."
   }
 }

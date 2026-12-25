@@ -15,10 +15,10 @@ use crate::vault::{
     store_of, stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
 };
 
-/// A reload never sends the end of a turn its page began.
-pub(crate) fn end_open_turns() {
+/// A reload never sends the end of a turn its page began. One the app holds `goes_on`.
+pub(crate) fn end_open_turns(goes_on: impl Fn(&str) -> bool) {
     if let Ok(stores) = stores_root()
-        && let Err(error) = UndoStore::end_open_turns(stores)
+        && let Err(error) = UndoStore::end_open_turns(stores, goes_on)
     {
         log::warn!("the undo store of a folder off the list could not be deleted: {error}");
     }
@@ -27,7 +27,7 @@ pub(crate) fn end_open_turns() {
 /// Neither does a quit: what the agent wrote since its last group closed would be in no list and
 /// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
 pub(crate) fn end_open_turns_on_exit() {
-    crate::blocking::start_blocking(end_open_turns);
+    crate::blocking::start_blocking(|| end_open_turns(|_| false));
 }
 
 /// Puts files back through the person's confined writer, byte for byte and with the mode the

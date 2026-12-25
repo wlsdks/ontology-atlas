@@ -60,6 +60,38 @@ pub struct OverviewAnswer {
     /// What identifies each of its claims that is not ruled out: what a person who says it is not
     /// so was shown ([`crate::ruling::ask_rule_out`]).
     pub claim_ids: Vec<String>,
+    /// Of an answer ruled out, the ruling to take back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ruling: Option<AnswerRuling>,
+}
+
+/// The newest ruling against an answer, as [`crate::ruling::restore_ruled_out`] takes it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AnswerRuling {
+    /// What identifies each claim it marked.
+    pub claims: Vec<String>,
+    /// The day it was made.
+    pub on: String,
+}
+
+impl AnswerRuling {
+    /// `ruling` once `claim` is counted in: an older day is another ruling's, and is left out.
+    fn with(ruling: Option<Self>, claim: &Claim) -> Option<Self> {
+        let Some(on) = claim.ruled_out.as_deref() else {
+            return ruling;
+        };
+        match ruling {
+            Some(mut ruling) if ruling.on == on => {
+                ruling.claims.push(claim.id.clone());
+                Some(ruling)
+            }
+            Some(ruling) if ruling.on.as_str() > on => Some(ruling),
+            _ => Some(Self {
+                claims: vec![claim.id.clone()],
+                on: on.to_string(),
+            }),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -246,6 +278,7 @@ pub(crate) fn relations(
                 retired: None,
                 claims: Vec::new(),
                 claim_ids: Vec::new(),
+                ruling: None,
             });
             newest.push((String::new(), None));
             relation.answers.len() - 1
@@ -260,6 +293,7 @@ pub(crate) fn relations(
                 *reason = *why;
             }
             answer.claims.push(OverviewClaim::from(claim));
+            answer.ruling = AnswerRuling::with(answer.ruling.take(), claim);
             if claim.ruled_out.is_none() {
                 answer.claim_ids.push(claim.id.clone());
             }
@@ -276,6 +310,9 @@ pub(crate) fn relations(
              }| {
                 for (answer, (_, reason)) in relation.answers.iter_mut().zip(newest) {
                     answer.retired = if answer.standing { None } else { reason };
+                    if answer.retired != Some(Retired::RuledOut) {
+                        answer.ruling = None;
+                    }
                 }
                 relation.answers.sort_by_key(|answer| !answer.standing);
                 relation

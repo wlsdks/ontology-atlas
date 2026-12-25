@@ -10,6 +10,7 @@ mod folder_reading;
 mod frontmatter_lines;
 mod hand_write;
 mod job_answer;
+mod job_link;
 mod job_request;
 mod masking;
 mod measures;
@@ -66,6 +67,7 @@ pub use job_answer::{
     AboutJob, BlankEnd, CaseResult, JobAnswer, JobQuestion, JobStop, LineRefusal, RefusedLine,
     ResultBlank, judge_answer,
 };
+pub use job_link::{FolderWorks, HeadShape, LinkedJob, NamedWork, link_job, tell_taught_jobs};
 pub use job_request::{
     AskedBlank, JobRequest, JobRun, PresentResult, cases_request, first_request,
 };
@@ -127,5 +129,5 @@ pub use today::{
     organization_today,
 };
 pub use ways::{NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_between};
-pub use work_bands::{HeldDocument, WorkBand};
+pub use work_bands::{BandJob, HeldDocument, WorkBand};
 pub use write_judgement::{CurrentFile, WriteJudgement, judge_write};

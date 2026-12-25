@@ -13,7 +13,7 @@
 mod activity;
 #[cfg(test)]
 #[cfg(unix)]
-mod acts_in_tests;
+pub(crate) mod acts_in_tests;
 mod agent_processes;
 mod agent_roll;
 mod agent_sessions;
@@ -49,7 +49,7 @@ use tauri::{AppHandle, Runtime};
 use crate::acp::session::HostedAgent;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
-pub(crate) use agent_sessions::{begun_among, worktree_folders};
+pub(crate) use agent_sessions::{begun_among, holds_conversation, worktree_folders};
 pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {

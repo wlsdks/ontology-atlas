@@ -19,6 +19,9 @@ export const taughtJob = (vaultPath: string, jobPath: string) => call('organizat
 /** The job's file as it would read under the name `name`. Nothing is written: the page saves it. */
 export const jobRenamed = (vaultPath: string, jobPath: string, name: string) => call('organization_job_renamed', { vaultPath, jobPath, name });
 
+/** The job's file as it would read tied to the work document at `work`, or to none. Nothing is written. */
+export const jobLinked = (vaultPath: string, jobPath: string, work: string | null) => call('organization_job_linked', { vaultPath, jobPath, work });
+
 /** The rules that stand as text to paste, with what each line under a rule is called in `labels`. */
 export const jobCopy = (vaultPath: string, jobPath: string, labels: CopyLabels) => call('organization_job_copy', { vaultPath, jobPath, labels });
 
@@ -57,6 +60,8 @@ export interface JobAnswerToKeep {
         sentence: string;
         /** `null` keeps the sentence alone: a job with nothing to ask. */
         answer: SaidWords | null;
+        /** The path of the work document it was started from. */
+        work: string | null;
       }
     | {
         kind: 'kept';

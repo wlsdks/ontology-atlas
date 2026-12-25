@@ -42,9 +42,11 @@ pub(super) fn take_drop_turn() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Holds its own path from the end on, so that two names differ however long the folder's path is.
 pub(super) fn plant_file(path: &Path, bytes: usize) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let body: Vec<u8> = path.to_string_lossy().bytes().cycle().take(bytes).collect();
+    let name = path.as_os_str().as_encoded_bytes();
+    let body: Vec<u8> = name.iter().rev().copied().cycle().take(bytes).collect();
     fs::write(path, body).unwrap();
 }
 

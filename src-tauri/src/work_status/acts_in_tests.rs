@@ -8,28 +8,28 @@ use tokio::task::JoinHandle;
 use crate::transports::page::tests::MINT;
 
 /// The answer, or the code of the refusal.
-pub(super) type Told = Result<Value, &'static str>;
+pub(crate) type Told = Result<Value, &'static str>;
 
-pub(super) struct Acts {
+pub(crate) struct Acts {
     catalogue: Catalogue,
-    pub(super) pool: Runtime,
+    pub(crate) pool: Runtime,
 }
 
 impl Acts {
-    pub(super) fn of(catalogue: CatalogueBuilder, mut pool: Builder) -> Self {
+    pub(crate) fn of(catalogue: CatalogueBuilder, mut pool: Builder) -> Self {
         Self {
             catalogue: catalogue.build().unwrap(),
             pool: pool.enable_time().build().unwrap(),
         }
     }
 
-    fn ask(&self, name: &str, asked: &Value) -> Dispatched {
+    pub(crate) fn ask(&self, name: &str, asked: &Value) -> Dispatched {
         self.catalogue
             .dispatch(&MINT.caller(), name, asked)
             .unwrap()
     }
 
-    pub(super) fn offer(&self, name: &str, input: &Value) -> Told {
+    pub(crate) fn offer(&self, name: &str, input: &Value) -> Told {
         let asked = self.ask(name, &json!({ "ask": "offer", "input": input }));
         let Dispatched::Pending(offer) = asked else {
             panic!("an offer is read off the thread that asks")
@@ -39,7 +39,7 @@ impl Acts {
         Ok(serde_json::from_str(&answer.into_string()).unwrap())
     }
 
-    pub(super) fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
+    pub(crate) fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
         let asked = json!({ "ask": "press", "id": offer["id"] });
         let Dispatched::Acting(press) = self.ask(offer["act"].as_str().unwrap(), &asked) else {
             panic!("a press waits for its transport")
@@ -51,7 +51,7 @@ impl Acts {
         })
     }
 
-    pub(super) fn pressed(&self, offer: &Value) -> Told {
+    pub(crate) fn pressed(&self, offer: &Value) -> Told {
         let press = self.press_telling(offer, Box::new(|_| {}));
         self.pool.block_on(press).unwrap()
     }

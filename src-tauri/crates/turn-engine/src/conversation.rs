@@ -168,6 +168,11 @@ impl Conversation {
         self.add_remark(Remark::Holder { says: remark });
     }
 
+    /// The last turn that was opened, and zero before the first.
+    pub(crate) const fn last_turn(&self) -> TurnId {
+        TurnId::told(self.turns)
+    }
+
     /// Whether a program may be opened: none runs, as far as this conversation knows.
     pub(crate) fn has_no_program(&self) -> bool {
         matches!(self.view().phase, Phase::AtRest | Phase::Broken { .. })

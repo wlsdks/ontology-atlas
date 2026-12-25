@@ -60,6 +60,33 @@ newer_case = "a_newer_last_places_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "agent-accounts/accounts.json"
+owner = "agent_accounts::account_list"
+written_by = ["change"]
+kind = "record"
+format = 1
+cap = "one, of 16 accounts and a line a project"
+newer_case = "a_newer_list_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "agent-accounts/accounts.lock"
+owner = "agent_accounts::accounts"
+written_by = ["Accounts::turn_of_all"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
+path = "agent-accounts/usage.json"
+owner = "agent_accounts::kept_usage"
+written_by = ["write"]
+kind = "record"
+format = 1
+cap = "one, a line an account"
+newer_case = "a_newer_usage_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "merged-looks/1/merged-looks.json"
 owner = "ontology_atlas::vault::merged_looks"
 written_by = ["LooksStore::save", "initialize"]
@@ -776,4 +803,11 @@ place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
 owner = "ontology_atlas::gray_area::left_out"
 written_by = ["ReadableCopy::put"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-status-line-<name>/settings.json"
+owner = "terminal_host::hand_over"
+written_by = ["HandedOver::new"]
 kind = "scratch"

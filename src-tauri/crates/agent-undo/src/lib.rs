@@ -9,6 +9,7 @@ mod conversation_record;
 mod cut_short_turn;
 mod durable_write;
 mod held_back;
+mod tools_at_work;
 mod undo_error;
 mod undo_store;
 mod vault_scan;
@@ -18,6 +19,7 @@ pub use agent_window::AgentWindow;
 pub use conversation_record::{ChangedByOthers, NotSeen};
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
+pub use tools_at_work::{NextScan, ToolMay, ToolsAtWork};
 pub use undo_error::UndoError;
 pub use undo_store::{
     ChangedFile, ChangedGroup, ConversationChanges, EveryMark, FileChange, KEEP_COPY_BYTES,

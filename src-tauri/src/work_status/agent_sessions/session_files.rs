@@ -26,7 +26,7 @@ use file_read::FileRead;
 use records::Record;
 use subagents::{MetaSays, Subagent, in_order, listed_ids, transcript_path};
 
-pub(crate) use homes::config_homes;
+pub(crate) use homes::{config_homes, holds_conversation};
 
 /// Subagent ids a session's notifications ended, kept so each is never read again.
 const ENDED_CAP: usize = 4096;

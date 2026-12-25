@@ -1,5 +1,8 @@
 import { useTranslations } from 'use-intl';
 
+import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+
 import type { Refusal } from '../../model/work/work-desk';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;
@@ -8,9 +11,59 @@ const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', fo
 const SAID_OF_PLACE: ReadonlySet<Refusal['is']> = new Set(['notGranted', 'notItsCheckout', 'folderUnfinished', 'folderUnknown', 'folderReplaced', 'folderMoved', 'folderGone']);
 export const isAboutPlace = ({ is }: Refusal): boolean => SAID_OF_PLACE.has(is);
 
+/** Why the account of Claude Code let nothing start. What it has no words for is a check that did not succeed. */
+function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) => string {
+  const t = useTranslations('workStatus.taskAccount');
+  const reasonOf = (why: AccountRefusal) => {
+    switch (why.is) {
+      case 'otherAccount':
+        return t('otherAccount', { listed: why.listed ?? 'none', now: why.now ?? 'none' });
+      case 'keyUsed':
+        return t('keyUsed', { name: why.name ?? 'none' });
+      case 'shellDecides':
+        return t('scriptDecides');
+      case 'tooOld':
+        return t('tooOld');
+      case 'noProgram':
+        return t('noProgram');
+      case 'noConversation':
+        return t('noConversation');
+      case 'folderGone':
+        return t('folderGone');
+      case 'notListed':
+        return t('notListed');
+      default:
+        return t('notChecked');
+    }
+  };
+  return (why, isTextKept) => (isTextKept ? t('both', { first: reasonOf(why), then: t('textKept') }) : reasonOf(why));
+}
+
+export interface AccountWords {
+  text: string;
+  /** Whether Agents is where it is put right: not while the account is only being asked. */
+  isAtFault: boolean;
+}
+
+/** What the account of a task whose agent does not run says of it; `null` where it stands in the way of nothing. */
+export function useAccountWords(): (task: StartedTask) => AccountWords | null {
+  const t = useTranslations('workStatus.taskAccount');
+  const wordsOf = useAccountRefusalWords();
+  return ({ account, holdsMessage }) => {
+    if (account === null) return null;
+    const lacks = (first: string) => ({ text: t('both', { first, then: t('goneKept') }), isAtFault: true });
+    if (!account.folderIsThere) return lacks(t('gone', { whose: 'other', name: account.name }));
+    if (account.conversation === 'otherFolder') return lacks(t('noConversation'));
+    if (account.check === null) return null;
+    if (account.check.is === 'running') return { text: t('checking'), isAtFault: false };
+    return { text: wordsOf(account.check.why, holdsMessage), isAtFault: true };
+  };
+}
+
 /** Why nothing was started or changed, and what the person can do about it. */
 export function useRefusalWords(): (why: Refusal) => string {
   const t = useTranslations('workStatus.startWork');
+  const accountWordsOf = useAccountRefusalWords();
   return (why) => {
     switch (why.is) {
       case 'tooLong':
@@ -23,6 +76,9 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t('fail.nameTaken', { free: why.free });
       case 'noTerminal':
         return t('fail.shell');
+      case 'account':
+        // Of a task its row says it; this is the box, which keeps the text.
+        return accountWordsOf(why.why, true);
       case 'notSupportedHere':
         return t('macOnly');
       case 'notGranted':

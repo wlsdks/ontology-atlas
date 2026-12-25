@@ -82,11 +82,12 @@ impl Computer {
         signed_in: bool,
     ) -> Result<Plan, InstallError> {
         let answer = move |_: &Path, _: &str| {
-            if signed_in {
+            let login = if signed_in {
                 CurrentLogin::App
             } else {
                 CurrentLogin::SignedOut
-            }
+            };
+            (login, None)
         };
         self.with_probe(|probe, path_env| {
             plan(&Inputs {

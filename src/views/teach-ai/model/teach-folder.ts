@@ -1,8 +1,9 @@
 import type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from '@/features/acp-session';
-import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList } from '@/shared/contract/organization';
+import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList, LinkedWork } from '@/shared/contract/organization';
 import type {
-  firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
+  firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobLinked, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
+import type { WorkToTeach } from '@/shared/lib/organization/work-to-teach';
 import { takeJobRequest } from '@/shared/lib/organization/job-request';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
@@ -57,6 +58,7 @@ export interface TeachCalls {
   keep: (rootPath: string, answer: JobAnswerToKeep, day?: string) => Promise<KeptJobAnswer | null>;
   undo: (rootPath: string, receipt: HandReceipt) => Promise<void>;
   renamed: typeof jobRenamed;
+  linked: typeof jobLinked;
   turn: (request: QuietTurnRequest, reports: QuietTurnReports, signal: AbortSignal) => Promise<void>;
   now: () => number;
 }
@@ -68,6 +70,10 @@ export interface FirstScreen {
   text: string;
   run: JobWork['run'];
   trouble: JobTrouble | null;
+  /** The work of the folder its text began from, which the job will name. */
+  work: WorkToTeach | null;
+  /** A work brought while other words stood here, which are kept. */
+  offered: WorkToTeach | null;
 }
 
 export interface TeachState {
@@ -113,6 +119,13 @@ export interface JobRename {
   file: { path: string; before: string; after: string } | null;
 }
 
+/** The work a job is now, for its Undo. */
+export interface JobLink {
+  workId: string;
+  link: { from: LinkedWork | null; to: LinkedWork | null };
+  file: { path: string; before: string; after: string };
+}
+
 /** A job taken out of the list, as it stood, for its Undo. */
 export interface JobRemoval {
   work: JobWork;
@@ -142,7 +155,10 @@ export interface SaidBy {
   typedBy: string;
 }
 
-const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null };
+export const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null, work: null, offered: null };
+
+/** Whether the first screen holds words of the person's own, not only those a work brought. */
+const holdsOwnWords = ({ text, work }: FirstScreen) => text.trim() !== '' && text.trim() !== work?.text.trim();
 
 /**
  * The jobs of one folder and the work on them, held in memory until the app quits: leaving the page
@@ -161,6 +177,8 @@ export class TeachFolder {
   private readonly keeping = new Map<string, Promise<unknown>>();
   /** What was kept of each job since the page began, for a result that was on its way then. */
   private readonly touches = new Map<string, Touch[]>();
+  /** The visit whose work was brought last: coming back to it brings nothing again. */
+  private broughtBy: string | null = null;
   private ids = 0;
   private listing = 0;
   /** The path of the job another screen asked for, until the list that holds it is read. */
@@ -194,7 +212,7 @@ export class TeachFolder {
 
   private set(change: Partial<TeachState>): void {
     this.state = { ...this.state, ...change };
-    holdWords(`teach:${this.rootPath}`, this.state.first.text.trim() !== '' || (this.state.works ?? []).some(holdsTyped));
+    holdWords(`teach:${this.rootPath}`, holdsOwnWords(this.state.first) || (this.state.works ?? []).some(holdsTyped));
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -264,8 +282,11 @@ export class TeachFolder {
     if (isFirstList) {
       const works = this.state.works ?? [];
       const last = this.lastUsed(works);
-      // A person who began to type meanwhile stays where they are.
-      if (last && !this.state.first.text && this.state.open === null) return this.open(last.id);
+      if (last && this.state.open === null) {
+        if (!this.state.first.text) return this.open(last.id);
+        // What stands on the first screen stays in front, with the job behind it to go back to.
+        this.set({ open: last.id, adding: true });
+      }
     }
     const open = this.state.open === null ? null : this.work(this.state.open);
     if (open?.jobPath) await this.readRules(open.id, isOwn);
@@ -280,14 +301,14 @@ export class TeachFolder {
       if (work.jobPath === null) return [work];
       const path = composedPath(work.jobPath);
       const job = listed.get(path);
-      if (job) return [work.name === job.name && work.file === 'there' ? work : { ...work, name: job.name, file: 'there' as const }];
+      if (job) return [work.name === job.name && work.file === 'there' && isSameWork(work.work, job.work) ? work : { ...work, name: job.name, file: 'there' as const, work: job.work }];
       // Its file went or cannot be read: whatever a person has in front of them stays.
       if (work.id !== this.state.open && !holdsWork(work)) return [];
       return [{ ...work, file: unreadable.has(path) ? 'unreadable' as const : 'gone' as const }];
     });
     const found = [...list.jobs]
       .filter((job) => !known.has(composedPath(job.jobPath)))
-      .map((job) => newWork(this.nextId(), job.name, job.jobPath, split.includes(composedPath(job.jobPath))));
+      .map((job) => ({ ...newWork(this.nextId(), job.name, job.jobPath, split.includes(composedPath(job.jobPath))), work: job.work }));
     const works = [...kept, ...found];
     for (const [id, run] of this.running) {
       if (id === null || works.some((work) => work.id === id)) continue;
@@ -335,9 +356,11 @@ export class TeachFolder {
     this.set({ adding: true });
   }
 
-  /** Back from the first screen to the job behind it; what was typed there stays. */
+  /** Back from the first screen to the job behind it; what was typed there stays, and what a work brought goes. */
   leaveAdding(): void {
-    if (this.state.open !== null) this.set({ adding: false });
+    if (this.state.open === null) return;
+    const { first } = this.state;
+    this.set({ adding: false, first: first.run || holdsOwnWords(first) ? { ...first, offered: null } : NO_FIRST });
   }
 
   typeName = (who: string): void => {
@@ -367,6 +390,21 @@ export class TeachFolder {
   callIt(id: string, name: string): void {
     this.listing += 1;
     this.update(id, (work) => ({ ...work, name, talk: underName(work.talk) }));
+  }
+
+  /** What naming `work` as the job's, or none, changes in its file. Nothing is changed yet, and `null` for a job with no file. */
+  async askLink(id: string, work: LinkedWork | null): Promise<JobLink | null> {
+    const job = this.work(id);
+    if (!job || !hasFile(job)) return null;
+    const reply = await this.calls.linked(this.rootPath, job.jobPath, work?.path ?? null);
+    if (reply.kind === 'failed') throw reply.failure;
+    return { workId: id, link: { from: job.work, to: work }, file: { path: job.jobPath, ...reply.value } };
+  }
+
+  /** The job's file names `work` now. */
+  tie(id: string, work: LinkedWork | null): void {
+    this.listing += 1;
+    this.update(id, (job) => ({ ...job, work }));
   }
 
   /** The job and its place in the list, as they stand. */
@@ -413,8 +451,43 @@ export class TeachFolder {
 
   /* ---------- the first screen ---------- */
 
+  /** Types on the first screen; an emptied field is about no work any more. */
   typeFirst(text: string): void {
-    this.set({ first: { ...this.state.first, text, trouble: null } });
+    const { first } = this.state;
+    this.set({ first: text.trim() ? { ...first, text, trouble: null } : { ...NO_FIRST, text } });
+  }
+
+  /** The visit `entry` brings a work: it fills an empty first screen, and is offered beside words that stand there. */
+  bringWork(entry: string, work: WorkToTeach): void {
+    if (this.broughtBy === entry) return;
+    this.broughtBy = entry;
+    const { first } = this.state;
+    this.set({ adding: true, first: first.run || holdsOwnWords(first) ? { ...first, offered: work } : { ...NO_FIRST, text: work.text, work } });
+  }
+
+  /** The offered work in place of the words that stand here. Answers the screen as it stood, or `null` when nothing changed. */
+  fillWithOffered(): FirstScreen | null {
+    const { first } = this.state;
+    if (!first.offered || first.run) return null;
+    this.set({ first: { ...NO_FIRST, text: first.offered.text, work: first.offered } });
+    return first;
+  }
+
+  /**
+   * Puts the first screen back as it stood before a work took the place of its words, and shows it. A
+   * run begun since stops. Answers the screen it replaced when that held words of the person's own.
+   */
+  putFirstBack(before: FirstScreen): FirstScreen | null {
+    if (this.state.first.run) this.stopFirst();
+    const { first } = this.state;
+    this.set({ adding: true, first: before });
+    return holdsOwnWords(first) ? first : null;
+  }
+
+  /** A job that was there already is the work brought here: its words go, and a person's own stay, about no work. */
+  letWorkGo(): void {
+    const { first } = this.state;
+    this.set({ first: holdsOwnWords(first) ? { ...first, work: null, offered: null } : NO_FIRST });
   }
 
   /** Hands the sentence over. The first result opens the job; until then the first screen stays. */
@@ -423,7 +496,7 @@ export class TeachFolder {
     const runtimeId = this.runtimeId;
     if (!sentence || !runtimeId || this.state.first.run) return;
     const controller = this.start(null);
-    this.set({ first: { text: this.state.first.text, trouble: null, run: makingUp(this.calls.now()) } });
+    this.set({ first: { ...this.state.first, trouble: null, run: makingUp(this.calls.now()) } });
     await this.makeUp(sentence, runtimeId, {
       id: null,
       signal: controller.signal,
@@ -433,10 +506,10 @@ export class TeachFolder {
       },
       opens: (name) => {
         const id = this.nextId();
-        const { run } = this.state.first;
+        const { run, work: from } = this.state.first;
         this.running.delete(null);
         this.running.set(id, controller);
-        const work: JobWork = { ...newWork(id, this.freeName(name), null), sentence, madeUp: true, run };
+        const work: JobWork = { ...newWork(id, this.freeName(name), null), sentence, madeUp: true, run, work: from && { path: from.path, title: from.title } };
         // A job the person went back to meanwhile stays open.
         const isShown = this.state.adding || this.state.open === null;
         this.set({ works: [work, ...(this.state.works ?? [])], open: isShown ? id : this.state.open, adding: false, first: NO_FIRST });
@@ -848,7 +921,7 @@ export class TeachFolder {
     };
     let kept: KeptJobAnswer;
     try {
-      kept = await write({ kind: 'new', name: work.name, sentence: first?.words ?? (work.sentence || work.name), answer: null }, first ?? standing[0]);
+      kept = await write({ kind: 'new', name: work.name, sentence: first?.words ?? (work.sentence || work.name), answer: null, work: work.work?.path ?? null }, first ?? standing[0]);
       const { jobPath } = kept;
       for (const rule of standing) {
         if (rule !== first) await write({ kind: 'kept', jobPath, answer: { about: rule.about, question: rule.question, words: rule.words } }, rule);
@@ -902,6 +975,8 @@ export class TeachFolder {
 /** As Rust compares two names of jobs. */
 const folded = (text: string) => text.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
 
+const isSameWork = (one: LinkedWork | null, other: LinkedWork | null) => one?.path === other?.path && one?.title === other?.title;
+
 /** Whether a change of the job is a change of a file. */
 export const hasFile = (work: JobWork): work is JobWork & { jobPath: string } => work.jobPath !== null && work.file === 'there';
 
@@ -948,7 +1023,7 @@ function closed(work: JobWork): JobWork {
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {
   // A corrected sentence of a job nothing is kept of keeps the job, in the new words.
-  if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer };
+  if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer, work: work.work?.path ?? null };
   if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, replacedWords: replaced.words, words: said.words };
   if (!answer) throw new Error('nothing to keep');
   return { kind: 'kept', jobPath: work.jobPath, answer };

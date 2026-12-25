@@ -371,6 +371,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
+| `agent-accounts` | foundation | hosted-sessions | `src-tauri/crates/agent-accounts` |
 | `agent-protocol` | foundation | shared | `src-tauri/crates/agent-protocol` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
@@ -1503,7 +1504,8 @@ in a test browser that installs the faked app runtime). The bundled
                            it done (docs/specs/2026-12-24-teach-the-ai-a-job.md). Only an
                            organization folder shows it, first on its rail, and the app's `/`
                            opens it there until a typed document exists; in any other folder
-                           the app moves to that folder's map
+                           the app moves to that folder's map; `work` names the work document a job
+                           is started from, and is dropped once the first screen is about none
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a

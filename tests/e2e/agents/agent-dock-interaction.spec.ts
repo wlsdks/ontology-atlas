@@ -192,8 +192,7 @@ test.describe("agent destination chat", () => {
     await expect(agentsTile).toHaveAttribute('aria-current', 'page');
     // A folder no agent reads yet lands on MCP; the runner is chosen on the chat tab.
     await page.getByTestId('agents-tab-agents').click();
-    await page.getByTestId('agents-chat-row-codex-acp').click();
-    await expect(page.getByTestId('app-settings-runtime-codex-acp')).toHaveAttribute('data-runtime-row-state', 'ready');
+    await expect(page.getByTestId('agents-plate-codex-acp')).toHaveAttribute('data-runtime-row-state', 'ready');
     await page.getByTestId('app-settings-runtime-chat-codex-acp').click();
     const panel = page.getByTestId('acp-chat-panel');
     await expect(panel).toBeVisible();

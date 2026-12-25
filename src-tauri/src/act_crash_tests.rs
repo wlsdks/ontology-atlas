@@ -15,6 +15,9 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
+use crate::acp::conversations::tests::scenes::{
+    answer_scene, choice_scene, end_scene, prompt_scene, start_scene,
+};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -39,11 +42,16 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
+    ("agent_choice", choice_scene),
+    ("agent_end", end_scene),
+    ("agent_prompt", prompt_scene),
+    ("agent_start", start_scene),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
+    ("request_answer", answer_scene),
     ("server_stop", stop_scene),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
@@ -143,6 +151,8 @@ impl NextAtlas {
         app.manage(started_work::StartedWork::new(
             crate::STARTED_WORK,
             terminal_host::Terminals::default(),
+            agent_accounts::Accounts::default(),
+            terminal_host::SignIns::default(),
         ));
         app.manage(door.clone());
         let mut catalogue = CatalogueBuilder::with_door(door);

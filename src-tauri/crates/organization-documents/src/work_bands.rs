@@ -30,6 +30,14 @@ pub struct HeldDocument {
     pub also_in: Vec<String>,
 }
 
+/// A job a person taught the AI for a work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BandJob {
+    /// The path of its file.
+    pub path: String,
+    pub title: String,
+}
+
 /// A work that is part of no other, and what belongs to it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WorkBand {
@@ -37,6 +45,8 @@ pub struct WorkBand {
     /// The work itself, its steps in their order, then its decisions, systems, commitments and
     /// goals, each by slug.
     pub holds: Vec<HeldDocument>,
+    /// The jobs whose files say they are this work ([`crate::tell_taught_jobs`]).
+    pub jobs: Vec<BandJob>,
 }
 
 /// The folder by its work.
@@ -434,6 +444,7 @@ fn band(folder: &Folder<'_>, work: usize, documents: Vec<(usize, Vec<String>)>) 
     WorkBand {
         work: folder.slug(work).to_string(),
         holds,
+        jobs: Vec::new(),
     }
 }
 
@@ -481,6 +492,7 @@ mod tests {
             retired: None,
             claims: Vec::new(),
             claim_ids: Vec::new(),
+            ruling: None,
         }
     }
 

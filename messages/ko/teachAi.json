@@ -12,10 +12,19 @@
     "progress": "{of}건 중 {done}건",
     "new": "새 업무",
     "all": "업무 {count}",
-    "menu": "{job} 메뉴"
+    "menu": "{job} 메뉴",
+    "unlink": "조직의 업무와 연결 끊기"
   },
   "first": {
     "question": "어떤 업무를 가르칠까요?",
+    "questionFor": "{work}, 어떻게 하나요?",
+    "leftOut": "자료마다 답이 달라서 뺐어요: {subjects}. 맞는 것을 알면 적어 주세요.",
+    "cameFrom": "나머지는 방금 보던 {work}에서 가져왔어요.",
+    "cameFromAll": "방금 보던 {work}에서 가져왔어요.",
+    "keptTyped": "적던 글이 있어서 그대로 뒀어요.",
+    "fillInstead": "{work} 내용으로 바꾸기",
+    "already": "{work}, 이미 가르쳤다면",
+    "pickJob": "가르친 업무 고르기",
     "placeholder": "예: 손님이 물어보면 견적서 써 주기. 명함 200장은 15,000원이에요.",
     "quotes": "견적서 쓰기",
     "report": "주간 보고 쓰기",
@@ -155,6 +164,9 @@
     "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
     "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요.",
     "renamed": "이름을 바꿨어요",
+    "linked": "{job}: {work}에 연결했어요",
+    "unlinked": "{job}: 연결을 끊었어요",
+    "replaced": "적던 글을 {work} 내용으로 바꿨어요",
     "removed": "업무를 삭제했어요",
     "removedLine": "삭제한 업무",
     "letGo": "되돌리기 닫기"

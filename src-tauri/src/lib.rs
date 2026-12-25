@@ -125,6 +125,10 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
     );
+    acp::conversations::operations::register(
+        catalogue,
+        &acp::conversations::Conversations::of(app),
+    );
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),
@@ -152,9 +156,38 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             harness_conflicts::holds_secrets,
-            git::environment_before_hardening,
+            STARTED_WORK.environment,
         ),
     );
+}
+
+/// The conversations with agents, with what each needs of the other modules.
+fn conversations_of(app: &tauri::AppHandle) -> acp::conversations::Conversations {
+    acp::conversations::Conversations::begun_with(acp::conversations::NeedsOfConversations {
+        programs: std::sync::Arc::new(app.clone()),
+        agents: acp::session::hosted_agents::HostedAgents::of(app),
+        door: app.state::<act_door::Door>().inner().clone(),
+        check: std::sync::Arc::new(checked_document),
+    })
+}
+
+fn checked_document(
+    vault: &str,
+    call: &turn_judge::HostedCall<'_>,
+) -> acp::conversations::DocumentCheck {
+    use acp::conversations::DocumentCheck;
+    use organization::agent_write::AgentWrite;
+    match organization::agent_write::check(vault, call) {
+        AgentWrite::OfNoDocument => DocumentCheck::NotOne,
+        AgentWrite::Fits(document) => DocumentCheck::Fits(document),
+        AgentWrite::Refused(problems) => {
+            let problems = agent_protocol::Json::written(&problems);
+            problems.map_or(DocumentCheck::Unread, |problems| {
+                DocumentCheck::Refused(turn_engine::RefusedBecause::Problems { problems })
+            })
+        }
+        AgentWrite::Unread => DocumentCheck::Unread,
+    }
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -259,6 +292,7 @@ pub fn run() {
     }
 
     let terminals = terminal_host::Terminals::default();
+    let sign_ins = terminal_host::SignIns::default();
     let mut builder = tauri::Builder::default();
 
     // First plugin, as it requires: a second launch focuses the existing window, or two
@@ -341,7 +375,14 @@ pub fn run() {
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(CONCEPT_CODE)
         .manage(terminals.clone())
-        .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
+        // One for both, as two questions at once could renew one sign-in and lose it.
+        .manage(sign_ins.clone())
+        .manage(started_work::StartedWork::new(
+            STARTED_WORK,
+            terminals,
+            agent_accounts::Accounts::of_the_app(),
+            sign_ins,
+        ))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -368,7 +409,8 @@ pub fn run() {
                     .forget_page();
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                agent_undo::end_open_turns();
+                let conversations = acp::conversations::Conversations::of(webview.app_handle());
+                agent_undo::end_open_turns(|session| conversations.hold(session));
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -399,7 +441,14 @@ pub fn run() {
                 git::find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
+            app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
+                let accounts = agent_accounts::Accounts::of_the_app();
+                accounts.keep_in(&store.join("agent-accounts"));
+                #[cfg(target_os = "macos")]
+                if let Some(home) = crate::home::home_folder() {
+                    accounts.look_in(home, terminal_profiles::terminal_profile_homes);
+                }
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
@@ -413,6 +462,7 @@ pub fn run() {
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
+                    terminal_host::Terminals::clear_what_a_crash_left();
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -545,6 +595,20 @@ pub fn run() {
             app_shell::started_work::started_work_take_off,
             app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,
+            app_shell::agent_accounts::agent_sign_in,
+            app_shell::agent_accounts::agent_accounts_list,
+            app_shell::agent_accounts::agent_accounts_find,
+            app_shell::agent_accounts::agent_accounts_choose_folder,
+            app_shell::agent_accounts::agent_accounts_add,
+            app_shell::agent_accounts::agent_accounts_rename,
+            app_shell::agent_accounts::agent_accounts_accept,
+            app_shell::agent_accounts::agent_accounts_open_new_tasks_on,
+            app_shell::agent_accounts::agent_accounts_use_in_project,
+            app_shell::agent_accounts::agent_accounts_take_off,
+            app_shell::agent_accounts::agent_accounts_put_back,
+            app_shell::agent_accounts::agent_accounts_repick,
+            app_shell::agent_accounts::agent_accounts_show_folder,
+            app_shell::agent_accounts::started_work_repick_account,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -899,6 +963,8 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
+    holds_conversation: work_status::holds_conversation,
+    own_status_line: harness_scopes::own_status_line,
 };
 
 const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
@@ -979,6 +1045,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<transports::page::PageStreams>()
                 .forget_page(&label);
+            acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }

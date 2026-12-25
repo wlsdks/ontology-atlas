@@ -3,6 +3,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 pub(crate) mod act_door;
+pub(crate) mod agent_accounts;
 pub(crate) mod app_log;
 pub(crate) mod concept_code_file;
 pub(crate) mod deep_link;
