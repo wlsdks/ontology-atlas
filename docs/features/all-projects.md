@@ -1,7 +1,7 @@
 ---
 title: All projects
 doc_type: feature
-status: planned
+status: draft
 area: projects
 routes: [/all-projects]
 ---
