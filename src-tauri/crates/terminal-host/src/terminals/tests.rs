@@ -1330,7 +1330,11 @@ fn ctrl_c_in_a_slow_startup_file_is_told_from_a_line_that_ran() {
         let is_settled = || screen.ends() > 0 || !is_starting();
         until("a settled line", is_settled, || screen.text());
         thread::sleep(Duration::from_millis(300));
-        let has_run = screen.text().contains("started with");
+        let has_run = || screen.text().contains("started with");
+        // On a busy computer the program is running well before its first word.
+        let agrees = || is_starting() || has_run();
+        until("the word of a line that ran", agrees, || screen.text());
+        let has_run = has_run();
         println!("{shell}: Ctrl+C in a startup file, and the line ran: {has_run}");
         assert_eq!(is_starting(), !has_run, "{}", screen.text());
     }
