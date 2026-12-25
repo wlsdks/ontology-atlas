@@ -140,8 +140,22 @@ fn write(repo: &Path, name: &str, text: &str) {
     fs::write(file, text).expect("a file");
 }
 
+/// Of a file or a folder. Windows sets a time only through a handle opened for it, and opens a folder
+/// only when told to.
 fn set_time(path: &Path, to: SystemTime) {
-    let open = File::open(path).and_then(|open| open.set_modified(to));
+    let mut opening = File::options();
+    #[cfg(unix)]
+    opening.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        opening
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    let open = opening.open(path).and_then(|open| open.set_modified(to));
     open.expect("the time is set");
 }
 
