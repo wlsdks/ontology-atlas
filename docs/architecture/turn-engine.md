@@ -336,6 +336,7 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 | Loses a cancel written behind half a line, as Claude does | as for Claude | not kept |
 | Goes on with a command it left running after the turn's answer, and tells its end | no turn is opened for it | `work-after-the-turn` |
 | Asks for a tool of a tool server only when the tool does not call itself read-only; the request has no title | the title comes from the call told before it | `tool-server-calls` |
+| Asks before a write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask for that server, and the server is made to ask, in one setting (`acp/launch/codex_config.rs`). One question is left, with its call | not kept |
 | Says of itself `active`, `waitingOnApproval` or `idle` (`session_info_update`) | the state shown may come from it instead of from silence | every one |
 | Ends within 250 ms when only the adapter is killed | the group is ended all the same | `killed-while-text-streams` |
 

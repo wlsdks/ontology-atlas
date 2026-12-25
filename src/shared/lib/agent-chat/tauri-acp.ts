@@ -149,11 +149,15 @@ export async function prepareAcpAdapter(
  * `fixId` starts a conversation for one workarounds fix: `cwd` must be that fix's worktree or its
  * base, its edits inside them answer `allow-inside-fix-worktree`, and its agent starts as
  * `acpFixAgentStart` says. Without it the session is an ordinary vault conversation.
+ *
+ * `vaultServerAsks`: the session will be given Atlas's server with its own question before a write
+ * on, so the program need not ask too. Saying so for a session that gets no such server keeps Codex
+ * from opening it.
  */
 export async function startAcpSession(
   runtimeId: string,
   cwd: string,
-  fixId: string | null = null,
+  { fixId = null, vaultServerAsks = false }: { fixId?: string | null; vaultServerAsks?: boolean } = {},
 ): Promise<string | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
@@ -161,7 +165,7 @@ export async function startAcpSession(
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
   let sessionId: string;
   try {
-    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, onEvent });
+    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, vaultServerAsks, onEvent });
   } catch (error) {
     closeStream(stream);
     throw error;
