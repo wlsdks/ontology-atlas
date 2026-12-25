@@ -367,7 +367,7 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
   const list = page.getByTestId("monitor-disk-rule-select-listbox");
   await expect(list).toContainText("without asking");
   await list.getByRole("option", { name: "Below 200 GB" }).click();
-  await expect(rule).toContainText("Clear by itself below 200 GB free");
+  await expect(choice).toHaveText("Below 200 GB");
   await expect(diskLine(page)).toHaveText("Watching the disk");
   await expect(diskAct(page)).toHaveCount(0);
   await page.getByTestId("monitor-tab-worktrees").click();

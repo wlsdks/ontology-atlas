@@ -448,8 +448,7 @@
     },
     "low": "磁盘剩余 <figure>{free}</figure> GB",
     "rule": {
-      "off": "空间不足时自动清除",
-      "on": "剩余不足 {size} GB 时自动清除",
+      "label": "空间不足时自动清除",
       "stateOff": "关闭",
       "choice": "不足 {size} GB 时",
       "consent": "先清除下次构建最用不到的，不再询问。",

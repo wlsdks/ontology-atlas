@@ -448,8 +448,7 @@
     },
     "low": "디스크 <figure>{free}</figure> GB 남음",
     "rule": {
-      "off": "공간이 모자라면 알아서 비우기",
-      "on": "{size} GB 아래로 줄면 알아서 비우기",
+      "label": "공간이 모자라면 알아서 비우기",
       "stateOff": "끔",
       "choice": "{size} GB 아래로 줄면",
       "consent": "다음 빌드에 덜 필요한 것부터 묻지 않고 비워요.",

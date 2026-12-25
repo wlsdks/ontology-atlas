@@ -140,7 +140,7 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Rule on, nothing done yet | Disk checked just now | Your code stays. | None |
 | Rule could not check | Disk not checked for {age} | The same | None |
 
-- **Rule row:** Clear by itself when space runs short; on: Clear by itself below {size} GB free. **Its list:** What the
+- **Rule row:** Clear by itself when space runs short, with the choice at its end: Off, or Below {size} GB. **Its list:** What the
   next build needs least goes first, without asking. In this repository, while Atlas is open.
 - **Toolbar and notice:** Disk {free} GB left. The notice adds: No build output left to clear. Builds may stop soon.
 
@@ -233,6 +233,6 @@ None.
 - 2026-12-25: the security review of the rule ran it on made-up repositories. **Off** in the seconds before the first folder's
   turn did not end a clear, and a clear that was stopped, or whose space showed late or never, went on to whole folders.
   Now the rule and the grant are asked again before each folder, and whole folders go only after the first step ended by
-  itself, 30 seconds passed and free space grew. The rule belongs to the repository, whichever worktree is open, and goes with
-  the grant. A try that did not help is told in the block, and a folder too small to clear is not begun again for a day,
+  itself, 30 seconds passed and free space grew. The rule belongs to the repository, whichever worktree is open, and does
+  nothing without the grant; the choice stays, since a grant not read yet looks like none. A try that did not help is told in the block, and a folder too small to clear is not begun again for a day,
   because each try costs two lines of a log that keeps only its newest part.

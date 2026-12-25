@@ -23,7 +23,7 @@ export function DiskRuleRow({ rule, isRefused }: { rule: BuildOutputRuleTold; is
   ];
   return (
     <div data-testid="monitor-disk-rule" data-keeps-free={keepsFree ?? OFF} className="mt-2 flex h-7 items-center justify-between gap-4 text-[color:var(--color-text-secondary)]">
-      <span id={words} role={isRefused ? 'alert' : undefined}>{isRefused ? t('refused') : keepsFree === null ? t('off') : t('on', { size: amountGb(keepsFree) })}</span>
+      <span id={words} role={isRefused ? 'alert' : undefined}>{t(isRefused ? 'refused' : 'label')}</span>
       <Select size="sm" quiet className="-mr-1.5 flex-none" ariaLabelledby={words} data-testid="monitor-disk-rule-select"
         value={keepsFree ?? OFF} options={options} groups={[{ id: GROUP, label: t('consent'), description: t('whileOpen') }]}
         onChange={value => { if (value !== (keepsFree ?? OFF)) void pressRule(value === OFF ? null : (value as Amount)); }} />

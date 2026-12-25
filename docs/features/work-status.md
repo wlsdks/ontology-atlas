@@ -325,7 +325,7 @@ nothing is read while the page is hidden, and the amount is measured again each 
 
 **Clear by itself when space runs short**, the row under the note, is off until the person picks an
 amount from its list (below 100, 200 or 300 GB free; 25, 50 or 100 on a disk under 500 GB), which says
-first that it does not ask. It holds for this repository, whichever of its worktrees is open, and ends when its folder leaves Atlas's list. Atlas then looks at the disk each minute
+first that it does not ask. It holds for this repository, whichever of its worktrees is open, and does nothing while its folder is off Atlas's list. Atlas then looks at the disk each minute
 while it is open, on any screen. Under the amount it clears what a press would, one folder at a time, what the
 next build needs least first, and ends once the amount is free. There is no **Clear** then; the line says when it
 last cleared and how much more is free, or **Watching the disk**, or how long the disk could not be

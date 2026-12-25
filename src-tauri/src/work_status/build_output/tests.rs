@@ -1300,7 +1300,7 @@ fn space_that_shows_late_costs_no_whole_folder() {
     with_free(&desk, 96);
     let computer = Arc::clone(&desk.computer);
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
-        *computer.stuck_at.lock().unwrap() = Some((97_000_000_000, 9));
+        *computer.stuck_at.lock().unwrap() = Some((97_000_000_000, 20));
     }));
     desk.check();
     *desk.computer.at_size.lock().unwrap() = None;
@@ -1409,13 +1409,10 @@ fn a_repository_taken_off_the_list_is_left_alone() {
         let _elsewhere = crate::vault::EnforcedScope::granting(&[]);
         desk.check();
     }
-    desk.check();
     assert!(profile.join("incremental").exists());
-    assert_eq!(
-        desk.rule()["keepsFree"],
-        Value::Null,
-        "chosen anew or not at all"
-    );
+    assert_eq!(desk.rule()["keepsFree"], "gb100", "the choice stands");
+    desk.check();
+    assert!(!profile.join("incremental").exists(), "granted again");
 }
 
 #[test]

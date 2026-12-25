@@ -19,7 +19,6 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::super::asked_repository::AskedRepository;
 use super::super::operations::{BuildOutputClear, BuildOutputClearInput};
 use super::super::running::Running;
-use super::super::unread::Unread;
 use super::rule::Rule;
 use super::{BuildOutput, BuildOutputStep, ClearEnding, FolderNotCleared, this_moment};
 
@@ -51,7 +50,7 @@ impl Watched {
     }
 }
 
-/// Begins the watch, which ends with Atlas.
+/// Begins the watch, which ends with Atlas. The grants and the act log come first.
 pub(crate) fn watch_from_now_on<R: Runtime>(app: &AppHandle<R>) {
     let build_output = BuildOutput::of(app);
     if build_output.0.computer.is_none() {
@@ -111,14 +110,12 @@ impl BuildOutput {
     }
 
     fn check(&self, repository: &Path, rule: &Rule, door: &Door, running: &dyn Fn() -> Running) {
-        let root = match self.granted_folder(repository, rule) {
-            Ok(root) => root,
-            Err(Unread::Ungranted) => return self.forget(repository),
-            Err(_) => return,
-        };
         let known = self.now().watched.get(repository).copied();
         // Gone where the rule was changed meanwhile: the next check begins anew.
-        let (Some(mut watched), Some(free)) = (known, self.free_of(&root)) else {
+        let (Some(mut watched), Some(root)) = (known, self.granted_folder(repository, rule)) else {
+            return;
+        };
+        let Some(free) = self.free_of(&root) else {
             return;
         };
         let keep = KeepFree::gigabytes(rule.amount.gigabytes());
@@ -154,28 +151,17 @@ impl BuildOutput {
     }
 
     /// A folder of `repository` that the person grants now: the one a page opened last, or the one that
-    /// was open when the rule was set.
-    fn granted_folder(&self, repository: &Path, rule: &Rule) -> Result<PathBuf, Unread> {
+    /// was open when the rule was set. `None` leaves the rule as it is: a folder off the list and one whose
+    /// repository Git did not name in time read alike.
+    fn granted_folder(&self, repository: &Path, rule: &Rule) -> Option<PathBuf> {
         let opened = self.now().opened.get(repository).cloned();
-        let mut refused = Unread::Ungranted;
-        for folder in opened.iter().chain([&rule.folder]) {
+        let mut folders = opened.iter().chain([&rule.folder]);
+        folders.find_map(|folder| {
             let asked = AskedRepository::from(folder.to_string_lossy().into_owned());
-            match asked.granted() {
-                Ok(root) if repository_folder(&root) == repository => return Ok(root),
-                // Another repository stands there now: the rule was not set for it.
-                Ok(_) | Err(Unread::Ungranted) => {}
-                Err(unread) => refused = unread,
-            }
-        }
-        Err(refused)
-    }
-
-    /// The rule goes with the grant: the same folder chosen again later starts without one.
-    fn forget(&self, repository: &Path) {
-        if self.0.rules.set(repository, None).is_err() {
-            log::warn!("the rule for build output of a folder off the list was not removed");
-        }
-        self.now().watched.remove(repository);
+            let root = asked.granted().ok()?;
+            // Another repository may stand there now, for which no rule was set.
+            (repository_folder(&root) == repository).then_some(root)
+        })
     }
 
     /// False once the person changed the rule: what follows is for the next check, by the new one.

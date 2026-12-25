@@ -365,6 +365,7 @@ pub fn run() {
             vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
+            work_status::build_output::watch_from_now_on(app.handle());
             if let Some(store) = app_data {
                 let launched = webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
@@ -780,7 +781,6 @@ pub fn run() {
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
-    work_status::build_output::watch_from_now_on(app.handle());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
     #[cfg(target_os = "macos")]

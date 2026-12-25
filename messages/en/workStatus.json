@@ -448,8 +448,7 @@
     },
     "low": "Disk <figure>{free}</figure> GB left",
     "rule": {
-      "off": "Clear by itself when space runs short",
-      "on": "Clear by itself below {size} GB free",
+      "label": "Clear by itself when space runs short",
       "stateOff": "Off",
       "choice": "Below {size} GB",
       "consent": "What the next build needs least goes first, without asking.",
