@@ -33,7 +33,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
 const recordedByRust = (command: string) =>
   JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
 
-/** Git's answers as Rust recorded them (`src-tauri/src/git/tests/`). */
+/** Git's answers as Rust recorded them (`src-tauri/crates/git-review/src/tests/`). */
 const GIT_RECORDED = {
   incoming: recordedByRust("git_incoming")[0].answer as Record<string, unknown>,
   repositoryChanges: recordedByRust("git_repository_changes") as { state: string; answer: { total: number } | null }[],
