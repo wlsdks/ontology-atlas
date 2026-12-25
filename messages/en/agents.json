@@ -356,7 +356,7 @@
     "add": {
       "action": "Add account",
       "here": "Accounts already signed in on this computer.",
-      "elsewhereWhat": "If that app changes the sign-in or deletes the folder, it changes here too, and the name shown can lag behind.",
+      "elsewhereWhat": "Another app manages this folder. If you change the sign-in there, it changes here too.",
       "looking": "Looking for accounts signed in on this computer…",
       "none": "No other account was found. If you signed in with another folder, choose that folder.",
       "use": "Add",
@@ -379,7 +379,7 @@
     "usage": {
       "fiveHour": "5-hour",
       "weekly": "Weekly",
-      "afterAnswer": "Usage appears after an answer",
+      "afterAnswer": "No usage received yet",
       "none": "No usage came for this account",
       "codex": "Codex usage can't be shown yet"
     },
@@ -406,7 +406,7 @@
       "plain": "Chat with {agent} in this app."
     },
     "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",
-    "signInEnded": "This account's sign-in has ended",
+    "signInEnded": "Start a new task with this account and type <command></command> to sign in again",
     "askAgain": "Check again",
     "checkSignIn": "Check the sign-in again",
     "signInChanged": "This account's sign-in has changed",

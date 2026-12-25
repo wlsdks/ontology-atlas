@@ -65,7 +65,7 @@ export function ClaudeAccounts({ accounts, headsId }: { accounts: AgentAccounts;
       case 'signedOut':
         return account.isComputer
           ? { says: t.rich('signInByTerminal', { command: () => <Code>claude</Code> }) }
-          : { says: t('signInEnded'), press: <TextPress lead data-testid="agents-account-ask-again" onClick={() => accounts.askAgain(account.id)}>{t('askAgain')}</TextPress> };
+          : { says: t.rich('signInEnded', { command: () => <Code>/login</Code> }), press: <TextPress lead data-testid="agents-account-ask-again" onClick={() => accounts.askAgain(account.id)}>{t('askAgain')}</TextPress> };
       case 'switched':
         return { says: t('signInChanged'), press: <TextPress lead data-testid="agents-account-accept" busy={busyWith(account, 'accept')} onClick={() => accounts.accept(account.id)}>{t('accept')}</TextPress> };
       case 'folderGone':

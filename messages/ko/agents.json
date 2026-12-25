@@ -356,7 +356,7 @@
     "add": {
       "action": "계정 추가",
       "here": "이 컴퓨터에 이미 로그인된 계정이에요.",
-      "elsewhereWhat": "그 앱이 로그인을 바꾸거나 폴더를 지우면 여기서도 바뀌고, 보이는 계정 이름은 늦게 바뀔 수 있어요.",
+      "elsewhereWhat": "다른 앱이 관리하는 폴더예요. 거기서 로그인을 바꾸면 여기서도 바뀌어요.",
       "looking": "이 컴퓨터에 로그인된 계정을 찾는 중…",
       "none": "다른 계정을 찾지 못했어요. 다른 폴더에 로그인해 두었다면 그 폴더를 골라 주세요.",
       "use": "추가",
@@ -379,7 +379,7 @@
     "usage": {
       "fiveHour": "5시간",
       "weekly": "주간",
-      "afterAnswer": "답을 받으면 사용량이 보여요",
+      "afterAnswer": "아직 받은 사용량이 없어요",
       "none": "이 계정의 사용량은 받지 못했어요",
       "codex": "Codex 사용량은 아직 볼 수 없어요"
     },
@@ -406,7 +406,7 @@
       "plain": "앱 안에서 {agent}와 대화해요."
     },
     "signInByTerminal": "터미널에서 <command></command>를 열어 로그인하면 여기에 보여요",
-    "signInEnded": "이 계정의 로그인이 끝났어요",
+    "signInEnded": "이 계정으로 새 일을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
     "askAgain": "다시 확인",
     "checkSignIn": "로그인 다시 확인",
     "signInChanged": "이 계정의 로그인이 바뀌었어요",

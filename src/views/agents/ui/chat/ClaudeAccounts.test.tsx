@@ -76,7 +76,7 @@ it('offers no choice for one account, and no heads over columns that hold no fig
 
 it.each([
   ['another account', says({ is: 'signedIn', address: 'kim@else.example' }, { before: 'sam@work.example' }), words.signInChanged],
-  ['nobody', says({ is: 'signedOut' }), words.signInEnded],
+  ['nobody', says({ is: 'signedOut' }), '/login'],
   ['a key', says({ is: 'key', name: 'ANTHROPIC_API_KEY' }), 'ANTHROPIC_API_KEY'],
 ])('shows no figure of an account where %s is signed in now', async (_who, seen, said) => {
   await show({ whoIsSignedIn: who({ computer: atHome, [workAccount]: seen }) });

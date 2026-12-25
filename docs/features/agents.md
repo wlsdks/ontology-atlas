@@ -50,7 +50,7 @@ again** stands in the line of the other agents.
 terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time it starts anew; brighter from 70 %, amber from 85 %. The two heads show only while a row has a
 figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
-account; before a figure came the row says when one does. With two accounts or more, a radio picks the one new tasks open
+account; without one the row says that none came yet. With two accounts or more, a radio picks the one new tasks open
 with; a task that runs keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once above the rows. A signed-out account is asked again by itself when the person comes back to

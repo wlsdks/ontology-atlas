@@ -128,7 +128,7 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | Asking (*words only*) | the address last accepted, grey and without a dot; `checking` when there is none; after 20 s `noAnswer`. The row still fills when the answer comes | go on. Start asks anew |
 | Checking before a start, in a task (*words only*) | `taskAccount.checking` | End |
 | A start that the check refused, in a task (*words only*) | `taskAccount.notStarted`, with one of `notChecked`, `otherAccount`, `keyUsed`, `noProgram`, `tooOld`, `scriptDecides` | `tryAgain`, which is Continue; `manage` |
-| Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
+| Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start opens the tool, which does not ask: it answers the message with "Please run /login". In Agents `signInEnded` says to type that |
 | The terminal's own account signed out, in Agents | `signedOut`, and `signInByTerminal` in the figures' place | sign in where they always do; Atlas asks again by itself when they come back to the window. A press that opens a terminal comes with slice 5 |
 | Another account than the one last accepted | amber dot, the new address, `before`; `signInChanged` in the list and under the box; no figure | `accept`; in the box `startSwitched`, or another account |
 | A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, `keyForAll` once above the list, with the radios off | start on the terminal's account, on the key. A listed one starts nothing |
@@ -227,7 +227,7 @@ two Console sign-ins apart. A permission mode, start arguments and a trial messa
 - **Nothing opens although all is well**, because `claude` is known to an alias only, as an older installer left it, or a shell
   takes over 25 s. The row says so, and the terminal's own account stays offered.
 - **The address shown is not the account used**, because the tool reports a cached copy and another app can swap the sign-in.
-  `add.elsewhereWhat` says it can lag, and nothing on screen says who is billed.
+  `add.elsewhereWhat` says that another app manages the folder, and nothing on screen says who is billed.
 - **A sign-in is lost and Atlas is blamed.** So questions are rare and never ended; before Claude Code 2.1.317 Atlas does not
   ask. A tool that hangs therefore holds the next question back, a minute at most, and a start pressed meanwhile may answer that
   the account could not be checked. A shell that hangs before the tool does not: it is ended first.
@@ -286,3 +286,6 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
   rows, then its chat. It replaces the list and its page of lines. The chat's row names the address of the chat's own sign-in. That is new for the page: Rust takes it from the answer of
   `claude auth status` it already asks for in Atlas's folder, hands it over with the setup plan, and stores and logs it nowhere. A
   terminal's own `CLAUDE_CONFIG_DIR` question and this one stay two questions. Not joined yet: Work's box and its usage line.
+- 2026-12-25: tried with Claude Code 2.1.358 in a made-up home without a network: in a folder that was set up before and is signed
+  out, it does not ask for a sign-in. It takes the first message, answers "Not logged in · Please run /login" and leaves the message
+  unanswered. The row in Agents says so now; Work has to say that the message must be sent again.

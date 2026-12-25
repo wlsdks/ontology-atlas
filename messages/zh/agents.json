@@ -356,7 +356,7 @@
     "add": {
       "action": "添加账户",
       "here": "这台电脑上已登录的账户。",
-      "elsewhereWhat": "如果该应用更改登录或删除文件夹，这里也会随之改变，显示的账户名称可能会滞后更新。",
+      "elsewhereWhat": "这个文件夹由其他应用管理。在那里更改登录后，这里也会随之更改。",
       "looking": "正在查找这台电脑上已登录的账户…",
       "none": "没有找到其他账户。如果您在其他文件夹中登录过，请选择该文件夹。",
       "use": "添加",
@@ -379,7 +379,7 @@
     "usage": {
       "fiveHour": "5 小时",
       "weekly": "每周",
-      "afterAnswer": "收到回答后会显示用量",
+      "afterAnswer": "尚未收到用量",
       "none": "未收到此账户的用量",
       "codex": "暂时无法查看 Codex 用量"
     },
@@ -406,7 +406,7 @@
       "plain": "在应用中与 {agent} 对话。"
     },
     "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",
-    "signInEnded": "此账户的登录已结束",
+    "signInEnded": "用此账户开始新任务，然后输入 <command></command>，即可重新登录",
     "askAgain": "重新检查",
     "checkSignIn": "重新检查登录",
     "signInChanged": "此账户的登录已更改",
