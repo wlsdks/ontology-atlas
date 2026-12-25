@@ -7,10 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
 import { repositoryFiles } from '../../helpers/repository-files';
+import { shippedRust } from '../../helpers/shipped-rust';
 import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '@/widgets/app-settings-menu/model/outbound-paths';
 
 /** A host the code names that no outbound row lists, each with its reason. */
-const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = [];
+const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = [
+  { host: 'code.claude.com', reason: 'the documentation a row of Harness names; a person opens it in their browser, and Atlas asks it nothing' },
+];
 
 const ROOT = process.cwd();
 /** The app's sources and those of each crate cut from it. */
@@ -52,7 +55,7 @@ function productionRustHosts(files = appRustFiles()): Map<string, string[]> {
   for (const [rustRoot, file] of files) {
     if (isTestModuleFile(file, rustRoot)) continue;
     const source = readFileSync(file, 'utf8');
-    const production = source.split('#[cfg(test)]')[0] ?? '';
+    const production = shippedRust(source);
     for (const match of production.matchAll(HOST_PATTERN)) {
       const host = match[1]!.toLowerCase();
       hosts.set(host, [...(hosts.get(host) ?? []), relative(ROOT, file)]);
@@ -104,7 +107,7 @@ describe('outbound inventory', () => {
         'engine.rs': '#[cfg(test)] mod tests { mod cancellation; }\nmod network;',
         'engine/tests/cancellation.rs': 'const URL: &str = "https://inline-test.invalid";',
         'engine/network.rs': 'const URL: &str = "https://production.invalid";',
-        'legacy/mod.rs': '#[cfg(test)] mod tests;',
+        'legacy/mod.rs': '#[cfg(test)] mod tests;\nconst URL: &str = "https://below-a-test-item.invalid";',
         'legacy/tests.rs': 'const URL: &str = "https://file-test.invalid";',
         'unresolved/worker.rs': 'const URL: &str = "https://unresolved.invalid";',
         'lib.rs': '#[cfg(test)]\nmod checks;\nmod named;',
@@ -118,7 +121,7 @@ describe('outbound inventory', () => {
         writeFileSync(path, contents);
       }
       expect([...productionRustHosts(rustFiles(root).map((file) => [root, file] as const)).keys()].sort()).toEqual([
-        'named-production.invalid', 'production.invalid', 'unresolved.invalid',
+        'below-a-test-item.invalid', 'named-production.invalid', 'production.invalid', 'unresolved.invalid',
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
