@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
+import { JOINED_BLOCK_CLASS, PART_FOCUS_CLASS } from './joined-block';
 import { MorePorts } from './MorePorts';
 import type { AppPorts } from './port-lines';
 import { RESOURCE_FORM, type ResourceSize } from './resource-form';
@@ -12,7 +13,7 @@ const PORTS_IN_ONE_COLUMN = 3;
 const PORTS_IN_TWO_COLUMNS = 7;
 const SHOWN_BESIDE_A_COUNT = 6;
 
-/** The ports of apps and of macOS, which nothing here stops: a cell for each app. */
+/** The ports of apps and of macOS, which nothing here stops: a cell for each app. Each cell draws the line around itself on the block's ground, so a place without a cell is ground too. */
 export function AppCells({ apps, size, dim, underServers, nowMs }: { apps: readonly AppPorts[]; size: ResourceSize; dim: boolean; underServers: boolean; nowMs: number }) {
   const t = useTranslations('workStatus');
   const openFor = useOpenFor({ short: size === 's' });
@@ -20,13 +21,13 @@ export function AppCells({ apps, size, dim, underServers, nowMs }: { apps: reado
   return (
     <>
       <h3 id={heading} className={cn('mb-2 text-label leading-label text-[color:var(--color-text-tertiary)]', underServers && 'mt-4')}>{t('resources.apps')}</h3>
-      <ul aria-labelledby={heading} className={cn('grid gap-1', dim && 'opacity-55')} style={{ gridTemplateColumns: `repeat(${RESOURCE_FORM[size].appCells}, minmax(0, 1fr))` }}>
+      <ul aria-labelledby={heading} className={cn(JOINED_BLOCK_CLASS, 'bg-[color:var(--color-elevated)]', dim && 'opacity-55')} style={{ gridTemplateColumns: `repeat(${RESOURCE_FORM[size].appCells}, minmax(0, 1fr))` }}>
         {apps.map(({ key, ports, holder, tool, name, folders, startedAtMs }) => {
           const what = name ?? t(`load.tool.${tool}`);
           const shown = ports.length > PORTS_IN_TWO_COLUMNS ? SHOWN_BESIDE_A_COUNT : ports.length;
           return (
             <li key={key} tabIndex={-1} data-testid="monitor-port" data-port-line={key} data-port={ports[0]}
-              className={cn('h-18 overflow-hidden whitespace-nowrap rounded-card bg-[color:var(--color-elevated)] px-3 py-2 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', ports.length > PORTS_IN_ONE_COLUMN && 'col-span-2')}>
+              className={cn(PART_FOCUS_CLASS, 'h-18 whitespace-nowrap px-3 py-2 text-[color:var(--color-text-secondary)] ring-1 ring-[color:var(--color-panel)]', ports.length > PORTS_IN_ONE_COLUMN && 'col-span-2')}>
               <div className="flex gap-2 font-mono font-[var(--font-weight-emphasis)] tabular-nums">
                 {ports.slice(0, shown).map(port => <span key={port}>{port}</span>)}
                 <MorePorts ports={ports.slice(shown)} />

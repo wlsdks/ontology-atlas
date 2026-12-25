@@ -9,6 +9,7 @@ import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import { useFrozen } from '../sessions/use-frozen';
 import { AppCells } from './AppCells';
+import { JOINED_BLOCK_CLASS, PART_FOCUS_CLASS } from './joined-block';
 import { appPortsOf, isServer, portsText, withKeptLines, type PortLine } from './port-lines';
 import { EMPTY_GROUND, memoryText, RESOURCE_FORM, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
@@ -151,7 +152,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
       </h2>
       {shown === null || shown.length === 0 ? <p className="text-[color:var(--color-text-tertiary)]">{shown === null ? notRead : t('resources.noPorts')}</p> : null}
       {servers.length > 0 ? (
-        <ul className="grid gap-1">
+        <ul className={cn(JOINED_BLOCK_CLASS, 'grid-cols-1')}>
           {servers.map(line => {
             const { session } = line;
             const outcome = standing.get(line.key) ?? null;
@@ -162,7 +163,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
             const marked = session !== null && session.key === selected?.key;
             return (
               <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={marked || undefined}
-                className="relative overflow-hidden rounded-card text-[color:var(--color-text-secondary)] outline-hidden focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-card focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]"
+                className={cn(PART_FOCUS_CLASS, 'text-[color:var(--color-text-secondary)]')}
                 style={{ background: marked ? MARKED_GROUND : EMPTY_GROUND }}>
                 <ServerBar line={line} said={stopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} size={size} dim={dim} nowMs={nowMs} action={
                   asked ? <span aria-hidden className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), SMALL_BUTTON_CLASS, 'invisible')}>{stopLabel}</span>

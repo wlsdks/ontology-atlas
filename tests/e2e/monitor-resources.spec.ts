@@ -181,10 +181,11 @@ for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const)
       await openResources(page, withLoad(CALM, { ports: longestNames() }), { width, height, locale });
       const escaped = await page.getByTestId("monitor-port").evaluateAll((rows) => rows.flatMap((row) => {
         const room = row.getBoundingClientRect();
+        const edge = row.closest("section")!.getBoundingClientRect().right;
         return [...row.querySelectorAll("span:not(.sr-only), p, button")]
           .filter((part) => {
             const box = part.getBoundingClientRect();
-            return box.width > 0 && (box.right > room.right + 0.5 || box.bottom > room.bottom + 0.5 || box.top < room.top - 0.5);
+            return box.width > 0 && (box.right > Math.min(room.right, edge) + 0.5 || box.bottom > room.bottom + 0.5 || box.top < room.top - 0.5);
           })
           .map((part) => part.textContent);
       }));

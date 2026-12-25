@@ -338,7 +338,7 @@ A clear of its own is told in a message on whatever screen is open (**Build cach
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
 toolbar figure stands under a tenth of the disk.
 
-Then the ports: listening TCP only, of this account only. Servers come first, each a bar: a
+Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
 grey plate with every port it listens on, then what it is, how long it has run and for whom. A
 server is every port a session or an agent holds, and outside them a program that runs a
 script, or Node.js, Python or Java in a folder of its own or without an app's name. The bar
@@ -358,7 +358,7 @@ ports a bar counts the rest. A program's child that listens on the same port has
 its own. Programs outside sessions that run a script of one name in one folder for one
 holder, started within a minute, share a bar that gives the older time.
 
-**Apps and macOS** follow as small cells, by lowest port: one for each app name, with
+**Apps and macOS** follow in a second block of small cells, by lowest port: one for each app name, with
 the ports of all its processes, **macOS** beside a system program, the oldest time, and
 a folder when one has a name to show. More than three ports take a cell of two columns, and past seven it names
 six and counts the rest. No cell has a Stop. Why:
