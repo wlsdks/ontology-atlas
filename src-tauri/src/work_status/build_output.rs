@@ -197,6 +197,7 @@ impl BuildOutput {
     }
 
     #[cfg(test)]
+    #[cfg(target_os = "macos")]
     fn rule_file(&self) -> PathBuf {
         self.0.rules.file().unwrap()
     }
@@ -211,6 +212,10 @@ impl BuildOutput {
     /// Ends a clear after the folder that goes now.
     pub(super) fn stop(&self) {
         self.now().stop();
+    }
+
+    pub(super) fn has_a_rule(&self) -> bool {
+        self.0.rules.all().is_ok_and(|rules| !rules.is_empty())
     }
 
     pub(super) fn gained_by_rules(&self) -> ByteSize {

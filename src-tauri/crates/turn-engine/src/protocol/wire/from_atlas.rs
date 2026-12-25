@@ -5,9 +5,10 @@ use std::fmt;
 #[cfg(any(test, feature = "test-hooks"))]
 use serde::Deserialize;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use super::ids::{CallId, ConfigId, ConfigValue, ModeId, ModelId, OptionId, RequestId, SessionId};
-use super::json::{Envelope, Json};
+use super::json::Envelope;
 use super::kinds::calls;
 
 pub(super) const SESSION_CANCEL: &str = "session/cancel";
@@ -95,7 +96,7 @@ pub struct SessionNew {
     pub system_prompt: Option<SystemPrompt>,
     /// What only one program reads.
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Map<String, Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,7 +110,7 @@ pub struct SessionLoad {
     pub system_prompt: Option<SystemPrompt>,
     /// As on [`SessionNew`]: the agent reads it again for the conversation it reopens.
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Map<String, Value>>,
 }
 
 /// Only ever added to: an agent's own instructions are what make it that tool.

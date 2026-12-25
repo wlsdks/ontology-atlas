@@ -80,7 +80,8 @@ became bound to its front end (SOURCE systems S20).
 The picture is the target. Not built, with the slice that brings each: `turn-judge` (S16), `agent-programs`
 (S17), `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
-S09. `turn-engine` holds the wire types of the agent protocol and its reader so far, and no conversation.
+S09. `turn-engine` holds the wire types of the agent protocol, its reader and the client that speaks it so far, and
+no conversation.
 
 One request, top to bottom:
 
