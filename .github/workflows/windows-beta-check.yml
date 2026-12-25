@@ -481,9 +481,6 @@ jobs:
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
         shell: bash
-        env:
-          # Twice the four cores: most of these tests wait for Git, a clock or a program they started.
-          NEXTEST_TEST_THREADS: "8"
         run: >-
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
           $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
@@ -588,9 +585,6 @@ jobs:
         uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the app and platform crates on macOS
-        env:
-          # Twice the three cores, as on Windows.
-          NEXTEST_TEST_THREADS: "6"
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.

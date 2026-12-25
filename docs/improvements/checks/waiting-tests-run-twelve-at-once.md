@@ -19,8 +19,7 @@ wait for Git, for a clock or for a program they started. Half of the share stood
 ## What we did
 
 `shareOfMachine` in `scripts/lib/heavy-slots.mjs` gives nextest, which starts a process for each test,
-twice the share. Compiling, Vitest and everything else keep the old number. The macOS and Windows tests
-of the whole run start twice as many as the machine has cores.
+twice the share. Compiling, Vitest and everything else keep the old number, and so does CI.
 
 ## What it saved
 
@@ -35,6 +34,9 @@ No test failed or needed a second try. At twelve the tests use the six cores the
 
 ## What we compared it with
 
+- The same on GitHub's Mac, which has three cores: six at once took 640 s in place of 713, and two tests
+  with a time limit failed (run 51705413147). The added time of all tests rose from 2,126 s to 3,773: three
+  cores were already busy. Taken back the same day.
 - Starting the real Git in place of the one in `/usr/bin`, which looks for it first: 4.0 ms a start
   in place of 7.8, and 170 s in place of 206 with six at once, but 115 s with twelve. No gain on top.
 - Running the quick checks of a local run in another order: over 73 failed runs the first failure would
