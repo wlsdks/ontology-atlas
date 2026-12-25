@@ -132,16 +132,15 @@ mod windows_look {
         FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
         FILE_ID_INFO, FILE_INFO_BY_HANDLE_CLASS, FILE_READ_ATTRIBUTES, FILE_STANDARD_INFO,
         FileBasicInfo, FileIdInfo, FileStandardInfo, GetFileInformationByHandleEx,
-        GetVolumeInformationByHandleW,
     };
 
     use super::{EntryLook, PathLook, Unvouched, names_nothing};
+    use crate::change_times::file_system_name;
     use crate::literal_path::literal_path;
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.
     const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
-    /// File systems whose folder times move with the names in them, as
-    /// `GetVolumeInformationByHandleW` names them.
+    /// File systems whose folder times move with the names in them, as Windows names them.
     const FOLDER_TIMES_KEPT: [&str; 2] = ["NTFS", "ReFS"];
 
     pub(super) fn look_at(path: &Path) -> Result<PathLook, Unvouched> {
@@ -246,33 +245,7 @@ mod windows_look {
     }
 
     fn keeps_folder_times(file: &File) -> bool {
-        let mut name = [0u16; 64];
-        let Ok(length) = u32::try_from(name.len()) else {
-            return false;
-        };
-        // SAFETY: the handle stays open for the call; only the file-system name is asked for,
-        // into `name` of `length` UTF-16 units, and every other out pointer is null.
-        let read = unsafe {
-            GetVolumeInformationByHandleW(
-                file.as_raw_handle(),
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                name.as_mut_ptr(),
-                length,
-            )
-        };
-        if read == 0 {
-            return false;
-        }
-        let end = name
-            .iter()
-            .position(|&unit| unit == 0)
-            .unwrap_or(name.len());
-        name.get(..end).is_some_and(|units| {
-            let name = String::from_utf16_lossy(units);
+        file_system_name(file).is_some_and(|name| {
             FOLDER_TIMES_KEPT
                 .iter()
                 .any(|kept| name.eq_ignore_ascii_case(kept))
