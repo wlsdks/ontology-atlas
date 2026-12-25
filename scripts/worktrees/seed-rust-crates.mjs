@@ -7,8 +7,8 @@
  *   node scripts/worktrees/seed-rust-crates.mjs [--say] [--from=<worktree>]
  *
  * The `post-checkout` hook runs it when `git worktree add` makes a folder. The `debug` profile, which
- * tests, clippy and the app's development build use, the `local` profile, which `site-data` and an
- * agent's MCP server use, and the `release` profile, which the app and the MCP program ship from, are filled each on its own: one already there, without a donor or failing
+ * tests, clippy, `site-data` and the app's development build use, the `local` profile, which an
+ * agent's MCP server uses, and the `release` profile, which the app and the MCP program ship from, are filled each on its own: one already there, without a donor or failing
  * leaves the other to go on. A release build spends most of its wait linking the whole program as one
  * unit, so its cloned crates save little waiting; they save the processor time of compiling every
  * crate again on all cores, which on a machine shared by several sessions slows all of them.

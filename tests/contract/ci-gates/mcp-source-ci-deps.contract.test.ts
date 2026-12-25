@@ -17,7 +17,7 @@ type Job = { needs?: string | string[]; steps: Step[] };
 
 const MCP = "src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu";
 const GOLDENS = "src-tauri/binaries/ontology-atlas-mcp-goldens";
-const LAYOUT = "src-tauri/target/local/site-data";
+const LAYOUT = "src-tauri/target/debug/site-data";
 const RULES = "src-tauri/binaries/source-rules";
 
 describe("CI makes the programs the tests start ready once per run", () => {
