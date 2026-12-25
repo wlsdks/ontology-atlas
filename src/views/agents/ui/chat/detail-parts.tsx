@@ -21,9 +21,11 @@ export interface ChatAgentDetailProps {
 }
 
 /** The connection check of one agent. A sign-in can lapse, or be made in a terminal, after the list was read. */
-export function useCheckOf({ runtime }: ChatAgentEntry) {
+export function useCheckOf({ runtime, lane }: ChatAgentEntry) {
   return useAgentDoctor(runtime.id, announceAcpRuntimesChanged, {
     asText: true,
+    // The chat's own row then has the one press that signs in.
+    signsInAbove: lane.reason === 'signIn',
     onChecked: (checks) => {
       const login = checks.find((check) => check.id === 'login')?.state;
       const listAgrees = !(login === 'problem' && runtime.state === 'ready') && !(login === 'ok' && runtime.state === 'login-needed');
@@ -37,7 +39,7 @@ export function CheckAnswer({ doctor }: { doctor: ReturnType<typeof useCheckOf> 
   return (
     <div className="grid min-w-0 gap-2">
       {doctor.result}
-      {doctor.resetNote ? <p data-testid="agent-doctor-reset-note" className="max-w-[var(--measure-prose)] break-keep pb-2 text-label leading-prose text-[color:var(--color-text-tertiary)]">{doctor.resetNote}</p> : null}
+      {doctor.resetNote ? <p data-testid="agent-doctor-reset-note" className="max-w-[var(--measure-prose)] break-keep text-pretty pb-2 text-label leading-prose text-[color:var(--color-text-tertiary)]">{doctor.resetNote}</p> : null}
     </div>
   );
 }

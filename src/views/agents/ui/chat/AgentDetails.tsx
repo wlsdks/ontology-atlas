@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { textPressClass } from '@/shared/ui/controls/text-press';
+import { TEXT_EDGE_FOCUS, textPressClass } from '@/shared/ui/controls/text-press';
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { ExternalLink } from '../agent-actions';
@@ -49,7 +49,7 @@ export function AgentDetails({ entry, open, onOpenChange, website, check, remove
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => onOpenChange(!open)}
-        className="group flex min-h-9 w-full items-center gap-8 rounded-chip text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+        className={cn('group flex min-h-9 w-full items-center gap-8 rounded-chip text-left', TEXT_EDGE_FOCUS)}
       >
         <span data-fact="program" title={runtime.cliPath ?? undefined} className={cn('min-w-0 flex-1 truncate leading-body text-[color:var(--color-text-tertiary)]', runtime.cliPath ? 'font-mono text-label' : 'text-body')}>
           {runtime.cliPath ?? tFacts('notFound')}

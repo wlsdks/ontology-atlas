@@ -51,7 +51,7 @@ export function SheetRow({ children, press, attention = false }: { children: Rea
 
 /** A second sentence under a row's own. */
 export function RowNote({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <p data-testid={testId} className="max-w-[var(--measure-prose)] break-keep pb-2 text-body leading-prose text-[color:var(--color-text-tertiary)]">{children}</p>;
+  return <p data-testid={testId} className="max-w-[var(--measure-prose)] break-keep text-pretty pb-2 text-body leading-prose text-[color:var(--color-text-tertiary)]">{children}</p>;
 }
 
 /** Presses that stand on the text edge, under what they answer. */

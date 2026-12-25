@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
@@ -11,7 +11,7 @@ import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-cha
 import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
-import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
+import { TEXT_EDGE_FOCUS, TextPress, textPressClass } from '@/shared/ui/controls/text-press';
 import { GutterDot } from '@/shared/ui/marks/gutter-dot';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, keptAnOlderSignIn, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
@@ -50,11 +50,13 @@ export function useAgentDoctor(
   runtimeId: string,
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
-  { asText = false, signsInOnAgents = false, onChecked }: {
+  { asText = false, signsInOnAgents = false, signsInAbove = false, onChecked }: {
     /** Check and Reconnect as words in a row of words, and what it found as lines of the page: on its text edge, marked in its gutter. */
     asText?: boolean;
     /** The check only leads to Agents for a sign-in: nobody signs in inside a chat. */
     signsInOnAgents?: boolean;
+    /** The page already offers the sign-in, so the check only says that it is missing. */
+    signsInAbove?: boolean;
     /** What a check the person asked for found. */
     onChecked?: (checks: readonly AcpCheck[]) => void;
   } = {},
@@ -400,7 +402,7 @@ export function useAgentDoctor(
             <summary
               className={
                 asText
-                  ? 'flex list-none flex-wrap items-baseline gap-x-6 gap-y-1 rounded-chip text-body leading-body text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]'
+                  ? cn('flex w-fit list-none flex-wrap items-baseline gap-x-6 gap-y-1 rounded-chip text-body leading-body text-[color:var(--color-text-primary)]', TEXT_EDGE_FOCUS)
                   : controlClass({ shape: 'link', size: 'sm', tone: 'muted', hoverInk: 'strong', className: 'list-none' })
               }
             >
@@ -455,17 +457,16 @@ export function useAgentDoctor(
                 </span>
                 {check.id === 'login' && check.state === 'problem' && check.fixable && signsInOnAgents ? (
                   <ConnectInAgents runtimeId={runtimeId} className={controlClass({ shape: 'chip', size: 'sm', tone: 'accent' })} />
-                ) : check.state === 'problem' && check.fixable ? (
-                  <Chip
-                    size="sm"
-                    tone="accent"
+                ) : check.state === 'problem' && check.fixable && !(check.id === 'login' && signsInAbove) ? (
+                  <CheckPress
+                    asText={asText}
+                    lead
                     data-testid={`agent-doctor-fix-${check.id}`}
                     disabled={busy !== null || (check.id === 'login' && choosingWay)}
                     onClick={() => {
                       if (check.id === 'login') setChoosingWay(true);
                       else void fix(check.id);
                     }}
-                    className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
                   >
                     {check.id === 'login'
                       ? busy === check.id && !ending
@@ -474,23 +475,19 @@ export function useAgentDoctor(
                       : busy === check.id
                         ? t('fixing')
                         : t('fix')}
-                  </Chip>
+                  </CheckPress>
                 ) : null}
                 {check.id === 'login' && busy === 'login' ? (
-                  <Chip
-                    size="sm"
-                    tone="default"
-                    hoverInk="strong"
-                    hoverBorder="strong"
+                  <CheckPress
+                    asText={asText}
                     data-testid="agent-doctor-cancel-sign-in"
                     disabled={ending}
                     onClick={() => void cancelSignIn()}
-                    className="shrink-0 border-[color:var(--color-border-soft)]"
                   >
                     {tSignIn(ending ? 'stopping' : 'stop')}
-                  </Chip>
+                  </CheckPress>
                 ) : null}
-                {check.id === 'login' && check.state === 'problem' && check.fixable && !signsInOnAgents ? (
+                {check.id === 'login' && check.state === 'problem' && check.fixable && !signsInOnAgents && !signsInAbove ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
                     className={cn('w-full basis-full break-keep', line, inset, faint)}
@@ -498,7 +495,7 @@ export function useAgentDoctor(
                     {t('signInHint')}
                   </span>
                 ) : null}
-                {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay ? (
+                {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay && !signsInAbove ? (
                   <div className={cn('w-full basis-full pt-1', inset)}>
                     <SignInWays
                       disabled={busy !== null}
@@ -607,6 +604,16 @@ export function useAgentDoctor(
     /** Drops the last check, once what it found may no longer hold. */
     forget,
   };
+}
+
+/** The press beside one check: words on a page of lines, a chip in a card. */
+function CheckPress({ asText, lead = false, ...props }: { asText: boolean; lead?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (asText) return <TextPress lead={lead} {...props} />;
+  return lead ? (
+    <Chip size="sm" tone="accent" {...props} className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]" />
+  ) : (
+    <Chip size="sm" tone="default" hoverInk="strong" hoverBorder="strong" {...props} className="shrink-0 border-[color:var(--color-border-soft)]" />
+  );
 }
 
 function installFailureOf(raw: unknown): InstallFailure {
