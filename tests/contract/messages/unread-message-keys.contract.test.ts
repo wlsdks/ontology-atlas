@@ -42,7 +42,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'agents.accounts.add.same', 'workStatus.taskAccount.label', 'workStatus.taskAccount.pick',
     'workStatus.taskAccount.once', 'workStatus.taskAccount.keep', 'workStatus.taskAccount.signedOut',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
-    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
+    'workStatus.taskAccount.noConversation', 'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
     'agents.accounts.usage.afterAnswer', 'agents.accounts.usage.none',
     'agents.accounts.updateToSee', 'agents.accounts.notRead', 'agents.accounts.shellDecides',
     'workStatus.taskAccount.usageFiveHour', 'workStatus.taskAccount.usageWeekly',

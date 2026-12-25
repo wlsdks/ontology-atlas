@@ -520,6 +520,7 @@
     "startSwitched": "바뀐 계정으로 시작",
     "pickOne": "이 프로젝트에서 쓰던 계정이 목록에 없어요.",
     "gone": "{whose, select, computer {터미널 계정} other {{name} 계정}}의 폴더가 없어서 이어갈 수 없어요",
+    "noConversation": "이 계정 폴더에 이 대화가 없어요",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
     "manage": "계정 관리",
     "usageFiveHour": "5시간 {percent, number}%",

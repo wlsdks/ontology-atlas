@@ -105,6 +105,7 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 |---|---|---|
 | Asking (*words only*) | the address last accepted, grey and without a dot; `checking` when there is none; after 20 s `noAnswer`. The row still fills when the answer comes | go on. Start pressed now waits up to 5 s, then opens |
 | Signed out (in the box: *words only*) | hollow dot, `signedOut`; under the box `taskAccount.signedOut` | `signIn`, on Atlas's own folders only. Start: the tool asks first, and the message goes once, after it |
+| The terminal's own account signed out, in Agents | hollow dot, `signedOut`, and nothing to press for now | sign in where they always do, or start: the tool asks. A press that opens a terminal comes with slice 5 |
 | Another account than the one last accepted | amber dot, the new address, `before`; `switched` in the list and under the box | `accept`; in the box `startSwitched`, or another account |
 | A key outranks one account, or all | the key's name in the address's place, and `keyUsed`; for all, once above the list, with the radios off | Start goes on, on the key |
 | Their shell decides the account (*words only*) | `shellDecides` in the address's place, without a dot; no usage | start on the terminal's account, as before; another account is refused with the same words |
@@ -112,7 +113,8 @@ Website: none. Windows and Linux: no accounts, since terminals need a Mac. *Word
 | Usage in Agents (*words only*) | under the address, in the rail's own words: "5-hour limit: 43% used", "Resets 17:40", the same for the week, "as of 14:20" | go on |
 | No figure (*words only*) | before an answer, or once both windows started anew: `usage.afterAnswer`; after an answer without one (another plan, a key, hooks off): `usage.none`. In Work nothing | go on |
 | Folder gone, in Agents | amber dot, `folderGone`, the path; no radio | `repick`; `takeOff` in the menu |
-| Folder gone, or made anew without the task's conversation, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
+| Folder gone, in a task | `gone`, the path, `goneKept`; no Continue | `repick` first, open a terminal, `manage` |
+| Folder there, made anew without the task's conversation, in a task (*words only*) | `noConversation`, the path, `goneKept`; no Continue | the same |
 | The project's account left the list (*words only*) | the box's line reads the tool and `pick`; under it `pickOne`; Start is off | pick one: it becomes the project's, without `once` |
 | Looking for accounts; the largest case, 16 | `add.looking`; rows join from the top as each answers, and the pane scrolls; a signed-out folder is not listed | `add.use`, `add.chooseFolder` |
 
