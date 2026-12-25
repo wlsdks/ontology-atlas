@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use crate::filters::Filters;
@@ -9,12 +10,30 @@ pub(crate) struct Listing {
     /// `None` before the first commit.
     pub(crate) head: Option<String>,
     /// Tracked files that are not as the last commit has them.
-    pub(crate) uncommitted: Vec<String>,
+    pub(crate) uncommitted: Vec<Uncommitted>,
+    /// The name of the branch, unless none is checked out.
+    pub(crate) branch: Option<String>,
+    /// Another repository lies in the worktree, whose files are its own.
+    pub(crate) nests: Nests,
     /// Files Git neither tracks nor ignores.
     pub(crate) new: Vec<String>,
     /// All that was printed: equal for an equal state of the index and the same names.
     pub(crate) printed: Vec<u8>,
     pub(crate) names: NewNames,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Uncommitted {
+    pub(crate) path: String,
+    /// What the index has of it; `None` for a file in conflict.
+    pub(crate) staged_blob: Option<String>,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Nests {
+    #[default]
+    Nothing,
+    ARepository,
 }
 
 /// Whether the new files are among the names.
@@ -50,6 +69,14 @@ impl Listing {
         }
     }
 
+    /// By path, what the index has of the files that are not as the last commit has them.
+    pub(crate) fn staged_blobs(&self) -> HashMap<&str, &str> {
+        let files = self.uncommitted.iter();
+        files
+            .filter_map(|file| Some((&*file.path, file.staged_blob.as_deref()?)))
+            .collect()
+    }
+
     fn parsed(printed: Vec<u8>, names: NewNames) -> Self {
         /// Fields before the name, of a changed file and of one in conflict.
         const CHANGED: usize = 8;
@@ -59,21 +86,32 @@ impl Listing {
             let Some((sort, rest)) = row.split_once(' ') else {
                 continue;
             };
-            let after = |fields: usize| rest.splitn(fields, ' ').nth(fields - 1);
             match sort {
                 "#" => {
                     let head = rest.strip_prefix("branch.oid ");
                     let head = head.filter(|head| *head != "(initial)");
                     listing.head = listing.head.take().or_else(|| head.map(str::to_string));
+                    let branch = rest.strip_prefix("branch.head ");
+                    let branch = branch.filter(|branch| *branch != "(detached)");
+                    let branch = branch.map(str::to_string);
+                    listing.branch = listing.branch.take().or(branch);
                 }
-                "1" => listing
-                    .uncommitted
-                    .extend(after(CHANGED).map(str::to_string)),
-                "u" => listing
-                    .uncommitted
-                    .extend(after(IN_CONFLICT).map(str::to_string)),
-                // A folder is another repository, whose files are its own.
-                "?" if !rest.ends_with('/') => listing.new.push(rest.to_string()),
+                "1" => {
+                    let mut parts = rest.splitn(CHANGED, ' ').skip(CHANGED - 2);
+                    let staged_blob = parts.next().map(str::to_string);
+                    let path = parts.next().map(str::to_string);
+                    let row = path.map(|path| Uncommitted { path, staged_blob });
+                    listing.uncommitted.extend(row);
+                }
+                "u" => {
+                    let path = rest.splitn(IN_CONFLICT, ' ').nth(IN_CONFLICT - 1);
+                    listing.uncommitted.extend(path.map(|path| Uncommitted {
+                        path: path.to_string(),
+                        staged_blob: None,
+                    }));
+                }
+                "?" if rest.ends_with('/') => listing.nests = Nests::ARepository,
+                "?" => listing.new.push(rest.to_string()),
                 _ => {}
             }
         }
@@ -97,7 +135,16 @@ mod tests {
             ? new one.ts\0? inner/\0";
         let listing = Listing::parsed(printed.into(), NewNames::Listed);
         assert_eq!(listing.head.as_deref(), Some("abc"));
-        assert_eq!(listing.uncommitted, ["a file.ts", "in conflict.ts"]);
+        assert_eq!(listing.branch.as_deref(), Some("main"));
+        let uncommitted = listing.uncommitted.iter();
+        let uncommitted: Vec<_> = uncommitted
+            .map(|file| (&*file.path, file.staged_blob.as_deref()))
+            .collect();
+        assert_eq!(
+            uncommitted,
+            [("a file.ts", Some("b")), ("in conflict.ts", None)]
+        );
+        assert_eq!(listing.nests, Nests::ARepository);
         assert_eq!(listing.new, ["new one.ts"]);
     }
 }

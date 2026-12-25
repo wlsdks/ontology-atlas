@@ -186,12 +186,12 @@ The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS only. The 
 
 | | |
 |---|---|
-| Run | through `hardened-git` in the worktree of a task on the list: `git status`, one `git diff --raw --numstat` from the commit it is counted from, `check-attr`, and what finds that commit. No hook, pager, `textconv`, external diff or filter, the person's own neither; no network |
-| Read | the size and time of each changed file; the text of a file Git does not track yet, only to count its lines, 8 MB of one and 64 MB of a task at most, and it stays in that function |
+| Run | through `hardened-git` in the worktree of a task on the list: `git status`, `git diff --raw --numstat` from the commits it is counted from, `check-attr`, `config` for the names of filters, and what finds those commits, the branch's reflog too. No hook, pager, `textconv`, external diff or filter, the person's own neither; no network |
+| Read | the size and time of each changed file. **Atlas opens each file Git does not track yet, to count its lines**, 8 MB of one and 64 MB of a task at most; the text stays in that function. Not one whose name may hold a secret |
 | Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id |
-| When | on an ask of the page while Work shows; no timer; one Git process at a time for a repository, 15 s for a question |
-| Write, keep | nothing on disk; the last answer in memory, names and counts |
-| Never | file text returned, logged or kept; a count of a file whose name may hold a secret, which is only named: Atlas opens none, and Git compares a tracked one itself; a link followed; an ignored file; a path from the page beside the granted repository; a worktree that is no task's |
+| When | on an ask of the page while Work shows; no timer. One question starts one Git process at a time; two about one repository compare its worktrees in turn, and only the short look for where its tasks stand can overlap. 15 s for a question |
+| Write, keep | nothing on disk, Git's index neither: each `git diff` has `diff.autoRefreshIndex` off; the last answer in memory, names and counts |
+| Never | file text returned, logged or kept; text or line count of a file whose name may hold a secret, which is only named: Atlas opens none, and Git compares a tracked one itself; a link followed; an ignored file; a file outside the task's folder, also where a `core.worktree` points there; a path from the page beside the granted repository; a worktree that is no task's |
 | Gate, record | `src-tauri/crates/task-changes/tests/`; `docs/specs/2026-12-24-start-work.md`, rule 5; `01b5d13d` |
 
 Another folder, file text, an act or a timer needs a record.

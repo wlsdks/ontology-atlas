@@ -12,7 +12,6 @@ use uuid::Uuid;
 
 use super::{Begun, StartedWork, Task};
 use crate::answers::{Left, Phase, Refusal, SetUpEnd, TaskTerminal};
-use crate::git::Lock;
 use crate::project::{Checkout, is_something_at};
 use crate::terminals;
 
@@ -204,7 +203,7 @@ fn task_of(line: &Line, checkout: Option<&Checkout>) -> Option<Task> {
     if let Some(checkout) = checkout {
         let was_cut_off = line.conversation.is_none();
         match checkout.worktree_of(&line.folder, &line.branch) {
-            Some(listed) if !(was_cut_off && listed.lock == Lock::Unfinished) => {
+            Some(listed) if !(was_cut_off && listed.is_unfinished) => {
                 folder.clone_from(&listed.path);
             }
             None if !checkout.could_list_every_worktree() => {}

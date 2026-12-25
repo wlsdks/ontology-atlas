@@ -7,7 +7,6 @@ use uuid::Uuid;
 
 use super::{StartedWork, Task};
 use crate::answers::{Phase, Refusal};
-use crate::git::Lock;
 use crate::project::{Checkout, is_something_at};
 use crate::terminals;
 
@@ -31,11 +30,9 @@ pub struct TaskFolder {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Standing {
-    /// Its folder is being made, or its start failed.
+    /// Its folder is being made, or its start failed or was cut off before Git had written the files.
     NotMade,
     Gone,
-    /// Git holds a lock on the worktree.
-    Locked,
     At {
         folder: PathBuf,
         /// Where the branch began, as long as Git or this run of Atlas knows.
@@ -112,15 +109,17 @@ impl Known {
         let Some(listed) = checkout.worktree_of(&self.folder, &self.branch) else {
             return Standing::Gone;
         };
-        match listed.lock {
-            Lock::Unfinished | Lock::Held => Standing::Locked,
-            Lock::Open if !is_something_at(&listed.path) => Standing::Gone,
-            Lock::Open => Standing::At {
-                folder: listed.path.clone(),
-                began_at: self
-                    .commit
-                    .or_else(|| checkout.git.first_commit_of(&self.branch)),
-            },
+        if listed.is_unfinished {
+            return Standing::NotMade;
+        }
+        if !is_something_at(&listed.path) {
+            return Standing::Gone;
+        }
+        Standing::At {
+            folder: listed.path.clone(),
+            began_at: self
+                .commit
+                .or_else(|| checkout.git.first_commit_of(&self.branch)),
         }
     }
 }

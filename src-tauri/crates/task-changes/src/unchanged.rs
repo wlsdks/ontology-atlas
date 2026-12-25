@@ -40,7 +40,8 @@ impl State {
     /// Taken before the files are read, so that a write meanwhile makes the next one another.
     pub(crate) fn now(folder: &Path, listing: &Listing, most_files: usize) -> (Self, Proof) {
         let at = now_nanoseconds();
-        let names = listing.uncommitted.iter().chain(&listing.new);
+        let uncommitted = listing.uncommitted.iter().map(|file| &file.path);
+        let names = uncommitted.chain(&listing.new);
         let stamp = |name: &String| FileStamp::of_name(&folder.join(name)).ok();
         let files: Vec<Option<FileStamp>> = names.take(most_files).map(stamp).collect();
         let is_settled = files.iter().flatten().all(|stamp| stamp.is_settled_at(at));

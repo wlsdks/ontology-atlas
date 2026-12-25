@@ -391,3 +391,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: the changed files are on the screen. Work asks when it opens, a task is chosen, an agent's state changes, the
   window returns, and a file of a task's folder changes, then at most 5 seconds after the last answer. "Just now" is the newest
   file for one minute, not always. A pane that grew past 16 files stays folded until its task is chosen again.
+- 2026-12-25: a review of that read on real worktrees changed it. It writes nothing, Git's index neither. A file under a filter
+  is left out unless Git's own records show it changed, and the total then says at least. A worktree someone locked is
+  read. What counts as main's now also comes from the task's merges and from its branch's reflog, so another task that lands
+  by a fast-forward leaves no files with this one. Without that reflog the read shows too little rather than another's work,
+  and a task that main fast-forwarded to shows nothing. Counting a new file's lines means that Atlas opens it. The former
+  row of the fourteenth exception already allowed changed paths with line counts and hashes, so this widens nothing; the
+  owner was not asked about it in these words.

@@ -34,12 +34,10 @@ pub enum TaskRead {
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotRead {
-    /// Its folder is being made, or its start failed.
+    /// Its folder is being made, or its start failed or was cut off.
     NotMade,
     /// Git lists no such worktree, or its folder is not there.
     Gone,
-    /// Git holds a lock on the worktree.
-    Locked,
     /// In the middle of these three the files on disk are not the task's own alone.
     Rebasing,
     Merging,
@@ -65,7 +63,8 @@ pub struct Total {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Extent {
     Whole,
-    /// Files or lines were left out of the count.
+    /// Files or lines were left out of the count: too many, too large, late, under a secret's name or a
+    /// filter, or in another repository inside the worktree.
     AtLeast,
 }
 

@@ -1,5 +1,7 @@
 //! What a task changed, read from real worktrees.
 use std::fs;
+#[cfg(unix)]
+use std::path::Path;
 
 use crate::shop::{Shop, commit, file, git, lines, names, of, ten_lines, total, tries, write};
 use task_changes::{Extent, How, Kind, NotRead, Worktree};
@@ -205,13 +207,13 @@ fn no_program_of_the_settings_is_started() {
          [filter \"own\"]\n clean = {program}\n process = {program}\n required = true\n"
     );
     fs::write(&mine, own).unwrap();
-    let names = [
-        ("diff.external", ""),
-        ("diff.repo.textconv", ""),
-        ("diff.repo.command", ""),
-        ("filter.repo.clean", ""),
-        ("filter.repo.process", ""),
-        ("core.fsmonitor", ""),
+    let settings = [
+        "diff.external",
+        "diff.repo.textconv",
+        "diff.repo.command",
+        "filter.repo.clean",
+        "filter.repo.process",
+        "core.fsmonitor",
     ];
     write(
         &shop.main(),
@@ -223,7 +225,7 @@ fn no_program_of_the_settings_is_started() {
     }
     commit(&shop.main(), "attributes");
     let task = shop.start("task");
-    for (name, _) in names {
+    for name in settings {
         git(&shop.main(), &["config", name, &program.to_string()]);
     }
     for name in ["a.own", "b.repo", "new.own", "new.repo"] {
@@ -235,7 +237,10 @@ fn no_program_of_the_settings_is_started() {
     let changes = shop.changes("task");
     assert_eq!(fs::read_to_string(&started).unwrap_or_default(), "");
     assert_eq!(lines(&changes, "src/pay.ts"), "+1 -10");
-    for name in ["a.own", "b.repo", "new.own", "new.repo"] {
+    // Whether the two that Git tracks were edited, only the filter could say.
+    assert_eq!(names(&changes), ["new.own", "new.repo", "src/pay.ts"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
+    for name in ["new.own", "new.repo"] {
         let filtered = "NotCounted { why: Filter }";
         assert_eq!(lines(&changes, name), filtered, "{name}");
     }
@@ -287,4 +292,76 @@ fn a_folder_another_repository_took_over_is_not_read() {
     write(&task, "theirs.ts", "one\n");
     commit(&task, "theirs");
     assert_eq!(of(&shop.read(), "task"), Err(NotRead::Unreadable));
+}
+
+/// The `.git` file of the task names the main checkout's own Git folder, whose settings then say which
+/// files Git looks at.
+#[test]
+fn files_outside_the_task_are_not_read_where_the_settings_point_at_them() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    let outside = shop.root.join("outside");
+    write(&outside, "private.ts", "one\n");
+    let main = shop.main();
+    write(
+        &task,
+        ".git",
+        &format!("gitdir: {}\n", main.join(".git").display()),
+    );
+    let elsewhere = outside.to_str().unwrap();
+    git(&main, &["config", "core.worktree", elsewhere]);
+    assert_eq!(of(&shop.read(), "task"), Err(NotRead::Unreadable));
+}
+
+#[test]
+fn a_repository_inside_the_task_is_left_out_and_the_total_says_so() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    write(&task, "mine.ts", "one\n");
+    let inner = task.join("inner");
+    test_git_settings::repository(&inner, &test_git_settings::TESTER);
+    write(&inner, "theirs.ts", "one\n");
+    commit(&inner, "theirs");
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["mine.ts"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
+}
+
+/// `*.big` stands on the disk in capitals and in Git in small letters, as Git LFS keeps a pointer.
+#[cfg(unix)]
+#[test]
+fn a_file_its_filter_wrote_is_not_called_edited() {
+    let mut shop = Shop::new();
+    let mine = shop.root.join("mine.gitconfig");
+    let filter = "[filter \"big\"]\n clean = tr A-Z a-z\n smudge = tr a-z A-Z\n";
+    fs::write(&mine, filter).unwrap();
+    let with_filter = |folder: &Path, args: &[&str]| {
+        let include = format!("include.path={}", mine.display());
+        git(folder, &[&["-c", &include], args].concat());
+    };
+    let main = shop.main();
+    write(&main, ".gitattributes", "*.big filter=big\n");
+    for name in ["still.big", "staged.big", "committed.big"] {
+        write(&main, name, "ONE\n");
+    }
+    with_filter(&main, &["add", "-A"]);
+    with_filter(&main, &["commit", "-qm", "big"]);
+    let task = shop.start("task");
+    with_filter(&task, &["rm", "-qr", "--cached", "."]);
+    with_filter(&task, &["reset", "-q", "--hard"]);
+    assert_eq!(fs::read_to_string(task.join("still.big")).unwrap(), "ONE\n");
+    write(&task, "committed.big", "TWO\n");
+    with_filter(&task, &["commit", "-qam", "two"]);
+    write(&task, "staged.big", "TWO\n");
+    with_filter(&task, &["add", "-A"]);
+    // Git looks into a file whose time is another than it knows.
+    for name in ["still.big", "staged.big", "committed.big"] {
+        let text = fs::read(task.join(name)).unwrap();
+        fs::write(task.join(name), text).unwrap();
+    }
+
+    shop.with_variable("GIT_CONFIG_GLOBAL", &mine);
+    let changes = shop.changes("task");
+    assert_eq!(names(&changes), ["committed.big", "staged.big"]);
+    assert_eq!(changes.total.extent, Extent::AtLeast);
 }

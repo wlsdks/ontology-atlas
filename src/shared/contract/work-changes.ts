@@ -55,7 +55,7 @@ export type NotCounted = "secret-name" | "filter" | "too-large" | "late" | "unre
 /**
  * Why nothing is told of one task. The others stand.
  */
-export type NotRead = "not-made" | "gone" | "locked" | "rebasing" | "merging" | "bisecting" | "no-start" | "unreadable" | "late";
+export type NotRead = "not-made" | "gone" | "rebasing" | "merging" | "bisecting" | "no-start" | "unreadable" | "late";
 
 /**
  * A part of the product or a folder that files of the task stand in.

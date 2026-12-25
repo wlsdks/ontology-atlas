@@ -123,7 +123,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
   const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
   const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
-  const marks = useResultMarks(ends, task && changesOf(task));
+  const marks = useResultMarks(ends, task && changesOf(task), taskName);
   const showsMarks = !stands.result;
   const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
   const longest = waiting[0];

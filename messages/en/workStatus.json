@@ -570,6 +570,7 @@
       "now": "just now",
       "deleted": "deleted",
       "none": "No file has changed yet",
+      "noneFound": "No change found, but some files could not be compared",
       "total": "Changed files {count, number}",
       "atLeast": "At least {count, number} changed files",
       "reading": "Reading the changed files",
@@ -588,7 +589,6 @@
       "unread": {
         "not-made": "The folder of this task is not made yet",
         "gone": "The folder of this task is gone, so its changed files could not be read",
-        "locked": "Git holds this folder locked, so its changed files are not read",
         "rebasing": "Changed files are not read while Git rebases",
         "merging": "Changed files are not read while Git merges",
         "bisecting": "Changed files are not read while Git bisects",

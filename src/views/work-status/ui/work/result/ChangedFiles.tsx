@@ -115,10 +115,7 @@ function PartRow({ part, name, most, isOpen, isJustNow, onPress }: { part: Part;
 
 function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskName: (task: string) => string | null; placeName: (of: PlaceOf) => string }) {
   const t = useTranslations('workStatus.startWork.pane.overlap');
-  const overlaps = overlapsOf(read).flatMap((overlap) => {
-    const task = taskName(overlap.task);
-    return task === null ? [] : [{ ...overlap, name: task }];
-  });
+  const overlaps = overlapsOf(read, taskName);
   const said = ({ name, paths, of }: (typeof overlaps)[number]) => {
     const [path] = paths;
     if (path === undefined) return t('part', { task: name, part: placeName(of) });
@@ -155,7 +152,7 @@ export interface ChangedFilesProps {
 export function ChangedFiles({ read, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
-  if (read.kind === 'read') return read.total.files === 0 ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.none')}</p> : <Files read={read} {...names} />;
+  if (read.kind === 'read') return read.total.files === 0 ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} {...names} />;
   const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('fail.notGranted') : read.why === 'no-repository' ? t('fail.noRepository') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }

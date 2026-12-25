@@ -14,14 +14,14 @@ export interface ResultMark {
 }
 
 /** What the folded result panel would show, from the left: a terminal that ended, tasks that overlap, the lines. */
-export function useResultMarks(ends: readonly ProgramState[], changes: TaskChangesRead | null): ResultMark[] {
+export function useResultMarks(ends: readonly ProgramState[], changes: TaskChangesRead | null, taskName: (task: string) => string | null): ResultMark[] {
   const t = useTranslations('workStatus.startWork.marks');
   const figures = useLineFigures();
   const marks: ResultMark[] = [];
   const worst = ends.includes('failed') ? 'terminalFailed' : ends.includes('finished') ? 'terminalFinished' : null;
   if (worst) marks.push({ key: 'terminal', said: t(worst), shown: <span className={worst === 'terminalFailed' ? 'text-[color:var(--terminal-red)]' : undefined}>{t(worst)}</span> });
   if (changes?.kind !== 'read') return marks;
-  const overlaps = overlapsOf(changes).length;
+  const overlaps = overlapsOf(changes, taskName).length;
   if (overlaps > 0) {
     const said = t('overlap', { count: overlaps });
     marks.push({ key: 'overlap', said, shown: <span className="flex items-center gap-1.25"><OverlapGlyph />{said}</span> });

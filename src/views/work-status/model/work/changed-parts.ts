@@ -76,18 +76,21 @@ export function splitParts(parts: readonly Part[], chosen: string | null): { sho
 export interface Overlap {
   /** The other task. */
   task: string;
+  name: string;
   /** Files both changed; empty where they changed one part of the product in different files. */
   paths: string[];
   /** The part both changed. */
   of: PlaceOf;
 }
 
-/** Each other task that changed the same files or the same part, once. */
-export function overlapsOf({ places }: ReadChanges): Overlap[] {
+/** Each other task on the list that changed the same files or the same part, once. */
+export function overlapsOf({ places }: ReadChanges, nameOf: (task: string) => string | null): Overlap[] {
   const byTask = new Map<string, Overlap>();
   for (const { of, sharedWith } of places) {
     for (const { task, shares } of sharedWith) {
-      const held = byTask.get(task) ?? { task, paths: [], of };
+      const name = nameOf(task);
+      if (name === null) continue;
+      const held = byTask.get(task) ?? { task, name, paths: [], of };
       byTask.set(task, { ...held, paths: shares.kind === 'files' ? [...held.paths, ...shares.paths] : held.paths });
     }
   }

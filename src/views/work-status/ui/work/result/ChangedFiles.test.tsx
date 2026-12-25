@@ -11,10 +11,11 @@ import { changesIn, concept, counted, folder, manyFiles } from '../../../model/w
 import { useResultMarks } from '../head/ResultMarks';
 import { ChangedFiles } from './ChangedFiles';
 
+const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
 const NOW = Date.parse('2026-12-25T00:00:30.000Z');
 const drawn = (read: TaskChangesRead | null, nowMs = NOW) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <ChangedFiles read={read} taskName={(task) => (task === 'gone' ? null : `Task ${task}`)} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />
+    <ChangedFiles read={read} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />
   </IntlProvider>
 );
 
@@ -110,7 +111,7 @@ it('calls only the newest file just now, and only within its minute', () => {
 });
 
 it('has a sentence of its own for each reason it knows nothing', () => {
-  const reasons: NotRead[] = ['not-made', 'gone', 'locked', 'rebasing', 'merging', 'bisecting', 'no-start', 'unreadable', 'late'];
+  const reasons: NotRead[] = ['not-made', 'gone', 'rebasing', 'merging', 'bisecting', 'no-start', 'unreadable', 'late'];
   const { rerender } = render(drawn(null));
   const said = [screen.getByTestId('work-changes-said').textContent];
   for (const why of reasons) {
@@ -125,10 +126,20 @@ it('has a sentence of its own for each reason it knows nothing', () => {
 });
 
 it('writes in the title bar the figures and the overlaps the panel would show', () => {
-  const read = changesIn([{ of: concept('cart'), files: [counted('a.ts', 12_345, 1_204)], sharedWith: [{ task: 'A', shares: { kind: 'part' } }, { task: 'B', shares: { kind: 'part' } }] }]);
-  const Marks = () => useResultMarks([], read).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
+  const read = changesIn([{ of: concept('cart'), files: [counted('a.ts', 12_345, 1_204)], sharedWith: [{ task: 'A', shares: { kind: 'part' } }, { task: 'gone', shares: { kind: 'part' } }] }]);
+  const Marks = () => useResultMarks([], read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
   render(<>{drawn(read)}<IntlProvider locale="en" messages={en}><Marks /></IntlProvider></>);
   expect(screen.getByTestId('mark-lines')).toHaveTextContent('+12k−1,204');
   expect(screen.getByTestId('work-changes-total')).toHaveTextContent('+12k−1,204');
   expect(screen.getByTestId('mark-overlap')).toHaveTextContent(String(screen.getAllByTestId('work-overlap').length));
+});
+
+it('does not call a task unchanged where some of its files could not be compared', () => {
+  const none = changesIn([]);
+  const { rerender } = render(drawn(none));
+  const unchanged = screen.getByTestId('work-changes-said').textContent;
+  rerender(drawn({ ...none, total: { ...none.total, extent: 'at-least' } }));
+  expect(screen.getByTestId('work-changes-said').textContent).not.toBe(unchanged);
+  rerender(drawn({ ...manyFiles(3, 1), total: { files: 3, added: 21, removed: 9, extent: 'at-least' } }));
+  expect(screen.getByTestId('work-changes-total')).toHaveTextContent('At least 3 changed files');
 });

@@ -570,6 +570,7 @@
       "now": "刚刚",
       "deleted": "已删除",
       "none": "还没有文件更改",
+      "noneFound": "未发现更改，但有些文件无法比较",
       "total": "已更改的文件 {count, number}",
       "atLeast": "已更改的文件至少 {count, number} 个",
       "reading": "正在读取已更改的文件",
@@ -588,7 +589,6 @@
       "unread": {
         "not-made": "此任务的文件夹尚未创建",
         "gone": "此任务的文件夹已不存在，无法读取已更改的文件",
-        "locked": "Git 锁定了此文件夹，因此不读取已更改的文件",
         "rebasing": "Git 正在变基，暂不读取已更改的文件",
         "merging": "Git 正在合并，暂不读取已更改的文件",
         "bisecting": "Git 正在二分查找，暂不读取已更改的文件",

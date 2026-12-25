@@ -4,19 +4,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use atlas_contract::Count;
-use confined_files::{FileStamp, real_path};
+use confined_files::{FileStamp, is_same_folder, real_path};
 use hardened_git::OperationInProgress;
 
 use crate::answer::{Extent, How, Kind, Lines, NotCounted, NotRead, Total};
 use crate::attributes::Attributes;
 use crate::base::BaseKey;
 use crate::differences::{
-    Difference, difference_of_untracked, differences, not_counted, unchanged,
+    Difference, Differences, difference_of_untracked, differences, not_counted, unchanged,
 };
 use crate::filters::Filters;
 use crate::git::{Git, Limits, NoAnswer};
 use crate::kinds::kind_of;
-use crate::listing::{Listing, NewNames};
+use crate::listing::{Listing, Nests, NewNames};
 use crate::new_files::NewFiles;
 use crate::unchanged::{Proof, State};
 
@@ -75,6 +75,14 @@ pub struct FileChange {
     pub changed_at: Option<i64>,
 }
 
+impl Changes {
+    /// Whether time ran out over some of it.
+    fn is_late(&self, names: NewNames) -> bool {
+        let late = not_counted(NotCounted::Late);
+        names == NewNames::LeftOut || self.files.iter().any(|file| file.lines == late)
+    }
+}
+
 impl FileChange {
     /// The name it has, then the one it had.
     pub fn names(&self) -> impl Iterator<Item = &str> {
@@ -100,11 +108,12 @@ pub struct Kept {
 struct KeptWorktree {
     /// The question that last read it; 0 for none.
     read_by: u64,
-    base: Option<(BaseKey, Option<String>)>,
+    bases: Option<(BaseKey, Vec<String>)>,
     read: Option<KeptRead>,
 }
 
 struct KeptRead {
+    bases: Vec<String>,
     state: State,
     proof: Proof,
     changes: Arc<Changes>,
@@ -192,30 +201,35 @@ impl Reading<'_> {
         };
         let key = BaseKey {
             head: listing.head.clone().ok_or(NotRead::NoStart)?,
+            branch: listing.branch.clone(),
             began_at: self.worktree.began_at.clone(),
             main_tips: main_tips.clone(),
         };
-        let base = match &kept.base {
-            Some((known, base)) if *known == key => base.clone(),
+        let bases = match &kept.bases {
+            Some((known, bases)) if *known == key => bases.clone(),
             _ => {
-                let base = key.base(git, folder)?;
-                kept.base = Some((key, base.clone()));
-                base
+                let bases = key.bases(git, folder)?;
+                kept.bases = Some((key, bases.clone()));
+                bases
             }
         };
-        let base = base.ok_or(NotRead::NoStart)?;
+        if bases.is_empty() {
+            return Err(NotRead::NoStart);
+        }
         let (state, proof) = State::now(folder, &listing, self.request.limits.files);
         if let Some(read) = &kept.read
             && read.state == state
             && read.proof == Proof::Proves
-            && read.changes.since == base
+            && read.bases == bases
         {
             return Ok(Arc::clone(&read.changes));
         }
-        let changes = Arc::new(self.compared(base, &listing, &filters)?);
+        let changes = Arc::new(self.compared(&bases, &listing, &filters)?);
         // A rebase or a merge that began meanwhile put other files there.
         refuse_in_the_middle(&own)?;
-        kept.read = Some(KeptRead {
+        // One that ran out of time is not what an unchanged worktree has.
+        kept.read = (!changes.is_late(listing.names)).then(|| KeptRead {
+            bases,
             state,
             proof,
             changes: Arc::clone(&changes),
@@ -224,22 +238,25 @@ impl Reading<'_> {
     }
 
     /// The worktree's own Git folder. Git run in a folder that another repository took over would
-    /// answer for that one.
+    /// answer for that one, and where the `.git` file names a Git folder of other settings, for
+    /// whatever folder `core.worktree` says there.
     fn own_git_folder(&self) -> Result<PathBuf, NotRead> {
         let asked = [
             "rev-parse",
             "--path-format=absolute",
             "--git-dir",
             "--git-common-dir",
+            "--show-toplevel",
         ];
         let folders = self.git.lines(&self.worktree.folder, &asked)?;
-        let [own, shared] = folders.as_slice() else {
+        let [own, shared, top] = folders.as_slice() else {
             return Err(NotRead::Unreadable);
         };
         let is_of_the_repository = real_path(Path::new(shared))
             .and_then(|shared| Ok(shared == real_path(self.request.shared)?))
             .unwrap_or(false);
-        if !is_of_the_repository {
+        let is_the_tasks = is_same_folder(Path::new(top), &self.worktree.folder);
+        if !is_of_the_repository || !is_the_tasks {
             return Err(NotRead::Unreadable);
         }
         Ok(PathBuf::from(own))
@@ -268,14 +285,32 @@ impl Reading<'_> {
 
     fn compared(
         &self,
-        base: String,
+        bases: &[String],
         listing: &Listing,
         filters: &Filters,
     ) -> Result<Changes, NotRead> {
+        let (base, others) = bases.split_first().ok_or(NotRead::NoStart)?;
         let (git, folder, limits) = (self.git, &*self.worktree.folder, self.request.limits);
-        let mut found = differences(git, folder, &base, filters)?;
+        let mut found = differences(git, folder, base, filters)?;
+        let from_others = others
+            .iter()
+            .map(|other| differences(git, folder, other, filters));
+        let from_others: Vec<Differences> = from_others.collect::<Result<_, _>>()?;
+        found.retain(|path, _| from_others.iter().all(|other| other.contains_key(path)));
         let names = found.keys().chain(&listing.new).map(String::as_str);
         let attributes = Attributes::of(git, folder, names.take(limits.files), filters)?;
+        let staged = listing.staged_blobs();
+        let found_before = found.len();
+        found.retain(|path, difference| {
+            let is_known = |difference: &Difference| difference.is_known(staged.get(&**path));
+            !attributes.filtered.contains(path)
+                || (is_known(difference)
+                    && from_others
+                        .iter()
+                        .filter_map(|other| other.get(path))
+                        .all(is_known))
+        });
+        let mut left_out = found_before - found.len();
         let mut new_files =
             NewFiles::below(folder, limits.bytes_of_new_files).map_err(|_| NotRead::Unreadable)?;
         let mut one_by_one = 0;
@@ -284,6 +319,11 @@ impl Reading<'_> {
             let was_there = found
                 .get(path)
                 .is_some_and(|difference| difference.how == How::Deleted);
+            if was_there && attributes.filtered.contains(path) {
+                found.remove(path);
+                left_out += 1;
+                continue;
+            }
             let lines = if let Some(why) = self.kept_from_reading(path, None, &attributes) {
                 not_counted(why)
             } else if attributes.never_compared.contains(path) {
@@ -294,7 +334,7 @@ impl Reading<'_> {
                 new_files.lines_of(path)
             } else if one_by_one < ONE_BY_ONE {
                 one_by_one += 1;
-                difference_of_untracked(git, folder, &base, path, filters)
+                difference_of_untracked(git, folder, base, path, filters)
             } else {
                 not_counted(NotCounted::TooLarge)
             };
@@ -303,12 +343,18 @@ impl Reading<'_> {
                 continue;
             }
             let how = if was_there { How::Edited } else { How::New };
-            found.insert(path.clone(), Difference { how, lines });
+            let difference = Difference {
+                how,
+                lines,
+                base_blob: None,
+                staged_blob: None,
+            };
+            found.insert(path.clone(), difference);
         }
         let past = listing.new.len().saturating_sub(limits.files)
             + found.len().saturating_sub(limits.files);
         let files = found.into_iter().take(limits.files);
-        let files = files.map(|(path, Difference { how, lines })| {
+        let files = files.map(|(path, Difference { how, lines, .. })| {
             let withheld = self.kept_from_reading(&path, name_before(&how), &attributes);
             let stamp = match how {
                 How::Deleted => None,
@@ -328,10 +374,13 @@ impl Reading<'_> {
             by_time.then_with(|| one.path.cmp(&other.path))
         });
         let is_counted = |file: &FileChange| !matches!(file.lines, Lines::NotCounted { .. });
-        let is_whole =
-            past == 0 && listing.names == NewNames::Listed && files.iter().all(is_counted);
+        let is_whole = past == 0
+            && left_out == 0
+            && listing.names == NewNames::Listed
+            && listing.nests == Nests::Nothing
+            && files.iter().all(is_counted);
         Ok(Changes {
-            since: base,
+            since: base.clone(),
             total: total_of(&files, past, is_whole),
             files,
         })

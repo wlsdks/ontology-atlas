@@ -43,5 +43,5 @@ it('names each other task once, by the files where both changed any', () => {
     { of: concept('cart'), files: [counted('a.ts', 1, 0)], sharedWith: [{ task: 'one', shares: { kind: 'part' } }, { task: 'two', shares: { kind: 'part' } }] },
     { of: folder('docs'), files: [counted('b.md', 1, 0)], sharedWith: [{ task: 'one', shares: { kind: 'files', paths: ['b.md'] } }] },
   ]);
-  expect(overlapsOf(read)).toEqual([{ task: 'one', paths: ['b.md'], of: concept('cart') }, { task: 'two', paths: [], of: concept('cart') }]);
+  expect(overlapsOf(read, (task) => `Task ${task}`)).toEqual([{ task: 'one', name: 'Task one', paths: ['b.md'], of: concept('cart') }, { task: 'two', name: 'Task two', paths: [], of: concept('cart') }]);
 });
