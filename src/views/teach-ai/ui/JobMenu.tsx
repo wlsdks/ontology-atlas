@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -50,42 +50,37 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
 }) {
   const t = useTranslations('teachAi');
   const [step, setStep] = useState<Step>({ kind: 'menu' });
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    // What it showed last stays while it fades.
+    if (isOpen) setStep({ kind: 'menu' });
+  }
   const [isBusy, setIsBusy] = useState(false);
-  const [left, setLeft] = useState(0);
-  const box = useRef<HTMLDivElement | null>(null);
-  const place = useCallback(() => {
-    if (strip.current && box.current) setLeft(placeUnder(strip.current, box.current));
-  }, [strip]);
-  const attach = useCallback((element: HTMLDivElement | null) => {
-    box.current = element;
-    place();
-  }, [place]);
-  useLayoutEffect(place, [place, step.kind]);
-  useLayoutEffect(() => {
+  /** It mounts a frame after `isOpen` turns true. */
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const place = useEffectEvent(() => {
+    if (strip.current && box) box.style.setProperty('left', `${placeUnder(strip.current, box)}px`);
+  });
+  useLayoutEffect(() => place(), [box, step.kind]);
+  const leaveFor = useEffectEvent((target: Element) => {
+    // The open tab closes its own menu.
+    if (!isBusy && !box?.contains(target) && !target.closest('[role=tab][aria-selected=true]')) onClose(false);
+  });
+  useEffect(() => {
     if (!isOpen) return undefined;
-    setStep({ kind: 'menu' });
-    const away = (event: PointerEvent) => {
-      const target = event.target as Element;
-      // The open tab closes its own menu.
-      if (box.current?.contains(target) || target.closest('[role=tab][aria-selected=true]') || isWorking.current) return;
-      onLeave.current(false);
-    };
+    const away = (event: PointerEvent) => leaveFor(event.target as Element);
+    const follow = () => place();
     const list = strip.current?.querySelector('[role=tablist]');
     document.addEventListener('pointerdown', away, true);
-    window.addEventListener('resize', place);
-    list?.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', follow);
+    list?.addEventListener('scroll', follow, { passive: true });
     return () => {
       document.removeEventListener('pointerdown', away, true);
-      window.removeEventListener('resize', place);
-      list?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', follow);
+      list?.removeEventListener('scroll', follow);
     };
-  }, [isOpen, place, strip]);
-  const isWorking = useRef(false);
-  const onLeave = useRef(onClose);
-  useLayoutEffect(() => {
-    isWorking.current = isBusy;
-    onLeave.current = onClose;
-  });
+  }, [isOpen, strip]);
   useEscapeLayer({ open: isOpen, onEscape: () => {
     if (!isBusy) onClose(true);
   } });
@@ -101,7 +96,7 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
   const isMenu = step.kind === 'menu';
   const walk = (event: KeyboardEvent) => {
     if (event.key === 'Tab') return onClose(true);
-    const item = menuItemForKey(box.current, event.key);
+    const item = menuItemForKey(box, event.key);
     if (!item) return undefined;
     event.preventDefault();
     event.stopPropagation();
@@ -110,16 +105,15 @@ export function JobMenu({ id, isOpen, work, strip, acts, onClose, onDone }: {
   };
   return (
     <Surface
-      ref={attach}
+      ref={setBox}
       open={isOpen}
       id={id}
       origin="top left"
-      role={isMenu ? 'menu' : step.kind === 'rename' ? 'dialog' : 'alertdialog'}
+      role={isMenu ? 'menu' : step.kind === 'rename' ? 'group' : 'alertdialog'}
       aria-label={isMenu ? t('jobs.menu', { job: work.name }) : step.kind === 'rename' ? t('name.press') : t('remove.question', { job: work.name })}
       data-testid="teach-job-menu"
       data-step={step.kind}
       {...transientSurface('anchored')}
-      style={{ left }}
       className={cn(menuSurface('app'), 'absolute top-full z-10 mt-1 border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)]', isMenu ? 'w-44' : 'w-80 p-4')}
     >
       {isMenu ? (
