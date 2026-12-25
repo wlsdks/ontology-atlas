@@ -279,44 +279,60 @@ fn mask(text: &str, named: Named) -> String {
     let mut index = 0;
     let mut quotes = Quotes::default();
     let mut programs = Programs::default();
+    // A value to mask further on: the user's name in front of it may be a token.
+    let mut ahead: Option<Span> = None;
     while index < bytes.len() {
         let mut end = index + 1;
-        let span = if bytes.get(index..).unwrap_or_default().starts_with(b"://") {
+        let span = if ahead.as_ref().is_some_and(|ahead| ahead.from <= index) {
+            ahead.take()
+        } else if starts_word(bytes, index) {
+            end = name_end(bytes, index);
+            let name = &text[index..end];
+            let token = token_shaped(bytes, index, name);
+            if let Some(ahead) = &ahead {
+                token.map(|token| token.before(ahead))
+            } else {
+                programs.note(name);
+                token.or_else(|| match named {
+                    Named::Masked => option_value(bytes, index, name, &programs, &mut quotes)
+                        .or_else(|| named_value(text, end, name, &mut quotes)),
+                    Named::Left => None,
+                })
+            }
+        } else if ahead.is_none() && bytes.get(index..).unwrap_or_default().starts_with(b"://") {
             url_password(bytes, index + 3, &mut quotes).filter(|span| {
                 let password = text.get(span.from..span.to).unwrap_or_default();
                 named == Named::Masked || !file_line::is_filled_in(password)
             })
-        } else if is_name_byte(byte_at(bytes, index))
-            && (index == 0 || !is_name_byte(byte_at(bytes, index - 1)))
-        {
-            while is_name_byte(byte_at(bytes, end)) {
-                end += 1;
-            }
-            let name = &text[index..end];
-            programs.note(name);
-            let by_name = |quotes: &mut Quotes| {
-                option_value(bytes, index, name, &programs, quotes)
-                    .or_else(|| named_value(text, end, name, quotes))
-            };
-            token_shaped(bytes, index, name).or_else(|| match named {
-                Named::Masked => by_name(&mut quotes),
-                Named::Left => None,
-            })
         } else {
             None
         };
-        if let Some(Span { from, to, joint }) = span {
-            out.push_str(&text[copied..from]);
-            out.push_str(MASK);
-            out.push_str(&joint);
-            copied = to;
-            index = to;
-        } else {
-            index = end;
+        match span {
+            Some(span) if span.from > end => {
+                ahead = Some(span);
+                index = end;
+            }
+            Some(Span { from, to, joint }) => {
+                out.push_str(&text[copied..from]);
+                out.push_str(MASK);
+                out.push_str(&joint);
+                copied = to;
+                index = to;
+            }
+            None => index = end,
         }
     }
     out.push_str(&text[copied..]);
     out
+}
+
+fn starts_word(bytes: &[u8], at: usize) -> bool {
+    is_name_byte(byte_at(bytes, at)) && (at == 0 || !is_name_byte(byte_at(bytes, at - 1)))
+}
+
+fn name_end(bytes: &[u8], from: usize) -> usize {
+    let name = bytes.iter().skip(from);
+    from + name.take_while(|byte| is_name_byte(**byte)).count()
 }
 
 /// What is masked, and the quotes put back so the rest of the text still reads as it did.
@@ -324,6 +340,15 @@ struct Span {
     from: usize,
     to: usize,
     joint: String,
+}
+
+impl Span {
+    fn before(self, ahead: &Self) -> Self {
+        Self {
+            to: self.to.min(ahead.from),
+            ..self
+        }
+    }
 }
 
 /// A name that is a secret by its shape alone.
@@ -953,5 +978,40 @@ mod tests {
             );
         }
         assert!(!holds_secret("run secret_rotation_handler_task"));
+    }
+
+    #[test]
+    fn a_token_in_the_place_of_a_user_is_hidden_with_the_password() {
+        let token = format!("ghp_{}", "a1B2".repeat(9));
+        for (address, shown) in [
+            (
+                format!("https://{token}:x-oauth-basic@host/a.git"),
+                "https://••••:••••@host/a.git",
+            ),
+            (
+                format!("https://{token}:@host/a.git"),
+                "https://••••:@host/a.git",
+            ),
+            (
+                format!("https://{token}@host/a.git"),
+                "https://••••@host/a.git",
+            ),
+            (
+                format!("https://me:{token}@host/a.git"),
+                "https://me:••••@host/a.git",
+            ),
+            (
+                "https://token:a,b@host".to_owned(),
+                "https://token:••••@host",
+            ),
+        ] {
+            assert_eq!(mask_secrets(&address), shown);
+            assert_eq!(without_secrets(&address).as_deref(), Some(shown));
+        }
+        for (option, shown) in [("-u ", "-u ••••:••••"), ("--user=", "--user=••••:••••")]
+        {
+            let command = format!("curl {option}{token}:x-oauth-basic https://host");
+            assert_eq!(mask_secrets(&command), format!("curl {shown} https://host"));
+        }
     }
 }
