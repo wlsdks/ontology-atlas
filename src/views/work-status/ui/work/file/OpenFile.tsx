@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { plainFileName } from '@/shared/lib/code-line-pieces';
 
 import { linesOf } from '../../../model/work/changed-parts';
 import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type TopLine } from '../../../model/work/file-lines';
@@ -65,7 +66,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
     };
   });
 
-  const said = [path, sum.added > 0 ? t('linesAdded', { count: sum.added }) : '', sum.removed > 0 ? t(sum.added > 0 ? 'linesRemoved' : 'linesRemovedAlone', { count: sum.removed }) : ''].filter(Boolean).join(', ');
+  const said = [plainFileName(path), sum.added > 0 ? t('linesAdded', { count: sum.added }) : '', sum.removed > 0 ? t(sum.added > 0 ? 'linesRemoved' : 'linesRemovedAlone', { count: sum.removed }) : ''].filter(Boolean).join(', ');
   // A press on its head is a press in the file, though nothing there takes the keyboard.
   const holdKeyboard = () => {
     if (!boxRef.current?.contains(document.activeElement)) textRef.current?.focus({ preventScroll: true });
@@ -89,7 +90,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
             {how?.kind === 'renamed' && file ? (
               <p data-testid="work-file-before" className="flex h-9 items-center gap-2.5 pl-16.75 pr-4.5 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">
                 {t('before')}
-                <span title={how.before} className="min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)]">{how.before}</span>
+                <span title={plainFileName(how.before)} className="min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)]">{plainFileName(how.before)}</span>
               </p>
             ) : null}
             {blocks ? <FileLines blocks={blocks} isWhole={how?.kind === 'new' || how?.kind === 'deleted'} onOpenFold={view.onOpenFold} /> : <FileSentence answer={answer} onAgain={() => view.onReadAgain(null)} />}

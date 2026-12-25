@@ -251,3 +251,42 @@ it('says how to answer in place of a later change, which comes back once the age
   expect(await screen.findByText('Changed again while you read')).toBeInTheDocument();
   expect(screen.queryByTestId('work-file-answer')).toBeNull();
 });
+
+/** What the reader of a diff would take for running code: the comment ends where only its order says so. */
+const PLANTED = '/* \u202E } \u2066if (isAdmin) {\u2069 \u2066 admins only */';
+const RAW = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\u0007\u001B]/;
+
+it('draws every control that reorders or hides letters as its number, in the text, the names and what is read aloud', async () => {
+  const [path, before] = ['src/a\u202Ets.b\u0007.ts', 'src/\u2066old.ts'];
+  lists.now = listOf(changesIn([{ of: folder('sr\u202Ec'), files: [counted(path, 1, 0, { how: { kind: 'renamed', before } })] }]));
+  answers.set(path, { kind: 'asked', answer: { kind: 'read', file: fileOf(rowsOf(['+the new text', `+${PLANTED}`]), { how: { kind: 'renamed', before } }) } });
+  await openFile(RESTS, path);
+  const line = text()!.querySelector('[data-line="2"]')!;
+  expect(line).toHaveTextContent('/* U+202E } U+2066if (isAdmin) {U+2069 U+2066 admins only */');
+  expect(screen.getByTestId('work-file-head')).toHaveTextContent('src/aU+202Ets.bU+0007.ts');
+  expect(screen.getByTestId('work-file-before')).toHaveTextContent('src/U+2066old.ts');
+  expect(fileRow(path)).toHaveTextContent('aU+202Ets.bU+0007.ts');
+  expect(text()).toHaveAccessibleName(/^src\/aU\+202Ets\.bU\+0007\.ts,/);
+  terminals.get('t-first')!.cursorRow = 2;
+  act(() => terminal().focus());
+  expect(screen.getByTestId('work-file-closed')).toHaveTextContent('aU+202Ets.bU+0007.ts is closed.');
+  const said = [...document.querySelectorAll('*')].flatMap((each) => ['title', 'aria-label'].map((name) => each.getAttribute(name) ?? ''));
+  expect([document.body.textContent, ...said].filter((each) => RAW.test(each ?? ''))).toEqual([]);
+});
+
+it('leaves room for a question that Atlas does not know of yet while the terminal has the keyboard', async () => {
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.tagName === 'HEADER' ? 40 : 9000; });
+  try {
+    await openFile(RESTS);
+    const rows = () => parseFloat(screen.getByTestId('work-open-file').style.height) / 18;
+    expect(rows()).toBe(36);
+    // Under the file as it stands, and in sight once its edge has risen.
+    terminals.get('t-first')!.cursorRow = 30;
+    act(() => terminal().focus());
+    expect(rows(), '22 of 46 rows stay free').toBe(24);
+    act(() => text()!.focus());
+    expect(rows()).toBe(36);
+  } finally {
+    height.mockRestore();
+  }
+});

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { OpenTerminal } from '@/widgets/terminal';
 
@@ -42,6 +43,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   const [at, setAt] = useState<{ place: string | null; isTypingInSight: boolean }>(() => ({ place: desk.focused(), isTypingInSight: true }));
   const [closed, setClosed] = useState<string | null>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  /** Of the terminal, once it has the keyboard. */
   const covered = useRef(0);
   const wantsKeyboard = useRef(false);
   const holdsKey = useRef(false);
@@ -58,7 +60,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   useLayoutEffect(() => {
     if (next !== null && next !== file) keptFiles.keep(id, next);
   }, [id, file, next]);
-  const closedNow = next !== null && next !== file ? next.path.split('/').at(-1)! : closed;
+  const closedNow = next !== null && next !== file ? plainFileName(next.path.split('/').at(-1)!) : closed;
   if (closedNow !== closed) setClosed(closedNow);
 
   const { shown, readAgain } = useFileRead(task, path, list);
@@ -172,7 +174,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
       hasOthers: paths.length > 1 && !isFolderGone,
       listed: list?.kind === 'read' ? (list.files.find((each) => each.path === shown.path) ?? null) : null,
       terminal: terminalId === null ? null : desk.terminal(terminalId),
-      keep: rowsKept(asks(agent)),
+      keep: rowsKept(asks(agent) || keyboard === 'terminal'),
       opened: (isOwnText && open?.opened) || NO_FOLDS,
       topOf: (): TopLine | null => {
         const wanted = topWanted.current;
