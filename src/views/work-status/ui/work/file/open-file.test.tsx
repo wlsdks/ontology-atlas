@@ -20,7 +20,7 @@ const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ .
 
 const answers = vi.hoisted(() => new Map<string, StartedWorkFileOutput>());
 const lists = vi.hoisted(() => ({ now: null as unknown }));
-vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVault: () => ({ manifest: null }), useOpenFolderManifest: () => ({ docs: [] }) }));
+vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVault: () => ({ manifest: null }), useOpenFolderManifest: () => ({ docs: [] }), useLocalVaultState: () => ({ handle: null }) }));
 vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({
   ...(await original<object>()),
   startedWorkChanges: async () => ({ kind: 'ok', value: lists.now }),

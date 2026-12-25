@@ -6,17 +6,17 @@ import { plannedStart } from '@/shared/lib/started-work/started-work.fixture';
 
 import en from '../../../../../messages/en.json';
 import { boxOf, type StartBox as Box } from '../../model/work/work-desk';
-import { StartBox } from './StartBox';
+import { StartBox, type ProjectChoice } from './StartBox';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 afterEach(cleanup);
 
-function draw(box: Partial<Box> = {}, unusable?: string) {
+function draw(box: Partial<Box> = {}, unusable?: string, choice?: ProjectChoice) {
   const [onStart, onEdit] = [vi.fn(), vi.fn()];
   render(
     <IntlProvider locale="en" messages={en}>
-      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
+      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
     </IntlProvider>,
   );
   return { onStart, onEdit, field: screen.getByTestId('work-box-text') };
@@ -96,4 +96,30 @@ it('says that the account let nothing start, keeps the text, and leads to Agents
   expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
   expect(field).toHaveValue('fix login');
   expect(screen.getByTestId('work-box-start')).toBeEnabled();
+});
+
+const projects = ['shop', 'blog'].map((name) => ({ name, path: `/dev/${name}` }));
+
+it('starts nothing before a project is chosen, by button or Enter, and says what is missing', () => {
+  const onChoose = vi.fn();
+  const { onStart, field } = draw({}, undefined, { projects, chosen: null, onChoose });
+  expect(screen.getByTestId('work-box-start')).toBeDisabled();
+  expect(screen.getByTestId('work-box-start')).toHaveTextContent('Pick a project');
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(onStart).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'blog' }));
+  expect(onChoose).toHaveBeenCalledWith('/dev/blog');
+});
+
+it('names the chosen project on the button that starts in it', () => {
+  const { onStart } = draw({}, undefined, { projects, chosen: projects[0]!, onChoose: vi.fn() });
+  expect(screen.getByRole('button', { name: 'shop' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Start in shop' }));
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it('puts many projects in one list', () => {
+  const many = Array.from({ length: 7 }, (_, index) => ({ name: `p${index}`, path: `/dev/p${index}` }));
+  draw({}, undefined, { projects: many, chosen: null, onChoose: vi.fn() });
+  expect(screen.getAllByTestId('work-box-project')).toHaveLength(1);
 });

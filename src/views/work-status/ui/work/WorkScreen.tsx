@@ -9,6 +9,7 @@ import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
+import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { useLowDisk } from '../resources/use-low-disk';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
@@ -24,6 +25,7 @@ import { NAME_CLASS, TaskHead } from './head/TaskHead';
 import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
 import { usePanels } from './panels/use-panels';
+import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
 import { usePanelOrder } from './result/use-panel-order';
 import type { TaskSpell } from './TaskState';
@@ -88,6 +90,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     const isReopened = row.kind === 'task' && state.reopened.has(agentTerminalOf(row.task)?.id ?? '');
     return { isReopened, doing: seenDoing(does, state.startingSinceMs[key], nowMs) };
   };
+  const projects = useTaskProjects(monitor.root);
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
 
@@ -193,7 +196,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const lost = task && lostPlaceOf(task);
   const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
 
-  if (unusable && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
+  if (unusable && !projects && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
   const columns = (
     <>
       <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
@@ -218,7 +221,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             }}
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
-        {longest && waitsForPerson(longest.session) ? <WaitingMark name={nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
+        {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         {stands.list ? null : diskShort('bar')}
         {task ? (
@@ -252,6 +255,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             repositoryOf={repositoryOf}
             changesOf={changesOf}
             nameOf={nameOf}
+            projectNameOf={projects?.nameOf}
             isUsable={unusable === undefined}
             notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
             diskShort={diskShort('foot')}
@@ -271,17 +275,22 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             onElsewhere={select}
           />
         ) : null}
-        {elsewhere ? (
-          <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
-        ) : task && shown ? (
-          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={file.view && <OpenFile view={file.view} />} />
-        ) : isShown ? (
-          // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-          <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
-            <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
-          </section>
-        ) : null}
-        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
+          <div className="flex min-h-0 flex-1">
+            {elsewhere ? (
+              <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
+            ) : task && shown ? (
+              <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={file.view && <OpenFile view={file.view} />} />
+            ) : isShown ? (
+              // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
+              <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
+                <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+              </section>
+            ) : null}
+            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
+          </div>
+        </div>
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />

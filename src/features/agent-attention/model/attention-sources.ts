@@ -2,6 +2,7 @@ import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name
 import { hasWrites, type AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
 import type { ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import type { ObservedCheckRun, ObservedMappingRun, ObservedRuns } from '@/shared/lib/agent-runs/observed-runs';
+import { openProjectNameAt } from '@/shared/lib/projects-folder/open-project-names';
 
 import type { AgentTaskObservation, AgentTaskState } from './attention-moments';
 
@@ -49,6 +50,8 @@ export function observeHostedRuns(
   for (const [key, entry] of snapshot.runs) {
     if (entry.kind === 'scheduled' || entry.kind === 'meaning') continue;
     const { run } = entry;
+    // The open folder is told by its project's name, which a run that began in it does not know.
+    const openName = run.folder === openFolder.scope ? openFolder.name : null;
     const common = {
       key: `run:${key}:${run.id}`,
       agent: run.agent.trim() || null,
@@ -58,12 +61,11 @@ export function observeHostedRuns(
     };
     if (entry.kind === 'turn') {
       const turn = String(entry.run.ask?.since ?? 0);
-      out.push({ ...common, turn, state: turnState(run.phase), folderName: entry.run.folderName || null });
+      out.push({ ...common, turn, state: turnState(run.phase), folderName: openName ?? (entry.run.folderName || null) });
     } else if (entry.kind === 'mapping') {
-      out.push({ ...common, turn: String(entry.run.requestsSent), state: mappingState(entry.run), folderName: entry.run.folderName || null });
+      out.push({ ...common, turn: String(entry.run.requestsSent), state: mappingState(entry.run), folderName: openName ?? (entry.run.folderName || null) });
     } else {
-      const folderName = run.folder === openFolder.scope ? openFolder.name : null;
-      out.push({ ...common, turn: '0', state: checkState(run, snapshot.folder), folderName });
+      out.push({ ...common, turn: '0', state: checkState(run, snapshot.folder), folderName: openName });
     }
   }
   return out;
@@ -102,7 +104,7 @@ export function observeChatWaits(waits: ReadonlyMap<string, ChatWait>): AgentTas
     turn: '0',
     state: 'waiting',
     agent: wait.agent,
-    folderName: wait.folderName,
+    folderName: openProjectNameAt(wait.folderRoot) ?? wait.folderName,
     source: 'chat',
     startedAt: wait.since,
     endedAt: null,
