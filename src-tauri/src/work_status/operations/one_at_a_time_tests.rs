@@ -721,7 +721,6 @@ fn load_is_measured_for_the_sessions_and_steps_it_is_sent() {
     crate::test_program::place_program(&program);
     let session = Session(
         Command::new(&program)
-            .args(["-c", "read -r _"])
             .current_dir(folder.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::null())

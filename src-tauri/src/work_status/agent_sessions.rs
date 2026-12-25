@@ -22,6 +22,8 @@ mod for_git;
 #[cfg(target_os = "macos")]
 mod for_tower;
 mod held_list;
+#[cfg(unix)]
+mod homes;
 mod pace;
 pub(super) mod parse;
 pub(crate) mod plain_text;
@@ -56,6 +58,10 @@ pub(crate) use for_tower::{every_home, may_ask};
 #[cfg(target_os = "macos")]
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
+#[cfg(target_os = "macos")]
+pub(crate) use homes::config_homes;
+#[cfg(unix)]
+pub(crate) use homes::holds_conversation;
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -63,11 +69,9 @@ use plain_text::SessionName;
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
 use session_files::{Follower, Target};
-#[cfg(target_os = "macos")]
-pub(crate) use session_files::{config_homes, holds_conversation};
 
 /// No task has an account on this system.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 pub(crate) fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
     false
 }

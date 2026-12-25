@@ -23,9 +23,9 @@ struct Used {
 /// folder: a script by its name may have named another one.
 pub fn address_in_folder(told: &str, folder: &Path) -> Option<String> {
     let used = first_object::<Used>(told)?.config_directory?;
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     let is_the_same = crate::composed_folder::is_the_same(&used, folder.as_os_str());
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(unix))]
     let is_the_same = Path::new(&used) == folder;
     is_the_same.then(|| address_in(told)).flatten()
 }

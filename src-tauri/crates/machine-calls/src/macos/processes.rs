@@ -10,7 +10,7 @@ use std::os::unix::ffi::OsStringExt;
 use std::path::PathBuf;
 
 use crate::process_key::{ProcessKey, StartTime};
-use crate::processes::{ProcessRecord, Unlisted};
+use crate::processes::{ProcessRecord, SessionTerminal, Unlisted};
 use crate::signal;
 
 pub(crate) fn own_uid() -> u32 {
@@ -123,7 +123,7 @@ pub(crate) fn login_parent(pid: u32) -> Option<u32> {
 }
 
 /// The processes the kernel lists for the terminal `device`.
-pub(crate) fn on_terminal(device: u32) -> Vec<u32> {
+pub(crate) fn on_terminal(SessionTerminal { device, .. }: SessionTerminal) -> Vec<u32> {
     /// `PROC_TTY_ONLY` in `<sys/proc_info.h>`, which `libc` does not name.
     const OF_A_TERMINAL: u32 = 3;
     let mut room = 64;

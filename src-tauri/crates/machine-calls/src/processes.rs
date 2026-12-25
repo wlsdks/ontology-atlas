@@ -105,14 +105,21 @@ pub trait Processes {
     /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
     /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
     fn login_parent(&self, pid: u32) -> Option<u32>;
-    /// The processes whose terminal is `device`, other users' included: a program keeps its terminal
+    /// The processes whose terminal is `terminal`, other users' included: a program keeps its terminal
     /// when the one that started it has ended. Empty where Atlas cannot ask.
-    fn on_terminal(&self, device: u32) -> Vec<u32>;
+    fn on_terminal(&self, terminal: SessionTerminal) -> Vec<u32>;
     /// Whether `pid` started a session of its own (`setsid`). False where nothing is listed.
     fn leads_session(&self, pid: u32) -> bool;
     /// Whether `process` still has its number: it runs, or it ended and its parent has not waited
     /// for it yet, so the parent does not count its time.
     fn is_there(&self, process: ProcessKey) -> bool;
+}
+
+/// A terminal, by its number and the process that started the session it belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionTerminal {
+    pub device: u32,
+    pub leader: u32,
 }
 
 /// The computer Atlas runs on.
@@ -152,8 +159,8 @@ impl Processes for KernelProcesses {
         system::login_parent(pid)
     }
 
-    fn on_terminal(&self, device: u32) -> Vec<u32> {
-        system::on_terminal(device)
+    fn on_terminal(&self, terminal: SessionTerminal) -> Vec<u32> {
+        system::on_terminal(terminal)
     }
 
     fn leads_session(&self, pid: u32) -> bool {

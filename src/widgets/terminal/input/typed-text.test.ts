@@ -140,3 +140,23 @@ describe('Japanese and Chinese, composed', () => {
     expect(payloads([...HAN, update('n'), end('ん')])).toEqual(['한', 'ん']);
   });
 });
+
+// Event order as WebKitGTK 2.52 delivered it with fcitx5's Korean input method.
+describe('Korean on Linux, composed', () => {
+  const used: TypedTextEvent = { type: 'key', keyCode: 229, key: 'Unidentified', modified: false };
+  const HA = [used, update(''), update('ㅎ'), used, update('하')];
+
+  it('keeps every key the input method used from the library, which would send the letter as well', () => {
+    const steps = [used, { ...used, modified: true }].map((event) => reduceTypedText(NOTHING_TYPED, event));
+    expect(steps.map((step) => step.swallow)).toEqual([true, true]);
+  });
+
+  it('sends the syllable a next one follows, and the one before a space, once each', () => {
+    const HASE = [...HA, used, update('핫'), used, end('하'), used, update(''), update('세')];
+    expect(payloads([...HASE, used, end('세'), key(32, ' ')])).toEqual(['하', '세', ' ']);
+  });
+
+  it('sends the syllable before the Enter that ends it', () => {
+    expect(payloads([...HA, used, end('하'), key(13, 'Enter')])).toEqual(['하', '\r']);
+  });
+});

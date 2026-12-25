@@ -704,7 +704,7 @@ mod on_this_mac {
     }
 
     /// The server is the child of a shell, and the agent goes on after it.
-    const STARTS_THE_SERVER: &str = "/bin/sh -c '\"$0\" \"$@\"; true' \"$0\" \"$@\"; /bin/sleep 60";
+    const STARTS_THE_SERVER: &str = "\"$0\" \"$@\"; true";
 
     fn play_the_server() {
         let server = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -746,7 +746,7 @@ mod on_this_mac {
         let port_file = base.join("port");
         let agent = KilledWithItsGroup(
             Command::new(program)
-                .args(["-c", STARTS_THE_SERVER])
+                .args(["/bin/sh", "-c", STARTS_THE_SERVER])
                 .arg(server)
                 .args(arguments())
                 .env(PLAYS_THE_SERVER, "1")

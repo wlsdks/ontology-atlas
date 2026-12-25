@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::processes::{ProcessRecord, Unlisted};
+use crate::processes::{ProcessRecord, SessionTerminal, Unlisted};
 
 pub(crate) const fn own_uid() -> u32 {
     0
@@ -25,7 +25,7 @@ pub(crate) const fn working_folder(_pid: u32) -> Option<PathBuf> {
     None
 }
 
-pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
+pub(crate) const fn on_terminal(_: SessionTerminal) -> Vec<u32> {
     Vec::new()
 }
 

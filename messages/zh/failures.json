@@ -203,7 +203,7 @@
   "organization-job-replaces": "未保存。要更正的规则此后已被更正或删除。请重新查看规则，并更正当前有效的那条。",
   "organization-job-no-free-name": "未保存。同名的工作太多。请为此工作换一个名称，然后重试。",
   "organization-job-read-back": "未保存。加入此规则后，工作文件将无法原样读回，因此没有更改。请检查 organization/rules 中的文件。",
-  "terminal-not-supported": "目前只能在 Mac 上的 Atlas 中打开终端。",
+  "terminal-not-supported": "目前只能在 macOS 和 Linux 上的 Atlas 中打开终端。",
   "terminal-too-many": "已打开 12 个终端，这是 Atlas 同时运行的上限。请结束一个后重试。",
   "terminal-folder-missing": "文件夹不存在，因此没有打开终端。它可能已被移动或删除。",
   "terminal-message-not-carried": "第一条消息过长，或包含无法传递的字符，因此没有启动 Claude Code。请缩短消息，或先不带消息启动，再粘贴到终端中。",
