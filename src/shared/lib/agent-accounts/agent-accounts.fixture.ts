@@ -24,6 +24,7 @@ export const twoAccounts: AccountList = {
       folderIsThere: true,
       opensNewTasks: true,
       usedIn: [],
+      usage: { is: 'afterAnswer' },
     },
     {
       id: workAccount,
@@ -33,6 +34,12 @@ export const twoAccounts: AccountList = {
       folderIsThere: true,
       opensNewTasks: false,
       usedIn: ['/code/shop'],
+      usage: {
+        is: 'figures',
+        fiveHour: { percent: 43, resetsAt: Date.UTC(2026, 11, 25, 8, 40) },
+        weekly: { percent: 12, resetsAt: Date.UTC(2026, 11, 28, 0, 0) },
+        readAt: Date.UTC(2026, 11, 25, 5, 20),
+      },
     },
   ],
   chosen: { is: 'account', id: workAccount, isOwn: true },

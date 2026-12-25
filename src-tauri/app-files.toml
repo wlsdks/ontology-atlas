@@ -70,6 +70,16 @@ newer_case = "a_newer_list_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "agent-accounts/usage.json"
+owner = "agent_accounts::kept_usage"
+written_by = ["keep"]
+kind = "record"
+format = 1
+cap = "one, a line an account"
+newer_case = "a_newer_usage_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "started-work/<conversation>.json"
 owner = "started_work::kept_lines"
 written_by = ["KeptLines::save"]
@@ -748,4 +758,11 @@ place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
 owner = "ontology_atlas::gray_area::left_out"
 written_by = ["ReadableCopy::put"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-status-line-<name>/settings.json"
+owner = "terminal_host::hand_over"
+written_by = ["HandedOver::new"]
 kind = "scratch"

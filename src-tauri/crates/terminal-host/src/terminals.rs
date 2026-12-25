@@ -17,6 +17,7 @@ use crate::claude_line::{account_variables, claude_line};
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
+use crate::hand_over::HandedOver;
 use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::{Agent, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
 
@@ -60,9 +61,17 @@ struct Terminal {
     /// What the program was last told its place is, which it draws for.
     size: Mutex<Size>,
     carried: Carried,
+    handed_over: Option<HandedOver>,
 }
 
 impl Terminal {
+    /// Its program ended: the last figures are told, and what it was handed is removed.
+    fn finish(&self) {
+        if let Some(handed_over) = &self.handed_over {
+            handed_over.finish();
+        }
+    }
+
     fn has_ended(&self) -> bool {
         self.carried.flow().life() == Life::Ended
     }
@@ -269,6 +278,26 @@ impl Terminals {
         Ok(listed.collect())
     }
 
+    /// Tells each [`StatusLine::tell`](crate::StatusLine) what Claude Code said last of the plan. Returns
+    /// the terminals of Claude Code that never said a thing, as where hooks are switched off.
+    pub fn hear_usage(&self) -> Vec<String> {
+        let terminals = self.held().terminals.clone();
+        let mut silent = Vec::new();
+        for terminal in &terminals {
+            let is_silent = match &terminal.handed_over {
+                Some(handed_over) => {
+                    handed_over.hear();
+                    handed_over.is_silent()
+                }
+                None => terminal.kind == Kind::Claude,
+            };
+            if is_silent {
+                silent.push(terminal.id.clone());
+            }
+        }
+        silent
+    }
+
     /// The window loads its page anew: every terminal runs on, and is held for the next page.
     pub fn detach_pages(&self) {
         for terminal in &self.held().terminals {
@@ -286,6 +315,7 @@ impl Terminals {
         };
         let still_run = end_these(&terminals);
         for terminal in terminals {
+            terminal.finish();
             terminal.carried.change(crate::flow::Flow::dismiss);
         }
         still_run
@@ -318,11 +348,23 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     }
     let mut environment = environment(account, &opening.folder, of_atlas);
     let marks = AgentMarks::new();
+    // Without it nothing is known of the plan, and all else is the same.
+    let handed_over = opening.status_line.as_ref();
+    let handed_over =
+        handed_over.and_then(|line| HandedOver::new(line, opening.account.as_deref()).ok());
+    let (handed_over, of_the_line) = handed_over.unzip();
     let (kind, shell, line) = match opening.program {
         Program::Shell => (Kind::Shell, account.shell.clone(), None),
         Program::Claude(start) => {
-            let told = claude_line(&account.shell, &start, opening.account.is_some(), &marks)?;
+            let told = claude_line(
+                &account.shell,
+                &start,
+                opening.account.is_some(),
+                handed_over.is_some(),
+                &marks,
+            )?;
             environment.extend(told.variable);
+            environment.extend(of_the_line.into_iter().flatten());
             (Kind::Claude, told.shell, Some(told.line))
         }
     };
@@ -355,12 +397,15 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
         typed_since_the_agent: AtomicBool::new(false),
         size: Mutex::new(opening.size),
         carried,
+        handed_over,
     });
     let carrying = Arc::clone(&terminal);
     thread::Builder::new()
         .name("terminal".into())
         .spawn(move || {
-            carry(&carrying.carried, &listener, side, started.program);
+            carry(&carrying.carried, &listener, side, started.program, || {
+                carrying.finish();
+            });
         })
         .map_err(Refusal::NotStarted)?;
     Ok(terminal)

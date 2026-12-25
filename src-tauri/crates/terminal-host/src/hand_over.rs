@@ -1,0 +1,189 @@
+//! How much of a plan is used, as Claude Code hands it to a status line. A settings file for one run
+//! names a line that takes the four figures and then runs the person's own on the same data. Claude Code
+//! puts it over their settings field by field, so only the command is Atlas's.
+//!
+//! The file and the figures are in a folder of the terminal's own, which only this account can open and
+//! which goes with the terminal.
+
+use std::ffi::OsString;
+use std::fs::OpenOptions;
+use std::io::{self, Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::json;
+use tempfile::TempDir;
+
+use crate::opening::{Limit, StatusLine, Tell, Usage};
+
+const FIGURES: &str = "figures";
+const LONGEST_FIGURES: u64 = 200;
+/// No window is longer than a week, and the clocks of two computers differ.
+const LONGEST_WINDOW: Duration = Duration::from_hours(8 * 24);
+/// Claude Code draws its status line within a second of its start.
+const DRAWN_BY: Duration = Duration::from_secs(10);
+
+/// The line's variables: the settings file, and the folder whose settings it stands for.
+const SETTINGS: &str = "ATLAS_SETTINGS";
+const SETTINGS_OF: &str = "ATLAS_SETTINGS_OF";
+
+/// Whether the file is handed over: not where a startup file named another folder, whose status line
+/// Atlas did not read, and not where what the shell calls `claude` brings settings of its own, one of
+/// which would be lost. A program that is a shell's script is looked through for them.
+pub(crate) const DECIDES: &str = r#"atlas_settings=; [ "${CLAUDE_CONFIG_DIR-}" != "$ATLAS_SETTINGS_OF" ] || case "$(alias claude 2>/dev/null; typeset -f claude 2>/dev/null; atlas_file=$(command -v claude); [ -f "$atlas_file" ] && /usr/bin/head -n 1 "$atlas_file" 2>/dev/null | /usr/bin/grep -aq "^#!.*sh" && /usr/bin/grep -a -m 1 -- --settings "$atlas_file")" in *--settings*) ;; *) atlas_settings=$ATLAS_SETTINGS;; esac; unset ATLAS_SETTINGS ATLAS_SETTINGS_OF; "#;
+pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_settings"}"#;
+
+/// Reads the data in the shell itself, as a program for each figure would run several times a second.
+/// A `"` inside a text of the data has a `\` before it, so none of these names is found in one.
+///
+/// The person's line gets the data first, to the last byte, and never waits. A line that reads none of it
+/// ends that `printf`, in a shell of its own: this one would write what is left into the figures. Each figure is cut to digits and a point. They
+/// are written when they are new, or when the conversation grew since: a line that is drawn again and
+/// again without an answer must not make them look fresh.
+const TAKES: &str = r#"exec 2>/dev/null; atlas_data=$(/bin/cat; echo .); atlas_data=${atlas_data%.}; (printf '%s' "$atlas_data"); umask 077
+atlas_figure() { atlas_part=${atlas_data#*"\"$1\":{"}; [ "$atlas_part" != "$atlas_data" ] || atlas_part=; atlas_part=${atlas_part%%\}*}; atlas_one=${atlas_part#*"\"$2\":"}; [ "$atlas_one" != "$atlas_part" ] || atlas_one=; atlas_one=${atlas_one%%[!0-9.]*}; atlas_new="$atlas_new ${atlas_one:--}"; }
+case $atlas_data in
+*'"rate_limits":{'*) atlas_new=figures; atlas_figure five_hour used_percentage; atlas_figure five_hour resets_at; atlas_figure seven_day used_percentage; atlas_figure seven_day resets_at ;;
+*'"total_api_duration_ms":0,'*) atlas_new=waiting ;;
+*) atlas_new=none ;;
+esac
+atlas_talk=${atlas_data#*'"transcript_path":"'}; atlas_talk=${atlas_talk%%'"'*}
+atlas_old=; IFS= read -r atlas_old < "$atlas_to"
+if [ "$atlas_new" != "$atlas_old" ] || [ ! -e "$atlas_talk" ] || [ "$atlas_talk" -nt "$atlas_to" ]; then printf '%s\n' "$atlas_new" > "$atlas_to"; fi"#;
+
+/// The two stand in a pipeline, so the person's command is read by the shell Claude Code gives it, with
+/// the data on its input, and its status is the line's. A command that shell cannot read fails alone.
+fn command(figures: &Path, own: Option<&str>) -> Option<String> {
+    let quoted = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
+    let figures = quoted(figures.to_str()?);
+    let own = quoted(own.unwrap_or(":"));
+    Some(format!("{{ atlas_to={figures}; {TAKES}\n}} | eval {own}"))
+}
+
+struct Held {
+    figures: PathBuf,
+    /// Is removed as this is dropped.
+    _folder: TempDir,
+}
+
+pub(crate) struct HandedOver {
+    /// None once the terminal ended.
+    held: Mutex<Option<Held>>,
+    tell: Tell,
+    since: Instant,
+    has_told: AtomicBool,
+}
+
+impl HandedOver {
+    /// The variables are for the shell whose line has [`DECIDES`].
+    pub(crate) fn new(
+        line: &StatusLine,
+        account: Option<&Path>,
+    ) -> io::Result<(Self, [(&'static str, OsString); 2])> {
+        let folder = tempfile::Builder::new()
+            .prefix("atlas-status-line-")
+            .tempdir()?;
+        let figures = folder.path().join(FIGURES);
+        let command = command(&figures, line.own.as_deref());
+        let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
+        let settings = json!({ "statusLine": { "type": "command", "command": command } });
+        let file = folder.path().join("settings.json");
+        let mut options = OpenOptions::new();
+        let mut opened = options
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&file)?;
+        opened.write_all(settings.to_string().as_bytes())?;
+        let read_in = account.map(|folder| folder.as_os_str().to_owned());
+        let variables = [
+            (SETTINGS, file.into_os_string()),
+            (SETTINGS_OF, read_in.unwrap_or_default()),
+        ];
+        let handed_over = Self {
+            held: Mutex::new(Some(Held {
+                figures,
+                _folder: folder,
+            })),
+            tell: line.tell.clone(),
+            since: Instant::now(),
+            has_told: AtomicBool::new(false),
+        };
+        Ok((handed_over, variables))
+    }
+
+    fn tell(&self, held: Option<&Held>) {
+        let Some(usage) = held.and_then(|held| read(&held.figures)) else {
+            return;
+        };
+        self.has_told.store(true, Ordering::Relaxed);
+        (self.tell)(usage);
+    }
+
+    pub(crate) fn hear(&self) {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        self.tell(held.as_ref());
+    }
+
+    /// Tells what was told last and removes the folder.
+    pub(crate) fn finish(&self) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        self.tell(held.as_ref());
+        *held = None;
+    }
+
+    /// Claude Code never drew this line, as where hooks are switched off.
+    pub(crate) fn is_silent(&self) -> bool {
+        !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
+    }
+}
+
+fn read(file: &Path) -> Option<Usage> {
+    let mut options = OpenOptions::new();
+    // A program in the terminal may have put anything here, a pipe that never ends among it.
+    let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
+    options.custom_flags(flags.bits().cast_signed());
+    let file = options.read(true).open(file).ok()?;
+    let read_at = file.metadata().ok()?.modified().ok()?;
+    let mut text = String::new();
+    file.take(LONGEST_FIGURES).read_to_string(&mut text).ok()?;
+    usage(&text, read_at)
+}
+
+/// None for a line that was cut off, or is none of the three.
+fn usage(text: &str, read_at: SystemTime) -> Option<Usage> {
+    let mut words = text.strip_suffix('\n')?.split(' ');
+    match words.next()? {
+        "waiting" => Some(Usage::NoAnswer),
+        "none" => Some(Usage::NotGiven),
+        "figures" => {
+            let mut limit = || {
+                let (used, resets_at) = (words.next()?, words.next()?);
+                limit(used, resets_at, read_at)
+            };
+            let (five_hour, weekly) = (limit(), limit());
+            if five_hour.is_none() && weekly.is_none() {
+                return Some(Usage::NotGiven);
+            }
+            Some(Usage::Figures {
+                five_hour,
+                weekly,
+                read_at,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn limit(used: &str, resets_at: &str, read_at: SystemTime) -> Option<Limit> {
+    let percent: f64 = used.parse().ok()?;
+    let resets_at = UNIX_EPOCH.checked_add(Duration::from_secs(resets_at.parse().ok()?))?;
+    let is_a_window = resets_at <= read_at.checked_add(LONGEST_WINDOW)?;
+    (is_a_window && (0.0..=1000.0).contains(&percent)).then_some(Limit { percent, resets_at })
+}
+
+#[cfg(test)]
+mod tests;

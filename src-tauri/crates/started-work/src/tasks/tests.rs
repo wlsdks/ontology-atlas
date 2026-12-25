@@ -68,6 +68,7 @@ const SETTINGS: Settings = Settings {
         let mut began = conversations.iter().map(|one| format!("began-{one}"));
         began.any(|one| folder.join(one).exists())
     },
+    own_status_line: |_, _| OwnStatusLine::Unknown,
 };
 const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
 

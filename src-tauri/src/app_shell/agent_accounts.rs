@@ -110,12 +110,16 @@ pub(crate) async fn agent_sign_in(
     .await
 }
 
-/// The accounts, and what a new task of the project at `repository_path` opens on.
+/// The accounts with how much of each plan is used, and what a new task of the project at
+/// `repository_path` opens on.
 #[tauri::command]
 pub(crate) async fn agent_accounts_list(
+    work: State<'_, StartedWork>,
     repository_path: Option<String>,
 ) -> Result<Answer<Listed>, String> {
+    let work = work.inner().clone();
     run_blocking(move || {
+        work.hear_usage();
         Ok(Accounts::of_the_app()
             .list(repository_path.as_deref().map(Path::new))
             .into())
@@ -357,6 +361,21 @@ mod tests {
             to_value(Refusal::ListLost { why }).unwrap(),
             json!({ "is": "listLost", "why": "damaged" })
         );
+        let usage = agent_accounts::Usage::Figures(agent_accounts::Figures {
+            five_hour: Some(agent_accounts::Limit {
+                percent: 43.5,
+                resets_at: 2,
+            }),
+            weekly: None,
+            read_at: 1,
+        });
+        assert_eq!(
+            to_value(usage).unwrap(),
+            json!({
+                "is": "figures", "fiveHour": { "percent": 43.5, "resetsAt": 2 }, "weekly": null,
+                "readAt": 1,
+            })
+        );
         let listed: Answer<Listed> = Accounts::default().list(Some(Path::new("/shop"))).into();
         assert_eq!(
             to_value(listed).unwrap(),
@@ -364,6 +383,7 @@ mod tests {
                 "accounts": [{
                     "id": "computer", "name": null, "folder": null, "address": null,
                     "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
+                    "usage": { "is": "afterAnswer" },
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },
             }})

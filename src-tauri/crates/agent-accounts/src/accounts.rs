@@ -3,7 +3,8 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::SystemTime;
 
 use confined_files::{
-    ProbeFolder, StoredError, is_same_folder, prune_set_aside, real_path, remove_left_temporaries,
+    ProbeFolder, StoredError, epoch_milliseconds, is_same_folder, prune_set_aside, real_path,
+    remove_left_temporaries,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -12,6 +13,7 @@ use crate::account_list::{
     Account, AccountId, AccountList, ProjectChoice, Unreadable, change, load, name_of,
 };
 use crate::folders::{found_folders, is_an_account_folder};
+use crate::kept_usage::{self, Figures, Usage};
 
 pub const MOST_ACCOUNTS: usize = 16;
 
@@ -32,7 +34,7 @@ pub struct FoundFolder {
     pub folder: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountRow {
     pub id: AccountId,
@@ -45,6 +47,7 @@ pub struct AccountRow {
     pub opens_new_tasks: bool,
     /// The projects that are still on the disk and have this account for their own.
     pub used_in: Vec<PathBuf>,
+    pub usage: Usage,
 }
 
 /// What a new task of a project opens on.
@@ -60,7 +63,7 @@ pub enum Chosen {
     NotListed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Listed {
     /// The terminal's own account first, then in the order they were added.
     pub accounts: Vec<AccountRow>,
@@ -131,6 +134,7 @@ pub struct Accounts(Arc<Shared>);
 #[derive(Default)]
 struct Shared {
     file: OnceLock<PathBuf>,
+    usage_file: OnceLock<PathBuf>,
     looks_in: OnceLock<Places>,
     memory: Mutex<Memory>,
 }
@@ -151,6 +155,8 @@ struct Memory {
     seen: Vec<(AccountId, String)>,
     /// The folders tasks run on, which may be of accounts that left the list.
     of_tasks: Vec<String>,
+    /// The accounts whose last answer brought no figure.
+    without_figures: Vec<AccountId>,
 }
 
 struct TakenOff {
@@ -178,6 +184,7 @@ impl Accounts {
         prune_set_aside(folder, now);
         remove_left_temporaries(folder, now);
         let _ = self.0.file.set(folder.join("accounts.json"));
+        let _ = self.0.usage_file.set(folder.join("usage.json"));
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
@@ -203,6 +210,7 @@ impl Accounts {
     /// The accounts, and what a new task of `repository` opens on.
     pub fn list(&self, repository: Option<&Path>) -> Result<Listed, Refusal> {
         let list = self.load()?;
+        let usage = self.usage();
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
             name: account.map(|account| account.name.clone()),
@@ -219,6 +227,7 @@ impl Accounts {
                 .filter(|project| project.account == id && is_a_folder(&project.repository))
                 .map(|project| project.repository.clone())
                 .collect(),
+            usage: usage(id),
         };
         let own = list.accounts.iter();
         let own = own.map(|account| row(AccountId::Own(account.id), Some(account)));
@@ -245,6 +254,47 @@ impl Accounts {
             accounts: accounts.collect(),
             chosen,
         })
+    }
+
+    fn usage(&self) -> impl Fn(AccountId) -> Usage + use<> {
+        let kept = self
+            .0
+            .usage_file
+            .get()
+            .map_or_default(|file| kept_usage::load(file));
+        let without = self.memory().without_figures.clone();
+        let now = epoch_milliseconds(SystemTime::now());
+        move |id| {
+            let known = kept.iter().find(|(known, _)| *known == id);
+            match known.and_then(|(_, figures)| figures.at(now)) {
+                Some(figures) => Usage::Figures(figures),
+                None if without.contains(&id) => Usage::NotGiven,
+                None => Usage::AfterAnswer,
+            }
+        }
+    }
+
+    /// Claude Code told how much of `id`'s plan is used. None where an answer brought no figure.
+    pub fn told_usage(&self, id: AccountId, figures: Option<Figures>) {
+        {
+            let without = &mut self.memory().without_figures;
+            without.retain(|one| *one != id);
+            if figures.is_none() {
+                without.push(id);
+            }
+        }
+        // What cannot be written now is told again at the next look.
+        if let (Some(file), Some(_)) = (self.0.usage_file.get(), figures) {
+            let _ = kept_usage::keep(file, id, figures);
+        }
+    }
+
+    /// The figures were of another sign-in, or of an account that is gone.
+    fn forget_usage(&self, id: AccountId) {
+        self.memory().without_figures.retain(|one| *one != id);
+        if let Some(file) = self.0.usage_file.get() {
+            let _ = kept_usage::keep(file, id, None);
+        }
     }
 
     /// The account a task is to open on: None for the terminal's own.
@@ -317,13 +367,20 @@ impl Accounts {
         let SignedIn::As(Some(address)) = signed_in else {
             return Ok(None);
         };
-        {
+        let seen_before = {
             let mut memory = self.memory();
-            memory.seen.retain(|(seen, _)| *seen != id);
+            let at = memory.seen.iter().position(|(seen, _)| *seen == id);
+            let before = at.map(|at| memory.seen.swap_remove(at).1);
             memory.seen.push((id, address.clone()));
-        }
+            before
+        };
         let mut list = self.load()?;
-        match list.address(id) {
+        let accepted = list.address(id);
+        let was = seen_before.or_else(|| accepted.as_deref().cloned().flatten());
+        if was.is_some_and(|was| was != *address) {
+            self.forget_usage(id);
+        }
+        match accepted {
             // A folder that was found and is not on the list.
             None => Ok(None),
             Some(Some(before)) => Ok((before != address).then(|| before.clone())),
@@ -436,6 +493,7 @@ impl Accounts {
             }
             Ok((account, opened_new_tasks))
         })?;
+        self.forget_usage(AccountId::Own(id));
         let (account, opened_new_tasks) = taken_off;
         self.memory().taken_off.push(TakenOff {
             account,

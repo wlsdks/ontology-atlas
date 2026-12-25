@@ -32,6 +32,9 @@ uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 # Which programs run in a terminal, and the only way to signal one.
 machine-calls = { path = "../machine-calls" }
+# The folder a terminal's settings file and figures are in: made for this account alone and removed
+# when it is dropped. The app already links it.
+tempfile = "3"
 # The pseudo-terminal itself, as safe functions of the copy the app already links. A pty crate was
 # not taken: portable-pty 0.9 would add ten crates, second copies of nix, winreg and bitflags among
 # them, and it marks the terminal private to Atlas only after it was opened.
@@ -40,7 +43,6 @@ rustix = { version = "1", default-features = false, features = ["std", "event", 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
-tempfile = "3"
 
 [lints]
 workspace = true

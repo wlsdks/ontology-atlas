@@ -2,6 +2,7 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use uuid::Uuid;
 
@@ -17,6 +18,47 @@ pub struct Opening {
     /// The folder of the account Claude Code opens on, letter for letter: spelled another way it is
     /// another sign-in. None for the terminal's own, for which nothing is set.
     pub account: Option<PathBuf>,
+    /// What Claude Code is handed to say how much of the plan is used. None hands nothing over.
+    pub status_line: Option<StatusLine>,
+}
+
+/// The status line Claude Code would draw in the opening's folder, on its account, without Atlas.
+#[derive(Clone)]
+pub struct StatusLine {
+    /// Its command. None where the person has no line.
+    pub own: Option<String>,
+    pub tell: Tell,
+}
+
+/// Never the command, which is the person's.
+impl fmt::Debug for StatusLine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StatusLine")
+    }
+}
+
+/// Is told on [`Terminals::hear_usage`](crate::Terminals::hear_usage) and once as the terminal ends.
+pub type Tell = Arc<dyn Fn(Usage) + Send + Sync>;
+
+/// What the status line of one Claude Code was told last. A program in the terminal could forge it, so
+/// it is for reading only.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Usage {
+    NoAnswer,
+    /// An answer came and no figure with it: another plan, or a key.
+    NotGiven,
+    Figures {
+        five_hour: Option<Limit>,
+        weekly: Option<Limit>,
+        /// When the figures were new, or an answer came after which they were the same.
+        read_at: SystemTime,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Limit {
+    pub percent: f64,
+    pub resets_at: SystemTime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

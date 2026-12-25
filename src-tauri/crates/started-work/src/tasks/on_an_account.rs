@@ -1,12 +1,88 @@
 //! The account of Claude Code a task runs on. It is the one the person started it on, for good: its
 //! conversation is in that account's folder.
 
-use agent_accounts::{AccountId, Refusal as AccountRefusal, SignedIn};
+use std::sync::Arc;
+use std::time::SystemTime;
 
-use super::{Path, Refusal, StartedWork, Uuid};
-use crate::terminals;
+use agent_accounts::{AccountId, Figures, Limit, Refusal as AccountRefusal, SignedIn};
+use confined_files::epoch_milliseconds;
+use terminal_host::{StatusLine, Usage};
+
+use super::{OwnStatusLine, Path, Refusal, StartedWork, Uuid};
+use crate::terminals::{self, At};
+
+fn account_id(own: Option<Uuid>) -> AccountId {
+    own.map_or(AccountId::Terminal, AccountId::Own)
+}
+
+fn figures(
+    five_hour: Option<terminal_host::Limit>,
+    weekly: Option<terminal_host::Limit>,
+    read_at: SystemTime,
+) -> Figures {
+    let limit = |limit: terminal_host::Limit| Limit {
+        percent: limit.percent,
+        resets_at: epoch_milliseconds(limit.resets_at),
+    };
+    Figures {
+        five_hour: five_hour.map(limit),
+        weekly: weekly.map(limit),
+        read_at: epoch_milliseconds(read_at),
+    }
+}
 
 impl StartedWork {
+    /// What an agent opened at `place` is handed, so that it says how much of its account's plan is used.
+    pub(super) fn status_line(&self, place: At<'_>) -> Option<StatusLine> {
+        let folder = place.account.map(|account| Path::new(&account.folder));
+        let own = match (self.settings.own_status_line)(place.folder, folder) {
+            OwnStatusLine::Command(command) => Some(command),
+            OwnStatusLine::None => None,
+            OwnStatusLine::Unknown => return None,
+        };
+        let accounts = self.accounts.clone();
+        let id = account_id(place.account.map(|account| account.id));
+        let tell = Arc::new(move |usage| match usage {
+            Usage::NoAnswer => {}
+            Usage::NotGiven => accounts.told_usage(id, None),
+            Usage::Figures {
+                five_hour,
+                weekly,
+                read_at,
+            } => accounts.told_usage(id, Some(figures(five_hour, weekly, read_at))),
+        });
+        Some(StatusLine { own, tell })
+    }
+
+    /// Has the accounts say how much of each plan is used as of now.
+    pub fn hear_usage(&self) {
+        let silent = self.host.hear_usage();
+        if silent.is_empty() {
+            return;
+        }
+        let of_the_silent: Vec<_> = {
+            let held = self.held();
+            let tasks = held.tasks.iter().filter(|task| {
+                let last = task.last_agent.as_ref();
+                last.is_some_and(|last| silent.contains(&last.terminal))
+            });
+            tasks
+                .map(|task| {
+                    let account = task.account.as_ref().map(|account| account.id);
+                    (
+                        account_id(account),
+                        task.conversations().collect::<Vec<_>>(),
+                    )
+                })
+                .collect()
+        };
+        for (account, conversations) in of_the_silent {
+            if !(self.settings.have_begun)(&conversations).is_empty() {
+                self.accounts.told_usage(account, None);
+            }
+        }
+    }
+
     /// Takes over what the list of accounts says of a task's account now, as after its folder was
     /// picked again, and looks whether the folder is there. One that left the list stays as it was.
     pub(super) fn follow_accounts(&self) {

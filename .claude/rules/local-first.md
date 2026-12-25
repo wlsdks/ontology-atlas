@@ -21,7 +21,8 @@
    - a line per started work (repository, worktree, branch, what it was in
      short, a typed name, tool, account, conversation ids, start time) until
      taken off the list, or gone from the disk and Git;
-   - each Claude account's name, folder, address and uses, until taken off;
+   - each Claude account's name, folder, address, uses and plan use, until
+     taken off;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.

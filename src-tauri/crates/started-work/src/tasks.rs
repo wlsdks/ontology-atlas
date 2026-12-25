@@ -51,6 +51,17 @@ pub struct Settings {
     pub have_begun: fn(&[Uuid]) -> Vec<Uuid>,
     /// Whether an account's folder holds one of these conversations of a task's folder.
     pub holds_conversation: fn(&Path, &Path, &[Uuid]) -> bool,
+    /// The person's own status line of Claude Code in a task's folder, on an account's folder or the
+    /// terminal's own.
+    pub own_status_line: fn(&Path, Option<&Path>) -> OwnStatusLine,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnStatusLine {
+    Command(String),
+    None,
+    /// Their settings could not be read as Claude Code reads them, so Atlas sets none over it.
+    Unknown,
 }
 
 /// What a person typed and pressed Start on.
@@ -457,8 +468,15 @@ impl StartedWork {
             folder: &folder,
             account: account.as_ref(),
         };
-        let terminal =
-            terminals::open_agent(&self.host, at, size, session, message, way.conversation)?;
+        let terminal = terminals::open_agent(
+            &self.host,
+            at,
+            size,
+            session,
+            message,
+            way.conversation,
+            self.status_line(at),
+        )?;
         let mut held = self.held();
         held.own(id, &terminal);
         if let Some(task) = held.find(id) {

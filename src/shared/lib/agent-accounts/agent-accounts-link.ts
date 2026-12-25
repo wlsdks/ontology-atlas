@@ -59,6 +59,25 @@ export type SignInSeen = SignInAnswer & {
   sameAs: AccountId | null;
 };
 
+export interface UsageLimit {
+  /** May pass 100. */
+  percent: number;
+  /** Milliseconds since 1970, as every time here. */
+  resetsAt: number;
+}
+
+/** How much of an account's plan is used, as Claude Code said last in a terminal Atlas opened. */
+export type AccountUsage =
+  /**
+   * A window that started anew since is null; one of the two is there. `readAt` is when Claude Code last
+   * had an answer with them, which may be days ago.
+   */
+  | { is: 'figures'; fiveHour: UsageLimit | null; weekly: UsageLimit | null; readAt: number }
+  /** No answer came yet, or both windows started anew since the last one. */
+  | { is: 'afterAnswer' }
+  /** An answer came without a figure: another plan, a key, or a status line of the person's that Atlas leaves alone. */
+  | { is: 'notGiven' };
+
 export interface AccountRow {
   id: AccountId;
   /** Null for the terminal's own account, as is `folder`. */
@@ -70,6 +89,7 @@ export interface AccountRow {
   opensNewTasks: boolean;
   /** The folders of the projects that have this account for their own. */
   usedIn: string[];
+  usage: AccountUsage;
 }
 
 /** What a new task of a project opens on. */
@@ -104,7 +124,10 @@ export interface AgentAccountsLink {
     tool: SignInTool,
     account?: AccountId,
   ): Promise<SignInSeen | { is: 'refused'; why: AccountRefusal } | null>;
-  /** With the folder of a project, also what its new tasks open on. */
+  /**
+   * Each call reads the usage anew and asks no tool, so a screen that shows it may call again.
+   * With the folder of a project, also what its new tasks open on.
+   */
   list(repositoryPath?: string): Promise<AccountTold<AccountList>>;
   /** The folders where an account may be signed in. Show only those of which `whoIsSignedIn` says so. */
   find(): Promise<AccountTold<FoundFolder[]>>;

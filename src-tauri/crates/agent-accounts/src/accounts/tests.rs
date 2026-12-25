@@ -9,6 +9,7 @@ use std::fs;
 use tempfile::TempDir;
 
 use super::*;
+use crate::Limit;
 
 /// A person's home with folders of accounts in it, and the list in the app's data beside it.
 struct Desk {
@@ -284,4 +285,110 @@ fn a_damaged_list_is_never_an_empty_one_until_an_account_is_added() {
     assert_eq!(nothing, Err(lost));
     desk.add("work", "sam@x");
     assert_eq!(desk.accounts.list(None).unwrap().accounts.len(), 2);
+}
+
+const HOUR: i64 = 60 * 60 * 1000;
+
+fn now() -> i64 {
+    epoch_milliseconds(SystemTime::now())
+}
+
+fn figures(percent: f64, read_at: i64) -> Figures {
+    let limit = |hours| {
+        Some(Limit {
+            percent,
+            resets_at: now() + hours * HOUR,
+        })
+    };
+    Figures {
+        five_hour: limit(1),
+        weekly: limit(90),
+        read_at,
+    }
+}
+
+impl Desk {
+    fn usage(&self, id: AccountId) -> Usage {
+        let rows = self.accounts.list(None).unwrap().accounts;
+        rows.into_iter().find(|row| row.id == id).unwrap().usage
+    }
+}
+
+#[test]
+fn each_account_keeps_its_last_figures_until_their_window_starts_anew() {
+    let mut desk = Desk::new();
+    let work = AccountId::Own(desk.add("work", "sam@work"));
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    let (old, new) = (figures(12.0, now() - HOUR), figures(43.5, now()));
+    desk.accounts.told_usage(work, Some(new));
+    desk.accounts.told_usage(work, Some(old));
+    desk.accounts.told_usage(work, None);
+    desk.accounts.told_usage(AccountId::Terminal, None);
+    desk.restart();
+    assert_eq!(desk.usage(work), Usage::Figures(new));
+    assert_eq!(
+        desk.usage(AccountId::Terminal),
+        Usage::AfterAnswer,
+        "of this run only"
+    );
+
+    let mut passed = figures(44.0, now() + 1);
+    passed.five_hour.as_mut().unwrap().resets_at = now() - 1;
+    desk.accounts.told_usage(work, Some(passed));
+    let left = Figures {
+        five_hour: None,
+        ..passed
+    };
+    assert_eq!(desk.usage(work), Usage::Figures(left));
+    passed.weekly.as_mut().unwrap().resets_at = now() - 1;
+    passed.read_at += 1;
+    desk.accounts.told_usage(work, Some(passed));
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    desk.accounts.told_usage(work, None);
+    assert_eq!(desk.usage(work), Usage::NotGiven);
+    let file = fs::read_to_string(desk.at("data/usage.json")).unwrap();
+    assert!(!file.contains("sam@") && !file.contains("/work"), "{file}");
+}
+
+#[test]
+fn the_figures_of_another_sign_in_are_forgotten() {
+    let mut desk = Desk::new();
+    let id = desk.add("work", "sam@work");
+    let work = AccountId::Own(id);
+    let told = Usage::Figures(figures(43.0, now()));
+    let tell = |desk: &Desk| {
+        let Usage::Figures(figures) = told else {
+            unreachable!()
+        };
+        desk.accounts.told_usage(work, Some(figures));
+    };
+    tell(&desk);
+    desk.accounts.told(work, &signed_in("sam@work")).unwrap();
+    assert_eq!(desk.usage(work), told);
+    desk.restart();
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    // Those of the new sign-in stay, whether or not the person accepted it.
+    tell(&desk);
+    desk.accounts.told(work, &signed_in("kim@work")).unwrap();
+    assert_eq!(desk.usage(work), told);
+    desk.accounts.take_off(id).unwrap();
+    desk.accounts.put_back(id).unwrap();
+    assert_eq!(desk.usage(work), Usage::AfterAnswer);
+}
+
+#[test]
+fn a_newer_usage_file_is_kept_as_it_is() {
+    let desk = Desk::new();
+    let file = desk.at("data/usage.json");
+    let newer = r#"{"format":2,"accounts":{}}"#;
+    fs::create_dir_all(desk.at("data")).unwrap();
+    fs::write(&file, newer).unwrap();
+    let told = figures(43.0, now());
+    desk.accounts.told_usage(AccountId::Terminal, Some(told));
+    assert_eq!(desk.usage(AccountId::Terminal), Usage::AfterAnswer);
+    assert_eq!(fs::read_to_string(&file).unwrap(), newer);
+    fs::write(&file, "{").unwrap();
+    desk.accounts.told_usage(AccountId::Terminal, Some(told));
+    assert_eq!(desk.usage(AccountId::Terminal), Usage::Figures(told));
 }

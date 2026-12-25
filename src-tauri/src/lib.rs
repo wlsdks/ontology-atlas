@@ -880,6 +880,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     },
     have_begun: work_status::begun_among,
     holds_conversation: work_status::holds_conversation,
+    own_status_line: harness_scopes::own_status_line,
 };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {

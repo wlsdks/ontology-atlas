@@ -33,6 +33,8 @@ mod environment;
 #[cfg(target_os = "macos")]
 mod flow;
 #[cfg(target_os = "macos")]
+mod hand_over;
+#[cfg(target_os = "macos")]
 mod history;
 #[cfg(not(target_os = "macos"))]
 mod not_supported;
@@ -50,7 +52,8 @@ mod terminals;
 #[cfg(not(target_os = "macos"))]
 pub use not_supported::Terminals;
 pub use opening::{
-    Agent, ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
+    Agent, ClaudeStart, Kind, Limit, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size,
+    State, StatusLine, Tell, Usage,
 };
 pub use sign_in::{Answered, Question, SignIn, SignIns, Tool};
 #[cfg(target_os = "macos")]

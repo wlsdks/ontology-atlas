@@ -1,6 +1,6 @@
 //! Tasks on two accounts of Claude Code, each a folder the stand-in keeps its conversations in.
 
-use agent_accounts::{Chosen, Refusal as AccountRefusal, SignedIn};
+use agent_accounts::{Chosen, Limit, Refusal as AccountRefusal, SignedIn, Usage};
 
 use super::*;
 
@@ -195,4 +195,67 @@ fn nothing_is_made_for_an_account_that_cannot_be_opened() {
     assert_eq!(refused(Uuid::new_v4()), AccountRefusal::NotListed);
     assert_eq!(desk.work.list().unwrap(), []);
     assert!(!desk.at("shop-worktrees").exists());
+}
+
+/// Hands the status line of its settings what `<account's folder>.usage` holds, once `answer` is there.
+const TELLS_USAGE: &str = r#"#!/bin/sh
+for one; do case $one in --sett*=*) settings=${one#*=} ;; esac; done
+until [ -e "$HOME/answer" ]; do sleep 0.01; done
+[ -z "$settings" ] || /bin/cat "$CLAUDE_CONFIG_DIR.usage" | /bin/sh -c "$(/usr/bin/plutil -extract statusLine.command raw -o - "$settings")" >> "$HOME/said/lines"
+read -r typed
+"#;
+
+#[test]
+fn two_accounts_each_show_how_much_of_their_own_plan_is_used() {
+    let mut desk = Desk::new();
+    desk.work.settings.own_status_line = |folder, account| {
+        assert!(folder.is_dir());
+        let name = account.unwrap().file_name().unwrap().to_string_lossy();
+        OwnStatusLine::Command(format!("cat >/dev/null; echo the line of {name}"))
+    };
+    desk.write_program("home/bin/claude", TELLS_USAGE);
+    let resets_at = epoch_milliseconds(SystemTime::now()) / 1000 + 3600;
+    let accounts = [("first", 43.0), ("second", 7.5)].map(|(name, percent)| {
+        let usage = format!(
+            r#"{{"rate_limits":{{"five_hour":{{"used_percentage":{percent},"resets_at":{resets_at}}}}}}}"#
+        );
+        fs::write(desk.at(&format!("{name}.usage")), usage).unwrap();
+        (AccountId::Own(desk.account(name)), percent)
+    });
+    for (account, _) in accounts {
+        desk.started_on(account);
+    }
+    let usage = |id| {
+        desk.work.hear_usage();
+        let rows = desk.work.accounts.list(None).unwrap().accounts;
+        rows.into_iter().find(|row| row.id == id).unwrap().usage
+    };
+    for (account, _) in accounts {
+        assert_eq!(usage(account), Usage::AfterAnswer);
+    }
+    fs::write(desk.at("home/answer"), "").unwrap();
+    for (account, percent) in accounts {
+        let five_hour = || match usage(account) {
+            Usage::Figures(figures) => figures.five_hour,
+            _ => None,
+        };
+        until(|| five_hour().is_some(), String::new);
+        let resets_at = resets_at * 1000;
+        assert_eq!(five_hour(), Some(Limit { percent, resets_at }));
+    }
+    let lines = desk.said("lines").unwrap();
+    assert!(lines.contains("the line of first\n") && lines.contains("the line of second\n"));
+}
+
+#[test]
+fn a_conversation_that_began_without_a_word_of_usage_gives_none() {
+    let mut desk = Desk::new();
+    desk.started_on(AccountId::Terminal);
+    let usage = |desk: &Desk| {
+        desk.work.hear_usage();
+        desk.work.accounts.list(None).unwrap().accounts[0].usage
+    };
+    assert_eq!(usage(&desk), Usage::AfterAnswer);
+    desk.work.settings.have_begun = <[Uuid]>::to_vec;
+    assert_eq!(usage(&desk), Usage::NotGiven);
 }

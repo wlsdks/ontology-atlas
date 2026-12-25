@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::account::SYSTEM_SHELL;
 use crate::agent_marks::AgentMarks;
+use crate::hand_over::{DECIDES, OPTION};
 use crate::opening::{ClaudeStart, Refusal};
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
@@ -74,6 +75,7 @@ pub(crate) fn claude_line(
     account_shell: &Path,
     start: &ClaudeStart,
     has_account: bool,
+    hands_over: bool,
     marks: &AgentMarks,
 ) -> Result<ClaudeLine, Refusal> {
     let message = match start {
@@ -86,11 +88,16 @@ pub(crate) fn claude_line(
         return Err(Refusal::MessageNotCarried);
     }
     let has_message = !message.trim().is_empty();
+    let (decides, option) = if hands_over {
+        (DECIDES, OPTION)
+    } else {
+        ("", "")
+    };
     let begin = |session: &Uuid| {
         let message = if has_message { " -- \"$1\"" } else { "" };
-        format!("claude --session-id {session}{message}")
+        format!("claude --session-id {session}{option}{message}")
     };
-    let go_on = |session: &Uuid| format!("claude --resume {session}");
+    let go_on = |session: &Uuid| format!("claude --resume {session}{option}");
     let claude = match start {
         ClaudeStart::First { session, .. } => format!("{}; atlas_left=$?", begin(session)),
         ClaudeStart::Continue { session, .. } => format!(
@@ -119,7 +126,7 @@ pub(crate) fn claude_line(
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            "{BEFORE}; {}; {account}{taken}{claude}; {NOT_THERE}; {}",
+            "{BEFORE}; {}; {account}{decides}{taken}{claude}; {NOT_THERE}; {}",
             marks.runs(),
             afterwards(marks)
         ),
@@ -162,7 +169,7 @@ mod tests {
 
     fn told(start: &ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
         let marks = AgentMarks::new();
-        let told = claude_line(Path::new("/bin/zsh"), start, false, &marks)?;
+        let told = claude_line(Path::new("/bin/zsh"), start, false, false, &marks)?;
         let own = told
             .line
             .strip_prefix(&format!("{BEFORE}; {}; ", marks.runs()));

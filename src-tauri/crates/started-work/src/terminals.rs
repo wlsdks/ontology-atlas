@@ -5,7 +5,7 @@ use std::path::Path;
 use agent_accounts::Account;
 use terminal_host::{
     ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
-    State, Terminals,
+    State, StatusLine, Terminals,
 };
 use uuid::Uuid;
 
@@ -92,13 +92,14 @@ pub(crate) fn open_agent(
     session: Uuid,
     message: String,
     conversation: Conversation,
+    status_line: Option<StatusLine>,
 ) -> Result<String, UnopenedAgent> {
     let start = match conversation {
         Conversation::First => ClaudeStart::First { session, message },
         Conversation::Continue => ClaudeStart::Continue { session, message },
         Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
     };
-    open(host, place, size, Program::Claude(start))
+    open(host, place, size, Program::Claude(start), status_line)
 }
 
 pub(crate) fn open_shell(
@@ -106,7 +107,7 @@ pub(crate) fn open_shell(
     place: At<'_>,
     size: Size,
 ) -> Result<String, UnopenedAgent> {
-    open(host, place, size, Program::Shell)
+    open(host, place, size, Program::Shell, None)
 }
 
 fn open(
@@ -114,12 +115,14 @@ fn open(
     place: At<'_>,
     size: Size,
     program: Program,
+    status_line: Option<StatusLine>,
 ) -> Result<String, UnopenedAgent> {
     let opening = Opening {
         folder: place.folder.to_path_buf(),
         size,
         program,
         account: place.account.map(|account| account.folder.clone().into()),
+        status_line,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
