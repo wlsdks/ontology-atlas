@@ -313,23 +313,22 @@ fn is_of_webkit(program: &Path) -> bool {
         && program.contains("/System/Library/Frameworks/WebKit.framework/")
 }
 
-/// Ends WebKit's processes that this program alone is answerable for, and says how many. They do not
-/// listen to `TERM`. Started from a terminal, a program is not answerable for its own, and none ends.
-pub fn end_own_webkit() -> usize {
-    let own = std::process::id();
-    let is_own = |pid: &u32| {
-        answerable_for(*pid) == Some(own)
-            && executable(*pid).is_some_and(|program| is_of_webkit(&program))
+/// The programs of WebKit among these processes of this user, each with what tells it from a later one
+/// of the same number.
+pub fn webkit_among(pids: &[u32]) -> Vec<ProcessKey> {
+    let key_of = |pid: &u32| {
+        let key = record_of(*pid, own_uid())?.key;
+        // Asked after the key is known, so that the answer is of the process the key names.
+        let program = executable(*pid)?;
+        is_of_webkit(&program).then_some(key)
     };
-    let own_ones = process_ids().unwrap_or_default().into_iter().filter(is_own);
-    // The number may be another process's by now, so the question is asked again of the one the key names.
-    let keys = own_ones.filter_map(|pid| {
-        record_of(pid, own_uid())
-            .map(|record| record.key)
-            .filter(|_| is_own(&pid))
-    });
-    keys.filter(|key| key.signal(rustix::process::Signal::KILL).is_ok())
-        .count()
+    pids.iter().filter_map(key_of).collect()
+}
+
+/// Ends those that still run, and says how many. They do not listen to `TERM`.
+pub fn end_webkit(processes: &[ProcessKey]) -> usize {
+    let kill = |key: &&ProcessKey| key.signal(rustix::process::Signal::KILL).is_ok();
+    processes.iter().filter(kill).count()
 }
 
 #[cfg(test)]
@@ -345,6 +344,13 @@ mod tests {
         for other in [format!("/Users/one/{own}"), "/System/Library/one".into()] {
             assert!(!is_of_webkit(other.as_ref()), "{other}");
         }
+    }
+
+    #[test]
+    fn no_other_program_is_taken_for_one_of_webkit() {
+        let own = std::process::id();
+        let login = login_parent(own).unwrap_or(1);
+        assert!(super::webkit_among(&[own, login, 1, 0, u32::MAX]).is_empty());
     }
 
     /// The short record names this test's own process: its parent, its real user and its name.

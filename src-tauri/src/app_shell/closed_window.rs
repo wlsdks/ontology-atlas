@@ -5,14 +5,16 @@
 //!
 //! No release does this yet ([`STAYS`]): there closing the window ends Atlas.
 
-use std::fs::OpenOptions;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use machine_calls::process_key::ProcessKey;
+use serde::Deserialize;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 
 use super::quit::QuitQuestion;
+use super::window::show_main_window;
 use crate::MAIN_WINDOW_LABEL;
 
 /// Set by `ATLAS_PUBLIC_STAYS_AFTER_CLOSING=on` when the app is built, for the page as well
@@ -34,12 +36,42 @@ const HELPERS_STAY: Duration = Duration::from_secs(15);
 /// on the computer. A start that is refused all that time is tried again after [`TRIED_AGAIN_AFTER`].
 const DUE_WAITS: Duration = Duration::from_mins(10);
 const TRIED_AGAIN_AFTER: Duration = Duration::from_mins(30);
+/// Each time it is refused anew it waits twice as long, up to this.
+const TRIED_AT_LEAST_EVERY: Duration = Duration::from_hours(8);
+/// A window that is hidden in full screen leaves an empty, black space behind, so it leaves that first.
+const LEAVES_FULL_SCREEN: Duration = Duration::from_millis(1500);
+/// A window that was asked for while it went is made once it has.
+const HAS_GONE: Duration = Duration::from_millis(100);
 /// The clock that a wait is counted by stands still while the Mac sleeps, so a long one is counted anew.
 const LONGEST_SLEEP: Duration = Duration::from_mins(5);
 
-/// Tells the page that it returns, so that it opens the folder it had and does not ask which
-/// (`src/shared/lib/desktop-shell/window-returns.ts`).
-const RETURNS: &str = "Object.defineProperty(window, 'atlasReturns', { value: true });";
+/// The file whose presence says that the person was told that Atlas stays.
+#[cfg(any(target_os = "macos", test))]
+const TOLD: &str = "stays-after-closing-told";
+
+/// What the page says for the time in which nobody looks.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Said {
+    /// `None` until the page has read them: that is not the same as having none.
+    schedules: Option<Schedules>,
+    /// An agent may write in a folder, or an update is being installed, and would be cut off.
+    is_at_work: bool,
+    /// The version of Atlas that this run has installed, and that a restart brings.
+    installed_update: Option<String>,
+    /// The person chose that closing the window ends Atlas.
+    ends_with_window: bool,
+    /// The person wants a notice of a session that waits for long.
+    tells_of_waits: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Schedules {
+    is_running: bool,
+    /// When the next is due, in milliseconds since 1970.
+    next_at: Option<u64>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Page {
@@ -47,37 +79,27 @@ enum Page {
     Shown,
     /// It runs in a hidden window. The number tells one closing from the next.
     Hidden(u64),
-    /// There is no page.
+    /// There is no page, or its window is on its way out.
     Gone(u64),
-}
-
-/// What the page last said of its schedules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct Schedules {
-    pub(crate) is_running: bool,
-    pub(crate) next: Option<SystemTime>,
-}
-
-/// What the person chose for the time in which nobody looks, as the page last said it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Choices {
-    /// Closing the window ends Atlas.
-    pub(crate) ends_with_window: bool,
-    /// A session that waits for long is told by a notice.
-    pub(crate) tells_of_waits: bool,
 }
 
 #[derive(Debug, Default)]
 struct Standing {
-    choices: Choices,
     page: Page,
     closings: u64,
-    schedules: Schedules,
-    /// The hidden page waited long enough for a schedule that is due.
+    said: Said,
+    /// The time of the next schedule as a page last knew it.
+    next: Option<SystemTime>,
+    /// How often in a row a page was made for a schedule that did not start.
+    refused: u32,
+    /// The hidden page waited long enough for a schedule that is due, or to read them.
     waited: bool,
+    /// The window was asked for while it was on its way out.
+    is_wanted: bool,
     /// Where the page was, without a folder if it had none open.
     left: Option<Left>,
+    /// WebKit's processes that served the page.
+    helpers: Vec<ProcessKey>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,11 +109,33 @@ struct Left {
 }
 
 impl Standing {
+    fn hear(&mut self, said: Said) {
+        if let Some(schedules) = said.schedules {
+            self.next = schedules.next_at.map(time_of);
+        }
+        let earlier = self.said.installed_update.take();
+        self.said = said;
+        self.said.installed_update = self.said.installed_update.take().or(earlier);
+    }
+
+    /// A page that loads has said nothing yet of what it holds. What the person chose stands.
+    fn forget_page(&mut self) {
+        self.said.schedules = None;
+        self.said.is_at_work = false;
+    }
+
+    /// Whether something would be cut off with the page.
+    fn is_busy(&self, holds: bool) -> bool {
+        let runs = self.said.schedules.is_some_and(|it| it.is_running);
+        holds || runs || self.said.is_at_work
+    }
+
     /// The window closes. `true`: its page is hidden and not let go.
     fn close(&mut self, holds: bool) -> bool {
         self.closings += 1;
-        let is_hidden = holds || self.schedules.is_running;
+        let is_hidden = self.is_busy(holds) || self.said.schedules.is_none();
         self.waited = false;
+        self.is_wanted = false;
         self.page = if is_hidden {
             Page::Hidden(self.closings)
         } else {
@@ -102,21 +146,35 @@ impl Standing {
 
     /// Whether the hidden page of closing `number` has nothing left to do.
     fn is_done(&self, number: u64, holds: bool, now: SystemTime) -> bool {
-        let is_due = self.schedules.next.is_some_and(|next| next <= now);
+        let is_due = self.next.is_some_and(|next| next <= now);
+        let has_read = self.said.schedules.is_some();
         self.page == Page::Hidden(number)
-            && !holds
-            && !self.schedules.is_running
-            && (self.waited || !is_due)
+            && !self.is_busy(holds)
+            && (self.waited || (has_read && !is_due))
     }
 
     /// When a page is made for the next schedule.
-    fn wakes(&self, now: SystemTime) -> Option<SystemTime> {
-        let next = self.schedules.next?;
-        Some(if next > now {
-            next
-        } else {
-            now + TRIED_AGAIN_AFTER
-        })
+    fn wakes(&mut self, now: SystemTime) -> Option<SystemTime> {
+        let next = self.next?;
+        if next > now {
+            self.refused = 0;
+            return Some(next);
+        }
+        let longer = 2_u32.saturating_pow(self.refused);
+        self.refused += 1;
+        let after = TRIED_AGAIN_AFTER.saturating_mul(longer);
+        Some(now + after.min(TRIED_AT_LEAST_EVERY))
+    }
+
+    /// The window is asked for. `Some`: it is gone, and stood as this says.
+    fn is_asked_for(&mut self, has_window: bool) -> Option<Page> {
+        let before = self.page;
+        if matches!(before, Page::Gone(_)) && has_window {
+            self.is_wanted = true;
+            return None;
+        }
+        self.page = Page::Shown;
+        matches!(before, Page::Gone(_)).then_some(before)
     }
 }
 
@@ -127,9 +185,6 @@ pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     standing: Mutex<Standing>,
     has_folder: HasFolder<R>,
 }
-
-/// The file whose presence says that the person was told that Atlas stays.
-const TOLD: &str = "stays-after-closing-told";
 
 impl<R: Runtime> ClosedWindow<R> {
     pub(crate) fn new(has_folder: HasFolder<R>) -> Self {
@@ -142,31 +197,35 @@ impl<R: Runtime> ClosedWindow<R> {
     fn standing(&self) -> MutexGuard<'_, Standing> {
         self.standing.lock().unwrap_or_else(PoisonError::into_inner)
     }
-
-    /// A page that loads again has said nothing yet.
-    pub(crate) fn forget_page(&self) {
-        self.standing().schedules = Schedules::default();
-    }
 }
 
 /// Whether closing the window leaves Atlas running.
 pub(crate) fn stays(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
-    STAYS && !closed.standing().choices.ends_with_window
+    STAYS && !closed.standing().said.ends_with_window
+}
+
+/// Whether the person closed the window and did not ask for it since.
+pub(crate) fn is_closed(app: &AppHandle) -> bool {
+    app.state::<ClosedWindow>().standing().page != Page::Shown
 }
 
 /// Whether a session that waits for long is told by a notice.
 #[cfg(target_os = "macos")]
 pub(crate) fn tells_of_waits(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
-    STAYS && closed.standing().choices.tells_of_waits
+    STAYS && closed.standing().said.tells_of_waits
 }
 
 /// Whether nobody was told in this folder yet. It says so once: of a folder that takes no file it says
 /// no, so that nobody is told at every closing.
-fn is_first_time(app_data: &Path) -> bool {
+#[cfg(any(target_os = "macos", test))]
+fn is_first_time(app_data: &std::path::Path) -> bool {
     let told = app_data.join(TOLD);
-    let file = OpenOptions::new().write(true).create_new(true).open(told);
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(told);
     file.is_ok()
 }
 
@@ -188,20 +247,47 @@ pub(crate) fn hides(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
     let left = left_by(app, closed.has_folder);
     let mut standing = closed.standing();
-    standing.left = left;
-    if !standing.close(holds) {
-        return false;
-    }
+    // A page that has not read its folder yet returns to the one it was opening.
+    let opens = standing.said.schedules.is_none() && had_folder(standing.left.as_ref());
+    standing.left = left.map(|left| Left {
+        had_folder: left.had_folder || opens,
+        ..left
+    });
+    let is_hidden = standing.close(holds);
     let number = standing.closings;
     drop(standing);
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-        let _ = window.hide();
+    if is_hidden {
+        hide_window(app, number);
+        waits_for_what_is_due(app, number);
+    } else {
+        note_helpers(app);
     }
-    waits_for_what_is_due(app, number);
-    true
+    is_hidden
 }
 
-fn left_by(app: &AppHandle, has_folder: HasFolder<tauri::Wry>) -> Option<Left> {
+fn had_folder(left: Option<&Left>) -> bool {
+    left.is_some_and(|left| left.had_folder)
+}
+
+fn hide_window(app: &AppHandle, number: u64) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    if !window.is_fullscreen().unwrap_or(false) {
+        let _ = window.hide();
+        return;
+    }
+    let _ = window.set_fullscreen(false);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(LEAVES_FULL_SCREEN).await;
+        if app.state::<ClosedWindow>().standing().page == Page::Hidden(number) {
+            let _ = window.hide();
+        }
+    });
+}
+
+fn left_by<R: Runtime>(app: &AppHandle<R>, has_folder: HasFolder<R>) -> Option<Left> {
     let url = app.get_webview_window(MAIN_WINDOW_LABEL)?.url().ok()?;
     let address = match url.query() {
         Some(query) => format!("{}?{query}", url.path()),
@@ -213,14 +299,26 @@ fn left_by(app: &AppHandle, has_folder: HasFolder<tauri::Wry>) -> Option<Left> {
     })
 }
 
-/// The page said what its schedules do, what the person chose, or that it holds nothing any more.
-pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, schedules: Schedules, choices: Choices) {
+/// A page loads, also anew in a hidden window whose page had crashed.
+pub(crate) fn page_loads<R: Runtime>(app: &AppHandle<R>) {
     let closed = app.state::<ClosedWindow<R>>();
     let mut standing = closed.standing();
-    standing.schedules = schedules;
-    standing.choices = choices;
-    if let Page::Hidden(number) = standing.page {
-        drop(standing);
+    standing.forget_page();
+    let page = standing.page;
+    drop(standing);
+    if let Page::Hidden(number) = page {
+        goes_if_done(app, number);
+    }
+}
+
+/// The page said something new of itself, or that it holds nothing any more.
+pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
+    let closed = app.state::<ClosedWindow<R>>();
+    let mut standing = closed.standing();
+    standing.hear(said);
+    let page = standing.page;
+    drop(standing);
+    if let Page::Hidden(number) = page {
         goes_if_done(app, number);
     }
 }
@@ -229,21 +327,36 @@ fn goes_if_done<R: Runtime>(app: &AppHandle<R>, number: u64) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(RESTS_BEFORE_IT_GOES).await;
-        let holds = app.state::<QuitQuestion>().holds();
-        {
-            let closed = app.state::<ClosedWindow<R>>();
-            let mut standing = closed.standing();
-            if !standing.is_done(number, holds, SystemTime::now()) {
-                return;
-            }
-            standing.page = Page::Gone(number);
-        }
-        if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
-            && let Err(error) = window.destroy()
-        {
-            log::warn!("closed window: its page stays: {error}");
-        }
+        let main = app.clone();
+        // There no one can ask for the window between the two steps.
+        let _ = app.run_on_main_thread(move || lets_go(&main, number));
     });
+}
+
+fn lets_go<R: Runtime>(app: &AppHandle<R>, number: u64) {
+    let holds = app.state::<QuitQuestion>().holds();
+    let closed = app.state::<ClosedWindow<R>>();
+    let left = left_by(app, closed.has_folder);
+    {
+        let mut standing = closed.standing();
+        if !standing.is_done(number, holds, SystemTime::now()) {
+            return;
+        }
+        standing.page = Page::Gone(number);
+        let had = had_folder(standing.left.as_ref());
+        if let Some(left) = left {
+            standing.left = Some(Left {
+                had_folder: left.had_folder || had,
+                ..left
+            });
+        }
+    }
+    note_helpers(app);
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
+        && let Err(error) = window.destroy()
+    {
+        log::warn!("closed window: its page stays: {error}");
+    }
 }
 
 fn waits_for_what_is_due(app: &AppHandle, number: u64) {
@@ -265,10 +378,15 @@ fn waits_for_what_is_due(app: &AppHandle, number: u64) {
 /// The window is gone, with its page. WebKit's other processes would stay for minutes.
 pub(crate) fn page_went(app: &AppHandle) {
     let closed = app.state::<ClosedWindow>();
-    let standing = closed.standing();
+    let mut standing = closed.standing();
     let Page::Gone(number) = standing.page else {
         return;
     };
+    if std::mem::take(&mut standing.is_wanted) {
+        drop(standing);
+        opens_once_gone(app);
+        return;
+    }
     let wakes = standing.wakes(SystemTime::now());
     drop(standing);
     let ending = app.clone();
@@ -276,14 +394,23 @@ pub(crate) fn page_went(app: &AppHandle) {
         tokio::time::sleep(HELPERS_STAY).await;
         let closed = ending.state::<ClosedWindow>();
         // Held while they end, so that no window opens on a process that is about to go.
-        let standing = closed.standing();
+        let mut standing = closed.standing();
         if standing.page == Page::Gone(number) {
-            end_helpers();
+            end_helpers(&std::mem::take(&mut standing.helpers));
         }
     });
     if let Some(at) = wakes {
         wake_at(app, number, at);
     }
+}
+
+fn opens_once_gone(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(HAS_GONE).await;
+        let main = app.clone();
+        let _ = app.run_on_main_thread(move || show_main_window(&main));
+    });
 }
 
 fn wake_at(app: &AppHandle, number: u64, at: SystemTime) {
@@ -320,27 +447,55 @@ fn opens_unseen(app: &AppHandle, gone: u64) {
     }
 }
 
+/// Only WebKit's processes that serve this page. An app that was started from a terminal in Atlas is one
+/// macOS holds Atlas answerable for as well, and has such processes of its own.
 #[cfg(target_os = "macos")]
-fn end_helpers() {
-    let ended = machine_calls::macos::processes::end_own_webkit();
+fn note_helpers<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    let app = app.clone();
+    let _ = window.with_webview(move |webview| {
+        let named = crate::system_calls::macos::webview::processes_of(&webview);
+        let helpers = machine_calls::macos::processes::webkit_among(&named);
+        app.state::<ClosedWindow<R>>().standing().helpers = helpers;
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn note_helpers<R: Runtime>(_: &AppHandle<R>) {}
+
+#[cfg(target_os = "macos")]
+fn end_helpers(helpers: &[ProcessKey]) {
+    let ended = machine_calls::macos::processes::end_webkit(helpers);
     log::info!("closed window: {ended} processes of WebKit ended");
 }
 
 #[cfg(not(target_os = "macos"))]
-fn end_helpers() {}
+fn end_helpers(_: &[ProcessKey]) {}
 
 /// Makes the window anew if it is gone, and says whether it did.
 pub(crate) fn brings_back(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
-    let before = std::mem::take(&mut closed.standing().page);
-    if !matches!(before, Page::Gone(_)) || app.get_webview_window(MAIN_WINDOW_LABEL).is_some() {
+    let has_window = app.get_webview_window(MAIN_WINDOW_LABEL).is_some();
+    let Some(before) = closed.standing().is_asked_for(has_window) else {
         return false;
-    }
+    };
     let is_made = makes_window(app, true);
     if !is_made {
         closed.standing().page = before;
     }
     is_made
+}
+
+/// Tells the page that it returns: whether to open the folder it had without asking which, and what
+/// this run of Atlas has installed (`src/shared/lib/desktop-shell/window-returns.ts`).
+fn returns(had_folder: bool, installed_update: Option<&str>) -> String {
+    let returns = serde_json::json!({
+        "hadFolder": had_folder,
+        "installedUpdate": installed_update,
+    });
+    format!("Object.defineProperty(window, 'atlasReturns', {{ value: {returns} }});")
 }
 
 fn makes_window(app: &AppHandle, is_seen: bool) -> bool {
@@ -351,18 +506,20 @@ fn makes_window(app: &AppHandle, is_seen: bool) -> bool {
     let mut config = config.clone();
     config.visible &= is_seen;
     config.focus &= is_seen;
-    let left = app.state::<ClosedWindow>().standing().left.clone();
-    let returns = left.as_ref().is_some_and(|left| left.had_folder);
+    let (left, installed) = {
+        let closed = app.state::<ClosedWindow>();
+        let standing = closed.standing();
+        (
+            standing.left.clone(),
+            standing.said.installed_update.clone(),
+        )
+    };
+    let script = returns(had_folder(left.as_ref()), installed.as_deref());
     if let Some(left) = left {
         config.url = WebviewUrl::App(left.address);
     }
-    let made = tauri::WebviewWindowBuilder::from_config(app, &config).and_then(|new| {
-        if returns {
-            new.initialization_script(RETURNS).build()
-        } else {
-            new.build()
-        }
-    });
+    let made = tauri::WebviewWindowBuilder::from_config(app, &config)
+        .and_then(|new| new.initialization_script(script).build());
     if let Err(error) = &made {
         log::error!("closed window: it could not be opened again: {error}");
     }
@@ -382,7 +539,7 @@ fn keep_place_of_window(app: &AppHandle) {
 }
 
 /// A time as the page says it, in milliseconds since 1970.
-pub(crate) fn time_of(epoch_ms: u64) -> SystemTime {
+fn time_of(epoch_ms: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(epoch_ms)
 }
 
@@ -393,14 +550,26 @@ mod tests {
 
     const NOON: u64 = 1_798_200_000_000;
 
-    fn scheduled(next: u64, is_running: bool) -> Standing {
-        Standing {
-            schedules: Schedules {
+    fn said(next_at: Option<u64>, is_running: bool) -> Said {
+        Said {
+            schedules: Some(Schedules {
                 is_running,
-                next: Some(time_of(next)),
-            },
-            ..Standing::default()
+                next_at,
+            }),
+            ..Said::default()
         }
+    }
+
+    fn scheduled(next: u64, is_running: bool) -> Standing {
+        let mut standing = Standing::default();
+        standing.hear(said(Some(next), is_running));
+        standing
+    }
+
+    fn without_schedules() -> Standing {
+        let mut standing = Standing::default();
+        standing.hear(said(None, false));
+        standing
     }
 
     #[test]
@@ -419,32 +588,61 @@ mod tests {
     }
 
     #[test]
+    fn a_newer_told_file_is_kept_as_it_is() {
+        let app_data = TestFolder::canonical("stays-told-newer");
+        std::fs::write(app_data.join(TOLD), "of a newer Atlas").expect("a file");
+        assert!(!is_first_time(&app_data));
+        let kept = std::fs::read_to_string(app_data.join(TOLD));
+        assert_eq!(kept.expect("its words"), "of a newer Atlas");
+    }
+
+    #[test]
     fn a_page_with_nothing_to_lose_goes_at_once() {
-        let mut standing = Standing::default();
+        let mut standing = without_schedules();
         assert!(!standing.close(false));
         assert_eq!(standing.page, Page::Gone(1));
     }
 
     #[test]
-    fn a_page_that_holds_words_or_runs_a_schedule_is_hidden_until_it_does_not() {
-        for (holds, runs) in [(true, false), (false, true)] {
-            let mut standing = scheduled(NOON + 1, runs);
+    fn a_page_that_holds_words_or_runs_something_is_hidden_until_it_does_not() {
+        let at_work = Said {
+            is_at_work: true,
+            ..said(Some(NOON + 1), false)
+        };
+        for (holds, now) in [
+            (true, said(Some(NOON + 1), false)),
+            (false, said(Some(NOON + 1), true)),
+            (false, at_work),
+        ] {
+            let mut standing = Standing::default();
+            standing.hear(now);
             assert!(standing.close(holds));
             assert!(!standing.is_done(1, holds, time_of(NOON)));
-            standing.schedules.is_running = false;
+            standing.hear(said(Some(NOON + 1), false));
             assert!(standing.is_done(1, false, time_of(NOON)));
         }
     }
 
     #[test]
     fn a_window_that_was_opened_again_is_left_alone() {
-        let mut standing = Standing::default();
+        let mut standing = without_schedules();
         standing.close(true);
-        standing.page = Page::Shown;
+        assert_eq!(standing.is_asked_for(true), None);
         assert!(!standing.is_done(1, false, time_of(NOON)));
         standing.close(true);
         assert!(!standing.is_done(1, false, time_of(NOON)), "the first wait");
         assert!(standing.is_done(2, false, time_of(NOON)));
+    }
+
+    #[test]
+    fn a_window_asked_for_while_it_goes_is_made_once_it_has() {
+        let mut standing = without_schedules();
+        standing.close(false);
+        assert_eq!(standing.is_asked_for(true), None);
+        assert!(standing.is_wanted && standing.page == Page::Gone(1));
+        assert_eq!(standing.is_asked_for(false), Some(Page::Gone(1)));
+        assert_eq!(standing.page, Page::Shown);
+        assert_eq!(standing.is_asked_for(false), None, "never two");
     }
 
     #[test]
@@ -460,12 +658,60 @@ mod tests {
         );
     }
 
+    /// Other words of the page come before it has read its folder, and say nothing of the schedules.
     #[test]
-    fn the_page_is_made_at_the_next_schedule_and_later_for_one_that_would_not_start() {
+    fn a_page_that_has_not_read_its_schedules_stays_and_the_time_known_before_is_kept() {
+        let mut standing = scheduled(NOON + 1, false);
+        standing.close(false);
+        standing.forget_page();
+        standing.hear(Said {
+            tells_of_waits: true,
+            ..Said::default()
+        });
+        assert!(standing.close(false), "closed before the folder was read");
+        assert!(!standing.is_done(2, false, time_of(NOON)));
+        assert_eq!(standing.wakes(time_of(NOON)), Some(time_of(NOON + 1)));
+        standing.waited = true;
+        assert!(standing.is_done(2, false, time_of(NOON)), "not for ever");
+        standing.hear(said(None, false));
+        assert_eq!(
+            standing.wakes(time_of(NOON)),
+            None,
+            "read, and none is left"
+        );
+    }
+
+    #[test]
+    fn a_schedule_that_would_not_start_is_tried_ever_more_rarely() {
         assert_eq!(Standing::default().wakes(time_of(NOON)), None);
-        let next = scheduled(NOON + 60_000, false);
-        assert_eq!(next.wakes(time_of(NOON)), Some(time_of(NOON + 60_000)));
-        let late = scheduled(NOON - 1, false).wakes(time_of(NOON));
-        assert_eq!(late, Some(time_of(NOON) + TRIED_AGAIN_AFTER));
+        let mut standing = scheduled(NOON - 1, false);
+        let mut waits = || {
+            let at = standing.wakes(time_of(NOON)).expect("a time");
+            at.duration_since(time_of(NOON)).expect("later").as_secs() / 60
+        };
+        let minutes: Vec<_> = std::iter::repeat_with(&mut waits).take(6).collect();
+        assert_eq!(minutes, [30, 60, 120, 240, 480, 480]);
+        standing.hear(said(Some(NOON + 60_000), false));
+        assert_eq!(standing.wakes(time_of(NOON)), Some(time_of(NOON + 60_000)));
+        standing.hear(said(Some(NOON - 1), false));
+        let anew = standing.wakes(time_of(NOON));
+        assert_eq!(anew, Some(time_of(NOON) + TRIED_AGAIN_AFTER));
+    }
+
+    #[test]
+    fn an_installed_update_is_known_to_every_later_page() {
+        let mut standing = Standing::default();
+        standing.hear(Said {
+            installed_update: Some("2.20.0".into()),
+            ..said(None, false)
+        });
+        standing.forget_page();
+        standing.hear(Said::default());
+        let installed = standing.said.installed_update.as_deref();
+        assert_eq!(installed, Some("2.20.0"));
+        assert_eq!(
+            returns(true, installed),
+            r#"Object.defineProperty(window, 'atlasReturns', { value: {"hadFolder":true,"installedUpdate":"2.20.0"} });"#
+        );
     }
 }

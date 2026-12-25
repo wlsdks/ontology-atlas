@@ -62,7 +62,8 @@ import {
   type ScopeRequest,
 } from "@/features/library-rounds";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
-import { noPageSchedules, setPageSchedules } from "@/shared/lib/navigation/page-schedules";
+import { knowForClosedWindow } from "@/shared/lib/desktop-shell/closed-window";
+import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
@@ -207,8 +208,10 @@ interface PassClaim {
 }
 
 export function useRoundsRunner(): SchedulesRunnerValue {
-  const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "status");
+  const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "restoreAttempted", "status");
   const { markSelfWrite, unmarkSelfWrite } = vault;
+  /** This page was made anew for a folder that has not opened yet, and may be away for now. */
+  const awaitsFolderRef = useRef(windowReturns()?.hadFolder === true);
   const locale = useLocale();
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
@@ -980,10 +983,16 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   // Before the paint, so that a run is never told as over before the next one's time is.
   useLayoutEffect(() => {
-    const times = [...(state?.rounds ?? []), ...mapChecks].filter((round) => round.enabled && allowedNow(round)).map((round) => Date.parse(round.nextDueAt)).filter(Number.isFinite);
-    setPageSchedules({ runs: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null });
-  }, [allowedNow, mapChecks, running, state]);
-  useEffect(() => noPageSchedules, []);
+    if (rootPath) awaitsFolderRef.current = false;
+    // No folder is open: none has schedules here, unless the one this page returns to has yet to open.
+    const isRead = rootPath ? state !== null : vault.restoreAttempted && !awaitsFolderRef.current;
+    const times = [...(state?.rounds ?? []), ...mapChecks]
+      .filter((round) => round.enabled && allowedNow(round))
+      .map((round) => Date.parse(round.nextDueAt))
+      .filter(Number.isFinite);
+    knowForClosedWindow({ schedules: isRead ? { isRunning: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null } : null });
+  }, [allowedNow, mapChecks, rootPath, running, state, vault.restoreAttempted]);
+  useEffect(() => () => knowForClosedWindow({ schedules: null }), []);
 
   // A run held by an answer starts as the answer ends, not at the next minute.
   useEffect(() => {

@@ -437,7 +437,7 @@ describe('useLocalVaultInternal launch path', () => {
     store.getLocalFsHandle.mockResolvedValue(current);
     store.listRecentLocalFsHandles.mockResolvedValue([current, record('atlas-old')]);
     window.localStorage.setItem('ontology-atlas:launch-folder:v1', 'ask');
-    Object.defineProperty(window, 'atlasReturns', { value: true, configurable: true });
+    Object.defineProperty(window, 'atlasReturns', { value: { hadFolder: true, installedUpdate: null }, configurable: true });
 
     const hook = renderHook(() => useLocalVaultInternal());
 

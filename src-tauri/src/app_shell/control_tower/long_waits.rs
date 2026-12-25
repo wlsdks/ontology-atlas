@@ -9,6 +9,8 @@ use control_tower::{Answer, Doing, Row, Standing};
 
 /// A person who looks at the menu bar now and then has seen it by then.
 const STANDS: Duration = Duration::from_mins(5);
+/// A person who looks at Atlas is told once they no longer do, if it still waits then.
+const LATER: Duration = Duration::from_mins(1);
 
 /// A session that got its answer and asks anew has another wait.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -20,7 +22,7 @@ struct Wait {
 
 #[derive(Debug, Clone, Copy)]
 struct Seen {
-    first: Instant,
+    due: Instant,
     is_told: bool,
 }
 
@@ -30,7 +32,12 @@ pub(super) struct LongWaits(HashMap<Wait, Seen>);
 impl LongWaits {
     /// Takes what is known now, and gives the keys of the projects in which a wait has become long.
     /// While its list is lost a wait is kept and not told: it may have been answered.
-    pub(super) fn follow(&mut self, answer: &Answer, now: Instant) -> BTreeSet<String> {
+    pub(super) fn follow(
+        &mut self,
+        answer: &Answer,
+        now: Instant,
+        is_in_front: impl Fn() -> bool,
+    ) -> BTreeSet<String> {
         let mut long = BTreeSet::new();
         let mut still = HashMap::new();
         for project in &answer.projects {
@@ -39,14 +46,18 @@ impl LongWaits {
                     continue;
                 };
                 let unseen = Seen {
-                    first: now,
+                    due: now + STANDS,
                     is_told: false,
                 };
                 let mut seen = self.0.get(&wait).copied().unwrap_or(unseen);
-                let is_long = now.duration_since(seen.first) >= STANDS;
+                let is_long = seen.due <= now;
                 if is_long && !seen.is_told && row.standing == Standing::Now {
-                    seen.is_told = true;
-                    long.insert(project.key.clone());
+                    if is_in_front() {
+                        seen.due = now + LATER;
+                    } else {
+                        seen.is_told = true;
+                        long.insert(project.key.clone());
+                    }
                 }
                 still.insert(wait, seen);
             }
@@ -58,7 +69,7 @@ impl LongWaits {
     /// When the next wait becomes long. One that is already is told as soon as its list is read again.
     pub(super) fn due_at(&self, now: Instant) -> Option<Instant> {
         let untold = self.0.values().filter(|seen| !seen.is_told);
-        let ends = untold.map(|seen| seen.first + STANDS);
+        let ends = untold.map(|seen| seen.due);
         ends.filter(|end| *end > now).min()
     }
 }
@@ -89,6 +100,7 @@ mod tests {
         waits: LongWaits,
         start: Instant,
         minute: u32,
+        is_in_front: bool,
     }
 
     impl Desk {
@@ -100,6 +112,7 @@ mod tests {
                 waits: LongWaits::default(),
                 start: Instant::now(),
                 minute: 0,
+                is_in_front: false,
             }
         }
 
@@ -110,7 +123,9 @@ mod tests {
             let agents = sessions.map(|sessions| sessions.iter().map(agent).collect());
             self.tower.read(&source(), agents.ok_or(NotRead), moment);
             let answer = self.tower.answer();
-            self.waits.follow(&answer, self.now()).into_iter().collect()
+            let (now, is_in_front) = (self.now(), self.is_in_front);
+            let long = self.waits.follow(&answer, now, || is_in_front);
+            long.into_iter().collect()
         }
 
         fn now(&self) -> Instant {
@@ -191,6 +206,19 @@ mod tests {
         assert!(desk.told(6, None).is_empty(), "it may have been answered");
         assert_eq!(desk.waits.due_at(desk.now()), None, "it would never rest");
         assert_eq!(desk.told(7, Some(&waits)), ["shop"]);
+    }
+
+    #[test]
+    fn a_person_who_looks_at_atlas_is_told_once_they_turn_away() {
+        let mut desk = Desk::new();
+        let waits = [("1", "shop", LEAVE)];
+        desk.told(0, Some(&waits));
+        desk.is_in_front = true;
+        assert!(desk.told(5, Some(&waits)).is_empty());
+        assert_eq!(desk.waits.due_at(desk.now()), Some(desk.now() + LATER));
+        desk.is_in_front = false;
+        assert_eq!(desk.told(6, Some(&waits)), ["shop"]);
+        assert!(desk.told(7, Some(&waits)).is_empty());
     }
 
     #[test]

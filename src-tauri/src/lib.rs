@@ -470,9 +470,7 @@ pub fn run() {
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
-                webview
-                    .state::<app_shell::closed_window::ClosedWindow>()
-                    .forget_page();
+                app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 let conversations = acp::conversations::Conversations::of(webview.app_handle());
@@ -580,10 +578,9 @@ pub fn run() {
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
                         },
-                        wants_a_notice: |app| {
+                        is_in_front: |app| {
                             let window = app.get_webview_window(MAIN_WINDOW_LABEL);
-                            let is_seen = window.is_some_and(|it| it.is_focused().unwrap_or(false));
-                            app_shell::closed_window::tells_of_waits(app) && !is_seen
+                            window.is_some_and(|it| it.is_focused().unwrap_or(false))
                         },
                         data_folder,
                     },

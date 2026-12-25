@@ -1,42 +1,44 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
-import { noPageSchedules } from '@/shared/lib/navigation/page-schedules';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>();
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => invoke }));
 
 const said = () => invoke.mock.calls.map(([, args]) => args);
+const NOTHING = { schedules: null, isAtWork: false, installedUpdate: null, endsWithWindow: false, tellsOfWaits: false };
+
+async function page() {
+  const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');
+  const { knowForClosedWindow } = await import('@/shared/lib/desktop-shell/closed-window');
+  const { closingPreference } = await import('@/shared/lib/preferences/closing-preference');
+  const { folderHolds } = await import('@/shared/lib/agent-chat/folder-holds');
+  return { followWhatRustKnows, tellQuitAsks, know: knowForClosedWindow, closingPreference, folderHolds };
+}
 
 beforeEach(() => {
   vi.resetModules();
+  window.localStorage.clear();
   invoke.mockReset().mockResolvedValue(null);
 });
-afterEach(noPageSchedules);
 
-it('says nothing while the page holds nothing and has no schedule', async () => {
-  const { tellQuitAsks } = await import('./tauri-quit');
-  await tellQuitAsks(() => false);
-  expect(invoke).not.toHaveBeenCalled();
-});
-
-it('says once when a schedule starts, ends and is due next', async () => {
-  const { tellQuitAsks } = await import('./tauri-quit');
-  const { setPageSchedules: set } = await import('@/shared/lib/navigation/page-schedules');
+it('says at the start that the schedules are not read yet, and each change of it once', async () => {
+  const { know, tellQuitAsks } = await page();
   const tell = () => tellQuitAsks(() => false);
-  set({ runs: true, nextAt: 5 });
   await tell();
   await tell();
-  set({ runs: false, nextAt: 9 });
+  know({ schedules: { isRunning: false, nextAt: null } });
+  await tell();
+  know({ schedules: { isRunning: true, nextAt: 5 } });
   await tell();
   expect(said()).toEqual([
-    { held: false, runsSchedule: true, nextScheduleAt: 5, choices: { endsWithWindow: false, tellsOfWaits: false } },
-    { held: false, runsSchedule: false, nextScheduleAt: 9, choices: { endsWithWindow: false, tellsOfWaits: false } },
+    { held: false, closedWindow: NOTHING },
+    { held: false, closedWindow: { ...NOTHING, schedules: { isRunning: false, nextAt: null } } },
+    { held: false, closedWindow: { ...NOTHING, schedules: { isRunning: true, nextAt: 5 } } },
   ]);
 });
 
 it('says the newest once the message under way has arrived', async () => {
-  const { tellQuitAsks } = await import('./tauri-quit');
+  const { tellQuitAsks } = await page();
   let held = true;
   let arrive = () => {};
   invoke.mockImplementationOnce(() => new Promise((resolve) => { arrive = () => resolve(null); }));
@@ -48,17 +50,22 @@ it('says the newest once the message under way has arrived', async () => {
   expect(said().map((args) => args?.held)).toEqual([true, false]);
 });
 
-it('says what the person chose for a closed window, whenever it changes', async () => {
-  const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');
-  const { closingPreference } = await import('@/shared/lib/preferences/closing-preference');
-  const { setWaitsTold } = await import('@/shared/lib/navigation/waits-told');
+it('says what would be cut off and what the person chose, whenever it changes', async () => {
+  const { closingPreference, folderHolds, followWhatRustKnows, know, tellQuitAsks } = await page();
   const tell = vi.fn(() => void tellQuitAsks(() => false));
   const stop = followWhatRustKnows(tell);
+  const expectSaid = (closedWindow: object) => vi.waitFor(() => expect(said().at(-1)).toEqual({ held: false, closedWindow: { ...NOTHING, ...closedWindow } }));
+  folderHolds.tell('built-in', [{ key: 'a', folder: '/a', waiting: true, stop: null, yields: false }]);
+  await expectSaid({ isAtWork: true });
+  folderHolds.tell('built-in', []);
+  await expectSaid({});
+  know({ isInstalling: true });
+  await expectSaid({ isAtWork: true });
+  know({ isInstalling: false, installedUpdate: '2.20.0' });
+  await expectSaid({ installedUpdate: '2.20.0' });
   closingPreference.write('quit');
-  await vi.waitFor(() => expect(said().at(-1)).toMatchObject({ choices: { endsWithWindow: true, tellsOfWaits: false } }));
-  setWaitsTold(true);
-  await vi.waitFor(() => expect(said().at(-1)).toMatchObject({ choices: { endsWithWindow: true, tellsOfWaits: true } }));
+  await expectSaid({ installedUpdate: '2.20.0', endsWithWindow: true });
   stop();
   closingPreference.write('stay');
-  expect(tell).toHaveBeenCalledTimes(2);
+  expect(tell).toHaveBeenCalledTimes(5);
 });

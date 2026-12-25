@@ -485,6 +485,15 @@ kind = "derived"
 format_of = "tauri-plugin-window-state"
 
 [[file]]
+place = "app-data"
+path = "stays-after-closing-told"
+owner = "ontology_atlas::app_shell::closed_window"
+written_by = ["is_first_time"]
+kind = "record"
+cap = "empty: that it is there says it all"
+newer_case = "ontology_atlas::app_shell::closed_window::tests::a_newer_told_file_is_kept_as_it_is"
+
+[[file]]
 place = "vault"
 path = ".gitignore"
 owner = "confined_files::vault_sidecar"

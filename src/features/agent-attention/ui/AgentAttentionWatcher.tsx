@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
 
-import { setWaitsTold } from '@/shared/lib/navigation/waits-told';
+import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 
 import { attention } from '../model/attention-switches';
 import { useAgentAttentionWatch } from '../model/use-agent-attention';
@@ -16,8 +16,8 @@ export function AgentAttentionWatcher({ runs }: { runs: ObservedRunsStore }) {
   const byNotice = attention.systemNotification.use();
   const told = waiting && byNotice;
   useEffect(() => {
-    setWaitsTold(told);
-    return () => setWaitsTold(false);
+    knowForClosedWindow({ tellsOfWaits: told });
+    return () => knowForClosedWindow({ tellsOfWaits: false });
   }, [told]);
   return null;
 }

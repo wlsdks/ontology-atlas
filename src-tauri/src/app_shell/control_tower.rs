@@ -17,6 +17,7 @@ use tokio::time::timeout_at;
 use tower_watch::{NotAsked, Surroundings, ToldHome, TowerWatch};
 
 use self::long_waits::LongWaits;
+use super::closed_window::tells_of_waits;
 use super::tray::{self, Appearance, Notice};
 
 /// How soon a menu that stood open is looked at again, to be drawn anew once it is closed.
@@ -40,8 +41,8 @@ pub(crate) struct Sources {
     pub(crate) open_folder: fn(&AppHandle) -> Option<PathBuf>,
     /// Has something called after another folder was opened there, or closed.
     pub(crate) when_opened: fn(&AppHandle, Box<dyn Fn() + Send + Sync>),
-    /// Whether the person wants a notice of a session that waits for long, and does not look at Atlas.
-    pub(crate) wants_a_notice: fn(&AppHandle) -> bool,
+    /// Whether the person looks at Atlas, where a notice would tell them nothing.
+    pub(crate) is_in_front: fn(&AppHandle) -> bool,
     pub(crate) data_folder: PathBuf,
 }
 
@@ -80,7 +81,7 @@ impl Surroundings for Sources {
 pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
     let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
     let open_folder = sources.open_folder;
-    let wants_a_notice = sources.wants_a_notice;
+    let is_in_front = sources.is_in_front;
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
     let watch = Arc::new(TowerWatch::start(runtime.inner(), &settings, sources));
@@ -108,8 +109,8 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
         loop {
             let standing = standings.borrow_and_update().clone();
             // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
-            let long = long_waits.follow(&standing.answer, Instant::now());
-            if !long.is_empty() && wants_a_notice(&app) {
+            let long = long_waits.follow(&standing.answer, Instant::now(), || is_in_front(&app));
+            if !long.is_empty() && tells_of_waits(&app) {
                 for project in &long {
                     if let Some(notice) = tray::notice(&standing, project) {
                         send(&app, notice);
