@@ -803,7 +803,8 @@ without a word to it. It, the menu-bar item's Quit and the window's close button
 `src-tauri/src/app_shell/quit.rs`. The page tells Rust whenever it starts or stops holding words
 nothing else keeps (`quit_words_held`): text a form on screen has not saved, and words kept in
 memory for the app's run (`src/shared/lib/navigation/kept-words.ts`), such as the create-concept
-card's. So a quit with nothing to lose never waits on the page. With words held, Rust sends
+card's. The same message tells what Rust needs once the window is closed (`src/shared/lib/desktop-shell/closed-window.ts`,
+`src-tauri/src/app_shell/closed_window.rs`). So a quit with nothing to lose never waits on the page. With words held, Rust sends
 `quit-asked`, the page shows the leaving question in the words of quitting, and its answer comes
 back by `quit_question_answered`. A page that shows nothing within three seconds, or a second press
 while the question stands, quits, so a stuck page never keeps the app open. The update's Restart
