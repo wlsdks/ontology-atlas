@@ -145,3 +145,34 @@ it('says that a task of an earlier run is stopped, and calls it by the name a pe
   expect(renamed).toHaveBeenCalledWith('first', '');
   Object.assign(first, before);
 });
+
+it('offers no second Claude Code while one runs in the folder of a stopped task outside Atlas', async () => {
+  const before = { ...first };
+  Object.assign(first, { canContinue: true });
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at(choosing(first)));
+  expect(await screen.findByTestId('work-stopped-here')).toHaveTextContent(en.workStatus.startWork.runsElsewhere);
+  expect(screen.queryByTestId('work-continue')).toBeNull();
+  rerender(at(monitorOf({})));
+  expect(screen.getByTestId('work-continue')).toBeInTheDocument();
+  Object.assign(first, before);
+});
+
+it('says that no conversation began where Atlas was closed before Claude Code started', async () => {
+  const before = { ...first };
+  Object.assign(first, { canContinue: true, conversation: 'neverBegan' });
+  await workDesk.refresh();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
+    </IntlProvider>,
+  );
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  expect(await screen.findByTestId('work-stopped-here')).toHaveTextContent(en.workStatus.startWork.neverBegan);
+  Object.assign(first, before);
+});

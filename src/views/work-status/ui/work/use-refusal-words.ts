@@ -25,6 +25,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'nameInvalid':
       case 'alreadyStarting':
       case 'folderGone':
+      case 'notSaved':
       case 'busy':
       case 'agentRuns':
       case 'unknown':

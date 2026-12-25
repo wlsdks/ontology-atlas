@@ -33,7 +33,7 @@ export const startedTask: StartedTask = {
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   canContinue: false,
   holdsMessage: false,
-  conversationNotFound: false,
+  conversation: 'usual',
   unsent: null,
 };
 

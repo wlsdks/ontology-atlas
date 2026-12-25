@@ -6,12 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use confined_files::{Kept, StoredError, is_same_folder, read_stored, replace_stored};
+use confined_files::{Kept, StoredError, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{StartedWork, Task};
-use crate::answers::{Left, Phase, SetUpEnd, TaskTerminal};
+use super::{Begun, StartedWork, Task};
+use crate::answers::{Left, Phase, Refusal, SetUpEnd, TaskTerminal};
 use crate::project::{Checkout, is_something_at};
 use crate::terminals;
 
@@ -29,7 +29,7 @@ struct Line {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     tool: Tool,
-    /// None until Git had made the folder: a line that still has none is of a start that was cut off.
+    /// None until an agent was opened: a line that still has none is of a start that was cut off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conversation: Option<Uuid>,
     started_at: i64,
@@ -121,18 +121,22 @@ impl StartedWork {
         };
     }
 
-    /// Writes the lines where they are no longer what the disk holds. Every change of a task that a line
-    /// tells of is followed by this; a save that fails is tried again by the next.
+    /// Every change of a task that a line tells of is followed by this; a save that fails is tried again
+    /// by the next.
     pub(super) fn keep(&self) {
+        let _ = self.save();
+    }
+
+    /// Writes the lines where they are no longer what the disk holds. `Err` only where a line stands
+    /// there that is not true any more.
+    pub(super) fn save(&self) -> Result<(), Refusal> {
         let mut standing = self.standing();
         let (Standing::Own { lines, is_refused }, Some(file)) =
             (&mut *standing, self.record.file.get())
         else {
-            return;
+            return Ok(());
         };
-        let Some(terminals) = terminals::all(&self.host) else {
-            return;
-        };
+        let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let tasks: Vec<Line> = {
             let held = self.held();
             held.tasks
@@ -141,20 +145,24 @@ impl StartedWork {
                 .collect()
         };
         if lines.tasks == tasks {
-            return;
+            return Ok(());
         }
         let before = std::mem::replace(&mut lines.tasks, tasks);
         let saved = serde_json::to_vec_pretty(&**lines)
             .map_err(|error| StoredError::Io(error.into()))
             .and_then(|bytes| replace_stored(file, lines, &bytes));
         match saved {
-            Ok(_) => *is_refused = false,
+            Ok(_) => {
+                *is_refused = false;
+                Ok(())
+            }
             Err(error) => {
                 lines.tasks = before;
                 if !*is_refused {
                     (self.settings.is_not_kept)(&error.to_string());
                 }
                 *is_refused = true;
+                Err(Refusal::NotSaved)
             }
         }
     }
@@ -170,13 +178,12 @@ impl StartedWork {
 /// None of a start that failed and left nothing.
 fn line_of(task: &Task, terminals: &[TaskTerminal]) -> Option<Line> {
     let conversation = match &task.phase {
-        Phase::Ready => Some(task.live_conversation(terminals)),
-        Phase::Making => None,
+        Phase::Ready => (task.begun != Begun::NoAgent).then(|| task.live_conversation(terminals)),
         Phase::Failed { left, .. } if left.is_nothing() => return None,
-        Phase::Failed { .. } => None,
+        Phase::Making | Phase::Failed { .. } => None,
     };
     Some(Line {
-        repository: task.repository.clone(),
+        repository: task.asked_through.clone(),
         folder: task.folder.clone(),
         branch: task.branch.clone(),
         what: task.what.clone(),
@@ -192,12 +199,14 @@ fn line_of(task: &Task, terminals: &[TaskTerminal]) -> Option<Line> {
 fn task_of(line: &Line, checkout: Option<&Checkout>) -> Option<Task> {
     let mut phase = Phase::Ready;
     let mut commit = None;
+    let mut folder = line.folder.clone();
     if let Some(checkout) = checkout {
-        let is_it = |path: &Path| path == line.folder || is_same_folder(path, &line.folder);
-        let listed = checkout.folders.iter().find(|one| is_it(&one.path));
         let was_cut_off = line.conversation.is_none();
-        match listed {
-            Some(listed) if !(was_cut_off && listed.is_unfinished) => {}
+        match checkout.worktree_of(&line.folder, &line.branch) {
+            Some(listed) if !(was_cut_off && listed.is_unfinished) => {
+                folder.clone_from(&listed.path);
+            }
+            None if !checkout.could_list_every_worktree() => {}
             _ if was_cut_off => {
                 let left = Left {
                     folder: is_something_at(&line.folder).then(|| line.folder.clone()),
@@ -225,13 +234,14 @@ fn task_of(line: &Line, checkout: Option<&Checkout>) -> Option<Task> {
         session: conversation,
         spare: None,
         repository: line.repository.clone(),
+        asked_through: line.repository.clone(),
         shared: line.repository.clone(),
         title: line.what.clone(),
         what: line.what.clone(),
         name: line.name.clone(),
         message: None,
         branch: line.branch.clone(),
-        folder: line.folder.clone(),
+        folder,
         commit,
         started_at: line.started_at,
         phase,
@@ -239,6 +249,11 @@ fn task_of(line: &Line, checkout: Option<&Checkout>) -> Option<Task> {
         set_up: None,
         terminals: Vec::new(),
         last_agent: None,
+        begun: if line.conversation.is_some() {
+            Begun::Unknown
+        } else {
+            Begun::NoAgent
+        },
         may_have_sent: true,
         is_opening: false,
         is_ending: false,
