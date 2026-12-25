@@ -45,7 +45,7 @@ function formatStop({ left, step, messageFile, gone }) {
     '',
     ...left.flatMap(({ file, slug, matchedFiles }) => [
       `    ${file}`,
-      `        describes    ${matchedFiles.join(', ')}${gone.has(file) ? '  (gone from there: correct the path if it moved; if not, the entry goes too)' : ''}`,
+      `        describes    ${matchedFiles.join(', ')}${gone.has(file) ? '  (gone from there: correct the path if it moved; if not, /ontology-sync takes the entry out)' : ''}`,
       `        if all true  still true: ${slug}${quote ? ' "<the sentence you checked>"' : ''}`,
       '',
     ].map(oneLine)),
@@ -73,9 +73,10 @@ function formatOff(left) {
     '',
     `${RED}  the step that asks for a look at the map turns itself off.`,
     '',
-    '  The last 20 looks corrected nothing, each with the sentence it checked. First read what this',
-    '  commit meets. If a sentence is wrong, correct it and git add it: the commit goes in, and the step',
-    '  stays on.',
+    '  20 commits in a row looked, copied the sentence they checked, and corrected nothing: the map is',
+    '  right, or looking finds nothing. Run git fetch and commit again first, since another session may',
+    '  have turned it off already. Then read what this commit meets. If a sentence is wrong, correct it',
+    '  and git add it: the commit goes in, and the step stays on.',
     '',
     ...left.map(({ file, matchedFiles }) => oneLine(`      ${file}  (${matchedFiles.join(', ')})`)),
     '',
@@ -104,7 +105,7 @@ function check(messageFile) {
   const owed = met.filter(({ file }) => !corrected.has(file));
   if (owed.length === 0 || turnedOff()) return '';
 
-  const step = stepAfter(looksIn(recentCommits(entries, DAYS_JUDGED), entries).looks);
+  const step = stepAfter(looksIn(recentCommits(entries, DAYS_JUDGED), entries).sinceOff);
   if (step === 'off') {
     const named = namedIn(message);
     const left = owed.filter(({ slug }) => named.get(slug)?.how !== 'not read');

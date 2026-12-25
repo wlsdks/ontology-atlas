@@ -242,7 +242,8 @@ describe('several worktrees', () => {
 });
 
 describe('the step itself, when it brings nothing', () => {
-  const look = (how, wrong = false) => ({ how, wrong });
+  let commits = 0;
+  const look = (how, wrong = false) => ({ id: `${commits += 1}`, how, wrong });
   const times = (count, how) => Array.from({ length: count }, () => look(how));
 
   it('asks for a sentence after 20 looks that corrected nothing, or two that were wrong', () => {
@@ -251,6 +252,12 @@ describe('the step itself, when it brings nothing', () => {
     assert.equal(stepAfter([...times(19, 'still true'), look('corrected')]), 'ask');
     assert.equal(stepAfter([look('corrected'), look('still true', true)]), 'ask');
     assert.equal(stepAfter([look('corrected'), look('still true', true), look('still true', true)]), 'quote');
+  });
+
+  it('counts a commit once, however many entries it met', () => {
+    const formatter = (how) => times(20, how).map((one) => ({ ...one, id: how }));
+    assert.equal(stepAfter([...formatter('still true'), ...formatter('quoted')]), 'ask');
+    assert.equal(stepAfter([...times(19, 'quoted'), ...['quoted', 'corrected'].map((how) => ({ ...look(how), id: 'both' }))]), 'ask');
   });
 
   it('counts no entry that was not read, which says nothing of reading', () => {
@@ -296,7 +303,9 @@ describe('the step itself, when it brings nothing', () => {
     landed(next('fix: nobody is asked now'));
     assert.match(report(), /the step now +is off/);
     git('rm', '-q', OFF_FILE);
-    stopped(next('fix: the step is on again'), /turns itself off/);
+    landed(commit('chore: turn the step on'));
+    stopped(next('fix: the step is on again'), /still true: capabilities\/login\n/);
+    landed(commit(STILL_TRUE));
   });
 
   it('takes no sentence from the fields of the entry, whatever the step asks for', () => {
@@ -319,6 +328,7 @@ describe('what Git remembers of the looks', () => {
     assert.deepEqual(wrong(code('still true: a'), entry(false)), [false], 'a sentence was only added');
     assert.deepEqual(wrong(code('still true: a'), code(), entry()), [false], 'the file changed in between');
     assert.deepEqual(wrong(code('not read: a'), entry()), [false]);
+    assert.deepEqual(wrong(code('still true: a'), { ...entry(), files: ['map/a.md', 'b.ts'] }), [false], 'other code changed with it');
   });
 
   it('lists an entry as behind until somebody looks', () => {
@@ -332,6 +342,7 @@ describe('what Git remembers of the looks', () => {
     const slugs = (message) => [...namedIn(message).keys()];
     assert.deepEqual(slugs('Squashed\n\n    still true: a/b\n    not read: c/d'), ['a/b', 'c/d']);
     assert.deepEqual(slugs('Still true: a/b.\n- still true: `c/d`'), ['a/b', 'c/d']);
+    assert.equal(namedIn('still true: a/b\n"One sentence of it."').get('a/b').sentence, 'One sentence of it.');
     assert.deepEqual(slugs('the note is still true: a/b'), []);
   });
 

@@ -38,14 +38,15 @@ than the mark set before counting.
 
 ## What it can miss, and when to go back
 
-"Still true" can be written without reading. Git shows it: after 20 looks in a row that corrected nothing, or
-two that somebody corrected later with the file unchanged, the step asks for the sentence that was checked.
-When 20 looks with that sentence corrected nothing either, it asks to be turned off with a file in the next
+"Still true" can be written without reading. Git shows it: after 20 such commits in a row that corrected nothing,
+or two whose entry somebody corrected later by itself, the step asks for the sentence that was checked.
+When 20 commits with that sentence corrected nothing either, it asks to be turned off with a file in the next
 commit. `pnpm map:looks` prints where it stands. Delete the file to turn it on again.
 
 An entry whose truth depends on another file than the one it names is not asked about. An amended commit keeps
-its line, so code added by the amending is not asked about when the line is there. A right look may count as
-wrong when a parallel branch changed the same file and reworded the entry for its own change.
+its line, so code added by the amending is not asked about when the line is there. A right map looks the
+same as a step that finds nothing, so the step may end within days because it worked; look at the entries
+behind before you leave it off.
 
 ## Where the idea came from
 

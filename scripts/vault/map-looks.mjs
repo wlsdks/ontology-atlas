@@ -7,13 +7,13 @@ import { DAYS_JUDGED, OFF_FILE, looksIn, recentCommits, stagedEntries, stepAfter
 const NOW = {
   ask: 'asks for a look',
   quote: 'asks for the sentence that was checked, because the last looks corrected nothing or were wrong',
-  off: 'turns itself off at the next commit that meets an entry: the last 20 looks corrected nothing',
+  off: 'turns itself off at the next commit that meets an entry: 20 commits in a row corrected nothing',
 };
 
 const entries = stagedEntries();
 const { looks, behind } = looksIn(recentCommits(entries, 30), entries);
 const count = (test) => looks.filter(test).length;
-const step = stepAfter(looksIn(recentCommits(entries, DAYS_JUDGED), entries).looks);
+const step = stepAfter(looksIn(recentCommits(entries, DAYS_JUDGED), entries).sinceOff);
 
 console.log(`[map] ${looks.length} looks at ${entries.length} entries in 30 days`);
 console.log(`  corrected with the code   ${count(({ how }) => how === 'corrected')}`);

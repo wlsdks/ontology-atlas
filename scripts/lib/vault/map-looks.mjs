@@ -19,7 +19,7 @@ export const DAYS_JUDGED = 10;
 
 /** A line of an entry that is a field, a link or empty, and no sentence. */
 const FIELD = /^(?:---$|[a-z_]+:|\s*$)/;
-const NAMED = /^[ \t]*(?:[-*] )?(still true|not read): *`?([^\s`]+?)`?[.,;]?(?:[ \t]*\n?[ \t]+"([^]*?)")?[ \t]*$/gim;
+const NAMED = /^[ \t]*(?:[-*] )?(still true|not read): *`?([^\s`]+?)`?[.,;]?(?:[ \t]*\n?[ \t]*"([^]*?)"[.,;]?)?[ \t]*$/gim;
 
 /** A person's own Git settings must not change what is read below: one of them would find no entry at all. */
 const PLAIN = [
@@ -85,21 +85,25 @@ export const stagedWords = () => wordsChangedIn(git('diff', '--cached', '--no-ex
 
 /**
  * The looks in `commits`, oldest first in and out. A look is one entry met by one commit that changes
- * its file; `wrong` marks one that called the entry true before somebody reworded it with that file
- * unchanged. `behind` holds the entries whose file changed after the last look.
+ * its file; `wrong` marks one that called the entry true before a commit of documents alone reworded it,
+ * so no other code can be the reason. `behind` holds the entries whose file changed after the last look,
+ * `sinceOff` the looks after the step was last turned off or on.
  */
 export function looksIn(commits, entries) {
   const looks = [];
   const behind = new Map();
   const unproved = new Map();
+  let start = 0;
   for (const { id, message, files, corrected, reworded } of commits) {
     const met = new Set(matchChangedFilesToVaultNodes(entries, files).map(({ file }) => file));
     const named = namedIn(message);
+    const documentsAlone = files.every((changed) => changed.endsWith('.md'));
+    if (files.includes(OFF_FILE)) start = looks.length;
     for (const { slug, file } of entries) {
       if (!met.has(file)) {
         if (!corrected.has(file)) continue;
         behind.delete(slug);
-        if (reworded.has(file) && unproved.has(slug)) unproved.get(slug).wrong = true;
+        if (reworded.has(file) && documentsAlone && unproved.has(slug)) unproved.get(slug).wrong = true;
         unproved.delete(slug);
         continue;
       }
@@ -111,16 +115,21 @@ export function looksIn(commits, entries) {
       if (how === 'still true' || how === 'quoted') unproved.set(slug, looks.at(-1));
     }
   }
-  return { looks, behind };
+  return { looks, behind, sinceOff: looks.slice(start) };
 }
 
 /**
- * What the newest looks say of the step itself. `ask` for a look; `quote` once 20 in a row corrected
- * nothing or two were wrong; `off` once 20 in a row corrected nothing with the sentence quoted. An
- * entry not read says nothing of whether reading helps.
+ * What the newest looks say of the step itself. `ask` for a look; `quote` once 20 commits in a row
+ * corrected nothing or two were wrong; `off` once 20 in a row corrected nothing with every sentence
+ * quoted. One commit counts once however many entries it met: a formatter meets them all. An entry not
+ * read says nothing of whether reading helps.
  */
 export function stepAfter(looks) {
-  const newest = looks.filter(({ how }) => how !== 'not read').slice(-LOOKS_READ);
+  const commits = Map.groupBy(looks.filter(({ how }) => how !== 'not read'), ({ id }) => id);
+  const newest = [...commits.values()].slice(-LOOKS_READ).map((met) => ({
+    how: ['corrected', 'still true'].find((how) => met.some((look) => look.how === how)) ?? 'quoted',
+    wrong: met.some(({ wrong }) => wrong),
+  }));
   const nothingCorrected = newest.length === LOOKS_READ && newest.every(({ how }) => how !== 'corrected');
   if (nothingCorrected && newest.every(({ how }) => how === 'quoted')) return 'off';
   return nothingCorrected || newest.filter(({ wrong }) => wrong).length >= 2 ? 'quote' : 'ask';
@@ -140,7 +149,7 @@ export function recentCommits(entries, days) {
   const words = new Map(git('log', ...range, '--no-ext-diff', '-w', '-p', '-U0', '--format=%x00%H', ...refs, '--', NOTES)
     .split('\0').slice(1).map((commit) => [commit.slice(0, commit.indexOf('\n')), wordsChangedIn(commit)]));
   const cited = entries.map(({ frontmatter }) => frontmatter.path).filter((path) => !/^\/|(?:^|\/)\.\.(?:\/|$)/.test(path));
-  const fields = git('log', ...range, '--name-only', '--format=%x00%H%x00%B%x00', ...refs, '--', MAP, ...cited.map((path) => `:(literal)${path}`)).split('\0').slice(1);
+  const fields = git('log', ...range, '--full-diff', '--name-only', '--format=%x00%H%x00%B%x00', ...refs, '--', MAP, OFF_FILE, ...cited.map((path) => `:(literal)${path}`)).split('\0').slice(1);
   const edge = shallowEdge();
   return Array.from({ length: fields.length / 3 }, (_, index) => fields.slice(index * 3, index * 3 + 3))
     .filter(([id]) => !edge.has(id))
