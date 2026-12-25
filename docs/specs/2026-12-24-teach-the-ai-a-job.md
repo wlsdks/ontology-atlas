@@ -270,8 +270,9 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   sentence that asks for blanks, 0 of 5 and 10 of 10. **Typed line**, 30 runs in the folder: "do not guess what is not decided" still
   promised the date in 4 of 10, because the agent read a delivery fee as a yes; "do not guess, not even whether it is possible" in 0 of 10.
   **Files**, 16 runs: a CSV would have raised 1 to 5 questions about a shell command and a spreadsheet 2 to 4; told that the person is no
-  engineer and to use its file tools, 0 and 1. Other languages and Codex were not measured.
+  engineer and to use its file tools, 0 and 1. In the app one question was left, from the agent looking for the rules; it is now told the
+  file, and a CSV was done without any. Other languages and Codex were not measured.
 - 2026-12-25: **Add a rule** stands over the rules. An agent in a conversation asks what the rules leave open, and without a case on the page
   the answer had no way into the file, so the next conversation would have asked again.
 - 2026-12-25: used in the app, the conversation came back blank after a look at another job: a conversation the agent does not list gave way
-  to the folder's latest, which may be another job's. It is now opened by its own id, or a blank one says that it could not be.
+  to the folder's latest, which may be another job's. The review saw the other side: Organization's chat would have gone on with a job's. It is now opened by its own id, or a blank one says that it could not be.
