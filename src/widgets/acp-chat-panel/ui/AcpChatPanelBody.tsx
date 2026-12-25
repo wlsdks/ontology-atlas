@@ -311,6 +311,19 @@ export function AcpChatPanelBody({
     approvedOntologyWrite,
     onOntologyRelationPreviewChange,
   });
+  useTurnReports({
+    status,
+    events,
+    pending,
+    sessionId,
+    knownSlugs,
+    observedTerminalToolIdsRef,
+    emitTerminalTool,
+    onTurnActivityChange,
+    onTurnToolActivityChange,
+    onSessionTold,
+    onMapIntent,
+  });
 
   const trouble = error ? readAcpTrouble(error, diagnostics) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
@@ -590,20 +603,6 @@ export function AcpChatPanelBody({
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
-  useTurnReports({
-    status,
-    events,
-    pending,
-    sessionId,
-    isStopped: stoppedTurn !== null,
-    knownSlugs,
-    observedTerminalToolIdsRef,
-    emitTerminalTool,
-    onTurnActivityChange,
-    onTurnToolActivityChange,
-    onSessionTold,
-    onMapIntent,
-  });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
   const [watchedTurnId, setWatchedTurnId] = useState<string | null>(null);
   if (busy && lastUserEventId !== null && watchedTurnId !== lastUserEventId) setWatchedTurnId(lastUserEventId);

@@ -20,7 +20,6 @@ interface TurnReportsOptions {
   events: SessionState['events'];
   pending: SessionState['pending'];
   sessionId: SessionState['sessionId'];
-  isStopped: boolean;
   knownSlugs?: ReadonlySet<string>;
   observedTerminalToolIdsRef: RefObject<Set<string>>;
   emitTerminalTool: (event: AcpEvent) => void;
@@ -35,7 +34,6 @@ export function useTurnReports({
   events,
   pending,
   sessionId,
-  isStopped,
   knownSlugs,
   observedTerminalToolIdsRef,
   emitTerminalTool,
@@ -46,8 +44,8 @@ export function useTurnReports({
 }: TurnReportsOptions) {
   const tell = useLatestRef(onSessionTold);
   useEffect(() => {
-    tell.current?.({ status, events, pending, sessionId, isStopped });
-  }, [tell, status, events, pending, sessionId, isStopped]);
+    tell.current?.({ status, events, pending, sessionId });
+  }, [tell, status, events, pending, sessionId]);
   useEffect(() => () => tell.current?.(null), [tell]);
   const turnActivity = useMemo(
     () => deriveAcpTurnActivity(status, events, pending, knownSlugs ?? EMPTY_KNOWN_SLUGS),

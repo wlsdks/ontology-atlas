@@ -1,11 +1,14 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 
 import { newTalk, TALK, underName, withTold, type Talk } from './job-talk';
 import { newCase, newWork, openedCase, withOneOpen, withOpened } from './job-work';
 
-const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', isStopped: false, ...over });
+const stopped = vi.hoisted(() => vi.fn(() => false));
+vi.mock('@/features/acp-session', () => ({ lastTurnEndedEarly: stopped }));
+
+const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', ...over });
 const user = { kind: 'user', id: 'u', text: 'x' } as const;
 const agent = { kind: 'agent', id: 'a', text: 'y' } as const;
 const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: 'completed' } as const;
@@ -17,7 +20,8 @@ it('says what the conversation does, from what its panel tells', () => {
   expect(state({ status: 'thinking', pending: {} as never })).toBe('asks');
   expect(state({ events: [user, agent] })).toBe('answered');
   expect(state({ events: [user, agent, tool] })).toBe('ended');
-  expect(state({ events: [user, agent], isStopped: true })).toBe('ended');
+  stopped.mockReturnValueOnce(true);
+  expect(state({ events: [user, agent] })).toBe('ended');
   expect(state({ status: 'error' })).toBe('failed');
   expect(withTold(newTalk(), told({ events: [user] })).sessionId).toBe('s1');
 });

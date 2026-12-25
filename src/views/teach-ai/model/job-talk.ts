@@ -1,3 +1,4 @@
+import { lastTurnEndedEarly } from '@/features/acp-session';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 
 /** The job's conversation, where a case would stand by its number. */
@@ -43,11 +44,11 @@ export const jobTalkAppendix = (addRule: string, jobPath: string | null) => [
 /** Its kept panel (`keptPanels`): each job has its own, so one customer's material does not meet another job unless a person opens it there. */
 export const talkKey = (rootPath: string, workId: string, runtimeId: string) => `teach:${rootPath}:${workId}:${runtimeId}`;
 
-function stateOf({ status, events, pending, isStopped }: AcpSessionTold): TalkState {
+function stateOf({ status, events, pending, sessionId }: AcpSessionTold): TalkState {
   if (pending) return 'asks';
   if (status === 'thinking') return 'writing';
   if (status === 'error' || status === 'exited') return 'failed';
-  if (isStopped) return 'ended';
+  if (lastTurnEndedEarly(sessionId, events)) return 'ended';
   return events.findLast(({ kind }) => kind !== 'notice' && kind !== 'thought')?.kind === 'agent' ? 'answered' : 'ended';
 }
 

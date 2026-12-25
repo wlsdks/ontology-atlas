@@ -89,7 +89,7 @@ it('says in its row what the agent does, and comes back to the same conversation
   show();
   fireEvent.click(row());
   const events = [{ kind: 'user' as const, id: 'u', text: 'x' }];
-  act(() => panel().onSessionTold!({ status: 'thinking', events, pending: {} as never, sessionId: 's1', isStopped: false }));
+  act(() => panel().onSessionTold!({ status: 'thinking', events, pending: {} as never, sessionId: 's1' }));
   expect(row()).toHaveTextContent(words.asks);
   expect(panel().prefillRequest).toBeNull();
   const { talk } = work!;
