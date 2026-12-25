@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 
 import sharp from 'sharp';
 
-export const MENU_BAR_SOURCES = 'assets/brand/menu-bar';
+const MENU_BAR_SOURCES = 'assets/brand/menu-bar';
 export const MENU_BAR_ICONS = 'src-tauri/icons/menu-bar';
 const PIXELS = 44;
 
