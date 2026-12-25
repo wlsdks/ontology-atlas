@@ -59,14 +59,16 @@ export function leadLine(risk: OrganizationRisk, today: OrganizationToday, words
 /**
  * The first risk, large: its kind and how late, its title, the sentence of why it matters and whom to
  * ask, for a promise one line of who and when, its reasons with their step marks, and two actions: what it rests on (opened in place) and, when there are seats to
- * ask, copying what to ask them.
+ * ask, copying what to ask them; for an open promise, at the far end, recording how it ended.
  */
-export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
+export function RiskLead({ risk, today, words, onOpen, onCopy, onRecord, openRef }: {
   risk: OrganizationRisk;
   today: OrganizationToday;
   words: TodayWords;
   onOpen: () => void;
   onCopy: () => void;
+  /** Asks how the promise ended; `null` when the risk is not about an open promise. */
+  onRecord: (() => void) | null;
   openRef: Ref<HTMLButtonElement>;
 }) {
   const line = leadLine(risk, today, words);
@@ -114,6 +116,11 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
           <Button size="sm" variant="outline" data-testid="today-risk-copy" onClick={onCopy} className="gap-1.5">
             <Copy size={ICON_SIZE.sm} aria-hidden />
             {words.t('today.risks.copyAsk')}
+          </Button>
+        ) : null}
+        {onRecord ? (
+          <Button size="sm" variant="outline" data-testid="today-risk-record" aria-haspopup="dialog" onClick={onRecord} className="ml-auto">
+            {words.t('promise.record')}
           </Button>
         ) : null}
       </div>

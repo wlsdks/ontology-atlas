@@ -517,6 +517,10 @@ conceptCount: number,
  */
 organizationDocumentCount: number,
 /**
+ * The jobs a person taught the AI, `organization/rules/<job>.md`.
+ */
+taughtJobCount: number,
+/**
  * The files under `sources/`.
  */
 sourceCount: number,

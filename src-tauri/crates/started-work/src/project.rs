@@ -1,5 +1,6 @@
 //! What Git and the disk say of a project before a task is started in it.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,6 +23,9 @@ const LOOK_FOR_IGNORED: Duration = Duration::from_secs(2);
 pub(crate) struct Project {
     /// The top of the checkout the person asked in.
     pub(crate) top: PathBuf,
+    /// The main checkout where the person granted it, else `top`: a linked one may be removed before
+    /// the task is over.
+    pub(crate) lasting: PathBuf,
     /// The Git folder that every worktree of the project shares; it tells one project from another.
     pub(crate) shared: PathBuf,
     /// Where the project's worktrees stand: `<main checkout>-worktrees`.
@@ -79,6 +83,24 @@ impl Checkout {
             folders,
         })
     }
+
+    /// The worktree of a task: the one at `folder`, else the one its branch is in after a move. Git
+    /// lists the main checkout first, which is no task's.
+    pub(crate) fn worktree_of(&self, folder: &Path, branch: &str) -> Option<&ListedFolder> {
+        let linked = self.folders.get(1..).unwrap_or_default();
+        let is_it = |one: &&ListedFolder| one.path == folder || is_same_folder(&one.path, folder);
+        linked.iter().find(is_it).or_else(|| {
+            linked
+                .iter()
+                .find(|one| one.branch.as_deref() == Some(branch))
+        })
+    }
+
+    /// Git leaves out the worktrees whose records it may not read, and says nothing of it.
+    pub(crate) fn could_list_every_worktree(&self) -> bool {
+        let records = ProbeFolder::open(&self.shared).and_then(|shared| shared.list("worktrees"));
+        records.map_or_else(|error| error.kind() == ErrorKind::NotFound, |_| true)
+    }
 }
 
 fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
@@ -127,8 +149,14 @@ impl Project {
         }
         let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
         let (branches, namesakes) = names(&git).ok_or(Refusal::NoRepository)?;
+        let lasting = if (settings.is_granted)(&main) {
+            main
+        } else {
+            top.clone()
+        };
         Ok(Self {
             top,
+            lasting,
             shared,
             beside,
             from,

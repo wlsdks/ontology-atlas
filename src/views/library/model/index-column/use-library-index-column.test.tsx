@@ -25,7 +25,7 @@ function reader(width: number): HTMLDivElement {
 
 describe("the index column's fold", () => {
   it("opens already folded beside a narrow reader, and moves only once the browser has laid that out", async () => {
-    const { result } = renderHook(() => useLibraryIndexColumn({ segment: "sources", model }));
+    const { result } = renderHook(() => useLibraryIndexColumn({ segment: "sources", model, holdsStrandedWords: false }));
     act(() => result.current.setReaderEl(reader(300)));
     expect(result.current.indexFolded).toBe(true);
     expect(result.current.foldMoves).toBe(false);

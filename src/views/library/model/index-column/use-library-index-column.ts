@@ -21,10 +21,12 @@ export function indexFoldsAt(readerWidthPx: number, folded: boolean): boolean {
 }
 
 export function useLibraryIndexColumn({
-  segment, model,
+  segment, model, holdsStrandedWords,
 }: {
   segment: LibraryIndexSegment | undefined;
   model: LibraryUiModel;
+  /** Unsaved words of a page whose file is gone: a folder that has them is not empty to the person. */
+  holdsStrandedWords: boolean;
 }) {
   const preferredSegment = useLibraryIndexSegment();
   const indexSegment = segment ?? preferredSegment
@@ -77,7 +79,7 @@ export function useLibraryIndexColumn({
     measureIndexEdges();
   }, [indexSegment, measureIndexEdges, model.sources.length, model.wikiPages.length]);
 
-  const libraryIsEmpty = model.sources.length === 0 && model.wikiPages.length === 0;
+  const libraryIsEmpty = model.sources.length === 0 && model.wikiPages.length === 0 && !holdsStrandedWords;
   const wasEmpty = useRef<boolean | null>(null);
   useEffect(() => {
     const before = wasEmpty.current;

@@ -16,6 +16,9 @@ export const taughtJobs = (vaultPath: string) => call('organization_jobs', { vau
 /** One job, with the rules that stand. */
 export const taughtJob = (vaultPath: string, jobPath: string) => call('organization_job', { vaultPath, jobPath });
 
+/** The job's file as it would read under the name `name`. Nothing is written: the page saves it. */
+export const jobRenamed = (vaultPath: string, jobPath: string, name: string) => call('organization_job_renamed', { vaultPath, jobPath, name });
+
 const requestOf = (vaultPath: string, ask: JobAsk) => call('organization_job_request', { vaultPath, ask });
 
 /** Asks what the job of `sentence` is, and for four made-up cases of it done. */

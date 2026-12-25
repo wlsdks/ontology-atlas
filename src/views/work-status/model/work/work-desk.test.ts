@@ -208,6 +208,14 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
+  it('forgets what was taken off for good once the screen is left, so no restart brings it back', async () => {
+    const { desk, link } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.takeOff(startedTask.id);
+    desk.leave();
+    expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+  });
+
   it('ends without a question only what is known to run nothing', async () => {
     const { desk, runsProgram } = deskOver([]);
     expect(await desk.runsNothing(['s1'])).toBe(false);

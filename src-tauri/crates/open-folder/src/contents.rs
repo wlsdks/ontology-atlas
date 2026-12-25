@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use organization_documents::{DocumentType, is_organization_document};
+use organization_documents::{DocumentType, is_organization_document, is_taught_job};
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
 
 use crate::graph::kind_of;
@@ -24,6 +24,7 @@ pub(crate) fn contents_of(
 ) -> FolderContents {
     let mut shape = FolderShape::default();
     let mut organization_documents = 0;
+    let mut taught_jobs = 0;
     for note in notes {
         let kind = kind_of(&note.frontmatter);
         let is_wiki = is_under(&note.slug, WIKI_DIR);
@@ -31,6 +32,8 @@ pub(crate) fn contents_of(
         if is_under(&note.slug, ORGANIZATION_DIR) {
             shape.organization |= is_organization_note(note);
             organization_documents += u32::from(is_drawn_organization_document(note));
+            let said = |key| note.frontmatter.text(key);
+            taught_jobs += u32::from(is_taught_job(&note.slug, said("type"), said("title")));
         }
         shape.map |=
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
@@ -50,6 +53,7 @@ pub(crate) fn contents_of(
             .map(|concept| u32::from(MAP_KINDS.contains(&&*concept.kind)))
             .sum(),
         organization_document_count: organization_documents,
+        taught_job_count: taught_jobs,
         source_count: position(sources.len()),
         folder_kind,
         shape,
@@ -156,6 +160,26 @@ mod tests {
         assert_eq!(organization.folder_kind, Some(FolderKind::Fde));
         assert_eq!(contents(&[("notes.md", "title: Notes")]).folder_kind, None);
         assert_eq!(contents(&[]).folder_kind, None);
+    }
+
+    #[test]
+    fn a_folder_of_jobs_alone_counts_its_jobs_and_no_document() {
+        let held = contents(&[
+            ("organization/rules/quotes.md", "type: rules\ntitle: Quotes"),
+            ("organization/rules/no-name.md", "type: rules"),
+            ("organization/rules/role.md", "type: role\ntitle: Lead"),
+            ("organization/rules/_template.md", "type: rules\ntitle: T"),
+            (
+                "organization/rules/old/quotes.md",
+                "type: rules\ntitle: Old",
+            ),
+            ("organization/quotes.md", "type: rules\ntitle: Quotes"),
+        ]);
+        assert_eq!(
+            (held.taught_job_count, held.organization_document_count),
+            (1, 0)
+        );
+        assert_eq!(held.folder_kind, Some(FolderKind::Fde));
     }
 
     #[test]
