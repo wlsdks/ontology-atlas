@@ -16,8 +16,9 @@ doctest = false
 
 [features]
 # The key store in memory in place of the system's, planted answers and what a test reads of a log,
-# for the tests of the app.
-test-hooks = []
+# for the tests of the app. Every area crate asks for them, so the stand-in window some of their tests open
+# comes with them: with Tauri built one way, the tests of all share one build of what stands below.
+test-hooks = ["tauri/test"]
 # A connection's name declares its TypeScript shape.
 typescript = ["dep:ts-rs"]
 
