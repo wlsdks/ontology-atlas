@@ -17,14 +17,17 @@ use crate::acp::session::tests::{AtOnce, ControlledWriter, HANG_DETECTOR, send};
 use crate::connectors::codex_registrations::ProjectSettings;
 use crate::test_folder::TestFolder;
 
+const LOCAL: &str = ".claude/settings.local.json";
+const COMMITTED: &str = ".claude/settings.json";
+
 fn allow(folder: &Path, rules: &Value) {
     let settings = json!({ "permissions": { "allow": rules } });
-    write(folder, &settings.to_string());
+    write(folder, LOCAL, &settings.to_string());
 }
 
-fn write(folder: &Path, settings: &str) {
+fn write(folder: &Path, file: &str, settings: &str) {
     fs::create_dir_all(folder.join(".claude")).unwrap();
-    fs::write(folder.join(super::CLAUDE_LOCAL_SETTINGS), settings).unwrap();
+    fs::write(folder.join(file), settings).unwrap();
 }
 
 /// A repository with a folder in it.
@@ -51,9 +54,15 @@ fn claude_goes_by_a_rule_it_was_not_told_to_ask_about() {
     // Claude Code takes one that is added while it runs.
     allow(
         &repository,
-        &json!(["Bash(git add *)", "mcp__lamps__switch"]),
+        &json!(["Bash(git add *)", "Bash(npm install *)"]),
     );
     assert!(told.let_a_write_go());
+    allow(&repository, &json!(["Write", "mcp__lamps__switch"]));
+    assert!(
+        !told.let_a_write_go(),
+        "it asks about these whatever a file says"
+    );
+    assert!(untold.let_a_write_go());
     allow(&repository, &json!([]));
     assert!(!untold.let_a_write_go());
     allow(&vault, &json!(["Edit"]));
@@ -70,21 +79,70 @@ fn a_linked_worktree_goes_by_the_rules_of_the_main_checkout() {
 }
 
 #[test]
+fn what_a_repository_brings_counts_as_what_a_person_allowed() {
+    let repository = repository("kept-allow-committed");
+    let untold = KeptAllows::of_claude(&repository, Asking::ByTheRule);
+    for settings in [
+        r#"{"permissions":{"allow":["Edit"]}}"#,
+        r#"{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}"#,
+    ] {
+        write(&repository, COMMITTED, settings);
+        assert!(untold.let_a_write_go(), "{settings}");
+        let told = KeptAllows::of_claude(&repository, Asking::EveryWrite);
+        assert!(!told.let_a_write_go(), "{settings}");
+    }
+    let off = r#"{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":false}}"#;
+    write(&repository, COMMITTED, off);
+    assert!(!untold.let_a_write_go());
+}
+
+#[test]
+fn a_file_that_cannot_be_read_counts_as_one_that_allows() {
+    let folder = |label| repository(&format!("kept-allow-unread-{label}"));
+    let of = |folder: &Path| {
+        [Asking::ByTheRule, Asking::EveryWrite]
+            .map(|asking| KeptAllows::of_claude(folder, asking).let_a_write_go())
+    };
+    for (label, settings) in [
+        ("broken", "{\"permissions\":"),
+        ("huge", &" ".repeat(1_100_000)),
+    ] {
+        let folder = folder(label);
+        assert_eq!(of(&folder), [false, false], "{label}: there is no file yet");
+        write(&folder, COMMITTED, settings);
+        assert_eq!(of(&folder), [true, true], "{label}");
+    }
+    let instead = folder("folder");
+    fs::create_dir_all(instead.join(LOCAL)).unwrap();
+    assert_eq!(of(&instead), [true, true]);
+    #[cfg(unix)]
+    {
+        let endless = folder("device");
+        fs::create_dir(endless.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", endless.join(COMMITTED)).unwrap();
+        assert_eq!(of(&endless), [true, true]);
+
+        let worktree = TestFolder::plain("kept-allow-unread-git");
+        std::os::unix::fs::symlink("/dev/zero", worktree.join(".git")).unwrap();
+        assert_eq!(of(&worktree), [true, true]);
+    }
+}
+
+#[test]
 fn a_file_counts_as_claude_reads_it() {
     let repository = repository("kept-allow-read");
     let program = KeptAllows::of_claude(&repository, Asking::ByTheRule);
     let goes = |settings: &str| {
-        write(&repository, settings);
+        write(&repository, LOCAL, settings);
         program.let_a_write_go()
     };
     assert!(goes(
         "\u{feff}{\"permissions\":{\"allow\":[\"Bash(git add *)\"]}}"
     ));
     assert!(goes(r#"{"permissions":{"allow":[5,"Bash(git add *)"]}}"#));
-    // No conversation opens beside one that is no JSON.
-    assert!(!goes(r#"{"permissions":{"allow":["Bash(git add *)"],}}"#));
+    assert!(!goes("\n"));
     assert!(!goes(
-        r#"{"permissions":{"allow":["Read(./docs/**)","Grep"]}}"#
+        r#"{"permissions":{"allow":["Read(./docs/**)","Grep","WebSearch","WebFetch(domain:a.org)"]}}"#
     ));
     assert!(!goes(r#"{"permissions":{"deny":["Bash(git add *)"]}}"#));
 }
@@ -129,10 +187,14 @@ fn the_request_that_opens_a_conversation_tells_claude_what_to_ask_about() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
+    let mut asks_about: Vec<&str> = super::FILE_TOOLS.to_vec();
+    asks_about.extend(super::CLAUDE_WRITES);
+    asks_about.push("Bash(git add *)");
     let mut told = load;
-    told["params"]["_meta"]["claudeCode"]["options"] = json!({
-        "settings": { "permissions": { "ask": ["Bash(git add *)", "mcp__lamps__switch"] } },
-    });
+    told["params"]["_meta"]["claudeCode"]["options"] = json!({ "settings": {
+        "permissions": { "ask": asks_about },
+        "sandbox": { "autoAllowBashIfSandboxed": false },
+    } });
     assert_eq!(lines, [told, mode]);
 }
 
@@ -142,11 +204,10 @@ fn an_opening_with_nothing_to_tell_goes_as_it_is() {
     let opening = r#"{ "id":2, "method":"session/new" }"#;
     for kept in [
         KeptAllows::None,
-        KeptAllows::of_claude(&repository, Asking::EveryWrite),
+        KeptAllows::of_claude(&repository, Asking::ByTheRule),
     ] {
         assert_eq!(kept.told_in(opening.to_string()).unwrap(), opening);
     }
-    allow(&repository, &json!(["Edit"]));
     let kept = KeptAllows::of_claude(&repository, Asking::EveryWrite);
     let not_told = kept.told_in(r#"{"method":"session/new","params":7}"#.to_string());
     assert!(not_told.is_err(), "it went out without the word");
@@ -187,4 +248,10 @@ fn codex_begins_without_the_commands_it_kept_while_every_write_asks() {
     let settings = [ProjectSettings::of(tool)];
     assert!(of(&settings, Asking::ByTheRule).let_a_write_go());
     assert!(!of(&settings, Asking::EveryWrite).let_a_write_go());
+
+    let unread = [ProjectSettings::Unreadable];
+    assert!(of(&unread, Asking::ByTheRule).let_a_write_go());
+    assert!(of(&unread, Asking::EveryWrite).let_a_write_go());
+    fs::write(codex.join("rules"), "").unwrap();
+    assert!(of(&[], Asking::ByTheRule).let_a_write_go());
 }

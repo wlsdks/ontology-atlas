@@ -277,8 +277,16 @@ and the judge never sees the write. No mode takes such a rule back (2.6). So whi
 a lasting allow is neither offered nor taken. When the setting goes on after one was given, the program ends at
 once, its turn with it, the conversation says so and rests, and the next request opens it again with
 a program that is told to ask about what it keeps in a file. An allow that a file kept from another day, or
-that the person gave the same agent in a terminal, counts the same: Rust looks as the setting goes on and
-before each request (`acp/session/kept_allows.rs`; the page asks `agent_kept_allow`).
+that the person gave the same agent in a terminal, counts the same, and so does one that the repository
+brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
+`agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
+answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
+given back unsent with the reason. The mode is set back at once and not after that look. A program that began
+before the setting is judged by those files alone; the ways of the last paragraph below are closed for it only
+from the next start.
+
+An agent at work whose page was loaded anew has no page that could ask or stop it, so Rust ends it as the
+setting goes on (`end_orphans` in `acp/session/ending.rs`, by the cue `agents_asking`).
 
 ### 2.4 A request that needs the person
 
@@ -347,13 +355,19 @@ pinned versions. "Asks again" is a request for the very same step:
 | Program, and what was allowed | Kept | In the asking mode again | Ended and opened again | What has it ask |
 |---|---|---|---|---|
 | Claude, file edits of the session | its mode, `acceptEdits` | asks | asks | the mode |
+| Claude, what the repository brings in `.claude/settings.json`: `permissions.allow` in a folder that Claude trusts, `sandbox.autoAllowBashIfSandboxed` in any | that file | goes | goes | the rules as `permissions.ask`, and that setting told as `false` |
 | Claude, a command or a tool server's tool | `permissions.allow` of `.claude/settings.local.json` at the root of the repository, in a linked worktree that of the main checkout; read again while it runs | goes | goes, in any conversation | the same rules as `permissions.ask` in the settings `session/new` and `session/load` carry: an ask rule wins over an allow, and then no lasting option is offered |
 | Codex, file changes; a tool of a server the session was handed | the process | goes | asks | the end of the process |
 | Codex, commands that start with some words | `rules/default.rules` in its own folder, which is Atlas's; read as it starts | goes | goes | that folder removed before it starts |
-| Codex, "always" for a tool of a server in the project's `.codex/config.toml` | `approval_mode = "approve"` of that tool, there | goes | goes | the same setting told as `"prompt"` in `CODEX_CONFIG`, a server's `default_tools_approval_mode` as `"auto"` |
+| Codex, "always" for a tool of a server in the project's `.codex/config.toml` | `approval_mode = "approve"` of that tool, there | goes | goes | the same setting told as `"prompt"` in `CODEX_CONFIG`, a server's `default_tools_approval_mode` too: by `"auto"` Codex asks for no tool that calls itself harmless (read in the source of 0.180.0, the Codex this version runs) |
 
-The project's own `.codex/rules/` lets a command through too. No allow is written there, so it is the
-project's configuration of its agent, and Atlas leaves it.
+**What a repository's own agent settings let through.** No allow of a person is written there. Run with Claude
+0.119.2 on 2026-12-25 in its asking mode, a hook that answers "allow", an agent file with
+`permissionMode: acceptEdits` or `auto` and a skill's `allowed-tools` each let a write go without a card, the
+first two in a folder nobody trusted. While every write asks, Atlas therefore names in `permissions.ask` the tools
+that write files, every tool of a tool server and the plain commands that change files; an ask rule won over all
+of these. Any other command they allow still runs unasked, as does one of the project's `.codex/rules/`: naming
+every command would ask about each that only reads. The setting's caption and the line in the chat say so.
 
 **Codex**, measured 2026-12-25 with `codex-acp` 2.18.0, the version Atlas pins, on one Mac, mostly once each
 (`programs/codex-acp-2.18.0/`). Where a row differs from Claude, the engine asks the adapter, never the judge:

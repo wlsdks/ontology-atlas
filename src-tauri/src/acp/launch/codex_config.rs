@@ -9,12 +9,12 @@
 //! a server that is Atlas's own program, which is known to ask. A repository's own server under
 //! one of the two names, or an older one that does not know the switch, keeps Codex's question.
 
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 use turn_judge::Asking;
 
+use super::settings_file;
 use crate::connectors::codex_registrations::{ProjectSettings, Registration, registration_of};
 
 /// The variable `codex-acp` reads its launch settings from, a JSON object.
@@ -29,6 +29,7 @@ const HANDED_TO_THE_CHAT: &str = "atlas-vault";
 const SERVER_QUESTION: &str = "default_tools_approval_mode";
 const TOOL_QUESTION: &str = "approval_mode";
 const GOES_WITHOUT_A_QUESTION: &str = "approve";
+const ASKS: &str = "prompt";
 
 /// Finds the program Atlas hands and registers, `None` where this build has none. The app gives it,
 /// so a chat does not reach into the setup of agents.
@@ -57,12 +58,11 @@ pub(crate) fn project_settings(folder: &Path) -> Vec<ProjectSettings> {
 
 /// `None` where there is no file.
 fn read(file: &Path) -> Option<ProjectSettings> {
-    match std::fs::read_to_string(file) {
-        Ok(text) => Some(ProjectSettings::of(&text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => None,
-        Err(error) if error.kind() == ErrorKind::NotADirectory => None,
-        Err(_) => Some(ProjectSettings::Unreadable),
-    }
+    let bytes = settings_file::read(file).transpose()?;
+    let text = bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok());
+    Some(text.map_or(ProjectSettings::Unreadable, |text| {
+        ProjectSettings::of(&text)
+    }))
 }
 
 /// What stands behind the names of Atlas's server in one chat.
@@ -79,6 +79,12 @@ impl AtlasServers<'_> {
         self.program.map_or(Registration::Other, |program| {
             registration_of(name, program, self.project_settings)
         })
+    }
+
+    /// Whether one of the project's settings files may let anything run without a question.
+    pub(crate) fn are_unreadable(&self) -> bool {
+        let is_unreadable = |file| matches!(file, &ProjectSettings::Unreadable);
+        self.project_settings.iter().any(is_unreadable)
     }
 
     /// The tools the project's settings let run without a question, where a person's "always allow" of one
@@ -125,20 +131,21 @@ impl AtlasServers<'_> {
     }
 }
 
-/// What of `server` goes without a question, turned into one.
+/// What of `server` goes without a question, turned into one. `auto` would not do: by it Codex asks for no
+/// tool that calls itself harmless.
 fn asked_again(server: &toml::Value) -> Map<String, Value> {
     let goes = |setting: Option<&toml::Value>| {
         setting.and_then(toml::Value::as_str) == Some(GOES_WITHOUT_A_QUESTION)
     };
     let mut again = Map::new();
     if goes(server.get(SERVER_QUESTION)) {
-        again.insert(SERVER_QUESTION.to_string(), "auto".into());
+        again.insert(SERVER_QUESTION.to_string(), ASKS.into());
     }
     let tools = server.get("tools").and_then(toml::Value::as_table);
     let tools = tools.into_iter().flatten();
     let tools: Map<String, Value> = tools
         .filter(|(_, tool)| goes(tool.get(TOOL_QUESTION)))
-        .map(|(name, _)| (name.clone(), json!({ TOOL_QUESTION: "prompt" })))
+        .map(|(name, _)| (name.clone(), json!({ TOOL_QUESTION: ASKS })))
         .collect();
     if !tools.is_empty() {
         again.insert("tools".to_string(), Value::Object(tools));
@@ -321,7 +328,7 @@ mod tests {
         );
         assert_eq!(
             servers["doors"],
-            json!({ "default_tools_approval_mode": "auto" })
+            json!({ "default_tools_approval_mode": "prompt" })
         );
         assert!(only_the_server_asks(&servers, "atlas-vault"));
         assert!(of(Asking::ByTheRule).get("lamps").is_none());

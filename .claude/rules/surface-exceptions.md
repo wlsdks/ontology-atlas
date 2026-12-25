@@ -243,10 +243,11 @@ allowed for good (`src-tauri/src/acp/session/kept_allows.rs`).
 
 | | |
 |---|---|
-| Files | Claude Code's `.claude/settings.local.json` in the folder a chat starts in, in the folders above it up to the repository's root, and at the same places of a linked worktree's main checkout, found by its `.git` file and `commondir`; the project's `.codex/config.toml`, read already for its servers |
+| Files | Claude Code's `.claude/settings.local.json` and `.claude/settings.json` in the folder a chat starts in, in the folders above it up to the repository's root, and at the same places of a linked worktree's main checkout, found by its `.git` file and `commondir`; the project's `.codex/config.toml`, read already for its servers |
 | When | an agent program of a chat starts; the setting goes on; before each request while it is on |
-| Used | the strings of `permissions.allow`, given to that same agent program as its `permissions.ask`; the names of the servers and tools whose approval is `approve`, given to Codex as ones to ask about |
+| Used | the strings of `permissions.allow`, given to that same agent program as its `permissions.ask`; whether `sandbox.autoAllowBashIfSandboxed` is on, which it is told to be off; the names of the servers and tools whose approval is `approve`, given to Codex as ones to ask about |
 | Told to the page | one word: whether an allow is kept that the program was not told to ask about; never a rule, a path or a name |
+| Bound | a regular file once links are followed, of 1 MiB at most; anything else there counts as a file that allows |
 | Written | nothing outside the app's folder; with the setting on, `rules/` in the Codex folder Atlas keeps for its chats is removed as Codex starts |
 | Gate | the `kept_allows` and `codex_config` tests |
 | Record | `242b231a` |

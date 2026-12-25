@@ -20,7 +20,8 @@ pub(crate) struct AgentKeptAllowInput {
 pub(crate) enum KeptAllow {
     /// Whatever a file keeps, the program was told to ask about.
     None,
-    /// By one of them the program writes without a question until it ends.
+    /// By one of them, or by one in a file that cannot be read, the program may write without a question
+    /// until it ends.
     GoesUnasked,
 }
 
