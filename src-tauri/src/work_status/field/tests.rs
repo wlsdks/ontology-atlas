@@ -651,6 +651,7 @@ mod planted {
     use atlas_contract::{Budget, Late};
 
     use super::*;
+    use crate::git::PageIndexes;
     use crate::work_status::activity::{self, WorktreeActivity};
     use crate::work_status::field::FieldLightsRead;
     use crate::work_status::field::held::{self, ASKING, forget_unless_asked, names};
@@ -661,7 +662,8 @@ mod planted {
     }
 
     fn read_activity(root: &Path, id: &str, base: Option<&str>) -> Option<WorktreeActivity> {
-        activity::read_activity(root, id, base, &unhurried()).expect("in time")
+        activity::read_activity(root, id, base, &PageIndexes::default(), &unhurried())
+            .expect("in time")
     }
 
     fn read(root: &Path, ids: &[String], width: u32, height: u32) -> Option<FieldRead> {

@@ -12,7 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::HardeningError;
-use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
+use crate::direct_read::{is_surely_a_repository, read_index, read_whole};
 use crate::git_folder::git_folder;
 use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
 use crate::program_keys::may_hold_one;
@@ -93,7 +93,7 @@ impl Stamp {
 pub(crate) struct Watched(Vec<(PathBuf, Option<Stamp>)>);
 
 impl Watched {
-    fn now(paths: impl IntoIterator<Item = PathBuf>) -> Self {
+    pub(crate) fn now(paths: impl IntoIterator<Item = PathBuf>) -> Self {
         Self(
             paths
                 .into_iter()
@@ -371,7 +371,7 @@ impl RepositoryFiles {
     pub(crate) fn index_records_no_repository(&self) -> bool {
         self.config_texts().is_some_and(|texts| texts.name_sha1())
             && read_whole(&self.git_dir.join("index"), INDEX_LIMIT)
-                .is_some_and(|index| records_a_repository(&index) == Some(false))
+                .is_some_and(|index| read_index(&index).is_some_and(|it| !it.records_a_repository))
     }
 
     /// See [`crate::text_files`]. Looked at before every run: none of these files is stamped.

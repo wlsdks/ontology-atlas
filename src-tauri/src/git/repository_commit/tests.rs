@@ -6,7 +6,8 @@ use tauri::async_runtime::block_on;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::git::repository_changes::git_repository_changes;
+use crate::git::PageIndexes;
+use crate::git::repository_changes::repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 use crate::git::test_support::presses::git_commit_chosen;
 use crate::git::turn::git_commit_stop;
@@ -58,7 +59,8 @@ impl Planted {
     /// The files `paths` as the page has them from its rows.
     #[track_caller]
     fn shown(&self, paths: &[&str]) -> Vec<FileChosen> {
-        let answer = git_repository_changes(self.vault()).expect("the read goes well");
+        let answer =
+            repository_changes(&self.vault(), &PageIndexes::default()).expect("the read goes well");
         let answer = serde_json::to_value(answer).unwrap();
         let rows = answer["rows"].as_array().unwrap();
         let row = |path: &&str| {

@@ -4,9 +4,10 @@
 use std::time::Duration;
 
 use super::*;
+use crate::git::PageIndexes;
 use crate::git::commits::git_diff;
 use crate::git::merge_stop::stopped::{edited, unlike_the_last_commit};
-use crate::git::repository_changes::git_repository_changes;
+use crate::git::repository_changes::repository_changes;
 use crate::git::status::git_status;
 use crate::git::unseen_edits::unseen_edits;
 
@@ -86,7 +87,8 @@ fn no_question_of_the_git_screen_writes_the_index_or_lists_a_file_only_touched()
     planted.write("back.txt", "staged\n");
     planted.git(&["add", "back.txt"]);
     planted.write("back.txt", "one\n");
-    let changes = |vault| json!(git_repository_changes(vault).unwrap());
+    let changes =
+        |vault: String| json!(repository_changes(&vault, &PageIndexes::default()).unwrap());
     assert_eq!(leaves_the_index(&planted, changes), cfg!(unix));
     let diff = |vault| json!(git_diff(vault, None).unwrap());
     assert_eq!(leaves_the_index(&planted, diff), cfg!(unix));

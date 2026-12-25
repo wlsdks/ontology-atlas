@@ -6,7 +6,7 @@ use std::path::Path;
 use atlas_contract::{Budget, Halt, Late};
 
 /// A local read through the hardened runner, ended when `budget` is spent.
-pub(super) use crate::git::local_git_read as git_read;
+pub(super) use crate::git::{local_git_read as git_read, repeated_local_git_read};
 
 /// Administrative files hold one path or one line; anything larger is not Git's.
 const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;

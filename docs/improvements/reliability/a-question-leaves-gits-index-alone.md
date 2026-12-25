@@ -39,8 +39,9 @@ A copy kept between reads takes 0.1 s after the first, but somebody has to remov
 ## What it can miss, and when to go back
 
 After a whole folder got new times (a restored backup), each full comparison takes about 1.5 s of
-processor time until somebody runs Git there; before, only the first did. If that shows, keep the
-copy and let `git status` use it too. Where no copy can be made, a touched file is listed as changed.
+processor time until somebody runs Git there; before, only the first did. The reads that repeat keep
+their copy since ([the next step](../app-speed/a-repeated-git-read-remembers-the-last-one.md)). Where
+no copy can be made, a touched file is listed as changed.
 
 ## Where the idea came from
 

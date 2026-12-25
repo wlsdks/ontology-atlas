@@ -7,7 +7,8 @@ use hardened_git::GitOutput;
 
 use super::super::classify::first_nonempty_line;
 use super::super::held_files::{HeldFiles, alike, readable};
-use super::super::runner::run_git_with_input;
+use super::super::kept_indexes::PageIndexes;
+use super::super::runner::{run_git_with_input, run_repeated_question};
 use super::super::unseen_edits::{marked_names, unseen_among};
 use super::joined;
 use crate::coded_error::coded;
@@ -155,13 +156,27 @@ const STATUS: [&str; 8] = [
 impl Listing {
     /// Every changed file, an edit Git was told not to look for among them.
     pub(in super::super) fn read(repo_root: &Path) -> Result<Self, String> {
+        Self::answered(repo_root, |args| run_git_with_input(repo_root, args, b""))
+    }
+
+    /// [`Self::read`] for a page, which asks again and again and changes no file by the answer.
+    pub(in super::super) fn shown(repo_root: &Path, indexes: &PageIndexes) -> Result<Self, String> {
+        Self::answered(repo_root, |args| {
+            run_repeated_question(repo_root, args, indexes)
+        })
+    }
+
+    fn answered(
+        repo_root: &Path,
+        ask: impl FnOnce(&[&str]) -> Result<GitOutput, String>,
+    ) -> Result<Self, String> {
         let (status, index) = std::thread::scope(|scope| {
             let index = scope.spawn(|| {
                 let names = marked_names(repo_root, ".")?;
                 let unseen = unseen_among(repo_root, ".", &names)?;
                 Ok::<_, String>((names, unseen))
             });
-            let status = run_git_with_input(repo_root, &STATUS, b"");
+            let status = ask(&STATUS);
             (status, joined(index))
         });
         let mut listing = Self::listed(&status?)?;

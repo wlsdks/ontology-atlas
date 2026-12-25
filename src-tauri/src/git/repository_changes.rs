@@ -14,6 +14,7 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::document::withheld::is_reached_without_links;
+use super::kept_indexes::PageIndexes;
 use super::repo::{find_repo_root, require_repo_root, unfinished};
 use super::repository_files::{Listing, joined};
 use crate::app_shell::open_in_editor::open_as_text;
@@ -64,30 +65,42 @@ pub struct GitRepositoryChanges {
 /// Every changed file of the repository around the open folder, `None` outside one. A read that
 /// fails in any part is an error: fewer rows would look like fewer changes.
 #[tauri::command(async)]
-pub fn git_repository_changes(vault_path: String) -> Result<Option<GitRepositoryChanges>, String> {
-    crate::blocking::in_place(|| {
-        let started = Instant::now();
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
-        let Some(repo_root) = find_repo_root(&vault_dir)? else {
-            return Ok(None);
-        };
-        let ((mut answer, hooks), lock) = quietly(&repo_root, || {
-            std::thread::scope(|scope| {
-                let hooks = scope.spawn(|| Hooks::read(&repo_root));
-                let answer = read(&repo_root, &vault_dir);
-                Ok((answer?, joined(hooks)??))
-            })
-        })?;
-        answer.hooks = hooks;
-        answer.lock = lock;
-        answer.took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        Ok(Some(answer))
-    })
+pub fn git_repository_changes(
+    app: tauri::AppHandle,
+    vault_path: String,
+) -> Result<Option<GitRepositoryChanges>, String> {
+    crate::blocking::in_place(|| repository_changes(&vault_path, &PageIndexes::of(&app)))
 }
 
-fn read(repo_root: &Path, vault_dir: &Path) -> Result<GitRepositoryChanges, String> {
+pub(super) fn repository_changes(
+    vault_path: &str,
+    indexes: &PageIndexes,
+) -> Result<Option<GitRepositoryChanges>, String> {
+    let started = Instant::now();
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
+    let Some(repo_root) = find_repo_root(&vault_dir)? else {
+        return Ok(None);
+    };
+    let ((mut answer, hooks), lock) = quietly(&repo_root, || {
+        std::thread::scope(|scope| {
+            let hooks = scope.spawn(|| Hooks::read(&repo_root));
+            let answer = read(&repo_root, &vault_dir, indexes);
+            Ok((answer?, joined(hooks)??))
+        })
+    })?;
+    answer.hooks = hooks;
+    answer.lock = lock;
+    answer.took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    Ok(Some(answer))
+}
+
+fn read(
+    repo_root: &Path,
+    vault_dir: &Path,
+    indexes: &PageIndexes,
+) -> Result<GitRepositoryChanges, String> {
     let operation = unfinished(repo_root)?;
-    let mut listing = Listing::read(repo_root)?;
+    let mut listing = Listing::shown(repo_root, indexes)?;
     let total = listing.files.len();
     let rows = rows::read(repo_root, vault_dir, &mut listing, operation)?;
     Ok(GitRepositoryChanges {
@@ -106,15 +119,17 @@ fn read(repo_root: &Path, vault_dir: &Path) -> Result<GitRepositoryChanges, Stri
 /// How many files `git_repository_changes` would list, or `None` when that is not known now:
 /// outside a repository, while another Git writes here, and when the read fails.
 #[tauri::command(async)]
-pub fn git_changed_file_count(vault_path: String) -> Option<usize> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path).ok()?;
-        let repo_root = find_repo_root(&vault_dir).ok()??;
-        match quietly(&repo_root, || Listing::read(&repo_root)) {
-            Ok((listing, None)) => Some(listing.files.len()),
-            _ => None,
-        }
-    })
+pub fn git_changed_file_count(app: tauri::AppHandle, vault_path: String) -> Option<usize> {
+    crate::blocking::in_place(|| changed_file_count(&vault_path, &PageIndexes::of(&app)))
+}
+
+pub(crate) fn changed_file_count(vault_path: &str, indexes: &PageIndexes) -> Option<usize> {
+    let vault_dir = GrantedVault::named_or_code(vault_path).ok()?;
+    let repo_root = find_repo_root(&vault_dir).ok()??;
+    match quietly(&repo_root, || Listing::shown(&repo_root, indexes)) {
+        Ok((listing, None)) => Some(listing.files.len()),
+        _ => None,
+    }
 }
 
 /// A file by its name in the change. The name it had before is Git's to say, so a page that sends it
