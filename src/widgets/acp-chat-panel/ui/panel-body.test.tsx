@@ -14,7 +14,7 @@ async function draw(props: Pick<AcpChatPanelBodyProps, 'runtimeId' | 'mapsTheRes
   const { PanelBody, usePanelBody } = await import('./panel-body');
   const Panel = () => {
     const load = usePanelBody(true);
-    return load && <PanelBody load={load} runtimeLabel="An agent" vaultRoot="/work" mcpServers={[]} {...props} />;
+    return load && <PanelBody load={load} runtimeLabel="An agent" vaultRoot="/work" mcpServers={[]} resumeLatest={false} {...props} />;
   };
   render(<Panel />);
 }

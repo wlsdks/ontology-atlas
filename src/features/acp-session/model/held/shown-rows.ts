@@ -4,6 +4,9 @@ import type { AcpEvent, AcpRefusalReason } from '../conversation/acp-events';
 
 type Notice = Extract<AcpEvent, { kind: 'notice' }>;
 
+/** A call in one of these may still do something. */
+export const STILL_OPEN: ReadonlySet<string> = new Set(['pending', 'in_progress']);
+
 export interface RowsReader {
   /** The rows of one conversation as the transcript draws them. A row that did not change keeps its object. */
   read: (rows: readonly Row[]) => AcpEvent[];
