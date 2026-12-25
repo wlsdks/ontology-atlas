@@ -2,17 +2,42 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
-import { handRefusalOf, isFileChanged } from '@/shared/lib/organization/hand-write-failure';
+import { FILE_CHANGED, handRefusalOf, isFileChanged } from '@/shared/lib/organization/hand-write-failure';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { organizationErrorCode } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
 
-import type { KeptWrite, SaidBy, TeachFolder, ToKeep } from './teach-folder';
+import type { JobRemoval, JobRename, KeptWrite, SaidBy, TeachFolder, ToKeep } from './teach-folder';
 
 /** The heading of the rules of the job on screen. */
 export const RULES_HEADING_ID = 'teach-rules-heading';
+
+/** The one place of the page's last change, a kept rule or a change of a job (`use-job-acts.ts`): a new one takes the Undo of the one before. */
+export const lastWriteKey = (rootPath: string) => `${rootPath}:teach-last-write`;
+
+/** For a change that took away what held the focus: it goes to the rules' heading, unless something else took it. */
+export function useSettleFocus(): () => void {
+  const intent = useFocusIntent();
+  return useCallback(() => intent.step(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest('[inert]')) document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
+    return true;
+  }), [intent]);
+}
+
+/** Why something was not written, as `key` says it, in the reader's language. */
+export function useWhyNot(): (key: 'keepFailed' | 'saveFailed' | 'remove.failed', error: unknown) => string {
+  const t = useTranslations('teachAi');
+  const knownFailure = useKnownFailure();
+  return useCallback((key, error) => {
+    // A file that is no text is one more that cannot be read.
+    const reason = knownFailure(organizationErrorCode(error) === 'organization-not-utf8' ? 'organization-job-not-readable' : error instanceof ChangedOnDiskError ? FILE_CHANGED : error);
+    return t(key, { reason: reason ?? '' }).trim();
+  }, [knownFailure, t]);
+}
 
 /**
  * Keeping what a person said and taking the last of it back, each saying what became of it: a kept
@@ -22,16 +47,11 @@ export function useKeepRules(folder: TeachFolder) {
   const t = useTranslations('teachAi');
   const toast = useToast();
   const knownFailure = useKnownFailure();
-  const lastKey = `${folder.rootPath}:teach-last-write`;
-  const last = useLastWrite<KeptWrite>(lastKey);
-
-  const intent = useFocusIntent();
-  /** The line or the toast that held the focus is gone: it goes to the rules' heading, unless a question took it. */
-  const settleFocus = useCallback(() => intent.step(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body || active.closest('[inert]')) document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
-    return true;
-  }), [intent]);
+  const lastKey = lastWriteKey(folder.rootPath);
+  const write = useLastWrite<KeptWrite | JobRename | JobRemoval>(lastKey);
+  const last = write && 'receipt' in write ? write : null;
+  const settleFocus = useSettleFocus();
+  const saysWhyNot = useWhyNot();
 
   const undo = useCallback((write: KeptWrite) => undoOnce(write.receipt, async () => {
     toast.dismiss(lastKey);
@@ -58,10 +78,8 @@ export function useKeepRules(folder: TeachFolder) {
   const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => {
     // "Kept", said of an earlier press, may not stand beside it. That one's Undo stays on its row.
     toast.dismiss(lastKey);
-    // A file that is no text is one more that cannot be read.
-    const reason = knownFailure(organizationErrorCode(error) === 'organization-not-utf8' ? 'organization-job-not-readable' : error);
-    return t(key, { reason: reason ?? '' }).trim();
-  }, [knownFailure, lastKey, t, toast]);
+    return saysWhyNot(key, error);
+  }, [lastKey, saysWhyNot, toast]);
 
   /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
   const keep = useCallback(async (workId: string, said: ToKeep, by: SaidBy): Promise<string | null> => {

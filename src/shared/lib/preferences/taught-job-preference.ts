@@ -79,6 +79,13 @@ export function noteJobSplit(rootPath: string, jobPath: string, isSplit: boolean
   write(rootPath, { split: isSplit ? [...others, path] : others });
 }
 
+/** Forgets the job at `jobPath`, whose file was removed: another made there later starts anew. */
+export function forgetJob(rootPath: string, jobPath: string): void {
+  const path = composedPath(jobPath);
+  const { used, split } = readTaughtJobPreference(rootPath);
+  write(rootPath, { used: used.filter((other) => other !== path), split: split.filter((other) => other !== path) });
+}
+
 /** The name that signs in the folder at `rootPath`, or `null`. */
 export function useSignature(rootPath: string): string | null {
   return useSyncExternalStore(

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 
 import { ICON_SIZE } from '../tokens/icon-size';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
@@ -38,6 +38,12 @@ export interface TabBarItem {
   pinned?: boolean;
   /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
   close?: { label: string; onClose: () => void };
+  /**
+   * Acts on what the tab names: while it is the tab shown, a chevron stands after its name and
+   * `onReselect` opens the surface `id`, which the caller renders beside the strip. For the toolbar
+   * placement. Every tab that would have one gives it, so that no tab moves when another is shown.
+   */
+  menu?: { open: boolean; id: string };
 }
 
 export function TabBar({
@@ -134,8 +140,11 @@ export function TabBar({
       const stripRect = strip.getBoundingClientRect();
       if (tab.hasAttribute('data-tab-pinned')) return;
       const covered = [...tabRefs.current.values()].reduce((width, held) => (held.hasAttribute('data-tab-pinned') ? width + held.offsetWidth : width), 0);
-      const left = tabRect.left - stripRect.left + strip.scrollLeft - covered;
-      const right = left + covered + tabRect.width;
+      // A chevron at the tab's end stays clear of the fade that stands over the strip's hidden part.
+      const order = [...strip.querySelectorAll('[role=tab]')];
+      const fade = tab.hasAttribute('aria-haspopup') ? Number.parseFloat(getComputedStyle(strip).getPropertyValue('--tabbar-edge-fade')) || 0 : 0;
+      const left = tabRect.left - stripRect.left + strip.scrollLeft - covered - (tab === order[0] ? 0 : fade);
+      const right = tabRect.right - stripRect.left + strip.scrollLeft + (tab === order.at(-1) ? 0 : fade);
       let target = strip.scrollLeft;
       if (right > strip.scrollLeft + strip.clientWidth) target = right - strip.clientWidth;
       if (left < target) target = left;
@@ -316,7 +325,9 @@ export function TabBar({
             // eslint-disable-next-line no-restricted-syntax -- TabBar is the tab primitive and owns the arrow keys
             role="tab"
             aria-selected={active}
-            aria-controls={`${idPrefix}-tabpanel-${item.key}`}
+            aria-controls={`${idPrefix}-tabpanel-${item.key}${active && item.menu?.open ? ` ${item.menu.id}` : ''}`}
+            aria-haspopup={active && item.menu ? 'menu' : undefined}
+            aria-expanded={active ? item.menu?.open : undefined}
             id={`${idPrefix}-tab-${item.key}`}
             tabIndex={item.key === tabStopKey ? 0 : -1}
             /*
@@ -328,7 +339,8 @@ export function TabBar({
             aria-keyshortcuts={item.close ? 'Delete' : undefined}
             onClick={(event) => {
               if (item.close && (event.target as Element).closest('[data-tab-close]')) return item.close.onClose();
-              if (item.key === activeKey) onReselect?.(item.key);
+              // The second half of a double click on a tab that was not shown opens no menu.
+              if (item.key === activeKey && !(item.menu && event.detail > 1)) onReselect?.(item.key);
               activateTab(item.key);
             }}
             onKeyDown={(event) => handleKeyDown(event, index)}
@@ -339,8 +351,8 @@ export function TabBar({
              */
             className={
               toolbar
-                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-frame)]` : 'relative bg-transparent'} ` +
-                  "inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
+                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-frame)]` : 'relative bg-transparent'} ${item.menu ? 'pr-4 pl-3' : 'px-3'} ` +
+                  "inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap group/tab text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (active
                     ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
                     : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
@@ -401,6 +413,14 @@ export function TabBar({
               />
             ) : null}
             </TabContent>
+            {active && item.menu ? (
+              <ChevronDown
+                aria-hidden
+                data-tab-menu
+                size={ICON_SIZE.sm}
+                className={`absolute top-1/2 right-0 -translate-y-1/2 transition-colors ${item.menu.open ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)] group-hover/tab:text-[color:var(--color-text-primary)] group-focus-visible/tab:text-[color:var(--color-text-primary)]'}`}
+              />
+            ) : null}
             {item.close ? (
               // Hidden from the reader: a tab holds no second control there, and Delete does the same.
               <span

@@ -110,7 +110,7 @@ export async function getLocalFsHandle(
 }
 
 /** What one read of a folder found; written together, and kept together until the next read. */
-const READ_CONTENTS = ['docCount', 'conceptCount', 'organizationDocumentCount', 'sourceCount', 'folderKind', 'mapSummary', 'countedAt'] as const;
+const READ_CONTENTS = ['docCount', 'conceptCount', 'organizationDocumentCount', 'taughtJobCount', 'sourceCount', 'folderKind', 'mapSummary', 'countedAt'] as const;
 type ReadContents = Pick<LocalFsHandleRecord, (typeof READ_CONTENTS)[number]>;
 
 function readContentsOf(record: LocalFsHandleRecord): ReadContents | null {
@@ -200,6 +200,7 @@ export async function recordLocalFsHandleContents(
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
       organizationDocumentCount: contents.organizationDocumentCount,
+      taughtJobCount: contents.taughtJobCount,
       sourceCount: contents.sourceCount,
       folderKind: contents.folderKind ?? undefined,
       mapSummary: contents.mapSummary,
@@ -229,6 +230,7 @@ export async function recordListedLocalFsHandleContents(
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
       organizationDocumentCount: contents.organizationDocumentCount,
+      taughtJobCount: contents.taughtJobCount,
       sourceCount: contents.sourceCount,
       folderKind: contents.folderKind ?? undefined,
       mapSummary: contents.mapSummary,
