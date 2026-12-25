@@ -7,7 +7,7 @@ stores: "docs/experiments/*.md"
 contract_version: 1
 decisions: [dce9a005-4c51-4684-b541-59a1b90d9a3e]
 enforced_by:
-  - src-tauri/src/harness_source/tests/experiments.rs
+  - src-tauri/crates/connected-code/src/harness_source/tests/experiments.rs
   - src-tauri/src/agent_files/tests.rs
   - src-tauri/crates/agent-file-scan/src/experiments/tests.rs
   - tests/fixtures/harness-read-scope-cases.json

@@ -12,9 +12,8 @@ use std::sync::{Mutex, OnceLock};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::briefing::{
-    Identity, Refusal, identity, picked_identity, read_bounded_git, text_git, valid_hash,
-};
+use super::briefing::{Identity, Refusal, identity, picked_identity, read_bounded_git, text_git};
+use super::repo::valid_hash;
 use crate::lower_hex::lower_hex;
 
 #[cfg(test)]

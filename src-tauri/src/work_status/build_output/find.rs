@@ -12,8 +12,8 @@ use machine_calls::processes::{Listed, Processes};
 
 use super::super::git_read::git_read;
 use super::super::load::attribute::deepest_worktree;
-use super::super::worktree_folders;
 use super::computer::Computer;
+use crate::git::worktree_folders;
 
 /// One profile folder, `target/debug` for example. Every path is real: no part of it is a link.
 #[derive(Debug, Clone, PartialEq, Eq)]

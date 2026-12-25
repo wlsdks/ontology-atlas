@@ -47,7 +47,8 @@ const FOR_TESTS: Record<string, string> = {
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
   'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor sets one (S16)',
   'test-git-settings: place_program': 'places a small program under a name the kernel then tells of it; the crate is only ever a dev-dependency',
-  'test-git-settings: write_stand_in': 'writes a small program that a test runs in place of Claude Code or Git; the crate is only ever a dev-dependency',
+  'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
+  'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
@@ -90,14 +91,19 @@ function shipped(source: string): Pick<RustFile, 'code' | 'reexports'> {
 const isTestFile = (file: string) => /(?:^|\/)(?:tests?|[a-z_]*_tests|test_[a-z_]+)(?:\.rs$|\/)/.test(file);
 const manifestOf = (directory: string) => readFileSync(path.join(directory, 'Cargo.toml'), 'utf8');
 
-function rustFiles(directory: string, crate: string): RustFile[] {
+/** Every Rust file of the crate in `directory`, its tests in `src` too, relative to it. */
+function sourcesOf(directory: string): string[] {
   const files = ['src', 'benches', 'examples'].flatMap((folder) =>
     existsSync(path.join(directory, folder))
       ? readdirSync(path.join(directory, folder), { recursive: true, encoding: 'utf8' }).map((file) => path.posix.join(folder, file.split(path.sep).join('/')))
       : [],
   );
-  return [...files, ...(existsSync(path.join(directory, 'build.rs')) ? ['build.rs'] : [])]
-    .filter((file) => file.endsWith('.rs') && !isTestFile(file))
+  return [...files, ...(existsSync(path.join(directory, 'build.rs')) ? ['build.rs'] : [])].filter((file) => file.endsWith('.rs'));
+}
+
+function rustFiles(directory: string, crate: string): RustFile[] {
+  return sourcesOf(directory)
+    .filter((file) => !isTestFile(file))
     .map((file) => ({ crate, file, ...shipped(readFileSync(path.join(directory, file), 'utf8')) }));
 }
 
@@ -115,6 +121,19 @@ function unread(files: readonly RustFile[]): string[] {
 function dependencies(manifest: string): string[] {
   const sections = manifest.matchAll(/^\[(?:target\..+\.)?dependencies\][^\n]*\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm);
   return [...sections].flatMap(([, body]) => [...body.matchAll(/^([\w-]+)(?:\.\w+)*\s*=/gm)].map(([, name]) => name));
+}
+
+/** The dependencies only the feature `test-hooks` brings, which no shipped build links. */
+function testDependencies(manifest: string): string[] {
+  const [, hooks = ''] = /^test-hooks = \[([^\]]*)\]/m.exec(manifest) ?? [];
+  return [...hooks.matchAll(/"dep:([\w-]+)"/g)].map(([, name]) => name);
+}
+
+/** Whether a file of `directory` that is there for tests names `dependency`. */
+function isNamedForTests(directory: string, dependency: string): boolean {
+  return sourcesOf(directory)
+    .filter(isTestFile)
+    .some((file) => new RegExp(`\\b${rustName(dependency)}::`).test(readFileSync(path.join(directory, file), 'utf8').replace(WITHOUT_COMMENTS, '')));
 }
 
 const rustName = (crate: string) => crate.replaceAll('-', '_');
@@ -157,13 +176,24 @@ describe('unread Rust code', () => {
 
   it('every dependency a manifest lists is named in that crate', () => {
     const listed = [WORKSPACE, ...crates].flatMap((directory) => {
-      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: uses(files, path.basename(directory), name) }));
+      const manifest = manifestOf(directory);
+      const forTests = testDependencies(manifest);
+      const isNamed = (name: string) => uses(files, path.basename(directory), name) || (forTests.includes(name) && isNamedForTests(directory, name));
+      return dependencies(manifest).map((name) => ({ crate: path.basename(directory), name, isNamed: isNamed(name) }));
     });
     expect(listed.length, 'no dependency found').toBeGreaterThan(150);
     expect(
       listed.filter(({ isNamed }) => !isNamed).map(({ crate, name }) => `${crate}: ${name}`),
       'the crate never names these dependencies; remove them from its Cargo.toml',
     ).toEqual([]);
+  });
+
+  it('reads a dependency as one for tests only where `test-hooks` alone brings it', () => {
+    expect(testDependencies('[features]\ntest-hooks = ["dep:serde_json", "confined-files/test-hooks"]\n')).toEqual(['serde_json']);
+    expect(testDependencies('[features]\ntypescript = ["dep:ts-rs"]\n')).toEqual([]);
+    const gitCalls = path.join(WORKSPACE, 'crates/git-calls');
+    expect(isNamedForTests(gitCalls, 'serde_json')).toBe(true);
+    expect(isNamedForTests(gitCalls, 'rustix')).toBe(false);
   });
 
   it.each([

@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::uncommitted;
-use super::{MAIN_ID, is_admin_id, join_git_path, main_folder, resolve};
-use crate::work_status::fingerprint::common_dir;
-use crate::work_status::git_read::read_admin_file;
+use super::{MAIN_ID, is_admin_id, join_git_path, resolve};
+use crate::git::{common_dir, main_folder, read_admin_file};
 use crate::work_status::worktrees::is_plain_ref_name;
 
 /// The files that move when a worktree commits, switches branch or stages a change.

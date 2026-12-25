@@ -5,7 +5,7 @@ import { installHarnessRuntime, mountHarnessVault } from "./harness-tab-fixture"
 /**
  * The code reader over the Harness fixture's app runtime: capabilities whose documents cite lines
  * of files in the connected code folder, and a stub of the two code reader commands that answers
- * as `src-tauri/src/code_reader/` does, from a table of files and refusals.
+ * as `src-tauri/crates/connected-code/src/code_reader/` does, from a table of files and refusals.
  */
 
 /** The fixture vault's documents are stamped 2026-09-10 12:00 UTC. */

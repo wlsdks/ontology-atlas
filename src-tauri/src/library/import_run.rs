@@ -6,10 +6,9 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use ::confined_files::{composed_name, folded_name};
+use ::confined_files::{composed_name, copy_hashing, folded_name};
 
 use super::discovery_rules::{SkipReason, discovery_skip_reason};
-use super::file_hashing::copy_hashing;
 use super::import_destination::{
     existing_file_hashes, name_taken, spelled_in, split_destination, split_stem_and_extension,
 };

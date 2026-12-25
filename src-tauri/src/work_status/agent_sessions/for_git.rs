@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::super::agent_processes::AgentProcess;
-use super::super::worktrees::normalize;
 use super::parse::SessionState;
-use super::{Folders, SessionRow, SessionsRead, read_held, worktree_folders};
+use super::{Folders, SessionRow, SessionsRead, read_held};
+use crate::git::{normalize, worktree_folders};
 
 /// What a commit has to know of a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

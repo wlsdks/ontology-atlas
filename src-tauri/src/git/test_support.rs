@@ -105,16 +105,6 @@ impl Scratch {
         crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60))
     }
 
-    /// The locks a `git` that ended without cleaning up left in `.git`.
-    #[cfg(unix)]
-    pub(super) fn locks(&self) -> Vec<String> {
-        fs::read_dir(self.work.join(".git"))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| PathBuf::from(name).extension() == Some("lock".as_ref()))
-            .collect()
-    }
-
     /// Makes the bare repository and names it `origin`.
     pub(super) fn add_origin(&self) {
         test_git_settings::ready("", &self.origin, |bare| {

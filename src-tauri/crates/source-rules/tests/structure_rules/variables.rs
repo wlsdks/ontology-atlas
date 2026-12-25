@@ -144,7 +144,7 @@ pub const LISTED: [(&str, &str); 54] = [
         "whose name a commit carries and where the person's Git settings are, as Git reads them",
     ),
     (
-        "ontology_atlas::git::runner",
+        "git_calls::runner",
         "the environment Git is started in, with untranslated answers",
     ),
     (

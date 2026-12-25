@@ -9,7 +9,7 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 /*
  * The code reader: a concept's cited lines read in place beside the concept panel, in the app.
  * The two code reader commands are stubbed as Rust answers them; Rust's own refusals are proven in
- * `src-tauri/src/code_reader/tests.rs`.
+ * `src-tauri/crates/connected-code/src/code_reader/tests.rs`.
  */
 
 const MAP_MIN_WIDTH_PX = 480;

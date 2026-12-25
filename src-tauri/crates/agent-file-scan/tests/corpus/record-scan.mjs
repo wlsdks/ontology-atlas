@@ -55,7 +55,7 @@ const { hookScriptPath } = await load('src/entities/agent-files/model/hook-wirin
 const { ruleGlobs, scriptPathScopes, workflowPathFilters } = await load('src/entities/agent-files/model/scope-declarations.ts');
 const { bridgePort } = await load('src/features/harness-report/model/bridge-port.ts');
 
-/** The app's three source commands over a case, with the codes `src-tauri/src/harness_source` gives. */
+/** The app's three source commands over a case, with the codes `src-tauri/crates/connected-code/src/harness_source` gives. */
 function tree({ files, refused = {} }) {
   const isFolder = (path) => path === '' || Object.keys(files).some((file) => file.startsWith(`${path}/`));
   const refuse = (path, kind) => {

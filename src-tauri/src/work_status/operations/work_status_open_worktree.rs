@@ -3,11 +3,11 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Moment, Operation, Subject, wire};
 
+use crate::git::worktree_folders;
 use crate::vault::AskedVault;
 use crate::work_status::activity::stamps::stamp_with_unfinished;
 use crate::work_status::agent_sessions::worktree_at;
 use crate::work_status::running::Running;
-use crate::work_status::worktree_folders;
 
 /// Spawns no process but the pulse's `git check-ignore`. The Git screen reads the changed files again
 /// only when this moved, or on its beat. `None` outside a repository.

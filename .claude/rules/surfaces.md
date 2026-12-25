@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,changed-file,confined-files,folder-projects,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
   - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
@@ -54,8 +54,8 @@ fork.
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | API keys live only in the OS keychain |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | local folder confirmation and secure bounded reads are macOS-only |
 | Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/crates/granted-vault/src/location.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |
-| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | scans allow-listed harness files, dot directories included (second exception below) |
-| Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | scans allow-listed harness files, dot directories included (second exception below) |
+| Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/crates/connected-code/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |
 | Code file of a concept | `src/shared/lib/project-source/tauri-concept-code-file.ts`, `src-tauri/src/app_shell/concept_code_file.rs` | the native picker answers a path under the concept's code folder; no file is opened |
 | Agent settings scopes | `src/shared/lib/harness-scopes/tauri-harness-scopes.ts`, `src-tauri/src/harness_scopes/` | opens home and dot folders (fourth exception below) |
 | Jev evidence check (experimental) | `src/shared/lib/llm-connection/tauri-jev.ts`, `src-tauri/src/jev.rs` | sits on the models tab |

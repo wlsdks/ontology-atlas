@@ -1,0 +1,44 @@
+[package]
+name = "connected-code"
+version = "0.1.0"
+description = "Checked reads inside the one code folder connected to a vault: its harness files, its experiment records and a window of one code file"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "connected-source"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+agent-file-scan = { path = "../agent-file-scan" }
+confined-files = { path = "../confined-files" }
+granted-vault = { path = "../granted-vault" }
+name-match = { path = "../name-match" }
+secret-text = { path = "../secret-text" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# The two commands of the code reader stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[dev-dependencies]
+project-source = { path = "../project-source" }
+tempfile = "3"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true
