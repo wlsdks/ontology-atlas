@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: agents
 date: 2026-12-24
-result: "not measured; the published library refused 11 of 114 recorded messages, our types read them all. Nothing uses them yet"
+result: "not measured; the published library refused 11 of 114 recorded messages, our types read them all"
 ---
 
 # What an agent sends has types in Rust, held to what the page makes of it
@@ -23,7 +23,9 @@ part nobody knows; a line of our own with such a part is an error.
 
 ## What it saved
 
-Nothing yet: no part of the app uses the types.
+Nothing when this was written: no part of the app used the types. Since 2026-12-25
+[a conversation the app holds](a-conversation-with-an-agent-can-live-in-the-app.md) reads with them. They moved to
+the crate `agent-protocol`, and that conversation is off by default.
 
 ## What we compared it with
 

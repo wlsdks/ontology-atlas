@@ -1507,9 +1507,13 @@ pass the door (S10).
   - Asking switched off in the middle of a turn counts from the next request, where the page took it at once:
     a mandate never widens (R-TURN-4). Switched on, it counts at once in both.
   - Walked with Codex in a throw-away repository: a write allowed, refused and applied without a card; a stop;
-    leaving and coming back; the program killed in the middle of an answer; the app started again.
-  - Owed before the switch goes on for a program: a walk with Claude signed in, and an independent review of
-    the connection. S18 counts its two releases from there.
+    leaving and coming back; a reload with a card open, which came back and was allowed, twice; a stop pressed
+    with the request; the program killed at rest and in the middle of an answer; the app started again, and
+    quit in the middle of an answer, which left no program behind.
+  - A card of an Atlas write gives up after 60 seconds, as before. One taken back later than that is gone, and
+    the agent says that nothing was written.
+  - Owed before the switch goes on for a program: a walk with Claude signed in, and a second independent
+    review, of what the first one had repaired. S18 counts its two releases from there.
   - S18 deletes folders that `held/` still reads from (`permissions/`, `tool-calls/`, `turns/`,
     `runtime-wiring/`, `connection/`), and the hook's types come from `useAcpSession`. What stays moves out of
     them first, in a slice of its own.
