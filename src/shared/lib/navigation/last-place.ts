@@ -3,7 +3,7 @@ import { HOME_QUERY_KEYS } from "./screen-searches";
 /**
  * Where the map was last looked at in one folder: the address values that decide the map's picture
  * and the free camera of each view. The app keeps one per folder through Rust
- * (`src-tauri/src/vault/last_place.rs`), so a relaunch opens where the person left.
+ * (`src-tauri/crates/granted-vault/src/last_place.rs`), so a relaunch opens where the person left.
  *
  * Which address keys are the place (`docs/specs/2026-12-21-reopen-where-you-left.md`):
  * the selection, expanded parents, realm, category, a finished path, the mode, impact, the recent

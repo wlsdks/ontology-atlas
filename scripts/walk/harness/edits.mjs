@@ -17,6 +17,23 @@ for (const ending of ['pointerup', 'pointercancel'] as const) window.addEventLis
 Object.defineProperty(MouseEvent.prototype, 'buttons', { get: () => walkHeldButtons });
 `;
 
+/** The vault's crate cannot name the driver, which is the app's, so the app hands its panel over as it starts. */
+const PANEL_OF_THE_VAULT = `pub mod hidden_walk {
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    static PICK: OnceLock<fn(&str) -> Option<PathBuf>> = OnceLock::new();
+
+    pub fn pick_with(pick: fn(&str) -> Option<PathBuf>) {
+        let _ = PICK.set(pick);
+    }
+
+    pub(crate) fn picked(panel: &str) -> Option<PathBuf> {
+        PICK.get()?(panel)
+    }
+}
+`;
+
 /**
  * What a hidden walk build changes in a copy of the source, and nowhere else. The product never
  * holds any of it. Every `from` must occur exactly once, so a moved line stops the build with its
@@ -38,7 +55,7 @@ export const HARNESS_EDITS = [
   edit(
     "src-tauri/src/lib.rs",
     "            show_main_window(app.handle());\n            apply_verify_window_size",
-    "            hidden_walk::start(app.handle());\n            show_main_window(app.handle());\n            apply_verify_window_size",
+    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked);\n            show_main_window(app.handle());\n            apply_verify_window_size",
   ),
   edit(
     "src-tauri/src/webview_verify/mod.rs",
@@ -75,13 +92,14 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/harness_scopes/mod.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
   edit("src-tauri/src/library/source_picker.rs", "rfd::FileDialog::new().set_title(title).pick_files()", "crate::hidden_walk::picked_many(title)"),
+  edit("src-tauri/crates/granted-vault/src/lib.rs", "mod grants;\n", `mod grants;\n${PANEL_OF_THE_VAULT}`),
   edit(
-    "src-tauri/src/vault/location.rs",
+    "src-tauri/crates/granted-vault/src/location.rs",
     "rfd::FileDialog::new()\n            .set_title(title)\n            .pick_folder()",
     "crate::hidden_walk::picked(title)",
   ),
   edit(
-    "src-tauri/src/vault/location.rs",
+    "src-tauri/crates/granted-vault/src/location.rs",
     "rfd::FileDialog::new()\n        .set_title(&dialog_title)\n        .pick_folder()",
     "crate::hidden_walk::picked(&dialog_title)",
   ),

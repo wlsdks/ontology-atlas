@@ -11,7 +11,7 @@ import { saveConflict } from './save-conflict';
 import { askTextCommand } from './text-commands';
 
 /**
- * A folder in memory behind the app's own file commands, which answer as `src-tauri/src/vault` does:
+ * A folder in memory behind the app's own file commands, which answer as `src-tauri/crates/granted-vault/src` does:
  * a write or a removal that does not hold what it states is refused with the conflict sentence. The
  * page reaches it through its real handle, and a test plays the other program that writes the same
  * files: an agent, an editor, a sync client. Call `vi.unstubAllGlobals()` after each test.
@@ -109,7 +109,7 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fak
         return askTextCommand(command, args);
       case 'vault_edit_check_text':
         return args.text;
-      // src-tauri/src/vault/library_collections.rs:write_library_collections_blocking
+      // src-tauri/crates/granted-vault/src/library_collections.rs:write_library_collections_blocking
       case 'write_library_collections': {
         const content = String(args.content);
         if (new TextEncoder().encode(content).length > MIB) throw new Error('library collection preferences exceed the 1 MiB limit');

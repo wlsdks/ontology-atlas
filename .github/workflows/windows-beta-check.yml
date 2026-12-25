@@ -656,12 +656,13 @@ jobs:
       - name: Place a stand-in MCP sidecar for cargo
         run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
-      # `model-calls` is cut from the app and holds the key store, whose Linux branch these steps read.
+      # `model-calls` and `granted-vault` are cut from the app and hold the key store and every write of a
+      # person's file, whose Linux branches these steps read.
       - name: Check the app crate on Linux
-        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault --all-targets
 
       - name: Lint the app crate on Linux with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas -p model-calls -p granted-vault --all-targets -- -D warnings
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest

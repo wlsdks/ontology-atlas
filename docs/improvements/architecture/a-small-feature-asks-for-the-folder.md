@@ -20,7 +20,7 @@ Most work needs the folder. Of the 56 feature commits after this frame was ready
 ## What we did
 
 - A feature may take the open folder as a value it cannot make by itself. Atlas checks the permission when
-  it is opened, and hands out names below it, never a path (`src-tauri/src/vault/asked_vault/files.rs`).
+  it is opened, and hands out names below it, never a path (`src-tauri/crates/granted-vault/src/asked_vault/files.rs`).
 - A hidden file, or one named like a password file, is not there for a feature.
 - A feature that reaches a disk by itself is refused by the build's rules, unless it is named with its
   reason (`source-rules/tests/structure_rules/feature_folders.rs`).

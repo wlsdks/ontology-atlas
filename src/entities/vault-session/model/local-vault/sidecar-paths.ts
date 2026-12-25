@@ -14,7 +14,7 @@ const MAP_ANALYSIS_RECORD_PATH = `${VAULT_SIDECAR_DIR}/map-analysis.jsonl`;
 /**
  * Every hidden file the open folder's screens read, by the state it fills. A watcher event rereads
  * only the state whose file it names, so a file missing here is not read again until the slow poll.
- * One outside `.ontology-atlas/` also needs a line in `VAULT_AGENT_CONFIG_FILES` (`vault/walk.rs`).
+ * One outside `.ontology-atlas/` also needs a line in `VAULT_AGENT_CONFIG_FILES` (`granted-vault/src/walk.rs`).
  */
 export const SIDECAR_PATHS = {
   agentConfigStatus: [MCP_CONFIG_PATH, MCP_CONFIG_EXAMPLE_PATH, CODEX_CONFIG_PATH],

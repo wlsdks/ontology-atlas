@@ -49,7 +49,7 @@ describe('what a change makes weaker', () => {
   });
 
   it('sees a lint silenced in Rust, however it is written, and not the expect of a test', () => {
-    const file = 'src-tauri/src/vault.rs';
+    const file = 'src-tauri/crates/granted-vault/src/lib.rs';
     const added = (line) => weakenedChecks([changed(file, '', '', { added: [line] })]);
     for (const line of [
       '#[allow(dead_code)]',

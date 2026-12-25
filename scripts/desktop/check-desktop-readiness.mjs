@@ -105,7 +105,7 @@ const gatewayChrome = readText("src/widgets/gateway-chrome/ui/GatewayNav.tsx");
 const gatewaySurfaceSource = `${downloadPage}\n${gatewayChrome}`;
 const downloadRoute = readText("src/app/routes/$locale/_site/download.tsx");
 const tauriLib = readText("src-tauri/src/lib.rs");
-const tauriVaultScope = readText("src-tauri/src/vault/scope.rs");
+const tauriVaultScope = readText("src-tauri/crates/granted-vault/src/scope.rs");
 const tauriShim = readTypeScriptFolder("src/shared/lib/vault-folder/native-vault");
 const tauriRuntimeShim = readText("src/shared/lib/vault-folder/native-vault/tauri-vault-runtime.ts");
 const checkedSave = readText("src/shared/lib/vault-folder/checked-save.ts");
@@ -446,7 +446,7 @@ if (
 ) {
   pass("desktop native vault bridge rejects symlink escapes without outside-vault side effects");
 } else {
-  fail("src-tauri/src/vault/scope.rs must reject symlink escapes for vault read/write/remove/mkdir paths without creating outside-vault directories");
+  fail("src-tauri/crates/granted-vault/src/scope.rs must reject symlink escapes for vault read/write/remove/mkdir paths without creating outside-vault directories");
 }
 
 if (

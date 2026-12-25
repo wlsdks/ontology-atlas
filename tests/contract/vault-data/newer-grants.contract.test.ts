@@ -6,7 +6,7 @@ import type { WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-sta
 import { NEWER_GRANTS, refusedByNewerGrants } from '@/shared/lib/vault-folder/newer-grants';
 import { briefingStatus } from '@/views/change-briefing/model/briefing-status';
 
-const GRANTS = readFileSync(join(import.meta.dirname, '../../../src-tauri/src/vault/grants.rs'), 'utf8');
+const GRANTS = readFileSync(join(import.meta.dirname, '../../../src-tauri/crates/granted-vault/src/grants.rs'), 'utf8');
 
 it('reads the reason Rust gives a folder a newer Atlas was granted', () => {
   const detail = /const NEWER_GRANTS: &str = "([^"]+)";/.exec(GRANTS)?.[1];

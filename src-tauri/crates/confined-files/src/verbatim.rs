@@ -1,5 +1,5 @@
 //! The real path as `std::fs::canonicalize` spells it: on Windows `\\?\C:\…`, which `Path` never
-//! compares equal to the plain `C:\…`. A vault session's folder (`vault::GrantedVault`),
+//! compares equal to the plain `C:\…`. A vault session's folder (`granted_vault::GrantedVault`),
 //! the edit check (`resolve_for_comparison`), a fix's places and the digests saved from them are
 //! spelled this way, so a path compared with one of them, or keyed or digested beside them, is
 //! too. A path handed to Git, Node or another program, or compared only with others resolved in

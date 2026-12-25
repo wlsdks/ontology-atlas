@@ -176,9 +176,9 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S25. A newer file is never overwritten or deleted, and two builds keep their own derived files** |
 |---|---|
 | Does | each file of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table gets its kind's behaviour: a record of a larger format number is read as "written by a newer Atlas" and left as it is; a derived file lives under a folder named by its format number, pruned after Q53; a log line of a larger number is kept and counted by its Rust reader, and the page shows the count; the two vault logs the page still parses itself get this in S28, which moves their readers behind Rust, so no TypeScript is added here. The harness settings' default for the feature becomes off (R-CFG-3). Adds the older-build suite T22 |
-| Owns | `src-tauri/src/harness_improve/runtime/store.rs`; `src-tauri/src/git/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/src/vault/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`. T22 names its files itself until S04's `app-files.toml` exists; S04 then keys it on that list |
+| Owns | `src-tauri/src/harness_improve/runtime/store.rs`; `src-tauri/src/git/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/crates/granted-vault/src/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`. T22 names its files itself until S04's `app-files.toml` exists; S04 then keys it on that list |
 | Keeps | every file's current format; a file this build wrote reads as before |
-| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`git/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`vault/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:412-414`). Each fails today and passes after; and, as the harness settings file is the first settings file this plan touches, a default that sends or starts is off, a newer build's keys are kept on rewrite, and a higher format number reads defaults and writes nothing (R-CFG-3, R-CFG-6, R-CFG-7) |
+| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`git/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`granted-vault/src/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:412-414`). Each fails today and passes after; and, as the harness settings file is the first settings file this plan touches, a default that sends or starts is off, a newer build's keys are kept on rewrite, and a higher format number reads defaults and writes nothing (R-CFG-3, R-CFG-6, R-CFG-7) |
 | Rollback | revert; no file changes format |
 | Deletes | the code paths that delete or overwrite a file they could not read |
 | On Linux, Windows | the same on all three; the suite runs on each runner |
@@ -198,10 +198,10 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | | **S27. On Windows a timeout ends what it started, and a vault write is checked on its handle** |
 |---|---|
 | Does | a start on Windows puts every started program in its own job object, closed to end it, built in `src-tauri/src/child_process/job.rs` (new; S05b moves it into `machine-calls`); the Git runner and the agent start both use it. The confined vault write on Windows opens the file with reparse points refused, checks the open handle's final path inside the granted folder, and writes through that handle ([layers.md](layers.md), section 8) |
-| Owns | `src-tauri/src/git/runner.rs`; `src-tauri/crates/hardened-git`; `src-tauri/src/acp/session.rs` (the spawn, `session.rs:448-455`) and `acp/session/agent_process.rs`; `src-tauri/src/child_process/`; `src-tauri/src/vault/write.rs` |
+| Owns | `src-tauri/src/git/runner.rs`; `src-tauri/crates/hardened-git`; `src-tauri/src/acp/session.rs` (the spawn, `session.rs:448-455`) and `acp/session/agent_process.rs`; `src-tauri/src/child_process/`; `src-tauri/crates/granted-vault/src/write.rs` |
 | Needs | S03, which owns `child_process/signal.rs` and `agent_process.rs` first |
 | Keeps | every start, stop and write on macOS and Linux unchanged |
-| Fails today | on the Windows runner: (1) a stand-in `git` that starts a grandchild and never exits, past Q5: Git itself is killed (`hardened-git/src/runner.rs:272-277`), but the grandchild is still alive, because off Unix there is no group to end (`git/runner.rs:198-205`); after, it is gone; (2) an agent that starts a grandchild and exits: after End the grandchild is gone; (3) a junction planted inside the vault that points outside it, swapped in between the check and the open: today the path is checked before the open (`vault/write.rs:464-465`, `windows_checks::check_writable` at `:171`) and the write follows it; after, it is refused with `outside` |
+| Fails today | on the Windows runner: (1) a stand-in `git` that starts a grandchild and never exits, past Q5: Git itself is killed (`hardened-git/src/runner.rs:272-277`), but the grandchild is still alive, because off Unix there is no group to end (`git/runner.rs:198-205`); after, it is gone; (2) an agent that starts a grandchild and exits: after End the grandchild is gone; (3) a junction planted inside the vault that points outside it, swapped in between the check and the open: today the path is checked before the open (`granted-vault/src/write.rs:464-465`, `windows_checks::check_writable` at `:171`) and the write follows it; after, it is refused with `outside` |
 | Rollback | revert |
 | Deletes | `taskkill /T` for agents (`acp/session/agent_process.rs:129-141`) and the separate path check before the open on Windows |
 | On Linux, Windows | Windows only; macOS and Linux already end the group and open no-follow |
@@ -255,7 +255,7 @@ read alone would leave two copies of its rule.
 | | **S28c. A named vault, and the activity log** |
 |---|---|
 | Does | the page names a vault, never a file: `AskedVault` becomes a `GrantedVault` only through the grants, which answer `starting` until they are read. New crate `vault-records`, one type and one pure parser per file. `vault_activity_log` answers one pass over the log and counts the lines of a newer format |
-| Owns | `src-tauri/src/vault/` (`asked_vault.rs`, `operations*`, `grants.rs`, `read.rs`); `src-tauri/crates/vault-records/` (new); `confined-files/src/vault_sidecar.rs`; `src/shared/lib/agent-activity/agent-activity-log.ts` |
+| Owns | `src-tauri/crates/granted-vault/src/` (`asked_vault.rs`, `operations*`, `grants.rs`, `read.rs`); `src-tauri/crates/vault-records/` (new); `confined-files/src/vault_sidecar.rs`; `src/shared/lib/agent-activity/agent-activity-log.ts` |
 | Needs | S28a, S28b |
 | Keeps | the log's bytes; the screens that show it |
 | Fails today | a `v:2` line of `activity.jsonl` disappears with no count (T22); an ask before the grants are read is told "not granted" (R-VAL-5, R-VAL-6, R-LIFE-7) |
@@ -292,7 +292,7 @@ read alone would leave two copies of its rule.
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
 | Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions were the files of S30, gone since, and the two round files, which now wait for S16; S28g takes the three others it found |
-| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
+| Owns | `src-tauri/crates/vault-records/`; `src-tauri/crates/granted-vault/src/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
 | Fails today | a finished check overwrites a newer `map-check-result.json` (T22) |
@@ -304,7 +304,7 @@ read alone would leave two copies of its rule.
 | | **S28g. The last page reads** |
 |---|---|
 | Does | says once what every read of a vault file shares: `VaultRecord` in Rust, `toldRecord` on the page, one failure code and its sentence. `analyses/`, `library-collections.json` and `acp-work.jsonl` are read by three fetches on it, and the page's parsers of them go. The exceptions of the test "the page parses no vault file" are the files of S30 and S19 |
-| Owns | `src-tauri/crates/{vault-records,analysis-archive-format}/`; `src-tauri/src/vault/record_reads.rs`; `src/shared/lib/vault-folder/told-record.ts`; `src/shared/lib/agent-activity/agent-work.ts` |
+| Owns | `src-tauri/crates/{vault-records,analysis-archive-format}/`; `src-tauri/crates/granted-vault/src/record_reads.rs`; `src/shared/lib/vault-folder/told-record.ts`; `src/shared/lib/agent-activity/agent-work.ts` |
 | Needs | S28f |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10; what the MCP server answers |
 | Fails today | the test "the page parses no vault file", with its three exceptions taken off |
@@ -316,7 +316,7 @@ read alone would leave two copies of its rule.
 | | **S29. A newer file is kept: the owners S25 left** |
 |---|---|
 | Does | S25 gave the files of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table their kind's behaviour. S04's list found 29 more lines of `app-files.toml` with no case of T22. This slice gives each the behaviour of its kind and its `a_newer_<file>_is_kept_as_it_is` test, in the order of the table below: the consent files and the undo store first, because they lose something a person cannot get back |
-| Owns | `src-tauri/src/vault/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/src/git/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/src/harness_improve/`; `src-tauri/src/git/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
+| Owns | `src-tauri/crates/granted-vault/src/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/src/git/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/src/harness_improve/`; `src-tauri/src/git/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
 | Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
 | Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
 | Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
@@ -327,7 +327,7 @@ read alone would leave two copies of its rule.
 
 | In order | What an older build does with a newer file today | What must hold |
 |---|---|---|
-| `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`vault/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
+| `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`granted-vault/src/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
 | `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index whose first line is `format N` with a larger N, the rule for every later format of it, is not swept: no line and no pack goes; nor is one that could not be read. A line a crash cut short is passed over |
 | `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived, and a later format lives under its number |
 | `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
@@ -958,7 +958,7 @@ pass the door (S10).
 - 2026-12-24: two faults older than S29 go to its part 2, as they need their own tests. A folder
   chosen in this launch stays in `granted-vault-roots.json` when it is taken off the list, so the
   next launch grants it again; the removal must reach the file while the grant of the running
-  launch stays (`vault/index.rs`, `forget_folder`). A folder taken off the list and chosen again
+  launch stays (`granted-vault/src/index.rs`, `forget_folder`). A folder taken off the list and chosen again
   during one agent turn loses that turn's undo when the turn ends (`agent-undo`,
   `forget_when_closed`).
 - 2026-12-24: S05c, as built.
@@ -1031,7 +1031,7 @@ pass the door (S10).
   - A folder chosen again during a turn keeps that turn's undo alone. What the person asked to be
     deleted before it, earlier turns and other conversations, still goes when the turn ends.
   - After review: a removal takes the recorded root above the folder too, as Atlas opens the map inside
-    the folder picked, and records the folders that stay in its place (`vault/grants/narrowing.rs`).
+    the folder picked, and records the folders that stay in its place (`granted-vault/src/grants/narrowing.rs`).
     A newer Atlas's list is searched for any path that grants the folder, whatever its shape. A
     launch deletes only the undo stores a removal marked, never one the list merely lacks.
 - 2026-12-24: S31, a new slice, as built. The review of the architecture found the app crate's modules

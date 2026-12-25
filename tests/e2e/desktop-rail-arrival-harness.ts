@@ -299,7 +299,7 @@ export interface DesktopRuntimeOptions {
   folders?: Record<string, Record<string, string>>;
   /**
    * Folders that exist but that the app holds no grant for: every command naming one rejects
-   * with `vault-root-not-granted`, as `src-tauri/src/vault/scope.rs` does. The recent list draws
+   * with `vault-root-not-granted`, as `src-tauri/crates/granted-vault/src/scope.rs` does. The recent list draws
    * such a row as one it cannot vouch for (`unknown`) and the launch counts it as present, not
    * as a vanished folder.
    */
@@ -783,7 +783,7 @@ export async function installDesktopRailRuntime(
       };
       /**
        * The native watcher sees the whole folder, so it reports the app's own writes as well, once
-       * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/src/vault/watch.rs`): after
+       * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/crates/granted-vault/src/watch.rs`): after
        * the write has answered and the app has marked the file as its own.
        */
       const WATCH_DEBOUNCE_MS = 500;

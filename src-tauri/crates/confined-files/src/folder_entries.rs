@@ -1,7 +1,7 @@
 //! Files under a granted root, opened through directory handles that never follow a link: each
 //! component is opened with `openat(O_NOFOLLOW)`, so a parent swapped for a symlink after it was
 //! inspected cannot redirect a write. Other platforms use the checked-path functions of
-//! `vault::scope`.
+//! `granted_vault::scope`.
 
 use std::fs;
 use std::io::Write;
@@ -259,7 +259,7 @@ fn flush_folder_after_publish(parent: &fs::File, what: &str) {
 /// Not `fs::write`: the open parent FD, `O_NOFOLLOW` and atomic rename are the protections.
 /// `before_publish` runs right before the rename and refuses a name that no longer holds what the
 /// write was made from. For a name that must be free use [`publish_entry_with_guard`], since another
-/// writer can still take it between that check and a replacing rename. Windows holds the folder (`vault::GrantedVault::hold_folder`).
+/// writer can still take it between that check and a replacing rename. Windows holds the folder (`granted_vault::GrantedVault::hold_folder`).
 pub fn write_entry_atomically_with_guard<T>(
     parent: &fs::File,
     file_name: &std::ffi::CStr,

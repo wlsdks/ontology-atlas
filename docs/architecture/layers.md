@@ -317,9 +317,9 @@ module that is none of the named places fails with "a new domain starts as a cra
 
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
-the modules stand so: the leaves (`home`, `blocking`, `system_calls` and their kind);
-`confined_files`, `secrets`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads
-or keeps beside a vault (`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
+the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
+`secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
+(`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives);
 `code_reader` and `harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
 `library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
@@ -332,7 +332,7 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 | Crate | Modules | Lines | Stands on |
 |---|---|---|---|
 | model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 19,696 | foundations |
-| open vault | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
+| open vault (`granted-vault`, left) | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
 | kept beside a vault | `harness_source`, `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 6,558 | open vault, model calls |
 | Git review | `git`, `code_reader` | 63,726 | kept beside a vault, open vault, model calls |
 | library | `library`, `project_source` | 9,855 | Git review, open vault |
@@ -344,9 +344,9 @@ which go down first. Lines are of 2026-12-25 with tests; the names are working n
 | vault screens | `open_vault`, `source_search`, `automations`, `organization` | 19,561 | harness, work screen, Git review, kept beside a vault, open vault |
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
-kind. The walk of an open folder, the long spelling of a Windows path and the text of a hash are in
-`confined-files`, `coded_error` is in `atlas-contract`, and what hides a console window is in
-`machine-calls`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
+kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
+a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window and
+finds the home folder is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
@@ -495,7 +495,7 @@ every start. *Would make us switch:* a program Atlas must start that refuses to 
 *Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
 has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
 needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
-followed (`vault/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
+followed (`granted-vault/src/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
 handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
 the granted folder, which the planted-junction test of S27 tries.
 

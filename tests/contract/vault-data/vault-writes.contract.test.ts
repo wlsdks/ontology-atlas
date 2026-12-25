@@ -57,7 +57,7 @@ describe('writes to the open folder', () => {
   });
 
   it('are refused unread by the app for any file but those records', () => {
-    const list = /const APP_RECORDS: \[&str; \d+\] = \[([^\]]*)\];/.exec(readFileSync('src-tauri/src/vault/save_over.rs', 'utf8'));
+    const list = /const APP_RECORDS: \[&str; \d+\] = \[([^\]]*)\];/.exec(readFileSync('src-tauri/crates/granted-vault/src/save_over.rs', 'utf8'));
     const allowed = [...(list?.[1] ?? '').matchAll(/"([^"]+)"/g)].map(([, path]) => path).sort();
     expect(allowed).toEqual(Object.values(UNREAD_RECORDS).map((name) => `.ontology-atlas/${name}`).sort());
     expect([...APP_RECORDS].sort(), 'the fake app of the tests refuses the same').toEqual(allowed);

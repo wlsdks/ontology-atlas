@@ -544,7 +544,7 @@ describe('focused check suggestions', () => {
   });
 
   it('runs the native bridge tests for code split out of the crate root', () => {
-    for (const path of ['src-tauri/src/vault/write.rs', 'src-tauri/src/webview_verify/mod.rs']) {
+    for (const path of ['src-tauri/src/open_vault/edit.rs', 'src-tauri/src/webview_verify/mod.rs']) {
       assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:desktop:bridge'), path);
     }
   });
@@ -622,7 +622,7 @@ describe('focused check suggestions', () => {
       assert.deepEqual(crateTests([path]), [], path);
     }
     assert.ok(
-      crateTests(['src-tauri/src/vault/write.rs']).length === 0,
+      crateTests(['src-tauri/src/open_vault/edit.rs']).length === 0,
       'test:desktop:bridge already runs every crate',
     );
     const manifests = { 'src-tauri/crates/folder/Cargo.toml': '[package]\nname = "declared-name"\n' };
