@@ -21,15 +21,16 @@ vi.mock('./page-asks', async () => {
 });
 
 const focus = vi.fn();
-const terminal = { grid: () => ({ rowHeight: 18, rows: 40, cursorRow: 5 }), onGrid: () => () => {}, focus } as unknown as OpenTerminal;
+const grid = { rowHeight: 18, rows: 40, cursorRow: 5, lastRow: 5 };
+const terminal = { grid: () => grid, onGrid: () => () => {}, focus } as unknown as OpenTerminal;
 const send = vi.fn<(ask: string, answer: GivenAnswer) => Promise<Sending>>();
 
 const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, what: { kind: 'command', command: given, description: null, inBackground: false, limitMs: null, others: [] } });
 
-function Stage({ goesOn = false, isFileOpen = false }: { goesOn?: boolean; isFileOpen?: boolean }) {
+function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boolean; isFileOpen?: boolean; onShift?: (px: number) => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const view = useTaskAnswer({ task: 'task', goesOn, readAtMs: Date.parse('2026-12-25T10:01:00.000Z'), isFileOpen });
-  return <TaskAnswer view={view} terminal={terminal} titleRef={titleRef} />;
+  return <TaskAnswer view={view} terminal={terminal} titleRef={titleRef} onShift={onShift} />;
 }
 const show = (props: Parameters<typeof Stage>[0] = {}) => render(<IntlProvider locale="en" messages={en}><Stage {...props} /></IntlProvider>);
 const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks }));
@@ -53,7 +54,10 @@ afterEach(async () => {
   if (rust.reader) asked();
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   const { pageAsks } = await import('./page-asks');
-  act(() => pageAsks.dismiss('task'));
+  act(() => {
+    pageAsks.close('task', '');
+    pageAsks.makeRoom('task');
+  });
   cleanup();
   vi.useRealTimers();
 });
@@ -97,7 +101,7 @@ it('sends written words with a refusal alone, and never drops them for an Allow'
   expect(send.mock.calls).toEqual([['one', { kind: 'refuse', reason: '다른 파일을 써 주세요' }]]);
 });
 
-it('keeps the words of somebody whose request went on in the terminal, and says that nothing was sent', async () => {
+it('keeps the words of somebody whose request went back to the terminal, and says that nothing was sent', async () => {
   show();
   asked(command('one'));
   screen.getByTestId('work-ask-reason').focus();
@@ -112,12 +116,41 @@ it('keeps the words of somebody whose request went on in the terminal, and says 
   expect(focus).toHaveBeenCalled();
 });
 
+it('keeps unsent words beside the next request, which stands whole', async () => {
+  show();
+  asked(command('one'));
+  fireEvent.change(screen.getByTestId('work-ask-reason'), { target: { value: 'use the other file' } });
+  asked(command('two', 'git push'));
+  expect(screen.getByTestId('work-ask-text')).toHaveTextContent('git push');
+  expect(screen.getByTestId('work-ask-unsent')).toHaveTextContent('were not sent');
+  expect(screen.getByTestId('work-ask-reason')).toHaveValue('');
+  await press('work-ask-deny');
+  await act(() => vi.advanceTimersByTimeAsync(2_001));
+  expect(screen.getByTestId('work-ask-late')).toBeVisible();
+  fireEvent.click(screen.getByTestId('work-ask-close'));
+  expect(screen.queryByTestId('work-ask')).toBeNull();
+});
+
+it('gives the terminal the keyboard after an answer of a hand, and never as a request leaves by itself', async () => {
+  const { rerender } = show();
+  asked(command('one'));
+  await press('work-ask-allow');
+  expect(focus).toHaveBeenCalledTimes(1);
+  asked(command('two'));
+  screen.getByTestId('work-ask-reason').focus();
+  fireEvent.change(screen.getByTestId('work-ask-reason'), { target: { value: 'no, do not' } });
+  rerender(<IntlProvider locale="en" messages={en}><Stage goesOn /></IntlProvider>);
+  expect(screen.getByTestId('work-ask-late')).toContainElement(document.activeElement as HTMLElement);
+  expect(screen.getByTestId('work-ask-copy')).toBeVisible();
+  expect(focus).toHaveBeenCalledTimes(1);
+});
+
 it('goes without a word on the page when the person was in the terminal', () => {
   show();
   asked(command('one'));
   went('one');
   expect(screen.queryByTestId('work-ask')).toBeNull();
-  expect(screen.getByTestId('work-ask-status')).toHaveTextContent('goes on in the terminal');
+  expect(screen.getByTestId('work-ask-status')).toHaveTextContent('went back to the terminal');
   expect(focus).not.toHaveBeenCalled();
 });
 
@@ -136,7 +169,20 @@ it('shows every field the agent sent, with letters that hide or turn others spel
   show();
   asked({ ...command('one', 'ls \u202Etxt.exe'), elsewhere: '/sample/other', what: { kind: 'command', command: 'ls \u202Etxt.exe', description: 'List', inBackground: true, limitMs: 90_000, others: [{ name: 'dangerouslyDisableSandbox', value: 'true' }] } });
   const card = screen.getByTestId('work-ask');
-  for (const shown of ['\\u{202e}txt.exe', 'dangerouslyDisableSandbox', 'true', '“List”', '/sample/other', 'Runs in the background', 'Time limit 2 min']) expect(card).toHaveTextContent(shown);
+  for (const shown of ['\\u{202e}txt.exe', 'Runs outside the sandbox', '“List”', '/sample/other', 'Runs in the background', 'Time limit 90 s']) expect(card).toHaveTextContent(shown);
+});
+
+it('shows an edit of a line end, a folder of any request, and a plan with nothing left out', () => {
+  show();
+  const of = (id: string, what: TaskAsk['what']): TaskAsk => ({ ...command(id), elsewhere: '/sample/other', what });
+  const card = () => screen.getByTestId('work-ask');
+  asked(of('edit', { kind: 'edit', file: 'a.ts', before: 'x #\n', after: 'x #', everywhere: false, others: [] }));
+  for (const shown of ['x #', 'the next line joins this one', '/sample/other']) expect(card()).toHaveTextContent(shown);
+  asked(of('plan', { kind: 'plan', plan: '# Plan\n\n1. Read [a.ts](src/a.ts)\n2. ![pic](https://sample.test/p.png)' }));
+  for (const shown of ['a.ts (src/a.ts)', 'pic (https://sample.test/p.png)']) expect(card()).toHaveTextContent(shown);
+  expect(card().querySelector('a, img')).toBeNull();
+  asked(of('plan2', { kind: 'plan', plan: 'Fine.\n\n[x]: https://sample.test "then push"' }));
+  expect(card()).toHaveTextContent('then push');
 });
 
 it('sends a choice only once every question has an answer', async () => {
@@ -159,4 +205,16 @@ it('stands folded over an open file, and leaves once the list of Claude Code say
   unmount();
   show({ goesOn: true });
   expect(screen.queryByTestId('work-ask')).toBeNull();
+});
+
+it('moves the terminal down by its empty rows alone, whatever row its cursor is on', () => {
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+  const onShift = vi.fn();
+  // Claude Code leaves its cursor on the first of its answers.
+  Object.assign(grid, { cursorRow: 33, lastRow: 37 });
+  show({ onShift });
+  asked(command('one'));
+  expect(onShift).toHaveBeenLastCalledWith(36);
+  Object.assign(grid, { cursorRow: 5, lastRow: 5 });
+  height.mockRestore();
 });

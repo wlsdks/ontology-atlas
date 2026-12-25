@@ -8,7 +8,22 @@ import type { ProposedChange } from './proposed-change';
 const LINES_AROUND = 3;
 const GAP: ChangedLine = { kind: 'gap', old: null, new: null, pieces: [] };
 
-const linesOf = (text: string): string[] => (text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/));
+const endsLine = (text: string) => text.endsWith('\n');
+/** Whether every line of both ends the same way, so that the ends say nothing about the change. */
+const endsAlike = (...texts: string[]) => new Set(texts.flatMap((text) => text.match(/\r?\n/g) ?? [])).size <= 1;
+
+/** Exact ends keep a carriage return, which is then spelled out; a last break kept leaves an empty line after it. */
+const linesOf = (text: string, { hasExactEnds, hasLastBreak }: { hasExactEnds: boolean; hasLastBreak: boolean }): string[] => {
+  if (text === '') return [];
+  const whole = hasLastBreak ? text : text.replace(/\r?\n$/, '');
+  return whole.split(hasExactEnds ? '\n' : /\r?\n/);
+};
+
+/** What the change does to the last line break, which no line shows by itself. */
+export function lastBreakOf({ before, after }: Pick<ProposedChange, 'before' | 'after'>): 'goes' | 'comes' | null {
+  if (!before || !after || endsLine(before) === endsLine(after)) return null;
+  return endsLine(before) ? 'goes' : 'comes';
+}
 
 const lineOf = (kind: 'same' | 'removed' | 'added', text: string): ChangedLine =>
   // No numbers: an edit says which text it replaces, not where in the file that text stands.
@@ -16,8 +31,9 @@ const lineOf = (kind: 'same' | 'removed' | 'added', text: string): ChangedLine =
 
 /** The lines a card draws for one change, a removed run before the added run that takes its place. */
 export function proposedLines({ before, after }: Pick<ProposedChange, 'before' | 'after'>): ChangedLine[] {
-  const now = linesOf(before ?? '');
-  const next = linesOf(after);
+  const how = { hasExactEnds: !endsAlike(before ?? '', after), hasLastBreak: lastBreakOf({ before, after }) !== null };
+  const now = linesOf(before ?? '', how);
+  const next = linesOf(after, how);
   const rows = alignLinesQuadratic(now, next);
   if (!rows) return [...now.map((text) => lineOf('removed', text)), ...next.map((text) => lineOf('added', text))];
   const near = rowsNearAChange(rows);

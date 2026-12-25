@@ -3,13 +3,17 @@ import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/acp-session';
 import type { AskedQuestion } from '@/shared/contract/task-asks';
+import { cn } from '@/shared/lib/cn';
 import { Checkbox, Textarea } from '@/shared/ui';
 import { RadioDot } from '@/shared/ui/fields/radio-row';
 
-import { picking, writingOwn, type Draft } from '../../../model/work/task-asks';
+import { ownIn, picking, writingOwn, type Draft } from '../../../model/work/task-asks';
 
 const ROW = 'grid min-h-8 grid-cols-[1rem_minmax(0,12.5rem)_minmax(0,1fr)] items-start gap-x-2.5 rounded-chip px-2.5 data-on:bg-[color:var(--color-overlay-2)]';
 export const FIELD = 'min-w-0 max-w-(--measure-note-column) [&_textarea]:bg-[color:var(--color-canvas)]';
+
+/** Atlas takes no longer answer. */
+export const MOST_LETTERS = 20_000;
 
 /** Each question of a choice with its options and a line for the person's own answer. Nothing is picked on arrival. */
 export function Questions({ questions, draft, isSending, onChange }: { questions: readonly AskedQuestion[]; draft: Draft; isSending: boolean; onChange: (change: Partial<Draft>) => void }) {
@@ -19,7 +23,8 @@ export function Questions({ questions, draft, isSending, onChange }: { questions
     <div className="grid gap-5">
       {questions.map(({ text, takesSeveral, options }, at) => {
         const own = draft.own[at] ?? '';
-        const isOwn = own.trim() !== '';
+        const isOwn = ownIn(draft, at, takesSeveral) !== '';
+        const ownId = `${id}-${at}-own`;
         return (
           // eslint-disable-next-line no-restricted-syntax -- native radios of one name carry the arrow keys
           <fieldset key={text} disabled={isSending} role={takesSeveral ? 'group' : 'radiogroup'} data-testid="work-ask-question" className="min-w-0">
@@ -41,10 +46,10 @@ export function Questions({ questions, draft, isSending, onChange }: { questions
                   </label>
                 );
               })}
-              <div data-on={isOwn || undefined} className={ROW}>
-                <span aria-hidden className="grid h-8 place-items-center">{takesSeveral ? <Checkbox className="min-h-0" tabIndex={-1} aria-label={t('own')} checked={isOwn} readOnly /> : <RadioDot checked={isOwn} />}</span>
-                <span aria-hidden className="py-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('own')}</span>
-                <Textarea size="md" rows={1} autoGrow maxRows={3} data-testid="work-ask-own" aria-label={t('ownField')} placeholder={t('ownField')} value={own} onChange={(event) => onChange(writingOwn(draft, at, event.target.value, takesSeveral))} className={FIELD} />
+              <div data-on={isOwn || undefined} data-testid="work-ask-own-row" className={`${ROW} transition-colors hover:bg-[color:var(--color-overlay-1)]`}>
+                <label htmlFor={ownId} aria-hidden className="grid h-8 cursor-pointer place-items-center">{takesSeveral ? <Checkbox className="min-h-0" tabIndex={-1} aria-label={t('own')} checked={isOwn} readOnly /> : <RadioDot checked={isOwn} />}</label>
+                <label htmlFor={ownId} aria-hidden className="cursor-pointer py-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('own')}</label>
+                <Textarea id={ownId} size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} data-testid="work-ask-own" aria-label={t('ownField')} placeholder={t('ownField')} value={own} onChange={(event) => onChange(writingOwn(draft, at, event.target.value, takesSeveral))} onFocus={() => own.trim() !== '' && !isOwn && onChange(writingOwn(draft, at, own, takesSeveral))} className={cn(FIELD, own !== '' && !isOwn && '[&_textarea]:text-[color:var(--color-text-tertiary)]')} />
               </div>
             </div>
           </fieldset>

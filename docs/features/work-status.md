@@ -43,8 +43,9 @@ terminals on the right, under
   the request it says to answer in the terminal. A press opens its terminal. While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **Answer here.** What the agent asks stands over the top of its terminal, whole:
-  a command one step a line, an edit as changed lines, a file's text, a plan, or
-  its questions with their options and a line for an own answer. **Allow once**,
+  a command one step a line, an edit as changed lines with a line end that alone
+  changes said in words, a file's text, a plan (as its source where Markdown
+  would leave a letter out), or its questions with their options and a line for an own answer. **Allow once**,
   **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the

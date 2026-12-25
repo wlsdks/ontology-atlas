@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 
-import { answeredIn, choiceOf, createTaskAsks, isAnsweredUnseen, NO_DRAFT, picking, writingOwn, type Sending, type TaskAsksParts } from './task-asks';
+import { answeredIn, choiceOf, createTaskAsks, isAnsweredUnseen, isFoldedNow, NO_DRAFT, picking, writingOwn, type Sending, type TaskAsksParts } from './task-asks';
 
 const ask = (id: string, task = 'task'): TaskAsk => ({ id, task, terminal: 't', askedAt: '1970-01-01T00:00:01.000Z', elsewhere: null, what: { kind: 'tool', name: 'a', fields: [] } });
 const ALLOW: GivenAnswer = { kind: 'allow-once' };
@@ -33,7 +33,7 @@ it('says what was given only once Rust says that it was sent', async () => {
   expect(at.asks.read().outcomes.task).toMatchObject({ is: 'allowed' });
 });
 
-it.each([['gone', { is: 'elsewhere', words: 'why' }], ['unknown', undefined], ['failed', undefined]] as const)('never claims an answer that left while its press ended as %s', async (became, outcome) => {
+it.each([['gone', { is: 'elsewhere' }], ['unknown', undefined], ['failed', undefined]] as const)('never claims an answer that left while its press ended as %s', async (became, outcome) => {
   const at = begun();
   at.reader().onSnapshot({ asks: [ask('one')] });
   at.asks.draft('one', { reason: 'why' });
@@ -41,8 +41,21 @@ it.each([['gone', { is: 'elsewhere', words: 'why' }], ['unknown', undefined], ['
   at.reader().onItem({ kind: 'went', id: 'one' });
   await at.settle(became);
   expect(ids(at)).toEqual([]);
-  if (outcome) expect(at.asks.read().outcomes.task).toMatchObject(outcome);
+  if (outcome) expect([at.asks.read().outcomes.task, at.asks.read().unsent.task]).toMatchObject([outcome, { words: 'why' }]);
   else expect(at.asks.read().outcomes.task).toBeUndefined();
+});
+
+it('says neither that an answer arrived nor that it did not, where nobody can tell', async () => {
+  const at = begun();
+  at.reader().onSnapshot({ asks: [ask('one')] });
+  void at.asks.answer('one', ALLOW);
+  await at.settle('unknown');
+  expect(at.asks.read().presses).toEqual({ one: 'unknown' });
+  void at.asks.answer('one', ALLOW);
+  expect(at.send).toHaveBeenCalledTimes(2);
+  await at.settle('unknown');
+  at.reader().onItem({ kind: 'went', id: 'one' });
+  expect([ids(at), at.asks.read().outcomes]).toEqual([[], {}]);
 });
 
 it('keeps the request and the words of a press that did not go through, which can be pressed again', async () => {
@@ -65,11 +78,12 @@ it('holds unsent words of a request that left for the terminal, until the person
   // Another screen, and the request left meanwhile.
   at.asks.subscribe(() => {});
   at.reader().onSnapshot({ asks: [ask('two')] });
-  expect(at.asks.read().outcomes.task).toMatchObject({ is: 'elsewhere', words: 'use the other file' });
+  expect(at.asks.read().unsent.task).toMatchObject({ ask: { id: 'one' }, words: 'use the other file' });
   expect(ids(at)).toEqual(['two']);
-  at.asks.dismiss('task');
   at.reader().onItem({ kind: 'went', id: 'two' });
-  expect(at.asks.read().outcomes.task).toMatchObject({ words: '' });
+  expect(at.asks.read().unsent.task?.ask.id).toBe('one');
+  at.asks.close('task', 'one');
+  expect([at.asks.read().unsent, at.asks.read().outcomes]).toEqual([{}, {}]);
   at.reader().onItem({ kind: 'came', ask: ask('three') });
   expect(at.asks.read().outcomes.task).toBeUndefined();
 });
@@ -90,9 +104,28 @@ it('sends to each question what was picked or written, and nothing before each h
   expect(choiceOf(choice, draft)).toMatchObject({ picked: [['Green'], ['S', 'L', '한 치수']] });
   draft = { ...draft, ...picking(draft, 0, 0, false) };
   expect(choiceOf(choice, draft)).toMatchObject({ picked: [['Red'], ['S', 'L', '한 치수']] });
+  // A slip on an option loses no word.
+  expect(draft.own[0]).toBe('Green');
   expect(choiceOf(choice, { ...draft, ...writingOwn({ ...draft, picks: {} }, 0, '  ', false) })).toBeNull();
 });
 
 it('believes the list of Claude Code only some time after it asked', () => {
-  expect([isAnsweredUnseen(ask('one'), true, 5_000), isAnsweredUnseen(ask('one'), true, 20_000), isAnsweredUnseen(ask('one'), false, 20_000)]).toEqual([false, true, false]);
+  expect([isAnsweredUnseen(ask('one'), true, 5_000), isAnsweredUnseen(ask('one'), true, 30_000), isAnsweredUnseen(ask('one'), false, 30_000)]).toEqual([false, true, false]);
+});
+
+it('stands over an open file only for the requests the person had shown', () => {
+  const at = begun();
+  const isFolded = (isFileOpen: boolean) => isFoldedNow(at.asks.read(), 'task', at.asks.read().asks, isFileOpen);
+  at.reader().onSnapshot({ asks: [ask('one')] });
+  expect([isFolded(false), isFolded(true)]).toEqual([false, true]);
+  at.asks.show('task');
+  expect(isFolded(true)).toBe(false);
+  at.asks.makeRoom('task');
+  expect(isFolded(true)).toBe(true);
+  at.asks.show('task');
+  at.reader().onItem({ kind: 'went', id: 'one' });
+  at.reader().onItem({ kind: 'came', ask: ask('two') });
+  expect([isFolded(false), isFolded(true)]).toEqual([false, true]);
+  at.asks.fold('task');
+  expect(isFolded(false)).toBe(true);
 });

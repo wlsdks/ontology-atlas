@@ -58,13 +58,13 @@ export const askOf = (kind: keyof typeof WANTS, patch: Partial<TaskAsk> = {}): T
 
 const N = "\r\n";
 const [DIM, CYAN, PLAIN] = ["\x1b[90m", "\x1b[36m", "\x1b[0m"];
-/** The same question as Claude Code draws it, low in a terminal that is full or right at the top of a young one. */
+/** The same question as Claude Code draws it, its cursor on the first answer, low in a terminal that is full or right at the top of a young one. */
 const screen = (isYoung: boolean) => [
   ...(isYoung ? [] : [...Array(30).fill(""), ...Array.from({ length: 14 }, (_, index) => `● Read src/page-${index + 1}.mjs`)]),
   "● The totals are right. The checkout page's pictures still show the old fee, so I'll take them again.", "", `${CYAN}${"─".repeat(76)}${PLAIN}`,
   ` ${CYAN}Bash command${PLAIN}`, "", "   pnpm exec playwright test tests/checkout --project=webkit --update-snapshots", `   ${DIM}Take the checkout page's pictures again in WebKit${PLAIN}`, "",
   " Do you want to proceed?", ` ${CYAN}❯ 1. Yes${PLAIN}`, "   2. Yes, and don't ask again for: pnpm exec playwright test *", "   3. No", "", ` ${DIM}Esc to cancel · Tab to amend${PLAIN}`,
-].join(N);
+].join(N) + "\x1b[4A";
 
 /** Work, open on a task whose agent asks, among others that are at work. */
 export async function openAsking(page: Page, { width, height, locale = "en", asks, isYoung = false }: { width: number; height: number; locale?: "en" | "ko" | "ja" | "zh"; asks: TaskAsk[]; isYoung?: boolean }): Promise<StartedTask> {

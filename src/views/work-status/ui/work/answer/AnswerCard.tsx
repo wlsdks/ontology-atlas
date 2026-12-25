@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -8,7 +8,7 @@ import { scrollEdgeMask } from '@/shared/lib/overlays/use-scroll-edges';
 import { IconButton } from '@/shared/ui';
 import type { OpenTerminal } from '@/widgets/terminal';
 
-import { NO_DRAFT, type Draft } from '../../../model/work/task-asks';
+import { NO_DRAFT, type Draft, type TaskAsksState } from '../../../model/work/task-asks';
 import { useAnswerGuard } from '../../ask/use-answer-guard';
 import { FOCUS_CLASS } from '../work-classes';
 import { AboutAsked, AskedThing } from './AskedThing';
@@ -17,19 +17,21 @@ import { Decide } from './Decide';
 import { Questions } from './Questions';
 import { linesBelow, useAnswerCover, useBelow } from './use-answer-cover';
 
-const LINE_OF = { command: 'code', write: 'code', edit: 'change', tool: null, plan: null, choice: null } as const;
+const CODE_KINDS: ReadonlySet<TaskAsk['what']['kind']> = new Set(['command', 'write', 'edit']);
 /** Less than this below is the rounding of a row. */
 const SEEN_TO_THE_END_PX = 2;
 
 export interface AnswerCardProps {
   ask: TaskAsk;
   draft?: Draft;
-  press: GivenAnswer['kind'] | 'failed' | undefined;
+  press: TaskAsksState['presses'][string] | undefined;
   /** Which of how many requests of the task it is. */
   at: number;
   count: number;
   terminal: OpenTerminal;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** What was written for the request before this one and never sent. */
+  unsent: ReactNode;
   onTurn: (to: 1 | -1) => void;
   onFold: () => void;
   onShift: (px: number) => void;
@@ -38,18 +40,18 @@ export interface AnswerCardProps {
 }
 
 /** One request with its answers, over the top of the terminal that shows the same question. */
-export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, titleRef, onTurn, onFold, onShift, onDraft, onAnswer }: AnswerCardProps) {
+export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, titleRef, unsent, onTurn, onFold, onShift, onDraft, onAnswer }: AnswerCardProps) {
   const t = useTranslations('workStatus.answerHere');
   const title = useTitleOf()(ask);
   const [head, body, foot, text] = [useRef<HTMLElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLDivElement>(null)];
-  const line = LINE_OF[ask.what.kind];
-  const cover = useAnswerCover(terminal, { head, body, foot }, line);
+  const isCode = CODE_KINDS.has(ask.what.kind);
+  const cover = useAnswerCover(terminal, { head, body, foot }, isCode);
   const below = useBelow(text, cover);
   const isCut = cover?.isCut ?? false;
   const goesOn = isCut && below > SEEN_TO_THE_END_PX;
   const guard = useAnswerGuard(`${ask.id} ${cover?.height}`);
   const [saysWordsWait, setSaysWordsWait] = useState(false);
-  const sending = press === undefined || press === 'failed' ? null : press;
+  const sending = press === undefined || press === 'failed' || press === 'unknown' ? null : press;
   const shift = cover?.shift ?? 0;
   useEffect(() => onShift(shift), [onShift, shift]);
   return (
@@ -72,18 +74,18 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
         tabIndex={isCut ? 0 : undefined}
         aria-label={isCut ? title : undefined}
         data-testid="work-ask-text"
-        style={cover ? { height: cover.text, ...(goesOn && line === null ? scrollEdgeMask('bottom') : null) } : undefined}
+        style={cover ? { height: cover.text, ...(goesOn && !isCode ? scrollEdgeMask('bottom') : null) } : undefined}
         className={cn('flex-none overflow-x-hidden overflow-y-auto overscroll-contain px-4.5 [scrollbar-width:none]', FOCUS_CLASS)}
       >
-        <div ref={body} className={isCut ? undefined : 'pb-3'}>
+        <div ref={body} className="pb-3">
           {ask.what.kind === 'choice' ? <Questions questions={ask.what.questions} draft={draft} isSending={sending !== null} onChange={onDraft} /> : <AskedThing what={ask.what} />}
         </div>
       </div>
       <footer ref={foot} className={cn('grid flex-none gap-2.5 px-4.5 pb-3', isCut && 'border-t border-[color:var(--color-divider)] pt-2')}>
-        {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-status-warning)]' : 'invisible')}>{line === null ? t('goesOn') : t('moreLines', { count: linesBelow(below, line) })}</p> : null}
+        {unsent}
+        {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-status-warning)]' : 'invisible')}>{isCode ? t('moreLines', { count: linesBelow(below) }) : t('goesOn')}</p> : null}
         <AboutAsked ask={ask} />
-        {press === 'failed' ? <p role="alert" data-testid="work-ask-failed" className="text-body leading-body text-[color:var(--color-status-warning)]">{t('failed')}</p> : null}
-        <Decide ask={ask} draft={draft} sending={sending} guard={guard} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={onAnswer} />
+        <Decide ask={ask} draft={draft} sending={sending} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={onAnswer} />
       </footer>
     </section>
   );

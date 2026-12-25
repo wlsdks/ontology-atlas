@@ -15,8 +15,7 @@ const terminal = (page: Page) => page.getByTestId("work-agent").locator("textare
 const calls = async (page: Page, command: string) => (await bridgeCalls(page)).invoked.filter((each) => each.command === command);
 const typed = async (page: Page) => (await calls(page, "terminal_write")).map(({ args }) => (JSON.parse(args) as { text: string }).text).join("");
 const answers = async (page: Page) => (await bridgeCalls(page)).answers;
-/** The buttons take no press in the first half second they stand. */
-const stood = (page: Page) => page.waitForTimeout(600);
+const stood = (page: Page) => page.waitForTimeout(600); // measurement window: the guard is that time itself
 const boxOf = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!;
 
 for (const { width, height } of WINDOWS) {

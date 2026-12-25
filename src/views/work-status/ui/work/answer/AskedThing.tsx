@@ -1,29 +1,30 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { proposedLines, spelledOut } from '@/features/acp-session';
+import { lastBreakOf, proposedLines, spelledOut } from '@/features/acp-session';
 import type { Field, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
-import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
-import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
 import { commandSteps } from '../../../model/work/command-steps';
+import { PlanText } from './PlanText';
 
 const CODE = 'font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]';
 const TEXT = `${CODE} whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-primary)]`;
 /** Letters a row of the card holds; only the height of parts not drawn yet reads it. */
 const COLUMNS = 90;
-const NO_COMPONENTS = {};
+/** Its line stands under what is asked, where no long command hides it. */
+const SANDBOX_OFF = 'dangerouslyDisableSandbox';
+const leavesSandbox = (others: readonly Field[]) => others.some(({ name, value }) => name === SANDBOX_OFF && value === 'true');
 
 /** What is asked, whole: nothing the agent sent is left out. A choice is drawn by `Questions`. */
 export function AskedThing({ what }: { what: Exclude<TaskAsk['what'], { kind: 'choice' }> }) {
   switch (what.kind) {
-    case 'command': return <><Lines text={what.command} steps /><Fields fields={what.others} below /></>;
+    case 'command': return <><Lines text={what.command} steps /><Fields fields={leavesSandbox(what.others) ? what.others.filter(({ name }) => name !== SANDBOX_OFF) : what.others} below /></>;
     case 'write': return <><Lines text={what.text} /><Fields fields={what.others} below /></>;
     case 'edit': return <><Edit before={what.before} after={what.after} /><Fields fields={what.others} below /></>;
     case 'tool': return <><p className={TEXT}>{spelledOut(what.name)}</p><Fields fields={what.fields} below /></>;
-    case 'plan': return <div className={cn(CHAT_MARKDOWN, 'max-w-(--measure-prose)')}><ChatMarkdown text={spelledOut(what.plan)} components={NO_COMPONENTS} /></div>;
+    case 'plan': return <PlanText plan={spelledOut(what.plan)} source={<Lines text={what.plan} />} />;
   }
 }
 
@@ -50,7 +51,7 @@ function Edit({ before, after }: { before: string; after: string }) {
   const t = useTranslations('workStatus.startWork.file');
   const lines = useMemo(() => proposedLines({ before, after }), [before, after]);
   const labels = useMemo(() => ({ added: t('added'), removed: t('removed') }), [t]);
-  return <div className="-mx-4.5 [--git-code-gutter:2.25rem]"><ChangedLines lines={lines} labels={labels} columns={COLUMNS} /></div>;
+  return <div className="-mx-4.5 [--git-code-gutter:2.25rem]"><ChangedLines lines={lines} labels={labels} columns={COLUMNS} besideTerminal /></div>;
 }
 
 function Fields({ fields, below = false }: { fields: readonly Field[]; below?: boolean }) {
@@ -71,29 +72,51 @@ const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 const SAID = 'wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]';
 const MINUTE_MS = 60_000;
 
-/** Under what is asked: the agent's own words for it, where it starts, and what a press would do beyond it. */
+/** Under what is asked, never cut: the agent's own words for it, where it works, and what a press would do beyond it. */
 export function AboutAsked({ ask }: { ask: TaskAsk }) {
+  const lines = useAboutLines(ask);
+  return lines.length === 0 ? null : <div className="grid gap-0.5">{lines}</div>;
+}
+
+const RISK = 'text-body leading-body text-[color:var(--color-status-warning)]';
+
+function useAboutLines({ what, elsewhere }: TaskAsk): ReactNode[] {
   const t = useTranslations('workStatus.answerHere');
-  const { what, elsewhere } = ask;
-  if (what.kind === 'plan') return <p className={SAID}>{t('planAsks')}</p>;
-  if (what.kind === 'write') return <p className={SAID}>{t(what.text === '' ? 'emptiesFile' : 'wholeFile')}</p>;
-  if (what.kind === 'edit') return what.everywhere ? <p className={SAID}>{t('everywhere')}</p> : null;
-  if (what.kind !== 'command') return null;
-  const limit = what.limitMs === null ? null : what.limitMs >= MINUTE_MS ? t('limitMinutes', { count: Math.round(what.limitMs / MINUTE_MS) }) : t('limitSeconds', { count: Math.ceil(what.limitMs / 1000) });
-  return (
-    <div className="grid gap-0.5">
-      {what.description !== null || elsewhere === null ? (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-          {what.description === null ? null : <p className={SAID}>“{spelledOut(what.description)}”</p>}
-          {elsewhere === null ? <p className={QUIET}>{t('startsHere')}</p> : null}
-        </div>
-      ) : null}
-      {elsewhere === null ? null : (
-        <p data-testid="work-ask-folder" className="text-body leading-body text-[color:var(--color-status-warning)]">
-          {t('startsOutside')} <span className={TEXT}>{spelledOut(elsewhere)}</span>
-        </p>
-      )}
-      {what.inBackground || limit ? <p className={cn(QUIET, 'flex flex-wrap gap-x-3')}>{what.inBackground ? <span>{t('background')}</span> : null}{limit ? <span>{limit}</span> : null}</p> : null}
-    </div>
-  );
+  const lines: ReactNode[] = [];
+  const say = (key: string, words: ReactNode, className: string = SAID) => lines.push(<p key={key} className={className}>{words}</p>);
+  if (what.kind === 'plan') say('plan', t('planAsks'));
+  if (what.kind === 'write') say('write', t(what.text === '' ? 'emptiesFile' : 'wholeFile'));
+  if (what.kind === 'edit') {
+    const lastBreak = lastBreakOf(what);
+    if (lastBreak) say('lastBreak', t(lastBreak === 'goes' ? 'lastBreakGoes' : 'lastBreakComes'));
+    if (what.everywhere) say('everywhere', t('everywhere'));
+  }
+  if (what.kind === 'command') {
+    if (what.description !== null || elsewhere === null) {
+      say('about', (
+        <>
+          {what.description === null ? null : <span>“{spelledOut(what.description)}”</span>}
+          {elsewhere === null ? <span className="text-[color:var(--color-text-tertiary)]">{t('startsHere')}</span> : null}
+        </>
+      ), cn(SAID, 'flex flex-wrap gap-x-3 gap-y-0.5'));
+    }
+    if (leavesSandbox(what.others)) lines.push(<p key="sandbox" data-testid="work-ask-sandbox" className={RISK}>{t('outsideSandbox')}</p>);
+  }
+  if (elsewhere !== null) {
+    lines.push(
+      <p key="folder" data-testid="work-ask-folder" className={RISK}>
+        {t(what.kind === 'command' ? 'startsOutside' : 'worksOutside')} <span className={TEXT}>{spelledOut(elsewhere)}</span>
+      </p>,
+    );
+  }
+  if (what.kind === 'command' && (what.inBackground || what.limitMs !== null)) {
+    const { limitMs } = what;
+    say('how', (
+      <>
+        {what.inBackground ? <span>{t('background')}</span> : null}
+        {limitMs === null ? null : <span>{limitMs >= MINUTE_MS && limitMs % MINUTE_MS === 0 ? t('limitMinutes', { count: limitMs / MINUTE_MS }) : t('limitSeconds', { count: Math.ceil(limitMs / 1000) })}</span>}
+      </>
+    ), cn(QUIET, 'flex flex-wrap gap-x-3'));
+  }
+  return lines;
 }

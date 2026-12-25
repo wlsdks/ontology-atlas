@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -10,6 +10,7 @@ import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
 import { AccountsLink } from './AccountsLink';
+import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
@@ -40,8 +41,12 @@ export interface TaskStageProps {
   /** The changed file that is open: over the top of the terminal, or above a stage without one. `isAskedAbove`:
    *  what the agent asks has its own row over the file, so the file needs no way to the terminal. */
   file: ((isAskedAbove: boolean) => ReactNode) | null;
-  /** Claude Code's own list, read at `nowMs`, says that the session waits for nobody. */
+  /** The path of that file. */
+  filePath: string | null;
+  /** Claude Code's own list says that the session waits for nobody. */
   goesOn: boolean;
+  /** When that list was read. */
+  sessionsReadAtMs: number;
   /** Gives the open file the keyboard; `false` where none is drawn. */
   focusFile: () => boolean;
 }
@@ -61,7 +66,7 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, goesOn, focusFile }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
   const tool = useTranslations('workStatus.tool');
@@ -134,7 +139,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
-      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} nowMs={nowMs} onLeave={onLeave} file={file} focusFile={focusFile} />
+      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} />
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
@@ -145,7 +150,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   );
 }
 
-interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'nowMs' | 'onLeave' | 'file' | 'focusFile'> {
+interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile'> {
   task: string;
   id: string;
   terminal: OpenTerminal;
@@ -154,10 +159,13 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'nowMs' | '
 }
 
 /** The agent's terminal, and over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, nowMs, onLeave, file, focusFile }: AgentTerminalProps) {
+function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [shift, setShift] = useState(0);
-  const answer = useTaskAnswer({ task, goesOn, readAtMs: nowMs, isFileOpen: file !== null });
+  const answer = useTaskAnswer({ task, goesOn, readAtMs: sessionsReadAtMs, isFileOpen: file !== null });
+  useLayoutEffect(() => {
+    if (filePath !== null) pageAsks.makeRoom(task);
+  }, [filePath, task]);
   return (
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. */}

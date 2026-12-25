@@ -1,6 +1,7 @@
 //! What the agents of started tasks ask the person now, taken apart for whoever shows it: the work
-//! screen and the menu bar read the same request. Nothing an agent sent is left out: what no part here
-//! names stands among the fields.
+//! screen and the menu bar read the same request. What no part here names stands among the fields. Only
+//! the short heading of a question, and beside a plan the file it is kept in and the commands it
+//! foresees, are left out: Claude Code takes none of them for leave.
 
 use std::path::{Component, Path, PathBuf};
 

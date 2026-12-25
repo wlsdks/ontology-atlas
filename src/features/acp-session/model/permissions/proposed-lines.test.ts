@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { proposedLines } from './proposed-lines';
+import { lastBreakOf, proposedLines } from './proposed-lines';
 
 const drawn = (before: string | null, after: string) =>
   proposedLines({ before, after }).map(({ kind, pieces }) => `${kind} ${pieces.map(({ text }) => text).join('')}`.trim());
@@ -23,4 +23,11 @@ it('draws every line of a file whose present text the agent did not tell, and of
 
 it('spells out a letter that would hide or reorder what is read', () => {
   expect(drawn('', 'ok\u202Eko')).toEqual([String.raw`added ok\u{202e}ko`]);
+});
+
+it('never draws nothing for a change of line ends alone', () => {
+  expect(drawn('x #\n', 'x #')).toEqual(['same x #', 'removed']);
+  expect(drawn('a\r\nb', 'a\nb')).toEqual([String.raw`removed a\u{d}`, 'added a', 'same b']);
+  expect(drawn('a\r\nb\r\n', 'a\r\nc\r\n')).toEqual(['same a', 'removed b', 'added c']);
+  expect([lastBreakOf({ before: 'x\n', after: 'x' }), lastBreakOf({ before: 'x', after: 'y\n' }), lastBreakOf({ before: 'x\n', after: '' })]).toEqual(['goes', 'comes', null]);
 });
