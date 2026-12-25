@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest';
 
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
-import type { FinishedWork, LastWorkRead } from '@/shared/contract/git';
+import type { FinishedWork, LastWorkRead } from '@/shared/contract/git-history';
 
 /** Where `site-data serve` holds the repository around the folder. */
 const REPOSITORY = '/repository';

@@ -60,11 +60,15 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/rfc3339-time",
+  "crates/command-pool",
   "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/source-rules",
+  "crates/test-folder",
+  "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",
@@ -78,8 +82,30 @@ members = [
   "crates/tower-watch",
   "crates/model-calls",
   "crates/granted-vault",
+  "crates/vault-search",
   "crates/connected-code",
   "crates/git-calls",
+  "crates/git-review",
+  "crates/gray-area",
+  "crates/shown-changes",
+  "crates/document-recheck",
+  "crates/git-history",
+  "crates/stopped-merge",
+  "crates/source-library",
+  "crates/work-screen",
+  "crates/agents-at-work",
+  "crates/session-reading",
+  "crates/computer-load",
+  "crates/worktree-files",
+  "crates/worktree-cleanup",
+  "crates/build-output-clearing",
+  "crates/vault-archives",
+  "crates/agent-harness",
+  "crates/vault-agent",
+  "crates/workarounds",
+  "crates/agent-hosting",
+  "crates/vault-screens",
+  "crates/automations",
   "crates/changed-file",
 ]
 
@@ -153,16 +179,22 @@ test = false
 tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
+tempfile = "3"
 tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
 # The pause points a test parks a racing edit at (`read_snapshot_pausing`); never in a release build.
 confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
-# Writes the TypeScript copy of the open-folder messages from their Rust types
-# (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
+# Writes the TypeScript copy of a domain's messages from their Rust types
+# (`src/tree_facts_bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
+test-folder = { path = "crates/test-folder", features = ["one-build"] }
+# Conversations whose programs a test speaks for, and no keychain. No build that ships has them
+# (`crates/agent-hosting/src/acp/isolation/keychain.rs`).
+agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
+workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
 # No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
@@ -186,10 +218,15 @@ granted-vault = { path = "crates/granted-vault", features = ["test-hooks", "type
 # Another Git in place of the computer's, and the code folders a test connects
 # (`crates/git-calls/src/stand_in.rs`).
 git-calls = { path = "crates/git-calls", features = ["test-hooks"] }
+# The repositories their tests plant, and a Trash in place of the computer's.
+git-review = { path = "crates/git-review", features = ["test-hooks"] }
+shown-changes = { path = "crates/shown-changes", features = ["test-hooks"] }
+vault-agent = { path = "crates/vault-agent", features = ["typescript"] }
+vault-screens = { path = "crates/vault-screens", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
-# Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
+# Whether a fact could be read, with its TypeScript declaration.
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
 # One state of a quit for each test thread.
 actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
@@ -197,15 +234,15 @@ actor-kit = { path = "crates/actor-kit", features = ["test-hooks"] }
 machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # One reading of load made from a process table a test writes.
 machine-facts = { path = "crates/machine-facts", features = ["test-hooks"] }
+work-screen = { path = "crates/work-screen", features = ["test-hooks"] }
+# Acts pressed as the page does it.
+test-acts = { path = "crates/test-acts" }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
-# TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
+# TypeScript writer printed (`src/layout_golden_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+map-layout = { path = "crates/map-layout" }
 
 [dependencies]
-# An empty folder only this user can write, in which `claude` is asked whether the whole computer is
-# signed in: in a folder of a guessable name another user of a Linux computer could put settings
-# first. MIT OR Apache-2.0. The app already links this version, through its other crates.
-tempfile = "3"
 # 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
 # read queued channel payloads (GHSA-w28w-mhc8-qvjv).
 # `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas
@@ -219,17 +256,8 @@ uuid = { version = "1", features = ["serde", "v4"] }
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 # 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
-# Reads a project's own Codex settings the way Codex does, before its question is left out. Tauri
-# already brings this version; MIT OR Apache-2.0.
-toml = "1.2.3"
-# sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
-# measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
-# `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
-sha2 = { version = "0.11.1", default-features = false }
-# The calendar arithmetic under `rfc3339.rs` and the worktree lock's start time. Already in the
-# graph through tauri (cookie, plist); it replaces chrono, which RustSec marks unmaintained
-# (RUSTSEC-2026-0543). The text formats are written by hand so they stay byte for byte what
-# chrono printed.
+# The days the history of workarounds counts by, at the version of `rfc3339-time`, which says why it
+# is linked.
 time = { version = "0.3.47", default-features = false, features = ["std"] }
 # 0.8 brings notify 9, whose FSEvents callback catches panics. Through notify 8 a path that is not
 # UTF-8, a flag bit newer than the crate or a panicking handler panics inside that callback, which
@@ -241,8 +269,7 @@ unicode-segmentation = "1"
 futures-util = "0.3"
 # `rt-multi-thread` (Tauri's runtime already has it) names `block_in_place`, which lets a synchronous
 # caller drive an HTTP request on that runtime from a worker thread.
-# `signal` tells of an exited agent, in place of asking for it; `process` already brings its crate.
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time"] }
 # Every HTTP request the app makes (`crates/model-calls/src/http.rs`), in place of a spawned system curl: the
 # reqwest 0.13 the updater links, over rustls with the OS trust store through
 # rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did under
@@ -250,12 +277,10 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
 # Without the plugin's `rustls-tls`: that feature links `ring` as a second provider only to install
 # it when no default exists. Its HTTPS is the `rustls-no-provider` named on reqwest above, while
-# both link one reqwest (`src/llm.rs` checks that).
+# both link one reqwest (`src/app_shell/update_install.rs` checks that).
 tauri-plugin-updater = { version = "2.14.1", default-features = false }
-# The copy tauri-plugin-updater links: the search desk and the document list send bit sets as base64.
-base64 = "0.23"
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
-# lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
+# lets `app_shell/update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"
 tauri-plugin-process = "2.4.0"
 # A packaged `.app` has nowhere to print. Every `println!` in this crate is inside `#[cfg(test)]`,
@@ -272,26 +297,22 @@ tauri-plugin-window-state = "2.5.1"
 # log is a transitive dep already pulled by tauri (0.4, single version in Cargo.lock) — declaring it
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
-vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
-# Where a command waits, and what a quit waits for (`src/blocking.rs`).
+# Where a command waits, and what a quit waits for (`src/app_shell/act_door.rs`).
 actor-kit = { path = "crates/actor-kit" }
-# What an operation is declared with (`src/work_status/operations.rs`).
+# The first on the runtime every command runs on.
+command-pool = { path = "crates/command-pool" }
+# What an operation is declared with (`src/organization/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
-# Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
-build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # Whether what an agent asks for goes without the person.
 turn-judge = { path = "crates/turn-judge" }
-# The conversations with an agent that the app holds (`src/acp/conversations.rs`). Workspace crates
-# whose dependencies are all linked here; no new third-party crate.
+# What the check of a document tells the conversation (`src/lib.rs`).
 turn-engine = { path = "crates/turn-engine" }
 agent-protocol = { path = "crates/agent-protocol" }
-agent-programs = { path = "crates/agent-programs" }
-# The one owner of which processes run, for everything that shows them (`src/work_status/`).
-machine-facts = { path = "crates/machine-facts" }
+# The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
 terminal-host = { path = "crates/terminal-host" }
@@ -302,114 +323,74 @@ agent-accounts = { path = "crates/agent-accounts" }
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
 task-changes = { path = "crates/task-changes" }
-# What the app asks a language model, the log of it and the keys (`src/llm.rs`, `src/secrets.rs`).
+# What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
 # `vault`.
 granted-vault = { path = "crates/granted-vault" }
+# The index and the vectors of an opened folder, and what asks them; the root alone names it.
+vault-search = { path = "crates/vault-search" }
 # Checked reads inside the code folder connected to a vault: `lib.rs` names its two modules.
 connected-code = { path = "crates/connected-code" }
-# Every run of Git, which repository a folder is in and whose turn it is; `src/git.rs` lends it.
+# Every run of Git, which repository a folder is in and whose turn it is: `lib.rs` names it.
 git-calls = { path = "crates/git-calls" }
+# What the Git screens and Changes show, and what a press does to a repository: `lib.rs` names it.
+git-review = { path = "crates/git-review" }
+# Whether the chosen documents still say what the connected code does; the root alone names it.
+gray-area = { path = "crates/gray-area" }
+# What a change may show, whether a document still holds, what the history tells and the ways out of a
+# stopped merge: parts of the same screens.
+shown-changes = { path = "crates/shown-changes" }
+document-recheck = { path = "crates/document-recheck" }
+git-history = { path = "crates/git-history" }
+stopped-merge = { path = "crates/stopped-merge" }
+# The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
+source-library = { path = "crates/source-library" }
+work-screen = { path = "crates/work-screen" }
+# The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
+vault-archives = { path = "crates/vault-archives" }
+# The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
+agent-harness = { path = "crates/agent-harness" }
+# A model's turn with the folder's tools, the Jev check and the server Connect writes: `lib.rs` names its
+# modules.
+vault-agent = { path = "crates/vault-agent" }
+# The count of a repository's workarounds and the worktrees their fixes are made in.
+workarounds = { path = "crates/workarounds" }
+# The agent programs Atlas hosts and the servers they are handed: `lib.rs` names its two modules.
+agent-hosting = { path = "crates/agent-hosting" }
+# The open folder's answers and saves, a raw source's text and the organization folder: `lib.rs` names its
+# four modules.
+vault-screens = { path = "crates/vault-screens" }
+# The folder's automation files and the nightly check of its map; the root alone names it.
+automations = { path = "crates/automations" }
 changed-file = { path = "crates/changed-file" }
-# The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
-# vault-document and candle): no new crate.
+# The pool every project's map is made on (`compositions/projects_folder/`). Already in the graph (1.12,
+# through vault-document and candle): no new crate.
 rayon = "1"
-# What an agent turn changed, kept so the person can put it back without Git.
-agent-undo = { path = "crates/agent-undo" }
-# The one implementation of what the MCP server also answers: git reads and the dating of cited
-# paths and files (`src/git/evidence/`). Neither depends on tauri or an async runtime.
+# Reads of Git with the ending a caller sets (`compositions/work_changes/`).
 hardened-git = { path = "crates/hardened-git" }
-source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
-# Real paths for the fix worktrees that Git also reads: on Windows `fs::canonicalize` answers with a
-# `\\?\` verbatim path Git cannot use (`src/workarounds/fix_worktree/`); already linked through
-# `confined-files`, so no new crate.
-dunce = "1.0"
-# The Unknowns screen's reader (`open_vault/recorded_unknowns.rs`); already linked through
-# `project-source`, so no new crate.
-vault-document = { path = "crates/vault-document" }
-# The organization folder's rules behind its commands (`src/organization/`).
-organization-documents = { path = "crates/organization-documents" }
-# The citable units, passages and outlines of a raw source (`src/source_text.rs`); already linked
-# through `organization-documents`, so no new crate.
-raw-source-text = { path = "crates/raw-source-text" }
-# The automation file and its judge behind `list_automations` (`src/automations.rs`).
-automation-flow = { path = "crates/automation-flow" }
-# The map's views over the folder Rust holds (`src/open_vault/layout.rs`): the model each is drawn
-# from and where it puts its concepts. Both are workspace crates.
-map-layout = { path = "crates/map-layout" }
+# The small map of each project (`compositions/projects_folder/`).
 map-model = { path = "crates/map-model" }
-# Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
-worktree-conflicts = { path = "crates/worktree-conflicts" }
-# Workarounds in the repository's code and whether a fix removed them; pure rules over text the
-# app reads.
-workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
-# When a map was last finalized (`vault_agent_tools/code_reach.rs`), read by the rules the MCP
-# server writes the receipt with.
-project-meaning = { path = "crates/project-meaning" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
 # already linked through `project-source`, so no new crate.
 answer-format = { path = "crates/answer-format" }
-# The palette's name search over the open folder (`open_vault/search.rs`).
-name-match = { path = "crates/name-match" }
-# Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
-analysis-archive-format = { path = "crates/analysis-archive-format" }
-# The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
-# answers with, so the map and an agent judge a summary alike.
-vault-validation = { path = "crates/vault-validation" }
-# The lines a document cites, read by the rule `validate_vault` reads them by (`git/recheck/cited.rs`).
-build-depth = { path = "crates/build-depth" }
-# The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
-# restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
-ontology-graph = { path = "crates/ontology-graph" }
-# The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
+# A folder read once, for a project's small map.
 open-folder = { path = "crates/open-folder" }
-# The questions the screens ask of the folder held (`src/open_vault/`): a workspace crate over crates
-# linked here, no new third-party crate.
+# Where a file or a concept stands on a map (`src/compositions/work_changes/`): a workspace crate over
+# crates linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
 # What a picked folder holds before anything of it is opened (`src/app_shell/projects_folder.rs`): a
 # workspace crate, whose dependencies are linked here.
 folder-projects = { path = "crates/folder-projects" }
-# Which changed files are code, by the survey's own classes.
-repository-survey = { path = "crates/repository-survey" }
-# The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
-# server numbers analyses with.
-map-analysis-record = { path = "crates/map-analysis-record" }
-# Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
-whole-characters = { path = "crates/whole-characters" }
-# What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
-# the MCP server list (`src/connectors.rs`).
-secret-text = { path = "crates/secret-text" }
-# The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
-meaning-transition-record = { path = "crates/meaning-transition-record" }
-# The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
-# harness read may open.
-agent-file-scan = { path = "crates/agent-file-scan" }
-# The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
-# spaces, order and dates the MCP server also answers with, and the copies of regex and the
-# normalizer those crates link (`answer-format` is linked above). No new crate.
-wiki-pages = { path = "crates/wiki-pages" }
-# The editor's saves (`src/open_vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
-# server writes with. A workspace crate whose dependencies are all linked above; no new crate.
-vault-edit = { path = "crates/vault-edit" }
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
 dirs = "7"
-# Erases the arguments and environment of another program after its script's name is taken
-# (`work_status/load/script_name.rs`), in writes the compiler may not drop. Already linked through
-# rustls; Apache-2.0 OR MIT.
-zeroize = { version = "1", default-features = false }
 
-# Unix process-group termination also clears descendants of failed ACP probes.
-# libc is already in the resolved dependency graph.
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
 # Owned-descriptor `openat`, `Dir`, `statat`, `linkat`, `renameat`, `unlinkat` and `flock`, and the
 # process calls (`kill`, `getuid`, `getrlimit`), as safe functions. Already in the graph (1.1.6,
 # through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
@@ -422,10 +403,6 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 # not exist for mobile targets.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
-# Key storage: keyring-core with one store crate per system below, MIT OR Apache-2.0. `secrets.rs`
-# builds the store inside each key operation and never sets a process-wide default, so on Linux
-# every call opens its own Secret Service session and a restarted provider stays reachable.
-keyring-core = "1.1"
 # Registers `ontology-atlas://` with the OS so a vendor page's "Add to Atlas" button can reach the
 # installed app. Official Tauri plugin, MIT OR Apache-2.0, same workspace and release train as the
 # updater, process, log, window-state and single-instance plugins already here — no new publisher.
@@ -442,30 +419,27 @@ tauri-plugin-notification = "2.8.1"
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
 # floor is compared with (`NSProcessInfo`, which tao and wry already enable), the person's languages
 # for the menu-bar item (`NSLocale`, one more feature of the same crate) and the window buttons on
-# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). A discarded
-# file goes to the Trash through `NSFileManager`, one more feature again, and the system's rewriting of
-# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
+# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). The
+# system's rewriting of typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
 # menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
-# `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
+# `NSDateFormatter`, which tray-icon and tao link already, and the line under it from `NSPopover`,
+# `NSViewController` and `NSTextField`, three more features. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Who waits, and the watch that keeps it true, for the menu bar.
 control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
+# Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the
-# workspace crates that name it share it. A handle's own information, which std does not expose.
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside

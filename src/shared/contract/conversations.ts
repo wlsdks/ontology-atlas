@@ -1,5 +1,5 @@
 // Generated from the Rust types; do not edit. Regenerate with
-// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting --lib generated_types`.
 
 export interface ConversationsOperations {
   /** The conversations with agents that the app holds, but for those it is ending. */

@@ -56,18 +56,18 @@ function usesModule(module) {
 
 /**
  * What `lib.rs` calls a crate that was a module of the app: `use granted_vault as vault;`, or its modules
- * where there were several: `use connected_code::{code_reader, harness_source};`.
+ * where there were several: `use connected_code::{code_reader, harness_source};`. It may take several `use` lines.
  */
 function namesInTheApp(root, folder) {
   let appRoot;
   try { appRoot = readFileSync(join(root, `${APP_SOURCE}lib.rs`), 'utf8'); } catch { return []; }
-  const used = new RegExp(`^use ${folder.replaceAll('-', '_')}(?: as |::)([^;]+);$`, 'm').exec(appRoot)?.[1];
-  return used?.match(/\w+/g) ?? [];
+  const used = appRoot.matchAll(new RegExp(`^use (?:::)?${folder.replaceAll('-', '_')}(?: as |::)([^;]+);$`, 'gm'));
+  return [...used].flatMap(([, names]) => names.match(/\w+/g));
 }
 
 /**
- * The app's modules that name a crate cut from the app, as `git` names `git_calls`: rule T24 leaves that to
- * the module it was cut from, whose tests hold what the crate does.
+ * The app's modules that write the name of a crate cut from the app. Rule T24 leaves the crate itself to
+ * the root, so they are tests of its part, as `work_screen_tests` of `work-screen`.
  */
 function lendersOf(root, folder) {
   let manifest;
@@ -91,7 +91,7 @@ function dependentCrates(root, folder) {
 
 /**
  * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
- * 2,950 tests take minutes, the modules it is in or its crate was cut from. A changed file with macOS code also brings what
+ * 2,950 tests take minutes, the modules it is in or that have its crate's name. A changed file with macOS code also brings what
  * uses it directly: the parts of the app's modules that name its module or crate, and the crates built
  * on its crate. A part is a module inside a module: one file of `git` that names `vault` brings
  * `git::document`, not the tests of all of `git`, which take half of the app's time. A data file of a

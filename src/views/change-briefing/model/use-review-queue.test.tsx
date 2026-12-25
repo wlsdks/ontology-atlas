@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CitedCode } from '@/shared/contract/git';
+import type { CitedCode } from '@/shared/contract/document-recheck';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { RecheckRow } from './recheck';
 import type { RecheckTriage, TierName } from './recheck-triage';

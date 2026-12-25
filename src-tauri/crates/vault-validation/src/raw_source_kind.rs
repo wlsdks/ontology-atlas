@@ -14,7 +14,7 @@ const NODE_KINDS: [&str; 5] = ["project", "domain", "capability", "element", "do
 /// What is wrong with the files under `sources/`: one that claims a kind, then a name two files share.
 pub fn raw_source_issues(root: &VaultRoot) -> Vec<(String, Issue)> {
     let mut found = kinds_under_sources(root);
-    found.extend(source_collision_findings(&root.raw_source_paths()));
+    found.extend(source_collision_findings(&root.raw_source_paths().paths));
     found
 }
 

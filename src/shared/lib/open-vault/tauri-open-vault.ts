@@ -22,7 +22,7 @@ import {
 } from './open-vault-protocol';
 
 /**
- * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
+ * The only caller of the `open_vault_*` commands (`src-tauri/crates/vault-screens/src/open_vault/`). Outside the app a
  * layout request, a name filter, a near-title check, a project or a documents ranking, a question
  * of the desk and an open reject with `no-runtime`.
  */

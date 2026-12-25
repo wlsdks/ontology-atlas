@@ -23,7 +23,7 @@ pnpm evaluate:wiki -- --regrade=/tmp/wiki-qwen.json --out=/tmp/wiki-qwen-regrade
 ```
 
 Every turn is the app's own Compile turn, run through an ignored Rust test
-(`src-tauri/src/llm/agent_turn/compile/evaluation_tests.rs`), so the first run
+(`src-tauri/crates/vault-agent/src/llm/agent_turn/compile/evaluation_tests.rs`), so the first run
 builds the app's tests. Without `--model`, a scripted oracle on a loopback port
 answers that turn, and the approval/apply machinery applies its proposal. This
 checks that the expected revision is possible; it is not a model result. With

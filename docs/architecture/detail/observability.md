@@ -29,7 +29,7 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`.
 | File-watcher targets are switched off "so paths never reach the log" | VERIFIED `lib.rs:111-122` |
 | A panic is written to `panic.log` by a hook that never touches the logger | VERIFIED `app_shell/app_log.rs:90-102` |
 | The plugin can keep all, one, or some old files | VERIFIED `tauri-plugin-log-2.9.0/src/lib.rs:124-131` |
-| The act log of cleanup: time, action, branch, sha, "Never a path" | then `work_status/cleanup/act_log.rs`; now the act log of `crates/act-door` |
+| The act log of cleanup: time, action, branch, sha, "Never a path" | then `worktree-cleanup/src/cleanup/act_log.rs`; now the act log of `crates/act-door` |
 | The tool server writes `activity.jsonl` in the vault; an LLM transfer writes `llm-audit.jsonl` | public contracts; unchanged |
 
 MEASURED at `7cfd84fb46`, app crate, production text: 15 `log::error!`, 37 `warn!`, 26 `info!`,

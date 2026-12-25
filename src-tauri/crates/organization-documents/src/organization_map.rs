@@ -1,7 +1,7 @@
 //! The organization map's placement (`docs/specs/2026-12-04-organization-map.md`): the folder's
 //! graph laid out by unit by `map_layout::layout_by_unit`, with the positions the screen already
 //! shows held where they are, and what each unit's hub captions; and Find over the map's titles by
-//! the app's name matcher. The app's commands (`src-tauri/src/organization/map.rs`) read the
+//! the app's name matcher. The app's commands (`src-tauri/crates/vault-screens/src/organization/map.rs`) read the
 //! folder and call these.
 
 use std::collections::{HashMap, HashSet};

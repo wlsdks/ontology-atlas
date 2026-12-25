@@ -1,5 +1,5 @@
 // Generated from the Rust types; do not edit. Regenerate with
-// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens --lib generated_types`.
 
 export interface OrganizationOperations {
   /** One taught job: the words that stand in its file, and the parts of it that are not read. */

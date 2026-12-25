@@ -69,5 +69,9 @@ the reason.
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.
 - Chats inside Atlas, Codex and other agents are not counted.
 - It answers nothing: approving and typing stay where they are.
-- Closing the window still quits Atlas, and the icon goes with it.
+- Closing the window still quits Atlas, and the icon goes with it. A build made with
+  `ATLAS_PUBLIC_STAYS_AFTER_CLOSING=on` stays instead, and no release is one yet. There a line under the
+  icon says so at the first closing, **Settings › General › When you close the window** brings the old way
+  back, and a session that waits for five minutes is told once by a notice that names its project. None is
+  sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the system.
 - Windows and Linux have no such item.

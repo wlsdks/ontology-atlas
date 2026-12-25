@@ -111,7 +111,7 @@ test("payload contract · briefing requires its rendered surface, including sour
 });
 
 test("briefing probe requires the visible repository action in either repository state", () => {
-  const probe = readFileSync(new URL("../../src-tauri/src/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
+  const probe = readFileSync(new URL("../../src-tauri/src/app_shell/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
   for (const repository of ["Choose repository", "ontology-atlas"]) {
     const dom = new JSDOM(`<main data-briefing-surface><header><h1>Briefing</h1><span>Prototype</span><button>${repository}</button><button data-testid="briefing-settings">Settings</button></header></main>`, { url: "https://localhost/ko/changes/", runScripts: "outside-only" });
     dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 100, height: 30 });
@@ -131,7 +131,7 @@ test("briefing probe requires the visible repository action in either repository
 });
 
 test("navigation probe reports the rail's map and Library links, whatever a link elsewhere says", () => {
-  const probe = readFileSync(new URL("../../src-tauri/src/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
+  const probe = readFileSync(new URL("../../src-tauri/src/app_shell/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
   const dom = new JSDOM('<nav><a href="/ko/topology/?focus=main">Map</a><a href="/ko/library/">Library</a></nav><main><a href="/ko/docs/">Ontology</a></main>', { url: "https://localhost/ko/topology/", runScripts: "outside-only" });
   Object.defineProperty(dom.window.HTMLElement.prototype, "innerText", { get() { return this.textContent; } });
   const markers = () => JSON.parse(dom.window.eval(probe)).markers;
@@ -484,7 +484,7 @@ test("payload contract · the engine it requires is the one the map and the app'
   // The map renamed its engine once and this contract kept the old name: every installed-app run
   // on Windows failed and the macOS canvas proof was skipped. Both other copies are read here.
   const map = readFileSync("src/widgets/ontology-map/ui/OntologyMap.tsx", "utf8");
-  const probe = readFileSync("src-tauri/src/webview_verify/dom_marker_probe.js", "utf8");
+  const probe = readFileSync("src-tauri/src/app_shell/webview_verify/dom_marker_probe.js", "utf8");
   assert.match(map, new RegExp(`data-map-engine="${ONTOLOGY_MAP_ENGINE}"`));
   assert.match(probe, new RegExp(`topologyMapEngine !== "${ONTOLOGY_MAP_ENGINE}"`));
 });

@@ -4,7 +4,7 @@ import { PRODUCT_DISCIPLINE } from '@/features/vault-agent/model/system-prompt';
 import { NEXT_STEP_MAX_CHARS } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 /**
- * The app's runner (`src-tauri/src/llm/agent_turn/next_step.rs`) lifts the `NEXT:` line onto a chip,
+ * The app's runner (`src-tauri/crates/vault-agent/src/llm/agent_turn/next_step.rs`) lifts the `NEXT:` line onto a chip,
  * so only the `PRODUCT_DISCIPLINE` instruction shapes it. The cap it quotes is the runner's own, and
  * the example must fit the chip whole; no sentence is pinned.
  */

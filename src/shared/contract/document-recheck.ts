@@ -1,0 +1,85 @@
+// Generated from the Rust types; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p document-recheck --lib generated_types`.
+
+export interface DocumentRecheckOperations {
+  /** For each document of a map, the code lines it gives as its evidence and how many of them changed since it was last checked. */
+  cited_code: { kind: 'fetch'; input: CitedCodeInput; output: Array<CitedCode>; code: 'cited-code-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+}
+
+export type AskedDocument = {
+/**
+ * Vault-relative.
+ */
+document: string,
+/**
+ * The connected code folder its files are in; `null` for the repository around the vault.
+ */
+source?: string | null, };
+
+/**
+ * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
+ * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
+ * does not answer would freeze the window.
+ */
+export type AskedVault = string;
+
+export type CitedCode = { document: string,
+/**
+ * What the document on disk says above its first section; `null` when it says nothing there or
+ * the lines were not asked for.
+ */
+says: string | null,
+/**
+ * When the document last changed, which is when its places were last held to be right.
+ */
+comparedAt: Moment | null,
+/**
+ * In the order the document cites them; empty for one that cites no line.
+ */
+places: Array<CitedPlace>, };
+
+export type CitedCodeInput = { vaultPath: AskedVault, documents: Array<AskedDocument>, withLines: boolean, };
+
+export type CitedPlace = {
+/**
+ * Its name and lines when the document was last checked.
+ */
+path: string, start: Count, end: Count,
+/**
+ * Its name now; `null` for a file that is gone.
+ */
+pathNow: string | null,
+/**
+ * Of those lines, how many are no longer there as they were.
+ */
+changed: Count,
+/**
+ * Lines written between them, in place of none.
+ */
+added: Count,
+/**
+ * The lines and what stands in their place, as one hunk of a diff, which removes and adds
+ * nothing where they stayed the same; `null` when they were not asked for or may not be shown.
+ */
+patch: string | null,
+/**
+ * The commit that took the file away; `null` for one that is there, and without the lines.
+ */
+removedBy: RemovingCommit | null,
+/**
+ * The code reader refuses the file, or its text may hold a secret.
+ */
+refused: boolean, };
+
+/**
+ * How many.
+ */
+export type Count = number;
+
+/**
+ * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
+ * in `At`.
+ */
+export type Moment = string;
+
+export type RemovingCommit = { commit: string, subject: string, committedAt: Moment, };

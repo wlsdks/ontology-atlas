@@ -10,7 +10,7 @@
  * fails silently as "no update".
  * Each macOS entry names the oldest macOS its build opens on (`minimum_system_version`), read
  * from `tauri.conf.json`; the app skips an update its macOS could not open
- * (`src-tauri/src/update_offer.rs`). The updater plugin ignores fields it does not know.
+ * (`src-tauri/src/app_shell/update_offer.rs`). The updater plugin ignores fields it does not know.
  * A release that carries the Linux packages adds one entry per installer, each signed by `sign-linux`.
  */
 

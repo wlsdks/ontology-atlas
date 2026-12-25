@@ -55,6 +55,32 @@ test('the build inputs are the workspace manifest, the lock and the sources of t
   ]);
 });
 
+test("a crate only a crate's own tests name is no build input, and one the program links too is", () => {
+  plant('src-tauri/crates/test-settings/Cargo.toml');
+  plant('src-tauri/crates/test-settings/src/lib.rs');
+  const manifest = (text) => plant('src-tauri/crates/map-layout/Cargo.toml', text);
+  const named = () => siteDataBuildInputs(root).some((file) => file.includes('test-settings'));
+  const digestMoves = () => {
+    plant('src-tauri/crates/test-settings/src/lib.rs', 'one');
+    const before = siteDataInputsDigest(root);
+    plant('src-tauri/crates/test-settings/src/lib.rs', 'two');
+    return siteDataInputsDigest(root) !== before;
+  };
+  const dependency = 'test-settings = { path = "../test-settings" }';
+  for (const tests of ['[dev-dependencies]', "[target.'cfg(unix)'.dev-dependencies]"]) {
+    manifest(`${tests}\n${dependency}\n`);
+    assert.deepEqual([named(), digestMoves()], [false, false], tests);
+    manifest(`${tests}\ntempfile = "3"\n\n[dependencies]\n${dependency}\n`);
+    assert.deepEqual([named(), digestMoves()], [true, true], `${tests}, then [dependencies]`);
+    manifest(`[dependencies]\n${dependency}\n\n${tests}\n${dependency}\n`);
+    assert.equal(named(), true, `[dependencies] and ${tests}`);
+  }
+  manifest('[dev-dependencies.test-settings]\npath = "../test-settings"\n');
+  assert.equal(named(), false);
+  manifest('[target.\'cfg(unix)\'.dependencies.test-settings]\npath = "../test-settings"\n');
+  assert.equal(named(), true);
+});
+
 test('a missing program is refused with the build command', () => {
   const refusal = siteDataRefusal(root, 'darwin');
   assert.match(refusal, /is not built/);
@@ -63,7 +89,7 @@ test('a missing program is refused with the build command', () => {
 
 test('a program older than one of its sources is refused naming that source and the build command', () => {
   for (const file of siteDataBuildInputs(root)) dated(file, 1_000);
-  const program = plant('src-tauri/target/local/site-data');
+  const program = plant('src-tauri/target/debug/site-data');
   dated(program, 2_000);
   assert.equal(siteDataRefusal(root, 'darwin'), null);
 
@@ -75,7 +101,7 @@ test('a program older than one of its sources is refused naming that source and 
 
 test('a newer test file, example or note does not make the program stale', () => {
   for (const file of siteDataBuildInputs(root)) dated(file, 1_000);
-  dated(plant('src-tauri/target/local/site-data'), 2_000);
+  dated(plant('src-tauri/target/debug/site-data'), 2_000);
   for (const relative of [
     'src-tauri/crates/site-data/tests/program.rs',
     'src-tauri/crates/site-data/README.md',

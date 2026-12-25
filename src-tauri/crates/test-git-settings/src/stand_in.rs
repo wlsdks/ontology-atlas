@@ -184,6 +184,19 @@ fn first_run(program: &Path, limit: Duration) {
     assert!(ended.success(), "the stand-in's first run failed: {ended}");
 }
 
+/// Shell lines that wait for the file `flag`, for a stand-in whose answer the test holds back. Code
+/// that never ends its program leaves the end to the stand-in: it also ends when the flag's folder
+/// goes, as it does with its test, and after 3,000 looks, which take over a minute.
+pub fn until_flagged(flag: &Path) -> String {
+    let folder = flag.parent().expect("a flag lies in a folder");
+    format!(
+        "looks=0\nwhile [ ! -e '{}' ]; do\n  [ -d '{}' ] && [ $looks -lt 3000 ] || exit 70\n  \
+         looks=$((looks + 1))\n  /bin/sleep 0.02\ndone",
+        flag.display(),
+        folder.display()
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::MetadataExt;
@@ -251,5 +264,18 @@ mod tests {
         fs::write(&program, "#!/bin/sh\nexec sleep 30\n").expect("the program is written");
         fs::set_permissions(&program, Permissions::from_mode(0o755)).expect("it is runnable");
         first_run(&program, Duration::from_millis(300));
+    }
+
+    /// The test that forgot to raise the flag is gone with its folder; no program stays behind it.
+    #[test]
+    fn a_stand_in_that_waits_ends_with_its_folder() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let elsewhere = tempfile::tempdir().expect("a folder");
+        let program = elsewhere.path().join("program");
+        write_stand_in(&program, &until_flagged(&folder.path().join("go")));
+        let mut waits = Command::new(&program).spawn().expect("the stand-in runs");
+        assert!(waits.try_wait().expect("its state").is_none());
+        drop(folder);
+        assert_eq!(waits.wait().expect("its end").code(), Some(70));
     }
 }

@@ -1,9 +1,9 @@
 #![expect(
     clippy::disallowed_types,
     reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
-              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+              holds only the agent turn's tree, which denies it again (`crates/vault-agent/src/llm/agent_turn.rs`)"
 )]
-// `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
+// `unsafe` lives only in `app_shell/system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
 // descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
 // outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
@@ -13,78 +13,88 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-#[cfg(unix)]
-use ::confined_files::directory_handles;
-#[cfg(unix)]
-use ::confined_files::folder_entries as confined_files;
-use ::confined_files::verbatim;
-use atlas_contract::coded_error;
-use connected_code::{code_reader, harness_source};
 #[cfg(test)]
+use ::confined_files::verbatim;
+use agent_harness::{agent_files, harness_improve, harness_scopes};
+use agent_hosting::{acp, connectors};
+use atlas_contract::coded_error;
+use connected_code::code_reader;
+use document_recheck::KeptDates;
+#[cfg(all(test, unix))]
 use git_calls::test_git;
+#[cfg(target_os = "macos")]
+use git_calls::worktree_places::worktree_folders;
+use git_calls::{
+    base_line::base_line,
+    code_sources::can_be_committed,
+    kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
+    repo::find_repo_root,
+    runner::{end_runs, environment_before_hardening},
+};
+use git_history::ToolReplies;
+#[cfg(test)]
+use git_review::changed_file_count;
+use git_review::is_picture;
 use granted_vault as vault;
 use machine_calls::home;
-use model_calls::llm_audit;
+#[cfg(test)]
+use model_calls::http::USER_AGENT;
+use model_calls::meaning;
+use shown_changes::withheld::{PrivateName, TextOfTask};
+use source_library::{library, project_source};
 use std::io::Write;
 use std::sync::Arc;
+use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
+use vault_archives::{
+    analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
+};
+use vault_screens::{open_vault, organization, source_search, source_text};
 
+// All the updater may ask of the network: one GET.
+use model_calls::{
+    fetch::Get,
+    http::{Flow, Receive, Stop},
+};
+
+#[cfg(test)]
+use ::test_folder;
+use ::workarounds;
+#[cfg(all(test, unix))]
+use ::workarounds::operations as fix_operations;
 use changed_file::Withheld;
-use git::PrivateName;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
+use work_screen::{harness_conflicts, work_status};
+// The stand-in programs of the tests, under the name they had here.
+#[cfg(all(test, unix))]
+use test_git_settings as test_program;
 
-mod acp;
 #[cfg(test)]
 #[cfg(unix)]
 mod act_crash_tests;
-mod agent_files;
-mod agent_setup;
-mod agent_undo;
-mod analysis_archive;
 mod app_shell;
-mod automations;
-mod blocking;
-mod child_process;
-mod compositions;
-mod connectors;
-mod features;
-mod git;
-mod gray_area;
-mod harness_conflicts;
-mod harness_improve;
-mod harness_scopes;
-mod jev;
-mod library;
-mod llm;
-mod lower_hex {
-    pub(crate) use ::confined_files::hex_digest as lower_hex;
-}
 #[cfg(test)]
 mod area_crates;
-mod meaning_transition_archive;
-mod open_vault;
-mod organization;
-mod project_source;
-mod rfc3339;
-mod secrets;
-mod source_search;
-mod source_text;
-#[allow(unsafe_code)]
-mod system_calls;
+mod compositions;
+mod features;
 #[cfg(test)]
-mod test_folder;
-#[cfg(all(test, unix))]
-mod test_program;
+mod keychain_scan;
+#[cfg(test)]
+mod layout_golden_tests;
+#[cfg(test)]
+mod library_bindings_tests;
+#[cfg(test)]
+mod model_commands_tests;
+#[cfg(test)]
+mod no_console;
 mod transports;
 #[cfg(test)]
+mod tree_facts_bindings_tests;
+#[cfg(test)]
 mod unsafe_confined;
-mod update_install;
-mod update_offer;
-mod vault_agent_tools;
-mod webview_verify;
-mod work_status;
-mod workarounds;
+#[cfg(test)]
+mod work_screen_tests;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -100,39 +110,45 @@ use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
 use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
+use app_shell::webview_verify::stays_out_of_sight;
+use app_shell::webview_verify::{
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
+    map_entry_diagnostic, starts_without_a_window, write_verify_line,
+};
+#[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
     GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use git::run_source_git;
-use vault::VaultWatcherState;
-#[cfg(target_os = "macos")]
-use webview_verify::stays_out_of_sight;
-pub(crate) use webview_verify::write_verify_line;
-use webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
-    map_entry_diagnostic, starts_without_a_window,
-};
+use vault::{VaultWatcherState, WatchListeners};
 
+// A release whose keys go to the store in memory would lose each of them as it quits.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!model_calls::secrets::KEYS_STAND_IN);
 // A release that has the vault's `test-hooks` would open a folder nobody granted.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!vault::launch::GRANTS_STAND_IN);
 // One that has the crate's `test-hooks` would look for the Git of a test.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!git_calls::GIT_STANDS_IN);
+// One that has the crate's `test-hooks` would say that a sign-in is gone while the keychain keeps it.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!acp::isolation::KEYCHAIN_STANDS_IN);
 
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
     select: app_shell::select_in_finder,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 /// Explorer and Linux file managers open the parent with the folder selected.
 #[cfg(not(target_os = "macos"))]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::reveal_in_file_manager,
     select: app_shell::reveal_in_file_manager,
+    open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
@@ -140,9 +156,11 @@ fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
-    work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+    work_status::register(catalogue, &work_status::Owners::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
-    git::operations::register(catalogue, &git::reads::Reads::of(app));
+    document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
+    git_history::operations::register(catalogue, &git_history::reads::Reads);
+    git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(
         catalogue,
         &vault::reads::Reads::beside(
@@ -186,7 +204,7 @@ fn register_operations<R: tauri::Runtime>(
                 }
             }),
             WHAT_IS_SECRET,
-            crate::git::is_picture,
+            is_picture,
             STARTED_WORK.environment,
         ),
     );
@@ -201,6 +219,40 @@ fn register_operations<R: tauri::Runtime>(
             app.state::<started_work::StartedWork>().inner().clone(),
         ),
     );
+}
+
+/// The conversations with agents, as Work status asks after them.
+struct HostedByAtlas<R: tauri::Runtime>(tauri::AppHandle<R>);
+
+impl<R: tauri::Runtime> work_status::running::AtlasAgents for HostedByAtlas<R> {
+    fn hosted_agents(&self) -> Vec<work_status::running::HostedAgent> {
+        let hosted = self.0.state::<AcpSessions>().hosted_agents().into_iter();
+        let as_told = hosted.map(|agent| work_status::running::HostedAgent {
+            key: agent.key,
+            runtime_id: agent.runtime_id,
+            folder: agent.folder,
+        });
+        as_told.collect()
+    }
+
+    fn ended_lately(&self) -> Vec<machine_calls::process_key::ProcessKey> {
+        self.0.state::<AcpSessions>().ended_lately()
+    }
+
+    fn open_task_folders(&self) -> Vec<(std::path::PathBuf, String)> {
+        let started = self.0.try_state::<started_work::StartedWork>();
+        started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
+    }
+}
+
+fn needs_of_running<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> work_status::running::NeedsOfRunning {
+    work_status::running::NeedsOfRunning {
+        agents: Arc::new(HostedByAtlas(app.clone())),
+        #[cfg(not(windows))]
+        turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),
+    }
 }
 
 fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
@@ -288,12 +340,22 @@ const DEFAULT_APP_LOCALE: &str = "en";
 const MALLOC_LARGE_CACHE_ENV: &str = "MallocLargeCache";
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::meaning::is_embed_worker(args)
+    meaning::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::meaning::run_embed_worker()
+    meaning::run_embed_worker()
+}
+
+/// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
+/// say that a key is saved, and lose it on quitting.
+fn refuse_a_store_in_memory() {
+    let is_in_memory = model_calls::secrets::KEYS_STAND_IN;
+    assert!(
+        !is_in_memory,
+        "this build is for tests and keeps no keys: start the app with `pnpm desktop:dev`"
+    );
 }
 
 #[expect(
@@ -304,13 +366,14 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
-    secrets::refuse_a_store_in_memory();
+    refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
     git_calls::refuse_the_git_of_a_test();
+    acp::isolation::refuse_the_keychain_of_a_test();
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
-    system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
+    app_shell::system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
-        system_calls::environment::set_before_any_thread(
+        app_shell::system_calls::environment::set_before_any_thread(
             "PATH",
             acp::detection::search_path::sanitized_process_path(&path),
         );
@@ -318,16 +381,16 @@ pub fn run() {
     // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
     #[cfg(target_os = "linux")]
     if app_shell::webkit_graphics::would_paint_a_blank_window() {
-        system_calls::environment::set_before_any_thread(
+        app_shell::system_calls::environment::set_before_any_thread(
             app_shell::webkit_graphics::WEBKIT_DMABUF_ENV,
             "1",
         );
     }
     // Before the first webview, which reads these settings once.
     #[cfg(target_os = "macos")]
-    system_calls::macos::typed_text::keep_typed_text_as_typed();
+    app_shell::system_calls::macos::typed_text::keep_typed_text_as_typed();
     // Before the updater plugin's first check, which builds a client of its own.
-    llm::install_tls_provider();
+    model_calls::http::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
     if starts_without_a_window() {
@@ -414,17 +477,22 @@ pub fn run() {
         .plugin(
             tauri_plugin_updater::Builder::new()
                 .default_version_comparator(|current, remote| {
-                    update_offer::offers_update(&current, &remote.version)
+                    app_shell::update_offer::offers_update(&current, &remote.version)
                 })
                 .build(),
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::telling(open_vault::folder_changed))
+        .manage(VaultWatcherState::telling(WatchListeners {
+            note_watching: vault_search::launch::note_watching,
+            note_changes: vault_search::launch::note_changes,
+            tell_held: open_vault::folder_changed,
+        }))
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
-            clear_kept_indexes: git::clear_kept_indexes,
+            delete_search_index: vault_search::launch::delete_index,
+            clear_kept_indexes,
             chosen_projects,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
@@ -447,7 +515,7 @@ pub fn run() {
         .manage(acp::launch::codex_config::FindServerProgram(
             agent_setup::program_for_agents,
         ))
-        .manage(std::sync::Arc::<git::KeptDates>::default())
+        .manage(std::sync::Arc::<KeptDates>::default())
         .manage(source_search::SourceSearches::default())
         .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
@@ -461,6 +529,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
+        .manage(ToolReplies(vault_agent_tools::replies_sent_in))
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
@@ -470,9 +539,7 @@ pub fn run() {
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
-                webview
-                    .state::<app_shell::closed_window::ClosedWindow>()
-                    .forget_page();
+                app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 let conversations = acp::conversations::Conversations::of(webview.app_handle());
@@ -499,13 +566,13 @@ pub fn run() {
         })
         .setup(move |app| {
             if let Ok(cache) = app.path().app_cache_dir() {
-                app.manage(git::PageIndexes::inside(&cache));
+                app.manage(PageIndexes::inside(&cache));
             }
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
             vault::launch::initialize(app_data.as_deref(), FILE_BROWSER, |folder| {
-                git::find_repo_root(folder).ok().flatten()
+                find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
@@ -526,14 +593,14 @@ pub fn run() {
                     .keep_in(&store);
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
-                let launched = webview_verify::launch_folders();
+                let launched = app_shell::webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 let launching = app.handle().clone();
                 std::thread::spawn(move || {
-                    git::sweep_kept_indexes(&launching);
+                    sweep_kept_indexes(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     acp::isolation::end_copy_at_start(&app_data);
@@ -547,7 +614,7 @@ pub fn run() {
                 );
             }
 
-            update_install::grant_in_place_install(
+            app_shell::update_install::grant_in_place_install(
                 app.handle(),
                 tauri::utils::platform::bundle_type().as_ref(),
             )?;
@@ -569,7 +636,7 @@ pub fn run() {
                         lists: work_status::every_home,
                         chosen: vault::chosen_folders,
                         worktrees_of: |folder| {
-                            let worktrees = git::worktree_folders(folder).into_iter();
+                            let worktrees = worktree_folders(folder).into_iter();
                             worktrees.map(|(folder, _)| folder).collect()
                         },
                         when_switched: work_status::when_switched,
@@ -579,6 +646,10 @@ pub fn run() {
                         },
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
+                        },
+                        is_in_front: |app| {
+                            let window = app.get_webview_window(MAIN_WINDOW_LABEL);
+                            window.is_some_and(|it| it.is_focused().unwrap_or(false))
                         },
                         data_folder,
                     },
@@ -614,7 +685,7 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(
+                app_shell::webview_verify::spawn_webview_verify(
                     &window,
                     vault::launch::grant_launch_vault_root,
                 );
@@ -632,9 +703,9 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
-            update_offer::update_required_system_version,
-            update_install::update_install_target,
-            update_install::update_download_package,
+            app_shell::update_offer::update_required_system_version,
+            app_shell::update_install::update_install_target,
+            app_shell::update_install::update_download_package,
             acp::runtime::acp_node_plan,
             acp::runtime::acp_install_node,
             acp::runtime::acp_install_plan,
@@ -712,12 +783,12 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_conflicts::harness_conflicts_read,
-            workarounds::workarounds_read,
-            workarounds::workarounds_fix_start,
-            workarounds::workarounds_fix_list,
-            workarounds::workarounds_fix_check_prepare,
-            workarounds::workarounds_fix_judge,
-            workarounds::workarounds_map_folder_brief,
+            workarounds::commands::workarounds_read,
+            workarounds::commands::workarounds_fix_start,
+            workarounds::commands::workarounds_fix_list,
+            workarounds::commands::workarounds_fix_check_prepare,
+            workarounds::commands::workarounds_fix_judge,
+            workarounds::commands::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,
@@ -727,22 +798,22 @@ pub fn run() {
             project_source::screen::measure_project_source,
             project_source::continuity::inspect_project_source_continuity,
             vault::commands::list_vault_directory,
-            vault::commands::vault_index_status,
-            vault::commands::vault_index_sync,
-            vault::commands::vault_index_search,
-            vault::commands::vault_index_clear,
+            vault_search::commands::vault_index_status,
+            vault_search::commands::vault_index_sync,
+            vault_search::commands::vault_index_search,
+            vault_search::commands::vault_index_clear,
             vault::commands::vault_index_forget,
             vault::commands::last_place_read,
             vault::commands::last_place_write,
-            vault::commands::vault_vectors_probe,
-            vault::commands::vault_vectors_status,
-            vault::commands::vault_vectors_prepare,
-            vault::commands::vault_vectors_stop,
-            vault::commands::vault_vectors_warm,
-            vault::commands::vault_vectors_search,
-            vault::commands::vault_vectors_delete,
-            vault::commands::vault_vectors_delete_model,
-            vault::commands::vault_vectors_reveal_model,
+            vault_search::commands::vault_vectors_probe,
+            vault_search::commands::vault_vectors_status,
+            vault_search::commands::vault_vectors_prepare,
+            vault_search::commands::vault_vectors_stop,
+            vault_search::commands::vault_vectors_warm,
+            vault_search::commands::vault_vectors_search,
+            vault_search::commands::vault_vectors_delete,
+            vault_search::commands::vault_vectors_delete_model,
+            vault_search::commands::vault_vectors_reveal_model,
             vault::commands::read_vault_text_file,
             vault::commands::read_vault_binary_file,
             source_search::search_source_units,
@@ -769,9 +840,9 @@ pub fn run() {
             organization::flow::organization_flow,
             organization::today::organization_today,
             organization::today::organization_certainty,
-            automations::list_automations,
-            automations::ready_made_automations,
-            automations::add_ready_made_automation,
+            automations::commands::list_automations,
+            automations::commands::ready_made_automations,
+            automations::commands::add_ready_made_automation,
             automations::map_check::run_map_check,
             automations::map_check::stop_map_check,
             automations::map_check::map_check_may_start,
@@ -829,9 +900,9 @@ pub fn run() {
             library::file_hashing::hash_vault_files,
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
-            gray_area::read_gray_area_evidence,
-            gray_area::preview_gray_area_scope,
-            gray_area::check_gray_area_evidence,
+            gray_area::commands::read_gray_area_evidence,
+            gray_area::commands::preview_gray_area_scope,
+            gray_area::commands::check_gray_area_evidence,
             library::source_picker::pick_source_files,
             library::note_vault::pick_note_vault,
             library::note_vault::scan_note_vault,
@@ -871,86 +942,86 @@ pub fn run() {
             open_vault::commands::open_vault_doc_dates,
             open_vault::commands::open_vault_tree_facts,
             app_shell::app_log::log_webview_error,
-            secrets::secret_set,
-            secrets::secret_status,
-            secrets::secret_clear,
+            llm::commands::secret_set,
+            llm::commands::secret_status,
+            llm::commands::secret_clear,
             jev::jev_secret_set,
             jev::jev_secret_status,
             jev::jev_secret_clear,
             jev::jev_judge,
             llm::commands::secret_verify,
-            llm::commands::source_model_verify,
-            llm::commands::source_model_capacity,
-            git::commands::source_briefing_chat,
+            git_history::commands::source_model_verify,
+            git_history::commands::source_model_capacity,
+            git_history::commands::source_briefing_chat,
             llm::commands::agent_turn,
             llm::commands::agent_turn_gate,
             llm::commands::compile_turn,
             llm::commands::llm_chat_prepare,
             llm::commands::llm_chat_cancel,
-            git::commands::git_status,
-            git::commands::git_enclosing_repository,
-            git::commands::git_init_project,
-            git::commands::git_probe,
-            git::commands::git_init,
-            git::commands::git_set_remote,
-            git::commands::git_push_only,
-            git::commands::git_history,
-            git::commands::git_change_briefing,
-            git::commands::git_change_briefing_patch,
-            git::commands::git_source_briefing,
-            git::commands::git_source_briefing_patch,
-            git::commands::git_change_release_span,
-            git::commands::git_source_release_span,
-            git::commands::git_change_releases,
-            git::commands::git_source_releases,
-            git::commands::git_change_release_walk,
-            git::commands::git_source_release_walk,
-            git::commands::git_briefing_repositories,
-            git::commands::git_briefing_public_repositories,
-            git::commands::git_briefing_public_inventory,
-            git::commands::git_briefing_pull_descriptions,
-            git::commands::git_briefing_saved_pull_descriptions,
-            git::commands::git_briefing_clear_saved_pulls,
-            git::commands::summary_freshness,
-            git::commands::git_recheck_state,
-            git::commands::git_recheck_diffs,
-            git::commands::git_recheck_marks_hold,
-            git::commands::git_uncommitted_paths,
-            git::commands::git_recheck_commit,
-            git::commands::git_recheck_recover,
-            git::commands::git_recheck_undo,
-            git::commands::git_recheck_causes,
-            git::commands::git_diff,
-            git::commands::git_commit_diff,
-            git::commands::git_repository_changes,
-            git::commands::git_file_lines,
-            git::commands::git_changed_file_count,
-            git::commands::git_commit_chosen,
-            git::commands::git_commit_stop,
-            git::commands::git_open_in_editor,
-            git::commands::git_held_texts,
-            git::commands::git_held_text,
-            git::commands::git_put_back,
-            git::commands::git_discard_ask,
-            git::commands::git_discard,
-            git::commands::git_show_trashed,
-            git::commands::git_stopped,
-            git::commands::git_conflict_lines,
-            git::commands::git_conflict_image,
-            git::commands::git_conflict_settle,
-            git::commands::git_merge_finish,
-            git::commands::git_merge_abort_ask,
-            git::commands::git_merge_abort,
-            git::commands::git_incoming,
-            git::commands::git_identity,
-            git::commands::git_identity_set,
-            git::commands::git_identity_undo,
-            git::commands::git_repository_history,
-            git::commands::git_repository_commit,
-            git::commands::git_pull,
-            git::commands::git_fetch,
-            git::commands::git_restore_file,
-            git::commands::git_document_diff,
+            git_history::commands::git_status,
+            git_history::commands::git_enclosing_repository,
+            git_history::commands::git_init_project,
+            git_history::commands::git_probe,
+            git_history::commands::git_init,
+            git_review::commands::git_set_remote,
+            git_review::commands::git_push_only,
+            git_history::commands::git_history,
+            git_history::commands::git_change_briefing,
+            git_history::commands::git_change_briefing_patch,
+            git_history::commands::git_source_briefing,
+            git_history::commands::git_source_briefing_patch,
+            git_history::commands::git_change_release_span,
+            git_history::commands::git_source_release_span,
+            git_history::commands::git_change_releases,
+            git_history::commands::git_source_releases,
+            git_history::commands::git_change_release_walk,
+            git_history::commands::git_source_release_walk,
+            git_history::commands::git_briefing_repositories,
+            git_history::commands::git_briefing_public_repositories,
+            git_history::commands::git_briefing_public_inventory,
+            git_history::commands::git_briefing_pull_descriptions,
+            git_history::commands::git_briefing_saved_pull_descriptions,
+            git_history::commands::git_briefing_clear_saved_pulls,
+            document_recheck::commands::summary_freshness,
+            document_recheck::commands::git_recheck_state,
+            document_recheck::commands::git_recheck_diffs,
+            document_recheck::commands::git_recheck_marks_hold,
+            document_recheck::commands::git_uncommitted_paths,
+            document_recheck::commands::git_recheck_commit,
+            document_recheck::commands::git_recheck_recover,
+            document_recheck::commands::git_recheck_undo,
+            document_recheck::commands::git_recheck_causes,
+            git_history::commands::git_diff,
+            git_history::commands::git_commit_diff,
+            git_review::commands::git_repository_changes,
+            git_review::commands::git_file_lines,
+            git_review::commands::git_changed_file_count,
+            git_review::commands::git_commit_chosen,
+            git_review::commands::git_commit_stop,
+            git_review::commands::git_open_in_editor,
+            git_review::commands::git_held_texts,
+            git_review::commands::git_held_text,
+            git_review::commands::git_put_back,
+            git_review::commands::git_discard_ask,
+            git_review::commands::git_discard,
+            git_review::commands::git_show_trashed,
+            stopped_merge::commands::git_stopped,
+            stopped_merge::commands::git_conflict_lines,
+            stopped_merge::commands::git_conflict_image,
+            stopped_merge::commands::git_conflict_settle,
+            stopped_merge::commands::git_merge_finish,
+            stopped_merge::commands::git_merge_abort_ask,
+            stopped_merge::commands::git_merge_abort,
+            git_history::commands::git_incoming,
+            git_review::commands::git_identity,
+            git_review::commands::git_identity_set,
+            git_review::commands::git_identity_undo,
+            git_history::commands::git_repository_history,
+            git_history::commands::git_repository_commit,
+            git_review::commands::git_pull,
+            git_review::commands::git_fetch,
+            git_review::commands::git_restore_file,
+            git_review::commands::git_document_diff,
             agent_setup::mcp_bundled_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
@@ -970,6 +1041,7 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app");
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
+    app.manage(needs_of_running(app.handle()));
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
@@ -978,14 +1050,14 @@ pub fn run() {
         app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
     }
     app.run(|app_handle, event| {
-        let stays = app_shell::closed_window::stays();
+        let stays = app_shell::closed_window::stays(app_handle);
         let door = app_handle.state::<act_door::Door>();
         let cut_short = shut_down(shutdown_for(&event, stays), &door, || {
             // First, so that a delete under way ends before its next file and not with the drain's limit.
             work_status::build_output::stop_on_exit(app_handle);
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
-            vault::launch::stop_all_on_exit();
+            vault_search::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
             // Before the terminals: a start that is cut short clears what it made.
@@ -1047,9 +1119,9 @@ impl From<&compositions::work_changes::operations::AskedMap> for open_vault::Hel
 /// and the disk together.
 pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_file::SecretRules {
     of_the_list: &harness_conflicts::holds_secrets,
-    of_name: &|name| PrivateName::of(name).map(Withheld::from),
+    of_name: &|name| PrivateName::of(name).map(withheld_for),
     of_origin: &|changed| {
-        let text = git::TextOfTask {
+        let text = TextOfTask {
             worktree: changed.folder,
             since: changed.since,
             names: changed.names,
@@ -1064,22 +1136,20 @@ pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_fi
     },
 };
 
-impl From<PrivateName> for Withheld {
-    fn from(name: PrivateName) -> Self {
-        match name {
-            PrivateName::Secret => Self::SecretName,
-            PrivateName::LoginFile => Self::LoginFile,
-            PrivateName::Unclear => Self::UnclearName,
-        }
+fn withheld_for(name: PrivateName) -> Withheld {
+    match name {
+        PrivateName::Secret => Withheld::SecretName,
+        PrivateName::LoginFile => Withheld::LoginFile,
+        PrivateName::Unclear => Withheld::UnclearName,
     }
 }
 
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
-    environment: git::environment_before_hardening,
+    environment: environment_before_hardening,
     base_line: |read| {
-        let found = git::base_line(&|args| read(args))?;
+        let found = base_line(&|args| read(args))?;
         Some(started_work::BaseLine {
             branch: found.branch,
             reference: found.reference,
@@ -1103,7 +1173,7 @@ const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
             })
         },
         path_in: code_reader::linked_file::path_in,
-        can_be_committed: git::can_be_committed,
+        can_be_committed,
     };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
@@ -1114,7 +1184,7 @@ fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) 
     door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        finish_work(door, blocking::EXIT_DRAIN_LIMIT, git::end_runs())
+        finish_work(door, actor_kit::blocking::EXIT_DRAIN_LIMIT, end_runs())
     } else {
         CutShort::NOTHING
     }
@@ -1153,7 +1223,7 @@ pub(crate) fn prepare_main_window(app: &tauri::AppHandle) {
 fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
     match event {
         RunEvent::ExitRequested { ref api, .. }
-            if app_shell::closed_window::stays() && is_only_the_window(&event) =>
+            if app_shell::closed_window::stays(app_handle) && is_only_the_window(&event) =>
         {
             api.prevent_exit();
         }
@@ -1185,7 +1255,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::CloseRequested { api, .. },
             ..
         } if label == MAIN_WINDOW_LABEL => {
-            let stands = if app_shell::closed_window::stays() {
+            let stands = if app_shell::closed_window::stays(app_handle) {
                 app_shell::closed_window::hides(app_handle)
             } else {
                 !app_shell::quit::may_end_now(app_handle)
@@ -1211,7 +1281,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
-            if app_shell::closed_window::stays() && label == MAIN_WINDOW_LABEL {
+            if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
@@ -1260,7 +1330,7 @@ mod shutdown_tests {
         );
         assert_eq!(shutdown_for(&RunEvent::Ready, false), Shutdown::None);
         let mut stopped = false;
-        assert!(!crate::blocking::is_closing());
+        assert!(!actor_kit::blocking::is_closing());
         assert_eq!(
             shut_down(
                 shutdown_for(&RunEvent::Exit, true),
@@ -1273,7 +1343,7 @@ mod shutdown_tests {
         );
         assert!(stopped);
         assert!(
-            crate::blocking::is_closing(),
+            actor_kit::blocking::is_closing(),
             "exit returned without waiting for running file or keychain work"
         );
     }
@@ -1303,7 +1373,7 @@ mod shutdown_tests {
             CutShort::NOTHING
         );
         assert!(!stopped);
-        assert!(!crate::blocking::is_closing());
+        assert!(!actor_kit::blocking::is_closing());
     }
 
     /// The door is closed before this closure and drained after it. The tests of build output prove what
@@ -1329,8 +1399,8 @@ mod shutdown_tests {
     /// the code; `blocking`'s own test proves what the hold does.
     #[test]
     fn a_quit_waits_for_the_clean_up_of_every_install() {
-        let commands = include_str!("acp/install/setup/commands.rs");
-        let runtime = include_str!("acp/runtime.rs");
+        let commands = include_str!("../crates/agent-hosting/src/acp/install/setup/commands.rs");
+        let runtime = include_str!("../crates/agent-hosting/src/acp/runtime.rs");
         for (file, name) in [
             (commands, "acp_setup_run"),
             (runtime, "acp_install_node"),
@@ -1357,7 +1427,7 @@ mod shutdown_tests {
             .expect("the shutdown tests follow the code they pin");
         // But for the one event that is no quit, which `shutdown_for` lets pass.
         assert_eq!(code.matches("prevent_exit").count(), 1);
-        let only = "RunEvent::ExitRequested{refapi,..}ifapp_shell::closed_window::stays()&&is_only_the_window(&event)=>{api.prevent_exit();}";
+        let only = "RunEvent::ExitRequested{refapi,..}ifapp_shell::closed_window::stays(app_handle)&&is_only_the_window(&event)=>{api.prevent_exit();}";
         let code: String = code.split_whitespace().collect();
         assert!(code.contains(only));
         assert_eq!(code.matches("setups.stop_all()").count(), 1);
@@ -1372,7 +1442,7 @@ mod shutdown_tests {
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
         let code: String = code.split_whitespace().collect();
-        let the_apps_door = ".run(|app_handle,event|{letstays=app_shell::closed_window::stays();letdoor=app_handle.state::<act_door::Door>();letcut_short=";
+        let the_apps_door = ".run(|app_handle,event|{letstays=app_shell::closed_window::stays(app_handle);letdoor=app_handle.state::<act_door::Door>();letcut_short=";
         let call = ["shut_down(", "shutdown_for(&event,stays),&door,"].concat();
         assert!(
             code.contains(&[the_apps_door, &call].concat()),
@@ -1433,21 +1503,160 @@ mod startup_tests {
     fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
         let code = shipped_code();
         let hooks = [
-            "VaultWatcherState::telling(open_vault::folder_changed))",
+            "VaultWatcherState::telling(WatchListeners{\
+             note_watching:vault_search::launch::note_watching,\
+             note_changes:vault_search::launch::note_changes,\
+             tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             clear_kept_indexes:git::clear_kept_indexes,chosen_projects,})",
-            "letOk(cache)=app.path().app_cache_dir(){app.manage(git::PageIndexes::inside(&cache));}",
+             delete_search_index:vault_search::launch::delete_index,\
+             clear_kept_indexes,chosen_projects,})",
+            "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
-            "|folder|{git::find_repo_root(folder).ok().flatten()});",
-            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
-            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
-            "letlaunched=webview_verify::launch_folders();",
-            "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
+            "|folder|{find_repo_root(folder).ok().flatten()});",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,\
+             open_as_text:app_shell::open_in_editor::open_as_text,};",
+            "manage(ToolReplies(vault_agent_tools::replies_sent_in))",
+            "letlaunched=app_shell::webview_verify::launch_folders();",
+            "std::thread::spawn(move||{sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
+    }
+
+    /// What the handler list names of the scan.
+    #[test]
+    fn the_harness_scan_is_registered() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+        assert!(handler.contains("agent_files::scan_agent_files"));
+        assert!(!handler.contains("harness_source::"));
+    }
+
+    #[test]
+    fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("Tauri invoke handler");
+
+        assert!(handler.contains("project_source::inspect_project_source,"));
+    }
+
+    /// The plugin's reveal is called as a plain function, so this shows the Windows shell call
+    /// itself succeeds, by the file manager the root names. It opens a real Explorer window, so it runs
+    /// only on CI runners.
+    #[cfg(windows)]
+    #[test]
+    fn reveal_selects_a_real_vault_file_through_the_windows_shell_on_ci() {
+        if std::env::var_os("CI").is_none() {
+            return;
+        }
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-reveal-real");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("docs\\note.md"), "note").unwrap();
+        let vault = root.to_string_lossy().to_string();
+        crate::vault::launch::initialize(None, crate::FILE_BROWSER, |_| None);
+        let shown = crate::library::reveal::reveal_vault_file(vault, "docs\\note.md".into());
+        tauri::async_runtime::block_on(shown).unwrap();
+    }
+}
+
+/// The root alone names a command, so a quit in the middle of a commit is told here.
+#[cfg(test)]
+#[cfg(unix)]
+mod quit_tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+    use std::process::Command;
+    use std::task::{Context, Poll, Waker};
+    use std::time::{Duration, Instant};
+
+    use serde_json::json;
+    use tauri::async_runtime::block_on;
+
+    use super::*;
+
+    const HUNG: Duration = Duration::from_secs(25);
+
+    fn git(folder: &Path, args: &[&str]) -> String {
+        let out = Command::new("git").args(args).current_dir(folder).output();
+        String::from_utf8(out.unwrap().stdout)
+            .unwrap()
+            .trim()
+            .into()
+    }
+
+    /// The limit of a quit is over while the hook still runs.
+    #[test]
+    fn a_quit_ends_the_commit_it_cannot_wait_for_and_leaves_the_repository_as_it_was() {
+        let folder = crate::test_folder::TestFolder::new("quit-ends-a-commit");
+        test_git_settings::repository(&folder, &test_git_settings::TESTER);
+        fs::write(folder.join("one.md"), "one\n").unwrap();
+        git(&folder, &["add", "one.md"]);
+        git(&folder, &["commit", "-qm", "one"]);
+        fs::write(folder.join("one.md"), "mine\n").unwrap();
+        let hooks = folder.join(".git/test-hooks");
+        fs::create_dir_all(&hooks).unwrap();
+        let body = "echo $$ > .git/hook-pid.new; mv .git/hook-pid.new .git/hook-pid; exec sleep 60";
+        let hook = hooks.join("pre-commit");
+        fs::write(&hook, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        git(
+            &folder,
+            &["config", "core.hooksPath", &hooks.to_string_lossy()],
+        );
+        let before = git(&folder, &["rev-parse", "HEAD"]);
+
+        let vault = folder.to_string_lossy().into_owned();
+        let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
+        let shown = git_review::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = json!(shown.unwrap());
+        let stamp = shown[0]["stamp"].as_str().expect("its stamp");
+        let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);
+        let chosen = serde_json::from_value(chosen).unwrap();
+        let branch = Some("main".to_string());
+        // Asked on this thread, whose own count of what runs the quit below reads.
+        let mut committing = Box::pin(git_review::commands::git_commit_chosen(
+            vault,
+            "Mine".into(),
+            None,
+            branch,
+            chosen,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            committing.as_mut().poll(&mut context),
+            Poll::Pending
+        ));
+        let pid = folder.join(".git/hook-pid");
+        let until = Instant::now() + HUNG;
+        while !pid.exists() {
+            assert!(Instant::now() < until, "the hook never ran");
+            std::thread::yield_now();
+        }
+
+        let door = act_door::Door::without_a_log(act_door::Turns::of_the_app());
+        let cut_short = finish_work(&door, Duration::from_millis(10), end_runs());
+        assert_eq!(cut_short, CutShort::NOTHING);
+        assert_eq!(json!(block_on(committing).unwrap())["state"], "stopped");
+        let hook = fs::read_to_string(&pid).unwrap();
+        let runs = Command::new("kill").args(["-0", hook.trim()]).output();
+        assert!(!runs.unwrap().status.success(), "the hook goes on");
+        assert_eq!(git(&folder, &["rev-parse", "HEAD"]), before);
+        assert_eq!(git(&folder, &["status", "--porcelain"]), "M one.md");
+        assert!(!folder.join(".git/index.lock").exists());
     }
 }

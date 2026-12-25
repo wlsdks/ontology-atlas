@@ -1,6 +1,6 @@
 /**
  * Where an answer's `[[name]]` marks stand, so the panel can draw them as chips. Which of them count
- * as citations is the runner's decision (`src-tauri/src/llm/agent_turn/citation.rs`).
+ * as citations is the runner's decision (`src-tauri/crates/vault-agent/src/llm/agent_turn/citation.rs`).
  */
 
 /** One `[[name]]` in a paragraph: its offsets and the untrimmed name between the brackets. */

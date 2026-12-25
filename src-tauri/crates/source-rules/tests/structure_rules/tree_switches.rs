@@ -18,10 +18,12 @@ use crate::tree_names::{File, Offender, called, module_marks};
 use crate::words;
 
 /// Every Cargo feature the workspace may declare, none of them in a build that ships.
-const FEATURES: [&str; 4] = [
+const FEATURES: [&str; 5] = [
     "test-hooks",
     // The generators of the page's types: `describe` in the rule, until its crates are touched.
     "typescript",
+    // One set of switches for the tests of the crates cut from the app (`one_build_of_the_app.rs`).
+    "one-build",
     // The two that exist for measurement.
     "differential-inputs",
     "index-dir-override",

@@ -68,8 +68,8 @@ impl PageFolder for SentFolder<'_> {
         Ok(self.files.get(path).cloned())
     }
 
-    fn source_paths(&mut self) -> Result<HashSet<String>, String> {
-        Ok(self.sources.iter().cloned().collect())
+    fn source_paths(&mut self) -> Result<Option<HashSet<String>>, String> {
+        Ok(Some(self.sources.iter().cloned().collect()))
     }
 
     fn concepts(&mut self) -> Result<Vec<ConceptRecord>, String> {

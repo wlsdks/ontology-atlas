@@ -80,7 +80,7 @@ pub const LISTED: [(&str, &str); 56] = [
     ),
     // Read when the app is built.
     (
-        "ATLAS_STAYS_AFTER_CLOSING",
+        "ATLAS_PUBLIC_STAYS_AFTER_CLOSING",
         "whether this build outlives its window, which no release does yet",
     ),
     // The verification harness.
@@ -142,11 +142,11 @@ pub const LISTED: [(&str, &str); 56] = [
         "the `OATLAS_…` variables above, through one lookup",
     ),
     (
-        "ontology_atlas::acp::launch::runtime_environment",
+        "agent_hosting::acp::launch::runtime_environment",
         "the variables an agent program may inherit",
     ),
     (
-        "ontology_atlas::git::identity::settings",
+        "git_review::identity::settings",
         "whose name a commit carries and where the person's Git settings are, as Git reads them",
     ),
     (
@@ -158,7 +158,7 @@ pub const LISTED: [(&str, &str); 56] = [
         "whether a proxy is named, to say why a download failed",
     ),
     (
-        "ontology_atlas::vault_agent_tools",
+        "vault_agent::vault_agent_tools",
         "the folders of Windows the tool server is started with",
     ),
     (

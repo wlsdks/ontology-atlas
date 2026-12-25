@@ -1,3 +1,5 @@
+import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
   DEFAULT_AUDIENCE_PLAIN,
@@ -22,6 +24,16 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
     preference: definedSettingPreference(launchFolderPreference),
     valueName: choiceName('settingsScreen.launch'),
   },
+  ...(staysAfterClosing()
+    ? [{
+        id: 'closing',
+        section: 'screen',
+        labelKey: 'settingsScreen.closingLabel',
+        keywordsKey: 'settingsScreen.closingKeywords',
+        preference: definedSettingPreference(closingPreference),
+        valueName: choiceName('settingsScreen.closing'),
+      } satisfies SettingsCatalogEntry]
+    : []),
   {
     id: 'view-mode',
     section: 'screen',

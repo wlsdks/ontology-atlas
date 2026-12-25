@@ -34,9 +34,9 @@ describe('the page mint', () => {
   });
 
   it.each([
-    ['another module of the app', 'src/llm.rs', 'let mint = act_door::PageMint::take();'],
+    ['another module of the app', 'src/app_shell/tray.rs', 'let mint = act_door::PageMint::take();'],
     ['a crate that links act-door', 'crates/vault-edit/src/lib.rs', 'use act_door::PageMint;\nfn f() { PageMint::take(); }'],
-    ['a file that renames it', 'src/llm.rs', 'use act_door::PageMint as Mint;\nfn f() { Mint::take(); }'],
+    ['a file that renames it', 'src/app_shell/tray.rs', 'use act_door::PageMint as Mint;\nfn f() { Mint::take(); }'],
     ['the crate that defines it', 'crates/act-door/src/lib.rs', 'pub use caller::PageMint;\nfn f() { PageMint::take(); }'],
   ])('refuses a second caller in %s', (_, file, source) => {
     expect(offences(new Map([...files, [file, source]]))).toEqual([`${file} names PageMint`]);

@@ -193,6 +193,11 @@ impl Conversation {
         if self.turn.as_ref().is_some_and(Turn::is_stopping) {
             return;
         }
+        self.end_unreached_program();
+    }
+
+    /// The program did not read what it was to be told, and nothing tells how much of it.
+    fn end_unreached_program(&mut self) {
         let trouble = Trouble::NotWritten;
         let phase = Phase::Broken {
             trouble: trouble.clone(),

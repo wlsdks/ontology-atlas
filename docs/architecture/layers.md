@@ -14,12 +14,12 @@ date: 2026-12-21
 binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
-Now `machine-facts` and `turn-engine` are service crates, and the app crate's modules stand in no cycle
-(T23), along edges that are listed by name (R11). The crates that exist are the register in
+Now `machine-facts` and `turn-engine` are service crates, and the app crate holds its named places alone
+(T20), none of which names another (R11). The crates that exist are the register in
 [ARCHITECTURE.md](../ARCHITECTURE.md); this file also names crates that do not, and says so.
 
 This file gives every domain crate one folder shape, and gives the app crate
-five named places and a list that takes no new line. With it, the question "where does this go?" has one
+five named places and no other module. With it, the question "where does this go?" has one
 answer that a test can check, which is what lets an agent add code without knowing the rest.
 
 It does not decide what the crates do: [facts.md](facts.md), [acts.md](acts.md),
@@ -59,7 +59,7 @@ became bound to its front end (SOURCE systems S20).
    program      the app            tool server        agent-keeper        site-data
    (wires)      shell, transports,   (outside agents,   (holds one hosted
                 compositions,      turn tools)        agent's handles)
-                root, legacy
+                root
                    │
                    │ depends on, and wires at start
                    ▼
@@ -266,7 +266,7 @@ the rest stays.
 |---|---|---|---|---|---|
 | **A. Keep today's**: no rule inside the crate | − | 0 | ++ | −− | − |
 | **B. Split the whole app crate into crates first, then build** | + | 0 | −− | + | −− |
-| **C. Named places for new code, four at first and five since S35; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen until 2026-12-25) | + | 0 | + | + | + |
+| **C. Named places for new code, four at first and five since S35; the modules of then on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen until 2026-12-25) | + | 0 | + | + | + |
 | **D. The places of C, and the modules leave in a set order, each whole, after what guards them has moved** (chosen) | + | 0 | 0 | ++ | ++ |
 
 ```
@@ -276,17 +276,15 @@ src-tauri/src/
   transports/       one file per transport: page (the invoke handler), turn socket, notice socket, deep link …
   compositions/     modules that join two domains; they do not name `tauri`
   features/         the Rust side of each small feature, one folder and one line of `features.rs`
-  <legacy>/         today's modules, each on the legacy list until its family moves to a crate
 ```
 
-| From ↓ may use → | `app_shell` | transports | compositions | domain crates | `act-door` | legacy |
-|---|---|---|---|---|---|---|
-| **root** (`lib.rs`) | yes | yes | yes | yes | yes | yes |
-| **`app_shell`** | — | no | no | no | no | only its own shell commands' helpers |
-| **transports** | no | — | no | no | yes: they call `dispatch` and nothing else | no |
-| **compositions** | no | no | — | yes | yes | no |
-| **features** | the window's name | no | no | `atlas-contract` | yes: operations of every kind | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
-| **legacy** | no | no | no | yes | yes | along today's edges only (R11) |
+| From ↓ may use → | `app_shell` | transports | compositions | domain crates | `act-door` |
+|---|---|---|---|---|---|
+| **root** (`lib.rs`) | yes | yes | yes | yes | yes |
+| **`app_shell`** | — | no | no | what the root lends (T24) | yes: the door is opened here |
+| **transports** | no | — | no | no | yes: they call `dispatch` and nothing else |
+| **compositions** | no | no | — | what the root lends (T24) | yes |
+| **features** | the window's name | no | no | `atlas-contract`; what only reads joins the short list `MAY_USE` with what it is for (T18) | yes: operations of every kind |
 
 Nothing but the root names a feature, and it does so by the list alone. No feature names another. Its whole
 folder is read: only a fetch or an act may wait on a disk or a program, and only an act changes a file, in its `perform` (T8). *Why a
@@ -302,50 +300,59 @@ for it, and its manifest, its member line and its dependency line are three more
   included, and 88 % of its net shipped growth came in new files inside listed modules, which no rule sees.
 - For C's places. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
-  crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T23, T24 and R11 are it now.
+  crates by `family_boundary.rs`. The app crate was the one level with no such test; T17, T18, T20, T24 and R11 are it now.
 - A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
 **Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
 file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). The slice that takes out the first crate over it builds the rule.
 
-**The legacy list.** `modules` and `edges` of `src-tauri/shrinking-lists.toml` name today's modules and
-their edges. The test fails on a new edge, and on a listed edge that no longer exists until its line is
-removed; `pnpm architecture:check` refuses a line typed there by hand. A new top-level
-module that is none of the named places fails with "a new domain starts as a crate: see
-`pnpm operation:new`". This is ratchet R11.
+**No legacy list.** Every shipped module at the top of the app crate is one of its four named places, or T20 fails with "a
+new domain starts as a crate: `pnpm operation:new -- --domain=<new>`". No place names another, in whatever way it is spelled,
+through a name the root passes on too (R11). There is no list of exceptions, so nothing waits to be emptied. Until
+2026-12-26 the lists `modules` and `edges` named what was left from before; what they held last went into the
+shell (the updater, the system calls, the window's checks) or is named by its crate.
 
-The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
-a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
-the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
-`secrets`, `agent_setup` and `app_shell`; `llm`; what reads or keeps beside a vault
-(`agent_undo`, `connectors`, `source_text`, the archives);
-`harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`;
-`library` and `gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
-What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
-hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
+Neither rule sees through a function defined in `lib.rs` and called as `crate::name()`, so define none there. The root
+passes in what one place needs of another, and what a crate needs of the app: the grants' way to find a repository, who
+hears of a changed folder, what deletes the search index of one taken off the list, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
+
+**One front door.** The `use` lines of `src/lib.rs` are the one place where the app names a crate cut from it, found by
+`kind = "area"` in its manifest. Every other file, its tests too, asks through what the root lends (`crate::vault`), never
+for the parts there for the root to wire, and never under a second name (T24).
 
 **The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
-lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
-built. The names are working names, settled as each leaves.
+lines on 2026-12-26, tests left out, all counted one way. The last column is the share of the app's lines that an edit there compiles again when the app is
+built. The names are working names, settled as each leaves. A dash: not measured.
 
 | Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
 |---|---|---|---|---|
-| `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
-| `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
-| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
-| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
-| `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
-| `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
-| `source-library` | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
-| `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
-| `vault-agent` | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
-| `agent-harness` | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
-| `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
-| `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
-| `gray-area` | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
-| `vault-screens` | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
-| `automations` | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
+| `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 9,548 | foundations | 85 % |
+| `granted-vault` (left, then cut inside) | of `vault`, the grants, every read and write of a file, the watcher and the taking of a folder off the list; the row below was in it when it left | 7,771 | foundations | 79 % before the cut |
+| `vault-search` (cut from `granted-vault`) | the search index of a folder and its vectors: `index`, `vectors` | 3,742 | `granted-vault`, `model-calls` | not measured |
+| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,843 | `granted-vault` | 70 % |
+| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,008 | `granted-vault` | 57 % |
+| `vault-archives` (left) | `agent_undo` and the two archives | 1,299 | `granted-vault` | 6 % |
+| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left | 10,394 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
+| `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,333 | `git-calls`, `connected-code` | not measured |
+| `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,684 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
+| `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,660 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
+| `stopped-merge` (cut from `git-review`) | `merge_stop` | 3,940 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
+| `source-library` (left) | `library`, `project_source` | 4,937 | `git-calls`, `granted-vault` | 8 % |
+| `workarounds` (left) | `workarounds` | 5,063 | `git-calls` | 18 % |
+| `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 10,865 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
+| `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 12,309 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
+| `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 1,905 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
+| `agents-at-work` (from `work-screen`) | the agents and their processes, the repository a caller names and its worktrees as Git lists them | 1,609 | `git-calls`, `granted-vault` | — |
+| `session-reading` (from `work-screen`) | `agent_sessions`, `step_trail`, `command_line` | 6,387 | `agents-at-work`, `git-calls` | — |
+| `worktree-files` (from `work-screen`) | `activity`, `field`, `tracked_files`, `file_pulse` | 4,359 | `agents-at-work`, `git-calls`, `granted-vault` | — |
+| `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
+| `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
+| `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
+| `agent-hosting` (left) | `acp`, `connectors` | 16,901 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
+| `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
+| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
+| `automations` (left) | `automations` | 703 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 
 *Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line
 was thin: `acp` stood on all of `git` for `find_repo_root`, which itself needed 47 files for a check of three lines. So the shared
@@ -369,15 +376,19 @@ not seconds; the first crates that left this way are measured below. Known pract
 `src-tauri/shrinking-lists.toml` (R17), written once with the edges of the crates still to leave. Where the table has an edge
 that the list does not, the list holds. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
 
+A crate cut out of an area states `cut_from = "<that area>"` in its manifest, and names the area that left the app, never another part.
+Its line may join the list where the area already had that edge, or inside the area; an edge to a third area is refused as before. The
+edges between the parts stand on the list one by one, and no two parts, nor the area and a part that stands on it, may stand on each other.
+
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
-what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` becomes a
-foundation crate of its own when its first user leaves: five of the areas use it, it needs a library, and `iso-time`
+what a program printed and finds the home folder, the terminal profiles below it and the server beside the app is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`; `command-pool` runs it on the runtime Tauri started. RFC 3339
+text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 
-The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
-review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
+The app keeps its named places, the updater and the window's checks: about 10,700 lines. *Git review*, *work screen* and
+*granted-vault* were cut again inside (S41). With its tests the largest crate is `agent-hosting`, at about 30,500 lines.
 
 *What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
 does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without
@@ -398,12 +409,12 @@ three rounds, which agree (the last row: the second of two):
 | `worktree-conflicts` | 2,552 | 0.3 | 2.3 |
 | `confined-files`, then the app | — | 11.2 | 256 |
 
-So a crate of about 27,000 lines is small enough, and more crates than these buy little. The two far above it, *Git
-review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
-this does not better: a change to what everything stands on compiles all of it again, today and after.
+So a crate of about 27,000 lines is small enough, and more crates than these buy little. *Git review* and *work screen* were far
+above it and were cut inside for that (S41). The last row is what this does not better: a change to what everything stands on
+compiles all of it again, today and after.
 
-*Weighed and left.* The crates in a line (above). `git` cut inside before it leaves: once `git-calls` stands only two crates need the
-rest. The grant under its search index: worth 8 % on average, and taken after the areas have left. About 50 to 120 crates
+*Weighed and left.* The crates in a line (above). `git` cut inside before it left: once `git-calls` stood only two crates needed the
+rest. About 50 to 120 crates
 with ports (90 % fewer lines at the median, for 85 names behind ports and a grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
 modules); no cut and fewer compiles only.
 
@@ -422,7 +433,7 @@ A move changes paths and visibility only; an edit is another pull request. A ste
 nothing later stands on it; after that they come back last in, first out.
 
 **Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
-build from nothing. `git-calls` was the next test: if one changed line in `git/recheck.rs` and a build of the app were not
+build from nothing. `git-calls` was the next test: if one changed line in `document-recheck/src/recheck.rs` and a build of the app were not
 cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
 61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
 its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.
@@ -452,7 +463,7 @@ One table for a person or an agent, with the test that says so if it is put else
 | a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
 | something of the app itself that needs the window or the tray | `app_shell/` | T16: `shell_commands` of `shrinking-lists.toml` names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
-| a new domain | a new service crate from the scaffold | the legacy list refuses a new module |
+| a new domain | a new service crate from the scaffold | T20 refuses a module beside the named places |
 
 ## 6. Size and shape rules
 
@@ -513,7 +524,7 @@ operating system answers `Unknown(NoSource)` (R-STATE-6, in
 conversation, until its pipe peer check exists ("This agent cannot use Atlas's tools on Windows
 yet", in the conversation's header); the keeper, so conversations end when Atlas closes. On Linux,
 the AppImage runs from a mount that goes away when the app exits, so the keeper is copied to app
-data before it starts, as the tool server's stable copy already is (`agent_setup/stable_copy.rs`).
+data before it starts, as the tool server's stable copy already is (`vault-agent/src/agent_setup/stable_copy.rs`).
 
 *Why one job object for every started program on Windows.* (a) `taskkill /T` as today: it follows
 parent links, which miss a grandchild whose parent has ended, and a timed-out Git read kills nothing

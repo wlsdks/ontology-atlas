@@ -126,6 +126,8 @@ pub(super) enum Phrase<'a> {
     SpokenSwitchedOff,
     SpokenNoFolder,
     SpokenQuiet,
+    /// Under the item, the first time the window closes.
+    Stays,
 }
 
 impl Phrase<'_> {
@@ -391,6 +393,12 @@ impl Phrase<'_> {
                 "열린 폴더 없음",
                 "開いているフォルダーなし",
                 "没有打开的文件夹",
+            ]),
+            Self::Stays => same([
+                "Atlas stays here when you close its window, and shows when a session needs you. Quit it from this menu, or choose otherwise in Settings › General.",
+                "창을 닫아도 Atlas는 여기 남아 내 차례를 알려 줘요. 끝내려면 이 메뉴에서 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
+                "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するにはこのメニューから選んでください。設定 › 一般で変更できます。",
+                "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请使用此菜单；也可以在 设置 › 通用 中更改。",
             ]),
             Self::SpokenQuiet => same([
                 "no session needs you",

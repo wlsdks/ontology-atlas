@@ -95,7 +95,7 @@ another merge strategy than Git's own, a merge option it does not know, several
 branches at once, or a rename or `-X` option with a Git older than 2.38. The
 look runs no merge driver. A file with one counts as written, and the merge
 itself runs the person's driver once. The rules are in
-`src-tauri/src/git/remote/in_way.rs` and `merge_terms.rs`.
+`src-tauri/crates/git-review/src/remote/in_way.rs` and `merge_terms.rs`.
 
 ## Repository
 
@@ -131,7 +131,7 @@ A file is one row, also when Git and the disk spell its name differently: a
 Korean name with its letters composed or apart, or `Note.txt` and `note.txt`.
 Git can call such a file new, changed or not. Atlas asks the disk whether the two
 names find one file, so on a disk that keeps two files there, both have a row.
-The rules are in `src-tauri/src/git/held_files.rs`.
+The rules are in `src-tauri/crates/shown-changes/src/held_files.rs`.
 
 Limits a person can meet:
 

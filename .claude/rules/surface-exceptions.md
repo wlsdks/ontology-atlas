@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-hosting,agent-undo,agents-at-work,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -36,7 +36,7 @@ The first:
 | Returned | server name, transport, command and arguments or URL, and env/header **key names** |
 | Never returned | any `env` or `headers` **value**, and any other file |
 | Direction | read only; `discovery_never_writes_anything` fails the build if a writer appears |
-| Gate | `no_env_value_survives_serialization` in `src-tauri/src/connectors.rs` |
+| Gate | `no_env_value_survives_serialization` in `src-tauri/crates/agent-hosting/src/connectors.rs` |
 
 A fifth file, or any value, needs a record.
 `resolve_connector_runtimes` maps a fixed allow-list (`npx`, `node`, `uvx`,
@@ -66,7 +66,7 @@ The fourth, for Harness only:
 
 | | |
 |---|---|
-| Files | the constant table in `src-tauri/src/harness_scopes/paths.rs`: `~/.claude/settings.json`, Claude Code's Local settings file where Claude Code reads it, Claude Code's managed file, `~/.codex/hooks.json`, Codex's System `hooks.json`, the connected repository's `.claude/settings.json` and `.codex/hooks.json`, and `[hooks.<Event>]` headers in `~/.codex/config.toml` and the repository's; `settings.json` in the app's `CLAUDE_CONFIG_DIR` and in each terminal-profile home, read as User; plus a `settings.json` or `hooks.json` the person picked, held by Rust until the app closes |
+| Files | the constant table in `src-tauri/crates/agent-harness/src/harness_scopes/paths.rs`: `~/.claude/settings.json`, Claude Code's Local settings file where Claude Code reads it, Claude Code's managed file, `~/.codex/hooks.json`, Codex's System `hooks.json`, the connected repository's `.claude/settings.json` and `.codex/hooks.json`, and `[hooks.<Event>]` headers in `~/.codex/config.toml` and the repository's; `settings.json` in the app's `CLAUDE_CONFIG_DIR` and in each terminal-profile home, read as User; plus a `settings.json` or `hooks.json` the person picked, held by Rust until the app closes |
 | Returned | per hook, at most 500 per file: an event name from the tool's documented list, matcher, type, and for a `command` hook its command, timeout and `async`; per file: its path, shown without control, bidirectional or format characters, and its on-disk path for Copy path only when that has no control character; status, size, modified time, `disableAllHooks` (also resolved per settings folder), `allowManagedHooksOnly`, permission-rule counts, how many hooks past 500 and how many undocumented event keys; for `config.toml` documented event names only; whether Git tracks or ignores the Local file; for Guardrails, from Claude files only: `permissions.defaultMode`, `disableAutoMode`, `skipDangerousModePermissionPrompt`, `sandbox.autoAllowBashIfSandboxed`, `sandbox.enabled`, `enableAllProjectMcpServers` and `crossSessionInbound` per file, each resolved per settings folder with its source, and the count that skips asking |
 | Never returned | `env`, `apiKeyHelper` or any other key; an `http` hook's address or headers; a `prompt` or `agent` hook's text; permission-rule text; an undocumented event key or any `[hooks.state]` header; a parse error; an unknown value of a named field past 64 characters, or its control, bidirectional or format characters, or any content of a value of another JSON type; `~/.claude/.credentials.json`, `~/.codex/auth.json` or any other file |
 | How | fixed names, never a path the page sends; one folder listing only, of the fixed terminal-profile root (`machine-calls/src/terminal_profiles.rs`): its entries' `home` folders checked without following a link, at most 16 kept, sorted, the rest counted; every component below the home, repository, system or settings folder opened without following a link, folders opened only to search them (`O_SEARCH`, `O_PATH`); a regular file of at most 1 MiB parsed into allow-listed structs; a picked file inside a Git work tree refused unless it is that repository's own settings file |
@@ -81,7 +81,7 @@ value, needs a new decision record.
 ## Harness › Improve: agent memory and session files
 
 The sixteenth and the seventh's slice 1 write (a new note and one index line)
-are built in `src-tauri/src/harness_improve/`; the seventh's other writes and
+are built in `src-tauri/crates/agent-harness/src/harness_improve/`; the seventh's other writes and
 the eighth are specified, not built
 (`docs/specs/2026-11-27-harness-self-improvement.md`):
 
@@ -166,11 +166,11 @@ The seventeenth, built:
 
 | | |
 |---|---|
-| Run | `git init`, nothing else, through `runner.rs` in the folder `enclosing` (`src-tauri/src/git/enclosing.rs`) names untracked: the granted project above an Atlas-made `<project>/atlas` whose project records no binding, not the `~/Ontology Atlas` container, with no `.git` entry in it or above it and inside no work tree; the page sends only the open folder, and Rust takes its parent |
+| Run | `git init`, nothing else, through `runner.rs` in the folder `enclosing` (`src-tauri/crates/git-history/src/enclosing.rs`) names untracked: the granted project above an Atlas-made `<project>/atlas` whose project records no binding, not the `~/Ontology Atlas` container, with no `.git` entry in it or above it and inside no work tree; the page sends only the open folder, and Rust takes its parent |
 | When | only on the person's press of Start Git on Merged's stage; never on mount, focus or refresh |
 | Write | the `.git` folder Git creates in that project |
 | Never | a project path from the page; an add, commit, configuration, remote or push; an ungranted, already tracked or nested folder |
-| Gate | `a_press_starts_git_in_the_untracked_project_and_adds_nothing_else`, `a_press_starts_nothing_where_the_page_would_not_offer_it` and `the_just_start_container_is_never_taken_for_a_project` in `src-tauri/src/git/enclosing/tests.rs` |
+| Gate | `a_press_starts_git_in_the_untracked_project_and_adds_nothing_else`, `a_press_starts_nothing_where_the_page_would_not_offer_it` and `the_just_start_container_is_never_taken_for_a_project` in `src-tauri/crates/git-history/src/enclosing/tests.rs` |
 | Record | `ecf008f2` |
 
 Another folder or Git command needs a record.
@@ -184,7 +184,7 @@ The twenty-first:
 | Read | file and folder names of the project a map stands in, or of the open folder, through `VaultRoot`; at most twelve folders are answered (`crates/folder-answers/src/project_outline.rs`) |
 | When | the Map is open on a folder with no concept |
 | Never | a file's text; hidden, dependency and build folders; an ungranted project, whose name alone is drawn; anything kept |
-| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file; `a_project_is_not_listed_for_its_map_alone` (`open_vault/picked_folder.rs`) |
+| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file; `a_project_is_not_listed_for_its_map_alone` (`vault-screens/src/open_vault/picked_folder.rs`) |
 
 A file's text, or another folder, needs a record.
 
@@ -224,7 +224,7 @@ The twenty-fourth, macOS alone:
 
 | | |
 |---|---|
-| Read | of each window on the screen: its owner's process number, layer, opacity and bounds (`src-tauri/src/system_calls/macos/window_list.rs`) |
+| Read | of each window on the screen: its owner's process number, layer, opacity and bounds (`src-tauri/src/app_shell/system_calls/macos/window_list.rs`) |
 | When | the window has no focus and the system calls it visible: once a second, four times while it is hidden; a look under way as the focus returns goes on for up to 30 s, its answer dropped |
 | Returned | one yes or no: every point of the main window is hidden (`app_shell/covered_window.rs`) |
 | Never | a title or a program's name taken out of the answer, a picture, a permission asked of macOS; a fact of a window kept, logged or sent |
@@ -256,7 +256,7 @@ its landing 1a; until a command stands, nothing here runs:
 |---|---|
 | Run | through `runner.rs`: `commit --only` over paths on standard input; `add -N` of a ticked new file and its undo; `reset` of the ticked paths, of the commit's other paths that were not staged before it, and of the person's paths before a merge's abort; `merge-tree` to tell those apart; `restore` of one file; `commit` and `merge --abort` of a stopped merge, the abort after `update-index --refresh`; `add` or `rm` of one conflicted file whose side was chosen; `config` of `user.name` and `user.email`. Outside Git: `open -t` of one listed file, and the system's Trash |
 | When | one press each, after the page showed the files, lines or values; never on mount, focus, a timer or from an agent |
-| Write | the ticked files' commit; one discarded file; one conflicted file's chosen side, on disk and in the index; an edit an abort set aside, put back; a new file moved to the Trash; a changed text too large to hold, copied there, never one with a secret name; the repository's own config, a plain file inside its common Git folder |
+| Write | the ticked files' commit; one discarded file; one conflicted file's chosen side, on disk and in the index; an edit an abort set aside, put back; the index as it was before a merge press Git refused, whole and under Git's own lock, the one index Atlas writes itself (`stopped-merge/src/merge_stop/way_back.rs`); a new file moved to the Trash; a changed text too large to hold, copied there, never one with a secret name; the repository's own config, a plain file inside its common Git folder |
 | Ask | a comparison with the files on disk reads a copy of Git's index, in a private folder of the system's temporary folder until that run ends (a day where Atlas was killed); no question writes the index itself (`crates/hardened-git/src/index_copy.rs`). On a Mac the questions the Work and Git screens repeat read one copy a working tree, kept in the app's private cache folder until Atlas next starts, also after it was killed, or any folder leaves the list; a removed working tree's until the next of these questions, if that is sooner (`kept_index.rs`) |
 | Keep | discarded text in memory only, 8 MB at most, until Atlas closes |
 | Never | a file whose filter Atlas replaced; a path Git did not list; a plain `open`, or one of a link; `--no-verify`, `--force`, `reset --hard`, `clean`; the person's own Git settings; a withheld file's text; a lock deleted; a program a repository names, but on a commit its hooks and signing program |
@@ -269,7 +269,7 @@ here needs a record.
 ## Agent chat: allows an agent program keeps in a file
 
 The twenty-third, so that Ask before every write holds for what an agent was
-allowed for good (`src-tauri/src/acp/session/kept_allows.rs`).
+allowed for good (`src-tauri/crates/agent-hosting/src/acp/session/kept_allows.rs`).
 
 | | |
 |---|---|

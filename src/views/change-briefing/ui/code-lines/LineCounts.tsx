@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import type { ChangedLines } from '@/shared/contract/git';
+import type { ChangedLines } from '@/shared/contract/git-history';
 
 /** How many lines a file gained and lost; nothing where they were not counted. */
 export function LineCounts({ lines }: { lines: ChangedLines | null }) {

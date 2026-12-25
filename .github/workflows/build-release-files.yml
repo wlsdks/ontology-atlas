@@ -224,7 +224,7 @@ jobs:
         run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
 
       # The app embeds its source tree, so the updater can tell two builds of one version apart
-      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      # (src-tauri/src/app_shell/update_offer.rs). The tree is the same on the branch and on the merge commit.
       - name: Name the source tree the app embeds
         id: tree
         shell: bash
@@ -358,7 +358,7 @@ jobs:
         run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
 
       # The app embeds its source tree, so the updater can tell two builds of one version apart
-      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      # (src-tauri/src/app_shell/update_offer.rs). The tree is the same on the branch and on the merge commit.
       - name: Name the source tree the app embeds
         id: tree
         shell: bash
@@ -545,7 +545,7 @@ jobs:
         run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
 
       # The app embeds its source tree, so the updater can tell two builds of one version apart
-      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      # (src-tauri/src/app_shell/update_offer.rs). The tree is the same on the branch and on the merge commit.
       - name: Name the source tree the app embeds
         id: tree
         shell: bash

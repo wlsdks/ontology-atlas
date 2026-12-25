@@ -18,7 +18,7 @@ import { CAPTURED_SIGNAL, HOLDING_SIGNAL, citedAnswer, scriptedChatReply, startA
 import { parseArgs, parseLsappinfoPid, sameIdentifierPids, withPlantedLine } from "./verify-agent-turn-in-app.mjs";
 
 const SLUG = "capabilities/mcp-tool-server";
-const PROBE = fs.readFileSync(new URL("../../src-tauri/src/webview_verify/agent_turn_verify.js", import.meta.url), "utf8");
+const PROBE = fs.readFileSync(new URL("../../src-tauri/src/app_shell/webview_verify/agent_turn_verify.js", import.meta.url), "utf8");
 const event = (body) => ({ atMs: 0, json: JSON.stringify(body) });
 
 const ANSWERED = {

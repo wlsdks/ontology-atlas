@@ -13,7 +13,7 @@ use atlas_contract::{
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
@@ -194,7 +194,7 @@ fn command_list() -> impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'stati
         count_on_a_channel,
         named_twice,
         crate::vault::read_vault_binary_file,
-        crate::update_offer::update_required_system_version,
+        crate::app_shell::update_offer::update_required_system_version,
     ]
 }
 
@@ -277,6 +277,7 @@ impl Page {
             .manage(streams::Shelves::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
+        app.manage(crate::needs_of_running(app.handle()));
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
             .build()
             .unwrap();

@@ -6,11 +6,11 @@ use organization_documents::{DocumentType, is_organization_document, is_taught_j
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
 
 use crate::graph::kind_of;
-use crate::named_by::nfc;
 use crate::rows::{
     ConceptRow, DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow,
 };
 use crate::splices::position;
+use vault_document::nfc;
 use vault_document::tail_of;
 
 const WIKI_DIR: &str = "wiki";

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function readAcpRust(root: string): string {
-  const base = join(root, 'src-tauri', 'src');
+  const base = join(root, 'src-tauri', 'crates', 'agent-hosting', 'src');
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const path = join(dir, entry.name);

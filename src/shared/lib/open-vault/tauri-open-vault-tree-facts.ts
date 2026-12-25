@@ -20,7 +20,7 @@ import type {
   VaultMapSummary,
 } from './tree-facts-protocol';
 
-/** The only caller of `open_vault_tree_facts` (`src-tauri/src/open_vault/tree_facts.rs`). */
+/** The only caller of `open_vault_tree_facts` (`src-tauri/crates/vault-screens/src/open_vault/tree_facts.rs`). */
 function askTreeFacts<List extends TreeFactsQuestion['list']>(
   at: OpenVaultIdentity,
   question: Extract<TreeFactsQuestion, { list: List }>,

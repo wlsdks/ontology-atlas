@@ -13,7 +13,7 @@ created_by: "agent:claude-code"
 
 Reads the open folder's part of the repository's Git history by concept and document, and restores one document to an earlier version, so a change to recorded meaning stays inspectable as an ordinary diff.
 
-A restore is refused when the older version has another `uid` or `slug`, because other documents link to the present one (`src-tauri/src/git/document.rs:L493-L504`).
+A restore is refused when the older version has another `uid` or `slug`, because other documents link to the present one (`src-tauri/crates/git-review/src/document.rs:L299-L324`).
 
 ## Includes
 - Uncommitted changes and past commits, each by the concepts and documents it changed.
@@ -25,5 +25,5 @@ A restore is refused when the older version has another `uid` or `slug`, because
 - Files outside the open folder.
 
 ## Uncertainty
-- Read from `src/views/git/`, `src/widgets/atlas-git-panel/` and `src-tauri/src/git/document.rs`. Git runs only in the installed app.
+- Read from `src/views/git/`, `src/widgets/atlas-git-panel/` and `src-tauri/crates/git-review/src/document.rs`. Git runs only in the installed app.
 - The MCP server offers no Git: `git_status`, `git_history` and `git_snapshot` answer `tool_retired` (`src-tauri/crates/mcp-server/src/surface.rs`).

@@ -3,7 +3,7 @@ import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
- * Bridge to `src-tauri/src/acp/install/setup/`, which owns the plan and the install: Rust decides
+ * Bridge to `src-tauri/crates/agent-hosting/src/acp/install/setup/`, which owns the plan and the install: Rust decides
  * what is missing, what each step runs and in which order, and returns codes the screen words.
  * App-only: a browser has no `nativeInvoke`, so every call answers "unsupported" or nothing.
  */
@@ -62,7 +62,7 @@ export async function setupPlan(runtimeId: string): Promise<SetupPlan | null> {
   return invoke<SetupPlan>('acp_setup_plan', { runtimeId });
 }
 
-/** One event of the setup's run, as `emit_setup_progress` in `src-tauri/src/acp/runtime.rs` sends it. */
+/** One event of the setup's run, as `emit_setup_progress` in `src-tauri/crates/agent-hosting/src/acp/runtime.rs` sends it. */
 export interface SetupProgressEvent {
   runtimeId: string;
   job: string;

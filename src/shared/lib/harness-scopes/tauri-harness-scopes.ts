@@ -1,5 +1,5 @@
 /**
- * Agent settings from every scope: the bridge over `src-tauri/src/harness_scopes/`. Rust opens a
+ * Agent settings from every scope: the bridge over `src-tauri/crates/agent-harness/src/harness_scopes/`. Rust opens a
  * constant list of files plus files the person picked, and returns only hook entries, two switches
  * and permission-rule counts; no `env` value, helper, `http` address or header, prompt or rule
  * text crosses this bridge. The same read carries one file from the repository's common Git folder,

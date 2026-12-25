@@ -1,0 +1,68 @@
+[package]
+name = "git-history"
+version = "0.1.0"
+description = "What a repository's history tells, how the open folder stands in it, and its start"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "repository"
+cut_from = "git-review"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+act-door = { path = "../act-door" }
+actor-kit = { path = "../actor-kit" }
+answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+machine-calls = { path = "../machine-calls" }
+model-calls = { path = "../model-calls" }
+name-match = { path = "../name-match" }
+# Which changed files are code, by the survey's own classes.
+repository-survey = { path = "../repository-survey" }
+rfc3339-time = { path = "../rfc3339-time" }
+secret-text = { path = "../secret-text" }
+shown-changes = { path = "../shown-changes" }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+futures-util = "0.3"
+# The names of an answer's headers alone: `model-calls` sends.
+reqwest = { version = "0.13.3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+[dev-dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["test"] }
+project-source = { path = "../project-source" }
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

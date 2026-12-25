@@ -24,7 +24,7 @@ use regex::{Captures, Regex};
 use vault_document::schema::{
     Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
 };
-use vault_document::{Document, LoadedDocument, RawShape, tail_of};
+use vault_document::{Document, LoadedDocument, RawShape, ReferenceIndex, tail_of};
 
 use crate::backlink_rewrite::{
     KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten,
@@ -41,7 +41,7 @@ use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
 use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
-use crate::relative_links::{relative_link, resolved_link};
+use crate::relative_links::{keep_links_of_moved_note, relative_link, resolved_link};
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
 use crate::text_shape::in_shape_of;
@@ -283,7 +283,7 @@ pub fn editor_kind_change(raw: &str, changes: &[KeyChange]) -> Option<String> {
 
 /// The renamed note at its new address: `slug:` follows when it held the old address, as an
 /// agent's rename leaves it; any other value is an alias and stays. `changes` apply in the same
-/// text.
+/// text, and the links it writes from its folder lead where they led.
 pub fn editor_moved_self(
     raw: &str,
     old_slug: &str,
@@ -298,10 +298,11 @@ pub fn editor_moved_self(
     if declared.as_deref() == Some(old_slug) {
         all.push(KeyChange::set("slug", Setting::text(new_slug)));
     }
+    let relinked = keep_links_of_moved_note(raw, old_slug, new_slug);
     if all.is_empty() {
-        return raw.to_string();
+        return relinked;
     }
-    editor_edit_frontmatter(raw, &all)
+    editor_edit_frontmatter(&relinked, &all)
 }
 
 static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {
@@ -661,13 +662,15 @@ pub struct EditorAlongside<'a> {
 
 /// `text`, already given its key edits, with what `alongside` asks: a relation written (and the
 /// one it replaces taken away) or, with no new side, the old one removed; then the heading renamed.
+/// `notes` are the vault's, needed only for a relation.
 pub fn editor_alongside(
+    notes: &ReferenceIndex<'_>,
     text: String,
     alongside: &EditorAlongside<'_>,
 ) -> Result<String, EditRefusal> {
     let text = match (alongside.relation_from, alongside.relation_to) {
-        (from, Some(to)) => editor_relation_change(&text, from, to, alongside.why)?,
-        (Some(from), None) => editor_relation_removal(&text, from)?,
+        (from, Some(to)) => editor_relation_change(notes, &text, from, to, alongside.why)?,
+        (Some(from), None) => editor_relation_removal(notes, &text, from)?,
         (None, None) => text,
     };
     Ok(match alongside.heading {

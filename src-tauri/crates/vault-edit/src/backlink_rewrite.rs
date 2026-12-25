@@ -6,12 +6,11 @@
 //! A bare name or a `…/name` suffix is moved only while the name belongs to one node, so
 //! `capabilities/foo` beside `elements/foo` never redirects the wrong one.
 
-use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use confined_files::{ModifiedTime, unwritable_slug_reason};
-use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::{Captures, Regex};
+use vault_document::nfc;
 use vault_document::schema::{CONTAINMENT_LISTS, GRAPH_ARRAY_KEYS, containment_list};
 use vault_document::{Document, LoadedDocument, tail_of};
 
@@ -124,10 +123,6 @@ impl std::fmt::Display for RedirectRefusal {
 
 impl std::error::Error for RedirectRefusal {}
 
-fn composed(text: &str) -> Cow<'_, str> {
-    ComposingNormalizerBorrowed::new_nfc().normalize(text)
-}
-
 pub(crate) struct Names<'a> {
     pub(crate) from: &'a str,
     pub(crate) to: &'a str,
@@ -139,7 +134,7 @@ pub(crate) struct Names<'a> {
 impl Names<'_> {
     /// The name `reference` becomes, or `None` when it does not name the target.
     pub(crate) fn moved(&self, reference: &str) -> Option<String> {
-        let reference = composed(reference);
+        let reference = nfc(reference);
         if reference == self.from {
             return Some(self.to.to_string());
         }
@@ -157,9 +152,9 @@ impl Names<'_> {
     /// is the moved note's slug names it; any other is read from the referrer's folder, as every
     /// Markdown reader does, and one that starts with a dot is nothing but a path from there.
     fn moved_file_link(&self, target: &str, referrer: &str) -> Option<String> {
-        let is_slug = composed(target) == self.from;
+        let is_slug = nfc(target) == self.from;
         let resolved = resolved_link(target, referrer);
-        if !is_slug && resolved.is_some_and(|slug| composed(&slug) == self.from) {
+        if !is_slug && resolved.is_some_and(|slug| nfc(&slug) == self.from) {
             return Some(relative_link(referrer, self.to));
         }
         if target.starts_with('.') {
@@ -582,7 +577,7 @@ pub(crate) fn references_anything(
     names.can_rewrite_tail
         || document
             .body()
-            .map_or(true, |body| composed(&body).contains(names.from_tail))
+            .map_or(true, |body| nfc(&body).contains(names.from_tail))
 }
 
 /// The modification time a planned entry expects of a rewritten referrer.

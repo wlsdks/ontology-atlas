@@ -2,7 +2,7 @@ import { useId, useMemo } from 'react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useOntologyInsight } from '@/features/vault-ontology';
-import type { FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git-history';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { titleWithoutHead } from '../../model/change-digest';
 import { listedFiles, pressed, readingOf, type WorkFiles, type WorkReading } from '../../model/last-work';

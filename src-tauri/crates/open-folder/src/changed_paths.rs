@@ -10,8 +10,8 @@ use confined_files::{
 };
 
 use crate::files::NoteFile;
-use crate::named_by::nfc;
 use crate::rows::WalkNotice;
+use vault_document::nfc;
 
 /// Paths a watcher says changed, below the folder and `/` separated. What is there now is looked
 /// at here: a watcher's word may be old.

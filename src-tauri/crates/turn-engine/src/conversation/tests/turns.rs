@@ -296,7 +296,7 @@ fn the_rows_stay_when_the_program_starts_again() {
 }
 
 #[test]
-fn a_line_that_was_not_written_fails_its_turn() {
+fn a_request_that_was_not_written_ends_the_program_that_may_still_read_it() {
     let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     let written = chat.effects.iter().rev().find_map(|effect| match effect {
@@ -308,8 +308,10 @@ fn a_line_that_was_not_written_fails_its_turn() {
     chat.take();
     assert_eq!(
         chat.view().phase,
-        Phase::Failed {
+        Phase::Broken {
             trouble: Trouble::NotWritten
         }
     );
+    let end = Effect::EndProgram(EndBecause::NotWritten);
+    assert!(chat.effects.contains(&end), "{:?}", chat.effects);
 }

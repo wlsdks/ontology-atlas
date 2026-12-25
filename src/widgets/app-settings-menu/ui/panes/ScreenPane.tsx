@@ -1,6 +1,8 @@
 import { useTranslations } from 'use-intl';
 import { LocaleSwitch } from '@/features/locale-switch';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
+import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { CLOSING_CHOICES, closingPreference, type ClosingChoice } from '@/shared/lib/preferences/closing-preference';
 import { LAUNCH_FOLDER_CHOICES, launchFolderPreference, type LaunchFolderChoice } from '@/shared/lib/preferences/launch-folder-preference';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
@@ -24,6 +26,7 @@ export function ScreenPane({
   const textSize = useTextSize();
   const reducedMotion = usePrefersReducedMotion();
   const launchFolder = launchFolderPreference.use();
+  const closing = closingPreference.use();
   const desktop = isDesktopShell();
   return (
     <SettingsGroup testId="app-settings-screen-group">
@@ -48,6 +51,27 @@ export function ScreenPane({
                 value: choice,
                 label: t(`launch.${choice}`),
                 testId: `app-settings-launch-folder-${choice}`,
+              }))}
+            />
+          }
+        />
+      ) : null}
+      {desktop && staysAfterClosing() ? (
+        <SettingsRow
+          settingId="closing"
+          testId="app-settings-closing"
+          label={t('closingLabel')}
+          caption={t('closingCaption')}
+          control={
+            <SegmentedControl
+              ariaLabel={t('closingLabel')}
+              testId="app-settings-closing-switch"
+              value={closing}
+              onChange={(value) => closingPreference.write(value as ClosingChoice)}
+              options={CLOSING_CHOICES.map((choice) => ({
+                value: choice,
+                label: t(`closing.${choice}`),
+                testId: `app-settings-closing-${choice}`,
               }))}
             />
           }

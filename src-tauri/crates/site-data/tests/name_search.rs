@@ -1,6 +1,6 @@
 //! `serve`'s name commands against what the TypeScript matchers answered before they were deleted
 //! (`src/shared/lib/open-vault/search-parity-fixture.json`), the table the app's own commands are
-//! held to (`src-tauri/src/open_vault/search_tests.rs`): the faked app runtime of the browser tests
+//! held to (`src-tauri/crates/vault-screens/src/open_vault/search_tests.rs`): the faked app runtime of the browser tests
 //! must answer a search exactly as the app does.
 #![allow(
     clippy::indexing_slicing,

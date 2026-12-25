@@ -78,6 +78,87 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-harness"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-file-scan",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "rfc3339-time",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "started-work",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+]
+
+[[package]]
+name = "agent-hosting"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-programs",
+ "agent-protocol",
+ "agent-undo",
+ "atlas-contract",
+ "command-pool",
+ "confined-files",
+ "connected-code",
+ "dunce",
+ "git-calls",
+ "granted-vault",
+ "keyring-core",
+ "libc",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "name-match",
+ "project-source",
+ "reqwest",
+ "rfc3339-time",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "terminal-host",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "toml",
+ "ts-rs",
+ "turn-engine",
+ "turn-judge",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "workarounds",
+]
+
+[[package]]
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
@@ -109,6 +190,34 @@ dependencies = [
  "tempfile",
  "test-git-settings",
  "vault-index",
+]
+
+[[package]]
+name = "agents-at-work"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rfc3339-time",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "started-work",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "unicode-segmentation",
+ "vault-index",
+ "zeroize",
 ]
 
 [[package]]
@@ -445,6 +554,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "automations"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-harness",
+ "atlas-contract",
+ "automation-flow",
+ "command-pool",
+ "confined-files",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "model-calls",
+ "open-folder",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "source-scan",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "vault-document",
+ "vault-index",
+ "vault-screens",
+ "vault-validation",
+]
+
+[[package]]
 name = "aws-lc-rs"
 version = "1.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -665,6 +804,34 @@ dependencies = [
 [[package]]
 name = "build-output"
 version = "0.1.0"
+
+[[package]]
+name = "build-output-clearing"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "atlas-contract",
+ "build-output",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "vault-index",
+]
 
 [[package]]
 name = "bumpalo"
@@ -1065,6 +1232,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "command-pool"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "tauri",
+]
+
+[[package]]
 name = "compact_str"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1077,6 +1252,35 @@ dependencies = [
  "ryu",
  "serde",
  "static_assertions",
+]
+
+[[package]]
+name = "computer-load"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "vault-index",
 ]
 
 [[package]]
@@ -1131,6 +1335,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
+ "test-folder",
  "vault-index",
 ]
 
@@ -1655,6 +1860,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "document-recheck"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "build-depth",
+ "confined-files",
+ "connected-code",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "regex",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shown-changes",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-document",
+ "vault-index",
+ "vault-validation",
+]
+
+[[package]]
 name = "dom_query"
 version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2043,7 +2282,6 @@ dependencies = [
  "flate2",
  "icu_collator",
  "icu_locale_core",
- "icu_normalizer",
  "icu_provider",
  "serde",
  "serde_json",
@@ -2497,7 +2735,77 @@ dependencies = [
  "source-scan",
  "tauri",
  "tempfile",
+ "test-folder",
  "test-git-settings",
+ "vault-index",
+]
+
+[[package]]
+name = "git-history"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "futures-util",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "project-source",
+ "repository-survey",
+ "reqwest",
+ "rfc3339-time",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shown-changes",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-index",
+]
+
+[[package]]
+name = "git-review"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "git-calls",
+ "git-history",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "objc2",
+ "objc2-foundation",
+ "ontology-graph",
+ "project-source",
+ "rustix",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "uuid",
+ "vault-document",
  "vault-index",
 ]
 
@@ -2570,8 +2878,8 @@ dependencies = [
  "agent-file-scan",
  "agent-undo",
  "analysis-archive-format",
- "answer-format",
  "atlas-contract",
+ "command-pool",
  "confined-files",
  "dunce",
  "folder-answers",
@@ -2592,12 +2900,45 @@ dependencies = [
  "sha2",
  "tauri",
  "tempfile",
+ "test-folder",
  "tokio",
  "ts-rs",
  "turn-judge",
  "vault-index",
  "vault-records",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "gray-area"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "document-recheck",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "ontology-graph",
+ "project-source",
+ "rfc3339-time",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shown-changes",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "vault-document",
+ "vault-index",
 ]
 
 [[package]]
@@ -3770,6 +4111,7 @@ dependencies = [
  "machine-calls",
  "objc2",
  "reqwest",
+ "rfc3339-time",
  "rustix",
  "rustls",
  "safetensors",
@@ -3777,7 +4119,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
+ "test-folder",
  "tokenizers 1.0.0",
  "tokio",
  "ts-rs",
@@ -4353,44 +4695,38 @@ dependencies = [
  "act-door",
  "actor-kit",
  "agent-accounts",
- "agent-file-scan",
- "agent-programs",
+ "agent-harness",
+ "agent-hosting",
  "agent-protocol",
- "agent-undo",
- "analysis-archive-format",
  "answer-format",
  "atlas-contract",
- "automation-flow",
- "base64 0.23.1",
- "build-depth",
- "build-output",
+ "automations",
  "changed-file",
+ "command-pool",
  "confined-files",
  "connected-code",
  "control-tower",
  "dirs",
- "dunce",
+ "dispatch2",
+ "document-recheck",
  "flate2",
  "folder-answers",
  "folder-projects",
  "futures-util",
  "git-calls",
+ "git-history",
+ "git-review",
  "granted-vault",
+ "gray-area",
  "hardened-git",
  "icu_collator",
- "icu_normalizer",
  "icu_provider",
- "keyring-core",
- "libc",
  "log",
  "machine-calls",
  "machine-facts",
- "map-analysis-record",
  "map-layout",
  "map-model",
- "meaning-transition-record",
  "model-calls",
- "name-match",
  "notify-debouncer-full",
  "objc2",
  "objc2-app-kit",
@@ -4398,25 +4734,19 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "once_cell",
- "ontology-graph",
  "open-folder",
- "organization-documents",
- "project-meaning",
  "project-source",
- "raw-source-text",
  "rayon",
- "regex",
- "repository-survey",
  "reqwest",
  "rfd",
  "rustix",
- "secret-text",
  "semver",
  "serde",
  "serde_json",
- "sha2",
- "source-scan",
+ "shown-changes",
+ "source-library",
  "started-work",
+ "stopped-merge",
  "task-changes",
  "tauri",
  "tauri-build",
@@ -4430,11 +4760,12 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "terminal-host",
+ "test-acts",
+ "test-folder",
  "test-git-settings",
  "time",
  "tokenizers 1.0.0",
  "tokio",
- "toml",
  "tower-watch",
  "ts-rs",
  "turn-engine",
@@ -4442,16 +4773,13 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
- "vault-document",
- "vault-edit",
+ "vault-agent",
+ "vault-archives",
  "vault-index",
- "vault-validation",
- "whole-characters",
- "wiki-pages",
- "windows-sys 0.101.0",
- "workaround-count",
- "worktree-conflicts",
- "zeroize",
+ "vault-screens",
+ "vault-search",
+ "work-screen",
+ "workarounds",
  "zip",
 ]
 
@@ -4497,7 +4825,6 @@ dependencies = [
  "base64 0.23.1",
  "confined-files",
  "flate2",
- "icu_normalizer",
  "indexmap 2.15.0",
  "name-match",
  "ontology-graph",
@@ -4894,7 +5221,6 @@ dependencies = [
  "answer-format",
  "confined-files",
  "hardened-git",
- "icu_normalizer",
  "indexmap 2.15.0",
  "regex",
  "serde",
@@ -5301,6 +5627,14 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "rfc3339-time"
+version = "0.1.0"
+dependencies = [
+ "iso-time",
+ "time",
 ]
 
 [[package]]
@@ -5835,6 +6169,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "session-reading"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agent-accounts",
+ "agents-at-work",
+ "atlas-contract",
+ "confined-files",
+ "control-tower",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rfc3339-time",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tower-watch",
+ "ts-rs",
+ "unicode-segmentation",
+ "uuid",
+ "vault-index",
+ "whole-characters",
+]
+
+[[package]]
 name = "session-signals"
 version = "0.1.0"
 dependencies = [
@@ -5859,6 +6227,30 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "shown-changes"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "unicode-segmentation",
+ "vault-document",
+ "vault-index",
+]
 
 [[package]]
 name = "signal-hook-registry"
@@ -5980,6 +6372,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "source-library"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "name-match",
+ "open-folder",
+ "project-source",
+ "rfd",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-document",
+ "vault-index",
+ "wiki-pages",
+]
+
+[[package]]
 name = "source-reads"
 version = "0.1.0"
 dependencies = [
@@ -6083,6 +6508,35 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+
+[[package]]
+name = "stopped-merge"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "document-recheck",
+ "git-calls",
+ "git-history",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+]
 
 [[package]]
 name = "streaming-iterator"
@@ -6741,6 +7195,28 @@ dependencies = [
  "serde_json",
  "tempfile",
  "uuid",
+]
+
+[[package]]
+name = "test-acts"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "test-folder"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "dunce",
+ "machine-calls",
+ "rustix",
+ "tempfile",
+ "tokio",
+ "vault-index",
 ]
 
 [[package]]
@@ -7453,6 +7929,70 @@ dependencies = [
 ]
 
 [[package]]
+name = "vault-agent"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-undo",
+ "answer-format",
+ "atlas-contract",
+ "command-pool",
+ "confined-files",
+ "futures-util",
+ "git-calls",
+ "granted-vault",
+ "icu_normalizer",
+ "keyring-core",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-meaning",
+ "project-source",
+ "raw-source-text",
+ "regex",
+ "reqwest",
+ "rustix",
+ "semver",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "wiki-pages",
+]
+
+[[package]]
+name = "vault-archives"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-undo",
+ "analysis-archive-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "meaning-transition-record",
+ "model-calls",
+ "rfc3339-time",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "vault-index",
+]
+
+[[package]]
 name = "vault-document"
 version = "0.1.0"
 dependencies = [
@@ -7478,7 +8018,6 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
- "icu_normalizer",
  "proptest",
  "regex",
  "tempfile",
@@ -7514,6 +8053,71 @@ dependencies = [
  "serde",
  "serde_json",
  "whole-characters",
+]
+
+[[package]]
+name = "vault-screens"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "base64 0.23.1",
+ "command-pool",
+ "confined-files",
+ "document-recheck",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "map-analysis-record",
+ "map-layout",
+ "map-model",
+ "model-calls",
+ "name-match",
+ "open-folder",
+ "organization-documents",
+ "project-source",
+ "raw-source-text",
+ "rayon",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "turn-judge",
+ "uuid",
+ "vault-document",
+ "vault-edit",
+ "vault-index",
+]
+
+[[package]]
+name = "vault-search"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "answer-format",
+ "atlas-contract",
+ "confined-files",
+ "granted-vault",
+ "libc",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "vault-index",
 ]
 
 [[package]]
@@ -7892,7 +8496,6 @@ name = "wiki-pages"
 version = "0.1.0"
 dependencies = [
  "answer-format",
- "icu_normalizer",
  "regex",
  "serde",
  "vault-document",
@@ -8365,6 +8968,40 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
+name = "work-screen"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "atlas-contract",
+ "build-output-clearing",
+ "computer-load",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "log",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "session-reading",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "ts-rs",
+ "vault-index",
+ "worktree-cleanup",
+ "worktree-conflicts",
+ "worktree-files",
+]
+
+[[package]]
 name = "workaround-count"
 version = "0.1.0"
 dependencies = [
@@ -8372,6 +9009,71 @@ dependencies = [
  "serde_json",
  "tree-sitter",
  "tree-sitter-typescript",
+]
+
+[[package]]
+name = "workarounds"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "command-pool",
+ "confined-files",
+ "dunce",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "rayon",
+ "regex",
+ "repository-survey",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "source-scan",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "uuid",
+ "vault-document",
+ "vault-index",
+ "windows-sys 0.101.0",
+ "workaround-count",
+]
+
+[[package]]
+name = "worktree-cleanup"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "atlas-contract",
+ "confined-files",
+ "connected-code",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "rustix",
+ "serde_json",
+ "tauri",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "time",
+ "tokio",
+ "ts-rs",
+ "vault-index",
 ]
 
 [[package]]
@@ -8384,6 +9086,34 @@ dependencies = [
  "serde_json",
  "tempfile",
  "test-git-settings",
+]
+
+[[package]]
+name = "worktree-files"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "agents-at-work",
+ "answer-format",
+ "atlas-contract",
+ "base64 0.23.1",
+ "confined-files",
+ "git-calls",
+ "granted-vault",
+ "machine-calls",
+ "machine-facts",
+ "model-calls",
+ "notify-debouncer-full",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "ts-rs",
+ "vault-index",
 ]
 
 [[package]]

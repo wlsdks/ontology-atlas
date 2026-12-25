@@ -1,6 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 
-import type { Attached } from '@/shared/contract/work-status';
+import type { Attached } from '@/shared/contract/terminal';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';

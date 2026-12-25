@@ -96,7 +96,7 @@ pub use format_folders::{
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
 pub use literal_path::verbatim_path;
-pub use markdown_walk::utf16_order;
+pub use markdown_walk::{RawSourceListing, utf16_order};
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};

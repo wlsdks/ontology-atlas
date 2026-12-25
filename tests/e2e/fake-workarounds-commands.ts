@@ -14,7 +14,7 @@ export const documentOfNode = (id: string) => id.replace(/^capability:/, "capabi
 export const nodeOfDocument = (slug: string) => slug.replace(/^capabilities\//, "capability:");
 
 /**
- * The workarounds lens's commands for a faked app runtime (`src-tauri/src/workarounds.rs`), laid over
+ * The workarounds lens's commands for a faked app runtime (`src-tauri/crates/workarounds/src/commands.rs`), laid over
  * the runtime `installDesktopRailRuntime` fakes: every other command goes on to it. A count waits
  * until the spec hands its report with `answerWorkarounds`, then arrives as the app sends it: the
  * working tree, then each week on the channel, then the whole report. A later count answers the

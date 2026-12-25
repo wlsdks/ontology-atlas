@@ -2,7 +2,7 @@
 /**
  * One API-key agent turn, then a Stop, in the built app, with nobody at the mouse. A scripted
  * model runner on 127.0.0.1 answers; the app is pointed at it through Agents › Models as a person
- * would; the panel is driven by the WebView probe (`src-tauri/src/webview_verify/agent_turn_verify.js`).
+ * would; the panel is driven by the WebView probe (`src-tauri/src/app_shell/webview_verify/agent_turn_verify.js`).
  * The verdict reads the panel, the turn's channel, the runner's request log and the throwaway
  * vault's audit file. It never quits or kills an app it did not start.
  *

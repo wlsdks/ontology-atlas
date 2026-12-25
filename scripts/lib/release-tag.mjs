@@ -51,7 +51,7 @@ const UPDATER_VERSION = new RegExp(`^(${NUMBER}\\.${NUMBER}\\.${NUMBER})(?:\\+([
 /**
  * The `version` a stable `latest.json` carries: `X.Y.Z+<12 hex>`. A beta and the stable promoted from
  * it share `X.Y.Z`; the build metadata lets an installed app built from other source of that
- * version be offered the stable (`src-tauri/src/update_offer.rs`). It names the tree and not the
+ * version be offered the stable (`src-tauri/src/app_shell/update_offer.rs`). It names the tree and not the
  * commit, because the files may be built on the version branch, whose merge commit has the same tree
  * and another id. Precedence ignores it.
  */

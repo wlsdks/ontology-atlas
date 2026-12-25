@@ -20,6 +20,7 @@ import {
 } from '@/entities/library-round';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
+import { forClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { ledgerThroughRust, memoryFinishedCheck, memoryRoundLedger, turnsUntilRead, writtenPasses } from '@/tests/helpers/round-files';
 
 import { askRoundLibrary } from './ask-round-library';
@@ -313,6 +314,42 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
       expect(ledgerLines()).toHaveLength(1);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('what Rust hears of the schedules, for a closed window', () => {
+  const next = review('kept', 'Tidy the map');
+  const mount = () => renderHook(() => useRoundsRunner(), { wrapper });
+
+  it('is nothing until the folder was read, and nothing again once the page leaves', async () => {
+    recordApproval('round', '/vault', next.id, roundFingerprint(next));
+    const kept = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [next] }));
+    let reads = () => {};
+    const isRead = new Promise<void>((resolve) => { reads = resolve; });
+    h.store = { ...kept, read: async () => { await isRead; return kept.read(); } };
+    const { unmount } = mount();
+    await act(async () => {});
+    expect(forClosedWindow().schedules).toBeNull();
+    reads();
+    await waitFor(() => expect(forClosedWindow().schedules).toEqual({ isRunning: false, nextAt: Date.parse(next.nextDueAt) }));
+    unmount();
+    expect(forClosedWindow().schedules).toBeNull();
+  });
+
+  it('is that there are none with no folder open, but not while the folder of a returning window is away', () => {
+    const vault = { ...h.vault };
+    Object.assign(h.vault, { status: 'idle', restoreAttempted: true });
+    try {
+      const first = mount();
+      expect(forClosedWindow().schedules).toEqual({ isRunning: false, nextAt: null });
+      first.unmount();
+      Object.defineProperty(window, 'atlasReturns', { value: { hadFolder: true, installedUpdate: null }, configurable: true });
+      mount();
+      expect(forClosedWindow().schedules).toBeNull();
+    } finally {
+      Reflect.deleteProperty(window, 'atlasReturns');
+      Object.assign(h.vault, vault);
     }
   });
 });

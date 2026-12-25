@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
-import type { LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git';
+import type { LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git-history';
 import { mergedWork } from './atlas-commits';
 import type { BriefingPeriod } from './briefing-model';
 import { useSinceLook, type SinceLook } from './use-since-look';

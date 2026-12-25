@@ -15,15 +15,3 @@ pub use wiki_facts::{
     AgentFinding, AgentFindings, SourceDoubt, WriteUpLink, agent_findings, source_doubts,
 };
 pub use wiki_index::{WikiEntry, WikiGroup, WikiGroupView, WikiIndex, WikiPage, WikiReason};
-
-use std::borrow::Cow;
-
-use icu_normalizer::ComposingNormalizerBorrowed;
-
-/// The composed form of a name, which is how a folder walk names files.
-fn composed(text: &str) -> Cow<'_, str> {
-    if text.is_ascii() {
-        return Cow::Borrowed(text);
-    }
-    ComposingNormalizerBorrowed::new_nfc().normalize(text)
-}

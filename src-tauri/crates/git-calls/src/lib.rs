@@ -4,6 +4,7 @@
 //! - [`runner`]: the one hardened way the app starts Git: no prompt, no program the repository names, no
 //!   console window, and the index never written by a read. A run that changes something takes a turn.
 //! - [`source_run`]: a read of a connected source, as Git prints it.
+//! - [`bounded_read`]: a read that ends at a number of bytes and at a deadline.
 //! - [`turn`] and [`running`]: whose turn it is to change a repository, and what was pressed there and
 //!   has not ended.
 //! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
@@ -23,9 +24,12 @@
 )]
 
 #[cfg(test)]
+use ::test_folder;
+#[cfg(test)]
 use test_git_settings as _;
 
 pub mod base_line;
+pub mod bounded_read;
 pub mod changed;
 pub mod classify;
 pub mod code_sources;
@@ -45,8 +49,6 @@ pub mod source_run;
     expect(dead_code, reason = "only a test puts another Git in place")
 )]
 mod stand_in;
-#[cfg(test)]
-mod test_folder;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_git;
 #[cfg(test)]

@@ -3,7 +3,7 @@ import type { OperationFakes } from '@/tests/helpers/fake-operations';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Fetched, LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git';
+import type { Fetched, LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git-history';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { LOOKED_AFTER_MS } from '../../model/use-look-kept';
 
@@ -106,7 +106,7 @@ describe('Merged since the last look', () => {
   it('goes back one look and returns, with the focus on the way that is left', async () => {
     await open((which) => (which === 'latest' ? look(kept(), { hasBefore: true }) : look(kept(OLDER, ago(200 * HOUR)), { hasBefore: true })), { [BASE]: span([]), [OLDER]: WEEKEND });
     await screen.findByTestId('since-none');
-    const [earlier, later] = [screen.getByRole('button', { name: 'The look before' }), screen.getByRole('button', { name: 'The latest look' })];
+    const [earlier, later] = [await screen.findByRole('button', { name: 'The look before' }), screen.getByRole('button', { name: 'The latest look' })];
     expect(later).toBeDisabled();
     earlier.focus();
     fireEvent.click(earlier);

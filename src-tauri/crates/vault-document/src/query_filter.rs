@@ -535,20 +535,13 @@ fn evaluate(node: &Node, document: &LoadedDocument, index: &ReferenceIndex<'_>) 
             same == *equals
         }
         Node::Has(key) => {
-            let frontmatter = document.frontmatter();
-            let field = if key == "dependencies" {
-                frontmatter
-                    .get("dependencies")
-                    .or_else(|| frontmatter.get("depends_on"))
-            } else {
-                frontmatter.get(key)
-            };
-            match field {
+            let holds = |key: &str| match document.frontmatter().get(key) {
                 Some(Value::List(items)) => !items.is_empty(),
                 Some(Value::Text(text)) => !trim(text).is_empty(),
                 Some(_) => true,
                 None => false,
-            }
+            };
+            holds(key) || (key == "dependencies" && holds("depends_on"))
         }
     }
 }

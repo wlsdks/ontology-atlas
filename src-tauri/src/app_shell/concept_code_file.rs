@@ -8,7 +8,7 @@ use std::pin::Pin;
 use folder_answers::evidence::{ConceptCodeFolder, LinkedCodeFile};
 use serde::Deserialize;
 
-use crate::blocking::run_blocking;
+use command_pool::run_blocking;
 
 /// The concept has no code folder that can be read now, or got another while the chooser was open.
 const NO_FOLDER: &str = "concept-code-file-no-folder";
@@ -62,27 +62,28 @@ pub(crate) async fn concept_code_file_pick(
 async fn picked(
     code: ConceptCode,
     folder: impl Fn() -> CodeFolderAnswer,
-    choose: impl FnOnce(&Path) -> Option<PathBuf> + Send + 'static,
+    choose: impl FnOnce(&Path) -> Option<PathBuf>,
 ) -> Result<Option<LinkedCodeFile>, String> {
     let offered = folder().await?;
     let ConceptCodeFolder::Ready { root, is_compared } = offered.clone() else {
         return Err(NO_FOLDER.into());
     };
-    let picked = run_blocking(move || {
+    // Not among the work a quit lets finish: a person may leave the chooser open.
+    let Some(file) = actor_kit::blocking::in_place(|| choose(Path::new(&root))) else {
+        return Ok(None);
+    };
+    let linked = run_blocking(move || {
         let root = Path::new(&root);
-        let Some(file) = choose(root) else {
-            return Ok(None);
-        };
         let path = (code.path_in)(root, &file)?;
         let is_compared = is_compared && (code.can_be_committed)(root, &path);
-        Ok(Some(LinkedCodeFile { path, is_compared }))
+        Ok(LinkedCodeFile { path, is_compared })
     })
     .await?;
     // The chooser may stand open for long, and an agent can connect another folder meanwhile.
-    if picked.is_some() && folder().await? != offered {
+    if folder().await? != offered {
         return Err(NO_FOLDER.into());
     }
-    Ok(picked)
+    Ok(Some(linked))
 }
 
 #[cfg(test)]

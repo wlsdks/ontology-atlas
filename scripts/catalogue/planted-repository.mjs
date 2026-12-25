@@ -1,6 +1,6 @@
 /**
  * A small repository for the tests of the catalogue's tools: one domain in the app crate, one in a
- * composition, a module and two crates with no operation. The templates and the crates' family list
+ * composition, a module, two crates and one cut from the app with no operation. The templates and the crates' family list
  * are the real ones; nothing depends on which domains or commands Atlas has today.
  */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -67,6 +67,9 @@ export type Loan = { page: number, };
   'src-tauri/src/features/bookmarks/operations/kept_places.rs': 'const NAME: &str = "kept_places";\n',
   'src-tauri/src/compositions.rs': 'pub(crate) mod reading_room;\n',
   'src-tauri/crates/desk-rules/Cargo.toml': '[package]\nname = "desk-rules"\n\n[package.metadata.atlas]\nkind = "rule"\n',
+  'src-tauri/crates/shelf-care/Cargo.toml': '[package]\nname = "shelf-care"\n\n[package.metadata.atlas]\nkind = "area"\ndomain = "machine"\n',
+  'src-tauri/crates/shelf-care/src/lib.rs': '//! What is done to a shelf.\n\npub mod commands;\nmod dusting;\n\nuse std::fmt;\n',
+  'src-tauri/crates/shelf-care/src/commands.rs': '//! The commands of the page.\n\npub use super::dusting::*;\n',
   'src-tauri/crates/desk-care/Cargo.toml': '[package]\nname = "desk-care"\n\n[package.metadata.atlas]\nkind = "service"\ndomain = "machine"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n\n[lints]\nworkspace = true\n',
   'src-tauri/crates/desk-care/src/lib.rs': '//! Who cares for a desk.\n\nmod owner;\n\npub use owner::Owner;\n',
 };

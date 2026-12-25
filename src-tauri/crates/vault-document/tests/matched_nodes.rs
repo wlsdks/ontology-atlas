@@ -11,7 +11,7 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    DocumentCache, LoadedVault, MatchFilter, ReferenceIndex, match_nodes_from_files,
+    DocumentCache, LoadedVault, MatchFilter, QueryFilter, ReferenceIndex, match_nodes_from_files,
 };
 
 /// Slug, in-degree and out-degree of every match, by slug.
@@ -131,4 +131,28 @@ fn the_project_and_the_readme_are_left_out_only_when_the_orphans_are_asked_for_w
         }),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn an_empty_dependencies_list_hides_no_older_depends_on_from_a_filter() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let root = VaultRoot::open(directory.path()).expect("vault");
+    for (name, lists) in [
+        ("older.md", "dependencies: []\ndepends_on: [b]\n"),
+        ("neither.md", "dependencies: []\ndepends_on: []\n"),
+    ] {
+        fs::write(root.path().join(name), node("element", "d/one", lists)).expect("file");
+    }
+    let loaded = LoadedVault::load(&root, &DocumentCache::new()).expect("load");
+    let index = ReferenceIndex::new(loaded.documents());
+    for key in ["dependencies", "depends_on"] {
+        let filter = QueryFilter::parse(&format!("has({key})")).expect("a filter");
+        let kept: Vec<&str> = loaded
+            .documents()
+            .iter()
+            .filter(|document| filter.matches(document, &index))
+            .map(vault_document::LoadedDocument::slug)
+            .collect();
+        assert_eq!(kept, ["older"], "{key}");
+    }
 }

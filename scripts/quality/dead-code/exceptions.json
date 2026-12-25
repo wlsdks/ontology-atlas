@@ -424,37 +424,37 @@
     {
       "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:FILTER_VALUES_MAX",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "FILTER_VALUES_MAX"
     },
     {
       "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:SearchRequest",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the palette now sends FilteredSearchRequest, which flattens this one, and only tests name it.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "SearchRequest"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:SEARCH_LIMIT_MAX",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "SEARCH_LIMIT_MAX"
     },
     {
       "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:OpenVaultError",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "OpenVaultError"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:DESK_LISTED_SOURCES_MAX",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "DESK_LISTED_SOURCES_MAX"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:DESK_MEANING_MAX",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "consumer": "src-tauri/crates/vault-screens/src/open_vault/bindings_tests.rs",
       "witness": "DESK_MEANING_MAX"
     },
     {

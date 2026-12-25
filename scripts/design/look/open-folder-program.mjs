@@ -18,7 +18,7 @@ import { askServeProgram } from "./source-text-program.mjs";
 
 /**
  * The questions about the folder a window holds, asked as `{ at: { openId, revision }, … }`
- * (`src-tauri/src/open_vault/`). Every faked runtime forwards all of them to the program, so a new
+ * (`src-tauri/crates/vault-screens/src/open_vault/`). Every faked runtime forwards all of them to the program, so a new
  * one needs a name here and no other change to a fake. A page sends `open_vault_layout` as raw
  * bytes, which a fake in the browser asks through `fake-layout-command.ts`.
  */

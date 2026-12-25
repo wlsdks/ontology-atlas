@@ -11,7 +11,7 @@ import { MACOS_TOOL } from './macos-memory.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 export const PERF_APP_IDENTIFIER = 'dev.jinan.ontology-atlas.perf';
-/** Runs the app with a fully transparent window, no Dock or menu bar icon and no focus (`src-tauri/src/webview_verify/mod.rs`). */
+/** Runs the app with a fully transparent window, no Dock or menu bar icon and no focus (`src-tauri/src/app_shell/webview_verify.rs`). */
 export const OUT_OF_SIGHT_ENV = 'ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT';
 const PERF_APP_NAME = 'Ontology Atlas Perf';
 const FRONTEND = join(ROOT, 'src-tauri', 'target', 'perf-frontend');
@@ -68,7 +68,7 @@ function tauriConfig() {
 
 /** Whether this checkout's app can run out of sight; one that cannot would open a window and take the focus. */
 export function runsOutOfSight() {
-  return readFileSync(join(ROOT, 'src-tauri', 'src', 'webview_verify', 'mod.rs'), 'utf8').includes(`"${OUT_OF_SIGHT_ENV}"`);
+  return readFileSync(join(ROOT, 'src-tauri', 'src', 'app_shell', 'webview_verify.rs'), 'utf8').includes(`"${OUT_OF_SIGHT_ENV}"`);
 }
 
 /** The built bundle and its executable, built when missing, stale, or `rebuild`. */

@@ -7,7 +7,7 @@ import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
- * One API-key agent turn, run by the app (`src-tauri/src/llm/agent_turn/`): Rust composes and sends
+ * One API-key agent turn, run by the app (`src-tauri/crates/vault-agent/src/llm/agent_turn/`): Rust composes and sends
  * every request, writes its audit line, judges and runs the tools; the WebView hears its events and
  * says, before each write, whether the person wants to be asked. Stop cancels the turn's ticket (`llm_chat_prepare`), the registry
  * the app already ends on window close and quit. A browser has no app, so a turn answers null there.

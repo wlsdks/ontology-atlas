@@ -34,7 +34,7 @@ use crate::transports::page::tests::MINT;
 
 const SETTINGS: Settings = Settings {
     is_granted: |_| true,
-    environment: crate::git::environment_before_hardening,
+    environment: crate::environment_before_hardening,
     base_line: |_| {
         Some(BaseLine {
             branch: "main".into(),

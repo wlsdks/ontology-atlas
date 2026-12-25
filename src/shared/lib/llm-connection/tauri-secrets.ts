@@ -4,7 +4,7 @@ import { nativeErrorMessage } from '../desktop-shell/native-error';
 import type { FailureLookup } from '../failures/failure-code';
 
 /**
- * Typed wrappers over `src-tauri/src/secrets.rs` and `llm.rs`. No command returns the full key (a
+ * Typed wrappers over `llm/secrets.rs` and `llm.rs` of the crate `vault-agent`. No command returns the full key (a
  * source-reflection test in each enforces it), so no type here holds one; the key passes
  * through `secretSet` once. Without Tauri every wrapper returns `null`.
  */

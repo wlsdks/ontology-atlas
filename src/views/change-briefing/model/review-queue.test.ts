@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CitedCode, CitedPlace } from '@/shared/contract/git';
+import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import type { RecheckTriage, TierName } from './recheck-triage';
 import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type Heap } from './review-queue';

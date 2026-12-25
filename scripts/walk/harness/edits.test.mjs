@@ -18,7 +18,7 @@ function rustSources() {
 }
 
 /** Where the words stand in a test's own text and nothing is opened. */
-const NOT_A_CALL = new Set(["src-tauri/src/child_process/no_console.rs"]);
+const NOT_A_CALL = new Set(["src-tauri/src/no_console.rs"]);
 
 test("every edit still fits the source it changes", () => {
   for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
@@ -26,13 +26,17 @@ test("every edit still fits the source it changes", () => {
   }
 });
 
-test("no file panel, no other program and no Trash of the person's is reached from a hidden walk", () => {
+test("no file panel, no other program, no notice and no Trash of the person's is reached from a hidden walk", () => {
   const files = rustSources();
   assert.ok(files.length > 100, `read ${files.length} Rust files`);
   const left = files
     .filter((file) => !NOT_A_CALL.has(file))
     .flatMap((file) => screenReaches(editedText(file, read(file))).map((call) => `${file}: ${call}`));
   assert.deepEqual(left, []);
+});
+
+test("a notice left as it is in the source is found", () => {
+  assert.equal(screenReaches(read("src-tauri/src/app_shell/control_tower.rs")).length, 1);
 });
 
 test("what a walk copies never reaches the clipboard the person uses", () => {

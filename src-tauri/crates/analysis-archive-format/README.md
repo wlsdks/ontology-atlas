@@ -3,7 +3,7 @@
 The analysis records of a vault, kept in `.ontology-atlas/analyses` as one Markdown file each. A run
 keeps one question, the nodes it was answered from and the answer; a review keeps what a person
 decided about one finding. The page writes the files (`src/entities/analysis-record/`,
-`src-tauri/src/analysis_archive.rs`); this crate is their one reader, for the app (`vault_analyses`)
+`src-tauri/crates/vault-archives/src/analysis_append.rs`); this crate is their one reader, for the app (`vault_analyses`)
 and the MCP server (`query_ontology`) alike, and refuses a record that does not match its format or
 its digests. It never writes.
 

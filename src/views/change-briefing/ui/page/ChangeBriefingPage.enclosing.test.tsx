@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /*
  * Merged on a folder Atlas made inside a project (`<project>/atlas`) whose project records no code
  * folder: the bound read finds no binding and the page reads the Git work tree the folder lives in.
- * The native side decides that work tree (`src-tauri/src/git/enclosing.rs`).
+ * The native side decides that work tree (`src-tauri/crates/git-history/src/enclosing.rs`).
  */
 /** Where `site-data serve` holds the repository around the folder. */
 const PROJECT = '/repository';

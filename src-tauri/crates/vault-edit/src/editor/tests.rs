@@ -152,6 +152,11 @@ fn a_moved_note_takes_its_new_slug_only_when_it_held_the_old_one() {
         editor_moved_self(alias, "elements/old", "elements/new", &[]),
         alias
     );
+    let linking = "---\nslug: elements/old\n---\n\n[Cart](../capabilities/cart.md)\n";
+    assert_eq!(
+        editor_moved_self(linking, "elements/old", "new", &[]),
+        "---\nslug: new\n---\n\n[Cart](capabilities/cart.md)\n"
+    );
 }
 
 #[test]

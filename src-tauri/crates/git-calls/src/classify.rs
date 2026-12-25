@@ -19,6 +19,15 @@ pub struct GitErrorInfo {
     pub guidance: Option<String>,
 }
 
+/// What Git says of a conflict, in lower case. The word alone may be part of a file's name.
+const TELLS_OF_A_CONFLICT: [&str; 5] = [
+    "conflict (",
+    "merge conflict in",
+    "automatic merge failed",
+    "unresolved conflict",
+    "resolve all conflicts",
+];
+
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
@@ -61,6 +70,15 @@ pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
+    // Before what follows, for Git goes on to name the files, and a name may hold any word.
+    if text.contains("would be overwritten") || text.contains("overwritten by merge") {
+        return GitErrorInfo {
+            code: "local-changes",
+            note: first_line,
+            guidance: None,
+        };
+    }
+
     // `ssh` says this of one key and may still sign in with the next: no commit was signed there.
     let of_commits = |line: &&str| !line.contains("sign_and_send_pubkey");
     let signing = text.lines().filter(of_commits).collect::<Vec<_>>();
@@ -96,19 +114,11 @@ pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
-    if text.contains("conflict") || text.contains("automatic merge failed") {
+    if TELLS_OF_A_CONFLICT.iter().any(|told| text.contains(told)) {
         return GitErrorInfo {
             code: "pull-conflict",
             note: first_line,
             guidance: Some("git status".into()),
-        };
-    }
-
-    if text.contains("would be overwritten") || text.contains("overwritten by merge") {
-        return GitErrorInfo {
-            code: "local-changes",
-            note: first_line,
-            guidance: None,
         };
     }
 
@@ -135,7 +145,8 @@ pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     }
 
     if text.contains("authentication failed")
-        || text.contains("permission denied")
+        || text.contains("permission denied, please try again")
+        || (text.contains("permission to") && text.contains("denied to"))
         || text.contains("could not read username")
     {
         return GitErrorInfo {

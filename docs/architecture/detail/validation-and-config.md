@@ -28,16 +28,16 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | inputs that refuse an unknown field | 36 types (20 in the app crate, 16 in the crates) of several hundred | MEASURED `deny_unknown_fields` |
 | what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `granted-vault/src/scope.rs:12`) | MEASURED; VERIFIED |
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
-| an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git/recheck.rs:39,42`, `work_status/load.rs:42`) | VERIFIED |
+| an input over its limit | refused in most places; **clamped** in search (`vault-screens/src/open_vault/search.rs:38`, `.min`); **cut short** in two (`document-recheck/src/recheck.rs:39,42`, `computer-load/src/load.rs:42`) | VERIFIED |
 | the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`granted-vault/src/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`granted-vault/src/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
 | the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`granted-vault/src/grants.rs`, `is_granted`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
-| moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
+| moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339-time` (`Z` and `+00:00`) | MEASURED |
 | unions | tag names in use: `kind` 15, `ask` 4, `test` 3, `status` 2, `state` 2, `phase` and others; 31 untagged | MEASURED |
 | absent values | `skip_serializing_if` on 300 fields, so the page sees `undefined`, `null` or a missing key for "none" | MEASURED |
 | the page's stored keys | about 55 keys under seven prefixes; a test lists about 26 of them | MEASURED; `preference-storage-keys.test.ts:332` |
-| settings Rust needs with no page open | four switches of Running are in-memory flags the page feeds from its own storage (`work_status/mod.rs:154,202,248,286`), so Rust forgets them at every start until a page loads | VERIFIED |
+| settings Rust needs with no page open | four switches of Running are in-memory flags the page feeds from its own storage (`work-screen/src/work_status.rs:154,202,248,286`), so Rust forgets them at every start until a page loads | VERIFIED |
 | format numbers in files | five spellings: `v`, `version`, `schema`, `contractVersion`, `analysis_schema`; three behaviours on another version, none written down as a rule | MEASURED |
 
 ---
@@ -80,7 +80,7 @@ transport calls the dispatcher and checks nothing itself".
 | **keeper socket** | vc-3 per frame | the keeper's framed wire | none: it carries bytes the engine has already checked, and the keeper reads none of them |
 | a deep link | 4,096 bytes of payload (today, `deep_link.rs:23`) | one scheme, one destination, one key | becomes one act through the dispatcher; today it is logged and dropped on any refusal, which stays |
 | a second launch | arguments are ignored (today, `lib.rs:205-207`) | none | none; stays |
-| dropped files | 20,000 files, depth 8 (today, `library/dropped.rs:22-24`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
+| dropped files | 20,000 files, depth 8 (today, `source-library/src/library/dropped.rs:24-28`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
 
 A line from an agent program is not an input in this sense: it is read by the adapter under its
 own ceiling (16 MiB a line today, `acp/session/agent_process.rs:56`) and judged by the turn
@@ -178,10 +178,10 @@ The numbers live in the integrator's table. This file names what must have one.
 | Limit | Today | Proposed | Why this number |
 |---|---|---|---|
 | one page call's input (vc-1) | none | 1 MiB, or the operation's own named limit | the largest honest input is a note; notes are refused above their own limit |
-| one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault_agent_tools.rs:50`) | the same | kept |
+| one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault-agent/src/vault_agent_tools.rs:50`) | the same | kept |
 | one keeper frame (vc-3) | none (no keeper) | one agent line plus a header | the agent line's own ceiling decides |
 | a `Name` | 200 characters (tool server, `size_caps.rs:13`; `vectors/commands.rs:25`) | 200 | kept; two places agree today |
-| a search text | 4,096 bytes (`open_vault/search.rs:40`) | the same | kept |
+| a search text | 4,096 bytes (`vault-screens/src/open_vault/search.rs:40`) | the same | kept |
 | a `RelativePath` (vc-6) | 1,024 bytes in one reader (`code_reader/refusal.rs:5`), 4,096 in search | 1,024 | the lower of today's two; a path longer than this is not a note's |
 | a note's text | 24,576 bytes through the tool server (`size_caps.rs:15`); none through the page | per operation, named | the two callers differ on purpose: an agent's write is capped, a person's is not |
 | a batch | 50, 20, 50, 256, 32 by family | per operation, named | kept |

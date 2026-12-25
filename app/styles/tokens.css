@@ -55,7 +55,7 @@
   /*
    * The plate sits only inside the 32px executor tiles: vendor marks are mostly drawn for light
    * backgrounds and vanish on dark. Monochrome, so no new hue; brand colour comes from `brandInk` in
-   * `src-tauri/src/acp-registry.json`.
+   * `src-tauri/crates/agent-hosting/src/acp-registry.json`.
    */
   --color-vendor-plate: #f2f3f5;
   --color-vendor-plate-edge: rgba(0, 0, 0, 0.12);
