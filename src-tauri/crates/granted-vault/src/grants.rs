@@ -596,7 +596,7 @@ impl EnforcedScope {
     /// As the app holds them once `vault` is open and the person picked `code`: content grants for
     /// the vault alone, source grants for the repository around it and for the picked folders.
     pub fn as_the_app(vault: &Path, code: &[&Path]) -> Self {
-        let real = |folder: &Path| confined_files::real_path(folder).unwrap();
+        let real = |folder: &Path| confined_files::real_path(folder).expect("the folder of a test");
         let mut reg = Registry {
             is_read: true,
             ..Registry::default()
@@ -624,14 +624,15 @@ impl EnforcedScope {
     pub fn beside_newer_sources(records: &Path, vaults: &[&Path]) -> Self {
         let store = records.join("granted-vault-roots.json");
         let source_store = records.join("granted-source-roots.json");
-        std::fs::write(&store, serde_json::to_vec(vaults).unwrap()).unwrap();
+        let listed = serde_json::to_vec(vaults).expect("a list of paths");
+        std::fs::write(&store, listed).expect("the record of vaults");
         std::fs::write(
             &source_store,
             include_bytes!(
                 "../../../tests/fixtures/format-plus-one/grants/granted-source-roots.json"
             ),
         )
-        .unwrap();
+        .expect("the record of code folders");
         Self::restoring(&store, &source_store)
     }
 }
@@ -691,7 +692,7 @@ mod tests {
             let standing = standing_in(false, |registry| ask(registry, &folder));
             assert_ne!(standing, Standing::Granted, "[R-VAL-5]");
         }
-        let _scope = EnforcedScope::granting(&[folder.to_path_buf()]);
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&*folder));
         for ask in [Registry::vault_standing, Registry::source_standing] {
             let standing = standing_in(false, |registry| ask(registry, &folder));
             assert_eq!(standing, Standing::Granted, "one granted on this thread");

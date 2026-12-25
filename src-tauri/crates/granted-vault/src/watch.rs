@@ -243,6 +243,10 @@ impl VaultWatcherState {
 /// Deliberately `async` with no await: Tauri then runs it off the macOS main thread.
 /// Returns the canonical root every batch from this watcher names in `root`.
 #[tauri::command]
+#[expect(
+    clippy::unused_async,
+    reason = "Tauri runs an async command off the main thread"
+)]
 pub async fn start_vault_watch(
     app: AppHandle,
     root_path: String,

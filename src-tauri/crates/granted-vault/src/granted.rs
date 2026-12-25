@@ -27,7 +27,7 @@ impl GrantedVault {
     /// The folder a test made, granted as the command would ask it.
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn at(folder: &Path) -> Self {
-        Self::named(&folder.to_string_lossy()).unwrap()
+        Self::named(&folder.to_string_lossy()).expect("a folder granted to the test")
     }
 
     /// The vault the page names, or a refusal in the older commands' words. A folder nobody opened
@@ -145,7 +145,7 @@ impl GrantedSource {
     #[cfg(any(test, feature = "test-hooks"))]
     #[cfg(unix)]
     pub fn at(folder: &Path) -> Self {
-        Self::named(&folder.to_string_lossy()).unwrap()
+        Self::named(&folder.to_string_lossy()).expect("a folder granted to the test")
     }
 
     /// The folder at `root_path`, or a refusal: `source-root-not-granted` for one nobody opened.
