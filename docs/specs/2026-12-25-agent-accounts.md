@@ -64,7 +64,7 @@ means signed in; where the tool names none, as Codex, the word stands there. For
 
 **Folders already signed in are used in place.** Only the tool writes there; Atlas signs nobody in or out. It looks for the
 names `~/.claude-*` and in the one place it already lists for terminal profiles, and takes any folder they choose. It keeps
-the path letter for letter, asks only when a person looks, one question at a time, and never ends one; the tool finishes.
+the path letter for letter, asks only when a person looks, one question at a time, and never ends one; the tool finishes. One that hangs has its turn for a minute: then the next press asks anew, and its late answer is dropped.
 
 **A listed account opens past the person's shell.** A task on it starts the program itself with the folder named at the call,
 `env CLAUDE_CONFIG_DIR=<folder> claude`, so no alias, function or exported variable of theirs has a say. **Their own options do
@@ -230,7 +230,8 @@ two Console sign-ins apart. A permission mode, start arguments and a trial messa
   `add.elsewhereWhat` says that another app manages the folder, and nothing on screen says who is billed.
 - **A sign-in is lost and Atlas is blamed.** So questions are rare and never ended; before Claude Code 2.1.317 Atlas does not
   ask. A tool that hangs therefore holds the next question back, a minute at most, and a start pressed meanwhile may answer that
-  the account could not be checked. A shell that hangs before the tool does not: it is ended first.
+  the account could not be checked. Its process stays, so only a press puts the same question again, one a minute and ten at most
+  until the tool answers; the page's own rounds put none beside it. A shell that hangs before the tool does not: it is ended first.
 
 ## Forecast and later
 
@@ -297,3 +298,6 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
   alias is. Listed accounts can be chosen beside it: they open past the shell since `8f45d319`, so the "no choice there" of the first
   review no longer holds. An account added and moved in one run was asked about in its old folder until a restart; the list's folder
   counts now. The keyboard stays on the row a press was made in.
+- 2026-12-25: the tester let `claude auth status` hang once; every later start waited for that question, and the tool was not asked
+  again before a restart. A press now goes past it after its minute. On coming back to the window an answer older than ten seconds is
+  not taken any more: it showed the person of before for up to a minute.

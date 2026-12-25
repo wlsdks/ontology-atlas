@@ -11,7 +11,7 @@ use agent_accounts::{
 use serde::Serialize;
 use started_work::{StartedWork, signed_in};
 use tauri::State;
-use terminal_host::{Answered, Question, SignIns, Tool};
+use terminal_host::{Answered, By, Question, SignIns, Tool};
 use uuid::Uuid;
 
 use super::started_work::Told;
@@ -49,24 +49,27 @@ async fn waiting<T: Send + 'static>(
     waited.map_err(|error| error.to_string())
 }
 
+/// For a press: Add, or the folder named again.
 fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
     let question = Question {
         tool: Tool::Claude,
         account: folder.map(Into::into),
         folder: None,
     };
+    sign_ins.go_past_a_held_one(&question);
     sign_ins.ask(&question, PATIENCE)
 }
 
 /// None when the person's shell and the tool took longer than [`PATIENCE`]. The tool is still asked,
 /// and the next call waits for the same answer. With `afresh` no answer of before is given: the person
-/// signed in or out since.
+/// may have signed in or out since. `pressed`: they asked for it themselves, so it also goes past a question that hangs.
 #[tauri::command]
 pub(crate) async fn agent_sign_in(
     sign_ins: State<'_, SignIns>,
     tool: Tool,
     account: Option<AccountId>,
     afresh: Option<bool>,
+    pressed: Option<bool>,
 ) -> Result<Option<SignInTold>, String> {
     let sign_ins = sign_ins.inner().clone();
     waiting(move || {
@@ -77,8 +80,10 @@ pub(crate) async fn agent_sign_in(
                 account: account.map(Into::into),
                 folder: None,
             };
-            if afresh == Some(true) {
-                sign_ins.forget(&question);
+            if pressed == Some(true) {
+                sign_ins.anew(&question, By::Person);
+            } else if afresh == Some(true) {
+                sign_ins.anew(&question, By::Itself);
             }
             sign_ins.ask(&question, PATIENCE)
         };

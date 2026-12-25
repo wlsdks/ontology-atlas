@@ -24,6 +24,15 @@ pub enum Tool {
     Codex,
 }
 
+/// Who wants a question put.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum By {
+    /// A press.
+    Person,
+    /// A screen that keeps itself true.
+    Itself,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     pub tool: Tool,
@@ -87,9 +96,11 @@ impl SignIns {
         Some(Answered::NotSupportedHere)
     }
 
-    pub fn forget(&self, _question: &Question) {}
+    pub fn anew(&self, _question: &Question, _by: By) {}
 
     pub fn forget_answered(&self, _question: &Question) {}
+
+    pub fn go_past_a_held_one(&self, _question: &Question) {}
 }
 
 #[cfg(test)]

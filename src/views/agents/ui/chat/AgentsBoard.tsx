@@ -6,6 +6,7 @@ import type { AgentClientId } from '@/entities/vault-session';
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
 import { SETS_UP_IN_APP, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
+import { cn } from '@/shared/lib/cn';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import type { ChatAgentList } from '../../model/chat-agents';
@@ -17,6 +18,9 @@ import { OwnSignInPlate } from './OwnSignInPlate';
 import { Asking, ColumnHeads } from './plate';
 
 const CODEX = 'codex-acp';
+
+/** As wide as every page's column, so that the words in a block start under the page's title. */
+const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 xl:pt-6' as const;
 
 /**
  * Every agent on one page: a plate for each one a chat opens for, with the accounts its terminals use, how much of each is used,
@@ -51,7 +55,7 @@ export function AgentsBoard({ list, finding, mcpClients, above, onOpenChat, onOp
 
   if (list === null) {
     return (
-      <div className="grid gap-4 px-4 pt-4 pb-5 xl:pt-6">
+      <div className={cn(BOARD, 'gap-4')}>
         {above}
         <p data-testid="agents-detecting" className="px-6 text-body leading-body"><Asking>{t('chat.detecting')}</Asking></p>
       </div>
@@ -65,7 +69,7 @@ export function AgentsBoard({ list, finding, mcpClients, above, onOpenChat, onOp
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
   const afresh = () => accounts?.lookAfresh();
   return (
-    <div ref={board} className="grid gap-3 px-4 pt-4 pb-5 xl:gap-4 xl:pt-6">
+    <div ref={board} className={cn(BOARD, 'gap-3 xl:gap-4')}>
       {above}
       {noneHere ? (
         <header data-testid="agents-chat-empty" className="px-6 py-2 xl:pt-4 xl:pb-3">

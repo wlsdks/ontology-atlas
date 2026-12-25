@@ -229,10 +229,13 @@ describe('asking', () => {
       app.now.who = signedInAtWork;
       await press(() => view.result.current!.askAgain(workAccount));
       app.now.who = kims;
-      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
-      await press(() => { window.dispatchEvent(new Event('focus')); });
-      expect(accounts(view)[1]!.signIn.is, 'the answer of before is shared').toBe('signedIn');
-      await pass(1);
+      const comeBackAfter = async (ms: number) => {
+        await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+        await press(() => { window.dispatchEvent(new Event('focus')); });
+      };
+      await comeBackAfter(5_000);
+      expect(accounts(view)[1]!.signIn.is, 'nobody signs in within a few seconds, so the answer is shared').toBe('signedIn');
+      await comeBackAfter(6_000);
       expect(accounts(view)[1]!.signIn.is).toBe('switched');
     });
 
@@ -272,6 +275,20 @@ describe('asking', () => {
       expect(before).toEqual(['signedIn', expect.any(Number)]);
       await press(() => { window.dispatchEvent(new Event('focus')); });
       expect(workRow(view)).toEqual(['switched', null]);
+    });
+
+    it('says that a person asked only where one pressed', async () => {
+      const app = computer();
+      const view = await show();
+      await pass(2);
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      app.figures(50);
+      await pass(1);
+      const pressed = () => app.whoIsSignedIn.mock.calls.filter(([, , how]) => (how as { pressed?: boolean } | undefined)?.pressed).length;
+      expect(app.whoIsSignedIn.mock.calls.length, 'the page asked by itself').toBeGreaterThan(4);
+      expect(pressed()).toBe(0);
+      await press(() => view.result.current!.askAgain(workAccount));
+      expect(pressed()).toBe(1);
     });
 
     it('asks nobody while the window is hidden', async () => {

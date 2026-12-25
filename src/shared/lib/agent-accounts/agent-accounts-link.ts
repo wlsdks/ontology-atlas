@@ -139,11 +139,13 @@ export interface AgentAccountsLink {
    *
    * With `afresh` no answer from before is given. Only after the person signed in or out, pressed to
    * check, or where figures came that are newer than the answer, at most once a minute. It waits for a question that runs, so after a null call again without it.
+   * `pressed` is the same for what a person asked for themselves: it also goes past a question that hangs, a minute after
+   * that began, and leaves its process behind. A screen that asks by itself never says so.
    */
   whoIsSignedIn(
     tool: 'claude' | 'codex',
     account?: AccountId,
-    how?: { afresh?: boolean },
+    how?: { afresh?: boolean; pressed?: boolean },
   ): Promise<SignInSeen | { is: 'refused'; why: AccountRefusal } | null>;
   /**
    * Each call reads the usage anew and asks no tool, so a screen that shows it may call again.

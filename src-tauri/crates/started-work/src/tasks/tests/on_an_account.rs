@@ -722,3 +722,23 @@ fn a_conversation_that_began_without_a_word_of_usage_gives_none() {
     desk.work.settings.have_begun = <[Uuid]>::to_vec;
     assert_eq!(usage(&desk), Usage::NotGiven);
 }
+
+#[test]
+fn a_question_that_hung_once_holds_no_start_back_for_good() {
+    let mut desk = Desk::new();
+    let turn = Duration::from_millis(500);
+    desk.work.sign_ins = sign_ins(&desk.at("home")).with_turn(turn);
+    // The first question never answers until the test is over, or its home is gone; every later one does.
+    let hangs_once = r#"echo "$PWD" >> "$HOME/said/asked"
+  if mkdir "$HOME/hung"; then while [ -d "$HOME/said" ] && [ ! -e "$HOME/over" ]; do /bin/sleep 0.05; done; fi"#;
+    let asked = r#"echo "$PWD" >> "$HOME/said/asked""#;
+    let claude = SAYS_WHO.replace(asked, hangs_once);
+    assert_ne!(claude, SAYS_WHO);
+    fs::write(desk.at("home/bin/says-who"), claude).unwrap();
+    let second = AccountId::Own(desk.account("second"));
+    let task = desk.started_on(second);
+    let asked = desk.said("asked").unwrap().lines().count();
+    fs::write(desk.at("home/over"), "").unwrap();
+    assert_eq!(asked, 2, "the tool was not asked anew");
+    desk.wait_for_began_in("second", task.session);
+}

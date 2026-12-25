@@ -156,7 +156,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       className={cn('flex flex-col', fillsWindow ? 'h-full min-h-0' : 'flex-1')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar frame="panes" title={t('title')} tabs={strip} actions={findAgain} />
+      <PageHeaderBar frame="page" title={t('title')} tabs={strip} actions={findAgain} />
       {panel}
     </main>
   );

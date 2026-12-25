@@ -25,6 +25,7 @@ else
 fi
 "#;
 
+/// The tools that hang in it end with it.
 struct Home {
     folder: TempDir,
     shell: &'static str,
@@ -82,6 +83,13 @@ impl Home {
     fn ask(&self, tool: Tool) -> Answered {
         let sign_ins = self.sign_ins(Limits::default());
         sign_ins.ask(&asked(tool, None), PATIENCE).unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = fs::write(self.at("go"), "");
+        thread::sleep(Duration::from_millis(60));
     }
 }
 
@@ -340,9 +348,9 @@ fn a_question_after_a_sign_in_never_gets_an_answer_from_before() {
 
     // The person signs in while it runs, and presses twice.
     sign_in_as("new@x");
-    sign_ins.forget(&CLAUDE_ASKED);
+    sign_ins.anew(&CLAUDE_ASKED, By::Person);
     assert_eq!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO), None);
-    sign_ins.forget(&CLAUDE_ASKED);
+    sign_ins.anew(&CLAUDE_ASKED, By::Person);
     assert_eq!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO), None);
     assert!(is_asked(1), "a second question beside the first");
     fs::write(home.at("go"), "").unwrap();
@@ -352,7 +360,7 @@ fn a_question_after_a_sign_in_never_gets_an_answer_from_before() {
 
     // One that was told is not told again either.
     sign_in_as("newest@x");
-    sign_ins.forget(&CLAUDE_ASKED);
+    sign_ins.anew(&CLAUDE_ASKED, By::Person);
     let told = sign_ins.ask(&CLAUDE_ASKED, PATIENCE);
     assert_eq!(address(told).as_deref(), Some("newest@x"));
 }
@@ -490,6 +498,113 @@ fn a_question_past_every_limit_is_never_ended_and_holds_the_next_back_no_longer(
         matches!(told, Some(Answered::Program { sign_in, .. }) if sign_in == at_work()),
         "the late answer is lost"
     );
+}
+
+/// Notes each question as [`CLAUDE`] does, with who was signed in then, and answers once `go` is there.
+fn hangs(address: &str) -> String {
+    let waits = format!(
+        "echo \"$*\" >> \"$HOME/asked\"; {}\n[ -t 0 ]",
+        waits_for("go")
+    );
+    let claude = CLAUDE.replace("echo \"$*\" >> \"$HOME/asked\"\n[ -t 0 ]", &waits);
+    assert_ne!(claude, CLAUDE);
+    claude.replace("sam@work.example", address)
+}
+
+fn turns_of(turn: Duration) -> Limits {
+    Limits {
+        turn,
+        ..Limits::default()
+    }
+}
+
+#[test]
+fn a_screen_that_asks_by_itself_goes_past_no_question_that_hangs() {
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", &hangs("sam@work.example"));
+    let turn = Duration::from_millis(50);
+    let sign_ins = home.sign_ins(turns_of(turn));
+    sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO);
+    until("the first question", || home.asked() == 1);
+    for _ in 0..30 {
+        sign_ins.anew(&CLAUDE_ASKED, By::Itself);
+        assert_eq!(sign_ins.ask(&CLAUDE_ASKED, turn), None);
+    }
+    assert_eq!(home.asked(), 1, "one more for a round of the page");
+    fs::write(home.at("go"), "").unwrap();
+    assert!(sign_ins.ask(&CLAUDE_ASKED, PATIENCE).is_some());
+    assert_eq!(home.asked(), 2, "one for all the rounds");
+}
+
+#[test]
+fn presses_leave_at_most_one_more_process_a_turn_and_only_so_many() {
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", &hangs("sam@work.example"));
+    let press = |sign_ins: &SignIns, round: usize| {
+        // As Check sign-in does, and as a start.
+        if round.is_multiple_of(2) {
+            sign_ins.anew(&CLAUDE_ASKED, By::Person);
+        }
+        sign_ins.go_past_a_held_one(&CLAUDE_ASKED);
+        sign_ins.ask(&CLAUDE_ASKED, Duration::from_millis(5));
+    };
+    let turn = Duration::from_millis(400);
+    let sign_ins = home.sign_ins(turns_of(turn));
+    let began = Instant::now();
+    while began.elapsed() < turn * 4 {
+        press(&sign_ins, home.asked());
+    }
+    let most = began.elapsed().as_millis() / turn.as_millis() + 1;
+    let asked = home.asked();
+    assert!(asked >= 2, "no press went past the first");
+    assert!(asked as u128 <= most, "{asked} in {most} turns");
+
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", &hangs("sam@work.example"));
+    let sign_ins = home.sign_ins(turns_of(Duration::from_millis(1)));
+    let mut round = 0;
+    until("as many as may be", || {
+        home.asked() == MOST_UNANSWERED || {
+            press(&sign_ins, 0);
+            false
+        }
+    });
+    while round < 100 {
+        press(&sign_ins, round);
+        round += 1;
+    }
+    assert_eq!(home.asked(), MOST_UNANSWERED);
+}
+
+#[test]
+fn the_late_answer_of_a_question_gone_past_is_dropped_and_later_looks_ask_as_ever() {
+    let home = Home::new("/bin/zsh");
+    home.tool("claude", &hangs("old@x"));
+    let sign_ins = home.sign_ins(Limits {
+        shared: Duration::from_secs(2),
+        ..turns_of(Duration::from_millis(100))
+    });
+    let address = |told: Option<Answered>| match told {
+        Some(Answered::Program {
+            sign_in: SignIn::SignedIn { address },
+            ..
+        }) => address.unwrap(),
+        other => panic!("{other:?}"),
+    };
+    sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO);
+    until("the first question", || home.asked() == 1);
+    home.tool("claude", &CLAUDE.replace("sam@work.example", "new@x"));
+    thread::sleep(Duration::from_millis(100));
+    sign_ins.go_past_a_held_one(&CLAUDE_ASKED);
+    assert_eq!(address(sign_ins.ask(&CLAUDE_ASKED, PATIENCE)), "new@x");
+
+    // The first still hangs, and a page that looks by itself is not held back by it.
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(address(sign_ins.ask(&CLAUDE_ASKED, PATIENCE)), "new@x");
+    assert_eq!(home.asked(), 3);
+    fs::write(home.at("go"), "").unwrap();
+    thread::sleep(Duration::from_millis(500));
+    assert_eq!(address(sign_ins.ask(&CLAUDE_ASKED, PATIENCE)), "new@x");
 }
 
 #[test]

@@ -49,6 +49,8 @@ const USAGE_MS = 60_000;
 
 /** How long the app shares an answer: one that was not asked for afresh may be this old. */
 const SHARED_MS = 60_000;
+/** Whoever signs in elsewhere is away for longer, so only a younger answer will do when they come back. */
+const AWAY_MS = 10_000;
 
 type Holds = Readonly<Record<string, number | undefined>>;
 type Vouched = Readonly<Record<string, AccountUsage | undefined>>;
@@ -134,7 +136,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     const askedAt = Date.now();
     let answer: Answer;
     try {
-      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh })) ?? 'late';
+      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh, pressed: !quiet })) ?? 'late';
     } catch {
       answer = 'failed';
     }
@@ -157,7 +159,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     isAskingAll.current = true;
     for (const key of keys) {
       if (document.visibilityState !== 'visible') break;
-      await askOne(key, { quiet: true, afresh: afresh || isSignedOut(latest.current[key]) });
+      await askOne(key, { quiet: true, afresh: afresh || isSignedOut(latest.current[key]) || Date.now() - (latestHolds.current[key] ?? 0) >= AWAY_MS });
     }
     isAskingAll.current = false;
   }, [askOne]);
@@ -198,7 +200,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
           // Once for each look: after a late answer the same question is waited for, not put anew.
           afresh = (askedFor.current[key] ?? 0) < wanted.current;
           askedFor.current[key] = wanted.current;
-          return key === CODEX ? agentAccountsLink.whoIsSignedIn('codex', undefined, { afresh }) : agentAccountsLink.whoIsSignedIn('claude', key, { afresh });
+          return key === CODEX ? agentAccountsLink.whoIsSignedIn('codex', undefined, { afresh, pressed: afresh }) : agentAccountsLink.whoIsSignedIn('claude', key, { afresh, pressed: afresh });
         },
         (key, answer) => {
           if (typeof answer === 'object' && answer.is === 'notSupportedHere') setSupported(false);
