@@ -641,14 +641,14 @@ describe('FirstRunPage', () => {
     });
 
     it('counts a customer folder in its own documents and sources, on its row and on the stage', async () => {
-      mocks.vault.recentVaults = [{ ...folder('acme'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 1, sourceCount: 2 }, { ...folder('older'), folderKind: 'fde', conceptCount: 0 }];
+      mocks.vault.recentVaults = [{ ...folder('acme'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 2 }, { ...folder('older'), folderKind: 'fde', conceptCount: 0 }, { ...folder('shop'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 0, taughtJobCount: 2, sourceCount: 0 }];
       mocks.vault.awaitingVaultChoice = true;
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
 
       render(<FirstRunPage />);
       const counts = (await screen.findAllByTestId('recent-vault-count')).map((count) => count.textContent);
-      expect(counts).toEqual(['1organizationUnit:{"count":1}', '—']);
-      await waitFor(() => expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('organizationContents:{"documents":1,"sources":2}'));
+      expect(counts).toEqual(['1organizationUnit:{"count":1}', '—', '2jobUnit:{"count":2}']);
+      await waitFor(() => expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('organizationContents:{"documents":1,"jobs":0,"sources":2}'));
       fireEvent.focus(screen.getAllByTestId('recent-vault-open')[1]!);
       expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('contentsUncounted');
     });

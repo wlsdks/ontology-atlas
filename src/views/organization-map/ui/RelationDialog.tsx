@@ -10,7 +10,8 @@ import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-org
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { RadioDot, radioRowClass } from '@/shared/ui/fields/radio-row';
-import { HAND_LEGEND, HowYouKnowFields, type OrganizationMapDocument, MissingAnswerLine } from '@/widgets/organization-map';
+import { HAND_LEGEND, HowYouKnowFields, MissingAnswerLine } from '@/widgets/organization-hand-form';
+import type { OrganizationMapDocument } from '@/widgets/organization-map';
 
 import type { HandRefusal, RefusalField } from '../model/hand-refusal';
 import { relationDraftMissing, type RelationDraft } from '../model/relation-form';

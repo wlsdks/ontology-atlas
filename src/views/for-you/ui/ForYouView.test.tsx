@@ -1629,6 +1629,7 @@ describe('a change without an ending', () => {
     ['work_status_cleanup_put_back', { view: 'worktrees' }],
     ['server_stop', { view: 'resources' }],
     ['build_output_clear', { view: 'resources' }],
+    ['build_output_rule_set', { view: 'resources' }],
     ['fix_worktree_delete', { lens: 'workarounds' }],
   ])('leads a cut-off %s to the tab that shows it', (act, search) => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });

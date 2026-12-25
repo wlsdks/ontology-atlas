@@ -62,10 +62,10 @@ impl StartedWork {
         let kept: Vec<Task> = found
             .into_iter()
             .filter(|line| {
-                let is_own = |task: &Task| line.conversations.contains(&task.session);
+                let is_own = |task: &Task| line.first == task.session;
                 !held.tasks.iter().any(is_own)
             })
-            .filter_map(Task::brought_back)
+            .map(Task::brought_back)
             .collect();
         held.tasks.splice(0..0, kept);
         held.lost = lost;
@@ -82,15 +82,23 @@ impl StartedWork {
     /// Writes the line of a work as it is now. A line that cannot be written stops nothing: the row
     /// says that the work will not be listed after a restart.
     pub(super) fn keep(&self, id: Uuid) {
+        let _ = self.save(id);
+    }
+
+    /// `false` where the disk does not have the work as it is now; an older line of it may stand.
+    fn save(&self, id: Uuid) -> bool {
         let lines = self.lines();
-        let Some(store) = lines.as_ref() else { return };
-        let Some(line) = self.held().find(id).map(|task| task.line()) else {
-            return;
+        let Some(store) = lines.as_ref() else {
+            return true;
         };
-        let is_kept = store.save(&line).is_ok();
+        let Some(line) = self.held().find(id).map(|task| task.line()) else {
+            return true;
+        };
+        let is_saved = store.save(&line).is_ok();
         if let Some(task) = self.held().find(id) {
-            task.is_kept = is_kept;
+            task.is_kept = is_saved || store.has(line.first);
         }
+        is_saved
     }
 
     /// Another Atlas may have taken a work off the list meanwhile.
@@ -116,7 +124,8 @@ impl StartedWork {
         }
     }
 
-    /// Gives the work a name; an empty one takes it away.
+    /// Gives the work a name; an empty one takes it away. One the disk does not take is refused, or a
+    /// restart would bring the old one back.
     pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
         let typed = in_one_line(name);
         let count = typed.chars().count();
@@ -127,14 +136,18 @@ impl StartedWork {
             });
         }
         let name = short_line(&without_secrets(&typed));
-        let is_making = {
+        let (before, is_ready) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(Refusal::Unknown)?;
-            task.name = (!name.is_empty()).then_some(name);
-            task.phase != Phase::Ready
+            let name = (!name.is_empty()).then_some(name);
+            let before = std::mem::replace(&mut task.name, name);
+            (before, task.phase == Phase::Ready)
         };
-        if !is_making {
-            self.keep(id);
+        if is_ready && !self.save(id) {
+            if let Some(task) = self.held().find(id) {
+                task.name = before;
+            }
+            return Err(Refusal::NotSaved);
         }
         Ok(())
     }
@@ -212,7 +225,15 @@ impl StartedWork {
     fn look_at(&self, look: &mut Look<'_>, asked: &Asked, glance: Glance) -> Place {
         let seen = look.at(&asked.repository, &asked.folder, &asked.branch);
         let mut is_spelled_anew = false;
+        let is_commit_unknown = self
+            .held()
+            .find(asked.id)
+            .is_some_and(|task| task.commit.is_none());
+        let commit = (is_commit_unknown && seen.place == Place::There)
+            .then(|| look.first_commit(&asked.repository, &asked.folder, &asked.branch))
+            .flatten();
         if let Some(task) = self.held().find(asked.id) {
+            task.commit = task.commit.take().or(commit);
             task.looked = Some(Looked {
                 place: seen.place.clone(),
                 glance,
@@ -233,20 +254,21 @@ impl StartedWork {
 }
 
 impl Task {
-    /// The work of a line, stopped. `None` for a line without a conversation.
-    fn brought_back(line: KeptLine) -> Option<Self> {
-        let mut conversations = line.conversations.iter().copied();
-        let session = conversations.next()?;
+    /// The work of a line, stopped.
+    fn brought_back(line: KeptLine) -> Self {
+        let session = line.first;
         let title = if line.work.is_empty() {
             line.branch.clone()
         } else {
             line.work.clone()
         };
-        Some(Self {
+        Self {
             id: session,
             session,
-            spare: conversations.next(),
+            spare: line.conversations.get(1).copied(),
             begun: Vec::new(),
+            is_of_earlier_run: true,
+            is_agent_opened: !line.conversations.is_empty(),
             repository: line.repository,
             shared: PathBuf::new(),
             title,
@@ -267,18 +289,21 @@ impl Task {
             may_have_sent: true,
             is_opening: false,
             is_ending: false,
-        })
+        }
     }
 
     fn line(&self) -> KeptLine {
         let mut line = KeptLine::new(
+            self.session,
             self.repository.clone(),
             self.folder.clone(),
             self.branch.clone(),
         );
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
-        line.conversations = self.conversations().collect();
+        if self.is_agent_opened {
+            line.conversations = self.conversations().collect();
+        }
         line.started_at = self.started_at;
         line
     }

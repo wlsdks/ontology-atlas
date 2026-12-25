@@ -98,6 +98,8 @@ pub enum Refusal {
     LineStays {
         reason: String,
     },
+    /// The disk did not take the change, so nothing changed.
+    NotSaved,
     NoTerminal {
         reason: String,
     },
@@ -201,11 +203,12 @@ pub struct StartedTask {
     pub name: Option<String>,
     pub branch: String,
     pub folder: PathBuf,
-    /// The commit the branch began at.
-    /// `None` once Atlas was started again, as it is not kept.
+    /// The commit the branch began at; after a restart as Git's history of the branch still has it.
     pub commit: Option<String>,
     pub started_at: i64,
     pub phase: Phase,
+    /// `None` for a work this run of Atlas started.
+    pub from_earlier_run: Option<EarlierRun>,
     /// Where its folder stands. `None` until Git made one; the list has always looked.
     pub place: Option<Place>,
     /// Whether the work is listed again after a restart of Atlas.
@@ -228,6 +231,16 @@ pub struct StartedTask {
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and until a
     /// conversation is known to have begun, where none was found or no agent runs any more.
     pub unsent: Option<String>,
+}
+
+/// How far the start of a work came before the Atlas that began it was closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EarlierRun {
+    /// Claude Code may have begun its conversation.
+    AgentOpened,
+    /// It never had the message, and the set-up may be unfinished.
+    NoAgentOpened,
 }
 
 /// Each is what Git and the disk say now, whatever was kept.
@@ -361,6 +374,7 @@ mod tests {
             place: Some(Place::Gone {
                 branch_is_there: true,
             }),
+            from_earlier_run: Some(EarlierRun::NoAgentOpened),
             is_kept: true,
             other_conversation: Some(OtherConversation {
                 session: Uuid::nil(),
@@ -406,6 +420,7 @@ mod tests {
             "commit": null,
             "startedAt": 1,
             "place": { "is": "gone", "branchIsThere": true },
+            "fromEarlierRun": "noAgentOpened",
             "isKept": true,
             "otherConversation": {
                 "session": "00000000-0000-0000-0000-000000000000",

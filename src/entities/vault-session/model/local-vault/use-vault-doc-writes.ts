@@ -85,6 +85,9 @@ function useWriteInFolder<Args extends unknown[], Reply>(
   }, [handle, lookForFolder, write]);
 }
 
+/** The folder's list composes every name; a caller may hold one as the disk spells it. */
+const composed = (slug: string) => slug.normalize('NFC');
+
 export function useVaultDocWrites(
   { setState, stateRef, sidecarReadings, heldIdentity, load }: VaultSessionCore,
   openFolderHandle: FileSystemDirectoryHandle | null,
@@ -153,7 +156,8 @@ export function useVaultDocWrites(
     () => new Map(),
   );
   /** `isEdit: false` for a removal, or a file put back as it was: the app's own, but no edit by the person. */
-  const markSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
+  const markSelfWrite = useCallback((written: string, { isEdit = true }: OwnChange = {}) => {
+    const slug = composed(written);
     selfWrittenSlugsRef.current.add(slug);
     if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
@@ -162,7 +166,8 @@ export function useVaultDocWrites(
       return next;
     });
   }, []);
-  const unmarkSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
+  const unmarkSelfWrite = useCallback((written: string, { isEdit = true }: OwnChange = {}) => {
+    const slug = composed(written);
     selfWrittenSlugsRef.current.delete(slug);
     if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
@@ -190,7 +195,7 @@ export function useVaultDocWrites(
       check();
     } catch (error) {
       if (error instanceof VaultConflictError) {
-        reportedConflictsRef.current.set(error.slug, error.currentMtime);
+        reportedConflictsRef.current.set(composed(error.slug), error.currentMtime);
       }
       throw error;
     }
@@ -219,7 +224,7 @@ export function useVaultDocWrites(
       await write();
     } catch (error) {
       if (!(error instanceof ChangedOnDiskError)) throw error;
-      reportedConflictsRef.current.set(slug, error.currentMtime);
+      reportedConflictsRef.current.set(composed(slug), error.currentMtime);
       throw new VaultConflictError(slug, error.expectedMtime, error.currentMtime);
     }
   }, []);

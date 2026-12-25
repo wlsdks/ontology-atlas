@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager, Runtime};
 #[cfg(not(windows))]
 use act_door::Turns;
 use atlas_contract::{Budget, Late, Reading, Why};
+use build_output::KeepFree;
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
 use started_work::StartedWork;
@@ -98,6 +99,14 @@ impl Running {
             last_removal: last_removal_of(app),
             #[cfg(not(windows))]
             turns: crate::app_shell::act_door::turns_of_an_offer(),
+        }
+    }
+
+    /// For the clears of a rule that keeps `keep` free.
+    pub(super) fn keeping_free(self, keep: KeepFree) -> Self {
+        Self {
+            build_output: self.build_output.keeping_free(keep),
+            ..self
         }
     }
 

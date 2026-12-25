@@ -130,6 +130,16 @@ newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "build-output-rule.json"
+owner = "ontology_atlas::work_status::build_output::rule"
+written_by = ["RuleStore::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_rule_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "ontology_atlas::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]
@@ -358,19 +368,11 @@ format_of = "Claude Code"
 
 [[file]]
 place = "app-data"
-path = "agent-config/claude-acp/.credentials.json"
-owner = "ontology_atlas::acp::isolation"
-written_by = ["bring_terminal_login"]
-kind = "derived"
-format_of = "Claude Code"
-
-[[file]]
-place = "app-data"
-path = "agent-config/claude-acp/.claude.json"
-owner = "ontology_atlas::acp::isolation::credential_mirror"
-written_by = ["carry_account_name"]
-kind = "derived"
-format_of = "Claude Code"
+path = "agent-config/claude-acp/.atlas-copies-no-sign-in"
+owner = "ontology_atlas::acp::isolation::copied_sign_in"
+written_by = ["end_copy"]
+kind = "record"
+newer_case = "a_newer_no_copy_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -392,7 +394,7 @@ format_of = "Codex"
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["bring_terminal_login"]
+written_by = ["prepare_isolated_config"]
 kind = "derived"
 format_of = "Codex"
 

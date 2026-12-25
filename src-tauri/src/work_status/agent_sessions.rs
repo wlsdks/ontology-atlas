@@ -307,6 +307,7 @@ fn read_held(
     // Without a repository the steps held are those of the tasks alone, under a path no folder has.
     let root = asked.root.as_deref().unwrap_or_else(|| Path::new(""));
     let all = asked.all();
+    #[cfg(target_os = "macos")]
     let worktrees = &all.folders;
     // The files follow the last list's sessions with each list read and, for a steps ask, on
     // their own pace. Rows some home gave are followed even when another home's call failed.

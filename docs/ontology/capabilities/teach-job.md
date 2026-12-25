@@ -20,6 +20,7 @@ What nobody said stays a blank, never a guess. A new answer to a case is refused
 ## Includes
 - Four made-up cases from the first sentence, then one plain question at a time.
 - Doing cases again after a new, corrected or undone rule.
+- Renaming or removing a job, the last such change undone byte for byte.
 - Masking private numbers before a case leaves.
 
 ## Excludes

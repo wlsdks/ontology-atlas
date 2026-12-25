@@ -11,7 +11,9 @@ import { useVaultConnectors } from "@/features/mcp-connectors";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
-import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
+import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { readAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
 export interface VaultAgentRuntime {
@@ -29,10 +31,10 @@ export type VaultAgentRoute = "checking" | "agent" | "unavailable";
 export function selectVaultAgentRuntimes(
   runtimes: readonly AcpRuntimeStatus[] | null | undefined,
 ): VaultAgentRuntime[] {
-  return (runtimes ?? [])
+  return signedInFirst(runtimes ?? [])
     .filter(
       (runtime) =>
-        runtime.state === "ready" && runtime.verified && isGuardedRuntime(runtime.id, runtime.isolated),
+        opensAsChat(runtime) && runtime.verified && isGuardedRuntime(runtime.id, runtime.isolated),
     )
     .map(({ id, label }) => ({ id, label }));
 }
@@ -115,8 +117,15 @@ export function useVaultAgentRuntime(
       .finally(() => {
         if (!cancelled) setRuntimeCheckComplete(true);
       });
+    const stopListening = onAcpRuntimesChanged(() => {
+      void detectAcpRuntimes({ probeLogin: true, force: true }).then(apply, (error: unknown) => {
+        // The agents already found stand.
+        reportWebviewError("unhandledrejection", error);
+      });
+    });
     return () => {
       cancelled = true;
+      stopListening();
     };
   }, []);
 

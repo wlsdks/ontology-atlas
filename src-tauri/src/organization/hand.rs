@@ -1,6 +1,7 @@
 //! What a person makes by hand in an organization folder: on the map a new document and a relation
 //! resting on one typed sentence, on the Measures tab a measure's value resting on one the same
-//! way, and a target for a measure that has none, and the Undo of any of them. The rules are `organization_documents::hand_write`;
+//! way and a target for a measure that has none, on Today the end of a promise, and the Undo of
+//! any of them. The rules are `organization_documents::hand_write`;
 //! every file of one call is prepared from one read and checked against that read's text when it
 //! is written, and when a later file of the call fails the earlier ones are taken back, so a
 //! relation is never half written.
@@ -9,9 +10,10 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    Day, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, READ_LOG_SLUG,
-    ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading, new_relation,
-    new_target, read_folder, relation_choices, undo_hand_write,
+    ClosingRequest, Day, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
+    READ_LOG_SLUG, ReadingRequest, RelationRequest, STATE, TargetRequest, close_promise,
+    new_document, new_reading, new_relation, new_target, read_folder, relation_choices,
+    undo_hand_write,
 };
 use serde::Serialize;
 
@@ -256,27 +258,42 @@ fn prepare_add_relation(
 ) -> Result<(String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let log = read_text(vault, READ_LOG_SLUG)?;
-    let request = RelationRequest {
-        from: &form.from,
-        says: &form.says,
-        to: &form.to,
-        basis: &form.basis,
-        by: form.by.as_deref(),
-        when: &form.when,
-        sentence: &form.sentence,
-        today: &form.today,
+    let is_taken = |path: &str| taken(root_path, path);
+    let (note, write) = if form.says == STATE {
+        let request = ClosingRequest {
+            promise: &form.from,
+            state: &form.to,
+            basis: &form.basis,
+            by: form.by.as_deref(),
+            when: &form.when,
+            sentence: &form.sentence,
+            today: &form.today,
+        };
+        let closed =
+            close_promise(&folder, log.as_deref(), &request, is_taken).map_err(hand_error)?;
+        (closed.note, closed.write)
+    } else {
+        let request = RelationRequest {
+            from: &form.from,
+            says: &form.says,
+            to: &form.to,
+            basis: &form.basis,
+            by: form.by.as_deref(),
+            when: &form.when,
+            sentence: &form.sentence,
+            today: &form.today,
+        };
+        let made = new_relation(&folder, log.as_deref(), &request, is_taken).map_err(hand_error)?;
+        (made.note, made.write)
     };
-    let made = new_relation(&folder, log.as_deref(), &request, |path| {
-        taken(root_path, path)
-    })
-    .map_err(hand_error)?;
-    let receipt = made.write.receipt();
-    Ok((made.note, receipt, prepare_files(vault, made.write)?))
+    let receipt = write.receipt();
+    Ok((note, receipt, prepare_files(vault, write)?))
 }
 
 /// States that `from` `says` `to`, as `basis` (`said` by the role `by`, or `seen`) on `when`, in
 /// one `sentence`, on `today`: a note under `sources/notes/`, the claim on `from` quoting it, and
-/// the read log naming it, written together.
+/// the read log naming it, written together. A promise's `state` is a relation whose answer is a
+/// word: `to` is then `done` or `dropped`, and the promise closes.
 #[expect(
     clippy::too_many_arguments,
     reason = "each argument is a named field of the command the WebView sends"
@@ -797,6 +814,55 @@ mod tests {
             std::fs::read_to_string(outside.join("2026-12-04-1.md")).unwrap(),
             text
         );
+    }
+
+    #[test]
+    fn a_promise_is_closed_leaves_today_and_is_undone_byte_for_byte() {
+        const PROMISE: &str = "organization/commitments/ledger-access";
+        const PROMISE_FILE: &str = "organization/commitments/ledger-access.md";
+        let folder = Folder::plant("close-promise");
+        let files = [NOTE, PROMISE_FILE, READ_LOG_PATH];
+        let before = folder.texts(&files);
+        let close = |when: &str| {
+            block_on(organization_add_relation(
+                folder.root(),
+                PROMISE.into(),
+                "state".into(),
+                "done".into(),
+                "said".into(),
+                Some(FINANCE_LEAD.into()),
+                when.into(),
+                "You are in the ledger now.".into(),
+                TODAY.into(),
+            ))
+        };
+        let is_open = || {
+            let today = crate::organization::today::organization_today(
+                folder.root(),
+                TODAY.into(),
+                None,
+                None,
+            );
+            let promises = block_on(today).unwrap().promises;
+            promises
+                .iter()
+                .any(|promise| promise.commitment.slug == PROMISE)
+        };
+        assert!(is_open());
+        assert_eq!(
+            close("2026-11-11").unwrap_err(),
+            "organization-hand-newer-state: 2026-11-12"
+        );
+        assert_eq!(folder.texts(&files), before, "a refusal writes nothing");
+
+        let closed = close("2026-12-04").unwrap();
+        assert_eq!(closed.note, NOTE);
+        assert!(!is_open());
+        assert!(folder.text(NOTE).unwrap().contains("Finance lead"));
+
+        block_on(organization_undo_hand_write(folder.root(), closed.receipt)).unwrap();
+        assert_eq!(folder.texts(&files), before);
+        assert!(is_open());
     }
 
     const GOAL: &str = "organization/goals/faster-refunds";

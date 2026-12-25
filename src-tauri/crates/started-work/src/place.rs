@@ -85,6 +85,17 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// The commit the work's branch began at.
+    pub(crate) fn first_commit(
+        &mut self,
+        repository: &Path,
+        folder: &Path,
+        branch: &str,
+    ) -> Option<String> {
+        let checkout = self.repository(repository, folder).as_ref().ok()?;
+        checkout.git.first_commit_of(branch)
+    }
+
     /// The work may have been started from another worktree, which is gone by now. Its own folder
     /// then names the main checkout, which has to be granted as well.
     fn repository(&mut self, repository: &Path, folder: &Path) -> &Result<Checkout, Refusal> {

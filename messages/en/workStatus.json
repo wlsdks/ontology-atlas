@@ -426,27 +426,40 @@
   },
   "disk": {
     "heading": "Disk {total} GB",
-    "line": "About {size} GB of build output to clear",
-    "measuring": "Measuring build output",
+    "line": "About {size} GB of build cache to clear",
+    "measuring": "Measuring build cache",
     "clear": "Clear",
     "clearMore": "Clear {size} GB more",
-    "clearing": "Clearing build output",
+    "clearing": "Clearing build cache",
     "stop": "Stop",
-    "result": "{when} · Cleared build output, {size} GB more free",
+    "result": "{when} · Cleared build cache, {size} GB more free",
     "resultShort": "{when} · {size} GB more free",
     "noGain": "Cleared, but free space did not grow",
-    "failed": "Build output could not be cleared",
-    "partly": "Some build output could not be deleted",
-    "nothing": "No build output to clear",
+    "failed": "The build cache could not be cleared",
+    "partly": "Some build cache could not be deleted",
+    "nothing": "No build cache to clear",
     "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
-    "none": "No Cargo build output",
+    "none": "No Cargo build cache",
     "note": {
       "slower": "Your code and finished apps stay. Only the next build is slower.",
       "startsOver": "Your code stays. The next build starts over.",
       "stays": "Your code stays.",
       "inUse": "All in use or just used. Your code and finished apps stay.",
       "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
-      "noGain": "Space can come back late, or other files were saved."
+      "noGain": "Space can come back late, or other files were saved.",
+      "ruled": "Your code stays. Only the first build after a clear is slower."
+    },
+    "low": "Disk <figure>{free}</figure> GB left",
+    "rule": {
+      "label": "Auto-clear build cache when space is low",
+      "stateOff": "Off",
+      "choice": "Below {size} GB",
+      "consent": "What the next build needs least goes first, without asking.",
+      "whileOpen": "In every worktree of this repository, while Atlas is open. After a large clear, the next build starts over.",
+      "checked": "Auto-clear on",
+      "missed": "Disk not checked for {age}",
+      "refused": "The choice could not be saved",
+      "result": "Auto-clear on · {size} GB freed {when}"
     }
   },
   "trees": {
@@ -497,6 +510,18 @@
     "inResources": "See in Resources",
     "nothing": "No uncommitted files, and no Node.js, Python or Java server left on.",
     "noFiles": "No uncommitted files."
+  },
+  "taskAccount": {
+    "label": "Agent",
+    "pick": "Choose an account",
+    "once": "Only this task opens with this account.",
+    "keep": "Keep using it in this project",
+    "signedOut": "After Start, you sign in in {agent} first.",
+    "startSwitched": "Start with the new account",
+    "pickOne": "The account this project used is not on the list.",
+    "gone": "This task cannot go on: the folder of {whose, select, computer {your terminal's account} other {the {name} account}} is not there",
+    "goneKept": "This task's folder and branch are still here.",
+    "manage": "Manage accounts"
   },
   "startWork": {
     "screen": "Work",
@@ -572,7 +597,8 @@
       "alreadyStarting": "The same task is being started already. Open it in the list at the left.",
       "terminalsRun": "Terminals of this task are still open. End them first.",
       "other": "That did not work just now. Try again in a moment.",
-      "lineStays": "The task could not be taken off the list, because its note on this computer could not be removed. Try again in a moment."
+      "lineStays": "The task could not be taken off the list, because its note on this computer could not be removed. Try again in a moment.",
+      "notSaved": "The new name could not be saved on this computer, so the old one stays. Try again in a moment."
     },
     "look": {
       "name": "Terminal appearance",
@@ -636,7 +662,9 @@
       "unfinished": "The folder was not finished, so files may be missing. Take the task off the list and start a new one.",
       "unknown": "Atlas cannot tell right now where the folder of this task is. That does not mean it is gone. Atlas keeps looking, and Continue comes back once it is found.",
       "repositoryNotFound": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at this place, you can continue.",
-      "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue."
+      "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue.",
+      "notBegun": "Atlas closed before this task could start. It has no folder; only the branch below is left. Take it off the list and start a new task.",
+      "notBegunNothingLeft": "Atlas closed before this task could start, and nothing of it is left. Take it off the list and start a new task."
     },
     "placeWord": {
       "gone": "Folder not in place",
@@ -656,6 +684,8 @@
     },
     "takenOffAlone": "Off the list.",
     "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay.",
-    "agentEndedUnknown": "Claude Code ended. Continue opens it again in this folder. If there was no conversation yet, write there again what to do."
+    "agentEndedUnknown": "Claude Code ended. Continue opens it again in this folder. If there was no conversation yet, write there again what to do.",
+    "runsElsewhere": "Claude Code is already running in this folder, in another terminal or app. End it there, and you can continue here.",
+    "neverBegan": "Atlas closed before Claude Code started here, so the setup may be unfinished and your message was not sent. Continue starts Claude Code in this folder."
   }
 }

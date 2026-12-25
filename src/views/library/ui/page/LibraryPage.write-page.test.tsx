@@ -151,6 +151,23 @@ describe('writing a wiki page', () => {
     expect(await screen.findByText(/Showing the index/)).toBeInTheDocument();
   });
 
+  it('keeps the words of the only page in reach after its file is gone, and asks for a first source once they are let go of', async () => {
+    const page = await openLibrary({ files: { 'wiki/old-refunds.md': OLD }, address: at });
+    press(await screen.findByTestId('library-wiki-edit'));
+    await editor();
+    type(`${OLD}Mine.\n`);
+    await act(async () => {
+      await page.bridge.invoke('remove_vault_entry', { rootPath: page.bridge.root, relativePath: 'wiki/old-refunds.md', over: { text: OLD } });
+    });
+    await screen.findByTestId('editor-gone');
+    await page.away();
+    await page.back();
+    expect((await editor()).value).toBe(`${OLD}Mine.\n`);
+    press(screen.getByRole('button', { name: 'Close' }));
+    press(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'empty-folder'));
+  });
+
   it('changes one line of a Windows file, byte order mark and all, and does not call the save work', async () => {
     const windows = `\uFEFF${OLD.replaceAll('\n', '\r\n')}`;
     const bytes = (source: string) => [...new TextEncoder().encode(source)];

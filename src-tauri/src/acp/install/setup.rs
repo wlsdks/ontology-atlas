@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::install::{cli, node};
-use crate::acp::isolation::{CurrentLogin, KeptSignIn};
+use crate::acp::isolation::{CurrentLogin, KeptSignIn, SignInWay};
 use crate::acp::launch::AcpLaunch;
 
 /// The runtimes Atlas sets up from nothing: it installs them and signs them in for the app's
@@ -437,13 +437,18 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
             kind: StepKind::SignIn,
             version: None,
             size: None,
-            actions: vec![Action::of_command(
-                &crate::acp::isolation::sign_in_command(&cli, &config_dir, &path_env),
-                vec![(
-                    crate::acp::isolation::SIGN_IN_FOLDER_ENV.to_string(),
-                    config_dir.clone(),
-                )],
-            )],
+            // One line for each way; the person picks one of them after the install.
+            actions: SignInWay::ALL
+                .map(|way| {
+                    Action::of_command(
+                        &crate::acp::isolation::sign_in_command(&cli, way, &config_dir, &path_env),
+                        vec![(
+                            crate::acp::isolation::SIGN_IN_FOLDER_ENV.to_string(),
+                            config_dir.clone(),
+                        )],
+                    )
+                })
+                .into(),
         });
     }
 

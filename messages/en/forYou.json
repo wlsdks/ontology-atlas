@@ -84,8 +84,12 @@
         "look": "It may have stopped or still run. Resources in Work lists it if it still uses the port."
       },
       "build_output_clear": {
-        "title": "Atlas closed before it recorded how clearing build output ended",
+        "title": "Atlas closed before it recorded how clearing the build cache ended",
         "look": "Your code is as it was. Anything left shows in Work, under Resources, once it has been unused for an hour."
+      },
+      "build_output_rule_set": {
+        "title": "Atlas closed before it recorded your auto-clear setting",
+        "look": "Resources in Work shows what holds now, under the disk."
       }
     },
     "about": "About",

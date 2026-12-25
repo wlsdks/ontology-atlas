@@ -48,6 +48,8 @@ export type StartedWorkRefusal =
   | { is: 'folderUnknown' }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
+  /** The disk did not take the change, so nothing changed. */
+  | { is: 'notSaved' }
   /** The system started no terminal; `reason` is its own, in English. */
   | { is: 'noTerminal'; reason: string }
   /** The person ended the task before its agent opened. */
@@ -139,7 +141,7 @@ export interface StartedTask {
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */
   folder: string;
-  /** The commit the branch began at. Null after a restart. */
+  /** The commit the branch began at. Null after a restart where Git's history of the branch no longer has it. */
   commit: string | null;
   startedAt: number;
   phase:
@@ -147,6 +149,11 @@ export interface StartedTask {
     | { is: 'ready' }
     /** Git made no folder. `said` is the end of what it printed. The row stays until it is taken off or started again. */
     | { is: 'failed'; ended: SetUpEnd; said: string[]; left: LeftBehind };
+  /**
+   * Null for a work this run of Atlas started. `noAgentOpened`: Atlas was closed first, so the message was never
+   * sent and the set-up may be unfinished; Continue then opens Claude Code for the first time.
+   */
+  fromEarlierRun: 'agentOpened' | 'noAgentOpened' | null;
   /** Null until Git made a folder; the list has always looked. */
   place: FolderPlace | null;
   /** Whether the work is listed again after a restart of Atlas. */

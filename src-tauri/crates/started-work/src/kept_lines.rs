@@ -28,6 +28,9 @@ const ENDING: &str = ".json";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct KeptLine {
+    /// The work's first conversation, which names its file.
+    #[serde(skip)]
+    pub(crate) first: Uuid,
     format: u32,
     pub(crate) repository: PathBuf,
     pub(crate) worktree: PathBuf,
@@ -38,7 +41,8 @@ pub(crate) struct KeptLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
     tool: String,
-    /// The first one, and the spare where there is one.
+    /// The first one, and the spare where there is one. None until an agent is opened: a start that
+    /// Atlas died in left it so.
     pub(crate) conversations: Vec<Uuid>,
     pub(crate) started_at: i64,
     /// Fields of a later build, written back as they were found.
@@ -47,8 +51,9 @@ pub(crate) struct KeptLine {
 }
 
 impl KeptLine {
-    pub(crate) fn new(repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
+    pub(crate) fn new(first: Uuid, repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
         Self {
+            first,
             format: FORMAT,
             repository,
             worktree,
@@ -93,8 +98,9 @@ impl KeptLines {
             let mut line: KeptLine = serde_json::from_slice(bytes)?;
             line.work = short_line(&line.work);
             line.name = line.name.as_deref().map(short_line);
+            line.first = first;
             let is_whole = line.tool == CLAUDE_CODE
-                && line.conversations.first() == Some(&first)
+                && line.conversations.first().is_none_or(|one| *one == first)
                 && line.repository.is_absolute()
                 && line.worktree.is_absolute();
             is_whole
@@ -143,10 +149,7 @@ impl KeptLines {
     /// Writes the line whole or leaves what stands there.
     pub(crate) fn save(&self, line: &KeptLine) -> Result<(), StoredError> {
         const TRIES: usize = 3;
-        let first = *line
-            .conversations
-            .first()
-            .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let first = line.first;
         let mut saved = Err(StoredError::Changed);
         for _ in 0..TRIES {
             let mut kept = match self.read(first)? {

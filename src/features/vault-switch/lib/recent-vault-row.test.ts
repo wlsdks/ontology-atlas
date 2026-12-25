@@ -104,7 +104,8 @@ describe('buildRecentVaultRows', () => {
     const acme = { name: 'acme', desktopRootPath: '/Users/dana/acme', docCount: 5, conceptCount: 0, countedAt: 1, folderKind: 'fde' as const };
     const countsOf = (extra: object) => buildRecentVaultRows({ records: [record({ ...acme, ...extra })], reachability: {}, currentKey: null })[0]!.counts;
 
-    expect(countsOf({ organizationDocumentCount: 1, sourceCount: 2 })?.organization).toEqual({ documents: 1, sources: 2 });
+    expect(countsOf({ organizationDocumentCount: 1, taughtJobCount: 0, sourceCount: 2 })?.organization).toEqual({ documents: 1, jobs: 0, sources: 2 });
+    expect(countsOf({ organizationDocumentCount: 1, sourceCount: 2 })).toBeNull();
     expect(countsOf({})).toBeNull();
   });
 

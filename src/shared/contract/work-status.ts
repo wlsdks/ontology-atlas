@@ -6,6 +6,8 @@ import type { Reading } from './reading';
 export interface WorkStatusOperations {
   /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
   build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
+  /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
+  build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
   /** Ends a clear of build output after the folder being cleared. */
   build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
@@ -41,6 +43,8 @@ export interface WorkStatusOperations {
 export interface WorkStatusActs {
   /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
   build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+  /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
+  build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
   /** Asks one development server that an agent session started to end, and says whether it did. */
   server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
   /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
@@ -172,6 +176,16 @@ unknown: number, };
 export type AgentTool = "claudeCode" | "codex";
 
 /**
+ * An amount of free space a person can have kept.
+ */
+export type Amount = "gb25" | "gb50" | "gb100" | "gb200" | "gb300";
+
+/**
+ * An [`Amount`], as the page is told it.
+ */
+export type AmountKept = "gb25" | "gb50" | "gb100" | "gb200" | "gb300";
+
+/**
  * The base branch a caller names, unchecked: whoever hands it to Git refuses one that could be read
  * as an option or a path.
  */
@@ -247,7 +261,11 @@ clearing: BuildOutputClearing | null,
 /**
  * The last clear since Atlas started, `null` before the first.
  */
-lastClear: LastBuildOutputClear | null, };
+lastClear: LastBuildOutputClear | null,
+/**
+ * `null` where what the person chose could not be read.
+ */
+rule: BuildOutputRuleTold | null, };
 
 export type BuildOutputReadInput = { repositoryPath: AskedRepository,
 /**
@@ -255,6 +273,45 @@ export type BuildOutputReadInput = { repositoryPath: AskedRepository,
  * free space alone; a figure nobody asks after for 15 seconds is given up.
  */
 readsFigure: boolean, };
+
+export type BuildOutputRuleNewsInput = Record<symbol, never>;
+
+/**
+ * What the rule of a repository is from now on.
+ */
+export type BuildOutputRuleSet = { keepsFree: AmountKept | null, };
+
+export type BuildOutputRuleSetInput = { repositoryPath: AskedRepository,
+/**
+ * One of the amounts the read offers; `null` switches the rule off.
+ */
+amount?: Amount | null, };
+
+/**
+ * Whether Atlas clears by itself in this repository, and how that goes.
+ */
+export type BuildOutputRuleTold = {
+/**
+ * Under how much free space it clears; `null` while the rule is off, as it is until a person sets it.
+ */
+keepsFree: AmountKept | null,
+/**
+ * The amounts to choose from on this disk.
+ */
+choices: Array<AmountKept>,
+/**
+ * When the disk was last asked, about once a minute; `null` before the first time.
+ */
+checkedAt: Moment | null,
+/**
+ * Atlas can clear no more and less than half the amount is free, or was since the amount was free.
+ */
+isRunningOut: boolean,
+/**
+ * Less than the amount is free, and the last try did not help: it was refused, nothing could be
+ * deleted, or free space did not grow.
+ */
+hasFailed: boolean, };
 
 /**
  * How much a press clears.
@@ -489,7 +546,11 @@ export type HandKey = { pid: number, subagent: number | null, };
  */
 export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
-export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding, };
+export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
+/**
+ * Atlas began it, by the rule, and nobody pressed.
+ */
+isByRule: boolean, };
 
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
@@ -661,6 +722,19 @@ atMs: number, count: number, };
  * Where an explicit `git push` sends: its remote and refspecs as written, masked.
  */
 export type PushTarget = { remote: string, refspecs: Array<string>, };
+
+/**
+ * For a message on whatever screen is open: it names no repository.
+ */
+export type RuleNews = {
+/**
+ * Free now on the fullest disk where a rule can clear no more; `null` while there is none.
+ */
+shortFreeBytes: ByteSize | null,
+/**
+ * How much free space all clears of a rule gained since Atlas started.
+ */
+gainedBytes: ByteSize, };
 
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.

@@ -33,3 +33,8 @@ export function beganDeleting(error: ClearingError): boolean {
 export function installedProgramName(runtimeId: string): string {
   return agentDisplayName(runtimeId === 'claude-acp' ? 'claude-code' : runtimeId) ?? runtimeId;
 }
+
+/** A sign-in that Atlas did not start, because an older one is still stored where the new one goes (Rust's `NotRemoved`). */
+export function keptAnOlderSignIn(raw: unknown): boolean {
+  return (raw instanceof Error ? raw.message : String(raw)).includes('sign-in-kept:');
+}

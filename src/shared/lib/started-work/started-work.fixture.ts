@@ -28,6 +28,7 @@ export const startedTask: StartedTask = {
   commit: plannedStart.from.commit,
   startedAt: 1_798_000_100_000,
   phase: { is: 'ready' },
+  fromEarlierRun: null,
   place: { is: 'there' },
   isKept: true,
   leftBefore: [],

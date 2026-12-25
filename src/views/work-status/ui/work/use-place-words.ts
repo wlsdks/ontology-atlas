@@ -20,12 +20,13 @@ export const lostPlaceOf = ({ place }: StartedTask): LostPlace | null => (place 
 const quoted = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
 
 /** What a person is told of a task whose folder is not where it was. */
-export function usePlaceWords(): (task: Pick<StartedTask, 'repository' | 'folder' | 'branch'>, place: LostPlace) => PlaceWords {
+export function usePlaceWords(): (task: Pick<StartedTask, 'repository' | 'folder' | 'branch' | 'fromEarlierRun'>, place: LostPlace) => PlaceWords {
   const t = useTranslations('workStatus.startWork');
-  return ({ repository, folder, branch }, place) => {
+  return ({ repository, folder, branch, fromEarlierRun }, place) => {
     switch (place.is) {
-      // Git lists a folder moved by hand as it lists a deleted one, so the words hold for both.
       case 'gone':
+        if (fromEarlierRun === 'noAgentOpened') return { short: t('notStarted'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.notBegun'), lines: [branch] } : { text: t('place.notBegunNothingLeft'), lines: [] }) };
+        // Git lists a folder moved by hand as it lists a deleted one, so the words hold for both.
         return { short: t('placeWord.gone'), next: 'takeOff', ...(place.branchIsThere ? { text: t('place.gone'), lines: [folder, branch] } : { text: t('place.goneWithBranch'), lines: [folder] }) };
       case 'moved':
         return { short: t('placeWord.moved'), text: t('place.moved'), lines: [`git -C ${quoted(repository)} worktree move ${quoted(place.to)} ${quoted(folder)}`], next: 'copy' };
