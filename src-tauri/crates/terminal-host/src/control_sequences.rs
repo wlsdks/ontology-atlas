@@ -18,8 +18,9 @@ const CURSOR_MOVES: std::ops::RangeInclusive<u8> = 0x08..=0x0d;
 /// Empties the terminal and gives every setting its first value.
 pub(crate) const RESET: &[u8] = b"\x1bc";
 
-/// No sequence that is read here is longer; of a longer one the start and the last two bytes are kept.
-const KEPT_OF_A_SEQUENCE: usize = 64;
+/// Room for the 32 numbers xterm.js takes of a sequence; of a longer one the start and the last two
+/// bytes are kept.
+const KEPT_OF_A_SEQUENCE: usize = 256;
 
 /// Stands in a kept sequence for a character outside ASCII, which no sequence read here holds.
 const OUTSIDE_ASCII: u8 = 0xff;
@@ -92,7 +93,8 @@ impl Characters {
 struct Tokens {
     characters: Characters,
     place: Place,
-    /// The sequence so far, from its escape, without what the terminal passes over in it.
+    /// The sequence so far, from its escape, without what the terminal passes over in it. Of a title or
+    /// a colour, which may be long, only the parts that ask and the one now read.
     sequence: Vec<u8>,
     /// The text that an escape ended.
     text: Vec<u8>,
@@ -141,9 +143,11 @@ impl Tokens {
             (_, ESCAPE) => self.start(None, Place::Escape),
             (Place::Between, _) => Read::Other,
             (_, CANCEL | SUBSTITUTE) | (Place::Command, BELL) => self.end(byte),
-            (Place::Command, _) if !is_control || byte == 0x7f => self.go_on(byte, Place::Command),
+            (Place::Command, 0x7f) => self.go_on(byte, Place::Command),
             _ if is_control => Read::Inside,
-            (_, OUTSIDE_ASCII) if !matches!(self.place, Place::Ignored | Place::Device) => {
+            (_, OUTSIDE_ASCII)
+                if !matches!(self.place, Place::Ignored | Place::Device | Place::Command) =>
+            {
                 self.leave()
             }
             (Place::EscapeAfterText, b'\\') => {
@@ -154,23 +158,37 @@ impl Tokens {
             (Place::Control, 0x40..) => self.end(byte),
             (Place::Ignored, 0x40..=0x7e) => self.leave(),
             (Place::Ignored | Place::Unread | Place::Device, _) => Read::Inside,
-            (Place::Control, _) => {
-                let is_after_middle = matches!(self.sequence.last(), Some(0x20..=0x2f));
-                let is_out_of_place = match byte {
-                    0x30..=0x3b => is_after_middle,
-                    0x3c.. => self.sequence.len() > 2,
-                    _ => false,
-                };
-                let place = if is_out_of_place {
-                    Place::Ignored
-                } else {
-                    Place::Control
-                };
-                self.go_on(byte, place)
+            (Place::Control, _) if self.is_out_of_place(byte) => self.go_on(byte, Place::Ignored),
+            // The terminal passes over the rest, to the end of the text.
+            (Place::DeviceHeader, _) if self.is_out_of_place(byte) => {
+                self.go_on(byte, Place::Device)
             }
             (Place::DeviceHeader, 0x40..) => self.go_on(byte, Place::Device),
-            (Place::DeviceHeader | Place::Command, _) => self.go_on(byte, self.place),
+            (Place::Command, b';') => self.next_part(),
+            (Place::Control | Place::DeviceHeader | Place::Command, _) => {
+                self.go_on(byte, self.place)
+            }
         }
+    }
+
+    /// Whether a digit follows a middle byte, or a mark such as `?` does not come first.
+    fn is_out_of_place(&self, byte: u8) -> bool {
+        match byte {
+            0x30..=0x3b => matches!(self.sequence.last(), Some(0x20..=0x2f)),
+            0x3c..=0x3f => self.sequence.len() > 2,
+            _ => false,
+        }
+    }
+
+    fn next_part(&mut self) -> Read<'_> {
+        let before = self.sequence.iter().rposition(|byte| *byte == b';');
+        let part = before.map_or(2, |at| at + 1);
+        if self.sequence.get(part..) == Some(b"?") {
+            self.keep(b';');
+        } else {
+            self.sequence.truncate(part);
+        }
+        Read::Inside
     }
 
     fn escaped(&mut self, byte: u8) -> Read<'_> {
@@ -212,8 +230,10 @@ impl Tokens {
     }
 
     fn end(&mut self, byte: u8) -> Read<'_> {
+        if self.place != Place::Device {
+            self.keep(byte);
+        }
         self.place = Place::Between;
-        self.keep(byte);
         Read::Sequence(&self.sequence)
     }
 
@@ -524,6 +544,7 @@ mod tests {
         }
         assert!(gone.is_between_tokens());
         assert!(!after("\x1b]0;a title").is_between_tokens());
+        assert!(!after("\x1bP1$2한 rest").is_between_tokens());
     }
 
     #[test]
@@ -579,7 +600,11 @@ mod tests {
     /// Each was answered by xterm.js 6.0.0, whose reading of them these follow.
     #[test]
     fn a_question_written_in_an_unusual_way_is_left_out_too() {
-        let zeros = format!("\x1b[{}6n", "0".repeat(64));
+        let zeros = format!("\x1b[{}6n", "0".repeat(300));
+        let colours: String = (0..40).map(|at| format!("{at};#112233;")).collect();
+        let long_colours = format!("\x1b]4;{colours}8;?\x07");
+        let long_colours_and_more = format!("\x1b]4;8;?;{colours}9;#112233\u{9c}");
+        let long_request = format!("\x1bP{}$qm\u{9c}", "0".repeat(300));
         for (question, left) in [
             ("\x1b]11;?\x1b[1m", "\x1b[1m"),
             ("\x1bP$qm\x1b[0m", "\x1b[0m"),
@@ -591,6 +616,9 @@ mod tests {
             ("\x1bP\x07$qm\x1b\\", ""),
             ("\x1bP0$qm\x1b\\", ""),
             (zeros.as_str(), ""),
+            (long_colours.as_str(), ""),
+            (long_colours_and_more.as_str(), ""),
+            (long_request.as_str(), ""),
             ("\u{9b}6n", ""),
             ("\u{9d}11;?\x07", ""),
             ("\u{90}$qm\x1b\\", ""),
