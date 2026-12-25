@@ -18,12 +18,14 @@ const CARGO_ROOT = fileURLToPath(new URL('../../../src-tauri', import.meta.url))
  * `open` hands on the variables it was given, so it is given none of this shell's.
  */
 export async function openApp({ bundle, executable, env }) {
-  const running = () => new Set((spawnSync('/usr/bin/pgrep', ['-f', `^${executable}`], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number));
-  const before = running();
+  const running = () => (spawnSync('/usr/bin/pgrep', ['-f', `^${executable}`], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number);
+  const [already] = running();
+  // A second copy hands over to the first and ends.
+  if (already) throw new Error(`the measured app runs already, as process ${already}; end it first`);
   const opened = spawnSync('/usr/bin/open', ['-n', '-g', '-j', ...Object.entries(env).flatMap(([name, value]) => ['--env', `${name}=${value}`]), bundle], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
   if (opened.status !== 0) throw new Error(`macOS did not open the app: ${opened.stderr.trim()}`);
   for (let tries = 0; tries < 100; tries += 1) {
-    const pid = [...running()].find((candidate) => !before.has(candidate));
+    const [pid] = running();
     if (pid) return { pid, get exitCode() { return isRunning(pid) ? null : 0; }, kill: (signal) => isRunning(pid) && process.kill(pid, signal) };
     await wait(100);
   }
