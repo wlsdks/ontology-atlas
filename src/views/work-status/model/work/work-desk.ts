@@ -71,7 +71,7 @@ export interface DeskState {
   boxes: Readonly<Record<string, StartBox>>;
   /** Tasks the person ended while they were being started, until the list says they are over. */
   stopping: ReadonlySet<string>;
-  /** When a task was taken off the list, by task. Rust forgets it only once it can no longer be put back. */
+  /** When a task was taken off the list, by task. Its kept line went then; Rust forgets the task once it can no longer be put back. */
   takenOffAtMs: Readonly<Record<string, number>>;
   /** Programs that outlived their task's End, by task. */
   stillRun: Readonly<Record<string, number>>;
@@ -230,15 +230,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (told.is === 'done' && (told.value.length > 0 || state.lost.length > 0)) set({ lost: told.value });
   }
 
-  /** Rust forgets the task and its kept line; from here on nothing puts it back. */
-  async function forget(id: string) {
-    const told = await link.takeOff(id);
+  /** One press after another, so a task put back at once does not lose its line to the press before. */
+  let moving: Promise<unknown> = Promise.resolve();
+  async function move(id: string, ask: (task: string) => Promise<Told<null>>) {
+    const turn = moving.then(() => ask(id));
+    moving = turn.catch(() => null);
+    const told = await turn;
     if (told.is === 'refused') {
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, refusal: { task: id, why: told.why } });
     }
     await refresh();
   }
+  /** Rust forgets the task; from here on nothing puts it back. */
+  const forget = (id: string) => move(id, link.takeOff);
 
   async function closeTerminal(id: string) {
     const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);
@@ -381,13 +386,15 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
       await refresh();
     },
-    /** The row makes room for the way back; `forget` follows once that is gone. */
-    takeOff(id: string) {
+    /** The row makes room for the way back; `forget` follows once that is gone. However Atlas ends before, the task is off the list. */
+    async takeOff(id: string) {
       set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
+      await move(id, link.setAside);
     },
-    putBack(id: string) {
+    async putBack(id: string) {
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, open: id });
+      await move(id, link.putBack);
     },
     forget,
     /** Answers with why the name was not taken. The list says it as Rust kept it, without its secrets. */

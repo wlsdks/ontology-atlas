@@ -232,20 +232,44 @@ describe('ending and taking off', () => {
     const { desk, link } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why: { is: 'busy' } }) as const) });
     await desk.refresh();
     desk.openTask(startedTask.id);
-    desk.takeOff(startedTask.id);
-    expect(link.takeOff).not.toHaveBeenCalled();
+    void desk.takeOff(startedTask.id);
     expect(desk.read().open).toBe(NEW_TASK);
-    desk.putBack(startedTask.id);
+    const back = desk.putBack(startedTask.id);
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, open: startedTask.id });
-    desk.takeOff(startedTask.id);
+    await back;
+    expect(link.takeOff).not.toHaveBeenCalled();
+    await desk.takeOff(startedTask.id);
     await desk.forget(startedTask.id);
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
+  });
+
+  it('takes the kept line away at the press, and writes it back only after that', async () => {
+    const calls: string[] = [];
+    let isRemoved = () => {};
+    const setAside = vi.fn(() => { calls.push('set aside'); return new Promise<Told<null>>((resolve) => { isRemoved = () => resolve({ is: 'done', value: null }); }); });
+    const putBack = vi.fn(async () => { calls.push('put back'); return { is: 'done', value: null } as const; });
+    const { desk } = deskOver([startedTask], { setAside, putBack });
+    await desk.refresh();
+    const pressed = [desk.takeOff(startedTask.id), desk.putBack(startedTask.id)];
+    await vi.waitFor(() => expect(setAside).toHaveBeenCalledExactlyOnceWith(startedTask.id));
+    expect(calls).toEqual(['set aside']);
+    isRemoved();
+    await Promise.all(pressed);
+    expect(calls).toEqual(['set aside', 'put back']);
+  });
+
+  it('keeps the row and says why when its line cannot be removed', async () => {
+    const why = { is: 'lineStays', reason: 'read-only' } as const;
+    const { desk } = deskOver([startedTask], { setAside: vi.fn(async () => ({ is: 'refused', why }) as const) });
+    await desk.refresh();
+    await desk.takeOff(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why } });
   });
 
   it('forgets what was taken off as the screen is left, where the way back stood', async () => {
     const { desk, link } = deskOver([startedTask]);
     await desk.refresh();
-    desk.takeOff(startedTask.id);
+    await desk.takeOff(startedTask.id);
     await desk.leave();
     expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
   });
@@ -254,7 +278,7 @@ describe('ending and taking off', () => {
     const why = { is: 'lineStays', reason: 'read-only' } as const;
     const { desk } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why }) as const) });
     await desk.refresh();
-    desk.takeOff(startedTask.id);
+    await desk.takeOff(startedTask.id);
     await desk.forget(startedTask.id);
     desk.openTask(startedTask.id);
     expect(desk.read().refusal).toEqual({ task: startedTask.id, why });
@@ -291,7 +315,7 @@ describe('ending and taking off', () => {
     listed.tasks = [{ ...startedTask, terminals: [], isKept: false }];
     await desk.refresh();
     expect(endsWithAtlas(desk.read()).notKept).toBe(1);
-    desk.takeOff(startedTask.id);
+    await desk.takeOff(startedTask.id);
     expect(endsWithAtlas(desk.read()).notKept, 'the person took it off').toBe(0);
   });
 });

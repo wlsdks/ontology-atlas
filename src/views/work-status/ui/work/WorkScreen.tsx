@@ -165,7 +165,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
           desk.openTask(task);
           void desk.continueTask(task);
         }}
-        onPutBack={desk.putBack}
+        onPutBack={(task) => void desk.putBack(task)}
         onGone={(task) => void desk.forget(task)}
         onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
         onElsewhere={select}

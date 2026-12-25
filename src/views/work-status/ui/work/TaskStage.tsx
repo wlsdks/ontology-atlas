@@ -137,7 +137,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
         ) : isOpen(task) ? (
           <Button size="sm" variant="ghost" data-testid="work-end" className={QUIET_CLASS} onClick={() => void end()}>{t('end')}</Button>
         ) : takesOffBelow ? null : (
-          <Button size="sm" variant="ghost" data-testid="work-take-off" className={QUIET_CLASS} onClick={() => desk.takeOff(task.id)}>{t('takeOff')}</Button>
+          <Button size="sm" variant="ghost" data-testid="work-take-off" className={QUIET_CLASS} onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button>
         )}
         {asking === 'end' ? (
           <HeadQuestion testId="work-end-ask" yes={t('endNow')} onYes={() => { setAsking(null); void desk.endTask(task.id); }} onStay={() => { setAsking(null); focusShown(); }}>{t('endAsk')}</HeadQuestion>
@@ -206,7 +206,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!} word={t('copyCommand')} />
     : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>
     // While a terminal of it is open, End in the head comes first.
-    : place.next === 'takeOff' && !isOpen(task) ? <Button size="xs" variant="primary" data-testid="work-take-off-lost" className="flex-none" onClick={() => desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
+    : place.next === 'takeOff' && !isOpen(task) ? <Button size="xs" variant="primary" data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
   // Once the work rests a person may look for the other conversation; while the agent works it is only in the way.
   const other = ended && !place ? task.otherConversation : null;
