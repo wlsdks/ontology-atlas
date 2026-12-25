@@ -215,7 +215,8 @@ fn kind_and_number(error: &std::io::Error) -> String {
 }
 
 /// The failures in the app log, by what was asked and code, of each operation since it last answered.
-/// A read that fails at every poll is one line, not one a second; each request that fails has its own.
+/// A read that fails at every poll is one line of a released app, not one a second: the next ones are at
+/// the debug level, which only a development build keeps. Each press that fails has its own.
 #[derive(Default)]
 struct FailuresLogged(Mutex<HashSet<LoggedFailure>>);
 
@@ -240,8 +241,8 @@ impl FailuresLogged {
             }
             Err(failure) => {
                 let code = failure.code();
-                if self.is_new(&asked, code) {
-                    let level = match failure.class() {
+                let level = if self.is_new(&asked, code) {
+                    match failure.class() {
                         FailureClass::Defect => log::Level::Error,
                         FailureClass::Invalid
                         | FailureClass::NotAllowed
@@ -249,11 +250,13 @@ impl FailuresLogged {
                         | FailureClass::Superseded
                         | FailureClass::NotNow
                         | FailureClass::Outside => log::Level::Warn,
-                    };
-                    let disk = failure.disk_error().map(kind_and_number);
-                    let disk = disk.unwrap_or_default();
-                    log::log!(level, "operation {asked} failed: {code}{disk}");
-                }
+                    }
+                } else {
+                    log::Level::Debug
+                };
+                let disk = failure.disk_error().map(kind_and_number);
+                let disk = disk.unwrap_or_default();
+                log::log!(level, "operation {asked} failed: {code}{disk}");
                 invoke.resolver.reject(failure.told_of(asked.request));
             }
         }

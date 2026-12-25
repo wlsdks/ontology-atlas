@@ -587,7 +587,7 @@ fn without_the_request_of(line: &str) -> String {
     format!("{before}{after}")
 }
 
-/// A failure streak is one line until the operation answers again, and a development build is told
+/// A failure streak is one warning until the operation answers again, and a development build is told
 /// how long each fetch took.
 #[test]
 fn the_log_names_an_operation_with_its_code_or_its_time_and_never_what_was_sent() {
@@ -616,11 +616,19 @@ fn the_log_names_an_operation_with_its_code_or_its_time_and_never_what_was_sent(
         of(" failed: "),
         [
             "WARN operation shelf_book failed: no-book-there",
+            "DEBUG operation shelf_book failed: no-book-there",
             "WARN operation shelf_book failed: invalid-input",
+            "DEBUG operation shelf_book failed: no-book-there",
             "ERROR operation broken_thread failed: atlas-defect",
+            "DEBUG operation broken_thread failed: atlas-defect",
             "WARN operation shelf_book failed: no-book-there",
         ]
     );
+    let ids: std::collections::HashSet<_> = (lines.iter())
+        .filter(|line| line.contains(" failed: "))
+        .map(|line| line.split_once("(request ").expect("[R-OBS-4]").1)
+        .collect();
+    assert_eq!(ids.len(), 7, "[R-OBS-4] each ask has its own id: {lines:?}");
     let timed = of("operation broken_thread took ");
     assert_eq!(timed.len(), 2, "{lines:?}");
     for line in timed {

@@ -99,8 +99,10 @@ One reply type serves every caller: the page, the turn socket, a run and the too
 Between the page and Rust a read does not carry it: the call resolves with the bare value and rejects
 with the `failure` object, and the page's one `call` builds the reply below from either
 ([acts.md](../acts.md), section 2). A read's failure holds `code`, `class` and `retry`;
-`details` come with the first failure whose sentence needs a value. `requestId` is the id of the ask, which
-the app log has too; the press of an offer goes by the id of that offer. Field names
+`details` come with the first failure whose sentence needs a value. `requestId` is the id of the ask; the press
+of an offer goes by the id of that offer. The app log has the id of every press that failed, and of a read
+the first failure in a row with that code: a development build logs the later ones too, a released one does
+not. No screen shows the id yet. Field names
 are camelCase and a union is tagged with `kind`, like every wire type (`validation-and-config.md`).
 
 ```jsonc
