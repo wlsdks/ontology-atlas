@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { act, cleanup, renderHook, screen } from '@testing-library/react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -24,7 +25,12 @@ beforeEach(() => {
   vi.mocked(copyText).mockReset().mockResolvedValue(true);
   vi.mocked(jobCopy).mockReset().mockResolvedValue({ kind: 'ok', value: { text: '# Quotes', leftOut: 0 } });
 });
-afterEach(cleanup);
+// The notices outlive the page, so one test's would stand in the next.
+const leave = () => {
+  act(() => void toast.dismiss());
+  cleanup();
+};
+afterEach(leave);
 
 it('puts the sentence that forbids guessing and its day before the rules, and says that a copy does not follow', async () => {
   await copy();
@@ -44,7 +50,7 @@ it('never says copied when the clipboard refused or the file could not be read',
   vi.mocked(copyText).mockResolvedValue(false);
   await copy();
   expect(await screen.findByText(words.failed.replace(' {reason}', ''))).toBeTruthy();
-  cleanup();
+  leave();
   vi.mocked(jobCopy).mockResolvedValue({ kind: 'failed', failure: { code: 'job-unreadable', class: 'conflict', retry: { kind: 'never' } } as never });
   await copy();
   expect(await screen.findByText(/^복사하지 못했어요\./)).toBeTruthy();
