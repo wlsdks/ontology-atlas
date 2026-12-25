@@ -1,8 +1,9 @@
-import { forwardRef, useLayoutEffect, useRef, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { forwardRef, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 
 import { cn } from "@/shared/lib/cn";
+import { firstPress } from "@/shared/lib/first-press";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useSurfacesCloseRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
@@ -49,9 +50,6 @@ export interface DialogProps {
   className?: string;
   children: ReactNode;
 }
-
-/** macOS's own time for a double click. A person or a system that is quicker gives two clicks of one each. */
-const SECOND_PRESS_MS = 500;
 
 /** No `document` exists during the static export build, so portal only after mount. */
 function useIsMounted(): boolean {
@@ -101,18 +99,13 @@ export function Dialog({
   useBodyScrollLock(open);
   useSurfacesCloseRequest(open, onClose);
   const mounted = useIsMounted();
-  const openedAt = useRef(0);
-  useLayoutEffect(() => {
-    if (open) openedAt.current = performance.now();
-  }, [open]);
 
   if (!mounted) return null;
 
-  // The second press on what opened the dialog lands here, and answers nothing.
-  const handleScrimClick = (event: MouseEvent<HTMLDivElement>) => {
-    const isSecondPress = event.detail > 1 || performance.now() - openedAt.current < SECOND_PRESS_MS;
-    if (event.target === event.currentTarget && !isSecondPress) onClose();
-  };
+  // The second press of the double click that opened the dialog lands here, and answers nothing.
+  const handleScrimClick = firstPress((event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) onClose();
+  });
 
   return createPortal(
     <AnimatePresence onExitComplete={onExited}>
