@@ -13,11 +13,11 @@ description: "A switch that holds an agent's heavy command for at most a minute 
 same minute. Everything becomes slow, and some tests fail although nothing is wrong with the change.
 The owner wants a switch: turn it on, and Atlas coordinates this by itself.
 
-**Verdict: test first. Do not build the switch yet.** Taking turns will not make agents much faster:
+**Verdict: do not build the switch now.** Taking turns will not make agents much faster:
 the figures below promise at most about 4%, for whole check runs and for the commands agents type
-themselves, and a limit that is too low makes both slower. What may justify it is something else, that a crowded computer produces *false
-failures*. Nobody has counted those. The count needs three days and no screen, and it can end this idea
-on 28 December 2026.
+themselves, and a limit that is too low makes both slower. What could still justify it is something else, that a crowded computer produces *false
+failures*. The records of the same day show few: at most about 8 of 68 failed steps could be one, and
+none is proven. A count from now on can reopen this idea.
 
 **The strongest argument against it.** Half the commands agents type here are over in 15 seconds. Make
 such a command wait behind a long build and the person has lost time, and the switch gets the
@@ -95,10 +95,17 @@ The two values come from two assumptions about how much commands slow each other
 times for two, three and more at once, and 1.34, 1.9 and 3.3 times, near our own checks. Check runs are
 not in this replay. It finds commands by their names, so its total differs a little from the row above.
 
-**Failures are the stronger half, and nearly unmeasured.** 11 of 46 runs failed alone, and 31 of 75
+**Failures looked like the stronger half.** 11 of 46 runs failed alone, and 31 of 75
 with others beside them: 24% against 41%. Nine test files that had failed in busy runs all passed when
 run by themselves. That fits false failures, but does not show them: a busy hour may also hold larger
 changes. Each false failure costs a second run and an agent looking for a fault that is not there.
+
+So we read why each of the 68 failed steps in 117 of those runs had failed. Most are lint, types, language, lists
+and contract rules, which answer the same on a full computer. All nine Rust steps failed twice in the
+same place, because our test runner tries a failed test again; eight of them had broken a rule or a
+recorded answer. What is left is at most about 8 steps that load *could* explain: one Rust test, five
+steps of screen tests, one browser step and one contract step without a noted reason. **A full computer makes our
+work slower. It rarely makes good work look broken.**
 
 **What people do today.** They start fewer agents, wait, or run the test again. Ours take turns in two
 places through [a lock](../improvements/checks/heavy-steps-share-the-cores.md) that only our own scripts use.
@@ -176,10 +183,10 @@ heavy commands". B is the second candidate, if waiting turns out to be the cost.
 
 ## What the owner has to decide
 
-Only the first is needed now. The others wait for the result.
+Nothing now. The first only if Step 0 finds false failures, the others only if Step 1 passes.
 
-1. **May we run the test in this repository?** Its dates hold if the answer comes today, and move with
-   it otherwise. Step 0 changes nothing for the agents. Step 1 puts a hook into this repository's own settings, for
+1. **May we run the test in this repository?** Its dates are examples
+   and move with the answer. Step 0 changes nothing for the agents. Step 1 puts a hook into this repository's own settings, for
    everyone who works in it, for six days.
 2. **May Atlas write a hook into the settings of Claude Code and Codex?** Today it only reads hooks
    (`4923bef1`).
@@ -199,7 +206,8 @@ met: the program is ours, not a plugin, and nothing leaves the computer.
 run fails, a script runs only the failed test files again, once, alone, on the same files. It writes
 down passed or failed, and how many heavy commands ran beside the first run.
 *Judged 28 December.* Fewer than 5 false failures in 100 runs, or as many alone as in company: **stop,
-and drop this idea.**
+and drop this idea.** The records above already give at most 7 in 100 with every doubtful step counted, so
+this step has a small chance, and nobody has to hurry it.
 
 **Step 1, 29 December to 3 January. The hook, on and off in turns of four hours**, so that both see
 mornings and nights. While on: at most three heavy commands at once, typed ones and our checks counted
@@ -249,8 +257,8 @@ We found no program that does this; we did not search long.
   under 50 ms when nothing heavy is going on, and the test records that.
 - **Atlas is blamed for a broken setup.** So it changes its own entry only, and shows it before writing.
 
-**Forecast:** 35% that the test passes, and 25% that the owner still has the switch on two weeks
-after it ships. The lead reads the first on 4 January 2027.
+**Forecast:** 35% that the test passes, given before the failed steps were read; less since. And 25%
+that the owner still has the switch on two weeks after it ships.
 
 **Where the time really is.** Without any crowding, typed commands would take a quarter to a third less
 and check runs 35% less. That is the ceiling of this whole idea, so an aim of 80% cannot come from it.
