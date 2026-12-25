@@ -163,7 +163,8 @@ fn a_newer_no_copy_mark_is_kept_as_it_is() {
 }
 
 /// An organization's managed settings sign the whole computer in, Bedrock and the other platforms
-/// included. Such a person keeps chatting: the old copy goes and no sign-in is asked for.
+/// included. Such a person keeps chatting: the old copy goes and no sign-in is asked for. Until it is
+/// gone both answers are "sign in", since no conversation starts over it, whatever the computer holds.
 #[test]
 fn a_computer_its_organization_signs_in_needs_no_card() {
     let (app_data, dir) = prepared_before();
@@ -175,9 +176,33 @@ fn a_computer_its_organization_signs_in_needs_no_card() {
         app_data_dir: &app_data,
         path_env: "/bin",
     };
-    assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.current_login(), Some(CurrentLogin::SignedOut));
+    assert!(folder.may_start().is_err());
     start(&app_data).expect("a start");
     assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.may_start(), Ok(()));
+}
+
+/// One that an older Atlas brought back stays at a start. Agents and the start then say the same, and
+/// the press of a sign-in clears it, also when the person stops there.
+#[test]
+fn an_unmarked_sign_in_beside_the_computers_own_asks_for_a_press_and_the_press_clears_it() {
+    let (app_data, dir) = prepared_before();
+    std::fs::write(dir.join(NO_COPY_MARK), b"").unwrap();
+    let _keychain = holding(&dir, Deletion::Works);
+    let cli = app_data.join("claude");
+    crate::test_program::write_stand_in(&cli, "exit 0");
+    let folder = ClaudeFolder {
+        cli: &cli,
+        app_data_dir: &app_data,
+        path_env: "/bin",
+    };
+    start(&app_data).expect("a start");
+    assert_eq!(folder.chats_are_signed_in(), Some(false));
+    assert!(folder.may_start().is_err());
+    prepare_for_sign_in("claude-acp", &app_data).expect("the sign-in may begin");
+    assert_eq!(folder.current_login(), Some(CurrentLogin::Computer));
+    assert_eq!(folder.may_start(), Ok(()));
 }
 
 /// A person who opens no chat keeps no copy either, and a computer Atlas never set up is not asked.
@@ -216,6 +241,5 @@ fn claude_is_never_asked_about_a_copy() {
         path_env: "/bin",
     };
     assert_eq!(folder.current_login(), Some(CurrentLogin::SignedOut));
-    let folders = std::fs::read_to_string(&asked).expect("the whole computer was asked about");
-    assert!(!folders.contains("agent-config"), "{folders}");
+    assert!(!asked.exists(), "claude was asked, and cannot change it");
 }

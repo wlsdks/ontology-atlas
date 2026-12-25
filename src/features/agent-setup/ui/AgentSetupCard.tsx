@@ -34,7 +34,6 @@ export function AgentSetupCard({
   removed = null,
   onRemoved,
   onRemoveCutOff,
-  onFacts,
   opensOnRequest = false,
   signsInOnAgents = false,
   deps,
@@ -54,8 +53,6 @@ export function AgentSetupCard({
   removed?: RemovedSetup | null;
   onRemoved?: (removed: RemovedSetup | null) => void;
   onRemoveCutOff?: () => void;
-  /** The plan's facts, for what the page says beside this card. */
-  onFacts?: (facts: SetupPlan['facts']) => void;
   /** A press on the map for this setup opens the sheet here. */
   opensOnRequest?: boolean;
   /** Beside a chat, where Claude will answer: the card ends in the way to Agents, where people sign in. */
@@ -71,9 +68,6 @@ export function AgentSetupCard({
   /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */
   const phase: SetupPhase =
     setup.phase.kind === 'offer' && plan?.lastFailure && !removed && !setup.removeError ? { kind: 'failed', error: plan.lastFailure } : setup.phase;
-  useEffect(() => {
-    if (plan) onFacts?.(plan.facts);
-  }, [plan, onFacts]);
   const sheetRequested = useSheetRequested(runtimeId) && opensOnRequest;
   const { openSheet } = setup;
   useEffect(() => {

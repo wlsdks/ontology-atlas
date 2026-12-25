@@ -122,8 +122,8 @@ once (`npm config get cache`) and Atlas keeps the answer. One Node.js install ru
 reads, copies, links or compares a Claude sign-in made in a terminal. Opening a screen changes nothing itself; it asks
 `claude` whether that folder is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in
 when Atlas's folder is, or when the sign-in is this computer's: an Anthropic Console sign-in made in a terminal, or an organization's
-managed settings, answers in an empty folder too, so nobody is asked. Claude's page
-names which one its chats use. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
+managed settings, answers in an empty folder too, so nobody is asked. When the computer has one, Claude's page
+says so. It does not say which one pays: with both, `claude` uses the plan signed in inside Atlas. One question runs at a time for a folder. After 5 seconds Atlas stops waiting, but never ends
 the question, also when the app quits, because one ended halfway can sign a person out. No answer is not read as signed out,
 and Agent setup still offers the chat. A chat whose folder has no sign-in does not start: it says over the box
 that Claude has to be connected once here, with one button to this row, and the typed words stay ([agent panel](map/agent-panel.md)). An automation
@@ -135,13 +135,13 @@ Linux it is a file in the folder.
 folder is prepared after that, Atlas deletes that copy, and never signs it out, because it is the terminal's own. It deletes only
 the keychain item named after its own folder, or its own link to the terminal's file, and only when the person did not sign in there
 from Atlas (the file `.atlas-signed-in-here`). In any doubt it leaves what is there, but no chat uses
-a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude. The person's press of a sign-in there deletes that one first: only the
-item named after Atlas's own folder, only without that file, never signed out, because `claude` may sign the old one out before it
+a sign-in without that file, such as a copy that an older Atlas, run once more, brought back: it asks to connect Claude, also when the computer has a sign-in of its own. The person's press of a sign-in there deletes that one first: only the
+item named after Atlas's own folder and the `.credentials.json` in it, never behind a link, only without that file, never signed out, because `claude` may sign the old one out before it
 stores the new, and it may be the terminal's. When it cannot be deleted, no sign-in starts and the page says so. If the keychain does not let the copy go,
 no chat starts on it, and it asks to connect Claude here.
 
-**Sign out** has a row of its own while the sign-in Atlas holds is the one its chats use. While the computer's own sign-in answers, the
-row says so and offers no Sign out. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
+**Sign out** has a row of its own while Atlas's folder holds a sign-in. When the computer has one of its own, a line says so and that
+Atlas cannot sign it out; where only that one answers, no Sign out is offered. After one question it deletes that sign-in from Atlas's folder, with an API key stored for that folder, and
 ends its open chats, by the same path as Reconnect; the programs, past chats and the terminal's sign-in stay. It is a deletion on this
 computer, not `claude auth logout`. Atlas then asks again, and says so when chats are still signed in through the computer or when it could not tell.
 

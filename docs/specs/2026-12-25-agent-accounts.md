@@ -208,3 +208,7 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
   while the computer's own sign-in answers. A sign-in in Atlas's folder without the mark of one made in Atlas is not used, and stays until
   the person presses a sign-in: that deletes it first, since `claude` could sign it out and it may be the terminal's, or starts none. A
   waiting chat opens whenever Agents finds Claude signed in, also from a terminal. Slice 3 has to decide on `consoleWarn` again.
+- 2026-12-25: with an Anthropic Console sign-in on the computer and a plan signed in inside Atlas, `claude` uses the plan. The row
+  had said that chats use the computer's and hid Sign out; it now says that the computer has one, and offers Sign out whenever Atlas's
+  folder holds a sign-in. A sign-in there without the mark asks for a sign-in also when the computer has its own, as the chats do, and the
+  press deletes it as a file too, on Windows and Linux as on the Mac.

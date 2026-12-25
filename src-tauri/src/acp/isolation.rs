@@ -297,13 +297,14 @@ pub(crate) fn prepare_for_sign_in(
         #[cfg(target_os = "macos")]
         PASSWORD_DIALOG_TIME,
     )?;
-    #[cfg(target_os = "macos")]
     if !spec.links_terminal_login() {
-        copied_sign_in::end_unmarked(&dir, PASSWORD_DIALOG_TIME)
-            .map_err(|kept| kept.to_string())?;
+        copied_sign_in::end_unmarked(
+            &dir,
+            #[cfg(target_os = "macos")]
+            PASSWORD_DIALOG_TIME,
+        )
+        .map_err(|kept| kept.to_string())?;
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = spec;
     Ok(dir)
 }
 

@@ -62,9 +62,9 @@ export function AgentRemoval({
   const [asking, setAsking] = useState<'signOut' | 'remove' | null>(null);
   if (removed) return <Removed plan={plan} removed={removed} removing={removing} />;
   const words = wordsOf(plan);
-  /* A silent keychain counts as holding a sign-in: the press asks it. */
   const byComputer = plan?.facts.signIn === 'computer';
-  const signedIn = !byComputer && (plan?.facts.removes.signIn ?? 'none') !== 'none';
+  /* Atlas's own goes also beside the computer's, which may not be the one that chats use. A silent keychain counts as holding one: the press asks it. */
+  const signedIn = (plan?.facts.removes.signIn ?? 'none') !== 'none';
   const confirm = (act: () => void) => () => {
     setAsking(null);
     act();

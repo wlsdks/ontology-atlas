@@ -19,7 +19,7 @@ export interface SetupStep {
   commands: string[];
 }
 
-/** Rust's `CurrentLogin`: the sign-in a chat started now would use, and whose it is. */
+/** Rust's `CurrentLogin`: whether a chat started now is signed in. `computer`: this computer has a sign-in of its own, and Atlas's folder may hold one beside it (`removes.signIn`). */
 export type SetupSignIn = 'signed-out' | 'app' | 'computer';
 
 /**

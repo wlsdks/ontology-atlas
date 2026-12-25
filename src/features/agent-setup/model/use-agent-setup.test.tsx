@@ -908,11 +908,14 @@ describe('AgentSetupCard, stopped', () => {
     expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(sentence);
   });
 
-  it('offers no Sign out while the computer\'s own sign-in answers, and says whose it is', async () => {
-    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'computer', removes: { program: true, node: true, signIn: 'app' } } });
+  it.each([
+    ['offers Sign out beside the computer\'s own sign-in, since Atlas\'s may be the one that pays', 'app', 1],
+    ['offers no Sign out where only the computer\'s own sign-in answers', 'none', 0],
+  ] as const)('%s, and says that one stays', async (_, signIn, offered) => {
+    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'computer', removes: { program: true, node: true, signIn } } });
     render(<IntlProvider locale="en" messages={en}><AgentSetupCard runtimeId="claude-acp" removeOnly deps={deps} /></IntlProvider>);
     await settle();
-    expect(screen.queryByTestId('agent-setup-sign-out')).toBeNull();
+    expect(screen.queryAllByTestId('agent-setup-sign-out')).toHaveLength(offered);
     expect(screen.getByTestId('agent-setup-signed-in-by-computer')).toHaveTextContent(en.agentSetup.signOut.computer);
   });
 
