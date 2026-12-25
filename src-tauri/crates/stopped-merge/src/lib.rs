@@ -19,7 +19,7 @@ use test_git_settings as _;
 pub mod commands;
 mod merge_stop;
 #[cfg(test)]
-mod no_secret_leaves;
+mod no_secret_leaves_tests;
 #[cfg(test)]
 mod test_support;
 

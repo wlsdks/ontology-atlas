@@ -54,6 +54,7 @@ impl Desk {
         {
             std::fs::write(repo.main.join("Cargo.toml"), "[workspace]\n").unwrap();
             std::fs::write(repo.main.join("Cargo.lock"), "version = 4\n").unwrap();
+            std::fs::create_dir_all(repo.main.join(".git/info")).unwrap();
             std::fs::write(repo.main.join(".git/info/exclude"), "target/\n").unwrap();
             super::git(&repo.main, &["add", "Cargo.toml", "Cargo.lock"]);
             super::git(&repo.main, &["commit", "-qm", "a crate"]);

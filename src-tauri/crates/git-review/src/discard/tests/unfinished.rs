@@ -39,9 +39,11 @@ fn atlas_ends(planted: &Planted, path: &str, when: &str) {
 }
 
 fn ends_with_a_file_aside(work: &Path, path: &str, when: &str) {
-    let test = "git::discard::tests::unfinished::ends_in_the_middle";
+    // Without the name of the crate, as the test program lists it.
+    let (_, module) = module_path!().split_once("::").unwrap();
+    let test = format!("{module}::ends_in_the_middle");
     let mut run = Command::new(std::env::current_exe().unwrap());
-    run.args([test, "--exact", "--nocapture"]);
+    run.args([test.as_str(), "--exact", "--nocapture"]);
     run.env(PLANTED, format!("{}|{path}|{when}", work.display()));
     assert!(run.output().unwrap().status.success());
 }

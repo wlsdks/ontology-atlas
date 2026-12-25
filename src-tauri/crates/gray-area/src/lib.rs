@@ -30,8 +30,11 @@ mod scope;
 #[cfg(unix)]
 #[expect(
     clippy::disallowed_types,
+    reason = "it takes the program `rpc` starts, before it runs"
+)]
+#[expect(
     unsafe_code,
-    reason = "the one module that makes a system call with no safe wrapper, on the program `rpc` starts"
+    reason = "the one module that makes a system call with no safe wrapper"
 )]
 mod system_calls;
 

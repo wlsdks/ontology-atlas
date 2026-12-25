@@ -46,9 +46,11 @@ fn ends_in_the_middle() {
 
 /// Presses `act` in another process, which ends right before or after the Git command `step`.
 fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
-    let test = "git::merge_stop::tests::unfinished::ends_in_the_middle";
+    // Without the name of the crate, as the test program lists it.
+    let (_, module) = module_path!().split_once("::").unwrap();
+    let test = format!("{module}::ends_in_the_middle");
     let mut run = Command::new(std::env::current_exe().unwrap());
-    run.args([test, "--exact", "--nocapture"]);
+    run.args([test.as_str(), "--exact", "--nocapture"]);
     run.env("ATLAS_TEST_WORK", &planted.work);
     run.env(PLANTED, format!("{}|{act}|{step}|{when}", planted.vault()));
     let output = run.output().unwrap();

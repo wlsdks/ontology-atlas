@@ -275,12 +275,13 @@ fn transport_posts(source: &str) -> usize {
         - source.matches("Call::post(").count()
 }
 
-/// Whether `source` names `library` whole, as `use model_calls as m` does.
+/// Whether `source` names `library` whole, as `use model_calls as m` does. A method of that name is none.
 fn crate_renamed(source: &str, library: &str) -> bool {
     let code = without_comments(source);
     code.match_indices(library).any(|(at, name)| {
         let after = &code[at + name.len()..];
-        let is_the_whole_word = !code[..at].ends_with(is_ident) && !after.starts_with(is_ident);
+        let is_the_whole_word = !code[..at].ends_with(|before| is_ident(before) || before == '.')
+            && !after.starts_with(is_ident);
         is_the_whole_word && !after.trim_start().starts_with("::")
     })
 }

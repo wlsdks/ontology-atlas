@@ -305,13 +305,14 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
     let file_of = |site: &String| site.split(':').next().unwrap().to_string();
     let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
     assert_eq!(levels, ["lib.rs"; 2], "[R-DOC-4] a module reopens the lint");
-    let (inside, outside): (Vec<String>, Vec<String>) = sites(&sources, "unsafe")
-        .into_iter()
-        .partition(|site| site.starts_with(CONFINED_FOLDER));
-    assert!(!inside.is_empty(), "the confined folder is read");
+    let (inside, outside): (Vec<String>, Vec<String>) =
+        sites(&sources, "unsafe").into_iter().partition(|site| {
+            site.starts_with(CONFINED_FOLDER) || site.starts_with("system_calls.rs:")
+        });
+    assert!(!inside.is_empty(), "{name}: the confined module is read");
     assert!(
         outside.is_empty(),
-        "[R-DOC-4] unsafe code outside {name}'s {CONFINED_FOLDER}: {outside:?}"
+        "[R-DOC-4] unsafe code outside {name}'s `system_calls`: {outside:?}"
     );
 }
 

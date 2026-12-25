@@ -31,8 +31,13 @@ mod tests {
             || name.ends_with("_tests.rs")
             || name == "test_support.rs"
             || relative
-                .components()
-                .any(|part| part.as_os_str() == "tests")
+                .parent()
+                .into_iter()
+                .flat_map(Path::components)
+                .filter_map(|part| part.as_os_str().to_str())
+                .any(|folder| {
+                    folder == "tests" || folder == "test_support" || folder.ends_with("_tests")
+                })
     }
 
     /// The program argument of the `Command::new(` call that starts at `from`,
@@ -123,6 +128,8 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/model-calls/src");
         assert!(is_test_file(&root.join("llm_audit/tests/file_guards.rs")));
         assert!(is_test_file(&root.join("llm_audit/tests.rs")));
+        assert!(is_test_file(&root.join("work_screen_tests/cut_off.rs")));
+        assert!(is_test_file(&root.join("test_support/of_a_person.rs")));
         assert!(!is_test_file(&root.join("llm_audit/log_file.rs")));
     }
 

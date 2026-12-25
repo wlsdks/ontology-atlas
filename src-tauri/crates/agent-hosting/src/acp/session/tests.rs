@@ -225,12 +225,12 @@ fn the_words_of_a_press_reach_the_program_of_the_agent() {
     let folder = crate::test_folder::TestFolder::plain("acp-press-heard");
     let (repo, fixes) = (folder.join("shop"), folder.join("fixes"));
     let vault = repo.join("docs/ontology");
-    for made in [&vault, &repo.join("src/cart"), &fixes] {
+    for made in [&vault.join("capabilities"), &repo.join("src/cart"), &fixes] {
         std::fs::create_dir_all(made).unwrap();
     }
     test_git_settings::repository(&repo, &test_git_settings::TESTER);
     std::fs::write(
-        vault.join("cart.md"),
+        vault.join("capabilities/cart.md"),
         "---\nslug: capabilities/cart\nkind: capability\ntitle: Run cart\npath: src/cart/open.ts\n---\n",
     )
     .unwrap();
