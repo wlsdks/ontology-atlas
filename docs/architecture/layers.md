@@ -438,7 +438,8 @@ nothing later stands on it; after that they come back last in, first out.
 build from nothing. `git-calls` was the next test: if one changed line in `document-recheck/src/recheck.rs` and a build of the app were not
 cheaper than before it left, the order would stay and no more small crates be made. On 2026-12-26 it passed, by little: 64.2 to
 61.4 thousand million compiler instructions (medians of three, 4.4 % less), with `granted-vault` out in the same comparison, so
-its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series; not measured since the pilot.
+its own share is unknown. A build from nothing more than 5 % dearer than before S38 stops the series, and on
+2026-12-26 it did: 6 % for the app, 20 % for the tests after it ([migration.md](migration.md), "How S38 to S41 are judged").
 
 ### 4.5 Where the three largest parts live
 

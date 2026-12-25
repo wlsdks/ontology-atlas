@@ -818,6 +818,11 @@ a typical change compiles as much as before.
 The owner asks for nine tenths less (2026-12-26). The crates alone do not promise that for a real change, so what else
 it takes is looked for before the remaining areas are cut, and a result between the two marks is reported as what it is.
 
+**The result** (2026-12-26, [the post](../experiments/2026-12-26-what-cutting-the-app-crate-bought.md)): work inside an area went from
+10.4 to 2.1 s, between the marks; a real change builds the app no quicker, a feature is no cheaper, and nothing is lost. A build from
+nothing takes 6 % more instructions for the app and 20 % more for the tests after it, so that row fails: no further crate is cut for
+speed until it is back within its mark.
+
 ### What a slice that moves a family must show
 
 Every slice that moves a family of commands behind the dispatcher adds these lines to its
