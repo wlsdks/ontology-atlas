@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { JobEntry, NotRead as UnreadEntry } from '@/shared/contract/organization';
@@ -64,11 +64,16 @@ export function RulesName({ work }: { work: JobWork }) {
 // A file that cannot be read takes no rule.
 const canAdd = (work: JobWork) => work.jobPath === null || work.file !== 'unreadable';
 
-export function AddRule({ work, change, focus, className }: Pick<RulesProps, 'work' | 'change' | 'focus'> & { className?: string }) {
+export function AddRule({ work, change, focus, isMarked = false, className }: Pick<RulesProps, 'work' | 'change' | 'focus'> & { /** Alone under the name of its band the words read as a title without a mark. */ isMarked?: boolean; className?: string }) {
   const t = useTranslations('teachAi');
   const isAdding = work.panel?.kind === 'add';
   if (!canAdd(work)) return null;
-  return <button ref={focus.target(ADD_KEY)} type="button" aria-expanded={isAdding} aria-controls="teach-add" onClick={() => change((now) => ({ ...now, panel: isAdding ? null : ADD }))} data-testid="teach-add-rule" className={className}>{t('rules.add')}</button>;
+  return (
+    <button ref={focus.target(ADD_KEY)} type="button" aria-expanded={isAdding} aria-controls="teach-add" onClick={() => change((now) => ({ ...now, panel: isAdding ? null : ADD }))} data-testid="teach-add-rule" className={className}>
+      {isMarked ? <Plus size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : null}
+      {t('rules.add')}
+    </button>
+  );
 }
 
 /** What was settled, in the person's words, the newest first; each is pressed to correct it in its place. */

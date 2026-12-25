@@ -71,7 +71,7 @@ export function JobAtRest({ folder, work, agent, signing, change, rules, onRun, 
       <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className={BAND}>
         <div className={cn(BAND_LEFT, 'pt-5.5 pb-3.5')}>
           <RulesName work={work} />
-          <AddRule work={work} change={change} focus={focus} className={cn(BAND_PRESS, 'mt-1.5')} />
+          <AddRule work={work} change={change} focus={focus} isMarked className={cn(BAND_PRESS, 'mt-1.5 gap-1.5')} />
         </div>
         <div className={cn(COLUMNS, 'pt-1.5 pb-3.5')}>
           <div className="min-w-0">
