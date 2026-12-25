@@ -2,6 +2,9 @@
 //! login shell, or a shell with one fixed line that starts Claude Code. Beside them it asks such a
 //! tool who is signed in ([`SignIns`]).
 //!
+//! A Claude Code it starts can report what it asks the person, who then answers it from Atlas or on the
+//! terminal ([`Terminals::asks`]).
+//!
 //! Nothing a program draws or a person types is logged or written to a file: a terminal's last
 //! output is held in memory only, and read only as terminal control sequences
 //! (`.claude/rules/surface-exceptions-workshop.md`, the thirteenth exception).
@@ -18,6 +21,9 @@
 mod account;
 #[cfg(unix)]
 mod agent_marks;
+#[cfg(unix)]
+mod ask_door;
+pub mod asks;
 #[cfg(unix)]
 mod beside_shell;
 #[cfg(unix)]
@@ -49,6 +55,8 @@ mod own_claude;
     reason = "a started program is made ready between fork and exec, which has no safe form"
 )]
 mod pseudo_terminal;
+#[cfg(unix)]
+mod request;
 mod sign_in;
 #[cfg(unix)]
 mod terminals;

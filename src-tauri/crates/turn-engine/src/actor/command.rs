@@ -97,6 +97,7 @@ pub(super) enum Command {
     Allow(Box<JudgedAnswer>, oneshot::Sender<Taken<AllowTaken>>),
     ChooseModel(ModelId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
     ChooseMode(ModeId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
+    EndForKeptAllow(oneshot::Sender<()>),
     /// The ones below answer what the conversation had its host do; `None` is a host that let the
     /// question go.
     Judged(AskId, Option<Box<Says>>),

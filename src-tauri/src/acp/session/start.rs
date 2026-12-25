@@ -3,6 +3,7 @@
 
 use super::agent_process;
 use super::first_run::FirstRun;
+use super::kept_allows::KeptAllows;
 use super::registry::{HeldBy, NewSession, Registered, WindowPage};
 use super::{AcpSessions, fix_scope};
 use crate::acp;
@@ -16,6 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Manager};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
+use turn_judge::Asking;
 
 /// The page that asked for the session reloaded or closed while it started.
 const PAGE_GONE: &str = "page-gone";
@@ -29,6 +31,8 @@ pub(super) struct Asked {
     pub(super) cwd: String,
     pub(super) fix_id: Option<String>,
     pub(super) vault_server: VaultServer,
+    /// The person's setting as the program begins, which it is told of what it was allowed for good.
+    pub(super) asking: Asking,
     pub(super) held_by: HeldBy,
 }
 
@@ -192,7 +196,12 @@ impl Found {
 
     /// The command as it runs, behind a verified app-owned boundary: no settings of the person's
     /// own are inherited, since an entry allowed there would bypass the gate.
-    fn command(&self, folder: &Folder, vault_server: VaultServer) -> Result<Command, String> {
+    fn command(
+        &self,
+        folder: &Folder,
+        vault_server: VaultServer,
+        asking: Asking,
+    ) -> Result<(Command, KeptAllows), String> {
         let (isolation_env, isolation_dir) = acp::isolation::prepare_runtime_isolation(
             &self.runtime_id,
             &self.app_data,
@@ -225,19 +234,24 @@ impl Found {
             runtime_id,
             &program.path_env,
         );
-        command.env(isolation_env, isolation_dir);
+        command.env(isolation_env, &isolation_dir);
         let fix_agent = folder.fix.as_ref().and_then(|fix| fix.agent.as_ref());
         let mut told = fix_agent.map_or_else(Vec::new, |start| start.env.clone());
+        let mut kept_allows = KeptAllows::None;
         if runtime_id == "codex-acp" {
-            codex_config::AtlasServers {
+            let servers = codex_config::AtlasServers {
                 handed: vault_server,
                 program: self.atlas_server.as_deref(),
                 project_settings: &codex_config::project_settings(&folder.root),
-            }
-            .add_to(&mut told);
+            };
+            servers.add_to(&mut told, asking);
+            kept_allows = KeptAllows::of_codex(&isolation_dir, &servers, asking)?;
+        } else if runtime_id == "claude-acp" && fix_agent.is_none() {
+            // The agent of a fix reads no settings file.
+            kept_allows = KeptAllows::of_claude(&folder.root, asking);
         }
         command.envs(told);
-        Ok(command)
+        Ok((command, kept_allows))
     }
 
     fn first_run(&self) -> Option<FirstRun> {
@@ -268,7 +282,7 @@ pub(super) fn start(
     let folder = Folder::of(app, &asked)?;
     let _start = sessions.begin_start(&asked.runtime_id, folder.root.clone());
     let found = Found::on_this_computer(app, &asked.runtime_id, &folder)?;
-    let mut command = found.command(&folder, asked.vault_server)?;
+    let (mut command, kept_allows) = found.command(&folder, asked.vault_server, asked.asking)?;
     let (mut child, key) =
         agent_process::start(&mut command).map_err(|err| format!("spawn-failed:{err}"))?;
     let seq = ACP_SESSION_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -282,6 +296,7 @@ pub(super) fn start(
         held_by: asked.held_by,
         vault_root: folder.root,
         fix: folder.fix,
+        kept_allows,
     };
     let registered = pipes(&mut child).and_then(|(stdin, stdout, stderr)| {
         let registered = sessions.insert_session(session_id.clone(), session, stdin)?;

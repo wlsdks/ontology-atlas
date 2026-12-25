@@ -4,7 +4,7 @@ import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 
 import { copySelection } from './clipboard';
 import { linuxKeyAct } from './linux-terminal-keys';
-import { controlCharacter, macKeyAct, type MacKey, type TerminalKeyAct } from './terminal-keys';
+import { controlCharacter, macKeyAct, type TerminalKey, type TerminalKeyAct } from './terminal-keys';
 import { openedParts } from './opened-parts';
 import { INPUT_METHOD_KEY_CODE } from './typed-text';
 
@@ -51,7 +51,7 @@ export function attachTerminalKeys(terminal: Terminal, handlers: TerminalKeyHand
   const keyAct = isApple ? macKeyAct : linuxKeyAct;
   function onKeyDown(event: KeyboardEvent) {
     if (event.target !== textarea) return;
-    const key: MacKey = { code: event.code, character: event.key, command: event.metaKey, option: event.altKey, control: event.ctrlKey, shift: event.shiftKey };
+    const key: TerminalKey = { code: event.code, character: event.key, command: event.metaKey, option: event.altKey, control: event.ctrlKey, shift: event.shiftKey };
     const typedByInputMethod = event.keyCode === INPUT_METHOD_KEY_CODE || event.key.charCodeAt(0) > 0x7f;
     // Elsewhere than on a Mac, Control with Shift is a key of the terminal or the app.
     const control = typedByInputMethod && (isApple || !event.shiftKey) ? controlCharacter(key) : null;

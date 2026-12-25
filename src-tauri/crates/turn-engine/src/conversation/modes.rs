@@ -35,6 +35,14 @@ pub(super) struct Modes {
     next: Option<ModeId>,
     chat: Chat,
     before: ModesBefore,
+    pub(super) lasting_allow: LastingAllow,
+}
+
+/// Whether the program that runs was given an allow it keeps. No mode takes one back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LastingAllow {
+    None,
+    Given,
 }
 
 #[derive(Debug)]
@@ -75,6 +83,7 @@ impl Modes {
             next: None,
             chat: Chat::New,
             before: ModesBefore::Held,
+            lasting_allow: LastingAllow::None,
         }
     }
 
@@ -84,6 +93,7 @@ impl Modes {
 
     pub(super) fn begin(&mut self, asking: Asking, before: ModesBefore) {
         self.asking = asking;
+        self.lasting_allow = LastingAllow::None;
         if before == ModesBefore::Failed {
             self.before = before;
         }
@@ -113,8 +123,12 @@ impl Conversation {
     pub fn ask(&mut self, asking: Asking, now: Instant) {
         self.modes.asking = asking;
         if asking == Asking::EveryWrite && self.view().phase != Phase::Starting {
-            self.modes.give_another_chance();
-            self.hold_asking_mode(now);
+            if self.modes.lasting_allow == LastingAllow::Given {
+                self.end_for_kept_allow(now);
+            } else {
+                self.modes.give_another_chance();
+                self.hold_asking_mode(now);
+            }
         }
         self.settle(now);
     }

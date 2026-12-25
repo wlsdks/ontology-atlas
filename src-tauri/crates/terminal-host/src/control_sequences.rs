@@ -128,6 +128,64 @@ impl Tokens {
     }
 }
 
+/// Whether `typed` holds a key of the person's that could answer a question. A terminal types by itself
+/// too: replies to what a program asked it, that it came to the front or left it, and where the mouse
+/// is. A click may choose an answer. An arrow, or a page up or down, moves and answers nothing, and so
+/// does a wheel.
+pub(crate) fn is_of_the_person(typed: &str) -> bool {
+    let mut tokens = Tokens::default();
+    // An arrow may come as these two and a letter.
+    let mut follows_ss3 = false;
+    for byte in typed.bytes() {
+        let was_ss3 = std::mem::take(&mut follows_ss3);
+        match tokens.read(byte) {
+            Read::Inside => {}
+            Read::Character if was_ss3 && matches!(byte, b'A'..=b'D' | b'F' | b'H') => {}
+            Read::Character => return true,
+            Read::Sequence(b"\x1bO") => follows_ss3 = true,
+            Read::Sequence(sequence) => {
+                if is_a_key(sequence) {
+                    return true;
+                }
+            }
+        }
+    }
+    // The Escape key alone.
+    tokens.place == Place::Escape
+}
+
+fn is_a_key(sequence: &[u8]) -> bool {
+    let [ESCAPE, kind, rest @ ..] = sequence else {
+        return true;
+    };
+    match (kind, rest) {
+        (b'[', [b'<', button @ ..]) => is_a_click(button),
+        // What the terminal was asked of itself, that it came to the front or left it; an arrow,
+        // the start or end of a line, a page.
+        (b'[', _) => !matches!(
+            rest,
+            [b'?' | b'>', ..]
+                | [.., b'$', b'y']
+                | [.., b'R' | b'c' | b'n' | b't' | b'A'..=b'D' | b'F' | b'H']
+                | [b'I' | b'O']
+                | [b'5' | b'6', .., b'~']
+        ),
+        // A title, a colour or a name the terminal was asked for.
+        (b']' | b'P' | b'X' | b'^' | b'_', _) => false,
+        _ => true,
+    }
+}
+
+/// Whether a report of the mouse, from its number on, is of a button and not of a move or a wheel.
+fn is_a_click(report: &[u8]) -> bool {
+    const MOVES: u16 = 32;
+    const WHEEL: u16 = 64;
+    let button = report.split(|byte| *byte == b';').next();
+    // One that cannot be read may be a click.
+    let button = button.and_then(number).unwrap_or(0);
+    button & (MOVES | WHEEL) == 0
+}
+
 /// The front of an output that is no longer held: whether the cut stands between two tokens, and
 /// what the programs had switched by then.
 #[derive(Debug, Default)]
@@ -215,16 +273,14 @@ fn number(digits: &[u8]) -> Option<u16> {
 }
 
 /// `output` without the questions in it that a terminal answers as if they were typed: drawn a
-/// second time, each would type its answer into whatever runs by then.
+/// second time, each would type its answer into whatever runs by then. A sequence that a question broke
+/// off goes with it, and so does what [`Tokens`] counts to it: left there, it could make a new question
+/// of what follows.
 pub(crate) fn without_questions(output: impl Iterator<Item = u8>) -> Vec<u8> {
     let mut kept = Vec::with_capacity(output.size_hint().0);
     let mut tokens = Tokens::default();
     let mut token_start = 0;
     for byte in output {
-        // A sequence broken off by the next escape is no token of its own.
-        if byte == ESCAPE && tokens.place != Place::Text {
-            token_start = kept.len();
-        }
         kept.push(byte);
         match tokens.read(byte) {
             Read::Inside => continue,
@@ -261,6 +317,8 @@ fn is_question(sequence: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn kept(output: &str) -> String {
@@ -372,7 +430,130 @@ mod tests {
         }
         let drawn = "\x1b[1;31m한글\x1b[0m\x1b]0;what?\x07\x1b]8;;http://x/?q=1\x1b\\link\x1b]8;;\x1b\\\x1b[8;24;80t\x1b[>4;1m\x1b[>4n\x1b[?25h\x1b[2 q\r\n";
         assert_eq!(kept(drawn), drawn);
-        assert_eq!(kept("\x1b[1\x1b[6n."), "\x1b[1.");
+        assert_eq!(kept("한\x1b[6\x1b[6nn"), "한n");
         assert_eq!(kept("cut in \x1b[6"), "cut in \x1b[6");
+    }
+
+    #[test]
+    fn what_a_terminal_types_by_itself_is_no_key_of_the_person() {
+        let by_itself = [
+            "",
+            "\x1b[I",
+            "\x1b[O",
+            "\x1b[<35;10;5M",
+            "\x1b[<64;10;5m",
+            "\x1b[?1;2c",
+            "\x1b[>0;276;0c",
+            "\x1b[12;40R",
+            "\x1b[?2026;2$y",
+            "\x1b[0n",
+            "\x1b[?1u",
+            "\x1b[8;24;80t",
+            "\x1b]11;rgb:1e1e/1e1e/1e1e\x07",
+            "\x1b]10;rgb:ff/ff/ff\x1b\\",
+            "\x1bP1$r0m\x1b\\",
+            "\x1b[A",
+            "\x1b[B",
+            "\x1bOA\x1bOB",
+            "\x1b[1;5C",
+            "\x1b[5~",
+            "\x1b[6~",
+            "\x1b[I\x1b[?1;2c",
+        ];
+        for typed in by_itself {
+            assert!(!is_of_the_person(typed), "{typed:?}");
+        }
+        let keys = [
+            "1",
+            "\r",
+            "\n",
+            "\x1b",
+            "\x03",
+            "\t",
+            "\x1a",
+            "한",
+            "\x1b[Z",
+            "\x1b[200~yes\x1b[201~",
+            "\x1b[13u",
+            "\x1b[27;2;13~",
+            "\x1b\r",
+            "\x1b[3~",
+            "\x1b[I1",
+            "\x1bOA1",
+            "\x1bOM",
+            "\x1b[<0;8;20M",
+            "\x1b[<0;8;20m",
+            "\x1b[<16;8;20M",
+            "\x1b[<35;8;20M\x1b[<0;8;20M",
+        ];
+        for typed in keys {
+            assert!(is_of_the_person(typed), "{typed:?}");
+        }
+    }
+
+    /// Parts of sequences, whole ones and text, so that what is broken off and what follows meet.
+    fn output() -> impl Strategy<Value = String> {
+        const PIECES: [&str; 40] = [
+            "\x1b",
+            "\x1b[",
+            "\x1b]",
+            "\x1bP",
+            "\x1b\\",
+            "\x07",
+            "\x18",
+            "\x05",
+            "[",
+            "]",
+            "?",
+            ">",
+            "<",
+            "=",
+            ";",
+            "$",
+            "+",
+            "0",
+            "6",
+            "14",
+            "1049",
+            "2004",
+            "11",
+            "52;c",
+            "n",
+            "c",
+            "h",
+            "l",
+            "u",
+            "m",
+            "t",
+            "x",
+            "p",
+            "q",
+            "Z",
+            "한",
+            "\x1b[6n",
+            "\x1b[?1049h",
+            "\x1b[>1u",
+            "\x1b[<u",
+        ];
+        proptest::collection::vec(proptest::sample::select(&PIECES[..]), 0..14)
+            .prop_map(|pieces| pieces.concat())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 4000, failure_persistence: None, ..ProptestConfig::default() })]
+
+        #[test]
+        fn taking_the_questions_out_makes_no_new_one(output in output()) {
+            let once = kept(&output);
+            prop_assert_eq!(kept(&once), once, "of {:?}", output);
+        }
+
+        #[test]
+        fn a_terminal_told_the_settings_has_them(output in output()) {
+            let told = String::from_utf8(after(&output).settings()).unwrap();
+            let again = after(&told);
+            prop_assert!(again.is_between_tokens(), "{told:?}");
+            prop_assert_eq!(String::from_utf8(again.settings()).unwrap(), told, "of {:?}", output);
+        }
     }
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_accounts::Accounts;
 use atlas_contract::{Budget, Fetch, Fetches};
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 use folder_answers::evidence::Placing;
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnStatusLine, Settings, StartedWork};
@@ -105,7 +105,7 @@ fn git(folder: &Path, args: &[&str]) {
     assert!(ended.unwrap().success(), "git {args:?}");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[test]
 fn started_work_changes_joins_each_task_with_the_part_of_the_map_it_changes() {
     let of_the_map: Arc<FindPlaces> = Arc::new(|map, files| {
@@ -173,7 +173,7 @@ fn started_work_changes_says_why_it_read_nothing() {
     fs::create_dir(desk.at("not-granted")).unwrap();
     let why = |folder| desk.told(folder, &json!(null));
     let unread = |why: &str| json!({ "kind": "unread", "why": why });
-    if cfg!(target_os = "macos") {
+    if cfg!(unix) {
         assert_eq!(why("not-granted"), unread("not-granted"));
         assert_eq!(why("home"), unread("no-repository"));
     } else {

@@ -91,8 +91,10 @@ pub(crate) fn start(start: Start<'_>) -> io::Result<Started> {
 fn number_of(program_side: &File) -> io::Result<u32> {
     let device = rustix::fs::fstat(program_side)?.st_rdev;
     #[cfg(target_os = "macos")]
-    let device = device.cast_unsigned();
-    u32::try_from(device).map_err(io::Error::other)
+    let number = Ok(device.cast_unsigned());
+    #[cfg(not(target_os = "macos"))]
+    let number = u32::try_from(device).map_err(io::Error::other);
+    number
 }
 
 pub(crate) fn resize(atlas_side: &File, size: Size) -> io::Result<()> {

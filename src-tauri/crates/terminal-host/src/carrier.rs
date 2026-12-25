@@ -15,6 +15,7 @@ use rustix::io::Errno;
 
 use crate::agent_marks::AgentMarks;
 use crate::flow::{Flow, Life, Turn};
+use crate::opening::Agent;
 use crate::pseudo_terminal::{AtlasSide, resize};
 
 const READ_AT_ONCE: usize = 64 * 1024;
@@ -76,13 +77,21 @@ impl Carried {
     }
 }
 
+/// What a terminal's thread does once something ended.
+pub(crate) struct After<Agent, Program> {
+    /// Claude Code left the person in the shell. Called for each output from then on.
+    pub(crate) the_agent: Agent,
+    /// Before the end is told.
+    pub(crate) the_program: Program,
+}
+
 /// Carries a terminal's output, input and end until nobody will ask for it again.
 pub(crate) fn carry(
     carried: &Carried,
     listener: &Listener,
     atlas_side: Arc<AtlasSide>,
     program: Child,
-    before_the_end: impl Fn(),
+    after: &After<impl Fn(), impl Fn()>,
 ) {
     let mut terminal = Some(atlas_side);
     let exit = exit_of(&program);
@@ -111,7 +120,7 @@ pub(crate) fn carry(
         {
             let _ = ended.wait();
             buffer = Vec::new();
-            before_the_end();
+            (after.the_program)();
             carried.changed_life(Flow::has_ended);
             continue;
         }
@@ -134,20 +143,25 @@ pub(crate) fn carry(
         let Some(AtlasSide { file, .. }) = terminal.as_deref() else {
             continue;
         };
-        if happened.writable {
-            type_into(file, carried);
-            if happened.is_over {
-                // Linux says of such a terminal that it takes the text later.
-                carried.flow().forget_input();
-            }
+        match happened.typing {
+            Typing::NotNow => {}
+            Typing::Taken => type_into(file, carried),
+            Typing::ReadByNobody => carried.flow().forget_input(),
         }
         if happened.has_exited {
             read_the_rest(file, carried, &mut buffer, LAST_READ);
             terminal = None;
             carried.changed_life(Flow::has_closed);
-        } else if happened.readable && read_from(file, carried, &mut buffer) == Left::Closed {
-            terminal = None;
-            carried.changed_life(Flow::has_closed);
+        } else if happened.readable {
+            let left = read_from(file, carried, &mut buffer);
+            let agent = carried.flow().agent();
+            if matches!(agent, Some(Agent::Left(_))) {
+                (after.the_agent)();
+            }
+            if left == Left::Closed {
+                terminal = None;
+                carried.changed_life(Flow::has_closed);
+            }
         }
     }
 }
@@ -173,10 +187,19 @@ fn has_exited(program: &Child) -> bool {
 #[derive(Default)]
 struct Happened {
     readable: bool,
-    writable: bool,
-    /// No program has the terminal open.
-    is_over: bool,
+    typing: Typing,
     has_exited: bool,
+}
+
+/// What becomes of the text that waits to be typed.
+#[derive(Default)]
+enum Typing {
+    #[default]
+    NotNow,
+    Taken,
+    /// No program has the terminal open. Writing would tell it on macOS alone: Linux says that the text
+    /// is taken later.
+    ReadByNobody,
 }
 
 fn wait(
@@ -228,9 +251,11 @@ fn wait(
     let is_over = of_the_terminal.intersects(PollFlags::HUP | PollFlags::ERR);
     Ok(Happened {
         readable: turn.reads && (is_over || of_the_terminal.contains(PollFlags::IN)),
-        // A terminal that is over takes nothing: the write that fails is what drops the text.
-        writable: turn.has_input && (is_over || of_the_terminal.contains(PollFlags::OUT)),
-        is_over,
+        typing: match turn.has_input {
+            true if is_over => Typing::ReadByNobody,
+            true if of_the_terminal.contains(PollFlags::OUT) => Typing::Taken,
+            _ => Typing::NotNow,
+        },
         has_exited: !told(of_the_exit).is_empty(),
     })
 }
@@ -297,8 +322,8 @@ mod tests {
     use std::thread;
 
     use super::*;
+    use crate::Size;
     use crate::pseudo_terminal::{Start, start};
-    use crate::{Agent, Size};
 
     /// How Claude Code stands when `close` comes before anything of `line` was read.
     fn unread(
@@ -333,7 +358,12 @@ mod tests {
             unread(line, |carried, listener, side, program| {
                 carried.flow().close();
                 carried.flow().dismiss();
-                carry(carried, listener, Arc::new(side), program, || {});
+                let nothing = || {};
+                let after = After {
+                    the_agent: nothing,
+                    the_program: nothing,
+                };
+                carry(carried, listener, Arc::new(side), program, &after);
             })
         };
         assert_eq!(closed(AgentMarks::runs), Some(Agent::Running));

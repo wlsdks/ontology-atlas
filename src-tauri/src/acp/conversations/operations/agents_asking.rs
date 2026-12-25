@@ -15,8 +15,7 @@ pub(crate) struct AgentsAskingInput {
 
 impl Operation for AgentsAsking {
     const NAME: &'static str = "agents_asking";
-    const SUMMARY: &'static str =
-        "Tells the conversations the app holds whether every write of an agent asks.";
+    const SUMMARY: &'static str = "Tells the app whether every write of an agent asks.";
 }
 
 /// The setting is the page's, which keeps it. Until it is told, every write asks.
@@ -33,6 +32,7 @@ impl Gives<AgentsAsking> for Conversations {
         } else {
             Asking::ByTheRule
         });
+        self.end_each_that_may_write_unasked();
         Ok(())
     }
 }

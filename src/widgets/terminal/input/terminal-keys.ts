@@ -4,8 +4,8 @@
  * sends the one that does what the person expects.
  */
 
-export type MacKey = {
-  /** The physical key, so a Command key works while the Korean source is on. */
+export type TerminalKey = {
+  /** The physical key, so a shortcut works while the Korean source is on. */
   readonly code: string;
   /** What the key would type: Option with B, F or D types a sign on the U.S. and Korean layouts, a letter on others. */
   readonly character?: string;
@@ -70,7 +70,7 @@ const WITH_OPTION: Readonly<Record<string, TerminalKeyAct>> = {
 const PLAIN_ARROWS: Readonly<Record<string, string>> = { ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D' };
 
 /** What the key does in the terminal; null leaves it to the terminal library and the app's menu. */
-export function macKeyAct(key: MacKey, program: ProgramKeys): TerminalKeyAct | null {
+export function macKeyAct(key: TerminalKey, program: ProgramKeys): TerminalKeyAct | null {
   const { code, command, option, control, shift } = key;
   if (command) {
     if (option || control) return null;
@@ -102,7 +102,7 @@ export function keyActWithoutCommand({ code, character, option, control, shift }
 }
 
 /** Control with a letter while an input method has the keyboard, which the library would not see as that letter. */
-export function controlCharacter(key: MacKey): string | null {
+export function controlCharacter(key: TerminalKey): string | null {
   const letter = /^Key([A-Z])$/.exec(key.code)?.[1];
   if (!letter || !key.control || key.command || key.option) return null;
   return String.fromCharCode(letter.charCodeAt(0) - 64);

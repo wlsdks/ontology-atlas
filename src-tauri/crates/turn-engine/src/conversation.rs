@@ -205,6 +205,26 @@ impl Conversation {
         self.tell_standing();
     }
 
+    /// The program goes on by what it was allowed for good, which nothing takes back from it. It ends, and
+    /// the next one is told to ask.
+    pub(crate) fn end_for_kept_allow(&mut self, now: Instant) {
+        if self.has_no_program() {
+            return;
+        }
+        self.stop_turn(now);
+        self.add_remark(Remark::AllowTakenBack);
+        // What is still opening ends with its program.
+        if self.view().phase != Phase::Starting {
+            let phase = Phase::AtRest;
+            self.end_turn(TurnOutcome::Stopped, phase.clone());
+            self.close_every_ask();
+            self.publish_changed(Change::Phase { phase });
+        }
+        self.effects
+            .push_back(Effect::EndProgram(EndBecause::KeepsAnAllow));
+        self.tell_standing();
+    }
+
     /// The program is gone. The rows stay, and [`Self::open`] goes on with them.
     pub fn program_ended(&mut self, how: ProgramEnd) {
         let phase = self.phase_without_program(how);

@@ -152,6 +152,18 @@ describe('each agent session streams on its own channel', () => {
     expect(seen).toEqual(['notice npx-first-run-download', 'stderr npm warn', 'message {"id":1}', 'exit 0']);
   });
 
+  it('says whether the program is to ask before every write, and that it is not when nobody said', async () => {
+    const asked: unknown[] = [];
+    mocks.isTauri.mockReturnValue(true);
+    mocks.invoke.mockImplementation(async (_command: string, args: { asksEveryWrite: unknown }) => {
+      asked.push(args.asksEveryWrite);
+      return `acp-every-write-${asked.length}`;
+    });
+    await startAcpSession('codex-acp', '/vault', { asksEveryWrite: true });
+    await startAcpSession('codex-acp', '/vault');
+    expect(asked).toEqual([true, false]);
+  });
+
   it('says whether the session gets a vault server that asks, and that it does not when nobody said', async () => {
     const asked: unknown[] = [];
     mocks.isTauri.mockReturnValue(true);

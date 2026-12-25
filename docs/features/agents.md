@@ -46,7 +46,7 @@ that tool's name, except Claude's: the block reads "Claude" and its chat "Claude
 program and what runs in its terminal. Where another screen named an agent, the page scrolls to its block. **Find agents
 again** stands in the line of the other agents.
 
-**Accounts** are the ones Claude Code uses in a terminal, on macOS (`src/features/agent-accounts/`). The first is the
+**Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
 terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time it starts anew; brighter from 70 %, amber from 85 %. The two heads show only while a row has a
 figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the

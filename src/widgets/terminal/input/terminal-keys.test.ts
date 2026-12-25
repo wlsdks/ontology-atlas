@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { controlCharacter, macKeyAct, type MacKey } from './terminal-keys';
+import { controlCharacter, macKeyAct, type TerminalKey } from './terminal-keys';
 
-const key = (code: string, held: Partial<MacKey> = {}): MacKey => ({ code, command: false, option: false, control: false, shift: false, ...held });
+const key = (code: string, held: Partial<TerminalKey> = {}): TerminalKey => ({ code, command: false, option: false, control: false, shift: false, ...held });
 const shell = { readsModifiers: false };
 const editor = { readsModifiers: true };
 

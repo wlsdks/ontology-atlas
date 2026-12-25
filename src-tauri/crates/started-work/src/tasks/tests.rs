@@ -13,6 +13,7 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+#[cfg(target_os = "macos")]
 use confined_files::is_same_folder;
 use tempfile::TempDir;
 
