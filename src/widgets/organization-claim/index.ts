@@ -8,5 +8,5 @@ export { StepMark } from './ui/StepMark';
 export { NotKnownMark } from './ui/NotKnownMark';
 export { AddByHandLink, StartStage, useStartBody } from './ui/sources/StartStage';
 export { useAddSources } from './ui/sources/use-add-sources';
-export { WaitingSourceRows, type SourceState } from './ui/sources/WaitingSourceRows';
+export { WaitingSourceRows } from './ui/sources/WaitingSourceRows';
 export { takeHandRequest } from './model/hand-request';

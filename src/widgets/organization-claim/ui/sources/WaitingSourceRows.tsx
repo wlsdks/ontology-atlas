@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useNoteWords } from '../../model/use-note-words';
 
 /** Where a source stands in a reading: read, for the next one, or neither said yet. */
-export type SourceState = 'read' | 'next' | 'waits';
+type SourceState = 'read' | 'next' | 'waits';
 
 /**
  * Sources no agent has read yet; a press opens one to be read inside the app. A file goes by its
