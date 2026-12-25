@@ -6,7 +6,7 @@
 //! run that reaches a remote starts only on a person's press.
 #![deny(unsafe_code)]
 #![cfg_attr(
-    test,
+    any(test, feature = "test-hooks"),
     expect(
         clippy::disallowed_methods,
         clippy::disallowed_types,
@@ -18,26 +18,29 @@
 use test_git_settings as _;
 
 pub mod commands;
-mod discard;
+pub mod discard;
 mod document;
-mod held_text;
+pub mod held_text;
 mod identity;
 #[cfg(test)]
 mod kept_indexes_tests;
-mod merge_stop;
 pub mod operations;
 pub mod reads;
 mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
-mod repository_changes;
-mod repository_commit;
-mod repository_files;
+pub mod repository_changes;
+pub mod repository_commit;
+pub mod repository_files;
 mod snapshot;
-#[cfg(test)]
-mod test_support;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg_attr(
+    all(feature = "test-hooks", not(test)),
+    expect(dead_code, reason = "the tests of a crate above reach no Trash")
+)]
 mod trash;
 #[cfg(test)]
 mod turn_tests;

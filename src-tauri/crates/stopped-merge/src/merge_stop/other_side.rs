@@ -8,9 +8,9 @@ use serde::Serialize;
 
 use super::stopped::{Stopped, prepared_message};
 use crate::repo::get_current_branch;
-use crate::repository_files::printed;
 use crate::runner::run_git;
 use atlas_contract::coded_error::coded;
+use git_review::repository_files::printed;
 use shown_changes::held_files::readable;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

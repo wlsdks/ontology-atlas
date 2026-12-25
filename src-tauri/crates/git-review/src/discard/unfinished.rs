@@ -13,7 +13,7 @@ use crate::repository_files::{AS_SPELLED, printed};
 use shown_changes::withheld::{GuardedChange, is_secret_name};
 
 /// Takes up each file that an act left aside.
-pub(in super::super) fn take_up_unfinished(turn: &Turn, repo_root: &Path) {
+pub fn take_up_unfinished(turn: &Turn, repo_root: &Path) {
     for aside in Aside::unfinished(repo_root) {
         if let Err(why) = take_up(turn, repo_root, aside) {
             log::warn!("git: a file stays aside: {why}");

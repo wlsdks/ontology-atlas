@@ -4,7 +4,7 @@
 use std::process::Command;
 
 use super::*;
-use crate::test_support::presses::git_held_texts;
+use git_review::test_support::presses::git_held_texts;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN_A_MERGE";
 

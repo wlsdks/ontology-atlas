@@ -13,9 +13,9 @@ use super::marks::Sign;
 use super::stopped::{Conflict, Stopped, reads_modes};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
 use super::{FileShown, GitSettleAnswer, words};
-use crate::discard::left;
-use crate::held_text::{Act, Left, Standing, Taking, is_free};
-use crate::repository_files::{printed, printed_by_write};
+use git_review::discard::left;
+use git_review::held_text::{Act, Left, Standing, Taking, is_free};
+use git_review::repository_files::{printed, printed_by_write};
 use shown_changes::held_files::{bytes_of, readable};
 use shown_changes::withheld::is_reached_without_links;
 

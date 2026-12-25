@@ -23,7 +23,7 @@ mod entries;
 mod expected;
 mod intended;
 mod made;
-pub(crate) mod merge;
+pub mod merge;
 mod refusal;
 #[cfg(test)]
 mod tests;
@@ -440,7 +440,7 @@ impl Commit for ChosenCommit<'_> {
     }
 }
 
-pub(crate) fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
+pub fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
     GitCommitAnswer::Stopped { still_staged }
 }
 

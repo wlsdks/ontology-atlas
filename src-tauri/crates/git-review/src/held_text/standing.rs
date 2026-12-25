@@ -11,7 +11,7 @@ use shown_changes::held_files::bytes_of;
 use shown_changes::withheld::{FileOnDisk, is_reached_without_links, read_without_links};
 
 /// All of a file that is written again.
-pub(in super::super) enum Standing {
+pub enum Standing {
     Nothing,
     File {
         bytes: Vec<u8>,
@@ -31,7 +31,7 @@ impl fmt::Debug for Standing {
 impl Standing {
     /// What stands at `path` of the repository; `None` for what cannot be held: more than the store
     /// takes, a folder, a device, a name behind a link, and a file that cannot be read.
-    pub(in super::super) fn read(repo_root: &Path, path: &str) -> Option<Self> {
+    pub fn read(repo_root: &Path, path: &str) -> Option<Self> {
         let place = repo_root.join(path);
         let found = match fs::symlink_metadata(&place) {
             Ok(found) => found,
@@ -55,7 +55,7 @@ impl Standing {
     }
 
     /// The bytes of the store it takes.
-    pub(in super::super) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         match self {
             Self::Nothing => 0,
             Self::File { bytes, .. } => bytes.len(),
@@ -71,7 +71,7 @@ fn is_nothing_there(error: &std::io::Error) -> bool {
 
 /// What an act left at a file's place. Put back writes over nothing else.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) enum Left {
+pub enum Left {
     Nothing,
     /// A digest of the content, the kind and whether it can be run.
     Something(String),
@@ -81,7 +81,7 @@ pub(in super::super) enum Left {
 
 impl Left {
     /// What stands at `path` of the repository now.
-    pub(in super::super) fn read(repo_root: &Path, path: &str) -> Self {
+    pub fn read(repo_root: &Path, path: &str) -> Self {
         let place = repo_root.join(path);
         let found = match fs::symlink_metadata(&place) {
             Ok(found) => found,
@@ -114,7 +114,7 @@ impl Left {
     }
 
     /// Whether `now` is what the act left.
-    pub(in super::super) fn is_still(&self, now: &Self) -> bool {
+    pub fn is_still(&self, now: &Self) -> bool {
         *self != Self::Unknown && self == now
     }
 }

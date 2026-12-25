@@ -10,9 +10,9 @@ use super::entries::Entry;
 use super::left_marks::marked_and_unlisted;
 use super::stopped::{Conflict, InIndex, Stopped};
 use super::{FileShown, GitFinishAnswer, NotReady};
-use crate::repository_commit::GitCommitAnswer;
-use crate::repository_commit::merge::commit_stopped_merge;
 use crate::running::Running;
+use git_review::repository_commit::GitCommitAnswer;
+use git_review::repository_commit::merge::commit_stopped_merge;
 
 pub(crate) fn finish(
     turn: &Turn,

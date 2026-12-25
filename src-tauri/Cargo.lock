@@ -4567,6 +4567,7 @@ dependencies = [
  "source-library",
  "source-scan",
  "started-work",
+ "stopped-merge",
  "task-changes",
  "tauri",
  "tauri-build",
@@ -6299,6 +6300,35 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+
+[[package]]
+name = "stopped-merge"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "document-recheck",
+ "git-calls",
+ "git-history",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "project-source",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "uuid",
+ "vault-index",
+]
 
 [[package]]
 name = "streaming-iterator"

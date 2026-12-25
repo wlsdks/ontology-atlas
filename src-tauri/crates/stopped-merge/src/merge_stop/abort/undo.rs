@@ -8,12 +8,12 @@ use std::path::Path;
 use act_door::Turn;
 
 use super::Plan;
-use crate::discard::clear;
-use crate::held_text::{Act, Left};
 use crate::merge_stop::entries::Entries;
 use crate::merge_stop::settle::write_staged;
 use crate::merge_stop::stopped::{Stopped, edited, unlike_the_last_commit};
 use crate::merge_stop::way_back::{SetAside, clear_folders};
+use git_review::discard::clear;
+use git_review::held_text::{Act, Left};
 use shown_changes::held_files::HeldFiles;
 
 /// Gives every file of the merge that Git had taken back the text that the index still has of it.

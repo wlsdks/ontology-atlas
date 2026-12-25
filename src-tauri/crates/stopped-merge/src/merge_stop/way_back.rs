@@ -10,9 +10,9 @@ use std::time::SystemTime;
 use act_door::Turn;
 
 use super::entries::{Entry, Index, put, put_as_in, when_free};
-use crate::discard::clear;
-use crate::held_text::{Act, Aside, Left, is_free, on_another_disk};
 use atlas_contract::coded_error::coded;
+use git_review::discard::clear;
+use git_review::held_text::{Act, Aside, Left, is_free, on_another_disk};
 
 /// The index file before the press, so that a press Git refuses leaves every entry and every mark on
 /// it as they were. Atlas writes it back as Git writes one: under Git's own lock, whole.

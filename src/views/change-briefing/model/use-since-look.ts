@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useGitAnswer, useOpenFolderRoot, type GitQuestion } from '@/features/vault-ontology';
 import { call } from '@/shared/lib/atlas-client/call';
-import type { MergedSinceLook, MergedSinceRead, WhichLook } from '@/shared/contract/git';
+import type { MergedSinceLook, MergedSinceRead, WhichLook } from '@/shared/contract/git-history';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { gitReleaseSpan, type ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 

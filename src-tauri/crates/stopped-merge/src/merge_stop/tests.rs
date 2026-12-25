@@ -9,10 +9,11 @@ use std::time::SystemTime;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::repository_files::test_support::Planted;
 use crate::test_support::presses::{
-    git_conflict_settle, git_merge_abort, git_merge_abort_ask, git_merge_finish, git_put_back,
+    git_conflict_settle, git_merge_abort, git_merge_abort_ask, git_merge_finish,
 };
+use git_review::repository_files::test_support::Planted;
+use git_review::test_support::presses::git_put_back;
 
 mod abort;
 mod abort_refused;
@@ -250,7 +251,7 @@ fn assert_as_committed(planted: &Planted) {
 
 /// Fills what room the store of held texts has left.
 fn fill_the_store(planted: &Planted) {
-    use crate::held_text::{Act, Left, MOST_HELD, Standing, Taking, has_room};
+    use git_review::held_text::{Act, Left, MOST_HELD, Standing, Taking, has_room};
     let full = planted.work.with_file_name("full");
     fs::create_dir_all(&full).unwrap();
     let mut taking = Taking::begin(Act::Discard, &full);

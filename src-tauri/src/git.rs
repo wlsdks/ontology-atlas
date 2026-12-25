@@ -1,5 +1,5 @@
 //! The door to the crate `git-calls` and to those that show and change a repository (`shown-changes`,
-//! `document-recheck`, `git-history` and `git-review`): what other modules may ask of Git stands here, and only this
+//! `document-recheck`, `git-history`, `git-review` and `stopped-merge`): what other modules may ask of Git stands here, and only this
 //! module names them. The compiler refuses them everything else but `commands`, which the
 //! structure rules leave to `lib.rs` (T24).
 
@@ -12,6 +12,7 @@ pub(crate) mod commands {
     pub(crate) use document_recheck::commands::*;
     pub(crate) use git_history::commands::*;
     pub(crate) use git_review::commands::*;
+    pub(crate) use stopped_merge::commands::*;
 }
 
 /// What the root wires the operations with.

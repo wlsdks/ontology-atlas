@@ -377,7 +377,7 @@ export interface EnclosingRepository {
 
 /**
  * Asked for a project that records no code folder (`''` with no project node). The native side
- * decides it (`src-tauri/crates/git-review/src/enclosing.rs`).
+ * decides it (`src-tauri/crates/git-history/src/enclosing.rs`).
  */
 export async function gitEnclosingRepository(vaultPath: string, projectSlug: string): Promise<EnclosingRepository | null> {
   const invoke = nativeInvoke();

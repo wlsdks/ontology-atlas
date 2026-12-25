@@ -88,7 +88,7 @@ fn failed(said: &str) -> String {
 
 /// What stands at `path` when it is the version of `head`, or of the index for `:0`, and [`Left::Unknown`] when it is not or
 /// somebody writes it meanwhile.
-pub(in super::super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
+pub fn left(repo_root: &Path, head: &str, path: &str) -> Left {
     let before = Left::read(repo_root, path);
     if before == Left::Nothing || !is_committed(repo_root, head, path) {
         return Left::Unknown;
@@ -113,7 +113,7 @@ fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
 }
 
 /// Takes the version of `head` away from `path` again; anything else there stands.
-pub(in super::super) fn clear(turn: &Turn, repo_root: &Path, head: &str, path: &str) {
+pub fn clear(turn: &Turn, repo_root: &Path, head: &str, path: &str) {
     take_away(turn, repo_root, path, &left(repo_root, head, path));
 }
 

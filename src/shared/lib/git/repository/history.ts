@@ -1,6 +1,6 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
-/** Typed wrappers over `src-tauri/crates/git-review/src/repository_history.rs`, which owns the contract. */
+/** Typed wrappers over `src-tauri/crates/git-history/src/repository_history.rs`, which owns the contract. */
 
 /** Rust `GitPastCommit`. */
 export interface GitPastCommit {

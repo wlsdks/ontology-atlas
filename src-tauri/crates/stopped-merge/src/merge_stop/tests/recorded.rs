@@ -306,7 +306,7 @@ fn the_recorded_answers_are_what_the_commands_give() {
         assert_eq!(
             on_disk, text,
             "{command} is recorded otherwise: \
-             run ATLAS_WRITE_GIT_SCREEN=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib merge_stop"
+             run ATLAS_WRITE_GIT_SCREEN=1 cargo test --manifest-path src-tauri/Cargo.toml -p stopped-merge --lib merge_stop"
         );
     }
 }

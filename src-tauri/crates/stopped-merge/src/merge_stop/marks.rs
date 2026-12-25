@@ -5,8 +5,8 @@ use std::path::Path;
 
 use super::conflicts::{Blobs, LARGEST_PICTURE};
 use super::entries::Entries;
-use crate::repository_files::printed;
 use atlas_contract::coded_error::coded;
+use git_review::repository_files::printed;
 use shown_changes::held_files::readable;
 
 /// How long the marks are where no attribute says otherwise.

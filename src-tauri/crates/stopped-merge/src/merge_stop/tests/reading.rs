@@ -41,8 +41,10 @@ fn a_merge_names_its_branch_its_conflicts_and_how_many_files_came_with_it() {
 #[test]
 fn a_conflict_has_the_stamp_of_its_row() {
     let planted = usual("merge-stamp");
-    let rows =
-        crate::repository_changes::repository_changes(&planted.vault(), &PageIndexes::default());
+    let rows = git_review::repository_changes::repository_changes(
+        &planted.vault(),
+        &PageIndexes::default(),
+    );
     let rows = json!(rows.unwrap());
     let mut rows = rows["rows"].as_array().unwrap().iter();
     let row = rows.find(|row| row["path"] == "a.txt").unwrap();
@@ -364,7 +366,7 @@ fn a_pull_brings_nothing_over_an_ignored_and_a_new_file() {
     planted.write("made.log", "mine\n");
     planted.write("new.txt", "mine too\n");
     let before = Whole::of(&planted);
-    let answer = json!(crate::test_support::presses::git_pull(planted.vault()).unwrap());
+    let answer = json!(git_review::test_support::presses::git_pull(planted.vault()).unwrap());
     assert_eq!(
         answer,
         json!({"ok": false, "inWay": ["made.log", "new.txt"]})

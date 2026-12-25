@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use act_door::Turn;
 
-use crate::repository_files::{printed, printed_by_write};
 use atlas_contract::coded_error::coded;
+use git_review::repository_files::{printed, printed_by_write};
 use shown_changes::held_files::readable;
 
 /// Another Git that holds the index is waited for this long.
@@ -232,7 +232,7 @@ pub(super) fn when_free<T>(step: impl Fn() -> Result<T, String>) -> Result<T, St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repository_files::test_support::Planted;
+    use git_review::repository_files::test_support::Planted;
 
     /// Only an id names the same entries for ever.
     #[test]

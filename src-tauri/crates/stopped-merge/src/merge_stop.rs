@@ -13,14 +13,14 @@ use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::discard::take_up_unfinished;
 use super::repo::{find_repo_root, require_repo_root};
-use super::repository_commit::GitCommitAnswer;
-use super::repository_files::printed;
 use super::runner::check_run;
 use super::running::Doing;
 use super::turn::{at_once, in_turn, in_turn_until_stopped};
 use atlas_contract::coded_error::coded;
+use git_review::discard::take_up_unfinished;
+use git_review::repository_commit::GitCommitAnswer;
+use git_review::repository_files::printed;
 use granted_vault::GrantedVault;
 use shown_changes::held_files::readable;
 
@@ -463,7 +463,7 @@ pub async fn git_merge_finish(
     vault_path: String,
     files: Vec<FileShown>,
 ) -> Result<Option<GitFinishAnswer>, String> {
-    let stopped = GitFinishAnswer::Commit(super::repository_commit::stopped(Vec::new()));
+    let stopped = GitFinishAnswer::Commit(git_review::repository_commit::stopped(Vec::new()));
     in_turn_until_stopped(vault_path, stopped, move |turn, running| {
         finish::finish(turn, running, &files)
     })

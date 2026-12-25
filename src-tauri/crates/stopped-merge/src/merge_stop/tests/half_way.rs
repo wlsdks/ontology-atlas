@@ -4,7 +4,7 @@
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
-use crate::test_support::presses::git_held_texts;
+use git_review::test_support::presses::git_held_texts;
 
 /// Settled in part, so that the merge is not ready.
 const BY_HAND: &str =
@@ -121,7 +121,7 @@ fn what_does_not_come_back_is_named() {
     assert_eq!(held[0]["files"][0]["path"], "a.txt");
     planted.remove("a.txt");
     let number = u32::try_from(held[0]["files"][0]["putBack"].as_u64().unwrap()).unwrap();
-    let kept = crate::held_text::git_held_text(planted.vault(), number);
+    let kept = git_review::held_text::git_held_text(planted.vault(), number);
     assert_eq!(kept.unwrap().as_deref(), Some(BY_HAND));
 }
 

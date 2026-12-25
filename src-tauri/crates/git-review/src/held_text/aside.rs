@@ -20,7 +20,7 @@ mod found;
 /// Whether nothing stands at `path` of the repository and nothing on the way to it but folders.
 /// Git, told to write a file there, first deletes what does: a folder with all it holds, or a file
 /// where it needs a folder.
-pub(in super::super) fn is_free(repo_root: &Path, path: &str) -> bool {
+pub fn is_free(repo_root: &Path, path: &str) -> bool {
     let mut place = repo_root.to_path_buf();
     for part in path.split('/') {
         place.push(part);
@@ -52,7 +52,7 @@ const LONGEST_TELLING: u64 = 256;
 /// A file out of its place, in the Git folder of its worktree: a rename, so a Git folder on another
 /// disk is an error and nothing changed. Dropped before the act is over, it goes back. Should Atlas
 /// end first, [`Aside::unfinished`] finds it whole.
-pub(in super::super) struct Aside {
+pub struct Aside {
     repo_root: PathBuf,
     /// Where it was, from the top of the repository.
     was_at: String,
@@ -66,12 +66,7 @@ pub(in super::super) struct Aside {
 
 impl Aside {
     /// Takes the file at `path` out of its place for `act`.
-    pub(in super::super) fn take(
-        _turn: &Turn,
-        repo_root: &Path,
-        path: &str,
-        act: Act,
-    ) -> io::Result<Self> {
+    pub fn take(_turn: &Turn, repo_root: &Path, path: &str, act: Act) -> io::Result<Self> {
         let id = uuid::Uuid::new_v4().simple();
         let folder = found::git_dir(repo_root)?.join(format!("{FOLDER}{}-{id}", act.mark()));
         fs::create_dir(&folder)?;
@@ -133,7 +128,7 @@ impl Aside {
     }
 
     /// What it is, by its content, as [`Left::read`] tells it of a file in its place.
-    pub(in super::super) fn standing(&self) -> Left {
+    pub fn standing(&self) -> Left {
         Left::read(&self.top, &self.was_at)
     }
 
@@ -182,7 +177,7 @@ impl Aside {
 
     /// Back to its place. When something stands there by now the file stays aside, for
     /// [`Aside::unfinished`] to find.
-    pub(in super::super) fn give_back(mut self) -> Result<(), String> {
+    pub fn give_back(mut self) -> Result<(), String> {
         self.is_over = true;
         self.move_back()
             .map_err(|error| coded("git-file-aside", format!("{error}: {}", self.was_at)))
@@ -211,7 +206,7 @@ impl Aside {
     }
 
     /// The act is done and the file is needed no more.
-    pub(in super::super) fn throw_away(mut self) {
+    pub fn throw_away(mut self) {
         self.is_over = true;
         match fs::remove_file(self.file()) {
             Ok(()) => self.remove_folder(),
@@ -232,7 +227,7 @@ impl Drop for Aside {
 
 /// The failure of a repository whose files lie on another disk than its Git folder, when `error` is
 /// that: no rename takes a file from one to the other whole.
-pub(in super::super) fn on_another_disk(error: &io::Error) -> Option<String> {
+pub fn on_another_disk(error: &io::Error) -> Option<String> {
     (error.kind() == io::ErrorKind::CrossesDevices).then(|| coded("git-other-disk", ""))
 }
 

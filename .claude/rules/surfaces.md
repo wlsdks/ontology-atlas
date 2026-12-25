@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,folder-projects,git-calls,git-review,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-library,source-reads,source-scan,started-work,task-changes,vault-agent,vault-archives,vault-index,vault-validation,workarounds,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-undo,build-depth,changed-file,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,hardened-git,mcp-server,open-folder,project-source,repository-survey,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-validation,workarounds,worktree-conflicts}/**"
   - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"

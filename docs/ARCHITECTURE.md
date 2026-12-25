@@ -436,11 +436,15 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `agent-harness` | area | harness | `src-tauri/crates/agent-harness` |
 | `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
+| `document-recheck` | area | repository | `src-tauri/crates/document-recheck` |
 | `git-calls` | area | repository | `src-tauri/crates/git-calls` |
+| `git-history` | area | repository | `src-tauri/crates/git-history` |
 | `git-review` | area | repository | `src-tauri/crates/git-review` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
+| `shown-changes` | area | repository | `src-tauri/crates/shown-changes` |
 | `source-library` | area | library | `src-tauri/crates/source-library` |
+| `stopped-merge` | area | repository | `src-tauri/crates/stopped-merge` |
 | `vault-archives` | area | record | `src-tauri/crates/vault-archives` |
 | `vault-agent` | area | conversations | `src-tauri/crates/vault-agent` |
 | `workarounds` | area | connected-source | `src-tauri/crates/workarounds` |
@@ -927,7 +931,7 @@ no code is refused as `scope_no_code`, one with too many documents or folders as
 `scope_limit`.
 
 The history of the connected code folder is read under its own source grant
-(`code_paths_last_change` in `git-review/src/evidence.rs`); the vault grant covers the documents
+(`code_paths_last_change` in `document-recheck/src/evidence.rs`); the vault grant covers the documents
 alone. `coverage.dates` says whether the two could be compared, and if not why: no Git
 repository on one side, or a history that could not be read. `coverage.undated` counts
 concepts without a date. A list the reader program did not send is an error, not empty.
@@ -1206,7 +1210,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   ontology/file write and `finalize_project_meaning`. The same lane registers
   `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
   (`src/views/change-briefing/`) lists what it found. A recheck run's commit keeps a journal in
-  the app data folder (`recheck-pending/`, `src-tauri/crates/git-review/src/recheck.rs`) until Git holds it; a
+  the app data folder (`recheck-pending/`, `src-tauri/crates/document-recheck/src/recheck.rs`) until Git holds it; a
   journal a newer Atlas wrote is left for it and refuses a run here, as does a run that did not
   finish until its rounds put it back, and one that cannot be read is set aside, never deleted
   (removed after 30 days). Its Documents lane opens the existing
@@ -1851,6 +1855,6 @@ timestamps as proof of ordering.
 
 ### Disposable source PR originals
 
-Changes uses `tauri-change-briefing.ts` and `git-review/src/briefing/prs/cache.rs` for app-only historical copies of explicitly read public PR descriptions. `public-pr-copies/copies.json` under app-local data is a bounded, versioned disposable envelope, separate from source transfer receipts and ontology truth. It stores no folder grants, model results or commit bodies. Native restore requires a fresh granted source receipt, current selected remote and local merge/introduction proof; its scope hashes canonical folder and filesystem identity, excluding HEAD. Disk-only restore leaves every selected commit remotely unchecked.
+Changes uses `tauri-change-briefing.ts` and `git-history/src/briefing/prs/cache.rs` for app-only historical copies of explicitly read public PR descriptions. `public-pr-copies/copies.json` under app-local data is a bounded, versioned disposable envelope, separate from source transfer receipts and ontology truth. It stores no folder grants, model results or commit bodies. Native restore requires a fresh granted source receipt, current selected remote and local merge/introduction proof; its scope hashes canonical folder and filesystem identity, excluding HEAD. Disk-only restore leaves every selected commit remotely unchecked.
 
 Unix storage uses component-wise no-follow directory handles, private regular files, a bounded record-count/byte reader, a dedicated cross-process lock and atomic replacement. Clear changes a persisted generation so an earlier network read cannot repopulate copies; its command has no caller path or source-grant prerequisite. Unsupported safe storage degrades to session-only fresh reads. The bridge answers "no runtime" outside the app.

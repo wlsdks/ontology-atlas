@@ -8,8 +8,8 @@ use serde::Serialize;
 use super::conflicts::{GitConflict, Shape};
 use super::marks;
 use super::stopped::Conflict;
-use crate::repository_changes::{Piece, whole, words_apart};
-use crate::repository_files::printed;
+use git_review::repository_changes::{Piece, whole, words_apart};
+use git_review::repository_files::printed;
 use shown_changes::passages::words::word_count;
 use shown_changes::withheld::{FileOnDisk, read_without_links};
 

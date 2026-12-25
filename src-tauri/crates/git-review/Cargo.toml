@@ -14,6 +14,11 @@ domain = "repository"
 [lib]
 doctest = false
 
+[features]
+# A Trash in place of the computer's, and the repositories and presses the tests of the crates above
+# take. No build that ships has it: `git-calls` refuses to start in one.
+test-hooks = ["dep:test-folder", "dep:test-git-settings", "git-calls/test-hooks", "shown-changes/test-hooks"]
+
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
 act-door = { path = "../act-door" }
@@ -37,6 +42,8 @@ log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 uuid = { version = "1", features = ["v4"] }
+test-folder = { path = "../test-folder", optional = true }
+test-git-settings = { path = "../test-git-settings", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }

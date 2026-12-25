@@ -30,8 +30,9 @@ mod last_commit;
 mod tests;
 mod unfinished;
 
-pub(super) use last_commit::{clear, left, unstage};
-pub(super) use unfinished::take_up_unfinished;
+pub(super) use last_commit::unstage;
+pub use last_commit::{clear, left};
+pub use unfinished::take_up_unfinished;
 
 pub(super) use case::{Asked, Instead};
 use case::{Case, Goes, Why};

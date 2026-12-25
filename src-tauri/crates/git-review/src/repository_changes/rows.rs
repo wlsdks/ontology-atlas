@@ -66,7 +66,7 @@ enum Change {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum Kind {
+pub enum Kind {
     Text,
     Binary,
     Image,
@@ -422,7 +422,7 @@ pub fn is_picture(path: &str) -> bool {
 }
 
 /// A picture among the binary files, which the page may show by its size.
-pub(crate) fn binary_kind(path: &str) -> Kind {
+pub fn binary_kind(path: &str) -> Kind {
     let end = path
         .rsplit_once('.')
         .map(|(_, end)| end.to_ascii_lowercase());

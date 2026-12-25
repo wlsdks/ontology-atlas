@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::PageIndexes;
-use crate::repository_changes::repository_changes;
+use git_review::repository_changes::repository_changes;
 
 /// A picture both changed, and one file each side deleted.
 fn three(label: &str) -> Planted {
@@ -438,7 +438,7 @@ mod on_unix {
     }
 
     fn held(planted: &Planted) -> usize {
-        let held = crate::test_support::presses::git_held_texts(planted.vault());
+        let held = git_review::test_support::presses::git_held_texts(planted.vault());
         held.unwrap().unwrap().len()
     }
 

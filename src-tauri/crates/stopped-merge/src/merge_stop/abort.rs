@@ -14,7 +14,7 @@ use confined_files::sha256_hex;
 
 use super::entries::{Entries, Entry, tree};
 use super::stopped::{Conflict, InIndex, Merged, Stopped};
-use crate::held_text::{Left, Standing, has_room};
+use git_review::held_text::{Left, Standing, has_room};
 use shown_changes::held_files::{HeldFiles, bytes_of, readable};
 
 mod press;

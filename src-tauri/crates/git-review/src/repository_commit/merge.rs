@@ -30,7 +30,7 @@ use crate::running::Running;
 ///
 /// Without a commit the merge stands as it stood, and what was in conflict in the index is again.
 /// `alsoHeld` names what a hook or another program put in, or left otherwise than it was shown.
-pub(crate) fn commit_stopped_merge(
+pub fn commit_stopped_merge(
     turn: &Turn,
     running: &Running,
     message: Option<(&str, Option<&str>)>,

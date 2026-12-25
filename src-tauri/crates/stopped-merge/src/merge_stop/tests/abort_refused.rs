@@ -34,7 +34,7 @@ fn an_edit_that_cannot_be_held_waits() {
 fn an_edit_larger_than_the_store_waits() {
     let planted = usual("abort-too-large");
     let earlier = asked(&planted);
-    let large = vec![b'x'; crate::held_text::MOST_HELD + 1];
+    let large = vec![b'x'; git_review::held_text::MOST_HELD + 1];
     planted.write("added.txt", large);
     assert_waits(&planted, &earlier, &["added.txt"]);
 }
@@ -220,7 +220,7 @@ mod on_unix {
          [ -n \"$is_merge\" ] && [ -n \"$is_abort\" ] && ";
 
     fn held(planted: &Planted) -> usize {
-        let held = crate::test_support::presses::git_held_texts(planted.vault());
+        let held = git_review::test_support::presses::git_held_texts(planted.vault());
         held.unwrap().unwrap().len()
     }
 

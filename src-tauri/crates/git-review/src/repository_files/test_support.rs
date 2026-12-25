@@ -6,20 +6,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-pub(crate) use shown_changes::test_support::{APART, WHOLE};
+pub use shown_changes::test_support::{APART, WHOLE};
 
 /// 2026-12-20T09:00:00+09:00.
 const START: u64 = 1_797_724_800;
 
-pub(crate) struct Planted {
+pub struct Planted {
     dir: test_folder::TestFolder,
-    pub(crate) work: PathBuf,
+    pub work: PathBuf,
     hours: Cell<u64>,
 }
 
 impl Planted {
     /// A repository with no commit.
-    pub(crate) fn unborn(label: &str) -> Self {
+    pub fn unborn(label: &str) -> Self {
         let dir = test_folder::TestFolder::plain(label);
         let work = dir.join("work");
         start(&work);
@@ -31,7 +31,7 @@ impl Planted {
     }
 
     /// One with a first commit of `files`.
-    pub(crate) fn new(label: &str, files: &[(&str, &str)]) -> Self {
+    pub fn new(label: &str, files: &[(&str, &str)]) -> Self {
         Self::made(label, &format!("{files:?}"), |planted| {
             for (path, text) in files {
                 planted.write(path, text);
@@ -43,7 +43,7 @@ impl Planted {
     /// One after `build`, which runs once for all tests that ask for `recipe` from one line: see
     /// [`test_git_settings::ready`].
     #[track_caller]
-    pub(crate) fn made(label: &str, recipe: &str, build: impl FnOnce(&Self)) -> Self {
+    pub fn made(label: &str, recipe: &str, build: impl FnOnce(&Self)) -> Self {
         const HOURS: &str = "hours";
         let dir = test_folder::TestFolder::plain(label);
         test_git_settings::ready(recipe, &dir, |folder| {
@@ -84,7 +84,7 @@ impl Planted {
             .unwrap()
     }
 
-    pub(crate) fn git_in(&self, folder: &Path, args: &[&str]) -> String {
+    pub fn git_in(&self, folder: &Path, args: &[&str]) -> String {
         let out = self.run(folder, args);
         assert!(
             out.status.success(),
@@ -94,12 +94,12 @@ impl Planted {
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
-    pub(crate) fn git(&self, args: &[&str]) -> String {
+    pub fn git(&self, args: &[&str]) -> String {
         self.git_in(&self.work, args)
     }
 
     /// Sets `key`, or takes it out of the repository's own config.
-    pub(crate) fn set(&self, key: &str, value: Option<bool>) {
+    pub fn set(&self, key: &str, value: Option<bool>) {
         match value {
             Some(value) => self.git(&["config", key, &value.to_string()]),
             None => self.git(&["config", "--unset-all", key]),
@@ -108,7 +108,7 @@ impl Planted {
 
     /// Git's index holds `text` as `name`, whatever stands on disk: some disks spell a name their own
     /// way, and Git would take it from there.
-    pub(crate) fn hold(&self, name: &str, text: &str) {
+    pub fn hold(&self, name: &str, text: &str) {
         let made = ".git/held-text";
         self.write(made, text);
         let id = self.git(&["hash-object", "-w", "--no-filters", made]);
@@ -119,7 +119,7 @@ impl Planted {
 
     /// The last commit has `known`, and `text` stands on disk under `on_disk` instead. Git takes
     /// every name as it is written, and tells two names apart.
-    pub(crate) fn respelled(label: &str, known: &str, on_disk: &str, text: &str) -> Self {
+    pub fn respelled(label: &str, known: &str, on_disk: &str, text: &str) -> Self {
         let planted = Self::unborn(label);
         planted.set("core.precomposeUnicode", Some(false));
         planted.set("core.ignoreCase", Some(false));
@@ -130,26 +130,26 @@ impl Planted {
     }
 
     /// Whether this disk finds what stands as `name` by `other` as well.
-    pub(crate) fn finds_by(&self, other: &str) -> bool {
+    pub fn finds_by(&self, other: &str) -> bool {
         fs::symlink_metadata(self.work.join(other)).is_ok()
     }
 
     /// A command that Git may refuse or stop in the middle of; whether it ended well.
-    pub(crate) fn tries(&self, args: &[&str]) -> bool {
+    pub fn tries(&self, args: &[&str]) -> bool {
         self.run(&self.work, args).status.success()
     }
 
-    pub(crate) fn write(&self, path: &str, text: impl AsRef<[u8]>) {
+    pub fn write(&self, path: &str, text: impl AsRef<[u8]>) {
         let file = self.work.join(path);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
     }
 
-    pub(crate) fn remove(&self, path: &str) {
+    pub fn remove(&self, path: &str) {
         fs::remove_file(self.work.join(path)).unwrap();
     }
 
-    pub(crate) fn commit_all(&self, message: &str) -> String {
+    pub fn commit_all(&self, message: &str) -> String {
         self.hours.set(self.hours.get() + 1);
         self.git(&["add", "-f", "--all"]);
         self.git(&["commit", "-qm", message]);
@@ -171,7 +171,7 @@ impl Planted {
     }
 
     /// Another repository at `path`, with one commit.
-    pub(crate) fn nested(&self, path: &str) -> PathBuf {
+    pub fn nested(&self, path: &str) -> PathBuf {
         let folder = self.work.join(path);
         start(&folder);
         fs::write(folder.join("inner.txt"), "one\n").unwrap();
@@ -179,14 +179,14 @@ impl Planted {
         folder
     }
 
-    pub(crate) fn commit_in(&self, folder: &Path) {
+    pub fn commit_in(&self, folder: &Path) {
         self.hours.set(self.hours.get() + 1);
         self.git_in(folder, &["add", "--all"]);
         self.git_in(folder, &["commit", "-qm", "inner"]);
     }
 
     /// `side` and `main` each changed the second line of `file`, and `main` is checked out.
-    pub(crate) fn two_sides(&self, file: &str) {
+    pub fn two_sides(&self, file: &str) {
         self.write(file, "one\ntwo\nthree\n");
         self.commit_all("common");
         self.git(&["switch", "-qc", "side"]);
@@ -197,17 +197,17 @@ impl Planted {
         self.commit_all("ours");
     }
 
-    pub(crate) fn vault(&self) -> String {
+    pub fn vault(&self) -> String {
         self.work.to_string_lossy().into_owned()
     }
 }
 
 /// Makes `folder` a repository that prints no advice on a conflict.
-pub(crate) fn start(folder: &Path) {
+pub fn start(folder: &Path) {
     test_git_settings::repository(folder, &[("advice.mergeConflict", "false")]);
 }
 
 /// `count` lines, each its number.
-pub(crate) fn numbered(count: usize) -> String {
+pub fn numbered(count: usize) -> String {
     (1..=count).map(|line| format!("line {line}\n")).collect()
 }
