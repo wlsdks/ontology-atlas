@@ -41,6 +41,7 @@ use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
 use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
+use crate::relative_links::{relative_link, resolved_link};
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
 use crate::text_shape::in_shape_of;
@@ -314,50 +315,6 @@ static MARKDOWN_LINK: LazyLock<Regex> = LazyLock::new(|| {
 
 const NESTED_FOLDER: &str = "ontology/";
 
-fn folder_of(slug: &str) -> &str {
-    slug.rfind('/')
-        .map_or("", |at| slug.get(..at).unwrap_or_default())
-}
-
-/// The slug a Markdown link `target` in the note `referrer` points at, resolved from its folder.
-fn resolved_link(target: &str, referrer: &str) -> String {
-    let relative = target.strip_prefix("./").unwrap_or(target);
-    let folder = folder_of(referrer);
-    let joined = if folder.is_empty() {
-        relative.to_string()
-    } else {
-        format!("{folder}/{relative}")
-    };
-    let mut stack: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                stack.pop();
-            }
-            other => stack.push(other),
-        }
-    }
-    let path = stack.join("/");
-    path.strip_suffix(".md").unwrap_or(&path).to_string()
-}
-
-/// The link from the note `referrer` to the note `to`, relative to the referrer's folder.
-fn relative_link(referrer: &str, to: &str) -> String {
-    let from: Vec<&str> = folder_of(referrer)
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    let parts: Vec<&str> = to.split('/').collect();
-    let mut common = 0;
-    while common < from.len() && common + 1 < parts.len() && from.get(common) == parts.get(common) {
-        common += 1;
-    }
-    let ups = std::iter::repeat_n("..", from.len() - common);
-    let rest = parts.get(common..).unwrap_or_default().iter().copied();
-    format!("{}.md", ups.chain(rest).collect::<Vec<_>>().join("/"))
-}
-
 fn is_web_address(target: &str) -> bool {
     let lower = target.get(..8).unwrap_or(target).to_ascii_lowercase();
     lower.starts_with("http://") || lower.starts_with("https://")
@@ -473,12 +430,7 @@ pub fn editor_plan_redirect(
         if slug == from || slug == to {
             continue;
         }
-        let links_by_tail = renaming
-            && document
-                .body()
-                .map_or(true, |body| body.contains(from_tail));
-        if !links_by_tail && !references_anything(document, &names, renaming, target_kind.is_some())
-        {
+        if !references_anything(document, &names, renaming, target_kind.is_some()) {
             continue;
         }
         let Ok(source) = SourceDocument::read(document.file(), slug) else {

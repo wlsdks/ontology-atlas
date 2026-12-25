@@ -18,6 +18,7 @@ use vault_document::{Document, LoadedDocument};
 use crate::document_edit::EditRefusal;
 use crate::held_value::{NOTES_KEY, held_notes};
 use crate::node_fields::NodeFields;
+use crate::relative_links::{relative_link, resolved_link};
 use crate::setting::Setting;
 use crate::source_document::{SourceDocument, SourceRefusal};
 use crate::value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};
@@ -155,6 +156,20 @@ impl Names<'_> {
         let prefix = reference.strip_suffix(self.from_tail)?.strip_suffix('/')?;
         Some(format!("{prefix}/{}", self.to_tail))
     }
+
+    /// The file the link `(target.md)` in the note `referrer` leads to after the move. A target is
+    /// read as a slug first, then from the referrer's folder as every Markdown reader does; one that
+    /// starts with a dot is nothing but a path from there.
+    fn moved_file_link(&self, target: &str, referrer: &str) -> Option<String> {
+        let is_slug = composed(target) == self.from;
+        if !is_slug && composed(&resolved_link(target, referrer)) == self.from {
+            return Some(relative_link(referrer, self.to));
+        }
+        if target.starts_with('.') {
+            return None;
+        }
+        self.moved(target).map(|slug| format!("{slug}.md"))
+    }
 }
 
 static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {
@@ -166,9 +181,10 @@ static FILE_LINK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)").expect("the file-link pattern is a valid literal")
 });
 
-/// `body` with every link shape to the target moved: `[[slug]]`, `[[slug#h]]`, `[[slug|alias]]`,
-/// `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not references.
-fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
+/// `body` of the note `referrer` with every link shape to the target moved: `[[slug]]`,
+/// `[[slug#h]]`, `[[slug|alias]]`, `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not
+/// references.
+fn moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<String> {
     let mut changed = false;
     let after_wiki = WIKI_LINK.replace_all(body, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
@@ -186,10 +202,10 @@ fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let anchor = captures.get(2).map_or("", |found| found.as_str());
-        match names.moved(target) {
+        match names.moved_file_link(target, referrer) {
             Some(moved) => {
                 changed = true;
-                format!("({moved}.md{anchor})")
+                format!("({moved}{anchor})")
             }
             None => whole.to_string(),
         }
@@ -415,7 +431,7 @@ pub fn plan_redirect(
         }
         let source = SourceDocument::read(document.file(), slug)?;
         let can_be_written = unwritable_slug_reason(slug).is_none();
-        let agent_links = |body: &str| moved_links(body, &names);
+        let agent_links = |body: &str| moved_links(body, slug, &names);
         let Referrer {
             edited, kept, text, ..
         } = match rewritten(&source, redirect, &names, &agent_links) {
@@ -565,7 +581,11 @@ pub(crate) fn references_anything(
     if !renaming {
         return false;
     }
-    names.can_rewrite_tail || document.links_to(names.from).unwrap_or(true)
+    // A link names the target by its last part at least, whatever folder it is written from.
+    names.can_rewrite_tail
+        || document
+            .body()
+            .map_or(true, |body| composed(&body).contains(names.from_tail))
 }
 
 /// The modification time a planned entry expects of a rewritten referrer.
@@ -622,11 +642,55 @@ mod tests {
         let body =
             "[[a/old]] [[old#h|alias]] [x](a/old.md#top) [y](../a/old.md) a/old in prose [[other]]";
         assert_eq!(
-            moved_links(body, &moved).as_deref(),
+            moved_links(body, "b/note", &moved).as_deref(),
             Some(
                 "[[a/new]] [[new#h|alias]] [x](a/new.md#top) [y](../a/new.md) a/old in prose [[other]]"
             )
         );
-        assert_eq!(moved_links("nothing [[else]]", &moved), None);
+        assert_eq!(moved_links("nothing [[else]]", "b/note", &moved), None);
+    }
+
+    /// The folder a link is written from decides which note it means, also while another note has the
+    /// same last name.
+    #[test]
+    fn a_link_written_from_the_notes_folder_leads_to_the_moved_note() {
+        for is_only_cart in [true, false] {
+            let moved = names("capabilities/cart", "elements/basket", is_only_cart);
+            for (referrer, before, after) in [
+                (
+                    "domains/shop",
+                    "(../capabilities/cart.md#pay)",
+                    Some("(../elements/basket.md#pay)"),
+                ),
+                (
+                    "capabilities/pay",
+                    "(./cart.md)",
+                    Some("(../elements/basket.md)"),
+                ),
+                (
+                    "capabilities/pay",
+                    "(cart.md)",
+                    Some("(../elements/basket.md)"),
+                ),
+                (
+                    "shop",
+                    "(./capabilities/cart.md)",
+                    Some("(elements/basket.md)"),
+                ),
+                (
+                    "domains/shop",
+                    "(capabilities/cart.md)",
+                    Some("(elements/basket.md)"),
+                ),
+                ("domains/shop", "(../elements/cart.md)", None),
+                ("elements/list", "(./cart.md)", None),
+            ] {
+                assert_eq!(
+                    moved_links(before, referrer, &moved).as_deref(),
+                    after,
+                    "{before} in {referrer}"
+                );
+            }
+        }
     }
 }
