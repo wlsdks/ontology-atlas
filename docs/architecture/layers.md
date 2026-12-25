@@ -304,8 +304,8 @@ for it, and its manifest, its member line and its dependency line are three more
 - A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
-**Growth inside a module** is held once its crate stands: a crate of more than 30,000 lines with its tests takes no new
-file; edits always pass. Before that, `pnpm review:facts` tells what a change adds to each module (S38). The slice that takes out the first crate over it builds the rule.
+**Growth inside a module** is held once its crate stands: an area crate of more than 30,000 lines with its tests takes no new
+file; edits always pass (T26). The first crate over it was `agent-hosting`, and the slice that cut it built the rule.
 
 **No legacy list.** Every shipped module at the top of the app crate is one of its four named places, or T20 fails with "a
 new domain starts as a crate: `pnpm operation:new -- --domain=<new>`". No place names another, in whatever way it is spelled,

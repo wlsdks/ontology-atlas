@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-277 rows: 150 enforced, 6 ratcheted, 58 planned, 17 review, 46 withdrawn
+278 rows: 151 enforced, 6 ratcheted, 58 planned, 17 review, 46 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
-| test | 19 | 0 | 5 | 0 | 1 | 25 |
+| test | 20 | 0 | 5 | 0 | 1 | 26 |
 | ratchet | 2 | 5 | 3 | 0 | 7 | 17 |
 
 ---
@@ -495,6 +495,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: merged into R11, which refuses the one edge a cycle would need | withdrawn |
 | T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/app_shell/app_log.rs` names `git_review`: the root of the app alone names a crate cut from it" | enforced for every crate whose manifest says `kind = "area"`, for `reqwest` outside `model-calls`, and for what a crate takes of `model-calls` and `granted-vault` (`source-rules/tests/structure_rules/front_doors.rs`) | all |
 | T25 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T25] nothing in `src/` names the crate `desk-lamp`: take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" | enforced (`source-rules/tests/structure_rules/linked_crates.rs`) | all |
+| T26 | [quality-and-budgets.md 6](../quality-and-budgets.md) | package check, against the merge base | "[T26] `git-review` has 30,412 lines with its tests, over 30000, and takes no new file" | enforced (`scripts/docs/architecture-check.mjs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
 
