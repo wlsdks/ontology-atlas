@@ -98,7 +98,7 @@ describe('Monitor and the connected code folder', () => {
     expect(screen.getByTestId('work-status-read-again')).toBeInTheDocument();
     expect(stage.querySelector('[data-testid="work-status-choose"]')).toBeNull();
     // The way out of a folder on a disk that no longer answers.
-    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOther);
+    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOtherCode);
   });
 
   it('keeps a board whose later read was late, and says how old it is', async () => {
@@ -126,6 +126,14 @@ describe('Monitor and the connected code folder', () => {
     fireEvent.click(screen.getByTestId('monitor-to-work'));
     expect(env.went).not.toBeNull();
     expect(env.went).not.toHaveProperty('view', 'resources');
+  });
+
+  it('asks for a code folder in the words of what is chosen so far', async () => {
+    Object.assign(env, { hasTasks: true, gone: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    expect(await screen.findByTestId('work-screen')).toHaveTextContent(en.codeFolder.pickerTitle);
+    fireEvent.click(screen.getByTestId('work-status-choose'));
+    await waitFor(() => expect(screen.getByTestId('work-screen')).toHaveTextContent(en.codeFolder.chooseOtherCode));
   });
 
   it('keeps load on for the repository chosen next, and tells it off once when Monitor is left', async () => {

@@ -81,8 +81,11 @@ Monitor reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
 reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
-([the rule](map/node-datasheet.md)). **Choose another folder** in the
-header grants a read of another repository for this launch and records nothing.
+([the rule](map/node-datasheet.md)). **Choose another code folder** in the
+header (**Choose the code folder** while none is chosen) grants a read of
+another repository for this launch and records nothing. With no ontology folder
+open, **Open an ontology folder** stands before the page name on every screen
+and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no
 repository around the open folder, and when the recorded one is not granted, the
 page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate

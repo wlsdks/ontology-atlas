@@ -513,11 +513,10 @@ function NoFolderCrumb() {
     <Link
       to="/$locale/"
       data-testid="vault-open-chip"
-      aria-label={t("choose.title")}
       className={controlClass({ shape: "row", size: "sm", tone: "secondary", hoverSurface: "lift", hoverInk: "strong", className: "w-auto gap-1.5" })}
     >
       <FolderOpen size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
-      {t("choose.openAction")}
+      {t("choose.openOntology")}
     </Link>
   );
 }

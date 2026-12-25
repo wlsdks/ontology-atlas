@@ -97,11 +97,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
     if (picked === root) setReadAttempt(attempt => attempt + 1);
     else setChosen(picked);
   }
+  // Beside the shell's own way to open an ontology folder: each names the folder it opens.
   const chooseButton = (
     // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
     // baseline. The margin keeps the button from moving the name off the line it has on other pages.
     <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
-      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
+      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect(root ? 'chooseOtherCode' : 'pickerTitle')}</span>
     </Button>
   );
   const stagePage = (stage: ReactNode, meta?: ReactNode) => (
