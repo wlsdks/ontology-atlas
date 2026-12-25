@@ -85,6 +85,16 @@ test('puts each task under its project, and the project over its terminal', asyn
   }
 });
 
+test('keeps the open project named in the title bar over the narrow list', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  const name = page.getByTestId('vault-switch-chip').locator('[data-chip-label]');
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((label) => label.scrollWidth - label.clientWidth), 'the name is cut').toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'All projects' }).click();
+  await expect(page.getByTestId('all-projects-headline')).toBeVisible();
+});
+
 test('says what is new once on the way up, and opens it with the others', async ({ page }) => {
   const folder: Partial<FakeFolder> = { closed: { ...THREE, new: [project(`${DEV}/api`)] } };
   await threeOpen(page, folder);

@@ -9,6 +9,7 @@ import { ChromeChip, CHROME_CHIP_COMPACT_BELOW_XL } from '@/shared/ui/controls/c
 import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { TITLE_BAR_CRUMB } from '@/shared/ui/layout/page-header-bar';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useProjectNews } from '../model/use-project-news';
 
@@ -23,17 +24,18 @@ export function AllProjectsCrumb({ place }: { place: FolderCrumbPlace }) {
   if (isOne) return null;
   const press = { type: 'button', 'data-testid': 'all-projects-crumb', onClick: () => void navigate({ to: '/$locale/all-projects/' }) } as const;
   // A dot alone says nothing to a screen reader.
-  const title = (
-    <>
-      {t('title')}
-      {hasNews ? <><span aria-hidden data-testid="all-projects-news-dot" className="ml-1.5 inline-block size-1.5 flex-none rounded-full bg-[color:var(--color-status-warning)] align-middle" /><span className="sr-only">, {t('hasNews')}</span></> : null}
-    </>
-  );
+  const news = hasNews ? <><span aria-hidden data-testid="all-projects-news-dot" className="ml-1.5 inline-block size-1.5 flex-none rounded-full bg-[color:var(--color-status-warning)] align-middle" /><span className="sr-only">, {t('hasNews')}</span></> : null;
+  const title = <>{t('title')}{news}</>;
   if (place === 'segment') return <ChromeSegment {...press} icon={<LayoutGrid />}>{title}</ChromeSegment>;
   if (place === 'map') return <ChromeChip {...press} icon={<LayoutGrid />} className={CHROME_CHIP_COMPACT_BELOW_XL}>{title}</ChromeChip>;
   return (
     <span className="flex items-baseline gap-2 self-center pl-2">
-      <button {...press} className={TITLE_BAR_CRUMB}>{title}</button>
+      <button {...press} title={t('title')} className={TITLE_BAR_CRUMB}>
+        {/* Over the narrow columns of Work the picture stands for the words, so that the project keeps its name. */}
+        <LayoutGrid data-crumb-picture aria-hidden size={ICON_SIZE.md} className="hidden align-middle" />
+        <span data-crumb-words>{t('title')}</span>
+        {news}
+      </button>
       <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
     </span>
   );

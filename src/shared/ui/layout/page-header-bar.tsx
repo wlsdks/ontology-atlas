@@ -105,7 +105,7 @@ export function PageHeaderBar({
     <>
       <TitleBarFrame className={className}>
         <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
-          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only' : 'shrink-0')}>
+          <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
             {crumb ? (
               <>
                 <FolderCrumbSeat crumb={crumb} />
