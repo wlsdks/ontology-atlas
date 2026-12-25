@@ -92,7 +92,7 @@ pub(crate) fn acp_start(
                 (root.into_path(), None)
             }
             Some(fix_id) => {
-                let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;
+                let (folder, fix) = fix_scope::begin(app, &runtime_id, fix_id, &cwd)?;
                 (folder, Some(fix))
             }
         };
@@ -209,7 +209,12 @@ pub(crate) fn acp_start(
             } else {
                 VaultServer::NotHanded
             };
-            codex_config::add_to(&mut told, server);
+            codex_config::AtlasServers {
+                handed: server,
+                program: crate::agent_setup::program_for_agents(app).as_deref(),
+                project_settings: &codex_config::project_settings(&root),
+            }
+            .add_to(&mut told);
         }
         command.envs(told);
 

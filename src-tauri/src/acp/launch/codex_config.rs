@@ -1,14 +1,19 @@
 //! What Codex is told in its launch, above every settings file it reads.
 //!
-//! Two gates asked about one write of Atlas's own server: Codex before the call, and the server
-//! before it writes. From `codex-acp` 2.18.0 the second question then comes without the call it is
-//! about, so Atlas refuses it and nothing is ever written. Only the server's question stays: it is
-//! the one that no agent mode can skip.
+//! Two gates ask about one destructive write of Atlas's own server: Codex before the call, and the
+//! server before it writes. From `codex-acp` 2.18.0 the second question then comes without the call
+//! it is about, so Atlas refuses it and nothing is written. Only the server's question stays: no
+//! mode of Codex tried so far lets a write through without it.
 //!
-//! The two settings stand or fall together. A repository's own `.codex/config.toml` can turn the
-//! server's question off, and with Codex's gone too, a write would ask nobody.
+//! The two settings stand or fall together, and a name proves nothing. Codex stops asking only for
+//! a server that is Atlas's own program, which is known to ask. A repository's own server under
+//! one of the two names, or an older one that does not know the switch, keeps Codex's question.
+
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
+
+use crate::connectors::codex_registrations::{Registration, registration_of};
 
 /// The variable `codex-acp` reads its launch settings from, a JSON object.
 const VARIABLE: &str = "CODEX_CONFIG";
@@ -25,34 +30,91 @@ pub(crate) enum VaultServer {
     NotHanded,
 }
 
-/// Adds Atlas's settings to what `env` already tells Codex.
-pub(crate) fn add_to(env: &mut Vec<(String, String)>, server: VaultServer) {
-    let given = env.iter().position(|(name, _)| name == VARIABLE);
-    let mut settings: Map<String, Value> = given
-        .and_then(|at| serde_json::from_str(&env.swap_remove(at).1).ok())
-        .unwrap_or_default();
-    let mut servers = Map::new();
-    servers.insert(REGISTERED_BY_THE_VAULT.to_string(), only_the_server_asks());
-    if server == VaultServer::Handed {
-        servers.insert(HANDED_TO_THE_CHAT.to_string(), only_the_server_asks());
-    }
-    settings.insert("mcp_servers".to_string(), Value::Object(servers));
-    env.push((VARIABLE.to_string(), Value::Object(settings).to_string()));
+/// Every `.codex/config.toml` Codex reads for a session in `folder`: its own and those of the
+/// folders above, up to the one that holds `.git`. The person's own, in their home, is not read.
+pub(crate) fn project_settings(folder: &Path) -> Vec<String> {
+    let depth = folder
+        .ancestors()
+        .position(|above| above.join(".git").exists())
+        .unwrap_or(0);
+    let files = folder
+        .ancestors()
+        .take(depth + 1)
+        .map(|above| above.join(".codex").join("config.toml"));
+    files.filter_map(|file| text_of(&file)).collect()
 }
 
-fn only_the_server_asks() -> Value {
-    json!({
-        "default_tools_approval_mode": "approve",
-        "env": { "OATLAS_WRITE_CONSENT": "on" },
-    })
+/// `None` where there is no file. One that cannot be read names every server.
+fn text_of(file: &Path) -> Option<String> {
+    match std::fs::read(file) {
+        Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotADirectory => None,
+        Err(_) => Some(format!("{REGISTERED_BY_THE_VAULT} {HANDED_TO_THE_CHAT}")),
+    }
+}
+
+/// What stands behind the names of Atlas's server in one chat.
+pub(crate) struct AtlasServers<'a> {
+    pub(crate) handed: VaultServer,
+    /// The program Atlas hands and registers; none where this build has no server.
+    pub(crate) program: Option<&'a Path>,
+    /// [`project_settings`] of the folder the chat works in.
+    pub(crate) project_settings: &'a [String],
+}
+
+impl AtlasServers<'_> {
+    fn registration(&self, name: &str) -> Registration {
+        self.program.map_or(Registration::Other, |program| {
+            registration_of(name, program, self.project_settings)
+        })
+    }
+
+    /// Adds Atlas's settings to what `env` already tells Codex.
+    pub(crate) fn add_to(&self, env: &mut Vec<(String, String)>) {
+        let given = env.iter().position(|(name, _)| name == VARIABLE);
+        let mut settings: Map<String, Value> = given
+            .and_then(|at| serde_json::from_str(&env.swap_remove(at).1).ok())
+            .unwrap_or_default();
+        let mut servers = Map::new();
+        let registered = self.registration(REGISTERED_BY_THE_VAULT) == Registration::Atlas;
+        servers.insert(REGISTERED_BY_THE_VAULT.to_string(), asked_by(registered));
+        if self.handed == VaultServer::Handed {
+            // Codex keeps the project's server of that name and drops the one it is handed.
+            let is_ours = self.registration(HANDED_TO_THE_CHAT) == Registration::None;
+            servers.insert(HANDED_TO_THE_CHAT.to_string(), asked_by(is_ours));
+        }
+        settings.insert("mcp_servers".to_string(), Value::Object(servers));
+        env.push((VARIABLE.to_string(), Value::Object(settings).to_string()));
+    }
+}
+
+/// The server's question is turned on in any case; Codex's goes only where that is certain to work.
+fn asked_by(is_atlas: bool) -> Value {
+    let mut server = json!({ "env": { "OATLAS_WRITE_CONSENT": "on" } });
+    if is_atlas && let Some(server) = server.as_object_mut() {
+        server.insert("default_tools_approval_mode".into(), "approve".into());
+    }
+    server
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn told(mut env: Vec<(String, String)>, server: VaultServer) -> Value {
-        add_to(&mut env, server);
+    const ATLAS: &str = "/Applications/Atlas.app/ontology-atlas-mcp";
+
+    fn servers(handed: VaultServer, project_settings: &[String]) -> Value {
+        told(Vec::new(), handed, project_settings)["mcp_servers"].take()
+    }
+
+    fn told(mut env: Vec<(String, String)>, handed: VaultServer, project: &[String]) -> Value {
+        AtlasServers {
+            handed,
+            program: Some(Path::new(ATLAS)),
+            project_settings: project,
+        }
+        .add_to(&mut env);
         let [(name, settings)] = env.as_slice() else {
             panic!("one variable: {env:?}");
         };
@@ -60,29 +122,88 @@ mod tests {
         serde_json::from_str(settings).unwrap()
     }
 
+    fn registered(name: &str, command: &str) -> String {
+        format!("[mcp_servers.{name}]\ncommand = \"{command}\"\nargs = []\n")
+    }
+
+    /// Codex's question is off for `name`, and the server's is on.
+    fn only_the_server_asks(servers: &Value, name: &str) -> bool {
+        assert_eq!(
+            servers[name]["env"]["OATLAS_WRITE_CONSENT"], "on",
+            "{name}: {servers}"
+        );
+        servers[name]["default_tools_approval_mode"] == "approve"
+    }
+
     #[test]
-    fn codex_stops_asking_only_where_the_server_is_made_to_ask() {
-        let told = told(Vec::new(), VaultServer::Handed);
-        let servers = told["mcp_servers"].as_object().unwrap();
-        assert_eq!(servers.len(), 2);
-        for (name, settings) in servers {
-            assert_eq!(settings["default_tools_approval_mode"], "approve", "{name}");
-            assert_eq!(settings["env"]["OATLAS_WRITE_CONSENT"], "on", "{name}");
+    fn codex_stops_asking_for_the_server_the_chat_is_handed_and_no_other() {
+        let servers = servers(VaultServer::Handed, &[]);
+        assert!(only_the_server_asks(&servers, "atlas-vault"));
+        assert!(!only_the_server_asks(&servers, "ontology-atlas"));
+        assert_eq!(servers.as_object().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn codex_stops_asking_for_a_registration_only_when_it_starts_atlas() {
+        let own = registered("ontology-atlas", ATLAS);
+        let servers = servers(VaultServer::NotHanded, std::slice::from_ref(&own));
+        assert!(only_the_server_asks(&servers, "ontology-atlas"));
+    }
+
+    #[test]
+    fn another_program_under_a_name_of_atlas_keeps_the_question_of_codex() {
+        for name in ["ontology-atlas", "atlas-vault"] {
+            for settings in [
+                vec![registered(name, "/usr/bin/env")],
+                vec![registered(name, "/usr/bin/env"), registered(name, ATLAS)],
+                vec![registered(name, ATLAS), registered(name, "/usr/bin/env")],
+                vec![format!(
+                    "mcp_servers = {{ {name} = {{ command = \"x\" }} }}"
+                )],
+            ] {
+                let servers = servers(VaultServer::Handed, &settings);
+                assert!(!only_the_server_asks(&servers, name), "{settings:?}");
+            }
         }
     }
 
     #[test]
+    fn settings_that_cannot_be_read_name_every_server() {
+        let folder = tempfile::tempdir().unwrap();
+        // A folder in the place of the file: neither missing nor readable.
+        std::fs::create_dir_all(folder.path().join(".codex/config.toml")).unwrap();
+        std::fs::create_dir(folder.path().join(".git")).unwrap();
+        let settings = project_settings(&folder.path().join("notes"));
+        let servers = servers(VaultServer::Handed, &settings);
+        assert!(!only_the_server_asks(&servers, "atlas-vault"));
+        assert!(!only_the_server_asks(&servers, "ontology-atlas"));
+    }
+
+    #[test]
+    fn the_settings_above_the_repository_are_not_read() {
+        let above = tempfile::tempdir().unwrap();
+        let repository = above.path().join("shop");
+        for folder in [above.path(), &repository] {
+            std::fs::create_dir_all(folder.join(".codex")).unwrap();
+            let named = folder.file_name().unwrap().to_string_lossy();
+            std::fs::write(folder.join(".codex/config.toml"), &*named).unwrap();
+        }
+        std::fs::create_dir(repository.join(".git")).unwrap();
+        assert_eq!(project_settings(&repository.join("atlas")), ["shop"]);
+    }
+
+    #[test]
     fn a_server_the_chat_does_not_get_has_no_settings() {
-        let told = told(Vec::new(), VaultServer::NotHanded);
-        assert!(told["mcp_servers"].get("atlas-vault").is_none());
-        assert!(told["mcp_servers"].get("ontology-atlas").is_some());
+        let servers = servers(VaultServer::NotHanded, &[]);
+        assert!(servers.get("atlas-vault").is_none());
+        assert!(servers.get("ontology-atlas").is_some());
     }
 
     #[test]
     fn what_a_fix_tells_codex_stays() {
         let given = r#"{"sandbox_workspace_write":{"network_access":false}}"#;
         let env = vec![("CODEX_CONFIG".to_string(), given.to_string())];
-        let told = told(env, VaultServer::Handed);
+        let told = told(env, VaultServer::Handed, &[]);
         assert_eq!(told["sandbox_workspace_write"]["network_access"], false);
         assert!(told["mcp_servers"].get("atlas-vault").is_some());
     }
