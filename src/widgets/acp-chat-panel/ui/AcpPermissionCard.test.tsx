@@ -137,6 +137,15 @@ describe('always allow: states only the scope the adapter reported', () => {
     expect(scope.textContent).not.toContain('폴더 전체');
   });
 
+  it.each([
+    ['a named scope', [{ type: 'tool', toolName: 'Bash' }]],
+    ['no scope', []],
+  ])('says with %s that the allow may outlast the chat, since no program says how long it holds', (_, targets) => {
+    render(card('execute', '/etc/hosts', alwaysWith(targets)));
+    expect(screen.getByTestId('acp-permission-scope')).toHaveTextContent('이 대화가 끝나도 남을 수 있어요');
+    expect(screen.getByTestId('acp-permission-allow-always')).not.toHaveTextContent('대화');
+  });
+
   it('with no always-allow option there is no scope line either, so a missing decision is not explained', () => {
     render(card('edit'));
     expect(screen.queryByTestId('acp-permission-scope')).toBeNull();
@@ -679,7 +688,7 @@ describe('permission card: always allow returns its own answer', () => {
     return resolve;
   }
 
-  it('the always-allow-for-this-conversation button returns the id of allow_always', () => {
+  it('the always-allow button returns the id of allow_always', () => {
     const resolve = withResolve();
     fireEvent.click(screen.getByTestId('acp-permission-allow-always'));
     expect(resolve).toHaveBeenCalledWith('always');
