@@ -21,7 +21,7 @@ import {
   useToast,
 } from "@/shared/ui";
 import { useSaysGone } from "@/shared/ui/fields/gone-file";
-import { useProjectWhileEdited } from "../model/use-project-while-edited";
+import { useKeptWhileEdited } from "@/shared/lib/navigation/use-kept-while-edited";
 import { cn } from "@/shared/lib/cn";
 import {
   projectEditAddress,
@@ -227,7 +227,10 @@ export function ProjectDetailPage({
   const inFolder: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
   const [holdsInPlace, setHoldsInPlace] = useState(false);
   const vaultDocs = useVaultDocs();
-  const { project, note: projectDoc, isGone } = useProjectWhileEdited(inFolder, inFolder && noteOfProject(inFolder, vaultDocs), slug, holdsInPlace);
+  const read = useMemo(() => inFolder && { project: inFolder, note: noteOfProject(inFolder, vaultDocs) }, [inFolder, vaultDocs]);
+  const { shown, isGone } = useKeptWhileEdited(read, slug, holdsInPlace);
+  const project = shown?.project ?? null;
+  const projectDoc = shown?.note;
   const saysGone = useSaysGone(isGone);
   const related: Project[] = resolved ? resolved.related : initialRelated;
 

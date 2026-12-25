@@ -48,8 +48,8 @@ test('a description being written on the page of a project whose file is deleted
   await expect.poll(() => copied(page)).toMatch(/And it ships abroad\.$/);
 
   await page.getByRole('button', { name: 'Discard my text' }).click();
-  await expect(field).toHaveCount(0);
   await expect(page).not.toHaveURL(/slug=shop/);
+  await expect(page.getByTestId('inline-gone')).toHaveCount(0);
 });
 
 test('words in the quick edit of a project whose file is deleted stay, and the page goes with them', async ({ page }) => {
