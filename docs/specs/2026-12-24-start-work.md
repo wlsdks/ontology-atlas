@@ -210,7 +210,7 @@ judges both in the built screen.
 
 ## States
 
-Website: none. Windows and Linux: `macOnly`, with the list and the three views as today.
+Website: none. Linux: as macOS, without what the session list tells. Windows: `notHere`, with what Atlas reads there.
 
 | State | What the person sees | What they can do |
 |---|---|---|
@@ -438,3 +438,5 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: slice 4b is answered by `d1512910`: Work may show one changed file, view only, and its read `started_work_file` is
   built. It has a reader of its own (`src-tauri/crates/changed-file/`) with the Git screen's rule for secret text, since that
   screen compares with the last commit and a task counts from where it began.
+- 2026-12-25: Work and its terminals run on Linux too. A row there says only that the agent runs, since Claude Code's list is
+  read inside macOS's sandbox alone.

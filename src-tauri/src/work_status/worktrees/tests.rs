@@ -698,8 +698,8 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let codex = bin.join("codex");
     crate::test_program::place_program(&codex);
     let mut child = Command::new(&codex)
-        .args(["-c", "read -r _"])
         .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
         .current_dir(&held)
         .spawn()
         .expect("the stand-in starts");

@@ -157,6 +157,14 @@ impl Conversation {
         Ok(())
     }
 
+    /// Whether the mode the program is in is about to be another: Atlas sets it back, or it was sent into a
+    /// chosen one before every write asked.
+    pub(super) fn is_changing_mode(&self) -> bool {
+        let is_chosen = |waiting: &(_, Waiting)| matches!(waiting.1, Waiting::Mode(_));
+        self.modes.is_setting_back()
+            || (self.modes.asking == Asking::EveryWrite && self.waiting.iter().any(is_chosen))
+    }
+
     fn may_choose(&self, mode: &ModeId) -> bool {
         match self.modes.asking {
             Asking::EveryWrite => self.mode_kind(mode) == ModeKind::Asks,
@@ -216,8 +224,9 @@ impl Conversation {
         self.modes.asking == Asking::ByTheRule
             || match &self.view().mode {
                 Some(mode) => self.mode_kind(mode) == ModeKind::Asks,
-                // A program that states no modes has none that skips asking.
-                None => self.listed_modes.is_empty(),
+                // A program recorded to ask that states no modes has none that skips asking. Of any other
+                // nothing is known.
+                None => self.listed_modes.is_empty() && self.asking_mode().is_some(),
             }
     }
 

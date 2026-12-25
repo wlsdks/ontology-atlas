@@ -6,7 +6,7 @@
 //! a restart (`kept_lines`); the folder and the branch are Git's and stay. The first message is held
 //! until its conversation is known to have begun, and never kept. Nothing is ever logged (`.claude/rules/surface-exceptions-workshop.md`, the thirteenth exception).
 //!
-//! macOS only, as the terminals are: elsewhere every call answers [`Refusal::NotSupportedHere`].
+//! macOS and Linux, as the terminals are: elsewhere every call answers [`Refusal::NotSupportedHere`].
 
 #![forbid(unsafe_code)]
 

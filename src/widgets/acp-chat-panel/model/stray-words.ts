@@ -37,6 +37,14 @@ export const strayWords = {
     }
     return [];
   },
+  /** Those a composer of the dock holds now. */
+  drop(key: string, inBox: readonly HeldRequest[]) {
+    const [dock, held] = [...words].find(([of]) => isDockOf(of, key)) ?? [];
+    if (dock === undefined || held === undefined) return;
+    const left = held.filter((unsent) => !inBox.includes(unsent.held));
+    if (left.length > 0) words.set(dock, left);
+    else words.delete(dock);
+  },
   read: (key: string): readonly UnsentWords[] | undefined => [...words].find(([dock]) => isDockOf(dock, key))?.[1],
   /** The words no message has named yet, which from here on count as told. */
   tell(): readonly HeldRequest[] {

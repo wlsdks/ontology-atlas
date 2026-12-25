@@ -1,11 +1,12 @@
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { Terminal, type IDisposable } from '@xterm/xterm';
 
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
 
 import { attachClipboard } from '../input/clipboard';
 import { attachFocusClick } from '../input/attach-focus-click';
-import { attachMacKeys } from '../input/attach-mac-keys';
+import { attachTerminalKeys } from '../input/attach-terminal-keys';
 import { attachShiftEnter } from '../input/attach-shift-enter';
 import { attachTypedText, type TypedTextRule } from '../input/attach-typed-text';
 import { attachLinks } from '../input/links';
@@ -73,6 +74,12 @@ export interface OpenTerminal {
   readonly library: Terminal;
 }
 
+/** Linux has no Command key, and Control with a letter belongs to the program; with Shift beside it the program gets nothing. */
+const isForTheApp = (event: KeyboardEvent) => (isApplePlatform() ? event.metaKey : event.ctrlKey && event.shiftKey);
+
+/** The library sends Escape and a control character for these though Control and Shift are held. */
+const isLetterForTheApp = (event: KeyboardEvent) => !isApplePlatform() && isForTheApp(event) && event.altKey && event.code.startsWith('Key');
+
 function newLibraryTerminal(look: TerminalLook): Terminal {
   const terminal = new Terminal({
     allowProposedApi: true,
@@ -95,13 +102,13 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   let fontSize = look.fontSize;
   let isFinding = false;
   const terminal = newLibraryTerminal(look);
-  const shiftEnter = attachShiftEnter(terminal);
+  const shiftEnter = attachShiftEnter(terminal, isLetterForTheApp);
   const fit = fitter(terminal);
   const holder = document.createElement('div');
   holder.className = 'size-full overflow-hidden';
   // In reader mode the library lets a key go on after sending it; a screen's shortcuts must not hear it too.
   holder.addEventListener('keydown', (event) => {
-    if (!event.metaKey) event.stopPropagation();
+    if (!isForTheApp(event)) event.stopPropagation();
   });
 
   let status: TerminalStatus = { hasEnded: false, problem: null };
@@ -187,7 +194,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     typedText = text;
     rules.push(
       text,
-      attachMacKeys(terminal, { readsModifiers: shiftEnter.readsModifiers, find: () => handlers?.find(), leave: () => handlers?.leave(), resizeText }),
+      attachTerminalKeys(terminal, { readsModifiers: shiftEnter.readsModifiers, find: () => handlers?.find(), leave: () => handlers?.leave(), resizeText }),
       attachClipboard(terminal, text.finish),
       attachFocusClick(terminal),
       attachLinks(terminal),

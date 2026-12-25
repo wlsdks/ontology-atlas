@@ -113,7 +113,7 @@ const agentReporters = new Map<string, (up: boolean, staysFor?: StaysFor | null)
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
 const typedSettledReporters = new Map<string, () => void>();
-const handedTakers = new Map<string, () => readonly HeldRequest[]>();
+const handedDroppers = new Map<string, (inBox: readonly HeldRequest[]) => void>();
 const stopReporters = new Map<string, (nonce: number, over?: boolean) => void>();
 const stuckReporters = new Map<string, (nonce: number | null) => void>();
 const unsentReporters = new Map<string, (nonce: number) => void>();
@@ -151,7 +151,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
+  for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedDroppers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   folderHolds.tell('kept-panels', panels.flatMap(holdOf));
@@ -560,7 +560,7 @@ export const keptPanels = {
     if (key) strayWords.add(key, held.runtimeId, [{ held, told: true }]);
   },
   wordsFor: strayWords.read,
-  takeWords: (key: string) => strayWords.take(key).map(({ held }) => held),
+  dropWords: strayWords.drop,
   nameRequest: openingLedger.name,
   isSpent: openingLedger.isSpent,
   /** A request behind a turn that goes on without its screen goes on with it; false when there is no such turn. */
@@ -762,17 +762,18 @@ export const keptPanels = {
     }
     return reporter;
   },
-  handedTaker(key: string) {
-    let taker = handedTakers.get(key);
-    if (!taker) {
-      taker = () => {
+  /** Hears which of the words handed to the panel its composer holds now. */
+  handedDropper(key: string) {
+    let dropper = handedDroppers.get(key);
+    if (!dropper) {
+      dropper = (inBox) => {
         const handed = panels.find((panel) => panel.key === key)?.handed ?? [];
-        if (handed.length > 0) patch(key, { handed: [] });
-        return handed.map(({ held }) => held);
+        const left = handed.filter(({ held }) => !inBox.includes(held));
+        if (left.length < handed.length) patch(key, { handed: left });
       };
-      handedTakers.set(key, taker);
+      handedDroppers.set(key, dropper);
     }
-    return taker;
+    return dropper;
   },
   /** Hears that the person stopped the connection a door's request waited on, and when they moved on from it (`over`). */
   stopReporter(key: string) {

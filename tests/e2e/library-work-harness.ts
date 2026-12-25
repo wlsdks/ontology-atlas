@@ -745,6 +745,7 @@ export async function installLibraryWorkHarness(
   // The folder is in no Git repository, so it has no sessions to list.
   writeRule.placed = options.placed ?? 'elsewhere';
   await fakeOperations(page, {
+    agent_programs_in_app: () => ({ programs: [] }),
     ...writeRuleFakes,
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),

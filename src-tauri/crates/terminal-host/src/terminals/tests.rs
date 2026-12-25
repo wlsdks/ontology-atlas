@@ -316,6 +316,24 @@ fn an_end_is_told_once_to_each_page_and_typing_after_it_is_refused() {
         .status();
 }
 
+/// Linux keeps a terminal open for as long as anything has it open.
+#[test]
+fn a_shell_that_was_left_ends_its_terminal_whatever_goes_on_drawing_there() {
+    let desk = Desk::with("/bin/bash");
+    let (id, screen) = desk.shell();
+    desk.run(&id, "sleep 30 & disown; echo left=$!");
+    let left = told_pid(&screen, "left");
+    desk.run(&id, "echo last; exit 3");
+    screen.wait_for_the_end();
+    assert_eq!(desk.state(&id), State::Ended);
+    assert!(runs(left), "nothing held the terminal");
+    assert!(screen.text().contains("last\r\n"), "{}", screen.text());
+    assert_eq!(screen.ends(), 1);
+    let _ = std::process::Command::new("/bin/kill")
+        .arg(left.to_string())
+        .status();
+}
+
 #[test]
 fn an_unseen_terminal_never_holds_its_program_and_shows_the_newest_of_it() {
     let desk = Desk::with("/bin/zsh");
@@ -573,8 +591,8 @@ fn a_closed_terminal_s_number_names_no_program_of_the_one_that_has_it_next() {
     let (id, _) = desk.shell();
     let ours = desk.terminals.find(&id).unwrap();
     let number = ours.side.upgrade().unwrap().device;
-    // It runs on and lets go of its terminal, whose number is then free.
-    desk.run(&id, "exec sleep 60 </dev/null >/dev/null 2>&1");
+    // It runs on past the hang-up and lets go of its terminal, whose number is then free.
+    desk.run(&id, "trap '' HUP; exec sleep 60 </dev/null >/dev/null 2>&1");
     let is_closed = || ours.carried.flow().life() == Life::Closed;
     until("closed terminal", is_closed, String::new);
     let theirs = Desk::with("/bin/zsh");

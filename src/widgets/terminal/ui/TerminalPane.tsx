@@ -5,6 +5,8 @@ import { Terminal as LibraryTerminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
+
 import { watchDroppedFiles } from '../input/dropped-files';
 import type { OpenTerminal } from '../model/open-terminal';
 import { defaultLook, type TerminalLook } from '../screen/look';
@@ -73,7 +75,7 @@ export function TerminalPane({ terminal, name, look: givenLook, readerMode = fal
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={{ backgroundColor: look.theme.colours.ground }}>
       <p id={hintId} hidden>
-        {t('leaveHint')}
+        {t(isApplePlatform() ? 'leaveHint' : 'leaveHintLinux')}
       </p>
       <div ref={hostRef} className="min-h-0 flex-1" />
       {isFinding && <FindBar terminal={terminal} theme={look.theme} onClose={closeFind} />}

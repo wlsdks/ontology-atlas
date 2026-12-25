@@ -11,6 +11,8 @@ interface EndedRequest {
   text: string;
   repeat: number;
   how: EndedEarly;
+  /** Whether the agent had done anything for it, which a history may leave out: a call that was allowed and never ended is in none. */
+  hasBegun: boolean;
 }
 
 const endedIn = new Map<string, EndedRequest[]>();
@@ -25,10 +27,12 @@ export function noteEndedEarly(sessionId: string, events: readonly AcpEvent[], r
   const asked = events[at];
   if (asked?.kind !== 'user') return;
   const repeat = events.slice(0, at).filter((event) => event.kind === 'user' && event.text === asked.text).length;
-  endedIn.set(sessionId, [...(endedIn.get(sessionId) ?? []), { text: asked.text, repeat, how }]);
+  const next = events.findIndex((event, index) => index > at && event.kind === 'user');
+  const hasBegun = events.slice(at + 1, next < 0 ? undefined : next).some(isWorkRow);
+  keepEndedEarly(sessionId, { text: asked.text, repeat, how, hasBegun });
 }
 
-/** The same, told by the app, which holds the conversation. */
+/** The same, told by the app, which holds the conversation. What was known of that request before is replaced. */
 export function keepEndedEarly(sessionId: string, ended: EndedRequest): void {
   const others = (endedIn.get(sessionId) ?? []).filter(({ text, repeat }) => text !== ended.text || repeat !== ended.repeat);
   endedIn.set(sessionId, [...others, ended]);
@@ -67,8 +71,9 @@ export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent
       closeTurn();
       const repeat = repeats.get(event.text) ?? 0;
       repeats.set(event.text, repeat + 1);
-      how = ended.find((request) => request.text === event.text && request.repeat === repeat)?.how ?? null;
-      answered = false;
+      const request = ended.find((one) => one.text === event.text && one.repeat === repeat);
+      how = request?.how ?? null;
+      answered = request?.hasBegun ?? false;
     } else if (isWorkRow(event)) {
       answered = true;
     }

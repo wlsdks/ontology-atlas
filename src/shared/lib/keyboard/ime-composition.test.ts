@@ -52,7 +52,10 @@ describe('isImeComposing', () => {
   });
 
   describe('WebKit, where compositionend fires before the keydown that ended it', () => {
-    beforeEach(() => asEngine('Apple Computer, Inc.'));
+    beforeEach(() => {
+      asEngine('Apple Computer, Inc.');
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    });
 
     it('holds the first keydown after compositionend and sends the next one', () => {
       endComposition(field);
@@ -82,6 +85,16 @@ describe('isImeComposing', () => {
       expect(isImeComposing(pressEnter(other, { keyCode: 13 }))).toBe(false);
       other.remove();
     });
+  });
+
+  it('lets WebKitGTK send the Enter that ends a Korean syllable, and holds the one that chose a candidate', () => {
+    asEngine('Apple Computer, Inc.');
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 Safari/605.1.15');
+    endComposition(field);
+    expect(isImeComposing(pressEnter(field, { keyCode: 229 }))).toBe(true);
+    endComposition(field);
+    expect(isImeComposing(pressEnter(field, { keyCode: 13 }))).toBe(false);
   });
 
   it('lets Chromium send the keydown that follows compositionend', () => {

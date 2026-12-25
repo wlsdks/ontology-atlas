@@ -3,10 +3,11 @@
 
 use super::AcpSessions;
 use super::agent_process::{Tree, ask_tree, end_tree, terminate_tree, terminate_trees};
-use super::registry::{Holder, Turn};
+use super::registry::{Holder, ProgramOfStart, Registry, Takes, Turn};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
-use std::time::Instant;
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
 
 /// Sessions chosen to end, each with the process it was started as.
@@ -217,15 +218,38 @@ impl AcpSessions {
         Ok(())
     }
 
+    /// Hands over every session to end as the app quits, and takes none from here on. A quit passes here
+    /// at each of its events.
     pub(super) fn drain_keys(&self) -> Result<Vec<ProcessKey>, String> {
-        Ok(self
-            .map()?
-            .sessions
-            .drain()
-            .map(|(_, handle)| handle.key)
-            .collect())
+        let mut registry = self.map()?;
+        if registry.takes == Takes::Agents {
+            registry.takes = Takes::NoneSince(Instant::now());
+        }
+        let drained = registry.sessions.drain();
+        Ok(drained.map(|(_, handle)| handle.key).collect())
+    }
+
+    /// Waits until no start has a program left that only it could end. Whether that was within `limit`
+    /// of when the app began to quit, however many of its events ask.
+    pub(super) fn starts_are_over(&self, limit: Duration) -> bool {
+        let has_a_program = |registry: &mut Registry| {
+            let mut starting = registry.starting.values();
+            starting.any(|start| start.program == ProgramOfStart::MayRun)
+        };
+        let registry = self.registry_or_broken();
+        let left = match registry.takes {
+            Takes::Agents => limit,
+            Takes::NoneSince(quits) => limit.saturating_sub(quits.elapsed()),
+        };
+        let waited = self
+            .hold_over
+            .wait_timeout_while(registry, left, has_a_program);
+        !waited.unwrap_or_else(PoisonError::into_inner).1.timed_out()
     }
 }
+
+/// How long a quit waits for a start to end its refused program, which takes `end_tree` two seconds.
+const START_ENDS_WITHIN: Duration = Duration::from_secs(3);
 
 /// Otherwise closing the window leaves adapters and grandchildren running.
 pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
@@ -237,4 +261,7 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
         return;
     };
     terminate_trees(&keys);
+    if !state.starts_are_over(START_ENDS_WITHIN) {
+        log::warn!("an agent that was starting was left as the app closed");
+    }
 }

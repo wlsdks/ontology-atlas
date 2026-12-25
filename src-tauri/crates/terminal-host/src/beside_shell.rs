@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use machine_calls::process_key::{ProcessKey, StartTime};
-use machine_calls::processes::Processes;
+use machine_calls::processes::{Processes, SessionTerminal};
 use rustix::termios::LocalModes;
 
 use crate::pseudo_terminal::AtlasSide;
@@ -21,7 +21,7 @@ pub(crate) struct BeforeTheFirstLine {
 
 impl BeforeTheFirstLine {
     pub(crate) fn now(computer: &impl Processes, side: &AtlasSide, root: ProcessKey) -> Self {
-        let there = computer.on_terminal(side.device).into_iter();
+        let there = computer.on_terminal(terminal_of(side, root)).into_iter();
         Self {
             shell: computer.executable(root.pid()),
             beside: there.filter_map(with_its_start).collect(),
@@ -38,7 +38,7 @@ pub(crate) fn runs_beside_the_shell(
 ) -> Option<bool> {
     let foreground = rustix::termios::tcgetpgrp(&side.file).ok()?;
     let settings = rustix::termios::tcgetattr(&side.file).ok()?;
-    let there = computer.on_terminal(side.device);
+    let there = computer.on_terminal(terminal_of(side, root));
     if !there.contains(&root.pid()) {
         return None;
     }
@@ -60,6 +60,13 @@ pub(crate) fn runs_beside_the_shell(
     // A shell that waits for a line edits it itself. One that does not may be in a loop of its own.
     let edits_a_line = !settings.local_modes.contains(LocalModes::ICANON);
     (is_the_shell && edits_a_line).then_some(false)
+}
+
+const fn terminal_of(side: &AtlasSide, root: ProcessKey) -> SessionTerminal {
+    SessionTerminal {
+        device: side.device,
+        leader: root.pid(),
+    }
 }
 
 fn with_its_start(pid: u32) -> Option<(u32, StartTime)> {

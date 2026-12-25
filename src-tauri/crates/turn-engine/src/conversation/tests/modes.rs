@@ -256,6 +256,25 @@ fn a_choice_that_may_not_ask_is_undone_when_every_write_must_meanwhile() {
 }
 
 #[test]
+fn a_request_waits_for_a_chosen_mode_while_every_write_asks() {
+    let mut chat = Chat::new(programs::claude());
+    chat.opens_as = opens_in("default", &["default", "turbo"]);
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
+    chat.opens();
+    chat.conversation
+        .choose_mode(mode("turbo"), chat.now)
+        .expect("nobody checked it");
+    chat.conversation.ask(Asking::EveryWrite, chat.now);
+    chat.take();
+    chat.asks("Go.");
+    assert_eq!(prompts(&chat), 0, "it may be in turbo by now");
+    chat.takes_mode("turbo");
+    assert_eq!(prompts(&chat), 0, "it is set back first");
+    chat.takes_mode("default");
+    assert_eq!(prompts(&chat), 1);
+}
+
+#[test]
 fn the_word_of_another_conversation_moves_nothing() {
     let mut chat = resting(Asking::EveryWrite);
     chat.updates_in(

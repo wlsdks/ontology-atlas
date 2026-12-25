@@ -4,18 +4,25 @@ import { call } from '@/shared/lib/atlas-client/call';
 
 import './conversation-calls';
 
-const NONE: ReadonlySet<string> = new Set();
+/** Which agent programs have their conversations held by the app. One answer holds until the page is loaded again. */
+type Told = { kind: 'asking' } | { kind: 'told'; programs: ReadonlySet<string> } | { kind: 'refused'; code: string };
 
-/** The agent programs whose conversations the app holds; `null` until it told. One answer holds until the page is loaded again. */
-let told: ReadonlySet<string> | null = null;
+const ASKING: Told = { kind: 'asking' };
+
+let told: Told = ASKING;
 let asked: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
+function tell(next: Told) {
+  told = next;
+  for (const listener of listeners) listener();
+}
+
 function askProgramsInApp(): Promise<void> {
   asked ??= call('agent_programs_in_app', {}).then((answer) => {
-    // Unanswered, the page holds each itself, as it always could.
-    told = answer.kind === 'ok' ? new Set(answer.value.programs) : NONE;
-    for (const listener of listeners) listener();
+    if (answer.kind === 'ok') return tell({ kind: 'told', programs: new Set(answer.value.programs) });
+    asked = null;
+    tell({ kind: 'refused', code: answer.failure.code });
   });
   return asked;
 }
@@ -26,11 +33,19 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** Whether the app holds the conversations of this program; `null` until that is known. */
-export function useIsInApp(runtimeId: string): boolean | null {
-  const programs = useSyncExternalStore(subscribe, read, read);
+function askAgain() {
+  tell(ASKING);
+  void askProgramsInApp();
+}
+
+/** Who holds the conversations of a program. `refused`: the app did not say, and one it holds may still run. */
+export type HeldBy = { kind: 'asking' | 'app' | 'page' } | { kind: 'refused'; code: string; askAgain: () => void };
+
+export function useHeldBy(runtimeId: string): HeldBy {
+  const now = useSyncExternalStore(subscribe, read, read);
   useEffect(() => {
     void askProgramsInApp();
   }, []);
-  return programs && programs.has(runtimeId);
+  if (now.kind === 'told') return { kind: now.programs.has(runtimeId) ? 'app' : 'page' };
+  return now.kind === 'refused' ? { ...now, askAgain } : { kind: 'asking' };
 }

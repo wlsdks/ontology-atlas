@@ -50,6 +50,8 @@ export interface TurnSendSession {
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
   /** False when every write must ask and the agent did not take a mode that asks: then nothing is sent. */
   holdAskingMode: () => true | Promise<boolean>;
+  /** While every write must ask: the end of a change of mode the person chose, null when none is on its way. */
+  untilModeChosen: () => Promise<void> | null;
   /** False when every write must ask and the mode the agent last told may not. */
   isAskingNow: () => boolean;
   /** The error of a request that was not sent because `holdAskingMode` failed. */
@@ -183,6 +185,7 @@ export async function sendTurn(
     markEndedEarly,
     finishTurn,
     holdAskingMode,
+    untilModeChosen,
     isAskingNow,
     modeFailure,
     onPrompted,
@@ -226,6 +229,8 @@ export async function sendTurn(
   // With nothing to take, the prompt leaves in the press itself.
   const taken = takeStartingPoint(start, session);
   if (taken) await taken;
+  const chosen = untilModeChosen();
+  if (chosen) await chosen;
   const held = holdAskingMode();
   const isAskingHeld = held === true || await held;
   const active = activeTurnRef.current;

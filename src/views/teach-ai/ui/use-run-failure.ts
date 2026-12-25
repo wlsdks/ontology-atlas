@@ -40,6 +40,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'install':
       case 'timeout':
       case 'exited':
+      case 'stillRuns':
       case 'unknown': return { sentence: otherwise, repair: null, raw };
     }
   }, [knownFailure, t, tSetup]);

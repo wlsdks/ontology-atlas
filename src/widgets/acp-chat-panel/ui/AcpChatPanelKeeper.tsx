@@ -88,7 +88,7 @@ export function AcpChatPanelKeeper() {
                   onTypedRequestSettled={keptPanels.typedSettledReporter(panel.key)}
                   onStoppedRequest={keptPanels.stopReporter(panel.key)}
                   handedRequests={onScreen(panel) ? panel.handed : undefined}
-                  takeHandedRequests={keptPanels.handedTaker(panel.key)}
+                  dropHandedRequests={keptPanels.handedDropper(panel.key)}
                 />
               )}
             </ErrorBoundary>

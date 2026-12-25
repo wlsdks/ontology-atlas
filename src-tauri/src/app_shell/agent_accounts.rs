@@ -316,7 +316,7 @@ fn repicked<R: OfAnAccount>(
     Some(picked.into())
 }
 
-/// Shows the account's folder in Finder.
+/// Shows the account's folder in Finder, or the desktop's file manager.
 #[tauri::command]
 pub(crate) async fn agent_accounts_show_folder(account: Uuid) -> Result<Answer<()>, String> {
     run_blocking(move || {
@@ -327,7 +327,7 @@ pub(crate) async fn agent_accounts_show_folder(account: Uuid) -> Result<Answer<(
         #[cfg(target_os = "macos")]
         super::select_in_finder(Path::new(&folder))?;
         #[cfg(not(target_os = "macos"))]
-        let _ = folder;
+        super::reveal_in_file_manager(Path::new(&folder))?;
         Ok(Told::Done { value: () })
     })
     .await
