@@ -35,6 +35,10 @@ The loop now also asks whether the test still runs (`kill -0` with the number of
 when it does not. This is in the tests of the started work, the terminals, the signals and the
 agent's process. They are the loops on `main` with no end of their own.
 
+A second look the same day killed the tests of the started work seven more times. No loop stayed, but once a hook that
+only slept, and its Git, stayed for the rest of ten minutes. It used no processor time. That hook and three more
+stand-ins that slept for ten minutes now end with their test as well.
+
 ## What it saved
 
 About one core, as long as such programs stay. After the change we killed three tests in the middle, twice each,
@@ -63,8 +67,8 @@ request to end and kills none, so that a program can save its work.
 
 ## What it can miss, and when to go back
 
-A new test can still write a loop without an end. Two of the four kinds, the endless startup file and the sign-in
-stand-in, belong to tests on a branch that was not on `main` that day. Look for programs whose folder is gone:
+A new test can still write a loop without an end. The endless startup file belongs to a test on a branch that was not
+on `main` that day. The sign-in stand-in came to `main` later with a repair of its own. Look for programs whose folder is gone:
 `ps -axo pid,etime,time,command | grep '/T/\.tmp'`.
 
 ## Where the idea came from
