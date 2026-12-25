@@ -30,9 +30,14 @@ fn each_task_of_the_repository_tells_where_it_stands_and_where_it_began() {
     };
     assert_eq!(desk.stands(task.id), at);
 
+    // A lock someone set keeps Git from removing the folder, which is as good as before.
     let folder = task.folder.to_str().unwrap();
     git(&desk.at("shop"), &["worktree", "lock", folder]);
-    assert_eq!(desk.stands(task.id), Standing::Locked);
+    assert_eq!(desk.stands(task.id), at);
+    git(&desk.at("shop"), &["worktree", "unlock", folder]);
+    let unfinished = ["worktree", "lock", "--reason", "initializing", folder];
+    git(&desk.at("shop"), &unfinished);
+    assert_eq!(desk.stands(task.id), Standing::NotMade);
     git(&desk.at("shop"), &["worktree", "unlock", folder]);
     fs::remove_dir_all(&task.folder).unwrap();
     assert_eq!(desk.stands(task.id), Standing::Gone);

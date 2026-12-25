@@ -14,7 +14,7 @@ use crate::answers::{
     StartAnswer, StartedTask, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
-use crate::git::{FindBase, Lock};
+use crate::git::FindBase;
 use crate::kept_words::{given_name, what_it_was};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Checkout, Project, is_something_at, left_out};
@@ -483,7 +483,7 @@ impl StartedWork {
             })?;
         let listed = checkout
             .worktree_of(&folder, &branch)
-            .filter(|one| one.lock != Lock::Unfinished && is_something_at(&one.path))
+            .filter(|one| !one.is_unfinished && is_something_at(&one.path))
             .ok_or(Refusal::FolderGone)?;
         if let Some(task) = self.held().find(id) {
             task.folder.clone_from(&listed.path);
