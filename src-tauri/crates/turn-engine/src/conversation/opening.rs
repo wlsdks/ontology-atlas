@@ -4,12 +4,14 @@
 use std::cmp::Reverse;
 use std::time::Instant;
 
+use turn_judge::Asking;
+
 use super::adapter::OpensIn;
 use super::choices::{Offers, listed_modes};
 use super::effect::{Effect, EndBecause, LogNote, Memory, Remembered};
 use super::ended_early::{EndedRequest, marked};
 use super::history::{History, Loading, Screen};
-use super::modes::{Asking, Chat, ModesBefore, is_known};
+use super::modes::{Chat, ModesBefore, is_known};
 use super::remark::Remark;
 use super::rows::{RowBody, RowChange};
 use super::trouble::Trouble;

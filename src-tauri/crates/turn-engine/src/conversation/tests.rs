@@ -19,20 +19,21 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use turn_judge::Asking;
 
 use super::*;
 use crate::protocol::client::Opening;
 use crate::protocol::goldens::value;
 use crate::protocol::wire::{AtlasSaid, ClientInfo, OptionId};
 
-pub(super) const SESSION: &str = "session-1";
+pub(crate) const SESSION: &str = "session-1";
 
 #[expect(clippy::disallowed_methods, reason = "tests count on from one moment")]
 fn a_moment() -> Instant {
     Instant::now()
 }
 
-pub(super) fn request(text: &str) -> Request {
+pub(crate) fn request(text: &str) -> Request {
     Request {
         text: text.to_string(),
         shown: None,
@@ -40,7 +41,7 @@ pub(super) fn request(text: &str) -> Request {
     }
 }
 
-pub(super) fn beginning(resume: Resume, asking: Asking) -> Beginning {
+pub(crate) fn beginning(resume: Resume, asking: Asking) -> Beginning {
     Beginning {
         client_info: ClientInfo {
             name: "ontology-atlas".to_string(),
@@ -60,6 +61,11 @@ pub(super) fn beginning(resume: Resume, asking: Asking) -> Beginning {
         work_mode: None,
         remembered: Vec::new(),
     }
+}
+
+/// A recorded program, for a test beside this module.
+pub(crate) fn a_program() -> Adapter {
+    programs::claude()
 }
 
 /// A conversation, the program a test plays, and the first to follow what it shows.
@@ -363,7 +369,7 @@ impl Chat {
     }
 }
 
-pub(super) fn chunk(kind: &str, text: &str) -> Value {
+pub(crate) fn chunk(kind: &str, text: &str) -> Value {
     json!({ "sessionUpdate": kind, "content": { "type": "text", "text": text } })
 }
 

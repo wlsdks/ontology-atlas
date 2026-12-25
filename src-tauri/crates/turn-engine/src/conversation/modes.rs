@@ -4,6 +4,8 @@
 
 use std::time::Instant;
 
+use turn_judge::Asking;
+
 use super::adapter::{ModeKind, RunningTurn};
 use super::effect::{Effect, LogNote, Memory, Remembered};
 use super::remark::{MovedInto, Remark};
@@ -13,13 +15,6 @@ use super::view::{Change, Phase};
 use super::{Conversation, Waiting};
 use crate::protocol::client::{CallFailure, ModeMove, Reply};
 use crate::protocol::wire::{ModeId, ModelId};
-
-/// The person's setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asking {
-    EveryWrite,
-    ByTheRules,
-}
 
 /// Why a mode or a model was not asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +146,7 @@ impl Conversation {
     fn may_choose(&self, mode: &ModeId) -> bool {
         match self.modes.asking {
             Asking::EveryWrite => self.mode_kind(mode) == ModeKind::Asks,
-            Asking::ByTheRules => self.mode_kind(mode).is_offered(),
+            Asking::ByTheRule => self.mode_kind(mode).is_offered(),
         }
     }
 
@@ -196,7 +191,7 @@ impl Conversation {
 
     /// Whether the program is where every write asks, or need not be.
     pub(super) fn is_asking_now(&self) -> bool {
-        self.modes.asking == Asking::ByTheRules
+        self.modes.asking == Asking::ByTheRule
             || match &self.view().mode {
                 Some(mode) => self.mode_kind(mode) == ModeKind::Asks,
                 // A program that states no modes has none that skips asking.
@@ -299,7 +294,7 @@ impl Conversation {
         };
         self.modes.chances = Chances::Spent;
         self.show_known_mode();
-        if self.modes.asking == Asking::ByTheRules && !is_known(answer) {
+        if self.modes.asking == Asking::ByTheRule && !is_known(answer) {
             // Switched off meanwhile, so nothing is broken; the move is still to be said.
             self.publish(Change::Row(RowChange::Removed(row)));
             if let Some(mode) = self.view().mode.clone() {

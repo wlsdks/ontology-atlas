@@ -30,7 +30,7 @@ fn set_modes(chat: &Chat) -> Vec<&str> {
 fn a_loaded_conversation_is_set_to_the_mode_last_seen() {
     let mut chat = loads(
         "default",
-        Asking::ByTheRules,
+        Asking::ByTheRule,
         vec![seen("default"), seen("plan")],
     );
     chat.opens();
@@ -41,7 +41,7 @@ fn a_loaded_conversation_is_set_to_the_mode_last_seen() {
 
 #[test]
 fn a_loaded_conversation_never_opens_where_it_would_not_ask() {
-    let mut chat = loads("bypassPermissions", Asking::ByTheRules, Vec::new());
+    let mut chat = loads("bypassPermissions", Asking::ByTheRule, Vec::new());
     chat.opens();
     assert_eq!(set_modes(&chat), ["default"]);
 
@@ -84,7 +84,7 @@ fn a_mode_that_is_not_taken_opens_nothing_and_ends_the_program() {
 
 #[test]
 fn a_program_already_in_the_asking_mode_opens_though_it_refuses_to_be_set() {
-    let mut chat = loads("default", Asking::ByTheRules, Vec::new());
+    let mut chat = loads("default", Asking::ByTheRule, Vec::new());
     let opened = chat.opens_as.clone();
     chat.answers("session/load", opened);
     chat.refuses("session/set_mode", "no");
@@ -95,7 +95,7 @@ fn a_program_already_in_the_asking_mode_opens_though_it_refuses_to_be_set() {
 fn a_new_conversation_is_set_only_where_it_must_ask_and_does_not() {
     for (opens_as, asking, wanted) in [
         ("default", Asking::EveryWrite, &[][..]),
-        ("acceptEdits", Asking::ByTheRules, &[]),
+        ("acceptEdits", Asking::ByTheRule, &[]),
         ("acceptEdits", Asking::EveryWrite, &["default"]),
     ] {
         let mut chat = Chat::new(claude());
@@ -124,7 +124,7 @@ fn a_new_conversation_whose_asking_mode_is_unsure_points_to_the_setting() {
 fn a_program_held_only_by_its_mode_opens_in_it_whatever_was_seen() {
     let mut chat = Chat::new(codex());
     chat.opens_as = opens_in("agent", &["read-only", "agent"]);
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     let opened = chat.opens_as.clone();
     chat.answers("session/new", opened);
     // Its bare answer is taken: no recording says that it tells its mode.
@@ -143,7 +143,7 @@ fn the_newest_conversation_opens_unless_the_one_wanted_is_listed() {
     for (first, opened) in [(None, "new"), (Some("old"), "old"), (Some("gone"), "new")] {
         let mut chat = Chat::new(claude());
         let first = first.map(SessionId::new);
-        chat.begin(beginning(Resume::Latest { first }, Asking::ByTheRules));
+        chat.begin(beginning(Resume::Latest { first }, Asking::ByTheRule));
         chat.answers("session/list", rows.clone());
         let mut answer = chat.opens_as.clone();
         answer["sessionId"] = json!(opened);
@@ -160,10 +160,7 @@ fn the_newest_conversation_opens_unless_the_one_wanted_is_listed() {
 #[test]
 fn a_program_that_cannot_list_opens_a_new_conversation() {
     let mut chat = Chat::new(claude());
-    chat.begin(beginning(
-        Resume::Latest { first: None },
-        Asking::ByTheRules,
-    ));
+    chat.begin(beginning(Resume::Latest { first: None }, Asking::ByTheRule));
     chat.refuses("session/list", "no such method");
     let opened = chat.opens_as.clone();
     chat.answers("session/new", opened);
@@ -179,7 +176,7 @@ fn the_kept_model_is_set_where_it_is_offered_and_its_failure_opens_all_the_same(
             "currentModelId": "small",
             "availableModels": [{ "modelId": "small" }, { "modelId": "large", "name": "Large" }],
         });
-        let mut beginning = beginning(Resume::New, Asking::ByTheRules);
+        let mut beginning = beginning(Resume::New, Asking::ByTheRule);
         beginning.kept_model = Some(ModelId::new(kept));
         chat.begin(beginning);
         let opened = chat.opens_as.clone();
@@ -197,7 +194,7 @@ fn the_kept_model_is_set_where_it_is_offered_and_its_failure_opens_all_the_same(
 fn the_mode_of_atlas_own_work_is_set_or_its_commands_ask() {
     let mut chat = Chat::new(codex());
     chat.opens_as = opens_in("read-only", &["read-only", "workspace-write"]);
-    let mut work = beginning(Resume::New, Asking::ByTheRules);
+    let mut work = beginning(Resume::New, Asking::ByTheRule);
     work.work_mode = Some(mode("workspace-write"));
     chat.begin(work.clone());
     let opened = chat.opens_as.clone();
@@ -219,12 +216,12 @@ fn the_mode_of_atlas_own_work_is_set_or_its_commands_ask() {
 #[test]
 fn a_program_that_ends_as_it_starts_is_broken_and_can_be_opened_again() {
     let mut chat = Chat::new(claude());
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.ends(ProgramEnd::ByItself);
     assert_eq!(chat.view().phase, Phase::Broken(Trouble::ProgramEnded));
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.opens();
     assert_eq!(chat.view().phase, Phase::Ready);
-    let again = beginning(Resume::New, Asking::ByTheRules);
+    let again = beginning(Resume::New, Asking::ByTheRule);
     assert_eq!(chat.conversation.open(again, chat.now), Err(AlreadyRuns));
 }

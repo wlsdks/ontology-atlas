@@ -54,7 +54,7 @@ fn play(chat: &mut Chat, dice: &mut Dice, step: u64) {
                 .choose_mode(mode(dice.of(&modes)), chat.now),
         ),
         15 => {
-            let asking = *dice.of(&[Asking::EveryWrite, Asking::ByTheRules]);
+            let asking = *dice.of(&[Asking::EveryWrite, Asking::ByTheRule]);
             chat.conversation.ask(asking, chat.now);
         }
         16 | 17 => drop(chat.wants_to_write_or_not(100 + step)),
@@ -84,7 +84,7 @@ fn play(chat: &mut Chat, dice: &mut Dice, step: u64) {
             chat.ends(how);
             let session = SessionId::new(SESSION);
             let resume = [Resume::New, Resume::Session(session)];
-            let asking = *dice.of(&[Asking::EveryWrite, Asking::ByTheRules]);
+            let asking = *dice.of(&[Asking::EveryWrite, Asking::ByTheRule]);
             chat.begin(beginning(dice.of(&resume).clone(), asking));
         }
         24 | 23 => chat.answers_anything(dice.below(8) == 0),
@@ -209,7 +209,7 @@ fn whoever_attaches_at_any_point_folds_to_what_the_first_one_has() {
 
 #[test]
 fn a_change_that_was_missed_is_told_and_changes_nothing() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let mut late = chat.shown.clone();
     chat.asks("Go.");
     let last = chat.published.last().expect("a change").clone();
@@ -220,7 +220,7 @@ fn a_change_that_was_missed_is_told_and_changes_nothing() {
 
 #[test]
 fn streamed_words_are_published_once_each() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     let from = chat.published.len();
     for _ in 0..5_000 {

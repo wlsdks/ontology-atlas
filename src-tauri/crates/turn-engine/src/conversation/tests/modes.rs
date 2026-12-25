@@ -98,7 +98,7 @@ fn a_program_that_goes_on_unasked_is_stopped_though_it_took_the_mode() {
 
 #[test]
 fn switching_the_setting_on_sets_a_running_turn_back() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.moves_to("acceptEdits");
     let moved = Remark::ModeMoved {
@@ -115,7 +115,7 @@ fn switching_the_setting_on_sets_a_running_turn_back() {
 
 #[test]
 fn a_request_waits_for_the_mode_and_is_not_sent_without_it() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.moves_to("acceptEdits");
     chat.conversation.ask(Asking::EveryWrite, chat.now);
     chat.take();
@@ -177,7 +177,7 @@ fn every_move_is_told_once_where_writes_need_not_ask() {
         ("dontAsk", MovedInto::Unchecked),
         ("permission-profile:mine", MovedInto::Profile),
     ] {
-        let mut chat = resting(Asking::ByTheRules);
+        let mut chat = resting(Asking::ByTheRule);
         chat.moves_to(to);
         chat.moves_to(to);
         let (from, to) = (Some(mode("default")), mode(to));
@@ -187,7 +187,7 @@ fn every_move_is_told_once_where_writes_need_not_ask() {
 
 #[test]
 fn a_mode_nobody_listed_is_offered_as_unchecked_unless_it_never_asks() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.moves_to("turbo");
     let offers = &chat.view().offers;
     let ids = offers.modes.iter().map(|mode| mode.id.as_str());
@@ -197,7 +197,7 @@ fn a_mode_nobody_listed_is_offered_as_unchecked_unless_it_never_asks() {
 
 #[test]
 fn a_choice_of_a_mode_shows_once_the_program_took_it() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let choose = |chat: &mut Chat, id: &str| {
         let chosen = chat.conversation.choose_mode(mode(id), chat.now);
         chat.take();
@@ -243,7 +243,7 @@ fn a_choice_waits_until_the_program_is_set_back() {
 fn a_choice_that_may_not_ask_is_undone_when_every_write_must_meanwhile() {
     let mut chat = Chat::new(programs::claude());
     chat.opens_as = opens_in("default", &["default", "turbo"]);
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.opens();
     chat.conversation
         .choose_mode(mode("turbo"), chat.now)
@@ -268,7 +268,7 @@ fn the_word_of_another_conversation_moves_nothing() {
 
 #[test]
 fn a_chosen_model_shows_and_is_remembered_once_it_is_taken() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let large = ModelId::new("large");
     for is_taken in [false, true] {
         let chosen = chat.conversation.choose_model(large.clone(), chat.now);

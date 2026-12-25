@@ -4,12 +4,13 @@ use std::time::Instant;
 
 use super::adapter::OpensIn;
 use super::effect::Memory;
-use super::modes::{Asking, Chat};
+use super::modes::Chat;
 use super::opening::{Stage, Start};
 use super::remark::Remark;
 use super::trouble::{ModeAdvice, Trouble};
 use super::{Conversation, ModeKind};
 use crate::protocol::wire::ModeId;
+use turn_judge::Asking;
 
 impl Conversation {
     pub(super) fn set_opening_mode(&mut self, start: Start, now: Instant) {
@@ -41,7 +42,7 @@ impl Conversation {
             return self.asking_mode().filter(|_| must);
         }
         let seen = self.seen_mode(start).filter(|mode| {
-            view.offers.has_mode(mode) && (self.modes.asking == Asking::ByTheRules || asks(mode))
+            view.offers.has_mode(mode) && (self.modes.asking == Asking::ByTheRule || asks(mode))
         });
         let current = view.mode.clone().filter(|_| is_asking);
         seen.or(current).or_else(|| self.asking_mode())
@@ -65,13 +66,13 @@ impl Conversation {
     pub(super) fn takes_work_mode(&self, start: &Start) -> bool {
         let mode = start.beginning.work_mode.as_ref();
         mode.is_some_and(|mode| {
-            self.modes.asking == Asking::ByTheRules || self.mode_kind(mode) == ModeKind::Asks
+            self.modes.asking == Asking::ByTheRule || self.mode_kind(mode) == ModeKind::Asks
         })
     }
 
     pub(super) fn may_hold(&self, mode: &ModeId) -> bool {
         self.adapter.opens_in == OpensIn::AskingMode
-            || self.modes.asking == Asking::ByTheRules
+            || self.modes.asking == Asking::ByTheRule
             || self.mode_kind(mode) == ModeKind::Asks
     }
 

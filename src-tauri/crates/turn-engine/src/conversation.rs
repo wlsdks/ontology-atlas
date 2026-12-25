@@ -30,7 +30,7 @@ mod view;
 mod visible;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -43,7 +43,7 @@ pub use cards::{
 pub use choices::{Offered, Offers};
 pub use effect::{Effect, EndBecause, LogNote, Memory, Remembered, Standing};
 pub use ended_early::EndedRequest;
-pub use modes::{Asking, ModesBefore, NotChosen};
+pub use modes::{ModesBefore, NotChosen};
 pub use opening::{AlreadyRuns, Beginning, Resume};
 pub use remark::{EndedEarly, HolderRemark, MovedInto, Refusal, RefusedBecause, Remark};
 pub use rows::{Author, Request, Row, RowBody, RowChange, RowId, Rows};

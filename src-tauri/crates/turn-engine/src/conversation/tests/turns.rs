@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn a_request_goes_out_once_the_turn_is_prepared() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let turn = chat.conversation.prompt(request("Go.")).expect("it opens");
     chat.take();
     let stage = TurnStage::Preparing;
@@ -33,7 +33,7 @@ fn a_request_is_taken_only_at_rest_and_only_with_words() {
         chat.conversation.prompt(request("Go.")),
         Err(NotSent::NotOpen)
     );
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     assert_eq!(
         chat.conversation.prompt(request("Go.")),
         Err(NotSent::NotOpen)
@@ -52,7 +52,7 @@ fn a_request_is_taken_only_at_rest_and_only_with_words() {
 
 #[test]
 fn a_request_atlas_wrote_shows_its_line_and_sends_it_too() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let written = Request {
         text: "Read the lamps.".to_string(),
         shown: Some("Reading the lamps".to_string()),
@@ -79,7 +79,7 @@ fn a_request_atlas_wrote_shows_its_line_and_sends_it_too() {
 
 #[test]
 fn a_stopped_turn_that_does_not_end_has_its_program_ended_once() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     assert_eq!(chat.stops(), StopTaken::Yes);
     assert_eq!(chat.stops(), StopTaken::AlreadyStopping);
@@ -102,7 +102,7 @@ fn a_stopped_turn_that_does_not_end_has_its_program_ended_once() {
 
 #[test]
 fn a_stop_before_the_request_went_out_sends_nothing() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     let turn = chat.conversation.prompt(request("Go.")).expect("it opens");
     let wrote = chat.wrote.len();
     assert_eq!(chat.stops(), StopTaken::Yes);
@@ -115,7 +115,7 @@ fn a_stop_before_the_request_went_out_sends_nothing() {
 
 #[test]
 fn a_stop_that_arrives_too_late_still_reads_as_a_stop() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.says("Half of it");
     chat.stops();
@@ -131,7 +131,7 @@ fn a_stop_that_arrives_too_late_still_reads_as_a_stop() {
 
 #[test]
 fn the_next_request_says_that_nothing_was_answered() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.updates(chunk("agent_thought_chunk", "Hm."));
     chat.stops();
@@ -144,7 +144,7 @@ fn the_next_request_says_that_nothing_was_answered() {
 
 #[test]
 fn a_program_that_ends_the_turn_over_a_refusal_says_so_at_once() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.ends_turn("cancelled");
     assert_eq!(chat.turn_ended(), Some(&TurnOutcome::OnRefusal));
@@ -155,7 +155,7 @@ fn a_program_that_ends_the_turn_over_a_refusal_says_so_at_once() {
 
 #[test]
 fn an_answer_cut_short_says_why_and_rests() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.ends_turn("max_tokens");
     let Some(TurnOutcome::CutShort(reason)) = chat.turn_ended() else {
@@ -167,7 +167,7 @@ fn an_answer_cut_short_says_why_and_rests() {
 
 #[test]
 fn a_failure_is_said_once_and_the_next_request_goes_out() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.says("You have reached  your usage limit.");
     chat.refuses(
@@ -185,7 +185,7 @@ fn a_failure_is_said_once_and_the_next_request_goes_out() {
 
 #[test]
 fn a_short_answer_that_an_error_happens_to_hold_stays() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.says("Lamp one.");
     chat.refuses("session/prompt", "Lamp one. is not a lamp");
@@ -194,7 +194,7 @@ fn a_short_answer_that_an_error_happens_to_hold_stays() {
 
 #[test]
 fn a_turn_goes_on_while_the_program_says_it_works() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.hear(state_told("running"));
     chat.ends_turn("end_turn");
@@ -206,7 +206,7 @@ fn a_turn_goes_on_while_the_program_says_it_works() {
 
 #[test]
 fn a_program_that_goes_on_by_itself_opens_a_turn_a_stop_ends() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.ends_turn("end_turn");
     chat.hear(state_told("running"));
@@ -231,7 +231,7 @@ fn a_program_that_goes_on_by_itself_opens_a_turn_a_stop_ends() {
 
 #[test]
 fn a_failure_still_stands_after_a_turn_of_the_programs_own() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.refuses("session/prompt", "no");
     let failed = chat.view().phase.clone();
@@ -242,11 +242,11 @@ fn a_failure_still_stands_after_a_turn_of_the_programs_own() {
 
 #[test]
 fn a_program_that_ends_by_itself_breaks_a_turn_and_not_a_rest() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.ends(ProgramEnd::ByItself);
     assert_eq!(chat.view().phase, Phase::AtRest);
 
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.updates(json!({ "sessionUpdate": "tool_call", "toolCallId": "a", "title": "Read" }));
     chat.ends(ProgramEnd::ByItself);
@@ -258,13 +258,13 @@ fn a_program_that_ends_by_itself_breaks_a_turn_and_not_a_rest() {
 
 #[test]
 fn the_rows_stay_when_the_program_starts_again() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat.says("Lit.");
     chat.ends_turn("end_turn");
     chat.ends(ProgramEnd::Asked);
     let session = SessionId::new(SESSION);
-    chat.begin(beginning(Resume::Session(session), Asking::ByTheRules));
+    chat.begin(beginning(Resume::Session(session), Asking::ByTheRule));
     chat.updates(chunk("user_message_chunk", "Go."));
     chat.updates(chunk("agent_message_chunk", "Lit."));
     chat.opens();
@@ -279,7 +279,7 @@ fn the_rows_stay_when_the_program_starts_again() {
 
 #[test]
 fn a_line_that_was_not_written_fails_its_turn() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     let written = chat.effects.iter().rev().find_map(|effect| match effect {
         Effect::Write(AtlasSaid::Calls { id, .. }) => Some(*id),

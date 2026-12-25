@@ -1,15 +1,22 @@
-//! Conversations with an agent: the lines of the agent protocol, the client that speaks it, and the
-//! state of one conversation. Nothing here starts a program or judges a question, and no command
-//! reaches a conversation yet: those of the app still run in the page.
+//! Conversations with an agent: the lines of the agent protocol, the client that speaks it, the state
+//! of one conversation, and the task that holds it. The app starts the program, judges a question and
+//! keeps the undo, as each conversation's [`Host`]. No command reaches one yet: those of the app still
+//! run in the page.
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
+mod actor;
 mod conversation;
 mod limits;
 mod protocol;
 
+pub use actor::{
+    AllowTaken, CallMay, ConversationHandle, Found as JudgeFound, FromProgram, Gone, Held, Host,
+    JudgedAnswer, Judging, PersonAnswer, ProgramLines, Rest, Says, TurnTerms, UndoStep, UndoTaken,
+    WhatTurnDid, hold,
+};
 pub use conversation::{
-    Adapter, AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Asking, Author, Beginning,
+    Adapter, AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Author, Beginning,
     CallDoes, CallOutput, CallPatch, CallRow, CallState, Card, Change, Closing, ContextFill,
     Conversation, Effect, EndBecause, EndedEarly, EndedRequest, Followed, Found, HolderRemark,
     Judged, LimitUse, Limits, LogNote, Memory, ModeAdvice, ModeKind, ModesBefore, MovedInto,
@@ -39,3 +46,4 @@ pub use protocol::wire::{
     SlashCommand, SlashCommands, StdioServer, StopReason, SystemPrompt, TerminalShown, ToolCall,
     ToolCallId, ToolContent, ToolKind, ToolStatus, TurnEnded, Unknown, Unread, Withdrawal,
 };
+pub use turn_judge::Asking;

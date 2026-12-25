@@ -1,5 +1,6 @@
 //! A turn: from a request, or from the program going on by itself, to its end.
 
+use std::fmt;
 use std::time::Instant;
 
 use super::Conversation;
@@ -15,6 +16,12 @@ use crate::protocol::wire::{PromptBlock, StopReason, TurnEnded};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TurnId(pub(super) u64);
+
+impl fmt::Display for TurnId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenedBy {

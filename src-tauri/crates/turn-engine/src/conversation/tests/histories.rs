@@ -6,7 +6,7 @@ use super::*;
 fn loading(remembered: Vec<Remembered>) -> Chat {
     let mut chat = Chat::new(claude());
     let session = SessionId::new(SESSION);
-    let mut beginning = beginning(Resume::Session(session), Asking::ByTheRules);
+    let mut beginning = beginning(Resume::Session(session), Asking::ByTheRule);
     beginning.remembered = remembered;
     chat.begin(beginning);
     chat
@@ -120,7 +120,7 @@ fn an_answer_that_ended_early_is_marked_again() {
 
 #[test]
 fn a_turn_that_ended_early_is_remembered_by_its_words_and_repeat() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     for _ in 0..2 {
         chat.asks("Go.");
         chat.stops();

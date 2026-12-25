@@ -92,7 +92,16 @@ const FAMILY: [(&str, &[&str]); 46] = [
     // Reads and writes lines: the pipe they cross is not its own.
     (
         "turn-engine",
-        &["iso-time", "serde", "serde_json", "whole-characters"],
+        &[
+            "actor-kit",
+            "iso-time",
+            "serde",
+            "serde_json",
+            "tokio",
+            // A turn's mandate is held with the turn, and an allow is checked as its line is written.
+            "turn-judge",
+            "whole-characters",
+        ],
     ),
     (
         "turn-judge",

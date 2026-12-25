@@ -4,7 +4,7 @@ use super::programs::{claude_opens_in, tasks_told};
 use super::*;
 
 fn working() -> Chat {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     chat
 }
@@ -157,7 +157,7 @@ fn a_figure_that_is_none_leaves_the_one_before_it() {
 fn commands_are_shown_once_each_also_the_ones_told_before_the_load_answers() {
     let mut chat = Chat::new(programs::claude());
     let session = SessionId::new(SESSION);
-    chat.begin(beginning(Resume::Session(session), Asking::ByTheRules));
+    chat.begin(beginning(Resume::Session(session), Asking::ByTheRule));
     chat.updates(
         json!({ "sessionUpdate": "available_commands_update", "availableCommands": [
         { "name": " review ", "description": "  " }, { "name": "review" }, { "name": "" },
@@ -224,14 +224,14 @@ fn a_new_program_has_told_nothing_of_the_one_before() {
     assert_eq!(chat.view().plan, None);
     assert_eq!(chat.view().waits_for, WaitsFor::default());
     chat.opens_as = claude_opens_in("plan");
-    chat.begin(beginning(Resume::New, Asking::ByTheRules));
+    chat.begin(beginning(Resume::New, Asking::ByTheRule));
     chat.opens();
     assert_eq!(chat.view().mode, Some(mode("plan")));
 }
 
 #[test]
 fn what_only_the_holder_knows_is_a_row_too() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.conversation.remark(HolderRemark::UndoNotReady);
     chat.take();
     assert_eq!(

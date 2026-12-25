@@ -23,3 +23,8 @@ pub(crate) const CALLED_FILES: usize = 2000; // not a budget: as many as one que
 pub(crate) const CALLED_FILE_BYTES: usize = 1024; // not a budget: the longest path the open folder reads
 pub(crate) const PLAN_ENTRIES: usize = 100; // not a budget: a longer plan is no plan a person follows
 pub(crate) const PLAN_ENTRY_LETTERS: usize = 2000; // not a budget: as for the entries
+
+/// What waits for a conversation before whoever sends it waits too. The conversation takes each at
+/// once, so more of them wait only while its task gets no thread.
+pub(crate) const WAITING_COMMANDS: usize = 64; // not a budget: a person and one host send them
+pub(crate) const WAITING_LINES: usize = 8; // not a budget: as many of the longest line as may be held at once

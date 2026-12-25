@@ -8,11 +8,11 @@ use super::cards::{
     Ruling, Subject, allow_once, kind_of,
 };
 use super::effect::Effect;
-use super::modes::Asking;
 use super::remark::{Refusal, Remark};
 use super::view::Change;
 use crate::protocol::question::Question;
 use crate::protocol::wire::{OptionId, OptionKind};
+use turn_judge::Asking;
 
 impl Conversation {
     pub(super) fn asked(&mut self, question: Arc<Question>) {

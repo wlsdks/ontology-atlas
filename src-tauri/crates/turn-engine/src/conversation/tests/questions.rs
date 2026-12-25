@@ -3,7 +3,7 @@
 use super::*;
 
 fn asking_turn() -> (Chat, AskId) {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.asks("Go.");
     let ask = chat.wants_to_write(7, "one.txt");
     (chat, ask)
@@ -275,7 +275,7 @@ fn a_question_that_offers_no_answer_is_refused_and_not_left_open() {
 
 #[test]
 fn a_question_after_a_stop_of_the_programs_own_turn_repeats_the_stop() {
-    let mut chat = resting(Asking::ByTheRules);
+    let mut chat = resting(Asking::ByTheRule);
     chat.hear(programs::state_told("running"));
     chat.stops();
     chat.hear(json!({
