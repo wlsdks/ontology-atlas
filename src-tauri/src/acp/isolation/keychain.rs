@@ -1,6 +1,7 @@
-//! The macOS `security` program, through which the agent sign-in's keychain items are looked up,
-//! written and deleted, and the verbs it is given. This file alone spells either: only a build
-//! that is not a test names the program, so a test build's keychain commands run a stand-in.
+//! The macOS `security` program, through which the keychain item of Atlas's own Claude folder is
+//! looked up and deleted, and the verbs it is given. No call asks for a secret or writes one. This
+//! file alone spells the program or a verb: only a build that is not a test names the program, so a
+//! test build's keychain commands run a stand-in.
 //! `tests.rs` scans the crate's source for the name or a verb in any other string literal.
 
 #[cfg(target_os = "macos")]
@@ -10,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_exit, bounded_success};
 
 /// A command for the real program; its arguments say which item and what to do with it. By its whole
-/// path: a program of the same name earlier in the PATH would be handed the login.
+/// path: a program of the same name earlier in the PATH could say that a deletion worked.
 #[cfg(all(target_os = "macos", not(test)))]
 pub(super) fn keychain_command() -> std::process::Command {
     std::process::Command::new("/usr/bin/security")
@@ -19,13 +20,42 @@ pub(super) fn keychain_command() -> std::process::Command {
 #[cfg(all(target_os = "macos", test))]
 pub(super) use test_support::keychain_command;
 
-/// Prints the attributes of a generic password item, or with `-w` its secret.
+/// The items in which Claude Code keeps the sign-in of `config_dir`: `Claude Code-credentials-<first
+/// 8 hex of sha256(folder)>`; a test pins the measured values.
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn sign_in_items(config_dir: &std::path::Path) -> Vec<String> {
+    items_named("Claude Code-credentials-", config_dir)
+}
+
+/// Every item Claude Code may keep for `config_dir`: the sign-in, and the API key that a Console
+/// sign-in of an earlier Atlas left under the folder's own name.
+#[cfg(target_os = "macos")]
+pub(super) fn items_of_folder(config_dir: &std::path::Path) -> Vec<String> {
+    let mut items = sign_in_items(config_dir);
+    items.extend(items_named("Claude Code-", config_dir));
+    items
+}
+
+/// Claude Code hashes the composed (NFC) form of the folder's path. Earlier versions of Atlas hashed
+/// the bytes as they are, so a home folder with a decomposed name has a second item to look for.
+#[cfg(any(target_os = "macos", test))]
+fn items_named(prefix: &str, config_dir: &std::path::Path) -> Vec<String> {
+    use sha2::{Digest, Sha256};
+    let as_it_is = config_dir.to_string_lossy();
+    let composed = vault_document::nfc(&as_it_is);
+    let mut items: Vec<String> = [composed.as_ref(), as_it_is.as_ref()]
+        .map(|path| {
+            let digest = crate::lower_hex::lower_hex(&Sha256::digest(path.as_bytes()));
+            format!("{prefix}{}", &digest[..8])
+        })
+        .into();
+    items.dedup();
+    items
+}
+
+/// Prints the attributes of a generic password item.
 #[cfg(target_os = "macos")]
 pub(super) const FIND_ITEM: &str = "find-generic-password";
-
-/// Writes a generic password item; with `-U` it replaces one of the same service and account.
-#[cfg(target_os = "macos")]
-pub(super) const ADD_ITEM: &str = "add-generic-password";
 
 /// Deletes a generic password item.
 #[cfg(target_os = "macos")]
@@ -98,17 +128,6 @@ pub(super) fn delete_items(service: &str, limit: Duration) -> Result<(), NotDele
         Lookup::Absent => Ok(()),
         Lookup::Present => Err(NotDeleted::Refused),
         Lookup::Unanswered => Err(NotDeleted::Unanswered),
-    }
-}
-
-/// Deletes the item `arguments` name where a session start tidies up: nobody waits on the outcome, so
-/// a keychain that asks for a password costs the start no more than one lookup.
-#[cfg(target_os = "macos")]
-pub(super) fn tidy_away(arguments: &[&str]) {
-    let mut delete = keychain_command();
-    delete.arg(DELETE_ITEM).args(arguments);
-    if !bounded_success(delete, KEYCHAIN_PROBE_TIMEOUT) {
-        log::info!("acp keychain: an unused app-scoped item was not deleted");
     }
 }
 

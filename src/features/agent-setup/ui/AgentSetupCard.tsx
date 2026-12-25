@@ -1,10 +1,12 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, Circle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button } from '@/shared/ui';
+import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
+import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -32,8 +34,8 @@ export function AgentSetupCard({
   removed = null,
   onRemoved,
   onRemoveCutOff,
-  onFacts,
   opensOnRequest = false,
+  signsInOnAgents = false,
   deps,
   className,
 }: {
@@ -51,23 +53,21 @@ export function AgentSetupCard({
   removed?: RemovedSetup | null;
   onRemoved?: (removed: RemovedSetup | null) => void;
   onRemoveCutOff?: () => void;
-  /** The plan's facts, for what the page says beside this card. */
-  onFacts?: (facts: SetupPlan['facts']) => void;
   /** A press on the map for this setup opens the sheet here. */
   opensOnRequest?: boolean;
+  /** Beside a chat, where Claude will answer: the card ends in the way to Agents, where people sign in. */
+  signsInOnAgents?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
 }) {
   const t = useTranslations('agentSetup');
   const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, onRemoveCutOff, deps });
   const titleId = useId();
+  const [choosing, setChoosing] = useState(false);
   const { plan } = setup;
   /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */
   const phase: SetupPhase =
     setup.phase.kind === 'offer' && plan?.lastFailure && !removed && !setup.removeError ? { kind: 'failed', error: plan.lastFailure } : setup.phase;
-  useEffect(() => {
-    if (plan) onFacts?.(plan.facts);
-  }, [plan, onFacts]);
   const sheetRequested = useSheetRequested(runtimeId) && opensOnRequest;
   const { openSheet } = setup;
   useEffect(() => {
@@ -81,23 +81,36 @@ export function AgentSetupCard({
   /* What Remove left behind may no longer count as installed, and its reason must stay readable. */
   const removal =
     (removable || removeOnly) && !underWay && (removed || plan?.facts.atlasInstalled || setup.removeError || removing) ? (
-      <AgentRemoval plan={plan} removing={removing} waitsForKeychain={setup.waitsForKeychain} error={setup.removeError} removed={removed} onRemove={setup.remove} />
+      <AgentRemoval plan={plan} removing={removing} waitsForKeychain={setup.waitsForKeychain} error={setup.removeError} removed={removed} onRemove={setup.remove} onSignOut={setup.signOut} signingOut={setup.signingOut} />
     ) : null;
   if (removeOnly) return removal;
   if (inPlaceOfOffer && phase.kind !== 'waiting' && phase.kind !== 'installing') {
     return (
       <>
         {inPlaceOfOffer({
-          signIn: setup.signIn,
-          disabled: removing,
-          note: phase.kind === 'notFinished' ? <StatusLine>{t('signIn.notFinished')}</StatusLine> : null,
+          signIn: () => setChoosing(true),
+          disabled: removing || choosing,
+          note: phase.kind === 'notFinished' || choosing ? (
+            <div className="grid min-w-0 gap-2">
+              {phase.kind === 'notFinished' ? <StatusLine>{t(phase.oldKept ? 'signIn.oldKept' : 'signIn.notFinished')}</StatusLine> : null}
+              {choosing ? (
+                <SignInWays
+                  disabled={removing}
+                  onChoose={(way) => {
+                    setChoosing(false);
+                    setup.signIn(way);
+                  }}
+                />
+              ) : null}
+            </div>
+          ) : null,
         })}
         {removal}
       </>
     );
   }
   if (phase.kind === 'ready' && !onOpenChat) return removal;
-  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : phase.kind === 'ready' ? 'titleReady' : 'title';
+  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : phase.kind === 'ready' ? 'titleReady' : signsInOnAgents ? 'title' : 'titleOnAgents';
   return (
     <>
       <section
@@ -134,7 +147,12 @@ export function AgentSetupCard({
                 {t('card.account')}
               </p>
             )}
-            <Next phase={phase} setup={setup} />
+            {signsInOnAgents && (phase.kind === 'signIn' || phase.kind === 'notFinished' || phase.kind === 'waiting') ? (
+              <>
+                {phase.kind === 'waiting' ? null : <StatusLine>{t('inAgents.why')}</StatusLine>}
+                <div className="pt-1"><ConnectInAgents runtimeId={runtimeId} /></div>
+              </>
+            ) : <Next phase={phase} setup={setup} />}
           </>
         )}
         <AgentSetupSheet plan={plan} open={setup.sheetOpen} onInstall={setup.install} onCancel={setup.closeSheet} />
@@ -200,18 +218,17 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
     case 'offer':
       return action(t('card.setUp'), setup.openSheet);
     case 'signIn':
-      return action(t('signIn.action'), setup.signIn);
     case 'notFinished':
       return (
         <>
-          {line(t('signIn.notFinished'))}
-          {action(t('signIn.action'), setup.signIn)}
+          {line(t(phase.kind !== 'notFinished' ? 'ownSignIn.why' : phase.oldKept ? 'signIn.oldKept' : 'signIn.notFinished'))}
+          <SignInWays onChoose={setup.signIn} />
         </>
       );
     case 'waiting':
       return action(
         t('signIn.again'),
-        setup.signIn,
+        setup.signInAgain,
         'outline',
         setup.endingSignIn,
         <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" disabled={setup.endingSignIn} onClick={setup.cancelSignIn}>

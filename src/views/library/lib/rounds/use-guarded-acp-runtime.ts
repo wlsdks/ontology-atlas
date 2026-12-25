@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { isGuardedRuntime } from "@/features/acp-session";
+import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
 import { useAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
@@ -58,8 +59,16 @@ export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeSca
       .catch(() => {
         if (!cancelled) setScan({ status: "unknown" });
       });
+    // A run that ended for want of a sign-in works after one, with no restart.
+    const stopListening = onAcpRuntimesChanged(() => {
+      void detectAcpRuntimes({ probeLogin: true, force: true }).then(
+        (probed) => apply(probed, true),
+        () => { if (!cancelled) setScan({ status: "unknown" }); },
+      );
+    });
     return () => {
       cancelled = true;
+      stopListening();
     };
   }, [defaultRuntime, rootPath]);
   return scan;

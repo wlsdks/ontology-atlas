@@ -62,7 +62,7 @@ export function AgentChooseConnection({ open, chips, onPrefill }: { open: boolea
         <p id={headingId} className="sr-only">
           {t('choose.heading')}
         </p>
-        {onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} opensOnRequest /> : null}
+        {onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} opensOnRequest signsInOnAgents /> : null}
         <Disclosure summary={tSetup('card.other')} summaryTestId="vault-agent-other-ways">
           <div className="mt-2 flex flex-col gap-2">
             <ChatChoice
