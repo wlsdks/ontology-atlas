@@ -9,7 +9,8 @@ date: 2026-12-25
 # What a resident app costs while nobody looks at it
 
 How much memory and CPU may Atlas take when it opens by itself with the Mac? Atlas's own page took 586 MB when it was measured, and two launchers of other makers rest
-between 380 and 700 MB (S1). So the resting Atlas can hold no page at all. How little its native part can take is not known: no maker's figure that we may use says it.
+between 380 and 700 MB (S1). So the resting Atlas can hold no page at all. Without one it takes 11 MB, or 15 with its menu bar icon, and almost no CPU, measured on the owner's Mac on 2026-12-25 (below). Once a window has been
+open and is dropped, 42 MB stay, and WebKit leaves two helper processes behind that Atlas has to end itself.
 
 ## Findings
 
@@ -38,13 +39,43 @@ between 380 and 700 MB (S1). So the resting Atlas can hold no page at all. How l
 - An agent in Atlas's own chat ends when its page is gone (`src-tauri/src/lib.rs:1070-1086`). A task in a terminal is held by Rust.
 - `pnpm perf:app-open` already reads the footprint of the app and its page and an idle CPU over 60 s, with a limit of 0.5% (`scripts/perf/budgets.json`).
 
+## Measured on a Mac, 2026-12-25
+
+An Apple M5 Pro with 64 GB, macOS 27.3, on battery, with other sessions at work (load 6 to 10). The app was `main` at `e18d266591` as `pnpm walk` builds it: out of sight, an empty home, no link-time
+optimisation. Three edits for the trial were never committed: a start that makes no window, a way to drop and make one, and a plain page of the panel's size. Memory is the physical footprint and CPU the
+time of the process, both from `proc_pid_rusage`. No 8 or 16 GB Mac was at hand.
+
+| State | Memory | CPU of one core | Wakeups a second | Read |
+|---|---|---|---|---|
+| **No window ever made** | 11.3, 11.3 and 11.4 MB | 0.0006, 0.0006 and 0.0007% | 0.14 each | 10 minutes after 3 of rest, three copies side by side |
+| The same with the menu bar icon | 14.7 MB | 0.0015% | 0.2 | 45 s, once |
+| Window open, 2,000 documents | 826 MB: app 48, page 418, GPU 355, network 5 | not read | not read | once |
+| That window dropped, after 0.5 s | 401 MB: the page's process is gone | | | once |
+| after 30 s | 74 MB: app 43, GPU 27, network 4 | | | twice |
+| after 2 and 4 minutes | 46 MB: app 42, network 4 | | | once |
+| the app alone, once both helpers are ended | 42 MB | | | reckoned: they were ended in a small program and not yet in Atlas |
+| Panel's page alone, plain | 54 MB: app 20, page 17, GPU 12, network 5 | 0.01% without the app, whose figure held the trial's own driver | not read | 45 s, once |
+| The owner's installed Atlas 2.17.13, window open and still | 303 MB: app 47, page 208, GPU 44, network 4 | 0.02% | 2 | 30 s, once |
+
+- **The first row of the budget can be met**, with room. *Why so little:* without a window no folder is read, so no index, map or search model is held, and no page asks anything.
+- **A dropped window does not come back to that.** The app keeps 42 MB, which it took to hold the folder. That is under the gate of 60 MB and just over the goal of 40.
+- **WebKit's helpers outlive the page.** The GPU process went between 30 s and 2 minutes, the network process still stood after five and a half minutes, and a plain request to end (`SIGTERM`) did nothing to it. To be one process without WebKit 60 s after closing, Atlas has to end them.
+  `WKProcessPool` names the first (`_gpuProcessIdentifier`) and `WKWebsiteDataStore` ends the second (`_terminateNetworkProcess`); neither is a public call.
+  Tried in a small program of one page, five times: that call ended the network process and `SIGKILL` the GPU one, a page made afterwards worked, and a value the first page had stored a second before was kept each time.
+- **A panel is fast enough as a page.** From the call to the drawn page it took 74 to 82 ms in four openings, the first one included; the line was 400 ms. The window's page finished loading 61 ms after it was asked for again, without its folder.
+- **One list costs 0.06 s of CPU and 47 MB** (`claude agents --json`, 7 sessions). Every 10 s that is 0.6% of a core, over the gate of the second row by itself.
+- **A wait leaves a trace: silence.** The request is written to the session's file before the question stands, then nothing until it is answered. A session that waited had last written 30 minutes before; one that
+  worked had been quiet for 179 s. So silence is a reason to ask for the list and never a sign of a wait.
+- **macOS tells of a write at once:** 84 of 84 were told, the median 11 ms later, the worst 112 ms with a latency of 0.1 s and 1.5 s with one of 3 s.
+
+**Not measured:** the second row (what reads for three agents without a page does not exist yet), the third with the real panel, Activity Monitor's own columns, a start at login, and a home with real folders granted.
+
 ## What stays unproven
 
-- What Atlas's own main process takes on a Mac with no page. Nobody has measured it; it decides whether 60 MB can be met.
+- How a start at login is told from one by hand, and what macOS shows then. It needs a login item on the owner's Mac, and their word first.
 - What an empty page costs by itself. Raycast's makers wrote about it; their site is for a person to read here, so nothing from it stands in this note.
-- Whether macOS gives all of a page's memory back when the page is dropped, and how soon.
-- Whether Claude Code writes to its folder each time it stops to ask, which the plan to wake on a file change needs.
-- The figures above are the makers' own or a rival's. None was measured again.
+- What a home with many granted folders adds to a start without a window.
+- The figures of other apps are the makers' own or a rival's. None was measured again.
 
 ## Sources
 

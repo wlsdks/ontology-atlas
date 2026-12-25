@@ -31,7 +31,7 @@ Goals and gates are **proposed before any measurement**; slice 0 may tighten a g
 | **Three agents at work**, panel closed | 1, no WebKit | 60 MB, **100 MB** | 0.2%, **0.5%** | 5 | CPU 0.0 to 0.5 |
 | **Panel open** | 1 and the panel's page | 200 MB, **250 MB** | 1%, **3%** | none | back to a row above within 60 s of closing |
 
-*Why these.* Atlas's page took 586 MB with 2,000 documents, and two other launchers rest at 380 to 700 MB, one of them on Tauri as Atlas is; so a page kept at rest breaks the first row. 60 MB itself is a guess until the main process is measured. The agents, their builds and
+*Why these.* Atlas's page took 586 MB with 2,000 documents, and two other launchers rest at 380 to 700 MB, one of them on Tauri as Atlas is; so a page kept at rest breaks the first row. 60 MB was a guess; slice 0 read 11 MB with no window yet made, 15 with the icon, and 42 MB after one was closed, so the gate stays and is not loosened. The agents, their builds and
 tests are not in the budget: they are the person's work, and the panel names them apart. The open window keeps its own [budget](2026-11-20-performance-strategy.md).
 
 ## Today
@@ -50,7 +50,7 @@ Read at `cb5e9c1c58`; the places are in the research.
 
 1. **Two ways to start.** At login Atlas gets an argument and makes the icon, the native menu and the holder of the tower's answer, and nothing else. The window is taken out of the start and made when it is asked for. Folders, the index,
    the search model and the checks of a start wait for the first window or the first agent.
-2. **The page is given back.** Closing the window saves the place and the unsent words in Rust, then drops the page. It stays only while one of Atlas's own chats is at work in it, and goes when that ends. The panel is made on opening
+2. **The page is given back.** Closing the window saves the place and the unsent words in Rust, then drops the page and ends WebKit's two helper processes, which otherwise stay for minutes. It stays only while one of Atlas's own chats is at work in it, and goes when that ends. The panel is made on opening
    and dropped 60 s after closing.
 3. **Woken, not asking.** macOS tells of changes in the folders where Claude Code keeps its sessions. A session at work writes all the time; one that stops to ask goes quiet. So the list is asked 3 s after a session went quiet, then after
    30 s and 5 minutes if it stays quiet, never oftener than every 10 s. A task Atlas started speaks through its hook and needs no list. With no session, nothing is asked at all.
@@ -111,3 +111,4 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
 ## Revisions
 
 - 2026-12-25: first draft.
+- 2026-12-25: slice 0 read ([figures](../research/2026-12-25-what-an-app-costs-while-nobody-looks.md)). The first row can be met; WebKit's helpers have to be ended by Atlas. A start at login and the second row are still to read.

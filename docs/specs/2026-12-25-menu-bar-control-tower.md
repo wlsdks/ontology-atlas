@@ -55,6 +55,9 @@ Work goes on where nobody looks, the only window that knows must stay open, and 
 | **One item, one panel** | an answer in one look, depth on a press | **chosen** |
 
 A crowded bar hides items, so **everything in the panel is also in the window**, and the item can be hidden. **The belief that would sink it:** waits are rare. *Probe, before slice 1:* on the owner's Mac, count in the last 14 days of session files the permission questions that stood for over 2 minutes. *Pass:* 3 or more on at least 7 days. Below it, slice 3 goes first.
+*Tried on 2026-12-25: it cannot be counted.* Of 13 days with prompts, one still has all its session files (12-25) and four have some; the rest are gone from the disk. The files say who allowed a
+command, and 39 requests were answered by a person. Over 2 minutes stood at most 5 on 12-24 and at most 9 on 12-25, trial folders left out. *At most*, since for a helper agent's command only its end is
+written, so the time it ran is in the figure; with the start known it is 1. So the belief is neither held up nor sunk, and slice 1 goes on. The tower keeps this count itself from its first day.
 
 ## What is hard to copy
 
@@ -168,6 +171,29 @@ Website: none
 | 5. Two agents, one feature | shared files, in the feature's name, before the merge; more as M1 and M2 are met | own spec |
 | 6. One line from anywhere; Codex; sessions started elsewhere | the tower for all agents | own specs, a decision for each new reading |
 
+### Slice 0, read on 2026-12-25
+
+Figures: [at rest](../research/2026-12-25-what-an-app-costs-while-nobody-looks.md) and [the hook](../research/2026-12-25-control-towers-for-agents.md). Atlas at rest takes 11 MB, 15 with its icon, and 0.0006% of a core; after a closed window it
+would take 42 MB, once WebKit's helpers are ended. A page as panel is drawn in 80 ms. A question stays open in the terminal while a hook waits. **Open:** the panel's keyboard, closing and full screen, and a file dropped on the icon, which need the owner's
+hand for two minutes. Until then the panel is not built, and the native menu stays possible.
+
+### Slice 1 in pull requests
+
+Each is small and lands alone. Up to the last, everything stands behind one build flag, as Work did before it opened, so nobody meets half of it.
+
+| | Holds | Ends when |
+|---|---|---|
+| 1 | the tower's answer as a crate of its own: what each source last said goes in; one state, one sentence's facts and the rows come out | criteria 1 and 3 as Rust tests |
+| 2 | what wakes it: changes in the session folders, then the list after 3 s, 30 s and 5 minutes of silence, over every granted project. With a decision record: today the list is read only while a screen that shows it is visible (`236a2b21`, `a4745bcf`, `surface-exceptions-workshop.md`) | no fixed clock; the second row of the budget on scripted sessions |
+| 3 | `pnpm perf:app-open -- --rest`, its rows in `budgets.json` and the release check | it fails on a page or a clock put in on purpose |
+| 4 | the page given back: its place and unsent words kept by Rust, the time of the next schedule in Rust, WebKit's helpers ended, a start with no window | criterion 2 and *Atlas at rest* 1, 2 and 4 |
+| 5 | the compass in five states and the native menu, both from the answer | the icon changes only with the state |
+| 6 | the panel, or a longer menu if the trial by hand fails | keyboard, VoiceOver, light and dark; a `product-designer` that did not draw it |
+| 7 | closing without ending, the quit that names agents, one notice after 5 minutes | criteria 2 and 5 |
+| 8 | opening with the Mac, its line and its switch; the flag goes | criterion 4 on the owner's Mac |
+
+If the first row of the budget is missed after 4, neither 7 nor 8 ships.
+
 ## Acceptance criteria
 
 1. **Nobody waits unseen.** Given two granted projects and the window closed, when a session of the one not in front waits, then the icon shows it within 12 s and the row names its project. *Rust test and a walk of the built app, new.*
@@ -198,3 +224,4 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 ## Revisions
 
 - 2026-12-25: first draft; then the owner's decisions; then *Unopened, it still works*, from the owner's words that day; then the cost at rest as a gate.
+- 2026-12-25: the probe on waits tried and found not countable; slice 0 read, but for what needs a hand; slice 1 split into eight pull requests.
