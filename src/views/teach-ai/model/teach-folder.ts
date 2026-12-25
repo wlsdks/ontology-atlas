@@ -113,6 +113,8 @@ export class JobNameTaken extends Error {}
 export type ToKeep =
   | { kind: 'answer'; words: string; settled: Settled; typed: string }
   | { kind: 'wrong'; caseId: number; about: string; words: string }
+  /** A rule no case asked for. */
+  | { kind: 'add'; about: string; words: string }
   | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled; typed: string }
   | { kind: 'sentence' };
 
@@ -714,7 +716,7 @@ export class TeachFolder {
     const changesResults = said.kind !== 'sentence' && !isResigned;
     const isSentence = said.kind === 'correct' && said.rule.isJobSentence;
     const touch: Touch = {
-      all: said.kind === 'wrong' || isSentence,
+      all: said.kind === 'wrong' || said.kind === 'add' || isSentence,
       blank: said.kind === 'answer' ? asked?.key : said.kind === 'correct' ? blankKey(said.rule.about) : null,
       rule: replaced?.number ?? null,
     };
@@ -855,6 +857,7 @@ function typedWords(work: JobWork, said: ToKeep, by: SaidBy): KeptWrite['typed']
   switch (said.kind) {
     case 'answer': return work.asked && { key: draftKey({ kind: 'ask', key: work.asked.key }), words: said.typed, decider };
     case 'wrong': return { key: draftKey({ kind: 'wrong', caseId: said.caseId }), words: said.words, decider };
+    case 'add': return { key: draftKey({ kind: 'add' }), words: said.words, decider };
     case 'correct': return { key: draftKey({ kind: 'correct', rule: said.rule.number }), words: said.typed, decider };
     case 'sentence': return null;
   }
@@ -888,6 +891,7 @@ function saidWords(work: JobWork, said: ToKeep): SaidWords | null {
     case 'answer': return work.asked && { about: work.asked.about, question: work.asked.question, words: said.words };
     case 'correct':
     case 'sentence': return null;
+    case 'add':
     case 'wrong': return { about: said.about, question: null, words: said.words };
   }
 }

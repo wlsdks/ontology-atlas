@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { AcpChatPanel, stopConversationTurn } from '@/widgets/acp-chat-panel';
 
-import { JOB_TALK_APPENDIX, talkKey, withTold, type Talk } from '../model/job-talk';
+import { jobTalkAppendix, talkKey, withTold, type Talk } from '../model/job-talk';
 import type { TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 
@@ -38,7 +38,7 @@ export function JobTalk({ folder, workId, job, talk, agent, runtimeId, isShown }
       runtimeId={runtimeId}
       runtimeLabel={agent.name}
       vaultRoot={folder.rootPath}
-      systemPromptAppendix={JOB_TALK_APPENDIX}
+      systemPromptAppendix={jobTalkAppendix(t('rules.add'))}
       askDoor={DESTINATION_ADDRESS.teach}
       mcpServers={agent.mcpServers}
       resumeLatest={false}

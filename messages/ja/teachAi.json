@@ -43,6 +43,9 @@
   "rules": {
     "count": "決めたルール{count}件",
     "first": "最初に書いた言葉",
+    "add": "ルールを追加",
+    "addPlaceholder": "例：5,000円未満は配送料300円",
+    "addedAbout": "自分で足したルール",
     "correct": "直す",
     "correctOne": "直す：{words}",
     "signed": "{name}、{day}",

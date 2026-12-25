@@ -117,7 +117,9 @@ Before the first job the panel holds one field and nothing else.
   not sent. The row then says whether the agent writes, waits for a permission or
   has answered. Each job has its own conversation, found again until Atlas quits;
   behind an open case it stays as it was, and removing the job stops its turn. It
-  masks nothing, and says so over the box. The row stands only while Claude is
+  masks nothing, and says so over the box. What a person settles there is not kept:
+  the agent is asked to name **Add a rule**, over the rules, which takes a rule no
+  case asked for and does the latest cases again. The row stands only while Claude is
   ready and the job has a file, because Claude reads the rules from there.
 - **The rules somewhere else.** **Copy all rules**, first under the open tab, puts
   every rule that stands on the clipboard with who decided it and the day, for a

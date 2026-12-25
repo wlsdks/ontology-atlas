@@ -43,6 +43,9 @@
   "rules": {
     "count": "정한 규칙 {count}",
     "first": "처음 적은 말",
+    "add": "규칙 추가",
+    "addPlaceholder": "예: 5만원이 안 되면 배달비 3천원",
+    "addedAbout": "직접 더한 규칙",
     "correct": "고치기",
     "correctOne": "고치기: {words}",
     "signed": "{name}, {day}",

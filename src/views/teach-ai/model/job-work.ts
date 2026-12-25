@@ -64,8 +64,8 @@ export interface WorkRun {
   isFirst: boolean;
 }
 
-/** The panel a person opened over the question: a wrong result, or a rule to correct. */
-export type OpenPanel = { kind: 'wrong'; caseId: number } | { kind: 'correct'; rule: number };
+/** The panel a person opened over the question: a wrong result, a rule to correct, or a new one. */
+export type OpenPanel = { kind: 'wrong'; caseId: number } | { kind: 'correct'; rule: number } | { kind: 'add' };
 
 /** How a blank was settled here: with words, or as one that differs each time. */
 export type Settled = { words: string } | 'differs';
@@ -139,8 +139,12 @@ export const newCase = (id: number, text: string, press = 0): TaughtCase => ({
 });
 
 export const draftKey = (panel: OpenPanel | { kind: 'ask'; key: string }): string => {
-  if (panel.kind === 'ask') return `ask:${panel.key}`;
-  return panel.kind === 'wrong' ? `wrong:${panel.caseId}` : `correct:${panel.rule}`;
+  switch (panel.kind) {
+    case 'ask': return `ask:${panel.key}`;
+    case 'wrong': return `wrong:${panel.caseId}`;
+    case 'correct': return `correct:${panel.rule}`;
+    case 'add': return 'add';
+  }
 };
 
 /** The cases of the latest press: the ones a question, a new rule and the count of results are about. */

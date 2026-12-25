@@ -251,6 +251,13 @@ describe('an answer', () => {
     expect(turns).toHaveLength(2);
   });
 
+  it('does the latest cases again after a rule no case asked for, and takes it back with its words', async () => {
+    const { folder, work, turn } = await tried();
+    const kept = await folder.keep(work().id, { kind: 'add', about: 'Added by hand', words: 'Delivery is $3' }, OWNER);
+    expect(numbersOf(await turn(1))).toEqual([1, 2]);
+    expect(kept).toMatchObject({ typed: { key: 'add', words: 'Delivery is $3' } });
+  });
+
   it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
     const { folder, work, turn } = await tried();
     const progress = () => progressOf(work());

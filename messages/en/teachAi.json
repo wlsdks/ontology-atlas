@@ -43,6 +43,9 @@
   "rules": {
     "count": "Rules {count}",
     "first": "First description",
+    "add": "Add a rule",
+    "addPlaceholder": "For example: under $50, delivery is $3",
+    "addedAbout": "Added by hand",
     "correct": "Correct",
     "correctOne": "Correct: {words}",
     "signed": "{name}, {day}",

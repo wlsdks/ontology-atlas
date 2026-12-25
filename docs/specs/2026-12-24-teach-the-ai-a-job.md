@@ -83,8 +83,8 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 7. [1] When they come back, the last job used is open with its field ready. The other jobs are tabs beside it, last used first.
 8. [1] When they correct a rule, the new words replace the old, which stay in the file, and the cases on screen are done again. [2] A job can
    be renamed or removed, and either can be undone.
-9. [3] When they press **Do this in {agent}**, the app's own conversation opens in the folder with the job's name typed and not sent. The
-   page also says, in one line, that Claude opened in this folder can be asked for the job by name.
+9. [3] When they press **Hand over in a conversation**, the app's own conversation opens beside the rules with the job's name typed and not
+   sent, and says in one line that Claude in this folder follows the rules when the job is named. **Copy all rules** serves an AI elsewhere.
 10. [3] When an agent meets something the job's file does not settle, it says so in its answer; it cannot write to the file. The person
     settles it on the page.
 11. [4] When a work document in Organization has no taught job, it offers **Teach this**, which fills the field with that record's quoted
@@ -262,3 +262,16 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   removed while it worked came back byte for byte with its results. Found and fixed before landing: a removal whose Undo was never offered
   when the folder's list was read before the removal had answered; an Undo announced as somebody else's change where macOS holds a Korean file
   name decomposed; a refusal that gave no reason and could not succeed on a second press; a question silent about parts nobody could read.
+- 2026-12-25: slice 3 is built. The conversation stands where a letter stands, as one more row of the list, so the rules stay in view while
+  the agent works by them; a side panel would have been a second thing to close. Each job has its own, because one customer's file must not
+  reach another job. Text already in the paste field does not go along: the page masks numbers there and a conversation does not.
+- 2026-12-25: the words were measured, with Claude in Korean on a café's quote job. **Copied text**, 20 runs in a chat that sees no folder:
+  every sum was right, but the rules alone promised an undecided delivery date in 4 of 5 answers and marked blanks in 2 of 10; under a first
+  sentence that asks for blanks, 0 of 5 and 10 of 10. **Typed line**, 30 runs in the folder: "do not guess what is not decided" still
+  promised the date in 4 of 10, because the agent read a delivery fee as a yes; "do not guess, not even whether it is possible" in 0 of 10.
+  **Files**, 16 runs: a CSV would have raised 1 to 5 questions about a shell command and a spreadsheet 2 to 4; told that the person is no
+  engineer and to use its file tools, 0 and 1. Other languages and Codex were not measured.
+- 2026-12-25: **Add a rule** stands over the rules. An agent in a conversation asks what the rules leave open, and without a case on the page
+  the answer had no way into the file, so the next conversation would have asked again.
+- 2026-12-25: used in the app, the conversation came back blank after a look at another job: a conversation the agent does not list gave way
+  to the folder's latest, which may be another job's. It is now opened by its own id, or a blank one says that it could not be.

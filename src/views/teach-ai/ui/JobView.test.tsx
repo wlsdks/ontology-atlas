@@ -108,6 +108,22 @@ it('holds no words of a rule that was only looked at', () => {
   expect([work.panel, work.drafts]).toEqual([null, {}]);
 });
 
+it('takes a rule no case asked for, and keeps the words when that is called off', () => {
+  const keep = vi.fn(() => Promise.resolve(null));
+  show([], { jobPath: 'q.md', file: 'there' }, { keep });
+  const press = screen.getByTestId('teach-add-rule');
+  fireEvent.click(press);
+  const field = () => screen.getByRole('textbox', { name: words.rules.add });
+  fireEvent.change(field(), { target: { value: 'Delivery is $3' } });
+  fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
+  expect(press).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(press);
+  expect(field()).toHaveValue('Delivery is $3');
+  fireEvent.change(screen.getByRole('textbox', { name: words.ask.sign }), { target: { value: 'Owner' } });
+  fireEvent.click(screen.getByTestId('teach-keep'));
+  expect(keep).toHaveBeenCalledWith('a', { kind: 'add', about: words.rules.addedAbout, words: 'Delivery is $3' }, { decidedBy: 'Owner', typedBy: 'Owner' });
+});
+
 it('opens the file that cannot be read, from its job and from the list of such files', () => {
   show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable' });
   fireEvent.click(screen.getByTestId('teach-open-file'));

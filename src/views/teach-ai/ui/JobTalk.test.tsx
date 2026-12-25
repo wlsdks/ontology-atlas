@@ -63,7 +63,7 @@ it('types the job by its name and the ban on guessing, sends nothing, and leaves
   expect(panel().prefillRequest?.text).toBe(`${words.line.replace('{job}', 'Quotes')}\n`);
   expect(panel().openingRequest).toBeUndefined();
   expect(panel().resumeLatest).toBe(false);
-  expect(panel().systemPromptAppendix).toContain('not an engineer');
+  expect(panel().systemPromptAppendix).toContain(`"${messages.teachAi.rules.add}"`);
   expect(row()).toHaveTextContent(words.unsent);
   expect([...open()]).toEqual([row()]);
   expect(screen.queryByTestId('teach-letter')).toBeNull();
