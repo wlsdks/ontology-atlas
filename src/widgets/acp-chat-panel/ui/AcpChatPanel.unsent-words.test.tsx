@@ -79,7 +79,8 @@ describe.each([['alone', undefined], ['in a panel that is kept', 'library:/vault
     ['the person is signed out', 'sign-in-needed', () => { bridge.refuseStart = 'sign-in-needed'; }],
     ['the agent does not end', 'failed to end 7', () => {
       bridge.stopping = Promise.reject(new Error('failed to end 7'));
-      bridge.stopping.catch(() => {});
+      // Refused before the panel waits for it, which no one would have handled until then.
+      void Promise.allSettled([bridge.stopping]);
     }],
   ])('returns to the box where %s', async (_why, _error, breaks) => {
     writeAskBeforeEveryWrite(true);
