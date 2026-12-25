@@ -76,7 +76,7 @@ This is everything a developer writes to give the page a new fact from the data 
 example is one of today's: what an agent program answered to a request about an organization's documents.
 
 ```rust
-// src-tauri/src/organization/operations/organization_job_answer.rs, without its imports
+// src-tauri/crates/vault-screens/src/organization/operations/organization_job_answer.rs, without its imports
 pub(crate) struct OrganizationJobAnswer;
 
 #[wire(input)]
@@ -128,7 +128,7 @@ impl Answers<OrganizationJobAnswer> for Reads {
 And one line in the domain's own list:
 
 ```rust
-// src-tauri/src/organization/operations.rs
+// src-tauri/crates/vault-screens/src/organization/operations.rs
 act_door::operations! {
     pub(crate) register for Reads;
     fetch organization_job::OrganizationJob;

@@ -1559,7 +1559,7 @@ pass the door (S10).
   - The judge's allow goes through the door as `request_answer` by a proof: a line says that the judge began
     it and by which rule, and never which file. The proof is made by the conversation and spent by one change.
   - What an agent would leave of a document in `organization/` or `deliverables/` is judged in Rust now
-    (`organization/agent_write.rs`), by the same rules as the page's.
+    (`vault-screens/src/organization/agent_write.rs`), by the same rules as the page's.
   - A reload of the page ends the undo of the page's own turns, and not of a conversation the app holds.
   - The tests press the acts as the page does, with a stand-in program and the app's own judge, undo and log.
     They found that a stop of a turn there never was hid every later stop.

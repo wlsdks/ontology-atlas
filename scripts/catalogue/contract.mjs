@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { isAreaManifest } from '../lib/area-crates.mjs';
+import { areaCrates, isAreaManifest } from '../lib/area-crates.mjs';
 
 export const CONTRACT = 'src/shared/contract';
 /** Of a feature that can leave whole, whose folder in the page is `folder`. */
@@ -17,12 +17,14 @@ const featureContract = (folder) => `src/features/${folder}/contract.ts`;
 const APP = 'src-tauri/src';
 const CRATES = 'src-tauri/crates';
 
-/** The five homes a domain can have. `module` is what an operation's file writes before a name of it. */
+/** The homes a domain can have. `module` is what an operation's file writes before a name of it. */
 export const appModule = (id) => ({ id, crate: 'ontology-atlas', module: `crate::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${id.replaceAll('-', '_')}`) });
 /** A part of an app module `of` that holds operations of its own. */
 const partOfModule = (of, id) => ({ id, crate: 'ontology-atlas', module: `crate::${of.replaceAll('-', '_')}::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${of.replaceAll('-', '_')}/${id.replaceAll('-', '_')}`) });
 export const composition = (id) => ({ id, crate: 'ontology-atlas', module: `crate::compositions::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/compositions/${id.replaceAll('-', '_')}`) });
 export const feature = (id) => ({ id, crate: 'ontology-atlas', module: `crate::features::${id.replaceAll('-', '_')}::`, contract: featureContract(id), ...filesIn(`${APP}/features/${id.replaceAll('-', '_')}`) });
+/** A module `id` of the crate `crate`, cut from the app with others, that holds operations of its own. */
+const partOfCrate = (crate, id) => ({ id, crate, module: `crate::${id.replaceAll('-', '_')}::`, ...filesIn(`${CRATES}/${crate}/src/${id.replaceAll('-', '_')}`) });
 export const ownCrate = (id, crate = id) => ({ id, crate, module: 'crate::', ...filesIn(`${CRATES}/${crate}/src`) });
 
 const filesIn = (folder) => ({ folder, list: `${folder}/operations.rs`, operations: `${folder}/operations` });
@@ -35,13 +37,14 @@ function areaDomain(root, name) {
   return /"src\/shared\/contract\/([\w-]+)\.ts"/.exec(read('src/operations/generated_types_tests.rs'))?.[1];
 }
 
-/** Where the code of each domain with an operation is: a module or a part of one, a composition or a feature of the app crate, or a crate. */
+/** Where the code of each domain with an operation is: a module or a part of one, a composition or a feature of the app crate, a crate, or a module of one cut from the app. */
 export function domains(root) {
   const folders = (parent) =>
     existsSync(path.join(root, parent)) ? readdirSync(path.join(root, parent), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name.replaceAll('_', '-')) : [];
   const modules = folders(APP);
   const parts = modules.filter((of) => of !== 'compositions' && of !== 'features').flatMap((of) => folders(`${APP}/${of.replaceAll('-', '_')}`).map((id) => partOfModule(of, id)));
-  return [...modules.map(appModule), ...parts, ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map((name) => ownCrate(areaDomain(root, name) ?? name, name))].filter((domain) => existsSync(path.join(root, domain.list)));
+  const partsOfCrates = areaCrates(root).flatMap((name) => folders(`${CRATES}/${name}/src`).map((id) => partOfCrate(name, id)));
+  return [...modules.map(appModule), ...parts, ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map((name) => ownCrate(areaDomain(root, name) ?? name, name)), ...partsOfCrates].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */

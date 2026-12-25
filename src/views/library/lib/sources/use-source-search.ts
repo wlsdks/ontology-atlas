@@ -7,7 +7,7 @@ import { sourceSearchPrefix } from './source-search-prefix';
 
 /**
  * Says which files a search may read and how far it is; reading and matching are the app's
- * (`src-tauri/src/source_search.rs`), which answers with each file's first passage and its count and
+ * (`src-tauri/crates/vault-screens/src/source_search.rs`), which answers with each file's first passage and its count and
  * keeps the text. Files are read on the first keystroke, never on folder open, inside the granted
  * folder; nothing is kept on disk or sent. Caps: 200 files and 20 MB from listing sizes.
  */

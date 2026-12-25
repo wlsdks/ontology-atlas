@@ -163,7 +163,7 @@ it("says the search was capped when the files had grown since they were listed",
   expect(result.current).toMatchObject({ phase: "ready", capped: true });
 });
 
-/** Recorded from the hook when it still matched here; `src-tauri/src/source_search_tests.rs` holds the matcher to it. */
+/** Recorded from the hook when it still matched here; `src-tauri/crates/vault-screens/src/source_search_tests.rs` holds the matcher to it. */
 it("plans, counts and captions the recorded queries as it did when it matched the text itself", async () => {
   const golden = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/source-search-golden.json"), "utf8")) as {
     files: Array<{ path: string; bytes?: number; base64?: string }>;

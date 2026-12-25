@@ -117,7 +117,7 @@ export const rules = [
     reason: 'the Unknowns screen or its reader changed — two e2e specs measure its pipeline row and long list',
     matches: [
       /^src\/views\/unknowns\//,
-      /^src-tauri\/(?:src\/open_vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,
+      /^src-tauri\/crates\/(?:vault-screens\/src\/open_vault|vault-document\/src)\/recorded_unknowns\.rs$/,
     ],
   },
   {
@@ -132,7 +132,7 @@ export const rules = [
       /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|request-verdict)\.ts$/,
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
       /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
-      /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,
+      /^src-tauri\/crates\/(?:vault-screens\/src\/organization|organization-documents\/src)\//,
     ],
   },
   {

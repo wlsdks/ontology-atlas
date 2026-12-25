@@ -23,7 +23,7 @@ itself.
 
 After it writes a whole note, the page now asks the open folder to compare itself with the disk, a
 check that existed for changes the watcher missed (`open_vault_check` in
-`src-tauri/src/open_vault/session.rs`). It answers with the note as it was saved. When the watcher
+`src-tauri/crates/vault-screens/src/open_vault/session.rs`). It answers with the note as it was saved. When the watcher
 speaks later, nothing is left to change. The button also says that it saves.
 
 ## What it saved

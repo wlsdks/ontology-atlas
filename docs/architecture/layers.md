@@ -318,9 +318,9 @@ module that is none of the named places fails with "a new domain starts as a cra
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
-`secrets` and `app_shell`; `llm`; what reads or keeps beside a vault
-(`connectors`, `source_text`); `git`;
-`gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`.
+`secrets` and `app_shell`; `llm`; what keeps beside a vault
+(`connectors`); `git`;
+`gray_area`; `acp`; `work_status`; `automations`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
 
@@ -343,7 +343,7 @@ built. The names are working names, settled as each leaves.
 | `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
 | `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
 | `gray-area` | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
-| `vault-screens` | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
+| `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
 | `automations` | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 
 *Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line

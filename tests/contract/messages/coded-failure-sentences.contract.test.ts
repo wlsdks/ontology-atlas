@@ -149,7 +149,7 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
     ],
   },
   {
-    where: 'src-tauri/src/organization/hand.rs',
+    where: 'src-tauri/crates/vault-screens/src/organization/hand.rs',
     argument: '&format!("organization-hand- ", refusal.code())',
     codes: () => {
       const crate = shipped(readFileSync(path.join(ROOT, 'src-tauri/crates/organization-documents/src/hand_write.rs'), 'utf8'));
@@ -157,7 +157,7 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
     },
   },
   {
-    where: 'src-tauri/src/organization/jobs.rs',
+    where: 'src-tauri/crates/vault-screens/src/organization/jobs.rs',
     argument: '&format!("organization-job- ", refusal.code())',
     codes: () => {
       const crate = shipped(readFileSync(path.join(ROOT, 'src-tauri/crates/organization-documents/src/rules_file.rs'), 'utf8'));

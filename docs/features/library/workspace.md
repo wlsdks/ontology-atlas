@@ -498,7 +498,7 @@ every width, and Escape does the same thing.
 
 **The source search keeps the text in the app** (2026-12-16). Typing in the Library's search
 also looks inside the sources the vault index does not read (CSV, DOCX, XLSX and HTML; at most
-200 files and 20 MB, in path order). `search_source_units` (`src-tauri/src/source_search.rs`) reads
+200 files and 20 MB, in path order). `search_source_units` (`src-tauri/crates/vault-screens/src/source_search.rs`) reads
 the files on the first keystroke, inside the granted folder, and answers each file's first passage
 and how many passages hold the words, in any letter case. Of a file's text only that passage reaches
 the screen, and of a passage over 2 KB only the part around the words. A file gives at most 20 MiB of
@@ -667,7 +667,7 @@ A PDF is not read: it opens with that said and with Finder. A PDF cut short in a
 mark after its last object and is named damaged (`source-damaged-pdf`), from its first 8 KB and last 1 MB alone,
 whatever its size; padding after the end is not damage. So is a DOCX or XLSX that is not one, and neither offers a page to be
 written; an empty file says it is empty. The app reads the one file in Rust, inside the folder already granted
-(`read_source_units`, `src-tauri/src/source_text.rs`), the text is stored nowhere and dropped when the
+(`read_source_units`, `src-tauri/crates/vault-screens/src/source_text.rs`), the text is stored nowhere and dropped when the
 reader closes, and nothing leaves the computer. The splitter is the `raw-source-text` crate, the one the MCP
 `read_source` tool reads with, so an address an agent cites is the address the app resolves; it verifies each ZIP
 entry's CRC-32, because what it renders is offered as the document's own words. A file over the 100 MiB read limit,
