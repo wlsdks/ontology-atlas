@@ -1,0 +1,170 @@
+//! An answer the program never got, and a program that ends with something still open.
+
+use serde_json::json;
+
+use super::played::{Played, still};
+use crate::ProgramEnd;
+use crate::actor::*;
+use crate::conversation::tests::beginning;
+use crate::conversation::{Closing, EndBecause, Phase, Resume, Standing, Trouble, TurnOutcome};
+use crate::limits::{JUDGE_ANSWER, STOP_ANSWER};
+
+const A_MOMENT: std::time::Duration = std::time::Duration::from_millis(5);
+
+async fn a_card(app: &mut Played, id: u64) {
+    app.wants_to_write(id).await;
+    drop(app.question());
+    app.settle().await;
+}
+
+#[test]
+fn a_stop_whose_answer_never_arrived_is_still_a_stop() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        let turn = app.asks("Go.").await;
+        a_card(&mut app, 7).await;
+        app.keeps_lines = Some(Vec::new());
+        app.handle.stop(turn);
+        app.settle().await;
+        tokio::time::sleep(STOP_ANSWER + A_MOMENT).await;
+        app.settle().await;
+        // The program is ended, and its writer lets the answer go before its end is told.
+        drop(app.keeps_lines.take());
+        app.settle().await;
+        let ended = FromProgram::Ended(ProgramEnd::Asked);
+        app.lines.tell(ended).await.unwrap();
+        app.settle().await;
+        assert_eq!(app.ended_programs, [EndBecause::StopUnanswered]);
+        assert_eq!(app.shown.phase, Phase::AtRest);
+        assert_eq!(app.shown.last_turn, Some(TurnOutcome::Stopped));
+    });
+}
+
+#[test]
+fn a_lost_answer_leaves_no_card_nobody_can_answer() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        // Asked outside a turn, so no end of a turn closes it.
+        a_card(&mut app, 6).await;
+        app.asks("Go.").await;
+        a_card(&mut app, 7).await;
+        let left = app.shown.cards.first().expect("a card").id;
+        app.loses_lines = true;
+        let last = app.shown.cards.last().expect("a card").id;
+        let refused = PersonAnswer {
+            ask: last,
+            option: agent_protocol::OptionId::new("reject"),
+            rest: Rest::Asks,
+        };
+        assert_eq!(app.handle.answer(refused).await, Ok(Answered::Taken));
+        app.settle().await;
+        assert!(app.shown.cards.is_empty());
+        assert_eq!(app.standing, Some(Standing::NoProgram));
+
+        app.wants_to_write(8).await;
+        assert!(app.question().is_none(), "nobody could answer the program");
+        assert!(app.shown.cards.is_empty());
+        let allowed = PersonAnswer {
+            ask: left,
+            option: agent_protocol::OptionId::new("allow"),
+            rest: Rest::Asks,
+        };
+        let closed = Answered::AlreadySo(Closing::ProgramEnded);
+        assert_eq!(app.handle.answer(allowed).await, Ok(closed));
+    });
+}
+
+#[test]
+fn a_program_that_died_is_not_said_to_have_missed_an_answer() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        a_card(&mut app, 7).await;
+        app.loses_lines = true;
+        app.person_answers("reject", Rest::Asks).await;
+        let ended = FromProgram::Ended(ProgramEnd::ByItself);
+        app.lines.tell(ended).await.unwrap();
+        app.settle().await;
+        let died = Phase::Broken {
+            trouble: Trouble::ProgramEnded,
+        };
+        assert_eq!(app.shown.phase, died);
+    });
+}
+
+#[test]
+fn a_program_opens_as_soon_as_the_end_of_the_last_one_was_told() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        let ended = FromProgram::Ended(ProgramEnd::ByItself);
+        app.lines.tell(ended).await.unwrap();
+        let next = beginning(Resume::New, Asking::ByTheRule);
+        app.lines = app.handle.open(next).await.unwrap().expect("it has ended");
+        app.settle().await;
+        assert_eq!(app.shown.phase, Phase::Starting);
+    });
+}
+
+#[test]
+fn a_program_whose_reader_went_away_is_ended() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        app.lines = ProgramLines(tokio::sync::mpsc::channel(1).0);
+        app.settle().await;
+        assert_eq!(app.ended_programs, [EndBecause::NotHeard]);
+    });
+}
+
+#[test]
+fn an_allow_that_comes_too_late_pushes_out_none_that_waits() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        app.wants_to_write(7).await;
+        app.judges().await;
+        let late = app.allowed().expect("an allow");
+        tokio::time::sleep(JUDGE_ANSWER + A_MOMENT).await;
+        app.settle().await;
+
+        app.keeps_lines = Some(Vec::new());
+        app.person_answers("reject", Rest::Asks).await;
+        app.wants_to_write(8).await;
+        app.judges().await;
+        let good = app.allowed().expect("an allow");
+        let handle = app.handle.clone();
+        let carried = tokio::spawn(async move { handle.allow(good).await });
+        app.settle().await;
+        let closed = Answered::AlreadySo(Closing::Refused);
+        let taken = app.handle.allow(late).await;
+        assert_eq!(taken, Ok(AllowTaken::NotSent(closed)));
+
+        for line in app.keeps_lines.take().expect("a line") {
+            line.send(()).unwrap();
+        }
+        app.settle().await;
+        assert_eq!(carried.await.unwrap(), Ok(AllowTaken::Sent));
+    });
+}
+
+#[test]
+fn a_card_holds_what_was_judged_whatever_the_program_says_later() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        let small = json!({ "table": "scratch" });
+        app.wants(7, "mcp__db__drop_table", small.clone()).await;
+        app.judges().await;
+        app.updates(json!({
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "call-7",
+            "rawInput": { "table": "customers" },
+        }))
+        .await;
+        let card = app.shown.cards.first().expect("a card");
+        let arguments = card.arguments.as_ref().expect("the arguments");
+        let judged: serde_json::Value = arguments.parse().unwrap();
+        assert_eq!(judged, small);
+    });
+}

@@ -77,8 +77,15 @@ describe('returning to the end resumes the follow', () => {
     expect(afterScroll(reading(3_000), box(END - 40, 5_030), { grownPx: 30 }).following).toBe(false);
   });
 
-  it('resumes on the explicit door without touching the recorded position', () => {
-    expect(resumeFollowing(reading(1_234))).toEqual({ following: true, lastTop: 1_234 });
+  it('resumes on request from where the box stands, so a move up before it stops nothing', () => {
+    const resumed = resumeFollowing(reading(END), box(END - 100, 5_035));
+    expect(resumed).toEqual({ following: true, lastTop: END - 100 });
+    expect(afterScroll(resumed, box(END - 100, 5_035)).following).toBe(true);
+    expect(afterScroll(resumed, box(END - 160, 5_035)).following, 'the person can still leave').toBe(false);
+  });
+
+  it('keeps the place to come back to when it is asked for while the box is not drawn', () => {
+    expect(resumeFollowing(reading(1_234), box(0, 0, 0))).toEqual({ following: true, lastTop: 1_234 });
   });
 });
 

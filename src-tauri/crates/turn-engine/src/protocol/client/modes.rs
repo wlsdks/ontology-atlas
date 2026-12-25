@@ -3,28 +3,13 @@
 
 use std::collections::HashMap;
 
-use super::ModeMove;
-use crate::protocol::wire::{
+use agent_programs::{ModeHabits, ModeKind, ModeNews};
+use agent_protocol::{
     ConfigCategory, ConfigOption, ConfigOptions, ModeChoice, ModeId, Opened, SessionId,
     SessionUpdate,
 };
 
-/// What only the adapter of a program knows of its modes.
-#[derive(Debug, Clone, Copy)]
-pub struct ModeHabits {
-    pub news: ModeNews,
-    /// Whether the program asks before every write in this mode, judged on the list it offered: a
-    /// mode that is not on it, or that nobody has checked, may not.
-    pub asks: fn(offered: &[ModeChoice], mode: &ModeId) -> bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModeNews {
-    /// It tells each change before it answers the call for it, so its answer alone confirms none.
-    BeforeTheAnswer,
-    /// It may tell nothing of a change Atlas asked for.
-    MaybeNone,
-}
+use super::ModeMove;
 
 #[derive(Debug)]
 pub(super) struct ModesTold {
@@ -160,7 +145,7 @@ impl ModesTold {
 
     /// Of a mode stated more than once, one that may not ask counts first.
     fn least_asking(&self, offered: &[ModeChoice], stated: Vec<ModeId>) -> Option<ModeId> {
-        let may_not_ask = |mode: &ModeId| !(self.habits.asks)(offered, mode);
+        let may_not_ask = |mode: &ModeId| self.habits.kind(offered, mode) != ModeKind::Asks;
         let first = stated.iter().position(may_not_ask).unwrap_or(0);
         stated.into_iter().nth(first)
     }

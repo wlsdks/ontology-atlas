@@ -126,12 +126,16 @@ fn a_file_holds_one_operation_of_one_kind() {
 fn what_is_answered_at_once_names_nothing_that_waits() {
     let as_kind = |kind: &str, more: &str| {
         let list = LISTED.replace("fetch", kind);
-        let trait_name = if kind == "cue" { "Cue" } else { "Query" };
+        let trait_name = match kind {
+            "cue" => "Cue",
+            "stream" => "Stream",
+            _ => "Query",
+        };
         let file = GOOD.replace("impl Fetch for", &format!("impl {trait_name} for"));
         found(&list, &format!("{file}{more}"), &[])
     };
     let writes = "fn keep() { std::fs::write(\"shelf\", \"\"); }";
-    for kind in ["query", "cue"] {
+    for kind in ["query", "cue", "stream"] {
         assert_eq!(as_kind(kind, ""), Vec::<String>::new());
         only(&as_kind(kind, writes), "[T8] `ShelfBook` names `fs`");
         only(
@@ -154,7 +158,7 @@ fn what_is_answered_at_once_names_nothing_that_waits() {
 fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
     let folder =
         source_rules::checkout().join("src-tauri/crates/act-door/tests/operation_templates");
-    for template in ["new_query.rs", "new_cue.rs"] {
+    for template in ["new_query.rs", "new_cue.rs", "new_stream.rs"] {
         let template = std::fs::read_to_string(folder.join(template)).expect("a template");
         let left = "ontology_atlas::shelf::operations::new_one";
         let offences = found(LISTED, GOOD, &[(left, template.as_str())]);

@@ -22,7 +22,7 @@ pub use actor_kit::Known;
 pub use built_in::{BuiltInCall, ListedAs};
 pub use facts::{AgentRuns, CardSlot, Copies, Fact, JudgeFacts, Placed, TurnRemovals, Undo};
 pub use file_filter::{SECRET_FRAGMENTS, SECRET_WORDS};
-pub use hosted::{HostedCall, PlainCommand, Review, ToolName};
+pub use hosted::{HostedCall, PlainCommand, Review, ToolName, atlas_tool};
 pub use judge::{Call, REMOVALS_WITHOUT_CARD, Request, judge, turns_on};
 pub use mandate::{
     Asking, Mandate, Narrowing, StartedBy, TurnId, TurnStart, TurnTools, Within, Work,

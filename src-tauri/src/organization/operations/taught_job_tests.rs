@@ -46,7 +46,9 @@ impl Page {
         let answer = match self.catalogue.dispatch(&MINT.caller(), name, input)? {
             Dispatched::Pending(fetch) => self.pool.block_on(fetch.run())?,
             Dispatched::Answered(answer) => answer,
-            Dispatched::Acting(_) => unreachable!("a read of a job is no act"),
+            Dispatched::Acting(_) | Dispatched::Streaming(_) => {
+                unreachable!("a job is told once, and changes nothing")
+            }
         };
         Ok(serde_json::from_str(&answer.into_string()).expect("JSON"))
     }

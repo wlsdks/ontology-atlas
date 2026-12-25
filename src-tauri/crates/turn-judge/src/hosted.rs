@@ -30,6 +30,25 @@ pub enum Review {
     OntologyWrite,
 }
 
+impl Review {
+    /// A tool of the Atlas server that no line calls a read writes.
+    pub fn of(tool: Option<&str>, atlas_server: Option<&str>) -> Self {
+        let tool = tool.zip(atlas_server);
+        match tool.and_then(|(tool, server)| atlas_tool(tool, server)) {
+            Some(tool) if !matches!(rule_of(tool), Some(ToolRule::Reads)) => Self::OntologyWrite,
+            _ => Self::Permission,
+        }
+    }
+}
+
+/// The tool of the Atlas server a machine name names, without the server.
+pub fn atlas_tool<'a>(tool: &'a str, server: &str) -> Option<&'a str> {
+    let named = tool.strip_prefix("mcp__")?;
+    let named = named.strip_prefix(server).filter(|_| !server.is_empty())?;
+    let tool = named.strip_prefix("__")?;
+    (!tool.is_empty() && !tool.contains("__")).then_some(tool)
+}
+
 /// Whether the tool's name is the call's own, or may be the words of a shell command.
 #[wire(input)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +57,7 @@ pub enum ToolName {
     Stated,
 }
 
-/// What a hosted agent (Claude, Codex) asks over its protocol before one tool call.
+/// What a hosted agent asks over its protocol before one tool call.
 #[derive(Debug, Clone, Copy)]
 pub struct HostedCall<'a> {
     pub tool: Option<&'a str>,
@@ -151,10 +170,7 @@ impl HostedCall<'_> {
 
     /// The tool of the Atlas server the request names, without its server.
     fn atlas_tool(&self) -> Option<&str> {
-        let server = self.atlas_server.filter(|server| !server.is_empty())?;
-        let named = self.tool?.strip_prefix("mcp__")?;
-        let tool = named.strip_prefix(server)?.strip_prefix("__")?;
-        (!tool.is_empty() && !tool.contains("__")).then_some(tool)
+        atlas_tool(self.tool?, self.atlas_server?)
     }
 
     fn atlas_write(&self, unasked: &Unasked, opened: &OpenedFolders) -> Option<Effect> {
