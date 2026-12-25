@@ -24,6 +24,8 @@ mod for_tower;
 mod held_list;
 #[cfg(unix)]
 mod homes;
+#[cfg(target_os = "macos")]
+mod list_choice;
 mod pace;
 pub(super) mod parse;
 pub(crate) mod plain_text;
@@ -60,6 +62,8 @@ use held_list::{HeldList, ListRead};
 pub(crate) use homes::config_homes;
 #[cfg(unix)]
 pub(crate) use homes::holds_conversation;
+#[cfg(target_os = "macos")]
+use list_choice::ListChoice;
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -592,12 +596,42 @@ pub(super) fn list_is_on() -> bool {
     LIST_IS_ON.load(Ordering::SeqCst)
 }
 
-/// Whether the page said yet how the person has it.
+/// Whether it is known yet how the person has it: from the last run, or from the page.
 static LIST_IS_TOLD: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "macos")]
 fn switch_is_told() -> bool {
     LIST_IS_TOLD.load(Ordering::SeqCst)
+}
+
+/// Where the choice is kept, from the start on.
+#[cfg(target_os = "macos")]
+static KEPT_CHOICE: Mutex<Option<ListChoice>> = Mutex::new(None);
+
+/// Takes the choice from the last run, so that the menu bar need not wait for a page to say it, and
+/// keeps it in `app_data` from now on.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_list_choice_in(app_data: &Path) {
+    let choice = ListChoice::inside(app_data);
+    if let Some(on) = choice.kept() {
+        set_reading(on);
+    }
+    if let Ok(mut kept) = KEPT_CHOICE.lock() {
+        *kept = Some(choice);
+    }
+}
+
+/// The page said how the person has it.
+pub(super) fn told_reading(on: bool) {
+    set_reading(on);
+    #[cfg(target_os = "macos")]
+    if let Ok(kept) = KEPT_CHOICE.lock()
+        && let Some(choice) = kept.as_ref()
+        // Of two words told at once, whoever writes last writes the one that holds.
+        && let Err(error) = choice.keep(list_is_on())
+    {
+        log::warn!("session list: the choice to read it could not be kept: {error}");
+    }
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,

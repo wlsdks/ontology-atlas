@@ -51,7 +51,9 @@ use crate::acp::session::HostedAgent;
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::{begun_among, holds_conversation};
 #[cfg(target_os = "macos")]
-pub(crate) use agent_sessions::{config_homes, every_home, may_ask, when_switched};
+pub(crate) use agent_sessions::{
+    config_homes, every_home, keep_list_choice_in, may_ask, when_switched,
+};
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
     agents.iter().map(|agent| agent.key.pid()).collect()
@@ -105,7 +107,7 @@ fn open_worktree(vault_path: &str) -> Option<PathBuf> {
 #[tauri::command(async)]
 pub fn work_status_set_agent_sessions_read(on: bool) {
     crate::blocking::in_place(|| {
-        agent_sessions::set_reading(on);
+        agent_sessions::told_reading(on);
     });
 }
 

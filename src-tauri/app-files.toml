@@ -87,6 +87,17 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "session-list.json"
+owner = "ontology_atlas::work_status::agent_sessions::list_choice"
+written_by = ["ListChoice::write"]
+kind = "record"
+consent = true
+format = 1
+cap = "one, a yes or a no"
+newer_case = "a_newer_session_list_choice_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "merged-looks/1/merged-looks.json"
 owner = "granted_vault::merged_looks"
 written_by = ["LooksStore::save", "initialize"]
