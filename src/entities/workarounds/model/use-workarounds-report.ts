@@ -57,7 +57,7 @@ const codeOf = (error: unknown): string =>
 /**
  * Counts the workarounds of the repository that holds `vaultRoot`, in the app only: the website
  * opens no folder. Nothing is written and nothing leaves the computer; Rust reads the files and
- * Git history (`src-tauri/src/workarounds/count.rs`).
+ * Git history (`src-tauri/crates/workarounds/src/count.rs`).
  */
 export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount {
   const usable = vaultRoot !== null && isTauri();

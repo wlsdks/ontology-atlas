@@ -57,8 +57,6 @@ pub(crate) use repo::find_repo_root;
 /// The top of the worktree around a vault, for a caller that asks every other second: it looks for
 /// `.git` on the way up and starts no Git.
 pub(crate) use repo::top_without_git;
-/// The granted vault the page names, at its real path, and the top of the repository it is in.
-pub(crate) use repo::vault_and_repository;
 /// Whether a connected code folder is still the one that was connected.
 pub(crate) use repo::verify_identity;
 /// The repository a folder is in, looked for until the caller ends it; no repository and one Atlas
@@ -138,21 +136,14 @@ pub(crate) use runner::lone_local_git_read;
 /// One read's text within the caller's budget, or why there is none.
 pub(crate) use runner::{LocalReadFailure, local_git_read, repeated_local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
-pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
-#[cfg(test)]
-pub(crate) use running::wait_around;
-/// What the page is told of a change that another part of Atlas makes in a repository.
-pub(crate) use running::{Doing, Part, Running};
+pub(crate) use runner::{LocalRun, run_local};
+/// Which part of a change Atlas is at, for who stops one.
+pub(crate) use running::Part;
 /// What a change claims that rests on the remote's branches too, so that none is pruned meanwhile.
 pub(crate) use turn::claims_of;
 /// Fetches `origin` and drops the branches it no longer has, on a person's press.
 #[cfg(not(windows))]
 pub(crate) use turn::fetch_prune_origin;
-
-// Will Git know whose commit it is?
-
-/// The code of a refusal to commit without a name and an email, and the question before it.
-pub(crate) use own_commit::{NO_IDENTITY, has_identity};
 
 // May a person see this text?
 
@@ -168,8 +159,6 @@ pub(crate) use repository_changes::is_picture;
 pub(crate) use runner::CONDITIONAL_SETTINGS;
 /// The files a program of the repository would rewrite on the way, which Atlas never runs.
 pub(crate) use runner::filtered_files;
-/// Whether a run failed over the repository's settings, which the page has words for.
-pub(crate) use runner::is_refused_by_settings;
 
 // How many files wait to be committed?
 

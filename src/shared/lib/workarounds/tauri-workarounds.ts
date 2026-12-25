@@ -13,7 +13,7 @@ declare module '@/shared/lib/atlas-client/call' {
 }
 
 /**
- * The installed app's workarounds lens (`src-tauri/src/workarounds.rs`, types in
+ * The installed app's workarounds lens (`src-tauri/crates/workarounds/src/commands.rs`, types in
  * `src-tauri/crates/workaround-count/src/lib.rs`): every type mirrors a Rust payload field for
  * field, and both sides read `src-tauri/crates/workaround-count/tests/fixtures/contract.json`.
  * The web has no lens: each call rejects with `workarounds-bridge-unavailable` there.

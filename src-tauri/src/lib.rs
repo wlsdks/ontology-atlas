@@ -38,6 +38,7 @@ use vault_agent::{agent_setup, jev, vault_agent_tools};
 
 #[cfg(test)]
 use ::test_folder;
+use ::workarounds;
 use changed_file::Withheld;
 use git::PrivateName;
 use tauri::{Manager, RunEvent};
@@ -80,7 +81,6 @@ mod update_install;
 mod update_offer;
 mod webview_verify;
 mod work_status;
-mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -724,12 +724,12 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_conflicts::harness_conflicts_read,
-            workarounds::workarounds_read,
-            workarounds::workarounds_fix_start,
-            workarounds::workarounds_fix_list,
-            workarounds::workarounds_fix_check_prepare,
-            workarounds::workarounds_fix_judge,
-            workarounds::workarounds_map_folder_brief,
+            workarounds::commands::workarounds_read,
+            workarounds::commands::workarounds_fix_start,
+            workarounds::commands::workarounds_fix_list,
+            workarounds::commands::workarounds_fix_check_prepare,
+            workarounds::commands::workarounds_fix_judge,
+            workarounds::commands::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,
