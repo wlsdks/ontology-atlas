@@ -1,11 +1,13 @@
 //! The crate's `unsafe` stays in `system_calls/` on every host, that of `machine-calls` in its
-//! `macos` and `windows` modules and that of `model-calls` and `granted-vault` in their `system_calls`. `#![deny(unsafe_code)]` in
-//! `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
+//! `macos` and `windows` modules and that of each crate cut from the app in its `system_calls`.
+//! `#![deny(unsafe_code)]` in `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
 //! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
 //! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
 //! only where the crate sets it, and the keyword appears only in `system_calls/`.
 
 use std::path::{Path, PathBuf};
+
+use crate::area_crates::area_crates;
 
 const CONFINED_FOLDER: &str = "system_calls/";
 
@@ -265,9 +267,26 @@ fn model_calls_writes_unsafe_code_only_in_its_system_calls() {
     writes_unsafe_code_only_in_its_system_calls("model-calls");
 }
 
+/// One without a `system_calls` module writes none.
 #[test]
-fn granted_vault_writes_unsafe_code_only_in_its_system_calls() {
-    writes_unsafe_code_only_in_its_system_calls("granted-vault");
+fn each_crate_cut_from_the_app_writes_unsafe_code_only_in_its_system_calls() {
+    for (name, _) in area_crates() {
+        let sources = sources_under(&format!("crates/{name}/src"));
+        if sources
+            .iter()
+            .any(|(file, _)| file.starts_with("system_calls"))
+        {
+            writes_unsafe_code_only_in_its_system_calls(&name);
+            continue;
+        }
+        let (_, root) = sources.iter().find(|(file, _)| file == "lib.rs").unwrap();
+        let denied = without_spaces(root).contains("#![deny(unsafe_code)]");
+        assert!(denied, "[R-DOC-4] {name} denies unsafe code");
+        let levels = sites(&sources, "unsafe_code");
+        assert_eq!(levels.len(), 1, "[R-DOC-4] {name}: {levels:?}");
+        let written = sites(&sources, "unsafe");
+        assert!(written.is_empty(), "[R-DOC-4] {name}: {written:?}");
+    }
 }
 
 fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
@@ -301,7 +320,10 @@ fn writes_unsafe_code_only_in_its_system_calls(name: &str) {
 fn each_environment_write_is_called_only_from_its_one_place() {
     const WRITERS_FILE: &str = "system_calls/environment.rs";
     let sources = crate_sources();
-    let vault_sources = sources_under("crates/granted-vault/src");
+    let area_sources: Vec<_> = area_crates()
+        .iter()
+        .flat_map(|(name, _)| sources_under(&format!("crates/{name}/src")))
+        .collect();
     let callers_in = |sources: &[(String, String)], writer: &str| -> Vec<(String, usize)> {
         sites(sources, writer)
             .into_iter()
@@ -343,10 +365,10 @@ fn each_environment_write_is_called_only_from_its_one_place() {
     );
 
     let tests = callers_of("set_test_index_folder");
-    let of_the_vault = callers_in(&vault_sources, "set_test_index_folder");
+    let of_the_areas = callers_in(&area_sources, "set_test_index_folder");
     assert!(!tests.is_empty(), "set_test_index_folder is called");
-    assert!(!of_the_vault.is_empty(), "granted-vault calls its own");
-    let tests = [tests, of_the_vault].concat();
+    assert!(!of_the_areas.is_empty(), "granted-vault calls its own");
+    let tests = [tests, of_the_areas].concat();
     assert!(
         tests.iter().all(|(file, _)| file == "test_folder.rs"),
         "[R-TEST-8] set_test_index_folder: {tests:?}"

@@ -203,10 +203,12 @@ test('R1, T20 and R11: a line that joins a closed list of shrinking-lists.toml i
 });
 
 test('R1: a command that takes a turn of a repository joins the list', () => {
-  const file = (body) => ({ 'src-tauri/src/git/new_one.rs': `#[tauri::command]\npub async fn new_one() { ${body} }\n#[tauri::command]\nfn next() { Turns::of_the_app() }\n` });
+  const file = (body, place = 'src-tauri/src/git/new_one.rs') => ({ [place]: `#[tauri::command]\npub async fn new_one() { ${body} }\n#[tauri::command]\nfn next() { Turns::of_the_app() }\n` });
   const joined = (checks) => joinedLines(lists(), lists({ commands: ['old', 'new_one'] }), checks);
   assert.deepEqual(joined(file('run_blocking(|| Turns::of_the_app().wait([]))')), []);
   only(joined(file('')), /^\[R1\]/);
+  const cut = 'src-tauri/crates/granted-vault/src/new_one.rs';
+  assert.deepEqual(joined(file('run_blocking(|| Turns::of_the_app().wait([]))', cut)), [], 'in a crate cut from the app');
 });
 
 test('a row whose message is that of another rule is held by the check that prints that one', () => {

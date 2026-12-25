@@ -59,6 +59,8 @@ mod llm;
 mod lower_hex {
     pub(crate) use ::confined_files::hex_digest as lower_hex;
 }
+#[cfg(test)]
+mod area_crates;
 mod meaning_transition_archive;
 mod open_vault;
 mod organization;
