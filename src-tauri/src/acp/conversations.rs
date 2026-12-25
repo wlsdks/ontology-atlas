@@ -4,6 +4,7 @@
 mod facts;
 mod held;
 mod host;
+mod kept_allow;
 pub(crate) mod operations;
 mod start;
 mod switch;

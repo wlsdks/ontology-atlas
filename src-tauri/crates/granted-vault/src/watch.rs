@@ -1,9 +1,17 @@
+#[cfg(target_os = "linux")]
+mod read_folders;
+
 use super::scope::canonical_root;
 use super::walk::{file_id, vault_change_is_visible};
-use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
+#[cfg(not(target_os = "linux"))]
+use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::notify::{self, RecommendedWatcher};
 use notify_debouncer_full::{
-    Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
+    Config, DebounceEventHandler, DebounceEventResult, DebouncedEvent, Debouncer, NoCache,
+    new_debouncer_opt,
 };
+#[cfg(target_os = "linux")]
+use read_folders::{RunningWatcher, run_watcher};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::fs;
@@ -185,6 +193,32 @@ impl VaultChangeBatch {
 
 type VaultDebouncer = Debouncer<RecommendedWatcher, NoCache>;
 
+fn new_debouncer(tell: impl DebounceEventHandler) -> notify::Result<VaultDebouncer> {
+    new_debouncer_opt(
+        Config::default().with_timeout(Duration::from_millis(500)),
+        tell,
+        NoCache,
+    )
+}
+
+/// A running watcher; dropping it ends the watch.
+#[cfg(not(target_os = "linux"))]
+struct RunningWatcher {
+    #[expect(
+        dead_code,
+        reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+    )]
+    debouncer: VaultDebouncer,
+}
+
+/// macOS and Windows watch a folder with everything below it by one request.
+#[cfg(not(target_os = "linux"))]
+fn run_watcher(root: &Path, tell: impl DebounceEventHandler) -> notify::Result<RunningWatcher> {
+    let mut debouncer = new_debouncer(tell)?;
+    debouncer.watch(root, RecursiveMode::Recursive)?;
+    Ok(RunningWatcher { debouncer })
+}
+
 /// Keeping the root lets a repeat call for the same folder skip rebuilding the
 /// FSEvents stream.
 struct VaultWatch {
@@ -193,9 +227,9 @@ struct VaultWatch {
     failed: Arc<AtomicBool>,
     #[expect(
         dead_code,
-        reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+        reason = "holding it is the behaviour: dropping it stops the watcher"
     )]
-    debouncer: VaultDebouncer,
+    running: RunningWatcher,
 }
 
 impl VaultWatch {
@@ -281,30 +315,23 @@ pub fn watch_folder(
     let watched_root = canonical.clone();
     let failed = Arc::new(AtomicBool::new(false));
     let has_failed = Arc::clone(&failed);
-    let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        Config::default().with_timeout(Duration::from_millis(500)),
-        move |result: DebounceEventResult| {
-            if let Err(errors) = &result {
-                // What the failure hid is the next index pass's to find.
-                super::index::note_watching(&watched_root, true);
-                for error in errors {
-                    // `error.kind` only: the full error embeds note file names, which are meaning.
-                    log::warn!("vault watcher error: {:?}", error.kind);
-                }
+    let running = run_watcher(&canonical, move |result: DebounceEventResult| {
+        if let Err(errors) = &result {
+            // What the failure hid is the next index pass's to find.
+            super::index::note_watching(&watched_root, true);
+            for error in errors {
+                // `error.kind` only: the full error embeds note file names, which are meaning.
+                log::warn!("vault watcher error: {:?}", error.kind);
             }
-            if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
-                // Before the event, so the pass the page asks for finds these paths.
-                super::index::note_changes(&watched_root, &batch);
-                tell_held(&app_handle, &watched_root, &batch);
-                let _ = app_handle.emit("vault-changed", batch);
-            }
-        },
-        NoCache,
-    )
+        }
+        if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
+            // Before the event, so the pass the page asks for finds these paths.
+            super::index::note_changes(&watched_root, &batch);
+            tell_held(&app_handle, &watched_root, &batch);
+            let _ = app_handle.emit("vault-changed", batch);
+        }
+    })
     .map_err(|err| err.to_string())?;
-    debouncer
-        .watch(&canonical, RecursiveMode::Recursive)
-        .map_err(|err| err.to_string())?;
     log::info!("vault watcher started at {}", canonical.display());
     let swept_root = canonical.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -322,7 +349,7 @@ pub fn watch_folder(
     let previous = watch.replace(VaultWatch {
         root: canonical,
         failed,
-        debouncer,
+        running,
     });
     drop(watch);
     if let Some(previous) = previous {
@@ -498,8 +525,7 @@ mod tests {
         let watch = VaultWatch {
             root: root.to_path_buf(),
             failed: Arc::default(),
-            debouncer: new_debouncer_opt(Config::default(), |_: DebounceEventResult| {}, NoCache)
-                .unwrap(),
+            running: run_watcher(&root, |_: DebounceEventResult| {}).unwrap(),
         };
         let told = |result: DebounceEventResult| batch_of(&root, &watch.failed, &result);
         assert_eq!(told(Ok(Vec::new())), None);

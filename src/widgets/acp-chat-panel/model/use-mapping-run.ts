@@ -397,6 +397,8 @@ export function useMappingRun({
     const port = liveRef.current.session;
     const sessionGone = status === 'error' || status === 'exited';
     if (phase.current === 'inTurn') {
+      // Not taken yet: the agent may have to begin anew first, and `send` says how that went.
+      if (ownRequest.current !== null) return;
       // A turn the session lost on its way out; the settle effect below reads its end in this commit.
       if (sessionGone || status === 'idle') closeTurn(status === 'idle' ? 'cancelled' : 'failed');
       return;
@@ -416,12 +418,13 @@ export function useMappingRun({
     const { text, shown } = liveRef.current.request(current?.now ?? current?.start ?? null, current?.requestsSent ?? 1);
     phase.current = 'inTurn';
     ownRequest.current = text;
-    void port.send(text, shown);
-    // The session starts a turn synchronously or not at all.
-    if (ownRequest.current !== null) {
+    const begun = life.current;
+    void port.send(text, shown).finally(() => {
+      // A turn that began took it.
+      if (life.current !== begun || ownRequest.current !== text) return;
       ownRequest.current = null;
       endWithoutTurn({ kind: 'failed', usageLimit: false });
-    }
+    });
   }, [closeTurn, currentRun, endWithoutTurn, liveRef, otherRequestWaiting, status, waitingForAnswer, wakes]);
 
   useEffect(() => {

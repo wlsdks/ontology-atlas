@@ -100,10 +100,10 @@ test('the installed crates run only in a job that installs the JavaScript depend
   }
 });
 
-test('the Linux job checks and lints each crate cut from the app beside it', () => {
+test('the Linux job checks, lints and tests each crate cut from the app beside it', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  const lines = workflow.split('\n').filter((line) => /run: cargo (?:check|clippy) .*-p ontology-atlas\b/.test(line));
-  assert.equal(lines.length, 2, 'the check and the lint of the app on Linux');
+  const lines = workflow.split('\n').filter((line) => /\bcargo (?:check|clippy|nextest run) .*-p ontology-atlas\b/.test(line));
+  assert.equal(lines.length, 3, 'the check, the lint and the Linux-only tests of the app');
   const areas = areaCrates(process.cwd());
   assert.ok(areas.length > 0);
   for (const line of lines) assert.deepEqual(areas.filter((name) => !line.includes(` -p ${name} `)), [], `name these in: ${line.trim()}`);

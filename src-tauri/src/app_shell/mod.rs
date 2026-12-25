@@ -20,6 +20,8 @@ pub(crate) mod title_bar;
 pub(crate) mod trash;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;
+#[cfg(any(target_os = "linux", test))]
+pub(crate) mod webkit_graphics;
 pub(crate) mod window;
 
 pub(crate) use atlas_contract::coded_error::reveal_failure;

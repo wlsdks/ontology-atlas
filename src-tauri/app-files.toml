@@ -807,7 +807,7 @@ kind = "scratch"
 
 [[file]]
 place = "scratch"
-path = "atlas-status-line-<name>/settings.json"
+path = "atlas-run-<name>/settings.json"
 owner = "terminal_host::hand_over"
 written_by = ["HandedOver::new"]
 kind = "scratch"

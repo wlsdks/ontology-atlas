@@ -35,6 +35,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       // A turn here has no tools, so it is never put in a mode that asks.
       case 'mode':
       case 'modeInNewChat':
+      case 'keptAllows':
       case 'install':
       case 'timeout':
       case 'exited':

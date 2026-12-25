@@ -258,7 +258,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 
 | Action | Today | In the target, the live holders it reaches | Its test |
 |---|---|---|---|
-| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a program that goes by an allow given for good is ended (below); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
 | Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | plan mode is the program's own and ends with the plan, so it narrows a copy of the mandate for each question and the turn goes on as before after it; an investigation is a mandate fixed at its start | S16 (`turn-engine/src/actor/tests/nobody_waits.rs`) |
 | A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:322-337`, `:343-348`, `:352-363`; `file_pulse.rs:290-300`; load by dropping its lane, `machine-facts/src/owner.rs`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
 | Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`granted-vault/src/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`granted-vault/src/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
@@ -271,8 +271,22 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | nothing more: the request in flight sends nothing further, and a download the person started is the person's and goes on | none |
 | Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | the slice that adds one |
 
-There is no lasting allow to take back: Atlas never chooses one for the person (R-TURN-8; the page
-already never picks `allow_always`, `acp-client.ts:3`).
+**An allow given for good is taken back by ending the program.** Atlas never chooses one for the person
+(R-TURN-8), but a person may: the program then goes by a rule of its own, asks nothing more of that kind,
+and the judge never sees the write. No mode takes such a rule back (2.6). So while Ask before every write is on
+a lasting allow is neither offered nor taken. When the setting goes on after one was given, the program ends at
+once, its turn with it, the conversation says so and rests, and the next request opens it again with
+a program that is told to ask about what it keeps in a file. An allow that a file kept from another day, or
+that the person gave the same agent in a terminal, counts the same, and so does one that the repository
+brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
+`agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
+answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
+given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
+before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
+the repository could let it write. One new start for each time the setting goes on is the price.
+
+An agent at work whose page was loaded anew has no page that could ask or stop it, so Rust ends it as the
+setting goes on (`end_orphans` in `acp/session/ending.rs`, by the cue `agents_asking`).
 
 ### 2.4 A request that needs the person
 
@@ -334,6 +348,26 @@ A program that leaves the asking mode is set back once in a request. If it refus
 5 s or leaves again, the turn is stopped by the usual stop, and the person is told that files may have
 been written. Which mode asks is the adapter's knowledge, judged on its own list with its kinds: a mode
 nobody has checked, one that is not on the list and an id listed twice count as ones that may not ask.
+
+**What each program keeps of an allow given for good**, measured 2026-12-25 on one Mac, once each, with the two
+pinned versions. "Asks again" is a request for the very same step:
+
+| Program, and what was allowed | Kept | In the asking mode again | Ended and opened again | What has it ask |
+|---|---|---|---|---|
+| Claude, file edits of the session | its mode, `acceptEdits` | asks | asks | the mode |
+| Claude, what the repository brings in `.claude/settings.json`: `permissions.allow` in a folder that Claude trusts, `sandbox.autoAllowBashIfSandboxed` in any | that file | goes | goes | the rules as `permissions.ask`, and that setting told as `false` |
+| Claude, a command or a tool server's tool | `permissions.allow` of `.claude/settings.local.json` at the root of the repository, in a linked worktree that of the main checkout; read again while it runs | goes | goes, in any conversation | the same rules as `permissions.ask` in the settings `session/new` and `session/load` carry: an ask rule wins over an allow, and then no lasting option is offered |
+| Codex, file changes; a tool of a server the session was handed | the process | goes | asks | the end of the process |
+| Codex, commands that start with some words | `rules/default.rules` in its own folder, which is Atlas's; read as it starts | goes | goes | that folder removed before it starts |
+| Codex, "always" for a tool of a server in the project's `.codex/config.toml` | `approval_mode = "approve"` of that tool, there | goes | goes | the same setting told as `"prompt"` in `CODEX_CONFIG`, a server's `default_tools_approval_mode` too: by `"auto"` Codex asks for no tool that calls itself harmless (read in the source of 0.180.0, the Codex this version runs) |
+
+**What a repository's own agent settings let through.** No allow of a person is written there. Run with Claude
+0.119.2 on 2026-12-25 in its asking mode, a hook that answers "allow", an agent file with
+`permissionMode: acceptEdits` or `auto` and a skill's `allowed-tools` each let a write go without a card, the
+first two in a folder nobody trusted. While every write asks, Atlas therefore names in `permissions.ask` the tools
+that write files, every tool of a tool server and the plain commands that change files; an ask rule won over all
+of these. Any other command they allow still runs unasked, as does one of the project's `.codex/rules/`: naming
+every command would ask about each that only reads. The setting's caption and the line in the chat say so.
 
 **Codex**, measured 2026-12-25 with `codex-acp` 2.18.0, the version Atlas pins, on one Mac, mostly once each
 (`programs/codex-acp-2.18.0/`). Where a row differs from Claude, the engine asks the adapter, never the judge:
