@@ -1377,6 +1377,8 @@ export async function installDesktopRailRuntime(
             for (const handlers of listeners.values()) handlers.delete(Number(args.eventId));
             callbacks.delete(Number(args.eventId));
             return Promise.resolve(null);
+          case "agent_programs_in_app":
+            return Promise.resolve({ programs: [] });
           case "acp_prepare_adapter":
             return Promise.resolve("ready");
           case "acp_detect_runtimes":

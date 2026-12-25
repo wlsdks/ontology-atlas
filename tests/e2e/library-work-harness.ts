@@ -612,6 +612,7 @@ export async function installLibraryWorkHarness(
         else if (typeof args.relativePath === "string" && command !== "list_vault_directory") rustReads.push(args.relativePath);
         if (command === "plugin:event|listen") { const id = Number(args.handler); const event = String(args.event); if (!callbacks.has(id)) return Promise.reject(new Error("missing event callback")); const set = listeners.get(event) ?? new Set<number>(); set.add(id); listeners.set(event, set); return Promise.resolve(id); }
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
+        if (command === "agent_programs_in_app") return Promise.resolve({ programs: [] });
         if (command === "acp_prepare_adapter") return Promise.resolve("ready");
         if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
