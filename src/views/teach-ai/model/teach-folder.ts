@@ -1,5 +1,5 @@
 import type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from '@/features/acp-session';
-import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList, JobStop } from '@/shared/contract/organization';
+import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList } from '@/shared/contract/organization';
 import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
@@ -10,8 +10,8 @@ import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-o
 
 import { settled, underName } from './job-talk';
 import {
-  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
-  type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
+  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, sentenceOf, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
+  type BeforeKeep, type Declined, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
 import { underNumbers, underRules } from './rule-numbers';
@@ -27,7 +27,20 @@ interface Batch {
   said: number;
 }
 
-const newRun = (startedAt: number, cases: readonly number[], over: Partial<WorkRun> = {}): WorkRun => ({ startedAt, caseAt: startedAt, downloadedMb: null, cases, queue: [], isFirst: false, ...over });
+/** What a first run is told of besides its cases. */
+interface MakingUp {
+  /** Its job; `null` until its first answer begins one. */
+  id: string | null;
+  signal: AbortSignal;
+  /** The first answer came, and the agent calls the job `name`: the job its cases go to. */
+  opens: (name: string) => string;
+  /** It ends with no case. */
+  over: (trouble: JobTrouble) => void;
+}
+
+const newRun = (startedAt: number, cases: readonly number[], queue: readonly number[] = []): WorkRun => ({ startedAt, caseAt: startedAt, downloadedMb: null, cases, queue });
+
+const makingUp = (now: number) => newRun(now, Array.from({ length: MADE_UP_CASES }, (_, at) => at + 1));
 
 /** The most of a program's own lines kept with a failed run: the last ones say why it ended. */
 const LINES_KEPT = 40;
@@ -48,7 +61,7 @@ export interface TeachCalls {
 }
 
 /** Why the job of the first screen was not begun. It stands until its text changes. */
-export type JobTrouble = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string } | { kind: 'failed'; refusal: unknown; noAnswer: NoAnswer | null };
+export type JobTrouble = Declined | { kind: 'failed'; refusal: unknown; noAnswer: NoAnswer | null };
 
 export interface FirstScreen {
   text: string;
@@ -392,38 +405,75 @@ export class TeachFolder {
     const runtimeId = this.runtimeId;
     if (!sentence || !runtimeId || this.state.first.run) return;
     const controller = this.start(null);
-    const { signal } = controller;
-    this.set({ first: { text: this.state.first.text, trouble: null, run: newRun(this.calls.now(), Array.from({ length: MADE_UP_CASES }, (_, at) => at + 1), { isFirst: true }) } });
-    const over = (trouble: JobTrouble | null) => {
-      this.stopRun(null);
-      this.set({ first: { ...this.state.first, run: null, trouble } });
-    };
+    this.set({ first: { text: this.state.first.text, trouble: null, run: makingUp(this.calls.now()) } });
+    await this.makeUp(sentence, runtimeId, {
+      id: null,
+      signal: controller.signal,
+      over: (trouble) => {
+        this.stopRun(null);
+        this.set({ first: { ...this.state.first, run: null, trouble } });
+      },
+      opens: (name) => {
+        const id = this.nextId();
+        const { run } = this.state.first;
+        this.running.delete(null);
+        this.running.set(id, controller);
+        const work: JobWork = { ...newWork(id, this.freeName(name), null), sentence, madeUp: true, run };
+        // A job the person went back to meanwhile stays open.
+        const isShown = this.state.adding || this.state.open === null;
+        this.set({ works: [work, ...(this.state.works ?? [])], open: isShown ? id : this.state.open, adding: false, first: NO_FIRST });
+        return id;
+      },
+    });
+  }
+
+  /** Finds what the agent does not know of a job that has no case yet, by the job's own sentence. */
+  async find(id: string): Promise<void> {
+    const work = this.work(id);
+    const { runtimeId } = this;
+    if (!work || !runtimeId || work.run || work.cases.length > 0) return;
+    const sentence = sentenceOf(work);
+    const { signal } = this.start(id);
+    this.update(id, (now) => ({ ...now, madeUp: true, failed: false, declined: null, run: makingUp(this.calls.now()) }));
+    // A file written by hand may have no sentence, and then the job's name is what was said of it.
+    await this.makeUp(sentence || work.name, runtimeId, {
+      id,
+      signal,
+      over: (trouble) => {
+        this.stop(id);
+        this.update(id, (now) => (trouble.kind === 'failed'
+          ? { ...now, failed: true, refusal: trouble.refusal, noAnswer: trouble.noAnswer }
+          : { ...now, declined: { sentence, why: trouble } }));
+      },
+      opens: () => {
+        // Words typed meanwhile stay under the person's hands: their field moves over the list.
+        this.update(id, (now) => ({ ...now, fieldOpen: now.field.trim() !== '' }));
+        return id;
+      },
+    });
+  }
+
+  /** The first run of a job: the agent makes cases up for `sentence` and does them. */
+  private async makeUp(sentence: string, runtimeId: string, { id: known, signal, opens, over }: MakingUp): Promise<void> {
     const request = await this.calls.first(this.rootPath, sentence);
     if (signal.aborted) return;
     if (request.kind === 'failed') return over({ kind: 'failed', refusal: request.failure, noAnswer: null });
 
-    let id: string | null = null;
-    const batch: Batch = { done: new Set(), refused: new Set(), said: 0 };
+    let id = known;
+    let isOpen = false;
+    const batch: Batch = { done: new Set(), refused: new Set(), said: (id !== null && this.touches.get(id)?.length) || 0 };
     const { end, noAnswer } = await this.answer(request.value, runtimeId, signal, (answer) => {
       const { job } = answer;
       if (job?.stop) return over({ kind: 'refused', stop: job.stop });
       if (job?.needs) return over({ kind: 'needs', thing: job.needs });
       if (!job || answer.cases.length === 0) return undefined;
-      if (id === null) {
-        id = this.nextId();
-        const run = this.state.first.run;
-        this.running.delete(null);
-        this.running.set(id, controller);
-        const work: JobWork = { ...newWork(id, this.freeName(job.name), null), sentence, madeUp: true, run };
-        // A job the person went back to meanwhile stays open.
-        const isShown = this.state.adding || this.state.open === null;
-        this.set({ works: [work, ...(this.state.works ?? [])], open: isShown ? id : this.state.open, adding: false, first: NO_FIRST });
-      }
-      this.takeAnswer(id, answer, batch);
+      if (!isOpen) id = opens(job.name);
+      isOpen = true;
+      this.takeAnswer(id!, answer, batch);
       return undefined;
     }, (megabytes) => this.downloading(id, megabytes));
     if (signal.aborted) return;
-    if (id === null) return over({ kind: 'failed', refusal: null, noAnswer });
+    if (id === null || !isOpen) return over({ kind: 'failed', refusal: null, noAnswer });
     if (end.outcome === 'failed') return this.finish(id, true, null, noAnswer);
     await this.workOff(id, signal, noAnswer);
   }
@@ -559,7 +609,7 @@ export class TeachFolder {
       return;
     }
     const { signal } = this.start(id);
-    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), counted, { queue: todo }) }));
+    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), counted, todo) }));
     await this.workOff(id, signal, null);
   }
 
@@ -644,7 +694,9 @@ export class TeachFolder {
         ? { kind: 'pasted', text: rest }
         : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] }, [...work.named]);
       if (reply.kind === 'failed') {
-        this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure, noAnswer: null }));
+        // What stands under the text now is about the text, so it ends a run that has found nothing yet.
+        if (work.madeUp && this.work(id)?.cases.length === 0) this.stop(id);
+        this.update(id, (now) => ({ ...now, madeUp: now.madeUp && now.cases.length > 0, failed: true, refusal: reply.failure, noAnswer: null }));
         return;
       }
       if (reply.value.cases.length === 0) break;

@@ -193,6 +193,81 @@ describe('a new job', () => {
   });
 });
 
+describe('finding what is not known of a job that is there', () => {
+  /** A job kept with its sentence alone, and the run that looks for what it leaves open. */
+  async function finding() {
+    const set = stage({ Quotes: ['Write quotes'] });
+    await set.folder.arrive();
+    const find = () => void set.folder.find(set.work().id);
+    find();
+    return { ...set, find, first: await set.turn(0) };
+  }
+
+  it('makes cases up inside the job, under its own name and from its own sentence', async () => {
+    const set = stage({ Quotes: ['Write quotes'] });
+    const said = vi.spyOn(set.calls, 'first');
+    await set.folder.arrive();
+    const { id } = set.work();
+    void set.folder.find(id);
+    void set.folder.find(id);
+    const first = await set.turn(0);
+    expect(set.work()).toMatchObject({ cases: [], run: { cases: [1, 2, 3, 4] } });
+    first.say({ job: { ...JOB, name: 'Another name' }, questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax'])] });
+    await waitFor(() => expect(set.work().cases).toHaveLength(1));
+    first.end();
+    await waitFor(() => expect(set.work().run).toBeNull());
+    expect(said.mock.calls).toEqual([['/shop', 'Write quotes']]);
+    expect(set.folder.get().works).toHaveLength(1);
+    expect(set.work()).toMatchObject({ id, name: 'Quotes', jobPath: 'Quotes', madeUp: true, failed: false, opened: 1, asked: { about: 'Tax' }, fieldOpen: false });
+  });
+
+  it('goes back to the job as it was when stopped, and starts again', async () => {
+    const { folder, work, first, find, turn } = await finding();
+    folder.stop(work().id);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ run: null, failed: false, cases: [] });
+    find();
+    await turn(1);
+    expect(work().run).not.toBeNull();
+  });
+
+  it('says that no answer came, and tries again', async () => {
+    const { work, first, find, turn } = await finding();
+    first.end('failed');
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, madeUp: true, noAnswer: { error: 'x' } }));
+    find();
+    await turn(1);
+    expect(work()).toMatchObject({ failed: false });
+  });
+
+  it('says why the job is not given to an AI, beside the sentence that was asked about', async () => {
+    const { work, first } = await finding();
+    first.say({ job: { ...JOB, stop: { why: 'It picks people.', instead: null } } });
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: false, declined: { sentence: 'Write quotes', why: { kind: 'refused' } } }));
+    expect(first.signal.aborted).toBe(true);
+  });
+
+  it('is over once a real text is handed over, and its field stays open while one is typed', async () => {
+    const { folder, work, first, turn } = await finding();
+    folder.update(work().id, (now) => ({ ...now, field: 'Half a request' }));
+    first.say({ job: JOB, cases: [result(1, 'a')] });
+    await waitFor(() => expect(work()).toMatchObject({ fieldOpen: true, field: 'Half a request' }));
+    void folder.doField(work().id);
+    await turn(1);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ madeUp: false, cases: [{ text: 'Half a request' }] });
+  });
+
+  it('ends when a text is refused, which is then said of the text', async () => {
+    const { folder, work, calls, first } = await finding();
+    calls.cases = () => Promise.resolve({ kind: 'failed', failure: new Error('x') as never });
+    folder.update(work().id, (now) => ({ ...now, field: 'a' }));
+    await folder.doField(work().id);
+    expect(first.signal.aborted).toBe(true);
+    expect(work()).toMatchObject({ run: null, failed: true, madeUp: false, field: 'a' });
+  });
+});
+
 describe('an answer', () => {
   it('stands at once in every waiting blank, is kept with the sentence, and does those cases again', async () => {
     const { folder, work, turn, kept, first } = await begun();
