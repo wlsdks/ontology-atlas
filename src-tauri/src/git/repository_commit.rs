@@ -24,7 +24,7 @@ mod intended;
 mod made;
 pub(in crate::git) mod merge;
 mod refusal;
-pub(in crate::git) mod running;
+pub(in crate::git) use git_calls::running;
 #[cfg(test)]
 mod tests;
 

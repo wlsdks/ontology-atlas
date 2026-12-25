@@ -1,6 +1,6 @@
 //! Agent settings files from every scope: User, Project, Local, Managed and System, plus files the
 //! person picked. Fixed names only, never a path the page sends; the one listing is the fixed
-//! terminal-profile root (`terminal_profiles.rs`: at most 16 homes, sorted, no link followed). Each
+//! terminal-profile root (`machine_calls::terminal_profiles`: at most 16 homes, sorted, no link followed). Each
 //! file is reduced to the fields `parse.rs` names before anything is returned. The same read carries
 //! the repository's push-times record (`push_times.rs`) and Guardrails' settings that skip asking
 //! (`skip_asking/`).
@@ -199,7 +199,7 @@ struct ClaudeHomes {
 /// Terminal profiles exist in the macOS app only.
 #[cfg(any(target_os = "macos", test))]
 fn profile_homes(home: &Path) -> ClaudeHomes {
-    let found = crate::terminal_profiles::counted_terminal_profile_homes(home);
+    let found = machine_calls::terminal_profiles::counted_terminal_profile_homes(home);
     ClaudeHomes {
         homes: found.homes,
         not_read: found.not_read,

@@ -430,6 +430,8 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `tower-watch` | service | hosted-sessions | `src-tauri/crates/tower-watch` |
 | `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
+| `connected-code` | area | connected-source | `src-tauri/crates/connected-code` |
+| `git-calls` | area | repository | `src-tauri/crates/git-calls` |
 | `granted-vault` | area | vault | `src-tauri/crates/granted-vault` |
 | `model-calls` | area | consent-and-settings | `src-tauri/crates/model-calls` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
@@ -653,7 +655,7 @@ and, with two or more worktrees, a last one, Conflicts (`conflicts`,
 record, Experiments after it (`experiments`, `docs/specs/2026-12-20-harness-experiment-records.md`,
 read through `useHarnessExperiments` in `src/features/harness-report/`; the commands
 `read_harness_experiments` and `read_harness_experiment_text` run the `agent-file-scan` crate's
-`experiments` projection over `src-tauri/src/harness_source/experiments.rs`, which lists that one
+`experiments` projection over `src-tauri/crates/connected-code/src/harness_source/experiments.rs`, which lists that one
 folder and reads only its own `.md` files, refusing links):
 Improve (`improve`, below), then one tab per step of the agent's loop
 (`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
@@ -681,7 +683,7 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
-`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the allowlisted
+`agent-file-scan` crate over `src-tauri/crates/connected-code/src/harness_source/`), which reads only the allowlisted
 harness files of the connected repository, or, with no connection record, of the opened project
 around the map or the code folder opened as it is, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
@@ -882,7 +884,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
-| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts`, `src-tauri/crates/model-calls/src/secrets.rs` | Keeps API keys in the OS credential store |
 | LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |

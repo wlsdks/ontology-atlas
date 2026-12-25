@@ -192,7 +192,7 @@ at once.
 
 ## What it reads
 
-Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
+Every read goes through the hardened Git runner in `src-tauri/crates/git-calls/src/runner.rs`
 (no hooks, no fsmonitor, no lazy fetch, no transport). Each part of a read has
 a share of its deadline and is ended there with the program it started. A fact
 it was reading shows as unknown, and the page asks for the rest within about a

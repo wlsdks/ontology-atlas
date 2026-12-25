@@ -194,7 +194,7 @@ fn plant_every_scope(scratch: &Scratch) -> (Host, PathBuf, Vec<PickedFile>) {
     }];
     let profiles = format!(
         "home/{}",
-        crate::terminal_profiles::TERMINAL_PROFILE_ROOT.join("/")
+        machine_calls::terminal_profiles::TERMINAL_PROFILE_ROOT.join("/")
     );
     scratch.put(
         &format!("{profiles}/a/home/settings.json"),
@@ -408,7 +408,7 @@ fn no_planted_value_leaves_any_reader_result() {
     allowed.push(picked[0].path.clone());
     for profile in ["a", "b", "c"] {
         let mut path = host.home.clone().unwrap();
-        path.extend(crate::terminal_profiles::TERMINAL_PROFILE_ROOT);
+        path.extend(machine_calls::terminal_profiles::TERMINAL_PROFILE_ROOT);
         path.extend([profile, "home", "settings.json"]);
         allowed.push(path);
     }

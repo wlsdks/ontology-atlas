@@ -45,7 +45,8 @@ impl Fetches<WorkStatusFilePulse> for Running {
     ) -> Result<Option<PulseRead>, Halt<Infallible>> {
         #[cfg(target_os = "macos")]
         {
-            use crate::work_status::{file_pulse, worktree_folders};
+            use crate::git::worktree_folders;
+            use crate::work_status::file_pulse;
             Ok(input.repository_path.granted().ok().and_then(|root| {
                 file_pulse::pulse_read(
                     worktree_folders(&root),

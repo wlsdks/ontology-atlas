@@ -24,6 +24,9 @@
 //!    It has no list and no `clippy.toml`: Clippy then reads the app's own, one folder up, so what the
 //!    app refuses stays refused.
 //!
+//!    Which area crate stands on which other one is a list, `area_edges` of `shrinking-lists.toml`, that
+//!    names the edges of the crates still to leave too, so it only shrinks (`area_edge_offences`).
+//!
 //! 4. Every workspace crate is named for what it owns (R-NAME-1) and takes its lints from the
 //!    workspace (R-LINT-1).
 
@@ -1907,9 +1910,91 @@ fn edge_offence(from: &str, from_kind: &str, to: &str, to_kind: &str) -> Option<
     }
 }
 
-/// Every offence against the crate structure in a `cargo metadata --no-deps` answer: a crate with
-/// no known kind or domain, and every non-dev edge between workspace crates its kinds forbid.
-fn structure_offences(metadata: &Value) -> Vec<String> {
+/// `area_edges` of `shrinking-lists.toml`: which area crate may stand on which other one.
+fn listed_area_edges() -> Vec<(String, String)> {
+    let text = fs::read_to_string(crates_folder().join("../shrinking-lists.toml"));
+    let lists: toml::Table = text.expect("the lists").parse().expect("they are TOML");
+    let lines = lists.get("area_edges").and_then(toml::Value::as_array);
+    let edge = |line: &toml::Value| {
+        let (from, to) = line.as_str()?.split_once(" -> ")?;
+        Some((from.to_string(), to.to_string()))
+    };
+    lines
+        .expect("the list `area_edges`")
+        .iter()
+        .map(|line| edge(line).expect("a line of `area_edges` is `from -> to`"))
+        .collect()
+}
+
+/// Where the area crates stand on each other otherwise than `listed` says. The other kinds are held by
+/// `edge_offence`, and a listed edge is passed over until both its crates have left the app crate.
+fn area_edge_offences(metadata: &Value, listed: &[(String, String)]) -> Vec<String> {
+    let packages = metadata["packages"].as_array().into_iter().flatten();
+    let areas: BTreeMap<&str, &Value> = packages
+        .filter(|package| is_an_area(package))
+        .filter_map(|package| Some((package["name"].as_str()?, package)))
+        .collect();
+    let edges = |in_tests: bool| -> BTreeSet<(&str, &str)> {
+        let all = areas.iter().flat_map(|(from, package)| {
+            let dependencies = package["dependencies"].as_array().into_iter().flatten();
+            dependencies.map(move |dependency| (*from, dependency))
+        });
+        all.filter(|(_, dependency)| (dependency["kind"].as_str() == Some("dev")) == in_tests)
+            .filter_map(|(from, dependency)| Some((from, dependency["name"].as_str()?)))
+            .filter(|(from, to)| from != to && areas.contains_key(to))
+            .collect()
+    };
+    let shipped = edges(false);
+    let stands_on = |upper: &str, lower: &str| {
+        let mut waiting = vec![upper];
+        let mut seen = BTreeSet::new();
+        while let Some(at) = waiting.pop() {
+            if at == lower {
+                return true;
+            }
+            if seen.insert(at) {
+                waiting.extend(
+                    shipped
+                        .iter()
+                        .filter(|(from, _)| *from == at)
+                        .map(|(_, to)| to),
+                );
+            }
+        }
+        false
+    };
+    let listed: BTreeSet<(&str, &str)> = listed
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    let new = shipped.difference(&listed).map(|(from, to)| {
+        format!(
+            "[R17] area crate {from} depends on area crate {to}, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
+        )
+    });
+    let gone = listed
+        .difference(&shipped)
+        .filter(|(from, to)| areas.contains_key(from) && areas.contains_key(to))
+        .map(|(from, to)| {
+            format!(
+                "[R17] area_edges lists {from} -> {to}, which is no longer a dependency: take the line off"
+            )
+        });
+    let round = edges(true)
+        .into_iter()
+        .filter(|(from, to)| stands_on(to, from))
+        .map(|(from, to)| {
+            format!(
+                "[R17] area crate {from} takes {to} for its tests, and {to} stands on {from}: its tests would link two copies of {from}: put the test in {to}"
+            )
+        });
+    new.chain(gone).chain(round).collect()
+}
+
+/// Every offence against the crate structure in a `cargo metadata --no-deps` answer: a crate with no
+/// known kind or domain, every non-dev edge between workspace crates its kinds forbid, and every edge
+/// between area crates that `listed_areas` does not hold, or holds in vain.
+fn structure_offences(metadata: &Value, listed_areas: &[(String, String)]) -> Vec<String> {
     let (placed, mut offences) = placements(metadata);
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
@@ -1927,6 +2012,7 @@ fn structure_offences(metadata: &Value) -> Vec<String> {
             offences.extend(edge_offence(name, &from.kind, depends_on, &to.kind));
         }
     }
+    offences.extend(area_edge_offences(metadata, listed_areas));
     offences
 }
 
@@ -1936,6 +2022,74 @@ fn placed_package(name: &str, atlas: &Value, dependencies: &[(&str, Option<&str>
         fields.insert("metadata".to_string(), json!({ "atlas": atlas }));
     }
     placed
+}
+
+fn area_edges(lines: &[&str]) -> Vec<(String, String)> {
+    let parts = lines.iter().filter_map(|line| line.split_once(" -> "));
+    parts
+        .map(|(from, to)| (from.to_string(), to.to_string()))
+        .collect()
+}
+
+#[test]
+fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_named() {
+    let area = |name: &str, dependencies: &[(&str, Option<&str>)]| {
+        placed_package(
+            name,
+            &json!({ "kind": "area", "domain": "shared" }),
+            dependencies,
+        )
+    };
+    let offences = |packages: &[Value], listed: &[&str]| {
+        structure_offences(&json!({ "packages": packages }), &area_edges(listed))
+    };
+    let hosting = area("agent-hosting", &[]);
+    assert_eq!(
+        offences(
+            &[area("work-screen", &[("agent-hosting", None)]), hosting],
+            &[]
+        ),
+        [
+            "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
+        ]
+    );
+    assert_eq!(
+        offences(
+            &[area("automations", &[]), area("agent-harness", &[])],
+            &["automations -> agent-harness"]
+        ),
+        [
+            "[R17] area_edges lists automations -> agent-harness, which is no longer a dependency: take the line off"
+        ]
+    );
+    let in_tests = |from: &str, to: &str| area(from, &[(to, Some("dev"))]);
+    let hosting = area("agent-hosting", &[("fix-runs", None)]);
+    let between = area("fix-runs", &[("workarounds", None)]);
+    let listed = ["agent-hosting -> fix-runs", "fix-runs -> workarounds"];
+    assert_eq!(
+        offences(
+            &[in_tests("workarounds", "agent-hosting"), hosting, between],
+            &listed
+        ),
+        [
+            "[R17] area crate workarounds takes agent-hosting for its tests, and agent-hosting stands on workarounds: its tests would link two copies of workarounds: put the test in agent-hosting"
+        ]
+    );
+    let fine = [
+        area(
+            "git-review",
+            &[("git-calls", None), ("git-review", Some("dev"))],
+        ),
+        area("git-calls", &[]),
+        in_tests("agent-hosting", "workarounds"),
+        area("workarounds", &[("git-calls", None)]),
+    ];
+    let listed = [
+        "git-review -> git-calls",
+        "workarounds -> git-calls",
+        "gray-area -> git-review",
+    ];
+    assert_eq!(offences(&fine, &listed), Vec::<String>::new());
 }
 
 /// The rule can fail: each forbidden shape is named, and the shapes the structure allows are not.
@@ -1950,7 +2104,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("brand-new-rule", &json!({ "domain": "vault" }), &[]),
         package("no-table-at-all", &[]),
     ]});
-    let offences = structure_offences(&no_kind);
+    let offences = structure_offences(&no_kind, &[]);
     assert_eq!(offences.len(), 3, "{offences:?}");
     assert!(
         offences[0].starts_with("brand-new-rule states no kind"),
@@ -1969,7 +2123,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("turn-engine", &service.clone(), &[("standing-work", None)]),
         placed_package("standing-work", &service, &[]),
     ]});
-    let offences = structure_offences(&service_to_service);
+    let offences = structure_offences(&service_to_service, &[]);
     assert_eq!(offences.len(), 1, "{offences:?}");
     assert!(
         offences[0].starts_with("service crate turn-engine depends on service crate standing-work"),
@@ -1980,7 +2134,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", None)]),
         placed_package("wiki-pages", &rule("library"), &[]),
     ]});
-    let offences = structure_offences(&unlisted_rule_edge);
+    let offences = structure_offences(&unlisted_rule_edge, &[]);
     assert_eq!(offences.len(), 1, "{offences:?}");
     assert!(
         offences[0].starts_with(
@@ -1993,12 +2147,12 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("confined-files", &foundation, &[("source-scan", None)]),
         placed_package("source-scan", &rule("connected-source"), &[]),
     ]});
-    assert_eq!(structure_offences(&upward).len(), 1);
+    assert_eq!(structure_offences(&upward, &[]).len(), 1);
 
     let unknown = json!({ "packages": [
         placed_package("odd", &json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
     ]});
-    assert_eq!(structure_offences(&unknown).len(), 2);
+    assert_eq!(structure_offences(&unknown, &[]).len(), 2);
 
     let fine = json!({ "packages": [
         placed_package("source-reads", &rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
@@ -2011,13 +2165,16 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("git-desk", &area, &[("vault-desk", None), ("tauri", None)]),
         placed_package("ontology-atlas", &json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("git-desk", None), ("tauri", None)]),
     ]});
-    assert_eq!(structure_offences(&fine), Vec::<String>::new());
+    assert_eq!(
+        structure_offences(&fine, &area_edges(&["git-desk -> vault-desk"])),
+        Vec::<String>::new()
+    );
 
     let held_up_by_an_area = json!({ "packages": [
         placed_package("turn-engine", &service, &[("vault-desk", None)]),
         placed_package("vault-desk", &area, &[]),
     ]});
-    assert_eq!(structure_offences(&held_up_by_an_area).len(), 1);
+    assert_eq!(structure_offences(&held_up_by_an_area, &[]).len(), 1);
     assert_eq!(
         dependency_offences(&held_up_by_an_area).len(),
         1,
@@ -2029,7 +2186,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
 fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() {
     let metadata = workspace_metadata();
     assert_eq!(
-        structure_offences(&metadata),
+        structure_offences(&metadata, &listed_area_edges()),
         Vec::<String>::new(),
         "[I13] an edge the crate structure does not allow"
     );

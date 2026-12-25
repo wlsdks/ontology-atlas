@@ -572,7 +572,7 @@ impl Pair {
         argument: &str,
         limit: Duration,
     ) -> Result<super::WorktreeActivity, Late> {
-        crate::test_git::stand_in::git_that_never_finishes(&self.stand_ins, argument);
+        test_git_settings::git_that_never_finishes(&self.stand_ins, argument);
         let _installed = crate::test_git::stand_in::install(&self.stand_ins, limit);
         self.read_within(limit)
     }

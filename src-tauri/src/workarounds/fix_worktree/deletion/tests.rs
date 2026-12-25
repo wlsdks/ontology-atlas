@@ -1008,7 +1008,7 @@ fn a_git_that_stopped_is_told_by_what_is_there_and_unknown_only_when_nobody_can_
     let deleted_with = |never_ends: &str| {
         let stand_ins = fix.data.join(never_ends);
         fs::create_dir_all(&stand_ins).unwrap();
-        stand_in::git_that_never_finishes(&stand_ins, never_ends);
+        test_git_settings::git_that_never_finishes(&stand_ins, never_ends);
         let _installed = stand_in::install(&stand_ins, Duration::from_secs(1));
         delete_branch(&turn, &place, tip.trim())
     };

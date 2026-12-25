@@ -6,7 +6,6 @@ use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-use super::briefing::valid_hash;
 use super::changes::{
     ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
     format_snapshot_summary, get_folder_changes, path_based_slug, shown_kind_slug,
@@ -15,7 +14,7 @@ use super::document::withheld::{GuardedChange, moved_by_commits};
 use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
-use super::repo::{read_head, require_repo_root, vault_pathspec};
+use super::repo::{read_head, require_repo_root, valid_hash, vault_pathspec};
 use super::runner::{hardened_repository, run_git};
 use crate::vault::GrantedVault;
 

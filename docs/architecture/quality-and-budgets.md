@@ -173,7 +173,7 @@ slice measures it first and may lower the number, never raise it without a line 
 
 Each starts in the slice that first lowers it. A count nobody has moved is not a gate, and one that is no
 gate yet is a plan. Those that are one compare a committed list of names with the code. What the lists hold
-now is not repeated here; the numbers are those at the start. `commands`, `modules` and `edges` take no new
+now is not repeated here; the numbers are those at the start. `commands`, `modules`, `edges` and `area_edges` take no new
 line (`pnpm architecture:check`, against the merge base), but for a command that takes a repository's turn.
 
 | Id | Count | At the start | Target | First lowered by |
@@ -194,6 +194,7 @@ line (`pnpm architecture:check`, against the merge base), but for a command that
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
 | **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
 | **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
+| **R17** | the edges between the area crates, those still to leave the app included, in `area_edges` of the same file | 35 on 2026-12-25, one of them between crates that stand | no target: what is left keeps the areas side by side. An edge that is not listed fails; so does a listed one that two standing crates no longer have, and a test that takes a crate which stands on its own | S40 |
 
 **Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
 two counts each solve an Atlas problem the other does not. *Alternatives:* keep R11, R16 and Q38;
@@ -264,7 +265,7 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
 | **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |
-| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands`, `launch`, `operations` or `reads` of a module on the list `DOORS`, unless the file is that module's own; any file, `lib.rs` too, takes such a module under another name or whole; a file outside `llm` names `reqwest` for anything but `reqwest::header` | "`<file>` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" |
+| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands`, `launch`, `operations` or `reads` of a module on the list `DOORS`, unless the file is that module's own; any file, `lib.rs` too, takes such a module under another name or whole; a file outside `llm` names `reqwest` for anything but `reqwest::header`; a crate takes more of `model-calls` than its line of `TAKEN_BY_CRATES` names | "`<file>` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" |
 | **T25** | a crate the app links is used | no file under `src-tauri/src/` names a dependency of `src-tauri/Cargo.toml`, as when a feature left | "take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:

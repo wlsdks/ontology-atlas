@@ -211,7 +211,7 @@ documents, the scheduled check's included. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 
 The files a concept cites are looked for in one place: the code folder connected for its project, or
-the Git repository that holds the map when none is connected (`src-tauri/src/git/code_sources.rs`). A
+the Git repository that holds the map when none is connected (`src-tauri/crates/git-calls/src/code_sources.rs`). A
 concept in no project takes the folder's only project's. Whether a file is gone, when it was deleted,
 whether it moved, the change it is grouped under and the commit a recheck compares from all come from
 that place, on the map, here and in the nightly check. A document's own commit names nothing in another

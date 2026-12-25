@@ -12,9 +12,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::blocking::run_blocking;
-use crate::git::CodeSources;
+use crate::git::{CodeSources, checkout_dir};
 use crate::vault::GrantedVault;
-use crate::work_status::checkout_dir;
 
 /// What Git writes in a checkout's own folder when its `HEAD` moves; `reftable` in a repository that
 /// keeps its references so, and `MERGE_HEAD` while a merge is stopped.

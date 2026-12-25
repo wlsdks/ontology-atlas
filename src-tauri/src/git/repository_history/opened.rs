@@ -9,11 +9,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::super::briefing::valid_hash;
 use super::super::commits::message::MessageBody;
 use super::super::document::NamedCommit;
 use super::super::document::withheld::{DiffedFile, GuardedChange, RENAMES, UNPAIRED};
-use super::super::repo::find_repo_root;
+use super::super::repo::{find_repo_root, valid_hash};
 use super::super::runner::run_git;
 use super::{COMMIT_FIELDS, COMMIT_FORMAT, GitPastCommit, read_records};
 use crate::coded_error::coded;
