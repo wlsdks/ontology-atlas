@@ -78,6 +78,9 @@ fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
 
 /// What still asks "is it this program?" of an id, instead of asking the program's file.
 const STILL_NAMES_ONE: &[&str] = &[
+    "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
+    "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
+    "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
     "src-tauri/crates/agent-setup/src/detection.rs",
     "src-tauri/crates/agent-setup/src/detection/login_probe.rs",
     "src-tauri/crates/agent-setup/src/install/answers.rs",
@@ -89,9 +92,6 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/crates/agent-setup/src/isolation/sign_in.rs",
     "src-tauri/crates/agent-setup/src/launch/runtime_environment.rs",
     "src-tauri/crates/agent-setup/src/runtime.rs",
-    "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
-    "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
-    "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
     "src-tauri/crates/agents-at-work/src/agent_tool.rs",
     "src/features/acp-doctor/ui/use-agent-doctor.tsx",
     "src/features/acp-session/model/quiet-turn/quiet-session.ts",
