@@ -72,9 +72,9 @@ fn digest_of(bytes: &[u8]) -> Digest256 {
 #[derive(Debug, Clone)]
 pub struct LoadedDocument {
     record: Arc<Record>,
-    /// The body read by a document made with [`Self::remembering_its_body`], shared by its clones.
-    /// It lives with that document, never with the record a cache keeps between calls.
-    remembered_body: Option<Arc<OnceLock<String>>>,
+    /// The body of a document made with [`Self::with_its_body`], shared by its clones. It lives with
+    /// that document, never with the record a cache keeps between calls.
+    held_body: Option<Arc<str>>,
 }
 
 #[derive(Debug)]
@@ -134,7 +134,7 @@ impl LoadedDocument {
         let links = BodyLinks::of(&body);
         let kept = keep_body.then(|| body.into_owned());
         Self {
-            remembered_body: None,
+            held_body: None,
             record: Arc::new(Record {
                 slug,
                 file: file.clone(),
@@ -159,7 +159,7 @@ impl LoadedDocument {
     pub fn with_body(&self, body: &str) -> Self {
         let record = &self.record;
         Self {
-            remembered_body: None,
+            held_body: None,
             record: Arc::new(Record {
                 slug: record.slug.clone(),
                 file: record.file.clone(),
@@ -178,17 +178,16 @@ impl LoadedDocument {
         }
     }
 
-    /// This document for the length of one call: its first [`Self::body`] reads the file and the
-    /// rest of the call is answered from that read, so a call that asks for every body in turn
-    /// (the checks of `validate_vault` each do) reads each file once, not once per check. The text
-    /// is held until the returned documents are dropped; the cache a document came from never
-    /// holds it.
-    #[must_use]
-    pub fn remembering_its_body(&self) -> Self {
-        Self {
+    /// This document with its body read now and held until it is dropped, so a call that asks for
+    /// the bodies again and again (each check of `validate_vault` does) reads each file once, and
+    /// one that cannot be read fails the call instead of being judged as a note with no text. The
+    /// cache a document came from never holds the text.
+    pub fn with_its_body(&self) -> Result<Self, FileReadError> {
+        let body = self.body()?;
+        Ok(Self {
             record: Arc::clone(&self.record),
-            remembered_body: Some(Arc::new(OnceLock::new())),
-        }
+            held_body: Some(body.into()),
+        })
     }
 
     /// What the file says wrong of itself, judged with the slug it sits at: a finding's sentence
@@ -258,16 +257,9 @@ impl LoadedDocument {
     /// The body as readers see it: LF line endings only. A body that was not kept is read from the
     /// file again, which must still be the version the rest was read from.
     pub fn body(&self) -> Result<Cow<'_, str>, FileReadError> {
-        let Some(remembered) = self.remembered_body.as_deref() else {
-            return self.body_from(self.read_body());
-        };
-        if let Some(text) = remembered.get() {
-            return Ok(Cow::Borrowed(text));
-        }
-        let body = self.body_from(self.read_body())?;
-        match body {
-            Cow::Owned(text) => Ok(Cow::Borrowed(remembered.get_or_init(|| text))),
-            kept @ Cow::Borrowed(_) => Ok(kept),
+        match self.held_body.as_deref() {
+            Some(held) => Ok(Cow::Borrowed(held)),
+            None => self.body_from(self.read_body()),
         }
     }
 

@@ -260,7 +260,8 @@ pub fn post_write_maintenance(context: &CallContext<'_>, touched: &[String]) -> 
         .into_setting()
 }
 
-/// The code's coverage by the documents given, or `None` when no repository is grounded: a
+/// The code's coverage by the documents given, or `None` when a note cannot be read now, or when
+/// no repository is grounded: a
 /// repository the server was only started in is not the vault's code, and surveying it would read
 /// an unrelated tree on every write.
 pub fn measure_coverage(
@@ -274,7 +275,12 @@ pub fn measure_coverage(
     let source = target.source_with_limit(WITNESS_TEXT_MAX_BYTES);
     let survey = kept_survey(context, &target, &[]).ok()?;
     let reads = context.source_reads().reads_under(target.source_root());
-    measure_against_survey(documents, &survey, &reads, &source).coverage
+    let with_bodies = documents
+        .iter()
+        .map(LoadedDocument::with_its_body)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    measure_against_survey(&with_bodies, &survey, &reads, &source).coverage
 }
 
 fn count(value: usize) -> Setting {

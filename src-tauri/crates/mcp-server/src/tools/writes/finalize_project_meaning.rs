@@ -313,8 +313,12 @@ fn depth_message(
     let surveyed = survey
         .as_deref()
         .filter(|survey| !survey.collection.units.is_empty());
+    let with_bodies = documents
+        .iter()
+        .map(LoadedDocument::with_its_body)
+        .collect::<Result<Vec<_>, _>>()?;
     let depth = measure_build_depth(&BuildDepthInput {
-        documents,
+        documents: &with_bodies,
         survey: surveyed,
         reads: reads.as_ref(),
         source: surveyed.and(source),

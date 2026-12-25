@@ -1,11 +1,14 @@
 //! The text a rule, Git hook, check script or workflow writes about where it applies, quoted so a
 //! reader can judge it. Where an agent file stands is never read as its scope.
 
+use std::borrow::Borrow;
 use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use regex::Regex;
 use serde::Serialize;
+use vault_document::Document;
+use vault_document::frontmatter::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -31,17 +34,6 @@ fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("a scope pattern of this module is a valid literal")
 }
 
-static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A---\n((?s:.*?))\n---"));
-static RULE_LIST: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(
-        r"(?m)(?:^|[\r\u{2028}\u{2029}])paths:[ \t]*\n((?:[ \t]+-[ \t]*[^\n\r\u{2028}\u{2029}]*\n?)+)",
-    )
-});
-static RULE_INLINE: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(
-        r"(?m)(?:^|[\r\u{2028}\u{2029}])paths:[ \t]*([^\s\u{feff}][^\n\r\u{2028}\u{2029}]*?)[ \t]*(?:$|[\r\u{2028}\u{2029}])",
-    )
-});
 static LIST_ITEM: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\A[ \t]+-[ \t]*([^\n\r\u{2028}\u{2029}]+?)[ \t]*\z"));
 static ANCHORED: LazyLock<Regex> = LazyLock::new(|| {
@@ -67,34 +59,33 @@ fn items(block: &str) -> impl Iterator<Item = &str> {
         .filter_map(|line| Some(LIST_ITEM.captures(line)?.get(1)?.as_str()))
 }
 
+/// The parts of `globs` between the commas outside `{…}`: `src/*.{ts,tsx}` is one glob.
+fn split_outside_braces(globs: &str) -> impl Iterator<Item = &str> {
+    let mut open_braces = 0_usize;
+    globs.split(move |character| {
+        match character {
+            '{' => open_braces += 1,
+            '}' => open_braces = open_braces.saturating_sub(1),
+            _ => {}
+        }
+        character == ',' && open_braces == 0
+    })
+}
+
 /// The globs of a rule's `paths:`, as a list or on its line, in order; none means it always
 /// loads. O(text).
-pub fn rule_globs(text: &str) -> Vec<&str> {
-    let Some(frontmatter) = FRONTMATTER.captures(text).and_then(|found| found.get(1)) else {
-        return Vec::new();
+pub fn rule_globs(text: &str) -> Vec<String> {
+    let document = Document::from_text(text);
+    let globs: Vec<&str> = match document.frontmatter().get("paths") {
+        Some(Value::List(globs)) => globs.iter().map(String::as_str).collect(),
+        Some(Value::Text(globs)) => split_outside_braces(globs).collect(),
+        _ => Vec::new(),
     };
-    let frontmatter = frontmatter.as_str();
-    if let Some(block) = RULE_LIST
-        .captures(frontmatter)
-        .and_then(|found| found.get(1))
-    {
-        return items(block.as_str())
-            .map(|item| without_quotes(trim(item)))
-            .collect();
-    }
-    let Some(inline) = RULE_INLINE
-        .captures(frontmatter)
-        .and_then(|found| found.get(1))
-    else {
-        return Vec::new();
-    };
-    let list = inline.as_str();
-    let list = list.strip_prefix('[').unwrap_or(list);
-    let list = list.strip_suffix(']').unwrap_or(list);
-    without_quotes(trim(list))
-        .split(',')
+    globs
+        .into_iter()
         .map(|glob| without_quotes(trim(glob)))
         .filter(|glob| !glob.is_empty())
+        .map(str::to_owned)
         .collect()
 }
 
@@ -146,10 +137,35 @@ pub fn workflow_path_filters(yaml: &str) -> Vec<&str> {
 }
 
 /// `paths: a · b`, or nothing for no filter.
-pub(crate) fn paths_line(globs: &[&str]) -> String {
+pub(crate) fn paths_line<Glob: Borrow<str>>(globs: &[Glob]) -> String {
     if globs.is_empty() {
         String::new()
     } else {
         format!("paths: {}", globs.join(" · "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_is_scoped_by_every_way_its_paths_are_written() {
+        for (written, globs) in [
+            ("paths:\n- \"src/**\"\n- app/**", &["src/**", "app/**"][..]),
+            ("paths:\n  # the screens\n  - src/**", &["src/**"]),
+            ("paths:\n  - src/**\n\n  - app/**", &["src/**", "app/**"]),
+            (
+                "paths: src/**/*.{ts,tsx}, app/**",
+                &["src/**/*.{ts,tsx}", "app/**"],
+            ),
+            ("paths: [src/**, \"app/**\"]", &["src/**", "app/**"]),
+            ("description: always", &[]),
+        ] {
+            let text = format!("---\n{written}\n---\n\n# Rule\n");
+            assert_eq!(rule_globs(&text), globs, "{text:?}");
+            let windows = text.replace('\n', "\r\n");
+            assert_eq!(rule_globs(&windows), globs, "{windows:?}");
+        }
     }
 }

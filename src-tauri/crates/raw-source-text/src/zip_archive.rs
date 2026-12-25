@@ -22,6 +22,8 @@ const LOCAL_RECORD: [u8; 4] = [0x50, 0x4b, 0x03, 0x04];
 const END_RECORD_BYTES: usize = 22;
 const CENTRAL_RECORD_BYTES: usize = 46;
 const LOCAL_RECORD_BYTES: usize = 30;
+/// The bit of an entry's flags that says its data is encrypted.
+const ENCRYPTED_FLAG: u16 = 1;
 /// A ZIP comment is at most 64 KiB, and the end record sits in front of it.
 const COMMENT_MAX_BYTES: usize = 0xffff;
 /// The value of a size field that says the real size is in a ZIP64 extra field.
@@ -39,6 +41,8 @@ pub enum ArchiveFault {
     DamagedEntry { name: String },
     #[error("the entry `{name}` uses compression method {method}, which is not supported")]
     UnsupportedMethod { name: String, method: u16 },
+    #[error("the entry `{name}` is encrypted, and a password cannot be given here")]
+    Encrypted { name: String },
     #[error("the entry `{name}` is stored in ZIP64 form, which is not supported")]
     Zip64 { name: String },
     #[error(
@@ -65,6 +69,7 @@ pub enum ArchiveFault {
 
 #[derive(Debug, Clone)]
 struct EntryRecord {
+    is_encrypted: bool,
     method: u16,
     checksum: u32,
     compressed_size: u32,
@@ -166,6 +171,8 @@ impl<'a> ZipArchive<'a> {
             entries.insert(
                 name,
                 EntryRecord {
+                    is_encrypted: le16(bytes, offset + 8).ok_or_else(damaged)? & ENCRYPTED_FLAG
+                        != 0,
                     method: le16(bytes, offset + 10).ok_or_else(damaged)?,
                     checksum: le32(bytes, offset + 16).ok_or_else(damaged)?,
                     compressed_size: le32(bytes, offset + 20).ok_or_else(damaged)?,
@@ -192,6 +199,11 @@ impl<'a> ZipArchive<'a> {
         let damaged = || ArchiveFault::DamagedEntry {
             name: name.to_string(),
         };
+        if entry.is_encrypted {
+            return Err(ArchiveFault::Encrypted {
+                name: name.to_string(),
+            });
+        }
         if entry.compressed_size == ZIP64_MARKER {
             return Err(ArchiveFault::Zip64 {
                 name: name.to_string(),
@@ -204,9 +216,7 @@ impl<'a> ZipArchive<'a> {
         let local_name = usize::from(le16(self.bytes, local + 26).ok_or_else(damaged)?);
         let local_extra = usize::from(le16(self.bytes, local + 28).ok_or_else(damaged)?);
         let start = local + LOCAL_RECORD_BYTES + local_name + local_extra;
-        let end = start
-            .saturating_add(to_usize(entry.compressed_size))
-            .min(self.bytes.len());
+        let end = start.saturating_add(to_usize(entry.compressed_size));
         let raw = self.bytes.get(start..end).ok_or_else(damaged)?;
         if raw.len() > self.compressed_left {
             return Err(ArchiveFault::Overlap {
@@ -216,7 +226,8 @@ impl<'a> ZipArchive<'a> {
         }
         self.compressed_left -= raw.len();
         let unpacked = match entry.method {
-            0 => raw.to_vec(),
+            0 if entry.compressed_size == entry.uncompressed_size => raw.to_vec(),
+            0 => return Err(damaged()),
             8 => self.inflate(name, raw, &entry)?,
             method => {
                 return Err(ArchiveFault::UnsupportedMethod {

@@ -163,7 +163,7 @@ fn whole_delay(ms: f64) -> u64 {
 
 struct Reader<'r, 't, 's> {
     scope: &'r Scope<'t, 's>,
-    rules: Vec<(ShapeId, TimerTest)>,
+    rules: &'static [(&'static str, &'static TimerTest)],
     path: &'r str,
 }
 
@@ -318,7 +318,7 @@ impl<'t> Reader<'_, 't, '_> {
                     }
                     _ => false,
                 };
-                hit.then(|| id.clone())
+                hit.then(|| (*id).to_owned())
             })
     }
 
@@ -396,7 +396,7 @@ impl<'t> Reader<'_, 't, '_> {
                         false
                     }
                 };
-                hit.then(|| id.clone())
+                hit.then(|| (*id).to_owned())
             })
     }
 
