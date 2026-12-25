@@ -10,8 +10,10 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor } from '../../model/monitor-view';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
+import { useLowDisk } from '../resources/use-low-disk';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
+import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereStage } from './ElsewhereStage';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
@@ -133,6 +135,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     if (agent) desk.terminal(agent.id).focus();
   };
 
+  const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined);
+  const diskShort = (at: 'foot' | 'bar') => (freeGb === null ? null : <DiskShortLine freeGb={freeGb} at={at} onOpen={() => go.openTab('resources')} />);
+
   const task = shown?.kind === 'task' ? shown.task : null;
   const changesOf = useTaskChanges(monitor, work.rows, task);
   const { docs } = useOpenFolderManifest();
@@ -195,6 +200,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
+        {stands.list ? null : diskShort('bar')}
         {task ? (
           <PanelButton
             ref={resultButtonRef}
@@ -227,7 +233,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             changesOf={changesOf}
             nameOf={nameOf}
             isUsable={unusable === undefined}
-            notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
+            notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}{diskShort('foot')}</>}
             chooseRepository={chooseRepository}
             onNew={() => {
               setPresses(presses + 1);

@@ -120,6 +120,7 @@ it('calls an agent that Continue opened and nobody has written to yet neither fi
   expect(said()).toHaveTextContent(/^Opened again$/);
   show([at('finished')]);
   expect(said()).toHaveTextContent(/^Opened again$/);
+  expect(rows()[0]!.querySelector('[data-glyph="done"]')).toBeNull();
   expect(screen.getByText(startedTask.id).className).toContain('--color-text-secondary');
   show([at('working')]);
   expect(said()).toHaveTextContent(/^Working/);

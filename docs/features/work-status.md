@@ -66,9 +66,14 @@ terminals on the right, under
   read is named at the list's foot. With no folder open, the
   [first screen](./first-run.md) counts the tasks and leads here.
 - **Rename, take off.** A name typed over the task's is kept. Taking a row off
-  the list removes no file.
+  the list removes no file. Its line is gone at the press, so it stays off if Atlas
+  quits at once, and **Put back** writes it again.
+- **Opened again.** An agent that Continue opened says **Opened again**, not
+  Finished, until it is given something to do.
+- **A disk that runs short** is told at the list's foot, and in the title bar
+  while the list is folded; a press opens Resources.
 
-Between runs Atlas keeps one line per task in `started-work.json` in its own data
+Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
 Sessions started elsewhere are folded at the list's foot, to look at, and one that
 waits stands among the tasks and says where to answer. The line at the

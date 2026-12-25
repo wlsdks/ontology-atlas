@@ -6,6 +6,8 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { LostLine, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
+import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
+
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '../../model/monitor-view';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
@@ -28,6 +30,8 @@ vi.mock('@/entities/vault-session', async (original) => ({
 const focusOf = vi.hoisted(() => new Map<string, () => void>());
 // The stage's own words and the desk are what counts here, not the drawing of a terminal.
 vi.mock('@/widgets/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
+const disk = vi.hoisted(() => ({ read: null as unknown }));
+vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
@@ -45,6 +49,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   unreadLines = BESIDE;
+  disk.read = null;
 });
 
 /** One chosen session, read in the folder of `task`. */
@@ -448,4 +453,21 @@ it('names who waits above a folded list, and opens it with one press', async () 
   fireEvent.click(mark);
   expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
   expect(screen.queryByTestId('work-waiting')).toBeNull();
+});
+
+it('says that the disk runs short at the foot of the list, and above it once that is folded', async () => {
+  disk.read = buildOutputAnswers().ruleRunsOut;
+  const openTab = vi.fn();
+  const monitor = monitorOf();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={{ ...monitor, go: { ...monitor.go, openTab } }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  const said = await screen.findByTestId('work-disk');
+  expect(said).toHaveTextContent(/^Disk \d+ GB left$/);
+  expect(screen.getByTestId('work-list')).toContainElement(said);
+  fireEvent.click(screen.getByTestId('work-panel-list'));
+  fireEvent.click(screen.getByTestId('work-disk'));
+  expect(openTab).toHaveBeenCalledExactlyOnceWith('resources');
 });
