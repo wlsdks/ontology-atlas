@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTranscriptFollow } from './use-transcript-follow';
@@ -9,6 +9,7 @@ let clientHeight = CLIENT_HEIGHT;
 let laidOut: () => void;
 let reducedMotion = true;
 let frames: FrameRequestCallback[] = [];
+let follow: () => void;
 
 function drawFrames() {
   while (frames.length > 0) frames.splice(0).forEach((frame) => frame(performance.now()));
@@ -17,7 +18,8 @@ function drawFrames() {
 function Transcript() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
+  const { jumpVisible, follow: askForTheEnd } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
+  useEffect(() => { follow = askForTheEnd; }, [askForTheEnd]);
   return (
     <div ref={scrollerRef} data-testid="scroller">
       <div ref={contentRef}>{jumpVisible ? 'jump' : 'at the end'}</div>
@@ -143,6 +145,30 @@ describe('useTranscriptFollow', () => {
     act(drawFrames);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('brings a new request into view when a row that left moved the box up just before it', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    layOut(4_900, { reported: false });
+    layOut(5_035, { reported: false });
+    act(() => { follow(); drawFrames(); });
+    expect(scroller.scrollTop).toBe(4_435);
+    layOut(5_200);
+    expect(scroller.scrollTop, 'its answer is followed').toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('brings a person who had scrolled up to their own new request, and lets them leave again', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -900 });
+    fireEvent.scroll(scroller);
+    layOut(5_200);
+    expect(scroller.scrollTop, 'the agent does not pull them down').toBe(3_500);
+    act(() => { follow(); drawFrames(); });
+    expect(scroller.scrollTop).toBe(4_600);
+    fireEvent.wheel(scroller, { deltaY: -400 });
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(4_200);
   });
 
   it('leaves a person who dragged the bar up where they are', () => {

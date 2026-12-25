@@ -199,8 +199,9 @@ export function useTranscriptFollow({
     scroller.addEventListener('touchend', onTouchEnd, { passive: true });
     scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
     resumeRef.current = () => {
-      stateRef.current = resumeFollowing(stateRef.current);
-      syncJump(read());
+      const box = read();
+      stateRef.current = resumeFollowing(stateRef.current, box);
+      syncJump(box);
       run();
     };
     return () => {
@@ -219,12 +220,10 @@ export function useTranscriptFollow({
   }, [contentRef, scrollerRef]);
 
   const follow = useCallback(() => {
-    stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
   const restore = useCallback(() => {
     restoreRef.current = true;
-    stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
   /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */

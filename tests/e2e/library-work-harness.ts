@@ -335,8 +335,12 @@ export async function installLibraryWorkHarness(
     permissionCommand?: string;
     /** `false` leaves out the folder the command runs in, as Claude Code does. */
     permissionNamesFolder?: boolean;
-    /** Past conversations `session/list` answers with; their folder is filled in by the harness. */
-    pastSessions?: ReadonlyArray<{ sessionId: string; title?: string; updatedAt?: string }>;
+    /**
+     * Past conversations `session/list` answers with; their folder is filled in by the harness. One
+     * with `told`, what it heard before the app started, is told again by `session/load` and answers
+     * as an agent does: with its modes, and to `session/set_mode` once its history is on screen.
+     */
+    pastSessions?: ReadonlyArray<{ sessionId: string; title?: string; updatedAt?: string; told?: ReadonlyArray<Record<string, unknown>> }>;
     /**
      * Each `session/new` opens a conversation of its own id, titled by its first request as the
      * planted agent's choice of title, and `session/list` names them newest first.
@@ -406,7 +410,10 @@ export async function installLibraryWorkHarness(
       };
       const result = (id: JsonRpcId, value: unknown) => acp({ jsonrpc: "2.0", id, result: value });
       /** What each conversation heard, its prompts included: an agent tells it again before it answers `session/load`. */
-      const told: Array<{ sessionId: string; update: Record<string, unknown> }> = [];
+      const told: Array<{ sessionId: string; update: Record<string, unknown> }> = pastSessions.flatMap(
+        ({ sessionId: past, told: before = [] }) => before.map((update) => ({ sessionId: past, update })),
+      );
+      let isToldFromBefore = false;
       const tell = (line: { sessionId: string; update: Record<string, unknown> }) => acp({ jsonrpc: "2.0", method: "session/update", params: line });
       const update = (value: Record<string, unknown>) => {
         const line = { sessionId, update: value };
@@ -550,7 +557,10 @@ export async function installLibraryWorkHarness(
         if (method === "session/load" && id !== null) {
           const loaded = record(message.params)?.sessionId;
           told.filter((line) => line.sessionId === loaded).forEach(tell);
-          return result(id, {});
+          isToldFromBefore = pastSessions.some((past) => past.sessionId === loaded && past.told !== undefined);
+          if (!isToldFromBefore) return result(id, {});
+          sessionId = String(loaded);
+          return result(id, { modes: { availableModes: modes, currentModeId } });
         }
         if (method === "session/new" && id !== null) {
           if (listsConversations) {
@@ -574,6 +584,10 @@ export async function installLibraryWorkHarness(
         if (method === 'session/cancel') {
           if (id !== null) result(id, {});
           if (promptId !== null) { result(promptId, { stopReason: 'cancelled' }); promptId = null; phase = 'finished'; }
+          return;
+        }
+        if (method === "session/set_mode" && id !== null && isToldFromBefore) {
+          requestAnimationFrame(() => requestAnimationFrame(() => result(id, {})));
           return;
         }
         if ((method === "session/set_mode" || method === "session/set_model") && id !== null) return result(id, {});

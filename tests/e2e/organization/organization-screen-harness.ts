@@ -54,7 +54,7 @@ export async function showList(page: Page) {
 }
 
 type WriteOptions = { permissionFile: string; permissionText: string };
-type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds" | "listsConversations">;
+type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds" | "listsConversations" | "pastSessions">;
 
 /** Opens the organization folder on its list with the work harness installed and an agent ready. */
 export async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
