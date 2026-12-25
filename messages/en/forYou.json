@@ -90,6 +90,26 @@
       "build_output_rule_set": {
         "title": "Atlas closed before it recorded your auto-clear setting",
         "look": "Resources in Work shows what holds now, under the disk."
+      },
+      "agent_start": {
+        "title": "Atlas closed before it recorded how starting an agent ended",
+        "look": "An agent ends with Atlas. Open the chat to start it again."
+      },
+      "agent_prompt": {
+        "title": "Atlas closed before it recorded whether your request reached the agent",
+        "look": "Open the chat to see whether it is there. If it is not, send it again."
+      },
+      "request_answer": {
+        "title": "Atlas closed before it recorded whether an answer reached the agent",
+        "look": "The agent had asked to do something. If it was allowed, it may or may not be done, so look at what it was about."
+      },
+      "agent_choice": {
+        "title": "Atlas closed before it recorded your change of an agent's model or mode",
+        "look": "Under the chat stands what the agent runs with now."
+      },
+      "agent_end": {
+        "title": "Atlas closed before it recorded how stopping an agent ended",
+        "look": "An agent ends with Atlas, but a command it started may still run. Resources in Work lists it if it uses a port."
       }
     },
     "about": "About",

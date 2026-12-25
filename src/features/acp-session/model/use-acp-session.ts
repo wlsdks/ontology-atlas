@@ -20,6 +20,7 @@ import { readAdapterNotice } from './connection/adapter-notice';
 import { openSession } from './connection/open-session';
 import { AGENT_EXITED, isDiagnosticStderr, isSameTrouble, MODE_FAILED, NEW_CHAT_MODE_FAILED } from './trouble/acp-trouble';
 import { withoutErrorEcho } from './trouble/error-echo';
+import { useIdleStop } from './idle-stop';
 import { useAdapterDiagnostics } from './trouble/use-adapter-diagnostics';
 import type { AcpSlashCommand } from './session-choices/slash-commands';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from './runtime-wiring/vault-mcp-server';
@@ -55,7 +56,7 @@ import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { endedReceipt } from './work-receipts/work-receipt';
 import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from './turns/allowed-calls';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
-import { deadline, afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -123,7 +124,6 @@ export interface StaysFor {
   look: () => void;
 }
 
-const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
 const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false, atWork: false, background: 0 };
 const NO_COMMANDS: readonly string[] = [];
 
@@ -1193,50 +1193,19 @@ export function useAcpSession({
   }, [stop]);
 
   const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
-  const [stays, setStays] = useState<StaysFor['work'] | null>(null);
-  const lookRef = useRef<(() => Promise<void>) | null>(null);
-  useEffect(() => {
-    if (!idleWhilePutAway) return undefined;
-    let current = true;
-    let waiting: CancelDelay | null = null;
-    const wait = () => {
-      waiting = afterRest(() => void endUnlessRunning(true), PUT_AWAY_IDLE_STOP_MS);
-    };
-    // A request just closed still counts as open for a moment, and `stopIdleChain` ends no agent that has one.
-    const askWhatRuns = async (): Promise<boolean | null> => (
-      openAsksRef.current > 0 ? askChainRef.current.then(askWhatRuns, askWhatRuns) : leftRunning()
-    );
-    const endUnlessRunning = async (rested: boolean) => {
-      const running = await askWhatRuns();
-      if (!current) return;
-      // One failed read says nothing of a command known to run: only an agent never told of ends without an answer, after ten minutes.
-      if (running === true || (running === null && (!rested || agentRef.current.wasTold))) {
-        setStays(running ? 'running' : 'perhaps');
-        wait();
-      } else await stopIdleChain(running);
-    };
-    // Apart from the ten minutes, which an agent nothing is told of keeps however often it is asked about.
-    lookRef.current = async () => {
-      const running = await askWhatRuns();
-      if (!current || running === null) return;
-      if (running) setStays('running');
-      else await stopIdleChain(false);
-    };
-    if (leftAtRest) void endUnlessRunning(false);
-    else wait();
-    return () => {
-      current = false;
-      waiting?.();
-      lookRef.current = null;
-      setStays(null);
-    };
-  }, [idleWhilePutAway, leftAtRest, leftRunning, stopIdleChain]);
+  // A request just closed still counts as open for a moment, and `stopIdleChain` ends no agent that has one.
+  const whatRuns = useCallback((): Promise<boolean | null> => {
+    const ask = async (): Promise<boolean | null> => (openAsksRef.current > 0 ? askChainRef.current.then(ask, ask) : leftRunning());
+    return ask();
+  }, [leftRunning]);
+  const wasToldRunning = useCallback(() => agentRef.current.wasTold, []);
+  const { stays, look } = useIdleStop({ isIdle: idleWhilePutAway, leftAtRest, whatRuns, wasTold: wasToldRunning, end: stopIdleChain });
   const staysFor = useMemo<StaysFor | null>(() => stays && {
     work: stays,
     commands,
     end: () => void stop(true),
-    look: () => void lookRef.current?.(),
-  }, [commands, stays, stop]);
+    look,
+  }, [commands, look, stays, stop]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
   useEffect(() => {

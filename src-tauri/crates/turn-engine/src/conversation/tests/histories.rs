@@ -138,6 +138,33 @@ fn a_turn_that_ended_early_is_remembered_by_its_words_and_repeat() {
 }
 
 #[test]
+fn rows_on_the_screen_stay_as_they_were_until_the_next_request_marks_the_one_before() {
+    let mut chat = resting(Asking::ByTheRule);
+    chat.asks("Go.");
+    chat.ends(ProgramEnd::ByItself);
+    let remembered: Vec<Remembered> = chat
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::Remember(remembered) => Some(remembered.clone()),
+            _ => None,
+        })
+        .collect();
+    let failed = ended("Go.", 0, EndedEarly::Failed);
+    assert_eq!(remembered.last(), Some(&failed));
+    let mut again = beginning(Resume::Session(SessionId::new(SESSION)), Asking::ByTheRule);
+    again.remembered = remembered;
+    chat.begin(again);
+    chat.updates(chunk("user_message_chunk", "Go."));
+    chat.opens();
+    let how = EndedEarly::Failed;
+    let failed = format!("remark: {:?}", Remark::EndedEarly { how });
+    assert_eq!(words(&chat), ["person: Go."]);
+    chat.asks("Go on.");
+    assert_eq!(words(&chat), ["person: Go.", &failed, "person: Go on."]);
+}
+
+#[test]
 fn a_stop_mark_of_the_program_is_nobodys_words() {
     let mut chat = loading(Vec::new());
     chat.updates(chunk("user_message_chunk", "Go."));

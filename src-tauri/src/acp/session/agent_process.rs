@@ -182,20 +182,41 @@ mod held_jobs {
     }
 }
 
+#[cfg(unix)]
+fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), String> {
+    while std::time::Instant::now() < deadline {
+        if !process_group_is_running(target)? {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
+}
+
+/// [`terminate_tree`] for each, all within the second one of them may take: the app waits for this
+/// before it is gone. Windows waits for none that listens, so there one follows another.
+pub(crate) fn terminate_trees(targets: &[ProcessKey]) {
+    #[cfg(unix)]
+    let ends = {
+        let asked: Vec<_> = targets.iter().map(|target| ask_to_end(*target)).collect();
+        let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
+        let targets = targets.iter().zip(asked);
+        targets.map(move |(target, asked)| asked.and_then(|()| kill_at(deadline, *target)))
+    };
+    #[cfg(not(unix))]
+    let ends = targets.iter().map(|target| terminate_tree(*target));
+    for error in ends.filter_map(Result::err) {
+        log::warn!("an agent was left as the app closed: {error}");
+    }
+}
+
 /// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends with
 /// every process in it, and up to one second passes until they are gone.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
         ask_to_end(target)?;
-        let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
-        while std::time::Instant::now() < deadline {
-            if !process_group_is_running(target)? {
-                return Ok(());
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
+        kill_at(std::time::Instant::now() + GRACEFUL_EXIT_WAIT, target)
     }
     #[cfg(windows)]
     {

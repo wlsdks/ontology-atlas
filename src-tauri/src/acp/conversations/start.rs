@@ -3,11 +3,12 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use act_door::StreamOwner;
+use act_door::{Became, StreamOwner};
 use agent_programs::adapter_of;
 use agent_protocol::ModeId;
 use serde_json::{Map, Value};
 use tauri::async_runtime::block_on;
+use tokio::task::JoinHandle;
 use turn_engine::{Beginning, HeldIn, HolderRemark, Standing, hold};
 
 use super::Conversations;
@@ -16,7 +17,7 @@ use super::held::{
     HeldConversation, Known, NeedsOfConversations, ProgramNow, RunningProgram, locked,
 };
 use super::host::{AppHost, Writer};
-use super::operations::{ConversationItem, ConversationShown, ProgramShown};
+use super::operations::{ConversationItem, ConversationShown, EndKeeps, ProgramShown};
 use super::undo::UndoOfTurns;
 use crate::acp::launch::codex_config::VaultServer;
 use crate::acp::session::held_program::{HeldProgram, Listener, ProgramAsked};
@@ -104,12 +105,7 @@ impl Conversations {
         let adapter = adapter_of(&place.runtime_id);
         let runtime = tauri::async_runtime::handle();
         let held = hold(runtime.inner(), held_in, adapter, self.asking(), host);
-        let id = place.id.clone();
-        drop(tauri::async_runtime::spawn(async move {
-            if let Err(failed) = held.ends.await {
-                log::error!("the task of conversation {id} failed: {failed}");
-            }
-        }));
+        self.watch(place.id.clone(), held.ends);
         HeldConversation {
             id: place.id.clone(),
             window: place.window.clone(),
@@ -122,6 +118,22 @@ impl Conversations {
             program,
             known,
         }
+    }
+}
+
+impl Conversations {
+    /// A conversation whose task failed answers nobody: it is let go, which its page is told, and its
+    /// program ends with it.
+    pub(super) fn watch(&self, conversation: String, task: JoinHandle<()>) {
+        let conversations = self.clone();
+        drop(tauri::async_runtime::spawn(async move {
+            let Err(failed) = task.await else { return };
+            log::error!("the task of a conversation failed: {failed}");
+            let end = move || conversations.end(&conversation, EndKeeps::Nothing);
+            if let Ok(Became::Unknown) = tauri::async_runtime::spawn_blocking(end).await {
+                log::warn!("the agent of a conversation that failed kept running");
+            }
+        }));
     }
 }
 

@@ -111,6 +111,40 @@ fn a_long_answer_is_kept_as_its_count() {
 }
 
 #[test]
+fn a_turn_that_wants_large_answers_gets_each_whole_and_once() {
+    let mut chat = resting(Asking::ByTheRule);
+    let answers = |id: &str, files: String| {
+        json!({
+            "sessionUpdate": "tool_call_update", "toolCallId": id, "title": "Find", "status": "completed",
+            "rawOutput": { "files": files },
+        })
+    };
+    let whole = |chat: &Chat| -> Vec<String> {
+        let told = chat.published.iter().filter_map(|change| match change {
+            Change::LargeAnswer { call, output } => Some(format!(
+                "{} {}",
+                call.as_str(),
+                output.text().len() > 100_000
+            )),
+            _ => None,
+        });
+        told.collect()
+    };
+    let long = "a.txt\n".repeat(20_000);
+    chat.asks("Go.");
+    for id in ["a", "b", "c"] {
+        chat.updates(json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": "Find" }));
+    }
+    chat.updates(answers("a", long.clone()));
+    assert!(whole(&chat).is_empty());
+    chat.conversation.want_large_answers(true);
+    chat.updates(answers("b", long.clone()));
+    chat.updates(answers("b", long));
+    chat.updates(answers("c", "a.txt".to_string()));
+    assert_eq!(whole(&chat), ["b true"]);
+}
+
+#[test]
 fn a_plan_counts_and_says_when_it_was_made_anew() {
     let mut chat = working();
     chat.updates(plan(&[("Read", "completed"), ("Light", "pending")]));

@@ -160,7 +160,7 @@ beforeEach(() => {
     if (command === 'workarounds_fix_judge') return { kind: 'notRun', reason: 'noReport' };
     return null;
   };
-  const answers = invokeOf({ fix_task_again: () => TASK_AGAIN, fix_worktree_delete: { offer: () => ({ refused: { code: 'fix-operation-open', class: 'changed', retry: { kind: 'never' } } as const }), press: () => [] } }, rustHalf);
+  const answers = invokeOf({ agent_programs_in_app: () => ({ programs: [] }), fix_task_again: () => TASK_AGAIN, fix_worktree_delete: { offer: () => ({ refused: { code: 'fix-operation-open', class: 'changed', retry: { kind: 'never' } } as const }), press: () => [] } }, rustHalf);
   rust.invoke.mockImplementation((command: string, args: unknown) => {
     asked.push(command);
     return answers(command, args);

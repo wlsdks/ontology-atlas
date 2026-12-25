@@ -94,10 +94,10 @@ export function answeredKey({
   targetName: string | null;
   ontologyWrite: boolean;
 }) {
-  return answered === null
-    ? null
-    : failed
-      ? 'answered.failed'
+  return failed
+    ? 'answered.failed'
+    : answered === null
+      ? null
       : answered === 'allow'
         ? targetName && ontologyWrite ? 'answered.allowNamed' : 'answered.allow'
         : answered === 'reject'

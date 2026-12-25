@@ -45,7 +45,7 @@ impl Performs<AgentEnd> for Conversations {
 
     /// What the agent runs may be what fills the disk. The one act that says so.
     const ONLY_TAKES_AWAY: Option<EffectOf<AgentEnd, Self, LineFollows>> =
-        Some(|conversations, cleared| conversations.end(cleared.target()));
+        Some(|conversations, cleared| conversations.ends(cleared.target()));
 
     fn offer(&self, input: AgentEndInput, _: &Budget) -> OfferOf<AgentEnd, Self> {
         let target = AgentEndTarget {
@@ -72,7 +72,7 @@ impl Performs<AgentEnd> for Conversations {
         &self,
         cleared: Cleared<'_, AgentEndTarget, ProgramSeen>,
     ) -> Became<(), ConversationGone> {
-        self.end(cleared.target())
+        self.ends(cleared.target())
     }
 
     fn claims(targets: &[(AgentEndTarget, ProgramSeen)]) -> Vec<Claim> {
@@ -84,10 +84,19 @@ impl Performs<AgentEnd> for Conversations {
 }
 
 impl Conversations {
-    fn end(&self, target: &AgentEndTarget) -> Became<(), ConversationGone> {
-        let conversation = match target.keeps {
-            EndKeeps::Nothing => self.let_go(&target.conversation),
-            EndKeeps::WhatWasSaid => self.get(&target.conversation),
+    fn ends(&self, target: &AgentEndTarget) -> Became<(), ConversationGone> {
+        self.end(&target.conversation, target.keeps)
+    }
+
+    /// Blocks until its program is gone.
+    pub(in crate::acp::conversations) fn end(
+        &self,
+        conversation: &str,
+        keeps: EndKeeps,
+    ) -> Became<(), ConversationGone> {
+        let conversation = match keeps {
+            EndKeeps::Nothing => self.let_go(conversation),
+            EndKeeps::WhatWasSaid => self.get(conversation),
         };
         let Some((conversation, needs)) = conversation.zip(self.needs()) else {
             return Became::NotDone(ConversationGone);

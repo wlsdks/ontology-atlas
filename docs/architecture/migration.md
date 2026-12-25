@@ -123,9 +123,9 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
 | built in part | S10 | S10: R-ERR-4, R-STATE-2 |
-| not started | S16, S17, S18, S38, S39, S40, S41 | |
+| not started | S17, S18, S38, S39, S40, S41 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -1535,6 +1535,30 @@ pass the door (S10).
     request whose turn ended before it went as `prompt-stopped`. This is point (4) of S17, met early.
   - A line of these acts says which agent program it was and marks the project, never by its path.
   - Not built: the page's side, with the switch for each program.
+- 2026-12-25: S16 is built, with its switch off. For each program that `switches.json` in the app's data
+  folder names, the map's chat draws a conversation the app holds; every other screen keeps the page's client.
+  - The page's side (`src/features/acp-session/model/held/`) reads the stream and presses the acts, and
+    returns to the panel what the old hook returned. One recording of changes, folded by both languages, holds
+    the two folds to each other.
+  - The switch covers the map alone. A panel with rules of its own over writes, or with a fix, stays with the
+    page: no rule of a screen reaches the app.
+  - After a reload the page takes back the conversation its window held, with its open card, and ends the
+    window's others. Taken back is what the screen would begin: the same program, folder and conversation.
+  - An answer that did not arrive is said on its card, which takes another press. A refusal is recorded once
+    the app took it.
+  - Asking switched off in the middle of a turn counts from the next request, where the page took it at once:
+    a mandate never widens (R-TURN-4). Switched on, it counts at once in both.
+  - Walked with Codex in a throw-away repository: a write allowed, refused and applied without a card; a stop;
+    leaving and coming back; a reload with a card open, which came back and was allowed, twice; a stop pressed
+    with the request; the program killed at rest and in the middle of an answer; the app started again, and
+    quit in the middle of an answer, which left no program behind.
+  - A card of an Atlas write gives up after 60 seconds, as before. One taken back later than that is gone, and
+    the agent says that nothing was written.
+  - Owed before the switch goes on for a program: a walk with Claude signed in, and a second independent
+    review, of what the first one had repaired. S18 counts its two releases from there.
+  - S18 deletes folders that `held/` still reads from (`permissions/`, `tool-calls/`, `turns/`,
+    `runtime-wiring/`, `connection/`), and the hook's types come from `useAcpSession`. What stays moves out of
+    them first, in a slice of its own.
 - 2026-12-25: the app crate is cut on purpose, and no longer as its modules happen to be changed (S38 to S41).
   - It had grown to 276,358 lines, nearly three times its size of 14 days before. Three designs were made apart from
     one another and replayed over the 168 changes that landed in that time; a reviewer who made none tried to break the

@@ -15,7 +15,7 @@ use serde_json::json;
 use super::*;
 use crate::conversation::tests::{chunk, request};
 use crate::conversation::{Change, EndBecause, Phase, Standing, Trouble, TurnOutcome};
-use played::{Did, Played, still, terms};
+use played::{Did, Played, still, terms, told_update};
 
 #[test]
 fn a_request_waits_for_its_undo_and_then_goes() {
@@ -64,6 +64,29 @@ fn a_program_that_ends_by_itself_breaks_its_turn_after_its_last_words() {
             }
         );
         assert_eq!(app.agent_words(), ["Last."]);
+        assert_eq!(app.standing, Some(Standing::NoProgram));
+    });
+}
+
+#[test]
+fn an_end_told_while_no_more_lines_fit_waits_and_comes_after_them() {
+    still(async {
+        let mut app = Played::resting(Asking::ByTheRule).await;
+        app.asks("Go.").await;
+        for _ in 0..crate::limits::WAITING_LINES {
+            let word = told_update(&chunk("agent_message_chunk", "x"));
+            let line = agent_protocol::AgentLine::read(word.to_string());
+            app.lines.tell(FromProgram::Said(line)).await.unwrap();
+        }
+        let ended = FromProgram::Ended(crate::ProgramEnd::ByItself);
+        app.lines.tell(ended).await.unwrap();
+        app.settle().await;
+        let words = "x".repeat(crate::limits::WAITING_LINES);
+        assert_eq!(
+            app.agent_words(),
+            [words.as_str()],
+            "[R-EVT-1] the end of a program came before its lines: whoever tells it waits for room"
+        );
         assert_eq!(app.standing, Some(Standing::NoProgram));
     });
 }

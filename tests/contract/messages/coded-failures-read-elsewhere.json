@@ -400,138 +400,146 @@
     "why": "One folder that stays or fails ends no press. Rust makes one ending of all of them, which build_output_read tells the page; the page draws that ending and none of these codes."
   },
   "conversation-gone": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_conversation.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-already-runs": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-another-conversation": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-conversation-gone": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-meta-unreadable": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-no-app": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-program-failed": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "agent-vault-not-granted": {
-    "reader": "background",
+    "reader": "screen",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_start.rs"
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.unknown.title"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
   "choice-*": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_choice.rs"
+        "file": "src/features/acp-session/model/held/held-session.ts"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The picker goes on showing what the agent runs with."
   },
   "prompt-*": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/agent_prompt.rs"
+        "file": "src/features/acp-session/model/held/held-session.ts"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The request goes back to its box, and the conversation itself says what became of its agent."
   },
   "request-conversation-gone": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+        "file": "src/features/acp-session/model/held/held-session.ts"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The card comes back while the conversation still has it open, and goes where it was closed meanwhile."
   },
   "request-judged-again": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+        "file": "src-tauri/src/acp/conversations/host.rs"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."
   },
   "request-not-offered": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+        "file": "src/features/acp-session/model/held/held-session.ts"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The card comes back while the conversation still has it open, and goes where it was closed meanwhile."
   },
   "request-not-open": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+        "file": "src/features/acp-session/model/held/held-session.ts"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "The card comes back while the conversation still has it open, and goes where it was closed meanwhile."
   },
   "request-not-undoable": {
     "reader": "background",
     "read": [
       {
-        "file": "src-tauri/src/acp/conversations/operations/request_answer.rs"
+        "file": "src-tauri/src/acp/conversations/host.rs"
       }
     ],
-    "why": "No page asks for it yet. The conversation screen that does (S16) names the sentence it says, or gives the code its own."
+    "why": "Only an answer the judge gives by itself ends so, and the engine then asks the person."
   }
 }

@@ -2,7 +2,7 @@
 //! all at quit.
 
 use super::AcpSessions;
-use super::agent_process::{end_tree, terminate_tree};
+use super::agent_process::{end_tree, terminate_tree, terminate_trees};
 use super::registry::{Holder, Turn};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
@@ -205,7 +205,5 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
     let Ok(keys) = state.drain_keys() else {
         return;
     };
-    for key in keys {
-        let _ = terminate_tree(key);
-    }
+    terminate_trees(&keys);
 }

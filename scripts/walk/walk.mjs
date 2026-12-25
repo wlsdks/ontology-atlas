@@ -19,6 +19,7 @@ import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { Drive, STEPS, parseWalkStep } from "./drive.mjs";
 import { countedGit, GIT_LOG } from "./idle.mjs";
 import { applyNativeHarness, applyPageHarness, assertPageKeepsCopies } from "./harness/edits.mjs";
+import { installStandIn } from "./stand-in-agent.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const APP = "Atlas Walk.app";
@@ -27,6 +28,7 @@ const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
                                 has its turn among the heavy steps
   start <walker> [--lang=ko]    start this walker's app, with an empty home the first time
         [--count-git]           have the step idle:<seconds> count the Git programs too
+        [--stand-in]            give it an agent to chat with that calls no model
   do <walker> <step> ...        take steps in order: ${Object.keys(STEPS).join(", ")}
   stop <walker>                 end this walker's app and no other
   clean                         stop every walker and remove the folder`;
@@ -49,12 +51,13 @@ export function walkConfig(product) {
 }
 
 export function parseWalkArgs(argv) {
-  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko", countGit: false };
+  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko", countGit: false, standIn: false };
   const words = [];
   for (const arg of argv) {
     if (arg === "--") continue;
     const flag = /^--(dir|ref|lang)=(.+)$/s.exec(arg);
     if (arg === "--count-git") options.countGit = true;
+    else if (arg === "--stand-in") options.standIn = true;
     else if (flag) options[flag[1]] = flag[2];
     else if (arg.startsWith("--")) throw new Error(`unknown argument: ${arg}\n${USAGE}`);
     else words.push(arg);
@@ -134,7 +137,7 @@ export function bundleEnvironment(plist) {
   return read.status === 0 ? JSON.parse(read.stdout) : {};
 }
 
-async function start({ dir, walker, lang, countGit }) {
+async function start({ dir, walker, lang, countGit, standIn }) {
   const folder = path.join(dir, "walkers", walker);
   const [control, home] = [path.join(folder, "control"), path.join(folder, "home")];
   for (const made of [control, home, path.join(folder, "shots"), path.join(folder, "projects")]) mkdirSync(made, { recursive: true });
@@ -149,6 +152,7 @@ async function start({ dir, walker, lang, countGit }) {
     mkdirSync(programs);
     writeFileSync(path.join(programs, "git"), countedGit(path.join(control, GIT_LOG)), { mode: 0o755 });
   }
+  if (standIn) installStandIn(path.join(home, ".local/bin"));
   rmSync(path.join(control, "cmd.json"), { force: true });
   const log = openSync(path.join(control, "app.log"), "a");
   const app = spawn(path.join(dir, APP, "Contents/MacOS/ontology-atlas"), [], {
