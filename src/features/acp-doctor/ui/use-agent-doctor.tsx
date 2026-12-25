@@ -7,6 +7,7 @@ import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { ConnectInAgents } from '@/shared/ui/agent-dock/connect-in-agents';
 import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
@@ -17,7 +18,6 @@ import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
 import {
-  type AcpCheck,
   type AcpInstallProgress,
   agentInstallPlan,
   diagnoseAgent,
