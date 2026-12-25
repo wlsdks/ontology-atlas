@@ -381,6 +381,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
+| `rfc3339-time` | foundation | shared | `src-tauri/crates/rfc3339-time` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `session-signals` | foundation | hosted-sessions | `src-tauri/crates/session-signals` |
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |

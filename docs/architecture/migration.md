@@ -699,7 +699,7 @@ start at once. S32 was dropped.
 | `verbatim`, `directory_handles`, the app's `confined_files` | `confined-files` | the first crate that needs one |
 | `lower_hex` | `hex_digest` of `confined-files`, widened to any length | with the row above |
 | `home` | `machine-calls` | S07, or S09's resolver if it is reopened |
-| `rfc3339` | `iso-time` | S09's resolver, if it is reopened |
+| `rfc3339` | `rfc3339-time`: it needs a library, and `iso-time` takes none | the first area that needs it (S40) |
 | `child_process` | `machine-calls` | S07, with the Git runner |
 | `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
 | `terminal_profiles` | `machine-calls`, beside `home` | S40, before the areas that read it leave |
