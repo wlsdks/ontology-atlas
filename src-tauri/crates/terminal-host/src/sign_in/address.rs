@@ -1,5 +1,7 @@
 //! The address in what `claude auth status` printed, by one rule for every place that shows one.
 
+use std::path::Path;
+
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -11,8 +13,25 @@ struct Named {
     email: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Used {
+    config_directory: Option<String>,
+}
+
+/// The address of the sign-in in `folder`. None also where the tool does not say that it used that
+/// folder: a script by its name may have named another one.
+pub fn address_in_folder(told: &str, folder: &Path) -> Option<String> {
+    let used = first_object::<Used>(told)?.config_directory?;
+    #[cfg(target_os = "macos")]
+    let is_the_same = crate::composed_folder::is_the_same(&used, folder.as_os_str());
+    #[cfg(not(target_os = "macos"))]
+    let is_the_same = Path::new(&used) == folder;
+    is_the_same.then(|| address_in(told)).flatten()
+}
+
 /// None where the tool names no address, or something that only looks like one.
-pub fn address_in(told: &str) -> Option<String> {
+pub(super) fn address_in(told: &str) -> Option<String> {
     let Named { email } = first_object(told)?;
     email.filter(|address| is_an_address(address))
 }
@@ -59,5 +78,17 @@ mod tests {
         for told in ["", "{", "sam@x.example"] {
             assert_eq!(address_in(told), None, "{told:?}");
         }
+    }
+
+    #[test]
+    fn a_folder_s_address_is_taken_only_from_that_folder() {
+        let from = |used: &str| {
+            let told = format!(r#"{{"email": "sam@x.example"{used}}}"#);
+            address_in_folder(&told, Path::new("/of/atlas"))
+        };
+        let of_atlas = r#", "configDirectory": "/of/atlas/""#;
+        assert_eq!(from(of_atlas).as_deref(), Some("sam@x.example"));
+        assert_eq!(from(r#", "configDirectory": "/of/private""#), None);
+        assert_eq!(from(""), None);
     }
 }

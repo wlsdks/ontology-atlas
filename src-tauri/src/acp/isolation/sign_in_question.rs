@@ -98,7 +98,11 @@ pub(crate) fn who(
         std::thread::Builder::new()
             .name("sign-in-question".into())
             .spawn(move || {
-                let said = answer_of(&command, matches!(asked, About::Folder(_)));
+                let reads = match &asked {
+                    About::Folder(folder) => Some(folder.as_path()),
+                    About::Terminal(_) | About::Computer(_) => None,
+                };
+                let said = answer_of(&command, reads);
                 drop(keep);
                 let mut all = questions();
                 let _ = told.set(said);
@@ -119,7 +123,8 @@ pub(crate) fn who(
     answer.get().cloned().flatten()
 }
 
-fn answer_of(command: &impl Fn() -> Command, reads: bool) -> Option<Said> {
+/// `reads`: the folder whose address is wanted.
+fn answer_of(command: &impl Fn() -> Command, reads: Option<&Path>) -> Option<Said> {
     let first = run_to_its_end(command(), reads)?;
     if first.signed_in {
         return Some(first);
@@ -145,11 +150,11 @@ pub(super) fn held_by_a_shell(program: &Path) -> Command {
     Command::new(program)
 }
 
-fn run_to_its_end(mut command: Command, reads: bool) -> Option<Said> {
+fn run_to_its_end(mut command: Command, reads: Option<&Path>) -> Option<Said> {
     let started = Instant::now();
     command
         .stdin(Stdio::null())
-        .stdout(if reads && cfg!(unix) {
+        .stdout(if reads.is_some() && cfg!(unix) {
             Stdio::piped()
         } else {
             Stdio::null()
@@ -190,10 +195,9 @@ fn run_to_its_end(mut command: Command, reads: bool) -> Option<Said> {
     let signed_in = answer?;
     Some(Said {
         signed_in,
-        address: ended
-            .ok()
-            .filter(|_| signed_in)
-            .and_then(|(_, told)| terminal_host::address_in(&String::from_utf8_lossy(&told))),
+        address: ended.ok().filter(|_| signed_in).and_then(|(_, told)| {
+            terminal_host::address_in_folder(&String::from_utf8_lossy(&told), reads?)
+        }),
     })
 }
 

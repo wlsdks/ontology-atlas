@@ -63,13 +63,19 @@ fn a_folder_with_no_sign_in_is_signed_out_and_stays_untouched() {
 #[test]
 fn the_address_is_the_one_of_atlass_own_folder() {
     let computer = Computer::new();
-    let as_sam = r#"echo '{"loggedIn": true, "email": "sam@work.example"}'"#;
+    let as_sam = r#"echo '{"loggedIn": true, "email": "sam@work.example", "configDirectory": "'"$CLAUDE_CONFIG_DIR"'"}'"#;
     write_stand_in(&computer.cli, as_sam);
     let computers = Some((CurrentLogin::Computer, None));
     assert_eq!(computer.folder().current_login_and_address(), computers);
     computer.sign_in_here();
     let sams = Some((CurrentLogin::Computer, Some("sam@work.example".to_owned())));
     assert_eq!(computer.folder().current_login_and_address(), sams);
+    // A script by the name of `claude` that names a folder of its own answers about that one.
+    write_stand_in(
+        &computer.cli,
+        &format!("CLAUDE_CONFIG_DIR=/private; {as_sam}"),
+    );
+    assert_eq!(computer.folder().current_login_and_address(), computers);
     write_stand_in(&computer.cli, &format!("{as_sam}; exit 1"));
     let nobody = Some((CurrentLogin::SignedOut, None));
     assert_eq!(computer.folder().current_login_and_address(), nobody);

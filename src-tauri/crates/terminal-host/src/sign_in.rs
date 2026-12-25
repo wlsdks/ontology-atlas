@@ -13,7 +13,7 @@ mod asking;
 #[cfg(target_os = "macos")]
 mod line;
 
-pub use address::address_in;
+pub use address::address_in_folder;
 #[cfg(target_os = "macos")]
 pub use asking::SignIns;
 
