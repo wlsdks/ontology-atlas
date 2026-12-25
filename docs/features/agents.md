@@ -50,7 +50,8 @@ again** stands in the line of the other agents.
 terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time it starts anew; brighter from 70 %, amber from 85 %. The two heads show only while a row has a
 figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
-account; without one the row says that none came yet. With two accounts or more, a radio picks the one new tasks open
+terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
+other accounts can still be chosen. Without a figure the row says that none came yet. With two accounts or more, a radio picks the one new tasks open
 with; a task that runs keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once above the rows. Every account is asked again by itself when the person comes back to
@@ -60,7 +61,8 @@ the row can undo in place.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
 lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Signing in to a
-new account inside Atlas is not built. Codex has one row, which says whether it is signed in; its usage is not shown yet.
+new account inside Atlas is not built. Codex has one row, which says whether it is signed in, and how to sign in where nobody
+is, also while its chat lacks Node.js; its usage is not shown yet.
 
 **The chat's row** gives the one press that moves the chat forward. Claude signs in for itself (`OwnSignInPlate.tsx`, its
 state from `ownSignInStateOf`): once signed in, the row names the address of the chat's own sign-in, which Rust takes

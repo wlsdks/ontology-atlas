@@ -21,8 +21,8 @@ pub(crate) fn what_is_on_the_path() -> String {
     )
 }
 
-/// Prints one word about the terminal's own `claude`, which the person's shell opens. `shell`: an alias,
-/// a function or a script of the person's holds `CLAUDE_CONFIG_DIR`, so the account is the shell's to
+/// Prints one word about the terminal's own `claude`, which the person's shell opens. `shell`: a variable,
+/// an alias, a function or a script of the person's holds `CLAUDE_CONFIG_DIR`, so the account is the shell's to
 /// decide, perhaps by the folder it is in. `theirs`: it starts another program, brings settings, or is
 /// more than Atlas can read. `claude`: Claude Code itself, perhaps with options. It is a guess from the
 /// text and decides only which words and figures stand beside that account, never what opens.
@@ -30,7 +30,10 @@ pub(crate) fn what_is_on_the_path() -> String {
 /// A new line becomes a `;`, or what follows it would look like an option.
 pub(crate) fn whose() -> String {
     const READS: &str = r#"; atlas_alias=$(alias claude | /usr/bin/tr '\n' ';'); atlas_function=$(typeset -f claude | /usr/bin/tr '\n' ';'); case "$atlas_alias$atlas_function$([ -z "$atlas_file" ] || /usr/bin/grep -a -m 1 CLAUDE_CONFIG_DIR "$atlas_file")" in (*CLAUDE_CONFIG_DIR*) echo shell; exit ;; (*--setting*) echo theirs; exit ;; esac; [ -z "$atlas_file" ] && { [ -z "$atlas_alias" ] || printf '%s' "$atlas_alias" | /usr/bin/grep -Eqx "(alias )?claude='?(command )?claude( [-A-Za-z0-9_=.,:/@+]+)*'?;"; } && { [ -z "$atlas_function" ] || printf '%s' "$atlas_function" | /usr/bin/grep -Eqx 'claude \(\) ;?\{ ?;[[:space:]]*command claude( [-A-Za-z0-9_=.,:/@+]+)* "?\$@"?;\}\;'; } && echo claude || echo theirs)"#;
-    format!("$(exec 2>/dev/null; {}{READS}", finds_a_script())
+    format!(
+        r#"$(exec 2>/dev/null; [ -z "${{CLAUDE_CONFIG_DIR-}}" ] || {{ echo {OF_THE_SHELL}; exit; }}; {}{READS}"#,
+        finds_a_script()
+    )
 }
 
 /// What [`whose`] prints.

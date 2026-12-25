@@ -120,7 +120,6 @@ export function accountsOf(
   const keys = signIns.filter((signIn) => signIn.is !== 'folderGone').map((signIn) => (signIn.is === 'key' ? signIn.name : null));
   const first = keys[0] ?? null;
   const keyOfAll = keys.length > 1 && keys.every((key) => key === first) ? first : null;
-  const terminals = signIns[rows.findIndex((row) => row.id === terminalAccount)];
   const accounts = rows.map((row, index): AccountState => {
     const signIn = signIns[index]!;
     const isComputer = row.id === terminalAccount;
@@ -132,8 +131,8 @@ export function accountsOf(
       address: row.address,
       signIn,
       opensNewTasks: row.opensNewTasks,
-      // Shell settings that name an account win over the one Atlas would set, so only the terminal's own still opens.
-      canOpenNewTasks: keyOfAll === null && signIn.is !== 'folderGone' && (isComputer || (signIn.is !== 'shellDecides' && terminals?.is !== 'shellDecides')),
+      // The terminal's own opens whatever the shell decides; a listed one opens past the shell, save a script that names another.
+      canOpenNewTasks: keyOfAll === null && signIn.is !== 'folderGone' && (isComputer || signIn.is !== 'shellDecides'),
       usedIn: row.usedIn,
       usage: signIn.is === 'shellDecides' ? null : usageOf(row.usage, nowMs),
     };

@@ -69,6 +69,8 @@ fn only_a_claude_that_atlas_can_read_whole_is_claude_code_itself() {
         ("theirs", "claude() { command claude \"$@\"; mine; }", None),
         ("theirs", "claude() { command claude \"$@\" | mine; }", None),
         ("theirs", "", Some("#!/bin/sh\nexec mine \"$@\"")),
+        ("shell", "export CLAUDE_CONFIG_DIR=~/private", None),
+        ("claude", "export CLAUDE_CONFIG_DIR=", None),
         (
             "shell",
             "alias claude='CLAUDE_CONFIG_DIR=~/private claude'",

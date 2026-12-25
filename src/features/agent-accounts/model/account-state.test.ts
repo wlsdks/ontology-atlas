@@ -35,14 +35,16 @@ describe('which account a press may choose', () => {
     expect(canOpen({}, [rows[0]!, { ...rows[1]!, folderIsThere: false }])).toEqual([true, false]);
   });
 
-  it('only the terminal\'s own where the shell names the account', () => {
-    expect(canOpen({ computer: seen({ is: 'shellDecides', address: null }), [workAccount]: signedInAtWork })).toEqual([true, false]);
+  it('a listed one also where the shell names the terminal\'s account, but not where a script names its own', () => {
+    const shell = seen({ is: 'shellDecides', address: null });
+    expect(canOpen({ computer: shell, [workAccount]: signedInAtWork })).toEqual([true, true]);
+    expect(canOpen({ computer: signedInAtWork, [workAccount]: shell })).toEqual([true, false]);
   });
 
   it('holds what the shell decided last until it is asked again, without an address or usage', () => {
     const list = [{ ...rows[0]!, shellDecides: true, address: null }, rows[1]!];
     expect(states({}, list).accounts[0]).toMatchObject({ signIn: { is: 'shellDecides' }, usage: null });
-    expect(canOpen({}, list)).toEqual([true, false]);
+    expect(canOpen({}, list)).toEqual([true, true]);
     expect(states({ computer: signedInAtWork }, list).accounts[0]!.signIn).toMatchObject({ is: 'signedIn' });
   });
 
