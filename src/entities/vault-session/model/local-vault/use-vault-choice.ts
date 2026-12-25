@@ -36,6 +36,7 @@ import {
   tauriVaultRecordResolves,
   verifyRead,
 } from './vault-handle';
+import { windowReturns } from '@/shared/lib/desktop-shell/window-returns';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
 import { foldersOf, listFolders, pathsOf, recordsOf } from './rows-by-choice';
 import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
@@ -424,7 +425,7 @@ export function useVaultChoice({
       const resolutions = await Promise.all(recent.map(tauriVaultRecordResolves));
       if (!isCurrent()) return;
       const existing = resolutions.filter((resolution) => resolution !== 'missing').length;
-      if (launchStopsAtChooser(launchFolderPreference.read(), existing)) {
+      if (!windowReturns() && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
         setAwaitingVaultChoice(true);
         return;
       }

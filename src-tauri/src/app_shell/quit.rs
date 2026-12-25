@@ -156,17 +156,22 @@ pub(crate) fn may_end_now(app: &AppHandle) -> bool {
     false
 }
 
-/// The page holds words that end with the app, or no longer does.
+/// What the page holds changed: words that end with the app (`held`), a schedule that runs in it, and
+/// when the next one is due, in milliseconds since 1970.
 #[tauri::command]
 pub(crate) fn quit_words_held<R: tauri::Runtime>(
     app: AppHandle<R>,
     quit: State<'_, QuitQuestion>,
     held: bool,
+    runs_schedule: bool,
+    next_schedule_at: Option<u64>,
 ) {
     quit.standing().holds_words = held;
-    if !held {
-        super::closed_window::nothing_held(&app);
-    }
+    let schedules = super::closed_window::Schedules {
+        is_running: runs_schedule,
+        next: next_schedule_at.map(super::closed_window::time_of),
+    };
+    super::closed_window::page_said(&app, schedules);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -220,6 +225,7 @@ pub(crate) fn answer_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::closed_window::ClosedWindow;
     use super::{Press, QuitAnswer, QuitQuestion, SAME_PRESS, Standing, quit_words_held};
     use std::time::{Duration, Instant};
     use tauri::Manager;
@@ -305,12 +311,12 @@ mod tests {
     fn words_hold_a_quit_until_the_page_lets_them_go() {
         let app = tauri::test::mock_app();
         app.manage(QuitQuestion::default());
-        app.manage(super::super::closed_window::ClosedWindow::default());
+        app.manage(ClosedWindow::<tauri::test::MockRuntime>::new(|_| false));
         let press = || {
             let quit = app.state::<QuitQuestion>();
             quit.standing().press(Instant::now())
         };
-        let tell = |held| quit_words_held(app.handle().clone(), app.state(), held);
+        let tell = |held| quit_words_held(app.handle().clone(), app.state(), held, false, None);
         tell(true);
         assert_eq!(press(), Press::Ask(1));
         tell(false);

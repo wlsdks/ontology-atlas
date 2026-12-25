@@ -451,7 +451,12 @@ pub fn run() {
         .manage(source_search::SourceSearches::default())
         .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
-        .manage(app_shell::closed_window::ClosedWindow::default())
+        .manage(app_shell::closed_window::ClosedWindow::new(
+            |app: &tauri::AppHandle| {
+                let folders = app.state::<open_vault::HeldFolders>();
+                folders.folder_of(MAIN_WINDOW_LABEL).is_some()
+            },
+        ))
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
@@ -464,6 +469,9 @@ pub fn run() {
                 library::dropped::disarm_source_drop();
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
+                    .forget_page();
+                webview
+                    .state::<app_shell::closed_window::ClosedWindow>()
                     .forget_page();
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
