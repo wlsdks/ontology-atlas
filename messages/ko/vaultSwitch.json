@@ -69,7 +69,7 @@
     "organizationMeaning": "(고객사)",
     "organizationBody": "견적, 보고서, 고객 답장 같은 회사 일. 코드는 읽지 않아요.",
     "emptyTitle": "빈 폴더",
-    "emptyBody": "빈 온톨로지 폴더.",
+    "emptyBody": "코드 없이, 예시 개념으로 시작해요.",
     "whereHeading": "{kind, select, organization {새 FDE 폴더} other {새 빈 폴더}}",
     "holdsLabel": "담을 것",
     "holdsMapTitle": "온톨로지",
