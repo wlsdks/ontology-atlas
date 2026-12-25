@@ -278,3 +278,7 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   to the folder's latest, which may be another job's. The review saw the other side: Organization's chat would have gone on with a job's. It is now opened by its own id, or a blank one says that it could not be.
 - 2026-12-25: looked at in the app for what is awkward. The tabs stood last used first, so after another screen a job was no longer where the
   hand had left it; they now keep one place by name, and the page still opens the job used last. A blank broken over two lines read as two.
+- 2026-12-25: a job at rest has its own look. With nothing handed over it showed the working screen with an empty list and an empty letter, so
+  most of the panel said nothing. It is now one body cut across: the sentence, the field and the rules, in the columns of the working screen,
+  so the edge and the pasted text keep their place when work begins. A job that is there but has no rules can be looked into as a new one is,
+  from its own sentence; before, only a new job could.
