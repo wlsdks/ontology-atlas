@@ -26,14 +26,15 @@ human sees the change appear in their workbench.
 
 The MCP server `ontology-atlas` (the compiled `ontology-atlas-mcp` binary
 inside the installed app, or `mcp/src/index.js` from a source checkout) is the
-only write path for a new entry, a link, a slug and any other field. If MCP is
-unavailable in the current session, read the vault's Markdown files directly
-and write only this to them: the words of an entry that exists, when the change
-at hand made them wrong or finds them wrong, and its `path` when that change
-moved the file. Run `pnpm vault:validate` and `pnpm vault:audit` after it where
-the repository has them, and commit it with the change. For anything else tell
-the person the Atlas connection is missing; the app's Connect a coding agent
-dialog restores it. There is no npm-installed `ontology-atlas` command to assume.
+only write path. If MCP is unavailable in the current session, read the
+vault's Markdown files directly, write nothing to the vault, and tell the
+person the Atlas connection is missing; the app's Connect a coding agent dialog
+restores it. One exception, in this repository's own `docs/ontology/` alone:
+correct the words of an entry that exists, when the change at hand made them
+wrong or finds them wrong, and its `path` when that change moved the file, in
+the same commit. Leave an entry marked `review_state: human_decides` as it is
+and report it. New entries, links, slugs and every other field wait for the
+server. There is no npm-installed `ontology-atlas` command to assume.
 
 ### 1. Read what's already there (cheap)
 

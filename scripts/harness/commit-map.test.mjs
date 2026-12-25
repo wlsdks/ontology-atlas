@@ -1,14 +1,14 @@
 /** The commit step `.githooks/commit-msg-map.mjs`, run by Git itself on real commits in a small repository. */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
 import { tempFolder } from '../lib/temp-folder.mjs';
 import '../lib/test-git/own-git-config.mjs';
-import { OFF, looksIn, namedIn, stagedEntries, stepAfter } from '../lib/vault/map-looks.mjs';
+import { OFF_FILE, looksIn, namedIn, stagedEntries, stepAfter, wordsChangedIn } from '../lib/vault/map-looks.mjs';
 
 /** Only the hook under test: `pre-commit` beside it builds this repository's documents. */
 const HOOKS = tempFolder('commit-map-hooks-');
@@ -58,7 +58,7 @@ describe('a commit that changes code the map describes', () => {
     change();
     const result = commit('fix: more');
     stopped(result, /docs\/ontology\/capabilities\/login\.md/);
-    for (const part of [/src\/login\.ts/, /still true: capabilities\/login/, /git add/, /not read: <slug>/, /git commit -e -F/]) assert.match(result.stderr, part);
+    for (const part of [/src\/login\.ts/, /still true: capabilities\/login/, /git add/, /not read: <slug>/, /-F "/]) assert.match(result.stderr, part);
   });
 
   it('goes in with the entry corrected, named as still true, or named as not read', () => {
@@ -81,6 +81,53 @@ describe('a commit that changes code the map describes', () => {
     stopped(commit('fix: more\n\nIt is still true: capabilities/login'), /capabilities\/login/);
   });
 
+  it('is not satisfied by an entry touched without a sentence', () => {
+    const { root, git, change, commit } = repository();
+    const text = readFileSync(join(root, ENTRY), 'utf8');
+    change();
+    for (const touched of [`${text}\n\n`, text.replace('relates: []', 'relates: [elements/other]')]) {
+      write(root, ENTRY, touched);
+      git('add', ENTRY);
+      stopped(commit('fix: more'), /still true: capabilities\/login/);
+    }
+  });
+
+  it('goes in when the same command runs again, with -a, --amend or file names', () => {
+    const { root, git, change, commit } = repository();
+    const correct = () => {
+      appendFileSync(join(root, ENTRY), 'More.\n');
+      git('add', ENTRY);
+    };
+    const holds = (...files) => assert.deepEqual(git('show', '--name-only', '--format=').stdout.trim().split('\n'), files);
+    appendFileSync(join(root, 'src/login.ts'), 'more\n');
+    stopped(commit('fix: more', '-a'), /with its -a, --amend or file names/);
+    correct();
+    landed(commit('fix: more', '-a'));
+    holds(ENTRY, 'src/login.ts');
+
+    change('src/other.ts');
+    landed(commit('fix: other'));
+    change();
+    stopped(commit('fix: other', '--amend'), /-F "/);
+    landed(commit(STILL_TRUE, '--amend'));
+    holds('src/login.ts', 'src/other.ts');
+
+    change();
+    change('src/other.ts');
+    stopped(commit('fix: more', '--', 'src/login.ts'), /-F "/);
+    correct();
+    landed(commit('fix: more', '--', 'src/login.ts', ENTRY));
+    holds(ENTRY, 'src/login.ts');
+  });
+
+  it('is still asked under Git settings of the person\'s own', () => {
+    for (const setting of ['grep.lineNumber=true', 'color.ui=always', 'grep.patternType=fixed', 'diff.noprefix=true']) {
+      const { git, change } = repository();
+      change();
+      stopped(git('-c', setting, 'commit', '-m', 'fix: more'), /still true: capabilities\/login/);
+    }
+  });
+
   it('goes on from the kept message, with the line added', () => {
     const { root, git, change, commit } = repository();
     change();
@@ -91,10 +138,10 @@ describe('a commit that changes code the map describes', () => {
     assert.match(git('log', '-1', '--format=%s').stdout, /a long message worth keeping/);
   });
 
-  it('is asked about a cited file that is removed or moved, and told to correct the path', () => {
+  it('is asked about a cited file that is removed or moved, and told what becomes of the entry', () => {
     const { git, commit } = repository();
     git('mv', 'src/login.ts', 'src/sign-in.ts');
-    stopped(commit('refactor: move'), /moved or removed here/);
+    stopped(commit('refactor: move'), /gone from there/);
   });
 
   it('is asked for a file under a folder the entry cites, and for part of the changes', () => {
@@ -134,9 +181,12 @@ describe('a commit the step leaves alone', () => {
       else write(root, 'src/other.ts', 'other\n');
       git('add', '.');
       landed(commit(STILL_TRUE));
-      const merged = git('merge', '--no-ff', 'side', '-m', 'Merge side');
+      const merged = git('merge', '--no-ff', 'side', '-m', 'chore: side');
       assert.equal(merged.status, both ? 1 : 0, merged.stderr);
-      if (!both) continue;
+      if (!both) {
+        assert.equal(git('rev-list', '--count', '--merges', 'HEAD').stdout.trim(), '1');
+        continue;
+      }
       write(root, 'src/login.ts', 'both\n');
       git('add', '.');
       landed(git('commit', '-m', 'chore: take both sides'));
@@ -149,6 +199,7 @@ describe('a commit the step leaves alone', () => {
     landed(commit(STILL_TRUE));
     landed(git('revert', '--no-edit', 'HEAD'));
     change();
+    stopped(commit('Revert to the older login'), /still true/);
     landed(git('commit', '--fixup', 'HEAD~1'));
     landed(git('commit', '--amend', '-m', 'fix: another message'));
     git('switch', '-qc', 'side', 'HEAD~2');
@@ -202,11 +253,15 @@ describe('the step itself, when it brings nothing', () => {
     assert.equal(stepAfter([look('corrected'), look('still true', true), look('still true', true)]), 'quote');
   });
 
+  it('counts no entry that was not read, which says nothing of reading', () => {
+    assert.equal(stepAfter(times(40, 'not read')), 'ask');
+    assert.equal(stepAfter([...times(20, 'still true'), ...times(20, 'not read')]), 'quote');
+  });
+
   it('turns itself off after 20 more, and not when one of them corrected an entry', () => {
     assert.equal(stepAfter([...times(20, 'still true'), ...times(19, 'quoted')]), 'quote');
     assert.equal(stepAfter([...times(20, 'still true'), ...times(20, 'quoted')]), 'off');
     assert.equal(stepAfter([...times(19, 'quoted'), look('corrected')]), 'ask');
-    assert.equal(stepAfter(times(20, 'not read')), 'off');
   });
 
   it('reads all of it from the commits alone', () => {
@@ -232,28 +287,36 @@ describe('the step itself, when it brings nothing', () => {
     landed(commit(quoted));
     twenty(quoted);
 
-    stopped(next(quoted), /turns itself off[^]*map step: off[^]*Tell the owner/);
-    landed(commit(`fix: more\n\n${OFF}`));
+    stopped(next(quoted), /turns itself off[^]*login\.md[^]*Tell the owner/);
+    landed(commit('fix: more\n\nnot read: capabilities/login'));
+    change();
+    write(root, OFF_FILE, '');
+    git('add', OFF_FILE);
+    landed(commit('fix: more'));
     landed(next('fix: nobody is asked now'));
-    assert.match(report(), /is off since commit/);
+    assert.match(report(), /the step now +is off/);
+    git('rm', '-q', OFF_FILE);
+    stopped(next('fix: the step is on again'), /turns itself off/);
   });
 
-  it('is not turned off by a line nobody was asked for', () => {
+  it('takes no sentence from the fields of the entry, whatever the step asks for', () => {
     const { change, commit } = repository();
-    change('src/other.ts');
-    stopped(commit(`fix: other\n\n${OFF}`), /leave the line/);
+    change();
+    stopped(commit(`${STILL_TRUE} "slug: capabilities/login kind: capability"`), /still true/);
   });
+
+  it('is on in this repository', () => assert.equal(existsSync(OFF_FILE), false));
 });
 
 describe('what Git remembers of the looks', () => {
   const entries = [{ slug: 'a', file: 'map/a.md', frontmatter: { kind: 'element', path: 'a.ts' } }];
-  const code = (message = '') => ({ id: message, message, files: ['a.ts'], reworded: new Set() });
-  const entry = (reworded = true) => ({ id: 'entry', message: '', files: ['map/a.md'], reworded: new Set(reworded ? ['map/a.md'] : []) });
+  const code = (message = '') => ({ id: message, message, files: ['a.ts'], corrected: new Set(), reworded: new Set() });
+  const entry = (reworded = true) => ({ id: 'entry', message: '', files: ['map/a.md'], corrected: new Set(['map/a.md']), reworded: new Set(reworded ? ['map/a.md'] : []) });
 
   it('calls a look wrong when the entry is reworded later with its file unchanged', () => {
     const wrong = (...commits) => looksIn(commits, entries).looks.map((look) => look.wrong);
     assert.deepEqual(wrong(code('still true: a'), entry()), [true]);
-    assert.deepEqual(wrong(code('still true: a'), entry(false)), [false], 'only a link was added');
+    assert.deepEqual(wrong(code('still true: a'), entry(false)), [false], 'a sentence was only added');
     assert.deepEqual(wrong(code('still true: a'), code(), entry()), [false], 'the file changed in between');
     assert.deepEqual(wrong(code('not read: a'), entry()), [false]);
   });
@@ -265,13 +328,47 @@ describe('what Git remembers of the looks', () => {
     assert.equal(behind(code(), entry(false)), undefined);
   });
 
-  it('reads an indented line, which a squash merge writes', () => {
-    assert.deepEqual([...namedIn('Squashed\n\n    still true: a/b\n    not read: c/d').keys()], ['a/b', 'c/d']);
+  it('reads the line as people write it, and as a squash merge indents it', () => {
+    const slugs = (message) => [...namedIn(message).keys()];
+    assert.deepEqual(slugs('Squashed\n\n    still true: a/b\n    not read: c/d'), ['a/b', 'c/d']);
+    assert.deepEqual(slugs('Still true: a/b.\n- still true: `c/d`'), ['a/b', 'c/d']);
+    assert.deepEqual(slugs('the note is still true: a/b'), []);
+  });
+
+  it('tells a sentence from a field, a link and an empty line', () => {
+    const diff = (...lines) => ['--- a/map/a.md', '+++ b/map/a.md', '@@ -1 +1 @@', ...lines].join('\n');
+    const seen = (...lines) => Object.values(wordsChangedIn(diff(...lines))).map((files) => files.size);
+    assert.deepEqual(seen('-Old words.', '+New words.'), [1, 1]);
+    assert.deepEqual(seen('+New words.'), [1, 0]);
+    assert.deepEqual(seen('-path: a.ts', '+path: b.ts'), [1, 0]);
+    assert.deepEqual(seen('-relates: []', '+relates: [b]', '+'), [0, 0]);
+  });
+
+  it('is not misled by a control byte in a message, or by an entry that cites a file outside', () => {
+    const { root, git, change, commit } = repository();
+    change();
+    landed(commit(`${STILL_TRUE}\n\n\u0001\u0002${ENTRY}`));
+    write(root, 'docs/ontology/elements/away.md', '---\nslug: elements/away\nkind: element\npath: ../../x\n---\n\nText.\n');
+    git('add', '.');
+    landed(commit('docs: more'));
+    change();
+    stopped(commit('fix: more'), /capabilities\/login/);
+    assert.match(execFileSync(process.execPath, [REPORT], { cwd: root, encoding: 'utf8' }), /corrected with the code +1\n +still true +1,/);
+  });
+
+  it('leaves out the first commit of a shallow clone, which Git shows as adding everything', () => {
+    const { root, git, change, commit } = repository();
+    change();
+    landed(commit(STILL_TRUE));
+    const clone = `${root}-shallow`;
+    folders.push(clone);
+    landed(git('clone', '-q', '--depth', '1', `file://${root}`, clone));
+    assert.match(execFileSync(process.execPath, [REPORT], { cwd: clone, encoding: 'utf8' }), /^\[map\] 0 looks at 1 entries/);
   });
 
   it('finds the entries of this repository, so the step does not watch over nothing', () => {
     const found = stagedEntries();
     assert.ok(found.length > 50, `${found.length} entries`);
-    assert.ok(found.every(({ file }) => readFileSync(file, 'utf8').includes('path:')));
+    assert.deepEqual(found.filter(({ slug, frontmatter }) => !/^[a-z0-9/._-]+$/.test(slug) || !existsSync(frontmatter.path)), [], 'an entry nobody can name in a message, or whose file is not there');
   });
 });

@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-25
-result: "3 of 3 agents corrected the map with the code, before 0 of 3; 1 commit in 10 is stopped"
+result: "6 of 6 agents corrected the map with the code, before 0 of 3; 1 commit in 10 is stopped"
 ---
 
 # A commit that changes code looks at what the map says of it
@@ -12,8 +12,8 @@ result: "3 of 3 agents corrected the map with the code, before 0 of 3; 1 commit 
 ## The problem
 
 89 entries of our own map (`docs/ontology`) each describe one source file. Agents changed those files and
-left the text as it was. In the 30 days before 25 December 2026 a file changed 11 times together with its
-entry, and 66 entries were behind their file.
+left the text as it was. In the 30 days before 25 December 2026 the words of an entry were corrected 9 times
+in the commit that changed its file, and 68 entries were behind.
 
 ## What we did
 
@@ -27,7 +27,8 @@ forbade it, and that alone stopped two of six agents.
 ## What it saved
 
 Agents that did not know of the trial made small changes on 25 December: with the rules as they were 0 of 3
-corrected the map, with a sentence in the rules 4 of 6, with the stop 3 of 3. Replayed over the 5,654
+corrected the map, with a sentence in the rules 4 of 6, with the stop 6 of 6. All of the last three found a
+sentence that had been wrong before they came. Replayed over the 5,654
 commits since 13 December, it stops 578, with one entry to read in most of them.
 
 ## What we compared it with
@@ -39,9 +40,12 @@ than the mark set before counting.
 
 "Still true" can be written without reading. Git shows it: after 20 looks in a row that corrected nothing, or
 two that somebody corrected later with the file unchanged, the step asks for the sentence that was checked.
-After 20 more that corrected nothing it turns itself off and says so. `pnpm map:looks` prints where it stands.
+When 20 looks with that sentence corrected nothing either, it asks to be turned off with a file in the next
+commit. `pnpm map:looks` prints where it stands. Delete the file to turn it on again.
 
-An entry whose truth depends on another file than the one it names is not asked about.
+An entry whose truth depends on another file than the one it names is not asked about. An amended commit keeps
+its line, so code added by the amending is not asked about when the line is there. A right look may count as
+wrong when a parallel branch changed the same file and reworded the entry for its own change.
 
 ## Where the idea came from
 

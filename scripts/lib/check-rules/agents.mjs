@@ -11,7 +11,7 @@ export const rules = [
       /^\.claude\/settings\.json$/,
       /^\.codex\/hooks\.json$/,
       /^\.codex\/hooks\/.+\.sh$/,
-      /^\.githooks\/commit-msg(?:-[a-z]+\.mjs)?$/,
+      /^\.githooks\/commit-msg(?:-[a-z]+\.(?:mjs|off))?$/,
       /^\.gitignore$/,
       /^scripts\/harness\/(?:claude-hooks|commit-map)\.test\.mjs$/,
       /^scripts\/(?:lib\/)?vault\/map-looks\.mjs$/,

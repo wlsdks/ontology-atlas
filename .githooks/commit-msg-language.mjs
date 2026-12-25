@@ -16,7 +16,7 @@ const NON_ENGLISH_SCRIPT_RE =
 
 // A merge, revert, squash or fixup subject is generated from text that already
 // exists. Blocking it would force someone to edit history they did not write.
-export const GENERATED_SUBJECT = /^(Merge |Revert |squash! |fixup! |amend! )/;
+const GENERATED_SUBJECT = /^(Merge |Revert |squash! |fixup! |amend! )/;
 
 /**
  * The prefix list. This hook owns it; `.claude/rules/git.md` points here. An optional `(scope)` is

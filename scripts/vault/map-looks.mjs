@@ -2,7 +2,7 @@
 // Prints what the commit step `.githooks/commit-msg-map.mjs` brought in the last 30 days, and the map
 // entries whose file changed since anybody looked. Reads Git; changes nothing; exit 0.
 
-import { looksIn, recentCommits, stagedEntries, stepAfter, turnedOff } from '../lib/vault/map-looks.mjs';
+import { DAYS_JUDGED, OFF_FILE, looksIn, recentCommits, stagedEntries, stepAfter, turnedOff } from '../lib/vault/map-looks.mjs';
 
 const NOW = {
   ask: 'asks for a look',
@@ -13,14 +13,14 @@ const NOW = {
 const entries = stagedEntries();
 const { looks, behind } = looksIn(recentCommits(entries, 30), entries);
 const count = (test) => looks.filter(test).length;
-const off = turnedOff();
+const step = stepAfter(looksIn(recentCommits(entries, DAYS_JUDGED), entries).looks);
 
 console.log(`[map] ${looks.length} looks at ${entries.length} entries in 30 days`);
 console.log(`  corrected with the code   ${count(({ how }) => how === 'corrected')}`);
 console.log(`  still true                ${count(({ how }) => how === 'still true' || how === 'quoted')}, of which later found wrong ${count(({ wrong }) => wrong)}`);
 console.log(`  not read                  ${count(({ how }) => how === 'not read')}`);
-console.log(`  the step now              ${off ? `is off since commit ${off}` : NOW[stepAfter(looks)]}`);
-console.log(`\n${behind.size} entries are behind: their file changed after the last look`);
+console.log(`  the step now              ${turnedOff() ? `is off: ${OFF_FILE} exists` : NOW[step]}`);
+console.log(`\n${behind.size} entries are behind: their file changed in 30 days and nobody looked since`);
 for (const { file, id, commits } of [...behind.values()].sort((a, b) => b.commits - a.commits)) {
   console.log(`  ${String(commits).padStart(4)}  ${file}  (last ${id.slice(0, 10)})`);
 }
