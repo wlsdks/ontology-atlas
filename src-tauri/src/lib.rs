@@ -1571,7 +1571,8 @@ mod startup_tests {
 }
 
 /// The root alone names a command, so a quit in the middle of a commit is told here.
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod quit_tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
