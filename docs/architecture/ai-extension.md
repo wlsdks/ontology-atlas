@@ -661,8 +661,8 @@ mandate names it.
 |---|---|---|
 | Declare it | a hand-written JSON line; up to three set entries; an enum variant and its name; counts in at least four places | 5.1 or 5.2 |
 | Dispatch it | a `mod` line and a match arm, not forced for a query (`mcp-server/src/tools.rs:18-54,87-102`) | the dispatcher |
-| Offer it to the API runner | an allow-list entry, a pinned count, one line of the write rule (`vault_agent_tools.rs`; `agent-writes/src/tool_table.rs`) | one name in the playbook or tool set |
-| Offer it to protocol agents | a policy table, one page file and the same line of the write rule (`atlas-tool-policy.ts:2-21`; `permission-request.ts:64`; `agent-writes/src/tool_table.rs`) | the same one name; the judge is in Rust (I8) |
+| Offer it to the API runner | an allow-list entry, a pinned count, one line of the write rule (`vault_agent_tools.rs`; `turn-judge/src/tool_table.rs`) | one name in the playbook or tool set |
+| Offer it to protocol agents | a policy table, one page file and the same line of the write rule (`atlas-tool-policy.ts:2-21`; `permission-request.ts:64`; `turn-judge/src/tool_table.rs`) | the same one name; the judge is in Rust (I8) |
 | **By hand** | **11 files for a query, 15 for an act, then up to 7 more** | section 5.8 |
 | **Ideas to learn** | about 14 | section 5.8 |
 

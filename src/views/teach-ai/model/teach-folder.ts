@@ -3,6 +3,7 @@ import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList } from '@/shared
 import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
+import { takeJobRequest } from '@/shared/lib/organization/job-request';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
@@ -162,6 +163,8 @@ export class TeachFolder {
   private readonly touches = new Map<string, Touch[]>();
   private ids = 0;
   private listing = 0;
+  /** The path of the job another screen asked for, until the list that holds it is read. */
+  private asked: string | null = null;
 
   constructor(rootPath: string, calls: TeachCalls) {
     this.rootPath = rootPath;
@@ -218,10 +221,22 @@ export class TeachFolder {
 
   /* ---------- the jobs of the folder ---------- */
 
-  /** The page opened: a job begun here since takes its place among the names. */
+  /** The page opened: a job begun here since takes its place among the names, and one asked for elsewhere opens. */
   async arrive(): Promise<void> {
+    this.asked = takeJobRequest(this.rootPath) ?? this.asked;
+    // Before the list is read again, so the job left open last is not seen first.
+    this.openAsked();
     if (this.state.works !== null) this.set({ works: inPlace(this.state.works) });
     await this.reread();
+  }
+
+  /** Opens the job asked for if the list holds it. */
+  private openAsked(): void {
+    const path = this.asked === null ? null : composedPath(this.asked);
+    const work = path && this.state.works?.find(({ jobPath }) => jobPath !== null && composedPath(jobPath) === path);
+    if (!work) return;
+    this.asked = null;
+    void this.open(work.id);
   }
 
   private lastUsed(works: readonly JobWork[]): JobWork | undefined {
@@ -242,9 +257,12 @@ export class TeachFolder {
     }
     const isFirstList = this.state.works === null;
     this.takeList(reply.value);
+    if (isFirstList) this.set({ works: inPlace(this.state.works ?? []) });
+    this.openAsked();
+    // A job this list lacks is gone: nothing opens it later.
+    this.asked = null;
     if (isFirstList) {
-      const works = inPlace(this.state.works ?? []);
-      this.set({ works });
+      const works = this.state.works ?? [];
       const last = this.lastUsed(works);
       // A person who began to type meanwhile stays where they are.
       if (last && !this.state.first.text && this.state.open === null) return this.open(last.id);

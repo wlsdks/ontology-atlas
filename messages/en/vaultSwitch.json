@@ -69,7 +69,7 @@
     "organizationMeaning": "(customer)",
     "organizationBody": "Company work: quotes, reports, replies. No code is read.",
     "emptyTitle": "Empty",
-    "emptyBody": "A blank ontology folder.",
+    "emptyBody": "Starts with example concepts, no code.",
     "whereHeading": "{kind, select, organization {New FDE folder} other {New empty folder}}",
     "holdsLabel": "Holds",
     "holdsMapTitle": "Ontology",
@@ -126,7 +126,6 @@
   "door": {
     "another": "Open another folder…",
     "missing": "{count} not found",
-    "cleanUp": "Clean up",
-    "conceptsColumn": "concepts"
+    "cleanUp": "Clean up"
   }
 }

@@ -10,12 +10,13 @@ use act_door::Turn;
 use hardened_git::OperationInProgress;
 
 use super::{Kept, Plan, undo::take_back};
+use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::discard::clear;
 use crate::git::document::withheld::GuardedChange;
 use crate::git::held_text::{Act, Left, Standing, Taking};
 use crate::git::merge_stop::conflicts::is_withheld;
-use crate::git::merge_stop::entries::{Entries, Index, tree};
+use crate::git::merge_stop::entries::{Entries, Index, tree, when_free};
 use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
 use crate::git::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
@@ -24,6 +25,9 @@ use crate::git::repo::unfinished;
 use crate::git::runner::{check_run, run_git_write};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
+/// Notes the times of the files that were only touched: the abort refuses over one, and no question
+/// writes the index.
+const REFRESH: [&str; 3] = ["update-index", "--unmerged", "--refresh"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(in super::super) enum Aborted {
@@ -135,6 +139,7 @@ impl Press<'_> {
         if !unstaged.is_empty() {
             self.index.change(&unstaged)?;
         }
+        self.refresh()?;
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
         }
@@ -147,6 +152,17 @@ impl Press<'_> {
             return Ok(Ended::Refused(said.unwrap_or_default()));
         }
         Ok(Ended::Aborted)
+    }
+
+    fn refresh(&self) -> Result<(), String> {
+        when_free(|| {
+            let run = run_git_write(self.turn, self.repo_root, &REFRESH)?;
+            // Any edit is an error here too, which is for the abort to judge.
+            match run.stderr.lines().find(|line| line.contains("index.lock")) {
+                Some(line) => Err(coded("git-command-failed", line)),
+                None => Ok(()),
+            }
+        })
     }
 
     fn hold(&mut self, taking: &mut Taking, withheld: &BTreeSet<String>) -> bool {

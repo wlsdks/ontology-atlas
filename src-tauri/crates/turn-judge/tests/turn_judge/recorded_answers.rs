@@ -2,11 +2,17 @@
 //! argument missing, of a wrong type, outside, hidden, climbing and in the Windows spelling, and the
 //! requests of a hosted agent.
 
-use agent_writes::{
-    Arguments, Asking, Because, Copies, HostedRequest, HostedVerdict, OpenedFolders, Placed,
-    Review, ToolCall, ToolName, TurnRemovals, Undo, WriteVerdict, first_path,
-};
 use serde_json::{Value, json};
+use turn_judge::{
+    Allowed, Arguments, Because, BuiltInCall, Call, Copies, Fact, HostedCall, JudgeFacts, Known,
+    ListedAs, Mandate, Narrowing, OpenedFolders, Placed, Question, Request, Review, ToolName,
+    TurnRemovals, Undo, Verdict, WithUndo, first_path, judge, turns_on,
+};
+
+use crate::support::{
+    KNOWN, QUESTION, allowed, applies, arguments, atlas_write, edit, mandate, mandate_in,
+    of_a_note, placed,
+};
 
 fn golden(text: &str) -> Value {
     serde_json::from_str(text).expect("the recorded table is JSON")
@@ -14,10 +20,6 @@ fn golden(text: &str) -> Value {
 
 fn list<'a>(from: &'a Value, name: &str) -> &'a [Value] {
     from[name].as_array().expect("a list")
-}
-
-fn arguments(value: &Value) -> Arguments {
-    value.as_object().expect("arguments").clone()
 }
 
 /// Each base alone, then with one key set to each of its values, as the table was written.
@@ -39,50 +41,54 @@ fn recorded_arguments(table: &Value) -> Vec<Arguments> {
     all
 }
 
-fn told(verdict: HostedVerdict) -> Value {
-    match verdict {
-        HostedVerdict::Applies { target, removes } => {
+/// Asked as the page asks, since half a million proofs would each hash what was shown.
+fn applied(mandate: &Mandate, call: Call<'_>, facts: &JudgeFacts<'_>) -> Option<Allowed> {
+    let question = Question::HeldByThePage;
+    match judge(Some(mandate), &Request { question, call }, facts) {
+        Verdict::Allow(proof) => Some(proof.into_allowed()),
+        Verdict::AskPerson(_) | Verdict::Refuse(_) => None,
+    }
+}
+
+/// The page's rule knew no read that goes by where it lies. Without a path none does, and the rule of
+/// the opened folders answers, as it did then.
+fn by_the_folders(mandate: &Mandate, call: HostedCall<'_>) -> Option<Allowed> {
+    let call = HostedCall { path: None, ..call };
+    applied(mandate, Call::Hosted(call), &placed(Placed::CodeFolder))
+}
+
+fn told(allowed: Option<Allowed>) -> Value {
+    match allowed {
+        Some(Allowed::Applies { target, removes }) => {
             json!({ "target": target, "removes": removes })
         }
         _ => Value::Null,
     }
 }
 
-fn hosted(request: &HostedRequest<'_>, vault: Option<&str>, project: Option<&str>) -> Value {
-    let opened = OpenedFolders::new(vault.unwrap_or_default(), project);
-    told(request.write_verdict(&opened, |_| Copies::EveryFile))
-}
-
 fn answer_to(tool: &str, arguments: &Arguments, place: &Value) -> Value {
     let (vault, project) = (place["vault"].as_str(), place["project"].as_str());
+    let mandate = mandate_in(OpenedFolders::new(vault.unwrap_or_default(), project));
     let named = format!("mcp__atlas-vault__{tool}");
     let asked = |review| {
-        let request = HostedRequest {
-            tool: Some(&named),
-            name_is: ToolName::Stated,
-            kind: Some("other"),
+        let call = HostedCall {
             review,
-            path: None,
-            listed: &[],
-            placed: Placed::Elsewhere,
-            arguments,
-            atlas_server: Some("atlas-vault"),
-            organization_fits: None,
-            removals: TurnRemovals::Counted { so_far: 0 },
+            ..atlas_write(&named, arguments)
         };
-        hosted(&request, vault, project)
+        told(by_the_folders(&mandate, call))
     };
-    let built_in = vault.map(|vault| {
-        let opened = OpenedFolders::new(vault, project);
-        let call = ToolCall {
+    let built_in = vault.map(|_| {
+        let call = |listed_as| BuiltInCall {
             tool,
+            listed_as,
             arguments,
-            opened: &opened,
         };
+        let goes = |listed_as| applied(&mandate, Call::BuiltIn(call(listed_as)), &KNOWN);
         json!({
-            "reads": call.reads_opened_folders(),
-            "previews": call.may_preview(),
-            "touches": call.written_files(),
+            "reads": goes(ListedAs::Reads).is_some(),
+            "previews": call(ListedAs::Writes).may_preview(&mandate),
+            "touches": call(ListedAs::Writes).written_files(),
+            "applies": goes(ListedAs::Writes).is_some(),
         })
     });
     json!({
@@ -90,19 +96,6 @@ fn answer_to(tool: &str, arguments: &Arguments, place: &Value) -> Value {
         "read": asked(Review::Permission),
         "builtIn": built_in,
     })
-}
-
-/// The page asked whether a write may apply apart from which files it names; a write goes when both
-/// say so, and never as a preview.
-fn applies(tool: &str, arguments: &Arguments, place: &Value) -> Option<bool> {
-    let opened = OpenedFolders::new(place["vault"].as_str()?, place["project"].as_str());
-    let call = ToolCall {
-        tool,
-        arguments,
-        opened: &opened,
-    };
-    let verdict = call.write_verdict(Asking::ByTheRule, Undo::Ready, |_| Copies::EveryFile);
-    Some(verdict == WriteVerdict::Applies)
 }
 
 #[test]
@@ -122,14 +115,15 @@ fn every_tool_answers_what_the_page_answered() {
         for (arguments, was) in cases.iter().zip(answers) {
             answered += 1;
             let mut was = was.clone();
-            let applied = was["builtIn"].as_object_mut().map(|built_in| {
-                built_in.remove("applies") == Some(Value::Bool(true))
+            // The page asked whether a write may apply apart from which files it names; a write
+            // goes when both say so, and never as a preview.
+            if let Some(built_in) = was["builtIn"].as_object_mut() {
+                let goes = built_in["applies"] == true
                     && !built_in["touches"].is_null()
-                    && arguments.get("confirm") != Some(&Value::Bool(false))
-            });
-            if answer_to(tool, arguments, place) != was
-                || applies(tool, arguments, place) != applied
-            {
+                    && arguments.get("confirm") != Some(&Value::Bool(false));
+                built_in.insert("applies".to_string(), Value::Bool(goes));
+            }
+            if answer_to(tool, arguments, place) != was {
                 differing.push(format!("{tool} {arguments:?} in {place}: was {was}"));
             }
         }
@@ -155,7 +149,7 @@ fn every_request_answers_what_the_page_answered() {
         asked.extend(arguments(&row["asked"]));
         let text = |name: &str| asked[name].as_str();
         let given = arguments(&asked["rawInput"]);
-        let request = HostedRequest {
+        let call = HostedCall {
             tool: text("toolName"),
             name_is: if asked["correlated"] == json!(true) {
                 ToolName::Verified
@@ -169,16 +163,22 @@ fn every_request_answers_what_the_page_answered() {
             },
             path: text("filePath"),
             listed: &[],
-            placed: match text("pathVerdict") {
-                Some("allow-inside-vault") => Placed::InVault,
-                _ => Placed::Elsewhere,
-            },
             arguments: &given,
             atlas_server: text("server"),
-            organization_fits: text("fits"),
-            removals: TurnRemovals::Counted { so_far: 0 },
         };
-        if hosted(&request, text("vault"), None) != row["answer"] {
+        let facts = JudgeFacts {
+            organization_fits: Known::Yes(text("fits")),
+            ..placed(match text("pathVerdict") {
+                Some("allow-inside-vault") => Placed::InVault,
+                _ => Placed::Elsewhere,
+            })
+        };
+        let mandate = mandate_in(OpenedFolders::new(text("vault").unwrap_or_default(), None));
+        let mut answer = applied(&mandate, Call::Hosted(call), &facts);
+        if let Some(Allowed::Reads { .. }) = answer {
+            answer = by_the_folders(&mandate, call);
+        }
+        if told(answer) != row["answer"] {
             differing.push(row.to_string());
         }
     }
@@ -194,129 +194,144 @@ fn patch() -> Arguments {
     arguments(&json!({ "slug": "capabilities/pay", "body": "Charges a card." }))
 }
 
+const fn patch_concept(arguments: &Arguments) -> Request<'_> {
+    Request {
+        question: QUESTION,
+        call: Call::BuiltIn(BuiltInCall {
+            tool: "patch_concept",
+            listed_as: ListedAs::Writes,
+            arguments,
+        }),
+    }
+}
+
 #[test]
 fn the_setting_then_the_undo_copy_hold_a_write_the_rule_lets_pass() {
-    let (patch, opened) = (patch(), OpenedFolders::new("/vault", None));
-    let call = ToolCall {
-        tool: "patch_concept",
-        arguments: &patch,
-        opened: &opened,
+    let patch = patch();
+    let request = patch_concept(&patch);
+    let mut asks = mandate();
+    asks.narrow(Narrowing::AskEveryWrite);
+    let without_undo = JudgeFacts {
+        undo: Known::Yes(Undo::NotReady),
+        copies: JudgeFacts::UNREAD.copies,
+        ..KNOWN
     };
-    let unasked = |_: &[String]| panic!("the store is asked about a write that waits anyway");
     assert_eq!(
-        call.write_verdict(Asking::EveryWrite, Undo::NotReady, unasked),
-        WriteVerdict::Waits(Because::AskEveryWrite)
+        judge(Some(&asks), &request, &without_undo),
+        Verdict::AskPerson(Because::AskEveryWrite)
     );
+    let mandate = mandate();
     assert_eq!(
-        call.write_verdict(Asking::ByTheRule, Undo::NotReady, unasked),
-        WriteVerdict::Waits(Because::UndoNotReady)
-    );
-    let copied = |copies| {
-        call.write_verdict(Asking::ByTheRule, Undo::Ready, |files| {
-            assert_eq!(files, ["capabilities/pay.md"]);
-            copies
+        judge(Some(&mandate), &request, &without_undo),
+        Verdict::AskPerson(Because::UndoNotReady {
+            unknown: None,
+            with_undo: WithUndo::Applies,
         })
+    );
+    for held in [&asks, &mandate] {
+        assert_eq!(
+            turns_on(held, &request, &without_undo),
+            None,
+            "the store is not asked about a write that waits anyway"
+        );
+    }
+    let unread = JudgeFacts {
+        copies: JudgeFacts::UNREAD.copies,
+        ..KNOWN
     };
     assert_eq!(
-        copied(Copies::NotEvery),
-        WriteVerdict::Waits(Because::Policy)
+        turns_on(&mandate, &request, &unread),
+        Some(Fact::Copies(vec!["capabilities/pay.md".to_string()]))
     );
-    assert_eq!(copied(Copies::EveryFile), WriteVerdict::Applies);
+    let not_copied = JudgeFacts {
+        copies: Known::Yes(Copies::NotEvery),
+        ..KNOWN
+    };
+    assert_eq!(
+        judge(Some(&mandate), &request, &not_copied),
+        Verdict::AskPerson(Because::NotCopied)
+    );
+    assert_eq!(
+        allowed(&mandate, request.call, &KNOWN),
+        Some(applies("patch_concept", None))
+    );
 }
 
 #[test]
 fn a_preview_the_model_asked_for_never_applies_whatever_the_setting() {
     let mut preview = patch();
     preview.insert("confirm".to_string(), Value::Bool(false));
-    let opened = OpenedFolders::new("/vault", None);
-    let call = ToolCall {
-        tool: "patch_concept",
-        arguments: &preview,
-        opened: &opened,
-    };
-    for asking in [Asking::EveryWrite, Asking::ByTheRule] {
+    let mut asks = mandate();
+    asks.narrow(Narrowing::AskEveryWrite);
+    for mandate in [mandate(), asks] {
         assert_eq!(
-            call.write_verdict(asking, Undo::Ready, |_| Copies::EveryFile),
-            WriteVerdict::Waits(Because::Policy)
+            judge(Some(&mandate), &patch_concept(&preview), &KNOWN),
+            Verdict::AskPerson(Because::Preview)
         );
     }
 }
 
-fn removal(arguments: &Arguments, removals: TurnRemovals) -> HostedRequest<'_> {
-    HostedRequest {
-        tool: Some("mcp__atlas-vault__delete_concept"),
-        name_is: ToolName::Stated,
-        kind: Some("other"),
-        review: Review::OntologyWrite,
-        path: None,
-        listed: &[],
-        placed: Placed::Elsewhere,
-        arguments,
-        atlas_server: Some("atlas-vault"),
-        organization_fits: None,
-        removals,
+fn removal(arguments: &Arguments) -> Request<'_> {
+    Request {
+        question: QUESTION,
+        call: Call::Hosted(atlas_write("mcp__atlas-vault__delete_concept", arguments)),
     }
 }
 
 #[test]
 fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
-    let opened = OpenedFolders::new("/vault", None);
     let confirmed = arguments(&json!({ "slug": "capabilities/old", "confirm": true }));
-    let verdict = |removals| {
-        removal(&confirmed, removals).write_verdict(&opened, |_| panic!("a removal edits no file"))
+    let after = |removals| JudgeFacts {
+        removals: Known::Yes(removals),
+        copies: JudgeFacts::UNREAD.copies,
+        ..KNOWN
     };
-    let applies = HostedVerdict::Applies {
-        target: "delete_concept".to_string(),
-        removes: Some("capabilities/old".to_string()),
-    };
-    assert_eq!(verdict(TurnRemovals::Counted { so_far: 4 }), applies);
+    let goes = Some(applies("delete_concept", Some("capabilities/old")));
+    let call = removal(&confirmed).call;
+    let fourth = after(TurnRemovals::Counted { so_far: 4 });
+    assert_eq!(allowed(&mandate(), call, &fourth), goes);
+    let sixth = after(TurnRemovals::Counted { so_far: 5 });
     assert_eq!(
-        verdict(TurnRemovals::Counted { so_far: 5 }),
-        HostedVerdict::AsksOverBudget {
+        judge(Some(&mandate()), &removal(&confirmed), &sixth),
+        Verdict::AskPerson(Because::OverBudget {
             target: "delete_concept".to_string(),
             removes: "capabilities/old".to_string(),
-        }
+        })
     );
-    assert_eq!(verdict(TurnRemovals::RestAllowed {}), applies);
+    let rest = after(TurnRemovals::RestAllowed {});
+    assert_eq!(allowed(&mandate(), call, &rest), goes);
 
     let dry_run = arguments(&json!({ "slug": "capabilities/old" }));
     assert_eq!(
-        removal(&dry_run, TurnRemovals::Counted { so_far: 5 })
-            .write_verdict(&opened, |_| Copies::EveryFile),
-        HostedVerdict::Applies {
-            target: "delete_concept".to_string(),
-            removes: None,
-        },
+        allowed(&mandate(), removal(&dry_run).call, &sixth),
+        Some(applies("delete_concept", None)),
         "a dry run removes nothing"
     );
 }
 
 #[test]
 fn a_hosted_edit_waits_when_no_undo_copies_its_file() {
-    let given = Arguments::new();
-    let edit = HostedRequest {
-        tool: Some("Edit"),
-        kind: Some("edit"),
-        review: Review::Permission,
-        path: Some("/vault/a.md"),
-        placed: Placed::InVault,
-        ..removal(&given, TurnRemovals::Counted { so_far: 0 })
+    let note = of_a_note();
+    let request = Request {
+        question: QUESTION,
+        call: Call::Hosted(edit(&note)),
     };
-    let opened = OpenedFolders::new("/vault", None);
+    let unread = JudgeFacts {
+        copies: JudgeFacts::UNREAD.copies,
+        ..KNOWN
+    };
     assert_eq!(
-        edit.write_verdict(&opened, |_| Copies::NotEvery),
-        HostedVerdict::Asks
+        turns_on(&mandate(), &request, &unread),
+        Some(Fact::Copies(vec!["/vault/a.md".to_string()]))
     );
-    let applies = edit.write_verdict(&opened, |file| {
-        assert_eq!(file, "/vault/a.md");
-        Copies::EveryFile
-    });
+    let not_copied = JudgeFacts {
+        copies: Known::Yes(Copies::NotEvery),
+        ..KNOWN
+    };
+    assert_eq!(allowed(&mandate(), request.call, &not_copied), None);
     assert_eq!(
-        applies,
-        HostedVerdict::Applies {
-            target: "a.md".to_string(),
-            removes: None,
-        }
+        allowed(&mandate(), request.call, &KNOWN),
+        Some(applies("a.md", None))
     );
 }
 
@@ -384,12 +399,15 @@ fn every_step_of_a_map_build_applies_in_both_shapes_a_hosted_agent_sends() {
             json!({ "projectSlug": "project", "answers": [] }),
         ),
     ];
-    let opened = OpenedFolders::new("/code/atlas", Some(root));
+    let mandate = mandate_in(OpenedFolders::new("/code/atlas", Some(root)));
+    let facts = JudgeFacts {
+        copies: Known::Yes(Copies::NotEvery),
+        ..placed(Placed::Elsewhere)
+    };
     let ask = |tool: &str, given: &Value, kind, name_is| {
         let given = arguments(given);
         let name = format!("mcp__atlas-vault__{tool}");
-        HostedRequest {
-            tool: Some(&name),
+        let call = HostedCall {
             path: first_path(&given),
             kind: Some(kind),
             name_is,
@@ -397,30 +415,21 @@ fn every_step_of_a_map_build_applies_in_both_shapes_a_hosted_agent_sends() {
                 "analyze_repo_structure" | "infer_imports" => Review::Permission,
                 _ => Review::OntologyWrite,
             },
-            ..removal(&given, TurnRemovals::Counted { so_far: 0 })
-        }
-        .write_verdict(&opened, |_| Copies::NotEvery)
+            ..atlas_write(&name, &given)
+        };
+        allowed(&mandate, Call::Hosted(call), &facts)
     };
     for (kind, name_is) in [("other", ToolName::Stated), ("execute", ToolName::Verified)] {
         for (tool, given) in &steps {
             assert_eq!(
                 ask(tool, given, kind, name_is),
-                HostedVerdict::Applies {
-                    target: (*tool).to_string(),
-                    removes: None,
-                },
+                Some(applies(tool, None)),
                 "{tool} {given} as {kind}"
             );
         }
         let forced = json!({ "slug": slug, "confirm": true, "force": true });
-        assert_eq!(
-            ask("delete_concept", &forced, kind, name_is),
-            HostedVerdict::Asks
-        );
+        assert_eq!(ask("delete_concept", &forced, kind, name_is), None);
         let outside = json!({ "rootPath": "/Users/me" });
-        assert_eq!(
-            ask("analyze_repo_structure", &outside, kind, name_is),
-            HostedVerdict::Asks
-        );
+        assert_eq!(ask("analyze_repo_structure", &outside, kind, name_is), None);
     }
 }

@@ -46,8 +46,10 @@ impl Purpose {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Index {
     OfTheRepository,
-    /// A file of the caller's own ([`GitInvocation::index_file`](crate::GitInvocation::index_file)).
-    OfTheCaller,
+    /// A file only the run uses: the caller's own
+    /// ([`GitInvocation::index_file`](crate::GitInvocation::index_file)), or a copy made for it
+    /// (`crate::index_copy`).
+    OfTheRun,
 }
 
 /// These change nothing, whatever stands behind them. `merge-tree` and `mktree` keep what they make
@@ -103,7 +105,7 @@ fn only_asks<S: AsRef<str>>(args: &[S], index: Index) -> bool {
             let only_reads = |option: &&str| ["-q", "--quiet", "--short"].contains(option);
             names.len() == 1 && options.iter().all(only_reads)
         }
-        "update-index" => index == Index::OfTheCaller,
+        "update-index" => index == Index::OfTheRun,
         "worktree" => words.first() == Some(&"list"),
         verb => ONLY_ASK.contains(&verb) && !words.iter().any(|word| is_output_file(word)),
     }
@@ -214,6 +216,6 @@ mod tests {
             assert_eq!(asked(args), Ok(()), "{args:?}");
         }
         let on_a_copy = ["update-index", "-z", "--index-info"];
-        assert_eq!(Purpose::Ask.check(&on_a_copy, Index::OfTheCaller), Ok(()));
+        assert_eq!(Purpose::Ask.check(&on_a_copy, Index::OfTheRun), Ok(()));
     }
 }

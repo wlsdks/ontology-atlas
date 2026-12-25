@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use agent_writes::{Copies, OpenedFolders};
 use serde_json::Value;
+use turn_judge::{Copies, OpenedFolders};
 
 use super::agent_turn::protocol::ProviderName;
 use super::agent_turn::provider::AgentTool;

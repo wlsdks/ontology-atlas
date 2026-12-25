@@ -16,7 +16,7 @@ import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tre
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
-import { firstMapSource, mapsCode, openedProjectOf } from "@/shared/lib/vault-folder/project-vault-dir";
+import { firstMapSource, mapsCode, openedCodeOf } from "@/shared/lib/vault-folder/project-vault-dir";
 import { useIsToBeSent } from "@/widgets/acp-chat-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
@@ -127,7 +127,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       // An agent run in a terminal connects on the MCP screen.
       onOpenMcp={() => void navigate(DESTINATION_ADDRESS.mcp)}
-      onOpenHarness={isCode && placeRoot !== null && openedProjectOf(placeRoot) !== null && harnessReadsHere() ? () => void navigate(DESTINATION_ADDRESS.architecture) : null}
+      onOpenHarness={isCode && placeRoot !== null && openedCodeOf(placeRoot) !== null && harnessReadsHere() ? () => void navigate(DESTINATION_ADDRESS.architecture) : null}
       onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
       organizationBusy={organizationOffer?.busy ?? false}
     />
