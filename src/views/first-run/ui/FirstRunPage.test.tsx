@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundledSamples } from '@/entities/docs-vault';
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
 
 import { FirstRunPage } from './FirstRunPage';
@@ -253,6 +255,21 @@ describe('FirstRunPage', () => {
       expect(agentMocks.requestAgentChat).not.toHaveBeenCalled();
       expect(agentMocks.queueAgentChatIntent).not.toHaveBeenCalled();
     });
+  });
+
+  it('leads to the works that are kept or running, beside Review, and says nothing where there are none', async () => {
+    const list = vi.spyOn(startedWorkLink, 'list').mockResolvedValue({ is: 'done', value: [startedTask, { ...startedTask, id: 'second' }] });
+    const { unmount } = render(<FirstRunPage />);
+    const line = await screen.findByTestId('first-run-works');
+    expect(line).toHaveTextContent('workStatus · startedWorks:{"count":2}');
+    expect(line).toHaveAttribute('href', expect.stringContaining('/work-status/'));
+    expect(line.closest('footer')).toBe(screen.getByTestId('first-run-merged').closest('footer'));
+    unmount();
+    list.mockResolvedValue({ is: 'done', value: [] });
+    render(<FirstRunPage />);
+    await act(async () => {});
+    expect(screen.queryByTestId('first-run-works')).toBeNull();
+    list.mockRestore();
   });
 
   it('on a true first run offers the three starters above Browse and the empty recent slot, and no download', () => {
