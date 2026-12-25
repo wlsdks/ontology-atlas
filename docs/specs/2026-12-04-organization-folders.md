@@ -563,3 +563,7 @@ Each line is title, year, and what this spec takes from it.
   beside Code and Empty, and the folder switcher's New dialog offers the same three; the
   separate "customer organization" door is gone. FDE may also go in the home folder.
 - 2026-12-19: status set to historical. Built: /organization route; an organization folder is made from the door's New step (2026-12-08).
+- 2026-12-25: Flow 2 and 6 are replaced. The list opens on the shop's own work, each work with what must be
+  decided about it, and no longer on the drawing of the three ways of knowing with its three figures. The
+  drawing's counts are the menu under Answers differ, and list and detail are what each other chip shows. The
+  settle action says This is right. Kept: every count comes from the script, and only a person settles.

@@ -64,7 +64,7 @@
     }
   },
   "empty": "에이전트 파일이 없어요",
-  "emptyBody": "AGENTS.md, CLAUDE.md, .claude/rules 같은 파일과 훅, 검사 스크립트가 하나도 없어요. 에이전트는 이 저장소에 대해 아무것도 읽지 않고 시작해요.",
+  "emptyBody": "AGENTS.md, CLAUDE.md, .claude/rules 같은 파일도, 세션을 시작할 때 실행되는 훅도 없어요. 에이전트는 이 저장소에 대해 아무것도 읽지 않고 시작해요.",
   "emptyAsk": "에이전트에게 AGENTS.md 작성 맡기기",
   "emptyAskPrompt": "이 저장소에는 AGENTS.md 같은 에이전트 지침이 없어요. 어떻게 빌드하고 테스트하는지, 폴더가 어떻게 나뉘는지 읽은 뒤 루트에 둘 짧은 AGENTS.md 초안을 써 줘요. 빌드, 테스트, 실행 방법과 변경할 때 지킬 규칙을 넣고, 파일에서 확인한 것만 적어요. 저장하기 전에 먼저 보여 줘요.",
   "emptySetUp": "에이전트 준비하기",

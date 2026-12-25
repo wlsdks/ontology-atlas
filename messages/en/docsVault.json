@@ -397,6 +397,7 @@
   },
   "documentHead": {
     "offMap": "Not on the map",
+    "holder": "{kind}: {name}",
     "chooseKind": "Choose a kind",
     "properties": "{count, plural, one {# property} other {# properties}}",
     "showOnMap": "Show on the map",

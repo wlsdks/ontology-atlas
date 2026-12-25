@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { lost, parseKey, parseWalkStep } from "./drive.mjs";
 import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
-import { bundleEnvironment, parseWalkArgs, walkConfig } from "./walk.mjs";
+import { buildInTurn, bundleEnvironment, parseWalkArgs, walkConfig } from "./walk.mjs";
 
 test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
   assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
@@ -31,6 +31,15 @@ test("every question to the page is a function body that parses", () => {
   for (const body of [findControl("Save"), findControl("css=nav a[href='/']"), shownText(10), CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS]) {
     assert.doesNotThrow(() => new Function(body));
   }
+});
+
+test("a build takes its turn among the heavy steps, and one that has it does not wait again", () => {
+  const lockf = () => true;
+  const inTurn = buildInTurn(["build", "--dir=/a b/it's"], {}, { lockf });
+  assert.deepEqual(inTurn.slice(1, 5), ["run", "--name", "walk build", "--"]);
+  assert.match(inTurn[5], /walk\.mjs' 'build' '--dir=\/a b\/it'\\''s'$/);
+  assert.equal(buildInTurn(["build"], { ATLAS_HEAVY_LOCK_HELD: "1" }, { lockf }), null);
+  assert.equal(buildInTurn(["build"], {}, { lockf: () => false }), null);
 });
 
 test("a walker's name cannot leave the folder of walkers", () => {

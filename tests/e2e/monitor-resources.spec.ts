@@ -9,7 +9,7 @@ import { buildOutputAnswers } from "../helpers/build-output-answers";
 import { bridgeCalls, failOnConsoleNoise, row, setBuildOutput, setHidden, setLoad, setRows, setStop } from "./work-status-bridge";
 
 /**
- * Monitor's Resources tab with the bridge stubbed: the two bars, the ports and the programs, and the
+ * Work's Resources tab with the bridge stubbed: the two bars, the ports and the programs, and the
  * one act of the page that ends something. Its rules are unit tests beside the code; here they meet
  * the real page, its five-second samples and a browser's own focus. The disk's block stands above the ports.
  */

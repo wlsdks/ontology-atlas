@@ -153,7 +153,8 @@
       "topology": "マップ",
       "searchPalette": "検索",
       "hubRail": "ハブバー",
-      "docsPalette": "オントロジー文書 · 検索"
+      "docsPalette": "オントロジー文書 · 検索",
+      "work": "作業"
     },
     "rows": {
       "walkNeighbors": "つながった概念へ移動",
@@ -208,7 +209,9 @@
       "goTo_organization": "組織へ移動",
       "goTo_measures": "指標へ移動",
       "goTo_deliverables": "成果物へ移動",
-      "switchFolder": "別のフォルダを開く"
+      "switchFolder": "別のフォルダを開く",
+      "toggleTaskList": "作業リストをたたむ、または開く",
+      "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く"
     },
     "keys": {
       "drag": "ドラッグ",

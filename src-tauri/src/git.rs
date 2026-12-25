@@ -69,6 +69,8 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 
 /// The code folders a vault's notes are read against, and which of them each project takes.
 pub(crate) use code_sources::CodeSources;
+/// Whether a commit could hold a file, for a person who names it in a note.
+pub(crate) use code_sources::can_be_committed;
 /// When a vault's notes and the code they cite last changed, and which code changed in meaning.
 pub(crate) use evidence::folder_history::FolderHistory;
 /// When each of a few notes, or of a connected folder's files, last changed, for one question.

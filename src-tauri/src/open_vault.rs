@@ -51,16 +51,21 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tauri::{Manager, Runtime};
 
-use protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use protocol::{OpenVaultError, RequestKind, RequestStamp};
 use requests::{Cancellation, RequestRegistry};
 use snapshot::PreparedSnapshot;
 
+pub(crate) use evidence::concept_code_folder;
+/// Where files stand on the map of the folder a window holds.
+pub(crate) use evidence::places::{HeldMap, places_of_files};
 /// Whether a panic's message holds words of a vault, which the log never does.
 pub(crate) use layout::withholds_message;
 #[cfg(test)]
 pub(crate) use pool::while_every_thread_is_busy;
 /// Work the size of a vault, on threads of its own.
 pub(crate) use pool::{Pool, run_on};
+pub(crate) use protocol::OpenVaultIdentity;
+pub(crate) use session::HeldFolders;
 
 /// Gives the app what each window's open folder is held in.
 pub(crate) fn manage<R: Runtime>(app: tauri::Builder<R>) -> tauri::Builder<R> {

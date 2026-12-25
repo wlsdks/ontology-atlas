@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
+import { IconButton, TabBar } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
+
+import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
+import { HeadQuestion } from '../head/HeadQuestion';
+import { StateGlyph } from '../StateGlyph';
+import { lostPlaceOf } from '../use-place-words';
+
+export interface PlainTerminalsProps {
+  task: StartedTask;
+  name: string;
+  desk: WorkDesk<OpenTerminal>;
+  state: DeskState;
+  onLeave: () => void;
+}
+
+/** What a terminal out of sight has to say of its program: nothing where only the terminal itself is known to run. */
+function useProgramSaid(): (state: ProgramState) => string | null {
+  const t = useTranslations('workStatus.startWork');
+  return (state) => ({ runs: t('runs'), finished: t('programFinished'), failed: t('programFailed'), unknown: null })[state];
+}
+
+/** The terminals beside the agent: one in sight, the others as names over it. */
+export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTerminalsProps) {
+  const t = useTranslations('workStatus.startWork');
+  const tool = useTranslations('workStatus.tool');
+  const saidOf = useProgramSaid();
+  const [asking, setAsking] = useState<string | null>(null);
+  const pressed = useRef<string | null>(null);
+  const terminals = plainTerminalsOf(task);
+  const shown = shownPlainOf(task, state.shown);
+  const idPrefix = `work-plain-${task.id}`;
+  const nameOf = ({ id, kind }: TaskTerminal) => {
+    const [word, number] = [kind === 'claude' ? tool('claudeCode') : t('terminal'), desk.numberOf(id)];
+    return number === 1 ? word : `${word} ${number}`;
+  };
+  const focusShown = () => {
+    if (shown) desk.terminal(shown.id).focus();
+  };
+  const ended = shown && !shown.isRunning ? shown.id : null;
+  useEffect(() => {
+    if (ended) desk.sawEnd(ended);
+  }, [desk, ended]);
+  const close = async (id: string) => {
+    if (await desk.runsNothing([id])) return desk.closeTerminal(id);
+    setAsking(id);
+  };
+  const isAsking = asking !== null && terminals.some(({ id, isRunning }) => id === asking && isRunning);
+  return (
+    <div data-testid="work-terminals" className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex h-8.25 flex-none items-stretch border-y border-[color:var(--color-divider)] pl-1.5 pr-2.5">
+        {terminals.length === 0 ? <span className="flex items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('terminal')}</span> : (
+          // A press goes on into the terminal; the arrow keys only look through the tabs.
+          <div
+            className="flex min-w-0"
+            onClick={(event) => {
+              if ((event.target as Element).closest('[data-tab-close]')) return;
+              const id = pressed.current ?? shown?.id;
+              pressed.current = null;
+              if (id) desk.terminal(id).focus();
+            }}
+          >
+            <TabBar
+              ariaLabel={name}
+              placement="pane"
+              idPrefix={idPrefix}
+              activeKey={shown?.id ?? ''}
+              onSelect={(id) => {
+                pressed.current = id;
+                desk.showTerminal(task.id, id);
+              }}
+              items={terminals.map((terminal) => {
+                const program = terminal.id === shown?.id || state.seenEnds.has(terminal.id) ? 'unknown' : programStateOf(terminal);
+                const said = saidOf(program);
+                return {
+                  key: terminal.id,
+                  label: nameOf(terminal),
+                  ariaLabel: said ? `${nameOf(terminal)}, ${said}` : undefined,
+                  testId: 'work-tab',
+                  lead: program === 'runs' ? <StateGlyph glyph="works" /> : undefined,
+                  trail: said && program !== 'runs' ? <span className={program === 'failed' ? 'text-[color:var(--terminal-red)]' : 'text-[color:var(--color-text-tertiary)]'}>{said}</span> : undefined,
+                  close: { label: t('closeTerminal'), onClose: () => void close(terminal.id) },
+                };
+              })}
+            />
+          </div>
+        )}
+        {task.phase.is === 'ready' && lostPlaceOf(task) === null ? (
+          <IconButton label={t('terminal')} title={t('terminal')} data-testid="work-add-terminal" hoverInk="strong" hoverSurface="lift" className="ml-auto self-center" onClick={() => void desk.openTerminal(task.id)}>
+            <Plus size={ICON_SIZE.md} aria-hidden />
+          </IconButton>
+        ) : null}
+        {isAsking ? (
+          <HeadQuestion key={asking} testId="work-close-ask" className="left-1.5 top-full mt-1" yes={t('closeNow')} onYes={() => { setAsking(null); void desk.closeTerminal(asking); }} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
+        ) : null}
+      </div>
+      {shown ? (
+        <div key={shown.id} role="tabpanel" data-terminal={shown.id} id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col [--terminal-inset:16px]">
+          <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${nameOf(shown)}`} onLeave={onLeave} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

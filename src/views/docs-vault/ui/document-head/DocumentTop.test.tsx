@@ -17,12 +17,13 @@ const { DocumentTop } = await import('./DocumentTop');
 
 const onOpenProperties = vi.fn();
 const onChooseKind = vi.fn();
+const onOpenHolder = vi.fn();
 const top = (frontmatter: VaultDoc['frontmatter'], more: Partial<Parameters<typeof DocumentTop>[0]> = {}) => (
   <IntlProvider locale="en" messages={en}>
     <FixedLocalVault vault={{ manifest: null }}>
       <DocumentTop
         doc={{ slug: 'capabilities/a', path: 'capabilities/a.md', title: 'A', tags: [], linksOut: [], updatedAt: '2026-12-22T12:00:00.000Z', frontmatter }}
-        title="Payment" projects={[]} domainName="Orders" propertyCount={8} onOpenProperties={onOpenProperties} wayBackIsMap={false} {...more}
+        title="Payment" projects={[]} place={{ kind: 'capability', holder: { kind: 'domain', name: 'Orders', slug: 'domains/orders' } }} onOpenHolder={onOpenHolder} propertyCount={8} onOpenProperties={onOpenProperties} wayBackIsMap={false} {...more}
       />
     </FixedLocalVault>
   </IntlProvider>
@@ -40,6 +41,21 @@ it('names the document once, with its whole path at hand, and opens its properti
   expect(screen.getByTestId('docs-editor-path')).toHaveAttribute('title', 'capabilities/a.md');
   fireEvent.click(screen.getByRole('button', { name: '8 properties' }));
   expect(onOpenProperties).toHaveBeenCalledOnce();
+});
+
+it('stands the document under what holds it, and gives a document off the map no place', () => {
+  const { rerender } = render(top({ kind: 'capability' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Domain: Orders' }));
+  expect(onOpenHolder).toHaveBeenCalledWith('domains/orders');
+  expect(screen.getByTestId('docs-place')).toHaveAttribute('data-holder', 'domain');
+  rerender(top({ kind: 'capability' }, { place: { kind: 'capability', holder: { kind: 'domain', name: 'orders', slug: null } } }));
+  expect(screen.getByText('orders'), 'a name without a document is not a press').toBe(screen.getByTestId('doc-holder'));
+  expect(screen.queryByRole('button', { name: /orders/i })).not.toBeInTheDocument();
+  rerender(top({ kind: 'capability' }, { place: { kind: 'project', holder: null } }));
+  expect(screen.queryByTestId('doc-holder')).not.toBeInTheDocument();
+  expect(screen.getByTestId('docs-place')).not.toHaveAttribute('data-holder');
+  rerender(top({ kind: 'document' }, { place: { kind: null, holder: null } }));
+  expect(screen.queryByTestId('docs-place')).not.toBeInTheDocument();
 });
 
 it('shows the day Git gives the document, no day while Git is asked, and the file\'s own day without Git', () => {

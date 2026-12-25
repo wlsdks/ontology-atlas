@@ -156,7 +156,7 @@ fn find_base(run: &TextRead<'_>) -> Option<Base> {
 }
 
 /// Whether a file of this path, or a folder on the way to it, is named like a secret.
-fn holds_secrets(path: &str) -> bool {
+pub(crate) fn holds_secrets(path: &str) -> bool {
     path.split('/').any(|part| {
         crate::harness_source::scope::is_denied_name(part)
             || confined_files::is_credential_name(part)

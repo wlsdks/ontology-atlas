@@ -336,6 +336,9 @@
      already uses. Guard: tests/contract/typography/mono-hangul-fallback.contract.test.ts */
   --font-mono: var(--font-jetbrains), var(--font-pretendard-latin), var(--font-pretendard), ui-monospace, monospace;
 
+  /* A command, path or branch on the page, in the terminal's own letters. Mirrors `terminalFontStack`. */
+  --font-terminal: "Terminal D2Coding", "Terminal Separate Hangul", "Terminal Japanese", "Terminal Chinese", ui-monospace, Menlo, monospace;
+
   /* Linear proprietary — 510 weight (between regular and medium) */
   --font-weight-signature: 510;
   /*
@@ -654,6 +657,7 @@
    */
   --text-caption: 0.65625rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
   --text-label: 0.71875rem; /* chips/badges/auxiliary labels (pair: tracking-label) */
+  --text-code: 0.75rem; /* a command, path or branch in --font-terminal, which stands taller than the text beside it */
   --text-body: 0.8125rem; /* default body/list rows (pair: tracking-body) */
   --text-body-lg: 0.90625rem; /* emphasized body/subtitles (pair: tracking-body-lg) */
   --text-title: 1rem; /* panel/card titles (pair: tracking-title) */
@@ -706,6 +710,7 @@
      Korean sets the upper limit: Korean boxes are tighter than Latin, so same line height reads denser. So shared ramp values are set by **the margin Korean requires**, and Latin follows that margin (Latin is generous with wide line height, Korean is not generous with narrow line height). No locale branching — since the app mixes two languages in one paragraph, branching would misalign line heights within the same paragraph. */
   --leading-caption: 0.875rem; /* Pair: text-caption 10.5px — micro label · transcript */
   --leading-label: 1rem; /* Pair: text-label 11.5px — chip · badge */
+  --leading-code: 1.125rem; /* Pair: text-code 12px */
   --leading-body: 1.25rem; /* Pair: text-body 13px — default body · list row */
   --leading-body-lg: 1.375rem; /* Pair: text-body-lg 14.5px — emphasized body · subtitle */
   --leading-title: 1.5rem; /* Pair: text-title 16px — panel/card title */
@@ -727,6 +732,7 @@
    */
   --text-caption--line-height: var(--leading-caption);
   --text-label--line-height: var(--leading-label);
+  --text-code--line-height: var(--leading-code);
   --text-body--line-height: var(--leading-body);
   --text-body-lg--line-height: var(--leading-body-lg);
   --text-title--line-height: var(--leading-title);

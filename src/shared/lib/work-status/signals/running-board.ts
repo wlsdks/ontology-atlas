@@ -170,6 +170,8 @@ export interface RunningAgent {
   startedAtMs: number | null;
   /** Whether Claude Code's own list names its session; a program alone may still be loading or asking for trust. */
   isListed: boolean;
+  /** Its own session stands in no worktree here: `worktreeId` is only one it ran a command in. */
+  isVisitor: boolean;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -195,6 +197,8 @@ export interface RunningAgent {
   model: string | null;
   recent: AgentStep[];
   contextTokens: number | null;
+  /** When the lead last wrote something that is no command. */
+  answeredAtMs: number | null;
   /** Its own tool uses and its running subagents', each once, per 20 s in the last hour; oldest first. */
   toolUsesPer20s: readonly ToolUseStep[];
   /** The key the seen set holds once this finish was looked at. */
@@ -491,12 +495,19 @@ function newestOf<T extends { step: AgentStep }>(steps: readonly T[]): T | null 
 /** Whether the lead's step only starts subagents, so theirs are the work. */
 const startsSubagents = (step: AgentStep, subagents: number) => subagents > 0 && step.endedAtMs === null && SUBAGENT_TOOLS.has(step.tool);
 
+/** The lead's last step, unless it wrote something after that ended. */
+function stepSinceAnswer(recent: readonly AgentStep[], answeredAtMs: number | null): AgentStep | null {
+  const last = recent.at(-1) ?? null;
+  return last?.endedAtMs != null && answeredAtMs !== null && answeredAtMs > last.endedAtMs ? null : last;
+}
+
 /**
  * The step an agent's row takes its time from: the lead's own while it runs, else the newest of the
- * lead and its subagents. `null` with no step read. O(subagents).
+ * lead and its subagents. A step the lead answered after belongs to what it did before. `null` with no step
+ * read. O(subagents).
  */
-export function newestStepOf(agent: Pick<RunningAgent, 'recent' | 'allSubagents'>): RunningStep | null {
-  const last = agent.recent.at(-1);
+export function newestStepOf(agent: Pick<RunningAgent, 'recent' | 'allSubagents' | 'answeredAtMs'>): RunningStep | null {
+  const last = stepSinceAnswer(agent.recent, agent.answeredAtMs);
   const lead = last && !startsSubagents(last, agent.allSubagents.length) ? [{ step: last, kind: last.line.kind, running: last.endedAtMs === null }] : [];
   if (lead[0]?.running) return lead[0];
   return newestOf([...lead, ...agent.allSubagents.flatMap(subagent => (subagent.step ? [subagent.step] : []))]);
@@ -531,6 +542,7 @@ interface Candidate {
   pid: number | null;
   startedAtMs: number | null;
   home: WorktreeRow;
+  isVisitor?: boolean;
   worktreeIds: Set<string>;
   session: AgentSessionRow | null;
   wait: RunningWait | null;
@@ -574,10 +586,12 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       const held = byKey.get(key);
       if (held) {
         held.worktreeIds.add(worktree.id);
+        if (held.isVisitor && process.standsHere) Object.assign(held, { home: worktree, isVisitor: false });
         continue;
       }
       const session = process.tool === 'claudeCode' ? (sessionsByPid.get(process.pid) ?? null) : null;
-      const home = (session && worktreeById.get(session.worktreeId)) || worktree;
+      const listedAt = session ? worktreeById.get(session.worktreeId) : undefined;
+      const home = listedAt ?? worktree;
       byKey.set(key, {
         key,
         tool: process.tool,
@@ -585,6 +599,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
         pid: process.pid,
         startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
         home,
+        isVisitor: !listedAt && !process.standsHere,
         worktreeIds: new Set([home.id, worktree.id]),
         session,
         wait: null,
@@ -642,7 +657,9 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const steps = session?.steps;
   const recent = steps?.recent ?? [];
   const open = openStepOf(recent);
-  const last = recent.at(-1) ?? null;
+  const answeredAtMs = steps?.answeredAtMs ?? null;
+  const last = stepSinceAnswer(recent, answeredAtMs);
+  const finishedAtMs = newest(recent.at(-1)?.endedAtMs, answeredAtMs);
   const sharesWith = (holders.get(home.id) ?? []).filter(key => key !== candidate.key);
   const alone = sharesWith.length === 0;
   const pulse = input.pulse?.[home.id];
@@ -655,7 +672,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const allSubagents = runs.map(run => subagentOf(run, nowMs, leadBusy, run.number === waitingNumber));
 
   // Its start is a sign only where its steps are read: without them, a long life says nothing of the last ten minutes.
-  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, steps ? candidate.startedAtMs : null, candidate.wait?.since);
+  const ownSign = newest(recordSignOf(recent), answeredAtMs, cpuAtMs.at(-1), fileSign, steps ? candidate.startedAtMs : null, candidate.wait?.since);
   const lastSignAtMs = newest(ownSign, ...runs.map(run => newest(recordSignOf(run.steps?.recent), run.lastRecordAtMs)));
   let activity = activityOfAge(lastSignAtMs, nowMs);
   // A running command whose every program is gone is quiet after two minutes, however recent its record.
@@ -675,7 +692,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   // A step left open that gave no sign for ten minutes, or whose programs are gone, is not running.
   const leadWorks = open !== null && !programsGone && !startsSubagents(open, runs.length) && activityOfAge(ownSign, nowMs) !== 'quiet';
   const subagentWorks = allSubagents.some(subagent => subagent.step?.running && subagent.activity !== 'quiet');
-  const newestStep = newestStepOf({ recent, allSubagents })?.step ?? null;
+  const newestStep = newestStepOf({ recent, allSubagents, answeredAtMs })?.step ?? null;
   const failedAndLeft = newestStep !== null && newestStep.failed && newestStep.endedAtMs !== null && nowMs - newestStep.endedAtMs >= FAILED_AFTER_MS;
 
   let state: RunningAgentState;
@@ -687,14 +704,14 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     liftedBy = lifted.find(subagent => subagent.state === 'waiting') ?? null;
   } else if (session?.state === 'failed') state = 'failed';
   else if (session?.state === 'replied' && background.length === 0 && !subagentWorks) {
-    state = input.seen.has(finishSeenKey(candidate.key, last?.endedAtMs ?? null)) ? 'idle' : 'finished';
+    state = input.seen.has(finishSeenKey(candidate.key, finishedAtMs)) ? 'idle' : 'finished';
   } else if (leadWorks || subagentWorks) state = 'working';
   else if (failedAndLeft) state = 'failed';
   else state = activity === 'quiet' ? 'quiet' : 'working';
 
   const activityFiles = input.activity.get(home.id);
   const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
-  const line: RunningLeadLine = candidate.turnSinceMs !== undefined && !candidate.wait ? { kind: 'turn', sinceMs: candidate.turnSinceMs } : leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
+  const line: RunningLeadLine = candidate.turnSinceMs !== undefined && !candidate.wait ? { kind: 'turn', sinceMs: candidate.turnSinceMs } : leadLineOf({ state, activity, open, last, restsSinceMs: finishedAtMs, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
 
   const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null, input);
   const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent ?? candidate.name) : null;
@@ -705,6 +722,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
     isListed: session !== null,
+    isVisitor: candidate.isVisitor === true,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -723,8 +741,9 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     model: session?.model ?? null,
     recent: [...recent],
     contextTokens: steps?.contextTokens ?? null,
+    answeredAtMs,
     toolUsesPer20s: toolUsesOf(session, runs),
-    seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, last?.endedAtMs ?? null) : null,
+    seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, finishedAtMs) : null,
   };
 }
 
@@ -733,6 +752,8 @@ function leadLineOf(facts: {
   activity: AgentActivity;
   open: AgentStep | null;
   last: AgentStep | null;
+  /** When its last command ended or it last wrote, whichever is later. */
+  restsSinceMs: number | null;
   hand: HandSigns | undefined;
   runs: number;
   lastSignAtMs: number | null;
@@ -741,7 +762,7 @@ function leadLineOf(facts: {
   session: AgentSessionRow | null;
 }): RunningLeadLine {
   const { state, activity, open, last, hand } = facts;
-  if (state === 'finished' || state === 'idle') return { kind: 'finished', endedAtMs: last?.endedAtMs ?? null, files: facts.files, sinceMs: null };
+  if (state === 'finished' || state === 'idle') return { kind: 'finished', endedAtMs: facts.restsSinceMs, files: facts.files, sinceMs: null };
   if (state === 'quiet' && facts.lastSignAtMs !== null) return { kind: 'quiet', last: last ? runningStep(last, hand) : null, sinceMs: facts.lastSignAtMs };
   if (!facts.session?.steps) return { kind: 'programs', programs: [...(hand?.programs ?? [])], sinceMs: null };
   if (open && SUBAGENT_TOOLS.has(open.tool) && facts.runs > 0) return { kind: 'waitsForSubagents', count: facts.runs, sinceMs: open.startedAtMs };
@@ -752,7 +773,7 @@ function leadLineOf(facts: {
   if (last && activity === 'active') {
     return { kind: 'step', step: runningStep(last, hand), sinceMs: last.startedAtMs, tookMs: (last.endedAtMs ?? last.startedAtMs) - last.startedAtMs, noCpuSinceMs: null };
   }
-  return { kind: 'noStep', sinceMs: last?.endedAtMs ?? null };
+  return { kind: 'noStep', sinceMs: facts.restsSinceMs };
 }
 
 function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: RunningStep | null, input: RunningBoardInput): RunningAsk | null {
@@ -813,6 +834,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     pid: null,
     startedAtMs,
     isListed: false,
+    isVisitor: false,
     name: remembered?.name ?? null,
     branch: worktree.branch,
     worktreeId: worktree.id,
@@ -831,6 +853,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     model: null,
     recent: [],
     contextTokens: null,
+    answeredAtMs: null,
     toolUsesPer20s: remembered?.toolUsesPer20s ?? [],
     seenKey: `${key}@${program}:${lastHereMs}`,
   };

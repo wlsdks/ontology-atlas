@@ -338,6 +338,7 @@ commands = [
 
 shell_commands = [
   "acts_cut_off_dismiss",
+  "concept_code_file_pick",
   "log_webview_error",
   "open_external_url",
   "quit_question_answered",
@@ -662,6 +663,7 @@ unowned_reads = [
   "git status: ontology_atlas::work_status::cleanup::plan",
   "git status: ontology_atlas::workarounds::fix_check::ground",
   "git status: project_source::git_state",
+  "git status: task_changes::listing",
   "git status: worktree_conflicts::worktrees",
   "process listing: ontology_atlas::acp::install::node::older",
   "process listing: ontology_atlas::work_status::cleanup",

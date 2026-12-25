@@ -11,13 +11,13 @@ export interface StageLine {
 }
 
 /** The lines under a sentence of the stage, each with its label before it. */
-export function StageLines({ lines }: { lines: readonly StageLine[] }) {
+export function StageLines({ lines, isQuiet = false }: { lines: readonly StageLine[]; isQuiet?: boolean }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-label leading-label text-[color:var(--color-text-secondary)]">
+    <div className={cn('grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-label leading-label', isQuiet ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
       {lines.map(({ label, text }) => (
         <Fragment key={`${label ?? ''}:${text}`}>
           {label === undefined ? null : <span className="text-[color:var(--color-text-tertiary)]">{label}</span>}
-          <pre className={cn('whitespace-pre-wrap break-words font-mono [overflow-wrap:anywhere]', label === undefined && 'col-span-2')}>{homeShort(text)}</pre>
+          <pre className={cn('whitespace-pre-wrap wrap-anywhere font-terminal text-code', label === undefined && 'col-span-2')}>{homeShort(text)}</pre>
         </Fragment>
       ))}
     </div>

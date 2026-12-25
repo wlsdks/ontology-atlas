@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,task-changes,vault-index,vault-validation,worktree-conflicts}/**"
   - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
@@ -56,6 +56,7 @@ fork.
 | Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/src/vault/location.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |
 | Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | scans allow-listed harness files, dot directories included (second exception below) |
 | Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |
+| Code file of a concept | `src/shared/lib/project-source/tauri-concept-code-file.ts`, `src-tauri/src/app_shell/concept_code_file.rs` | the native picker answers a path under the concept's code folder; no file is opened |
 | Agent settings scopes | `src/shared/lib/harness-scopes/tauri-harness-scopes.ts`, `src-tauri/src/harness_scopes/` | opens home and dot folders (fourth exception below) |
 | Jev evidence check (experimental) | `src/shared/lib/llm-connection/tauri-jev.ts`, `src-tauri/src/jev.rs` | sits on the models tab |
 | LLM call | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | the user's own key or local model, opt-in, each send in the local audit log; Rust runs the agent's turn and Compile's, composing each request and writing its line before the send, and the key never leaves Rust; no chat command takes a composed body or a scope from the WebView |
@@ -78,7 +79,7 @@ fork.
 | API-key agent turn | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src/shared/lib/llm-connection/agent-turn-protocol.ts`, `src-tauri/src/llm/agent_turn/` | runs the conversation's turn with the user's own key or local model: composes each request, sends it after its audit line and runs the tools; the page answers the gate before each tool call and draws the turn's events |
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`, for the turn Rust runs; the page applies a held write by its id; each reply sent is in the local audit log |
 | Small features | `src-tauri/src/features.rs` lists them | each one's operations are in its own folder, with no row here (`docs/architecture/small-features.md`) |
-| Work: terminals and agents | `src/shared/lib/started-work/`, `src/shared/lib/terminal-host/`, `src-tauri/src/app_shell/started_work.rs`, `src-tauri/src/app_shell/terminal.rs`, `src-tauri/crates/started-work/`, `src-tauri/crates/terminal-host/` | starts the person's agent, or their shell, in a terminal in a new worktree beside the repository, on a press, and draws it; macOS only (thirteenth exception) |
+| Work: terminals and agents | `src/shared/lib/started-work/`, `src/shared/lib/terminal-host/`, `src-tauri/src/app_shell/started_work.rs`, `src-tauri/src/app_shell/terminal.rs`, `src-tauri/crates/started-work/`, `src-tauri/crates/task-changes/`, `src-tauri/crates/terminal-host/` | starts the person's agent, or their shell, in a terminal in a new worktree beside the repository, on a press, and draws it (thirteenth exception); counts what each task changed (fourteenth); macOS only |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
 gate and record, in `.claude/rules/surface-exceptions.md`; Workshop's in

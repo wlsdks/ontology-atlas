@@ -1,25 +1,42 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
+import { useOpenFolderManifest } from '@/entities/vault-session';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
-import { agentTerminalOf, NEW_TASK, shownTerminalOf, stageContinues } from '../../model/work/work-desk';
+import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
+import { useLowDisk } from '../resources/use-low-disk';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
-import { LostLines } from './LostLines';
+import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereStage } from './ElsewhereStage';
+import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
+import { LostLines } from './LostLines';
+import { useResultMarks } from './head/ResultMarks';
+import { NAME_CLASS, TaskHead } from './head/TaskHead';
+import { WaitingMark } from './head/WaitingMark';
+import { PanelButton } from './panels/PanelButton';
+import { usePanels } from './panels/use-panels';
+import { ResultPane } from './result/ResultPane';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
+import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
-import { agentDoingOf, inHeldOrder, runsElsewhere, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
+
+/** From the page's left edge, 64px right of the window's: the list's button over the list's right end, then the name. */
+const LIST_BUTTON_X = 212;
+const HEAD_X = 259;
 
 /** The chosen folder cannot be read, or none is chosen. A task that was started keeps its row and its terminals. */
 export interface UnusableFolder {
@@ -30,17 +47,17 @@ export interface UnusableFolder {
   unknown: ReactNode;
 }
 
-/** Work: the tasks started here at the left, and the chosen one's terminals. */
+/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
 export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder }) {
   const t = useTranslations('workStatus.startWork');
+  const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
-  const list = useRef<HTMLElement>(null);
+  const nameButton = useRef<HTMLButtonElement>(null);
   const { nowMs, reading, selected, go } = monitor;
 
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
-
   useEffect(() => void desk.readLost(), [desk]);
 
   const read = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs);
@@ -50,10 +67,6 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const root = lastLook?.root ?? monitor.root;
   useEffect(() => {
     if (!reading && state.tasks !== null) desk.keepLook({ order: work.rows.map(({ key }) => key), root: monitor.root });
-  });
-  const hueOf = (row: WorkRow) => row.session?.hue ?? (row.kind === 'task' ? desk.hueOf(row.key) : null);
-  useEffect(() => {
-    for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
   });
   const doing = new Map(work.rows.flatMap((row) => (row.kind === 'task' ? [[row.key, agentDoingOf(row, state.begun, monitor.sessionList)] as const] : [])));
   // Only a look of Monitor's tells it anything new: `nowMs` is its clock.
@@ -70,7 +83,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     const { key } = row;
     const does = doing.get(key) ?? 'rests';
     const isReopened = row.kind === 'task' && state.reopened.has(agentTerminalOf(row.task)?.id ?? '');
-    return { isReopened, doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
+    return { isReopened, doing: seenDoing(does, state.startingSinceMs[key], nowMs) };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
@@ -83,7 +96,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
-  const opensFirst = selectedTask ?? longestWait ?? state.open ?? newest;
+  const [lastTask] = useState(readLastTask);
+  const opensFirst = selectedTask ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
   const [presses, setPresses] = useState(0);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
@@ -103,98 +117,156 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
   // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
-  const isAgentInFront = shown?.kind === 'task' && shownTerminalOf(shown.task, state.shown)?.id === agentTerminalOf(shown.task)?.id;
-  const inView = isAgentInFront ? shown.session : null;
+  const inView = shown?.kind === 'task' ? shown.session : null;
   const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
   const { onSeen } = monitor.actions;
   useEffect(() => {
     if (unseenKey && document.hasFocus()) onSeen(unseenKey);
   }, [unseenKey, onSeen, nowMs]);
 
-  // Whoever typed in a terminal, went to another screen and came back types on in it.
-  const shownTerminal = shown?.kind === 'task' ? (shownTerminalOf(shown.task, state.shown)?.id ?? null) : null;
-  const hasArrived = useRef(false);
-  useEffect(() => {
-    if (!isShown || hasArrived.current) return;
-    hasArrived.current = true;
-    if (shownTerminal !== null && desk.focused() === shownTerminal) desk.terminal(shownTerminal).focus();
-  }, [desk, isShown, shownTerminal]);
-  const onFocus = ({ target }: FocusEvent<HTMLElement>) => {
-    // The page's own focus on arrival stands on a heading, which nobody types in.
-    if (target.tabIndex >= 0) desk.keepFocus(target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
-  };
-
   const select = (session: ListRow | null) => {
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
-  const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
+  const open = (row: WorkRow) => {
+    if (row.kind === 'session') return select(row.session);
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
-    if (terminal === null) return;
-    desk.showTerminal(row.key, terminal);
-    desk.terminal(terminal).focus();
+    const agent = agentTerminalOf(row.task);
+    if (agent) desk.terminal(agent.id).focus();
   };
 
+  const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined);
+  const diskShort = (at: 'foot' | 'bar') => (freeGb === null ? null : <DiskShortLine freeGb={freeGb} at={at} onOpen={() => go.openTab('resources')} />);
+
+  const task = shown?.kind === 'task' ? shown.task : null;
+  useEffect(() => {
+    if (task) keepLastTask(task);
+  }, [task]);
+  const changesOf = useTaskChanges(monitor, work.rows, task);
+  const { docs } = useOpenFolderManifest();
+  const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
+  const taskName = (id: string) => {
+    const row = work.rows.find(({ key }) => key === id);
+    return row ? nameOf(row) : null;
+  };
+  const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
+  const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
+  const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
+  const marks = useResultMarks(ends, task && changesOf(task), taskName);
+  const showsMarks = !stands.result;
+  const agentId = task && agentTerminalOf(task)?.id;
+  const inSight = [agentId, plainInSight].filter((id) => id != null);
+  // Whoever typed in a terminal, went to another screen and came back types on in it.
+  const hasArrived = useRef(false);
+  useEffect(() => {
+    if (!isShown || hasArrived.current) return;
+    hasArrived.current = true;
+    const typedIn = inSight.find((id) => id === desk.focused());
+    if (typedIn) desk.terminal(typedIn).focus();
+  });
+  const onFocus = ({ target }: FocusEvent<HTMLElement>) => {
+    // The page's own focus on arrival stands on a heading, which nobody types in.
+    if (target.tabIndex >= 0) desk.keepFocus(target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
+  };
+  const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
+  const longest = waiting[0];
+  // The key that leaves a terminal goes to the task's row, or to its name while the list is folded.
+  const leave = () => (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(chosen ?? '')}"]`) ?? nameButton.current)?.focus();
+
+  const lost = task && lostPlaceOf(task);
+  const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
+
   if (unusable && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
+  const columns = (
+    <>
+      <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
+        <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
+      </div>
+      <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: HEAD_X }}>
+        {task ? (
+          <TaskHead
+            key={task.id}
+            ref={nameButton}
+            task={task}
+            name={nameOf(shown!)}
+            isStopping={state.stopping.has(task.id)}
+            isTakenOffBelow={takesOffBelow}
+            runsNothing={() => desk.runsNothing(task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id))}
+            onRename={(name) => desk.rename(task.id, name)}
+            onEnd={() => void desk.endTask(task.id)}
+            onTakeOff={() => void desk.takeOff(task.id)}
+            onStay={() => {
+              const agent = agentTerminalOf(task);
+              if (agent) desk.terminal(agent.id).focus();
+            }}
+          />
+        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
+        {longest && waitsForPerson(longest.session) ? <WaitingMark name={nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
+        <span className="flex-1" />
+        {stands.list ? null : diskShort('bar')}
+        {task ? (
+          <PanelButton
+            ref={resultButtonRef}
+            panel="result"
+            isOpen={stands.result}
+            onPress={() => fold('result')}
+            said={showsMarks ? marks.map(({ said }) => said).join(', ') : undefined}
+            marks={showsMarks && marks.length > 0 ? <span className="motion-swap-in motion-reduce:[animation:none] flex items-center gap-3.5 whitespace-nowrap pl-2 pr-3.5 text-body leading-body">{marks.map(({ key, shown: mark }) => <span key={key} data-mark={key}>{mark}</span>)}</span> : null}
+          />
+        ) : null}
+      </div>
+    </>
+  );
+
   return (
-    <main id="main" onFocus={onFocus} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
-      <PageHeaderBar frame="panes" title={t('screen')} meta={chooseRepository} />
+    <main id="main" onFocus={onFocus} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+      <PageHeaderBar frame="panes" title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
-      <WorkList
-        ref={list}
-        monitor={monitor}
-        list={work}
-        isUsable={unusable === undefined}
-        chosen={chosen}
-        isNewShown={isShown && chosen === null}
-        inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
-        continuesThere={shown?.kind === 'task' && stageContinues(shown.task, state.shown) ? shown.key : null}
-        state={state}
-        spellOf={spellOf}
-        repositoryOf={repositoryOf}
-        nameOf={nameOf}
-        hueOf={hueOf}
-        notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
-        onNew={() => {
-          setPresses(presses + 1);
-          desk.openTask(NEW_TASK);
-          select(null);
-        }}
-        onChoose={(row) => (row.kind === 'task' ? open(row, shownTerminalOf(row.task, state.shown)?.id ?? null) : select(row.session))}
-        onContinue={(task) => {
-          desk.openTask(task);
-          void desk.continueTask(task);
-        }}
-        onPutBack={(task) => void desk.putBack(task)}
-        onGone={(task) => void desk.forget(task)}
-        onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
-        onElsewhere={select}
-      />
-      {elsewhere ? (
-        <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
-      ) : shown?.kind === 'task' ? (
-        <TaskStage
-          key={shown.key}
-          task={shown.task}
-          name={nameOf(shown)}
-          hue={hueOf(shown)}
-          desk={desk}
-          state={state}
-          isListed={shown.session?.agent.isListed === true}
-          hasAnswered={state.answeredBack.has(agentTerminalOf(shown.task)?.id ?? '')}
-          isElsewhere={runsElsewhere(shown.task, shown.session)}
-          nowMs={nowMs}
-          onChooseFolder={onChooseFolder}
-          onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
-        />
-      ) : isShown ? (
-        // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-        <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
-          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
-        </section>
-      ) : null}
+        {stands.list ? (
+          <WorkList
+            ref={listRef}
+            monitor={monitor}
+            list={work}
+            chosen={chosen}
+            isNewShown={isShown && chosen === null}
+            continuesThere={task && stageContinues(task) ? task.id : null}
+            state={state}
+            spellOf={spellOf}
+            repositoryOf={repositoryOf}
+            changesOf={changesOf}
+            nameOf={nameOf}
+            isUsable={unusable === undefined}
+            notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
+            diskShort={diskShort('foot')}
+            chooseRepository={chooseRepository}
+            onNew={() => {
+              setPresses(presses + 1);
+              desk.openTask(NEW_TASK);
+              select(null);
+            }}
+            onChoose={open}
+            onContinue={(id) => {
+              desk.openTask(id);
+              void desk.continueTask(id);
+            }}
+            onPutBack={(id) => void desk.putBack(id)}
+            onGone={(id) => void desk.forget(id)}
+            onElsewhere={select}
+          />
+        ) : null}
+        {elsewhere ? (
+          <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
+        ) : task && shown ? (
+          <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} />
+        ) : isShown ? (
+          // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
+          <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
+            <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+          </section>
+        ) : null}
+        {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changesOf(task)} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
       </div>
       <MonitorSpeech monitor={monitor} />
     </main>

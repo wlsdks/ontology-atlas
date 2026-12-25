@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
-import { OrganizationStart, type StartReading } from './OrganizationStart';
+import { OrganizationStart } from './OrganizationStart';
+import type { StartReading } from './reading-press';
 
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to, onClick, 'data-testid': testId }: { children: React.ReactNode; to: string; onClick?: () => void; 'data-testid'?: string }) => <a href={to} onClick={onClick} data-testid={testId}>{children}</a> }));
 

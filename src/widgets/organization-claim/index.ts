@@ -1,12 +1,14 @@
 export { ClaimLine } from './ui/ClaimLine';
-export { BASIS_ICON, BasisMark, type BasisName } from './ui/basis-mark';
+export { ClaimSource } from './ui/ClaimSource';
+export { useClaimAge } from './model/use-claim-age';
+export { BASIS_ICON, BasisMark } from './ui/basis-mark';
 export { useFolderProblems } from './model/use-folder-problems';
 export { FolderUnreadFilesNote, UnreadFilesNote } from './ui/UnreadFilesNote';
 export { SourceQuoteDialog } from './ui/SourceQuoteDialog';
 export { holderOf, ownSummary, standingAnswers } from './model/standing-answers';
 export { StepMark } from './ui/StepMark';
 export { NotKnownMark } from './ui/NotKnownMark';
-export { AddByHandLink, StartStage, useStartBody } from './ui/sources/StartStage';
+export { AddByHandLink, StartStage } from './ui/sources/StartStage';
 export { useAddSources } from './ui/sources/use-add-sources';
-export { WaitingSourceRows } from './ui/sources/WaitingSourceRows';
+export { WaitingSourceNames, WaitingSourceRows } from './ui/sources/WaitingSourceRows';
 export { takeHandRequest } from './model/hand-request';

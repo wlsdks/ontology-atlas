@@ -8,6 +8,8 @@ import type { OpenVaultIdentity } from './open-vault-protocol';
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
 type EvidenceAnswer<Answer extends EvidenceReply['answer']> = Extract<EvidenceReply, { answer: Answer | 'unreadable' | 'history-moving' }>;
 
+export type CodeFoldersReply = Extract<EvidenceReply, { answer: 'code-folders' }>;
+
 /**
  * The only callers of `open_vault_evidence_states` and `open_vault_doc_dates`
  * (`src-tauri/src/open_vault/evidence.rs`). Each rejects with an `OpenVaultError` code, or
@@ -56,6 +58,11 @@ export async function conceptsOfFilesInOpenVault(
     questions.push(askEvidence(at, look, { ask: 'concepts-of', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX), from: workingFolder, project }));
   }
   return (await Promise.all(questions)).flatMap((reply) => reply.files);
+}
+
+/** The folder the code of the concept at `slug` is looked for in, whether or not it cites any. */
+export function codeFoldersOfOpenVault(at: OpenVaultIdentity, look: number): Promise<CodeFoldersReply> {
+  return askEvidence<CodeFoldersReply>(at, look, { ask: 'code-folders' });
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

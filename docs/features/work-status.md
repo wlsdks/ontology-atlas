@@ -13,7 +13,7 @@ needs me, what is each one doing and in which files, what keeps this computer
 busy, and what is not merged yet. On a Mac it is also where a person hands a task
 to Claude Code. It has been Work since 2026-12-25 on a codebase folder's rail
 (`g w`), and was Monitor, Running, Agents and Workshop before; the route and the
-code keep the name Work status, and this document calls the four tabs Monitor. A contract test
+code keep the name Work status, and this document calls its other tabs Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -26,28 +26,89 @@ rules for a waiting row come from
 
 ## Tasks handed to an agent
 
-On a Mac the address with no view opens the tasks instead of the Sessions tab
-([the spec](../specs/2026-12-24-start-work.md)). A person says what to do; Atlas
-makes a folder and a branch for it and starts Claude Code there in a terminal.
-The list holds each task with the agents started elsewhere, and says which one
-needs the person. After Atlas quits, a task stays listed, and **Continue** opens
-Claude Code again in its folder; the words promise the earlier conversation only
-where one is known. A folder that is not at its place may have been moved or
-deleted, which Git cannot tell apart: the path is shown to put it back at, and
-the branch that holds the commits. With no folder open, the
-[first screen](./first-run.md) counts the tasks and leads here.
+The list stands on the left, the chosen task's agent in the middle and its other
+terminals on the right, under
+[the Start work spec](../specs/2026-12-24-start-work.md), which holds every state.
 
-On Linux and Windows the Sessions tab stays, with a line that tasks start on a
-Mac only.
+- **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
+  `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
+  Code with the sentence. It copies and installs nothing.
+- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel, as do their two
+  buttons in the title bar. In a window under 1288 px one of them stands at a
+  time. Folded, the title bar still names who waits longest and what ended in a
+  terminal. A panel never opens by itself.
+- **Wait.** A task that asks turns amber and moves first, with the whole command
+  it asks about, or its question. Of a command longer than 96 characters the row
+  shows the agent's own note and the length, never a part. Where nothing names
+  the request it says to answer in the terminal. A press opens its terminal, where it is
+  answered. While the hand or the keyboard is in the list no row moves or grows,
+  but each says its new state at once.
+- **A conversation in Atlas's own chat** that waits is a row too. A press opens it
+  in the middle with its whole command, **Allow once** and **Deny**.
+- **Changed files.** Above the terminals stand the files the task changed since
+  its branch left the main one, under the map concept that cites them or their
+  folder. Up to 16 files stand in full; more fold into five places, and every row
+  with the rest adds up to the total. A file or place another task also changed says so,
+  with that task's name under it.
+  Order holds while the agent writes and starts from the largest when the task is
+  chosen again. The list's finished rows and the title bar use the same answer.
+  Atlas asks when something happened, at most every 5 seconds while files change.
+  A folder it cannot read, such as during a merge, gets its reason, not a zero.
+- **More terminals.** `+` on the right opens a plain one in the same folder; at
+  most twelve are open across all tasks. Leaving the screen ends none.
+- **End, and quit.** The menu at the task's name holds its branch, Rename and
+  End. End stops the task's programs and asks while one runs; the
+  folder and the branch stay. Quitting with terminals open asks first.
+- **Come back.** After Atlas was closed the row says **Stopped**, and
+  **Continue** opens Claude Code again in its folder; the words promise the
+  earlier conversation only where one is known. A folder that is not at its place
+  may have been moved or deleted, which Git cannot tell apart: the path is shown
+  to put it back at, and the branch that holds the commits. A task Atlas could not
+  keep says on its stage that the next start will not list it, and a note it cannot
+  read is named at the list's foot. With no folder open, the
+  [first screen](./first-run.md) counts the tasks and leads here.
+- **Rename, take off.** A name typed over the task's is kept. Taking a row off
+  the list removes no file. Its line is gone at the press, so it stays off if Atlas
+  quits at once, and **Put back** writes it again.
+- **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
+  given something to do, and keeps its changed lines.
+- **Finished** counts from the agent's last answer, also one that ran no command.
+- **Look at its terminal.** An agent that Claude Code's list does not name 12
+  seconds after it was opened asks something there, so the row says that and no
+  longer that it starts or runs. The note about the trust question stands at a
+  first start; after Continue only where the agent is as slow as that.
+- **A folder that went while its agent runs** is named in the row and under the
+  terminal.
+- **What opens first** is who waits longest, else the task last in front, also
+  after a restart.
+- **A task's name** is the first sentence of its message, without its period and
+  at most 80 characters, the same after a restart.
+- **A disk that runs short** is told at the list's foot, and in the title bar
+  while the list is folded; a press opens Resources.
+
+Between runs Atlas keeps one file per task in `started-work/` in its own data
+folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
+Sessions started elsewhere are folded at the list's foot, to look at, and one that
+waits stands among the tasks and says where to answer. A Claude Code that stands
+in a task's folder is that task's; one that stands elsewhere and only ran a
+command there changes neither the task's row nor its Continue. The line at the
+list's foot opens Resources, with Timeline and Worktrees beside it.
+
+On Windows and Linux Atlas starts no terminal: the page says so and keeps the
+Sessions tab below.
 
 ## Four tabs, one computer
 
 | Tab | Its question |
 |---|---|
-| **Sessions** | who needs me, what is each agent doing, and in which files |
+| **Sessions** (on macOS, the tasks above) | who needs me, what is each agent doing, and in which files |
 | **Timeline** | when did this computer get busy, and what ran then |
 | **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
+
+On a Mac the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
+terminals** with their count, so the row holds the other three tabs, headed
+**Work / This computer**: a press on **Work** goes back.
 
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
 tab. A figure that was not read, or whose read is off, is a word, never a zero;
@@ -63,7 +124,7 @@ choosing a session, a unit or a span does not. The address holds the view, a
 key such as `k3` that the page counts itself, and on Timeline the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
 restart opens the tab plain. The menu opens the tab the folder was left on, and
-pressed on Monitor itself keeps the one on show; a
+pressed on Work itself keeps the one on show; a
 door that means the waiting sessions, as on Needs you, opens Sessions.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
@@ -73,12 +134,15 @@ start over for another repository.
 
 ## Which repository
 
-Monitor reads the code folder connected to the open folder's project, the one
+Work reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
 reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
-([the rule](map/node-datasheet.md)). **Choose another folder** in the
-header grants a read of another repository for this launch and records nothing.
+([the rule](map/node-datasheet.md)). **Choose another code folder** in the
+header (**Choose the code folder** while none is chosen) grants a read of
+another repository for this launch and records nothing. With no ontology folder
+open, **Open an ontology folder** stands before the page name on every screen
+and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no
 repository around the open folder, and when the recorded one is not granted, the
 page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate
@@ -170,7 +234,7 @@ stalls or panics holds no place against the worktree reads that follow:
 
 A program in a folder says an agent is there, not whether it works, has
 finished its reply or has stopped to ask. Claude Code keeps that in its own
-session list, and on macOS Monitor reads it:
+session list, and on macOS Work reads it:
 
 - **The call.** `claude agents --json`, the program found at
   `~/.local/bin/claude`, `/opt/homebrew/bin/claude` or `/usr/local/bin/claude`
@@ -180,7 +244,7 @@ session list, and on macOS Monitor reads it:
   anything it started are killed when it ends, or after five seconds or one
   mebibyte of output. Why:
   [the decision](../records/decisions/2026-11-23-work-status-session-list-no-network-929c2179-7882-4c40-a4bc-83cfbb2612cf.md).
-- **When.** Only when a visible page asks: Monitor, or Needs you, which
+- **When.** Only when a visible page asks: Work, or Needs you, which
   shows the sessions waiting for you
   ([the decision](../records/decisions/2026-12-19-for-you-reads-claude-sessions-37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa.md)),
   while the session-list switch is on and a Claude Code process is seen: once
@@ -207,7 +271,7 @@ session list, and on macOS Monitor reads it:
   network. Why:
   [the decision](../records/decisions/2026-11-25-work-status-session-names-3c8614d6-9b02-4b18-9e12-95d935c9434c.md).
   A session
-  counts only when its process is one Monitor already shows and its folder
+  counts only when its process is one Work already shows and its folder
   lies in one of the repository's worktrees (the main checkout, a worktree
   under it, or one whose own `.git` file names this repository); the page
   receives the worktree, the process id, one of five states and the name, and
@@ -237,7 +301,7 @@ held key, for 500 ms after it appeared, moved or changed its request. A plain
 `git push` of the worktree's own commits asks **Push 2 commits to origin?**
 with what a yes does (**Only the 2 commits go up. 3 uncommitted files stay.**),
 for an Atlas conversation and an agent started elsewhere alike; **See 2 commits**
-opens the row at them and answers nothing. While Monitor shows a conversation's
+opens the row at them and answers nothing. While Work shows a conversation's
 request, that request's work card steps aside. An agent started outside Atlas is
 never answered here: its card says where to answer, **Answer in Claude Code in
 iTerm**, and the folder, with no button.
@@ -306,7 +370,7 @@ while nothing changes.
 Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
 for the one chosen. Until a span is chosen the time begins at the first reading and
 grows to fifteen minutes; a chosen span is shown whole, with **Recorded from** and
-no line before the record. The record starts when Monitor first reads the load, lives in
+no line before the record. The record starts when Work first reads the load, lives in
 memory only and stays while the page is left; a failed read, a hide, or a stretch
 of more than 12 seconds without a sample breaks the line, and the time the screen
 was closed says so. Under the line: commands of 30 seconds or more, commits, waits
@@ -462,7 +526,7 @@ session missing from the list is not counted or named.
 
 ## Steps and file names
 
-While Monitor is visible and steps are on, the app reads every five seconds the
+While Work is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
@@ -488,7 +552,7 @@ memory 10 seconds after the last ask. Windows reads none.
 
 ## Load
 
-On macOS, every five seconds while Monitor is visible and load is on, the app
+On macOS, every five seconds while Work is visible and load is on, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
 for, once while samples follow one another, and again before a stop is sent; the program path of one outside every agent or listening, of which only a
@@ -535,7 +599,7 @@ waits for six samples in a row, and it steps down only under 2 or 0.8 times and
 
 ## File changes
 
-On macOS, while Monitor is visible and **Watch file changes** is on, the
+On macOS, while Work is visible and **Watch file changes** is on, the
 app takes macOS's file-change notices for the folder of each worktree, through
 the watcher the folder watch already uses: one watcher for every worktree. A notice counts as a file change
 when its path is not under `.git`, not under a dependency or build folder
@@ -677,5 +741,5 @@ Ending an agent, stopping a program outside sessions, the sessions of agents in
 other folders, a file's diff, leftover processes, hooks, clearing build output while Atlas is closed, pre-push and CI
 are not here. A waiting Codex session has no list to read. A process's command
 line is not read, so Node.js is not told into Vitest or Vite, and a server its
-session detached stands outside sessions. Nothing is read while Monitor is
+session detached stands outside sessions. Nothing is read while Work is
 hidden.

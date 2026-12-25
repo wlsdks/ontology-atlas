@@ -141,6 +141,20 @@ fn register_operations<R: tauri::Runtime>(
             },
         ),
     );
+    compositions::work_changes::operations::register(
+        catalogue,
+        &compositions::work_changes::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+            std::sync::Arc::new({
+                let app = app.clone();
+                move |map, files| {
+                    open_vault::places_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files)
+                }
+            }),
+            harness_conflicts::holds_secrets,
+            git::environment_before_hardening,
+        ),
+    );
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -325,6 +339,7 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(CONCEPT_CODE)
         .manage(terminals.clone())
         .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
@@ -507,6 +522,7 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::concept_code_file::concept_code_file_pick,
             app_shell::terminal::terminal_attach,
             app_shell::terminal::terminal_detach,
             app_shell::terminal::terminal_write,
@@ -859,6 +875,16 @@ fn shutdown_for(event: &RunEvent) -> Shutdown {
     }
 }
 
+impl From<&compositions::work_changes::operations::AskedMap> for open_vault::HeldMap {
+    fn from(map: &compositions::work_changes::operations::AskedMap) -> Self {
+        Self {
+            open_id: map.open_id,
+            revision: map.revision,
+            look: map.look,
+        }
+    }
+}
+
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
@@ -872,6 +898,22 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     },
     have_begun: work_status::begun_among,
 };
+
+const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
+    app_shell::concept_code_file::ConceptCode {
+        folder: |webview, at, slug| {
+            Box::pin(async move {
+                let folders = webview.state::<open_vault::HeldFolders>();
+                let at = open_vault::OpenVaultIdentity {
+                    open_id: at.open_id,
+                    revision: at.revision,
+                };
+                open_vault::concept_code_folder(&folders, webview.label(), at, slug).await
+            })
+        },
+        path_in: code_reader::linked_file::path_in,
+        can_be_committed: git::can_be_committed,
+    };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
     if step == Shutdown::None {

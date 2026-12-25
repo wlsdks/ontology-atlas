@@ -5,7 +5,7 @@ import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
 import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
-import { problemReasonCounts, problemReasonKey } from './problem-reason';
+import { problemReasonKey } from './problem-reason';
 
 const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization' }) as unknown as (key: string, values?: Record<string, string>) => string;
 const MEASURE_CODES = [
@@ -67,12 +67,5 @@ describe('the words of a step\'s order', () => {
       expect(messages.organization.relations.part_of, `${locale} relations.part_of`).not.toMatch(forbidden);
       expect(messages.organization.map.hand.says.part_of, `${locale} map.hand.says.part_of`).not.toMatch(forbidden);
     }
-  });
-
-  it('counts each reason apart, so one unreadable file is not the reason of every record', () => {
-    const problems = ['unreadable', 'target-missing', 'missing-field:title', 'target-missing', 'missing-field:summary'].map((code) => ({ where: 'a', code, detail: '' }));
-    expect(problemReasonCounts(problems)).toEqual([
-      { code: 'target-missing', count: 2 }, { code: 'unreadable', count: 1 }, { code: 'missing-field:title', count: 1 }, { code: 'missing-field:summary', count: 1 },
-    ]);
   });
 });

@@ -1,25 +1,27 @@
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
-import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /** The three positions of the page header's switch. */
 export type OrganizationView = 'list' | 'chart' | 'meeting';
 
-/** The folder holds at least one unit or seat, so there is an organization to draw. */
-export function hasPlacesToDraw(documents: readonly Pick<OverviewDocument, 'type'>[]): boolean {
-  return documents.some((document) => document.type === 'unit' || document.type === 'role');
+/**
+ * The view a folder opens on when nothing names one: the list, which is ordered by its work, when it
+ * holds a work; else the org chart when it holds a unit or a seat to draw; else the list.
+ */
+export function landingView(overview: Pick<OrganizationOverview, 'documents' | 'workBands'> | null): OrganizationView {
+  const hasPlaces = overview?.documents.some((document) => document.type === 'unit' || document.type === 'role');
+  return hasPlaces && overview?.workBands.length === 0 ? 'chart' : 'list';
 }
 
 /**
  * The view the address names. An address the person never switched names none: a `room` from an
- * address written before the switch existed opens Before a meeting, and otherwise a folder with a
- * unit or a seat opens on the org chart and one without on the list. `leftOn` is the view the folder
- * was left on, which the menu's plain address returns to.
+ * address written before the switch existed opens Before a meeting, and otherwise the folder opens
+ * on `leftOn`, the view it was left on, which the menu's plain address returns to, else on `landing`.
  */
-export function viewOfAddress(search: Pick<OrganizationSearch, 'view' | 'room'>, placesToDraw: boolean, leftOn: OrganizationView | null = null): OrganizationView {
+export function viewOfAddress(search: Pick<OrganizationSearch, 'view' | 'room'>, landing: OrganizationView, leftOn: OrganizationView | null = null): OrganizationView {
   if (search.view) return search.view;
   if (search.room !== undefined) return 'meeting';
-  if (leftOn) return leftOn;
-  return placesToDraw ? 'chart' : 'list';
+  return leftOn ?? landing;
 }
 
 /**
