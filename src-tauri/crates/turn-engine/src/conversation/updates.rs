@@ -190,7 +190,8 @@ impl Conversation {
             .is_some_and(super::turn::Turn::is_stopping)
             || self.allowed.is_cut_off(id)
             || shown.state == CallState::Interrupted;
-        if patch.state == Some(CallState::Failed) && is_cut_off {
+        let is_not_done = matches!(patch.state, Some(CallState::Failed | CallState::Refused));
+        if is_not_done && is_cut_off {
             patch.state = Some(CallState::Cancelled);
         }
         let is_over = patch.state.as_ref().is_some_and(CallState::is_over);

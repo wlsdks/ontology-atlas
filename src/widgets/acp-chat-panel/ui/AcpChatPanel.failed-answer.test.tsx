@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import { announceAcpRuntimesChanged, announceAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
+import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 
 import { keptPanels } from '../model/kept-panels';
@@ -371,4 +372,40 @@ describe('a Claude sign-in that ended', () => {
     expect(calls).not.toContain('acp_setup_plan');
     expect(errorButtons()).toEqual(['acp-chat-error-retry']);
   });
+});
+
+describe('what a chat tells Agents of its sign-in', () => {
+  it('is a refusal until an answer comes, which opening the chat again is not', async () => {
+    noteSignIn('claude-acp', 'holds');
+    const told = renderHook(() => useIsSignInRefused('claude-acp'));
+    await bootSession();
+    await startUserTurn('What is a refund?');
+    await failWith('fetch failed');
+    expect(told.result.current, 'no network says nothing of the sign-in').toBe(false);
+    fireEvent.click(screen.getByTestId('acp-chat-error-retry'));
+    await reopenAt(2);
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(count('session/prompt')).toBe(2));
+    await failWith(AUTH);
+    expect(told.result.current).toBe(true);
+    fireEvent.click(screen.getByTestId('acp-chat-error-retry'));
+    await reopenAt(3);
+    expect(told.result.current).toBe(true);
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(count('session/prompt')).toBe(3));
+    await act(async () => { say('Money returned to the buyer.'); replyTo('session/prompt', { stopReason: 'end_turn' }); });
+    await waitFor(() => expect(told.result.current).toBe(false));
+  });
+});
+
+it('shows a command refused before the app was started again as denied, and one that failed as failed', async () => {
+  await bootSession();
+  await startUserTurn('Run both.');
+  const command = (toolCallId: string, exitCode: number | null) => {
+    const update = (told: Record<string, unknown>) => emit({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: { toolCallId, ...told } } });
+    update({ sessionUpdate: 'tool_call', title: `run ${toolCallId}`, kind: 'execute', status: 'failed', rawInput: { command: `run ${toolCallId}` } });
+    update({ sessionUpdate: 'tool_call_update', _meta: { terminal_exit: { exit_code: exitCode, signal: null, terminal_id: toolCallId } } });
+  };
+  act(() => { command('refused', null); command('broke', 1); });
+  await waitFor(() => expect([...document.querySelectorAll<HTMLElement>('[data-tool-outcome]')].map((row) => row.dataset.toolOutcome)).toEqual(['declined', 'failed']));
 });

@@ -39,6 +39,8 @@ pub enum CallState {
     InProgress,
     Completed,
     Failed,
+    /// The program says that it was refused and never ran.
+    Refused,
     /// Also a call the agent calls failed after the person stopped it: they did not see it fail.
     Cancelled,
     /// Its turn or its program ended first. What it did is unknown.
@@ -77,7 +79,10 @@ impl From<&ToolStatus> for CallState {
 impl CallState {
     /// Whether the agent has told how it ended.
     pub const fn is_over(&self) -> bool {
-        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
+        matches!(
+            self,
+            Self::Completed | Self::Failed | Self::Refused | Self::Cancelled
+        )
     }
 
     pub(super) const fn is_open(&self) -> bool {
@@ -92,7 +97,7 @@ impl CallRow {
             call: call.tool_call_id.clone(),
             title: title(call, name).unwrap_or_default().to_string(),
             kind: call.kind.clone().unwrap_or(ToolKind::Other),
-            state: call.status.as_ref().map_or(CallState::Pending, Into::into),
+            state: told_state(call, &CallState::Pending).unwrap_or(CallState::Pending),
             input: call.raw_input.clone(),
             files: call.locations.as_deref().map_or_default(files),
             output: call.raw_output.as_ref().and_then(CallOutput::keep),
@@ -129,7 +134,7 @@ impl CallPatch {
         Self {
             title: title.map(ToString::to_string),
             kind: call.kind.clone().filter(|kind| *kind != row.kind),
-            state: (call.status.as_ref().map(CallState::from)).filter(|state| *state != row.state),
+            state: told_state(call, &row.state).filter(|state| *state != row.state),
             input: input.cloned(),
             files: (call.locations.as_deref().map(files)).filter(|files| *files != row.files),
             output: output.filter(|output| row.output.as_ref() != Some(output)),
@@ -146,6 +151,28 @@ impl CallPatch {
             ..Self::default()
         })
     }
+}
+
+/// The state `call` tells of a call that was in `before`. Codex reports a refused command as failed, live
+/// and in its history, and its exit has no code: a command that failed has its own, and one stopped
+/// while it ran has -1.
+fn told_state(call: &ToolCall, before: &CallState) -> Option<CallState> {
+    let told = call.status.as_ref().map(CallState::from);
+    if !matches!(
+        told.as_ref().unwrap_or(before),
+        CallState::Failed | CallState::Refused
+    ) {
+        return told;
+    }
+    let exit = call
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.member("terminal_exit"));
+    let code = exit.and_then(|exit| exit.member("exit_code"));
+    if *before == CallState::Refused || code.is_some_and(|code| code.is_null()) {
+        return Some(CallState::Refused);
+    }
+    told
 }
 
 fn replace<T>(member: &mut T, changed: Option<T>) {
