@@ -1,12 +1,16 @@
 import { withTimeout } from '../scheduling/with-timeout';
 
-/** What runs inside Atlas and ends with it: open terminals, and chats whose agent is at work. */
+/**
+ * What ends with Atlas: open terminals, chats whose agent is at work, and works of which no note could be
+ * kept, so the next run does not list them.
+ */
 export interface RunningThings {
   readonly terminals: number;
   readonly chats: number;
+  readonly notKept: number;
 }
 
-const NOTHING: RunningThings = { terminals: 0, chats: 0 };
+const NOTHING: RunningThings = { terminals: 0, chats: 0, notKept: 0 };
 let running = NOTHING;
 const listeners = new Set<() => void>();
 const readers = new Set<() => Promise<void>>();
@@ -21,7 +25,7 @@ export function holdRunning(kind: keyof RunningThings, count: number): void {
 
 export const runningThings = (): RunningThings => running;
 export const nothingRunning = (): RunningThings => NOTHING;
-export const runsSomething = (): boolean => running.terminals + running.chats > 0;
+export const runsSomething = (): boolean => running.terminals + running.chats + running.notKept > 0;
 
 export function subscribeRunning(listener: () => void): () => void {
   listeners.add(listener);

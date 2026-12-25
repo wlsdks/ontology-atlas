@@ -27,7 +27,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, doing
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
   if (waitsForPerson(session)) return 'waits';
-  if (task && hasEnded(task) && !runsElsewhere(task, session)) return 'stopped';
+  if (task && hasEnded(task)) return runsElsewhere(task, session) ? 'works' : 'stopped';
   if (task && doing !== 'rests') return 'works';
   if (!agent) return 'works';
   const { state, line } = agent;

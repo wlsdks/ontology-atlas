@@ -26,6 +26,8 @@ export interface WorkRowItemProps {
   /** Another repository than the one this screen reads. */
   repository: string | null;
   isStopping: boolean;
+  /** It was to be taken off the list, and could not be. */
+  stayedListed: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
   /** What its task changed, told once its agent has finished. */
@@ -38,7 +40,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, endedAtMs, spell, changes, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, changes, continuesThere, nowMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -79,7 +81,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
+              <span className="min-w-0 flex-1"><TaskState task={task} session={session} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
               {glyph === 'done' && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
             </span>
           )}

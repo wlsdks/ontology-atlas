@@ -4,6 +4,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use atlas_contract::{Budget, Fetch, Fetches};
+#[cfg(target_os = "macos")]
 use folder_answers::evidence::Placing;
 use serde_json::{Value, json};
 use started_work::{BaseLine, Settings, StartedWork};
@@ -23,7 +24,6 @@ const SETTINGS: Settings = Settings {
         })
     },
     have_begun: |_| Vec::new(),
-    is_not_kept: |why| panic!("{why}"),
 };
 
 /// A repository `shop` and what an earlier Atlas kept of two tasks started in it.
@@ -36,7 +36,8 @@ impl Desk {
     fn new(places: Arc<FindPlaces>) -> Self {
         let root = TestFolder::canonical("work-changes");
         let home = root.join("home");
-        fs::create_dir_all(&home).unwrap();
+        let kept = home.join("started-work");
+        fs::create_dir_all(&kept).unwrap();
         let shop = root.join("shop");
         test_git_settings::repository(&shop, &test_git_settings::TESTER);
         fs::create_dir(shop.join("src")).unwrap();
@@ -45,7 +46,7 @@ impl Desk {
         }
         git(&shop, &["add", "-A"]);
         git(&shop, &["commit", "-qm", "one"]);
-        let line = |branch: &str, at: u8| {
+        let keeps = |branch: &str, at: u8| {
             let folder = root.join(branch);
             git(
                 &shop,
@@ -58,16 +59,17 @@ impl Desk {
                     folder.to_str().unwrap(),
                 ],
             );
-            json!({
-                "repository": shop, "folder": folder, "branch": branch, "what": branch,
-                "tool": "claudeCode", "conversation": id(at), "startedAt": 1,
-            })
+            let line = json!({
+                "format": 1, "repository": shop, "worktree": folder, "branch": branch,
+                "work": branch, "tool": "claude", "conversations": [id(at)], "startedAt": at,
+            });
+            fs::write(kept.join(format!("{}.json", id(at))), line.to_string()).unwrap();
         };
-        let lines = json!({ "format": 1, "tasks": [line("pays", 1), line("cards", 2)] });
-        fs::write(home.join("started-work.json"), lines.to_string()).unwrap();
+        keeps("pays", 1);
+        keeps("cards", 2);
         let host = Terminals::for_account("tester", &home, Path::new("/bin/sh"));
         let work = StartedWork::new(SETTINGS, host);
-        work.keep_in(&home);
+        work.keep_in(&kept);
         let reads = Reads::of(
             work,
             places,

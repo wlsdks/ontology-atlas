@@ -34,7 +34,7 @@
     "local-runner": "Local model server",
     "jev": "External model review",
     "tool-downloads": "Coding agent installs",
-    "adapter-packages": "ACP adapter packages",
+    "adapter-packages": "Agent connector downloads",
     "connectors": "MCP servers",
     "git-remote": "Git push, pull and fetch",
     "coding-tools": "Coding agents",

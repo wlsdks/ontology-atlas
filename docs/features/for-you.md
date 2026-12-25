@@ -216,7 +216,7 @@ Needs input), and the waiting count stays on its tile.
   does not continue across the two pages. Atlas never reads what the session
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read
-  only while For you or Work is visible; the page's head counts them.
+  only while For you or Monitor is visible; the page's head counts them.
 - Sessions open Work without pointing at the row: Work takes no
   address for one yet. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent

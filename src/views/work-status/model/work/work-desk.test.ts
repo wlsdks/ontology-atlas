@@ -78,6 +78,40 @@ describe('the desk', () => {
     expect(desk.read().refusal).toBeNull();
   });
 
+  it('closes a terminal Claude Code left for good, though Rust lists it on', async () => {
+    const left = { ...endedClaude, id: 't0', isRunning: false };
+    const { desk, link } = deskOver([{ ...startedTask, terminals: [left, claude] }]);
+    await desk.refresh();
+    await desk.closeTerminal('t0');
+    vi.mocked(link.list).mockResolvedValue({ is: 'done', value: [{ ...startedTask, terminals: [left, claude] }] });
+    await desk.refresh();
+    expect(desk.read().tasks![0]!.terminals.map(({ id }) => id)).toEqual(['t1']);
+  });
+
+  it('clears the terminals Continue left behind once the conversation is there, and none a program may run in', async () => {
+    const left = (id: string): TaskTerminal => ({ ...endedClaude, id });
+    const { desk, runsProgram } = deskOver([{ ...startedTask, terminals: [left('busy'), left('idle'), claude] }]);
+    runsProgram.mockImplementation(async (id?: string) => id === 'busy');
+    const shownIds = () => desk.read().tasks![0]!.terminals.map(({ id }) => id);
+    await desk.refresh();
+    await desk.tidyTabs();
+    expect(shownIds(), 'nothing of the new conversation was seen yet').toHaveLength(3);
+    desk.sawAnswer('t1');
+    await desk.tidyTabs();
+    expect(shownIds()).toEqual(['busy', 't1']);
+  });
+
+  it('drops a branch name typed for one project when another is chosen, and keeps the sentence', async () => {
+    const { desk } = deskOver([]);
+    const look = (root: string) => desk.keepLook({ root } as Parameters<typeof desk.keepLook>[0]);
+    look('/code/shop');
+    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine' });
+    look('/code/shop');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ branch: 'mine' });
+    look('/code/other');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null });
+  });
+
   it('drops an answer that a later question overtook', async () => {
     const answers: ((tasks: StartedTask[]) => void)[] = [];
     const { desk } = deskOver([], { list: () => new Promise<Told<StartedTask[]>>((resolve) => void answers.push((value) => resolve({ is: 'done', value }))) });
@@ -208,12 +242,34 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
-  it('forgets what was taken off for good once the screen is left, so no restart brings it back', async () => {
+  it('forgets what was taken off as the screen is left, where the way back stood', async () => {
     const { desk, link } = deskOver([startedTask]);
     await desk.refresh();
     desk.takeOff(startedTask.id);
-    desk.leave();
+    await desk.leave();
     expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+  });
+
+  it('still says why a task stayed on the list once that task is opened', async () => {
+    const why = { is: 'lineStays', reason: 'read-only' } as const;
+    const { desk } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why }) as const) });
+    await desk.refresh();
+    desk.takeOff(startedTask.id);
+    await desk.forget(startedTask.id);
+    desk.openTask(startedTask.id);
+    expect(desk.read().refusal).toEqual({ task: startedTask.id, why });
+  });
+
+  it('clears the damaged notes and no other, and says when one stayed', async () => {
+    const lost = vi.fn(async () => ({ is: 'done' as const, value: [{ id: 'a', why: 'damaged' as const }, { id: 'b', why: 'writtenByNewerAtlas' as const }, { id: null, why: 'unreadable' as const }] }));
+    const { desk, link } = deskOver([], { lost });
+    await desk.readLost();
+    await desk.clearLost();
+    expect(link.takeOff).toHaveBeenCalledExactlyOnceWith('a');
+    expect(desk.read().isLostKeptOn).toBe(false);
+    vi.mocked(link.takeOff).mockResolvedValueOnce({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } });
+    await desk.clearLost();
+    expect(desk.read().isLostKeptOn).toBe(true);
   });
 
   it('ends without a question only what is known to run nothing', async () => {
@@ -225,13 +281,18 @@ describe('ending and taking off', () => {
     expect(await desk.runsNothing(['s1', 's2'])).toBe(false);
   });
 
-  it('counts what quitting would end: open terminals, and sentences no agent was given', async () => {
+  it('counts what quitting would end: open terminals, sentences no agent was given, and works it could not keep', async () => {
     const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, shell, { ...endedClaude, id: 't0', isRunning: false }] }]);
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false, notKept: 0 });
     listed.tasks = [making];
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
+    listed.tasks = [{ ...startedTask, terminals: [], isKept: false }];
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read()).notKept).toBe(1);
+    desk.takeOff(startedTask.id);
+    expect(endsWithAtlas(desk.read()).notKept, 'the person took it off').toBe(0);
   });
 });
 

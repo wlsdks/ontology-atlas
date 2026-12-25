@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::temporary_name::{is_atlas_temporary, is_atlas_temporary_of};
+
 const MARKER: &str = ".damaged-";
 
 /// How long a set-aside copy stays: as long as another format's derived folder (Q53).
@@ -53,6 +55,51 @@ pub fn prune_set_aside(folder: &Path, now: SystemTime) {
     }
 }
 
+/// Removes the temporaries directly in `folder` that a write cut short left there: those untouched for
+/// an hour, as another process may be writing a younger one.
+pub fn remove_left_temporaries(folder: &Path, now: SystemTime) {
+    const LEFT_FOR: Duration = Duration::from_hours(1);
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    let is_left = |metadata: &fs::Metadata| {
+        let since = metadata.modified().map(|at| now.duration_since(at));
+        metadata.is_file() && matches!(since, Ok(Ok(since)) if since >= LEFT_FOR)
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let is_temporary = entry.file_name().to_str().is_some_and(is_atlas_temporary);
+        if is_temporary && entry.metadata().is_ok_and(|metadata| is_left(&metadata)) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Removes what lies beside `path` of the same record: its set-aside copies, and the temporaries of its
+/// writes, one being written now included, as the record is not to be there any more.
+pub fn remove_copies_of(path: &Path) {
+    let Some((folder, name)) = path
+        .parent()
+        .zip(path.file_name().and_then(|name| name.to_str()))
+    else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    let is_copy = |other: &str| {
+        let is_aside = other
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(MARKER) && set_aside_moment(other).is_some());
+        is_aside || is_atlas_temporary_of(other, name)
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
+        if is_file && entry.file_name().to_str().is_some_and(is_copy) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// When a copy named `name` was set aside, or `None` for any other name.
 fn set_aside_moment(name: &str) -> Option<u128> {
     let (original, suffix) = name.rsplit_once(MARKER)?;
@@ -72,7 +119,10 @@ fn millis_since_epoch(moment: SystemTime) -> u128 {
 
 #[cfg(test)]
 mod tests {
-    use super::{SET_ASIDE_KEPT, prune_set_aside, set_aside, set_aside_moment};
+    use super::{
+        SET_ASIDE_KEPT, prune_set_aside, remove_copies_of, remove_left_temporaries, set_aside,
+        set_aside_moment,
+    };
     use std::fs;
     use std::time::{Duration, SystemTime};
 
@@ -111,5 +161,50 @@ mod tests {
         assert!(earlier_spelling.exists());
         assert!(person.exists());
         assert_eq!(set_aside_moment("a.json.damaged-12-3-4"), Some(12));
+    }
+
+    #[test]
+    fn every_copy_of_one_record_goes_and_no_other_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.json");
+        let write = |name: &str| fs::write(folder.path().join(name), "x").unwrap();
+        write("a.json");
+        set_aside(&path).unwrap();
+        write(&crate::next_atomic_temporary_name("a.json"));
+        let others = [
+            "a.json".to_string(),
+            "a.json.damaged-mine".to_string(),
+            "ba.json.damaged-1-2-3".to_string(),
+            crate::next_atomic_temporary_name("ba.json"),
+        ];
+        for name in &others {
+            write(name);
+        }
+        remove_copies_of(&path);
+        let left = fs::read_dir(folder.path()).unwrap();
+        let mut left: Vec<_> = left
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        let mut others = others.to_vec();
+        others.sort();
+        assert_eq!(left, others);
+    }
+
+    #[test]
+    fn a_temporary_goes_once_no_write_can_still_use_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let left = folder
+            .path()
+            .join(crate::next_atomic_temporary_name("a.json"));
+        let own = folder.path().join("a.json");
+        for file in [&left, &own] {
+            fs::write(file, "x").unwrap();
+        }
+        let now = SystemTime::now();
+        remove_left_temporaries(folder.path(), now);
+        assert!(left.exists());
+        remove_left_temporaries(folder.path(), now + Duration::from_hours(2));
+        assert!(!left.exists() && own.exists());
     }
 }

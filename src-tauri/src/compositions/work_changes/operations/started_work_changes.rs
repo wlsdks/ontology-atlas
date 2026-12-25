@@ -138,6 +138,7 @@ fn asked_of(task: TaskFolder) -> Asked {
             Standing::At { folder, began_at } => Ok(Worktree { folder, began_at }),
             Standing::NotMade => Err(NotRead::NotMade),
             Standing::Gone => Err(NotRead::Gone),
+            Standing::Unknown => Err(NotRead::Unreadable),
         },
     }
 }

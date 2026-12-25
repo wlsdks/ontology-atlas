@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
@@ -10,6 +10,7 @@ import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { StateGlyph } from '../StateGlyph';
+import { lostPlaceOf } from '../use-place-words';
 
 export interface PlainTerminalsProps {
   task: StartedTask;
@@ -25,16 +26,20 @@ function useProgramSaid(): (state: ProgramState) => string | null {
   return (state) => ({ runs: t('runs'), finished: t('programFinished'), failed: t('programFailed'), unknown: null })[state];
 }
 
-/** The terminals the person opened beside the agent: one in sight, the others as names over it. */
+/** The terminals beside the agent: one in sight, the others as names over it. */
 export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTerminalsProps) {
   const t = useTranslations('workStatus.startWork');
+  const tool = useTranslations('workStatus.tool');
   const saidOf = useProgramSaid();
   const [asking, setAsking] = useState<string | null>(null);
   const pressed = useRef<string | null>(null);
   const terminals = plainTerminalsOf(task);
   const shown = shownPlainOf(task, state.shown);
   const idPrefix = `work-plain-${task.id}`;
-  const nameOf = (id: string) => (desk.numberOf(id) === 1 ? t('terminal') : `${t('terminal')} ${desk.numberOf(id)}`);
+  const nameOf = ({ id, kind }: TaskTerminal) => {
+    const [word, number] = [kind === 'claude' ? tool('claudeCode') : t('terminal'), desk.numberOf(id)];
+    return number === 1 ? word : `${word} ${number}`;
+  };
   const focusShown = () => {
     if (shown) desk.terminal(shown.id).focus();
   };
@@ -75,8 +80,8 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
                 const said = saidOf(program);
                 return {
                   key: terminal.id,
-                  label: nameOf(terminal.id),
-                  ariaLabel: said ? `${nameOf(terminal.id)}, ${said}` : undefined,
+                  label: nameOf(terminal),
+                  ariaLabel: said ? `${nameOf(terminal)}, ${said}` : undefined,
                   testId: 'work-tab',
                   lead: program === 'runs' ? <StateGlyph glyph="works" /> : undefined,
                   trail: said && program !== 'runs' ? <span className={program === 'failed' ? 'text-[color:var(--terminal-red)]' : 'text-[color:var(--color-text-tertiary)]'}>{said}</span> : undefined,
@@ -86,7 +91,7 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
             />
           </div>
         )}
-        {task.phase.is === 'ready' ? (
+        {task.phase.is === 'ready' && lostPlaceOf(task) === null ? (
           <IconButton label={t('terminal')} title={t('terminal')} data-testid="work-add-terminal" hoverInk="strong" hoverSurface="lift" className="ml-auto self-center" onClick={() => void desk.openTerminal(task.id)}>
             <Plus size={ICON_SIZE.md} aria-hidden />
           </IconButton>
@@ -96,8 +101,8 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
         ) : null}
       </div>
       {shown ? (
-        <div key={shown.id} role="tabpanel" id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col [--terminal-inset:16px]">
-          <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${nameOf(shown.id)}`} onLeave={onLeave} />
+        <div key={shown.id} role="tabpanel" data-terminal={shown.id} id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col [--terminal-inset:16px]">
+          <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${nameOf(shown)}`} onLeave={onLeave} />
         </div>
       ) : null}
     </div>

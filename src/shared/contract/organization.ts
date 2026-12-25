@@ -6,6 +6,8 @@ export interface OrganizationOperations {
   organization_job: { kind: 'fetch'; input: OrganizationJobInput; output: JobRules; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What an agent program answered to one request so far: results, questions and refused lines. */
   organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
+  /** The standing rules of a taught job as text to paste, with who decided each. */
+  organization_job_copy: { kind: 'fetch'; input: OrganizationJobCopyInput; output: CopiedJob; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The file of a taught job as it would read under another name; it writes nothing. */
   organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What to send to an agent program to try or do a job, with every case masked. */
@@ -94,6 +96,17 @@ used: Array<number>,
  * rule holds.
  */
 doubt: string | null, };
+
+export type CopiedJob = { text: string,
+/**
+ * Parts of the file that could not be read, so the text lacks them.
+ */
+leftOut: Count, };
+
+/**
+ * What each line under a rule is called, in the reader's language.
+ */
+export type CopyLabels = { question: string, decidedBy: string, day: string, };
 
 /**
  * How many.
@@ -274,6 +287,8 @@ run: string,
  * Every line of the answer so far, in the order they came.
  */
 lines: Array<string>, };
+
+export type OrganizationJobCopyInput = { vaultPath: AskedVault, jobPath: string, labels: CopyLabels, };
 
 export type OrganizationJobInput = { vaultPath: AskedVault, jobPath: string, };
 

@@ -52,7 +52,7 @@ beforeEach(() => {
     attention_readiness: () => ({ platform: 'macos', notifications: 'available' }),
     attention_notify: () => null,
     attention_request: () => null,
-    build_output_rule_news: () => ({ shortFreeBytes: null, gainedBytes: 0 }),
+    build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
   }));
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
 });

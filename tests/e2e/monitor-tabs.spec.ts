@@ -2,41 +2,34 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
-import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, monitorFour, openMonitorFour, openView, openWorkStatus, setLoad, setSessions } from "./work-status-bridge";
+import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, monitorFour, openMonitorFour, openWorkStatus, setLoad, setSessions } from "./work-status-bridge";
 
 /**
- * The views beside Work on macOS, with the bridge stubbed: each in the address, one selected session
- * carried between them and to Work, Back, and this computer in the toolbar of each. The address's rules are proven in
+ * Monitor's frame, with the bridge stubbed: four tabs in the address, one selected session on each,
+ * Back, and this computer in the toolbar on every tab. The address's rules are proven in
  * `src/views/work-status/model/monitor-address.test.ts`, numbers and colours in
  * `src/shared/lib/work-status/signals/session-registry.test.ts`, which figure stands when in
  * `src/views/work-status/ui/bar/computer-vitals.test.ts`.
  */
 
 const GB = 1024 ** 3;
-const VIEWS = ["timeline", "resources", "worktrees"] as const;
+const TABS = ["sessions", "timeline", "resources", "worktrees"] as const;
 const tab = (page: Page, key: string) => page.getByTestId(`monitor-tab-${key}`);
-/** Work itself, which has no tabs. */
-const work = (page: Page) => page.getByTestId("work-list");
 const query = (page: Page) => new URL(page.url()).search;
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
 const vitals = (page: Page) => page.getByTestId("monitor-vitals");
 const line = (page: Page, id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
 const sessionButton = (page: Page, id: string) => line(page, id).getByRole("button");
 
-test.describe("the views beside Work", () => {
+test.describe("Monitor's tabs", () => {
   failOnConsoleNoise();
 
-  test("opens from Work's line of this computer, walks back through the tabs, and keeps the one on show when the rail is pressed", async ({ page }) => {
+  test("pushes a tab, walks back through them, and keeps the one on show when the rail is pressed", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(work(page)).toBeVisible();
+    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
+    await expect(tab(page, "sessions")).toContainText("4");
     expect(query(page)).toBe("");
 
-    await page.getByTestId("work-computer").click();
-    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "sessions")).toContainText("4");
-    await page.goBack();
-    await expect(work(page)).toBeVisible();
-    await page.goForward();
     for (const key of ["timeline", "resources", "worktrees"]) {
       await tab(page, key).click();
       await expect(tab(page, key)).toHaveAttribute("aria-selected", "true");
@@ -50,14 +43,25 @@ test.describe("the views beside Work", () => {
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
     await expect.poll(() => new URLSearchParams(query(page)).get("view")).toBe("worktrees");
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
-    // Work needs no name in the address, and the rail's marker must not hold the tab before it.
+    // Sessions needs no name in the address, and the rail's marker must not hold the tab before it.
     await tab(page, "sessions").click();
-    await expect(work(page)).toBeVisible();
+    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
   });
 
-  test("marks one session, carries it to the next tab and to Work, and lets it go", async ({ page }) => {
-    await openMonitorFour(page);
-    await openView(page, "worktrees");
+  test("opens Work in place of Sessions on a Mac, and leads from there to the computer", async ({ page }) => {
+    await openMonitorFour(page, { view: "timeline" });
+    await tab(page, "sessions").click();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    await expect(page.getByTestId("work-elsewhere")).toContainText("3");
+    await expect(page.getByTestId("monitor-row")).toHaveCount(0);
+    await page.getByTestId("work-computer").click();
+    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
+    await page.goBack();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+  });
+
+  test("marks one session, carries it to the next tab and lets it go", async ({ page }) => {
+    await openMonitorFour(page, { view: "worktrees" });
     const entries = await historyLength(page);
     await sessionButton(page, "feat-export-csv").click();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
@@ -77,14 +81,8 @@ test.describe("the views beside Work", () => {
     expect(query(page)).toBe(`?view=resources&${selected}`);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toHaveCount(1);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toContainText("Export as CSV");
-    await tab(page, "sessions").click();
-    const stage = page.getByTestId("work-elsewhere-stage");
-    await expect(stage).toContainText("Export as CSV");
-    expect(query(page)).toBe(`?${selected}`);
-    await page.keyboard.press("Escape");
-    await expect(stage).toHaveCount(0);
-    expect(query(page)).toBe("");
-    for (let step = 0; step < 3; step += 1) await page.goBack();
+    await page.goBack();
+    await page.goBack();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
 
     // Pressed again, or Escape: nothing is selected, and the tab stays.
@@ -105,19 +103,17 @@ test.describe("the views beside Work", () => {
   test("names the longest wait on the other tabs, opens it, and says it once", async ({ page }) => {
     const four = await openMonitorFour(page);
     const pill = page.getByTestId("monitor-waiting-pill");
-    const row = page.getByTestId("work-row").first();
-    await expect(row.getByTestId("work-asked-command")).toHaveText("git push -u origin fix/date-format");
-    await expect(pill, "Work shows the request itself").toHaveCount(0);
+    await expect(tab(page, "sessions")).toContainText("4");
+    await expect(pill, "Sessions shows the request itself").toHaveCount(0);
     const spoken = page.getByRole("status").filter({ hasText: "Date format" });
     await expect(spoken).toHaveCount(1);
     await expect(spoken).toContainText("git push -u origin fix/date-format");
 
-    await openView(page, "worktrees");
+    await tab(page, "worktrees").click();
     await expect(pill).toContainText("Date format");
     await expect(pill).toHaveAccessibleName(/^Date format · .+ · 4 min$/);
     await pill.click();
-    await expect(row.getByRole("button").first()).toHaveAttribute("aria-current", "true");
-    await expect(row).toContainText("Date format");
+    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
     expect(query(page)).toMatch(/^\?session=k\d+$/);
     await page.goBack();
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
@@ -128,7 +124,7 @@ test.describe("the views beside Work", () => {
 
   test("keeps each session's number away from the page, and starts over for another repository", async ({ page }) => {
     await openMonitorFour(page);
-    await openView(page, "worktrees");
+    await tab(page, "worktrees").click();
     await expect(sessionButton(page, "chore-lint-rules")).toHaveCount(1);
     await sessionButton(page, "chore-lint-rules").click();
     const kept = query(page);
@@ -150,9 +146,9 @@ test.describe("the views beside Work", () => {
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-status-choose").click();
-    await expect(work(page)).toBeVisible();
+    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
     expect(query(page)).toBe("");
-    await openView(page, "worktrees");
+    await tab(page, "worktrees").click();
     await sessionButton(page, "chore-lint-rules").click();
     expect(query(page), "a key is never given twice").not.toBe(kept);
   });
@@ -205,20 +201,19 @@ const pillGaps = (page: Page) =>
     return gaps.filter(({ px, wanted }) => Math.abs(px - wanted) > 1).map(({ after, px, wanted }) => `${Math.round(px)} px after ${after}, not ${wanted}`);
   });
 
-test.describe("the toolbar of the views beside Work", () => {
+test.describe("Monitor's toolbar", () => {
   failOnConsoleNoise();
 
   for (const locale of ["en", "ko"] as const) {
-    test(`stands CPU, memory and ports in the same place on every tab (${locale})`, async ({ page }) => {
+    test(`stands CPU, memory and ports in the same place on every tab with figures (${locale})`, async ({ page }) => {
       const four = monitorFour(Date.now());
       const [first] = four.load.ports!;
       const twoPorts = [first!, { ...first!, ports: [5173] }];
-      await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
-      await openView(page, "worktrees");
+      await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, view: "timeline", locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
       for (const width of [1512, 1040]) {
         await page.setViewportSize({ width, height: 800 });
         const right = new Set<number>();
-        for (const key of VIEWS) {
+        for (const key of TABS.slice(1)) {
           await tab(page, key).click();
           await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/10\.9\s*\/\s*12/);
           await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/41\s*\/\s*64/);
@@ -235,9 +230,8 @@ test.describe("the toolbar of the views beside Work", () => {
   // How much room is left over differs with the figures: the wide one fills the bar at 1040.
   for (const cpuCores of [5.6, 10.9]) {
     test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
-      const four = await openMonitorFour(page);
+      const four = await openMonitorFour(page, { view: "worktrees" });
       const [first] = four.load.ports!;
-      await openView(page, "worktrees");
       await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, ports: [5173] }] });
       await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(`${cpuCores}`, { timeout: 15_000 });
       const pill = page.getByTestId("monitor-waiting-pill");
@@ -258,8 +252,7 @@ test.describe("the toolbar of the views beside Work", () => {
 
   test("draws the selected tab's underline whole, on the toolbar's rule", async ({ page }) => {
     await openMonitorFour(page);
-    await openView(page, "worktrees");
-    for (const key of VIEWS) {
+    for (const key of TABS) {
       await tab(page, key).click();
       const seen = () => tab(page, key).evaluate((button) => {
         const list = button.closest("[role=tablist]")!;
@@ -273,7 +266,6 @@ test.describe("the toolbar of the views beside Work", () => {
 
   test("stands Choose repository on the page name's line", async ({ page }) => {
     await openMonitorFour(page);
-    await openView(page, "worktrees");
     await expect(vitals(page)).toBeVisible();
     // The bar's slash is set in the button's size and shares the name's baseline, so equal boxes are one line.
     const apart = () => page.locator("[data-page-header-crumbs]").evaluate((crumbs) => {
@@ -290,7 +282,7 @@ test.describe("the toolbar of the views beside Work", () => {
 
   test("starts the tabs on the text edge of what stands under them", async ({ page }) => {
     await openMonitorFour(page);
-    await openView(page, "worktrees");
+    await tab(page, "worktrees").click();
     for (const width of [1040, 1440, 2400]) {
       await page.setViewportSize({ width, height: 900 });
       const left = (selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().left);
@@ -300,8 +292,7 @@ test.describe("the toolbar of the views beside Work", () => {
   });
 
   test("follows each sample, marks an overload, and opens Resources from a figure or a port", async ({ page }) => {
-    const four = await openMonitorFour(page);
-    await openView(page, "worktrees");
+    const four = await openMonitorFour(page, { view: "worktrees" });
     await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34}));
     const cpu = vitals(page).locator('[data-vital="cpu"]');
     await expect(cpu).toContainText("11.6Overloaded", { timeout: 15_000 });
@@ -321,8 +312,7 @@ test.describe("the toolbar of the views beside Work", () => {
   });
 
   test("leaves with its switch and comes back with the next sample", async ({ page }) => {
-    await openMonitorFour(page);
-    await openView(page, "worktrees");
+    await openMonitorFour(page, { view: "worktrees" });
     const cpu = vitals(page).locator('[data-vital="cpu"]');
     await expect(cpu).toContainText(/4\.5\s*\/\s*12/);
     const load = page.getByTestId("work-status-read-load");

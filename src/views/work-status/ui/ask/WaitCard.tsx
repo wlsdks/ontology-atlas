@@ -2,10 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
+import type { StepLine } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 
 import type { MonitorActions } from '../../model/monitor-view';
-import { askTarget, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
+import { askTarget, goesOn, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
 import { FolderPath } from './FolderPath';
 import { useAnswerGuard } from './use-answer-guard';
 import { useHidesPart } from './use-hides-part';
@@ -28,6 +29,30 @@ function Breakable({ text }: { text: string }) {
       {part.endsWith(' ') ? ' ' : <wbr />}
     </span>
   ));
+}
+
+/** What an outside agent waits to run, and whether that is all of it. */
+function AskedStep({ ask, className }: { ask: OutsideAsk; className: string }) {
+  const line = ask.step?.step.line ?? null;
+  const shown = line?.words.join(' ');
+  return shown ? <AskedCommand line={line!} shown={shown} className={className} /> : null;
+}
+
+/** Drawn only with its text, as the box is measured once it stands. */
+function AskedCommand({ line, shown, className }: { line: StepLine; shown: string; className: string }) {
+  const [ref, hidesPart] = useHidesPart<HTMLElement>();
+  return (
+    <>
+      <code ref={ref} data-testid="running-ask-command" className={className} title={line.full ?? shown}><Breakable text={shown} /></code>
+      {hidesPart || goesOn(line) ? <GoesOn /> : null}
+    </>
+  );
+}
+
+/** Said under a command that is not all there: what follows `&&` can be what matters. */
+function GoesOn() {
+  const t = useTranslations('workStatus.ask');
+  return <p data-testid="running-ask-goes-on" className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]">{t('commandGoesOn')}</p>;
 }
 
 /** Where a request is answered that this page has no button for, and the folder it is about. */
@@ -70,6 +95,7 @@ function AtlasAnswer({ ask, question, actions, seeCommits, whole }: { ask: Atlas
       <code ref={commandRef} data-testid="running-ask-command" className={`block ${all ? WHOLE_COMMAND_CLASS : COMMAND_CLASS}`} title={ask.line?.full ?? shown}>
         {all ?? <Breakable text={shown} />}
       </code>
+      {hidesPart || (all === null && goesOn(ask.line)) ? <GoesOn /> : null}
       {consequence ? <p data-testid="running-ask-consequence" className="mt-1.5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{consequence}</p> : null}
       {answeredThere && !ask.openThere ? <AnswerWhere where={t('openFolder')} folder={ask.folder} /> : null}
       <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body empty:hidden">
@@ -104,10 +130,9 @@ function AtlasAnswer({ ask, question, actions, seeCommits, whole }: { ask: Atlas
 function OutsideAnswer({ ask, question, whole }: { ask: OutsideAsk; question: string; whole: boolean }) {
   const where = useAskWhere()(ask);
   const all = whole ? wholeOf(ask.step?.step.line.full) : null;
-  const shown = all ?? ask.step?.step.line.words.join(' ') ?? '';
   return (
     <>
-      {shown ? <code data-testid="running-ask-command" className={all ? `block ${WHOLE_COMMAND_CLASS}` : `line-clamp-2 ${COMMAND_CLASS}`} title={ask.step?.step.line.full ?? shown}>{all ?? <Breakable text={shown} />}</code> : null}
+      {all ? <code data-testid="running-ask-command" className={`block ${WHOLE_COMMAND_CLASS}`} title={all}>{all}</code> : <AskedStep ask={ask} className={`line-clamp-2 ${COMMAND_CLASS}`} />}
       <AnswerWhere where={question === where ? null : where} folder={ask.folder} />
     </>
   );

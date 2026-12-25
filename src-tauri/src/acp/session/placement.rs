@@ -2,13 +2,15 @@ use super::{AcpSessions, fix_scope};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf, Prefix};
 
+use agent_writes::{Placed, SECRET_FRAGMENTS, SECRET_WORDS};
+
 use crate::vault::GrantedVault;
 
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
 /// wording varies. No path means ask.
-pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> PermissionVerdict {
+pub(crate) fn place_in_vault(vault_root: &Path, file_path: Option<&str>) -> Placed {
     let Some(raw) = file_path else {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     };
     let raw = Path::new(raw);
     // `..` below a missing directory survives resolution and would compare as written.
@@ -16,37 +18,37 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
         .components()
         .any(|part| matches!(part, std::path::Component::ParentDir))
     {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     }
     // The root must be the absolute directory `acp_start` verified; empty or `/` would
     // open the whole gate.
     if !vault_root.is_absolute() || !raw.is_absolute() {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     }
     let Ok(root) = crate::verbatim::canonicalize(vault_root) else {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     };
     // A root replaced by a link after start is refused: the boundary never moves mid-session.
     if root != vault_root || !root.is_dir() || root.parent().is_none() {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     }
     if may_reach_another_computer(raw, [root.as_path()]) {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     };
     let Ok(below_root) = resolved.strip_prefix(&root) else {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     };
     // Judged after links resolve: `docs/x -> ../.git/config` lands in a dot folder.
     let hidden = below_root
         .components()
         .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
     if hidden {
-        PermissionVerdict::AllowInsideVaultHidden
+        Placed::HiddenInVault
     } else {
-        PermissionVerdict::AllowInsideVault
+        Placed::InVault
     }
 }
 
@@ -167,44 +169,13 @@ pub(super) fn is_hidden_or_control(c: char) -> bool {
             | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
 }
 
-/// Wider than Harness's exact names, which back an allow-list there and stand alone here.
-const SECRET_FRAGMENTS: &[&str] = &[
-    "secret",
-    "credential",
-    "password",
-    "passwd",
-    "privatekey",
-    "private_key",
-    "private-key",
-    "apikey",
-    "api_key",
-    "api-key",
-    "serviceaccount",
-    "service_account",
-    "service-account",
-    "id_rsa",
-    "id_dsa",
-    "id_ecdsa",
-    "id_ed25519",
-    "tfstate",
-    "tfvars",
-    "kubeconfig",
-    "htpasswd",
-    "netrc",
-    "npmrc",
-    "pgpass",
-    "keystore",
-    "keychain",
-];
-
 /// A file (not folder) name holding one of these words, split at `.`, `-`, `_` and spaces:
 /// `prod.env`, `deploy_key`, `github-token.txt`. A folder such as `tokens/` may hold design tokens.
 pub(super) fn secret_word_in_file_name(name: &str) -> bool {
-    const WORDS: &[&str] = &["env", "token", "tokens", "key", "keys", "private"];
     comparable_name(name).is_none_or(|lower| {
         lower
             .split(['.', '-', '_', ' '])
-            .any(|word| WORDS.contains(&word))
+            .any(|word| SECRET_WORDS.contains(&word))
     })
 }
 
@@ -275,55 +246,35 @@ pub(super) fn resolve_for_comparison(path: &Path) -> Option<PathBuf> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum PermissionVerdict {
-    /// Inside the root, and no component below it starts with `.` once links resolve.
-    AllowInsideVault,
-    /// Inside the root, but a resolved component below it starts with `.`.
-    AllowInsideVaultHidden,
-    /// Outside the vault, inside its connected code folder as `inside_code_folder` judges it.
-    AllowInsideCodeFolder,
-    /// Only for a session started with a fix: inside that fix's own worktree folders as
-    /// `fix_scope::inside_fix_roots` judges it.
-    AllowInsideFixWorktree,
-    Ask,
-}
-
 /// Never reimplemented on the screen: the looser copy would win, and only Rust can
 /// resolve links. The root is the one bound to the session at `acp_start`.
-pub(super) fn permission_verdict_for_session(
+pub(super) fn place_in_session(
     sessions: &AcpSessions,
     starts: &crate::workarounds::fix_worktree::FixStarts,
     session_id: &str,
     file_path: Option<&str>,
-) -> PermissionVerdict {
-    use {PermissionVerdict, inside_code_folder, permission_verdict};
+) -> Placed {
     // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
     match sessions.fix_session(session_id) {
         Ok(Some(fix)) => {
             return match fix.roots(starts) {
-                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => {
-                    PermissionVerdict::AllowInsideFixWorktree
-                }
-                _ => PermissionVerdict::Ask,
+                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => Placed::FixWorktree,
+                _ => Placed::Elsewhere,
             };
         }
         Ok(None) => {}
-        Err(_) => return PermissionVerdict::Ask,
+        Err(_) => return Placed::Elsewhere,
     }
     let Ok(vault_root) = sessions.vault_root(session_id) else {
-        return PermissionVerdict::Ask;
+        return Placed::Elsewhere;
     };
-    let verdict = permission_verdict(&vault_root, file_path);
-    if verdict != PermissionVerdict::Ask {
+    let verdict = place_in_vault(&vault_root, file_path);
+    if verdict != Placed::Elsewhere {
         return verdict;
     }
     match connected_code_folder(&vault_root) {
-        Some(source_root) if inside_code_folder(&source_root, file_path) => {
-            PermissionVerdict::AllowInsideCodeFolder
-        }
-        _ => PermissionVerdict::Ask,
+        Some(source_root) if inside_code_folder(&source_root, file_path) => Placed::CodeFolder,
+        _ => Placed::Elsewhere,
     }
 }
 
@@ -363,7 +314,7 @@ fn bound_projects(vault: &GrantedVault) -> Vec<String> {
     projects
 }
 
-pub(super) fn command_reads_inside_project(
+pub(super) fn reads_inside_project(
     sessions: &AcpSessions,
     session_id: &str,
     command: &str,
@@ -375,17 +326,6 @@ pub(super) fn command_reads_inside_project(
     let code_root = connected_code_folder(&vault_root).unwrap_or_else(|| vault_root.clone());
     let base = cwd.map_or_else(|| vault_root.clone(), PathBuf::from);
     super::shell_lookup::is_read_only_lookup(&code_root, &vault_root, &base, command)
-}
-
-/// The exact strings `tauri-acp.ts` declares as `AcpPermissionVerdict`.
-pub(super) fn verdict_wire_name(verdict: PermissionVerdict) -> &'static str {
-    match verdict {
-        PermissionVerdict::AllowInsideVault => "allow-inside-vault",
-        PermissionVerdict::AllowInsideVaultHidden => "allow-inside-vault-hidden",
-        PermissionVerdict::AllowInsideCodeFolder => "allow-inside-code-folder",
-        PermissionVerdict::AllowInsideFixWorktree => "allow-inside-fix-worktree",
-        PermissionVerdict::Ask => "ask",
-    }
 }
 
 #[cfg(test)]

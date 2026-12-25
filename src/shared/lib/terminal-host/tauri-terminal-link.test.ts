@@ -39,7 +39,7 @@ function host(answer: (command: string) => Promise<void> = async () => {}): Host
     if (command === 'terminal_detach' && state.shown?.attach === args.attach) state.shown = null;
     await answer(command);
     if (command === 'terminal_write') state.typed.push(args.text as string);
-    return command === 'terminal_runs_program' ? state.runsProgram : attach;
+    return command === 'terminal_attach' ? { attach, cols: 90, rows: 29 } : state.runsProgram;
   });
   return state;
 }
@@ -58,7 +58,7 @@ describe('terminalLink', () => {
     const rust = host();
     const link = terminalLink('t1');
     const seen: Uint8Array[] = [];
-    link.listen((bytes) => seen.push(bytes), never);
+    link.listen(vi.fn(), (bytes) => seen.push(bytes), never);
     await settled();
     rust.shown!.send('한글');
     rust.shown!.send('');
@@ -69,6 +69,15 @@ describe('terminalLink', () => {
       ['terminal_drawn', { id: 't1', bytes: 6 }],
       ['terminal_resize', { id: 't1', cols: 80, rows: 24 }],
     ]);
+  });
+
+  it('tells the size the bytes were written for before the bytes that came with the attach', async () => {
+    const rust = host(async (command) => { if (command === 'terminal_attach') rust.shown!.send('early'); });
+    const heard: string[] = [];
+    terminalLink('t1').listen((cols, rows) => heard.push(`${cols}x${rows}`), (bytes) => heard.push(...text([bytes])), never);
+    await settled();
+    rust.shown!.send('late');
+    expect(heard).toEqual(['90x29', 'early', 'late']);
   });
 
   it('keeps what is typed in order and gathers it while a call is under way', async () => {
@@ -93,7 +102,7 @@ describe('terminalLink', () => {
 
   it('detaches at the stop, whether or not the attach was answered by then', async () => {
     const rust = host();
-    const stop = terminalLink('t1').listen(never, never);
+    const stop = terminalLink('t1').listen(vi.fn(), never, never);
     stop();
     await settled();
     expect(rust.shown).toBeNull();
@@ -104,9 +113,9 @@ describe('terminalLink', () => {
     const rust = host();
     const link = terminalLink('t1');
     const seen: Uint8Array[] = [];
-    const stopFirst = link.listen(never, never);
+    const stopFirst = link.listen(vi.fn(), never, never);
     stopFirst();
-    link.listen((bytes) => seen.push(bytes), never);
+    link.listen(vi.fn(), (bytes) => seen.push(bytes), never);
     await settled();
     expect(rust.calls.map(([command]) => command)).toEqual(['terminal_attach', 'terminal_attach', 'terminal_detach']);
     stopFirst();
@@ -131,11 +140,11 @@ describe('terminalLink', () => {
       throw 'terminal-unknown';
     });
     const problems: unknown[] = [];
-    terminalLink('gone').listen(never, (problem) => problems.push(problem));
+    terminalLink('gone').listen(vi.fn(), never, (problem) => problems.push(problem));
     await settled();
     native.tauri = false;
     const link = terminalLink('t1');
-    link.listen(never, (problem) => problems.push(problem));
+    link.listen(vi.fn(), never, (problem) => problems.push(problem));
     await settled();
     expect(problems).toMatchObject([{ code: 'terminal-unknown' }, { code: 'terminal-not-supported' }]);
     await expect(link.write('a')).rejects.toMatchObject({ code: 'terminal-not-supported' });

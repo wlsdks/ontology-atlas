@@ -6,13 +6,14 @@ import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
-import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
-import { InlineEditable, Surface } from '@/shared/ui';
+import type { StartedTask, StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
+import { IconButton, InlineEditable, Surface } from '@/shared/ui';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { isOpen } from '../../../model/work/work-desk';
 import { FOCUS_CLASS, HANGING_CLASS } from '../work-classes';
+import { useRefusalWords } from '../use-refusal-words';
 import { HeadQuestion } from './HeadQuestion';
 
 /** The name stands here whichever panel is open, on the line of the agent's letters beside the list. */
@@ -23,9 +24,12 @@ export interface TaskHeadProps {
   task: StartedTask;
   name: string;
   isStopping: boolean;
+  /** The stage under it offers to take the task off, beside the reason. */
+  isTakenOffBelow: boolean;
   /** Whether nothing but shells is known to run in it, so that End needs no question. */
   runsNothing: () => Promise<boolean>;
-  onRename: (name: string) => void;
+  /** Why the name was not taken; the list says it as it was kept. */
+  onRename: (name: string) => Promise<StartedWorkRefusal | null>;
   onEnd: () => void;
   onTakeOff: () => void;
   /** The question was answered with staying. */
@@ -34,10 +38,13 @@ export interface TaskHeadProps {
 }
 
 /** The chosen task's name in the title bar, and under it what is done once a task: its branch, another name, its end. */
-export function TaskHead({ task, name, isStopping, runsNothing, onRename, onEnd, onTakeOff, onStay, ref }: TaskHeadProps) {
+export function TaskHead({ task, name, isStopping, isTakenOffBelow, runsNothing, onRename, onEnd, onTakeOff, onStay, ref }: TaskHeadProps) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref: box } = useDismissibleMenu({ closeOnFocusAway: true });
   const [step, setStep] = useState<'rename' | 'end' | null>(null);
+  const [refusal, setRefusal] = useState<StartedWorkRefusal | null>(null);
+  const wordsOf = useRefusalWords();
+  const isRenaming = step === 'rename';
   const choose = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -48,18 +55,31 @@ export function TaskHead({ task, name, isStopping, runsNothing, onRename, onEnd,
   };
   return (
     <div ref={box} className="relative flex min-w-24 flex-initial">
-      {step === 'rename' ? (
-        <InlineEditable
-          value={name}
-          editable
-          allowEmpty
-          startsOpen
-          ariaLabel={t('rename')}
-          dataTestId="work-rename"
-          onSave={onRename}
-          onClosed={() => setStep(null)}
-          className={cn(NAME_CLASS, 'w-80')}
-        />
+      {isRenaming ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <InlineEditable
+            value={name}
+            editable
+            allowEmpty
+            startsOpen
+            ariaLabel={t('rename')}
+            dataTestId="work-rename"
+            onSave={async (typed) => {
+              const why = await onRename(typed);
+              setRefusal(why);
+              if (why) throw new Error(why.is);
+            }}
+            onClosed={() => {
+              setStep(null);
+              setRefusal(null);
+            }}
+            className={cn(NAME_CLASS, 'w-72')}
+          />
+          {/* End stays one press away; the press leaves the focus in the field until the menu takes it. */}
+          <IconButton label={name} data-testid="work-name-menu" aria-haspopup="menu" aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(!open)}>
+            <ChevronDown aria-hidden size={ICON_SIZE.sm} />
+          </IconButton>
+        </div>
       ) : (
         <button
           ref={ref}
@@ -75,14 +95,15 @@ export function TaskHead({ task, name, isStopping, runsNothing, onRename, onEnd,
           <ChevronDown aria-hidden size={ICON_SIZE.sm} className="flex-none text-[color:var(--color-text-tertiary)]" />
         </button>
       )}
+      {refusal ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-1 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{refusal.is === 'tooLong' ? t('nameTooLong', { max: refusal.most, count: refusal.count }) : wordsOf(refusal)}</p> : null}
       <Menu isOpen={open} name={name}>
         <Branch branch={task.branch} />
-        {task.phase.is === 'ready' ? <Item testId="work-rename-press" onChoose={choose(() => setStep('rename'))}>{t('rename')}</Item> : null}
+        {task.phase.is === 'ready' && !isRenaming ? <Item testId="work-rename-press" onChoose={choose(() => setStep('rename'))}>{t('rename')}</Item> : null}
         {isStopping ? (
           <p role="status" data-testid="work-stopping" className="flex min-h-7.5 items-center px-2.25 text-body leading-body text-[color:var(--color-text-secondary)]">{t('stopping')}</p>
         ) : isOpen(task) ? (
           <Item testId="work-end" onChoose={choose(() => void end())}>{t('end')}</Item>
-        ) : (
+        ) : isTakenOffBelow ? null : (
           <Item testId="work-take-off" onChoose={choose(onTakeOff)}>{t('takeOff')}</Item>
         )}
       </Menu>

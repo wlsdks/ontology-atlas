@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { waitFor } from '@/tests/helpers/wait-for';
-import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 
 import en from '../../../../messages/en.json';
 
@@ -77,7 +77,7 @@ vi.mock('./WorkshopPreviewStage', () => ({
 const { WorkStatusPage } = await import('./WorkStatusPage');
 const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
 
-const mount = (search: MonitorSearch = {}) => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={search} /></IntlProvider>);
+const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={search} /></IntlProvider>);
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {

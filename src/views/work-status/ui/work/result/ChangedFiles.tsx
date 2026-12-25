@@ -153,7 +153,7 @@ export function ChangedFiles({ read, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
   if (read.kind === 'read') return read.total.files === 0 ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} {...names} />;
-  const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('fail.notGranted') : read.why === 'no-repository' ? t('fail.noRepository') : t('pane.unread.unreadable');
+  const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('place.notGranted') : read.why === 'no-repository' ? t('place.repositoryNotFound') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 

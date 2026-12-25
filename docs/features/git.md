@@ -283,7 +283,7 @@ with nothing to commit opens the files as they are.
   a concept.
 - **One document's history.** The other commits that changed it are listed under
   it. Pressing one opens that commit on the same document.
-- **Merged worktrees.** One line opens Work's Worktrees.
+- **Merged worktrees.** One line opens the Worktrees of Work.
 
 ### Restoring one document
 

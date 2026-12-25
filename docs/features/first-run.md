@@ -54,6 +54,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
   and Escape return focus to the card that led there. The cards carry no
   separate Preview: the creation step's stage plays what the starter makes;
+- Work, with how many tasks were handed to agents, only while there are any (`StartedWorksLine`);
 - Changes, which needs no folder, and one trust sentence.
 
 **The right stage** draws the active row's last map as domain islands: the

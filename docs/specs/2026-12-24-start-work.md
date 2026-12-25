@@ -139,8 +139,8 @@ read yet", and the file patterns in a repository not ours.
 5. When they press **End**, the programs end. It asks first only while something runs. The row stays with **Continue** and
    `takeOff`, which removes the row and no file and can be put back.
 6. When Claude Code ends by itself, the shell goes on and `agentEnded` stands over it with **Continue**, which opens Claude in
-   a new tab, so nothing in that shell is touched. When Atlas was quit, updated or crashed, the row says `stopped`, and
-   **Continue** opens the same conversation. Plain terminals start fresh.
+   a new tab, so nothing in that shell is touched. When Atlas was quit, updated or crashed, the row says when the work
+   began (`begun`), and **Continue** opens the same conversation. Plain terminals start fresh.
 
 ## The folder
 
@@ -220,7 +220,10 @@ Website: none. Windows and Linux: `macOnly`, with the list and the three views a
 | Claude Code ended by itself | `agentEnded` over the shell | `continue`, or type in the shell |
 | Working, waiting, quiet | Monitor's state, up to 10 s late | open it |
 | No file changed | `pane.none` | nothing to do |
-| Ended; left from an earlier run | `ended`; `stopped`, `stoppedHere` | `continue`, `takeOff` |
+| Ended; of an earlier run | `ended`; `begun` in the row, `resting` in the middle | `continue`, `takeOff` |
+| Its folder is not where it was | `placeWord` in the row, `place` in the middle, one entry each | the one step the words name |
+| A second conversation | `otherConversation`, once the work rests | copy the command that opens it |
+| Kept lines that cannot be read | `lost`, under the list | clear the damaged ones |
 | No commit; Git refused | `fail.noCommit`; `fail.folder`, or `fail.leftover` naming what is left. The text stays | try again |
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
 | Claude Code or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
@@ -247,7 +250,7 @@ follows at once (3b), since a person judges a look on their own work, not in a t
 | Slice | True when it lands | Checks |
 |---|---|---|
 | 1 Terminal | "The terminal" holds in the test window | While a hidden terminal prints 300,000 lines, the shown one echoes each key within 100 ms and the hidden one is whole when shown. Recorded Korean, Japanese and Chinese typing arrives byte for byte. In vim and tmux an arrow, a resize and a copy work. Ending one leaves no program of its own and touches no other |
-| 2a Folder and message | A sentence becomes a folder with an agent that received it | Criteria 1 and 2. With the real Claude Code and a scripted model, from the box: No, then Continue, sends the message once; Continue after a real turn, after Ctrl+Z, and after Claude was killed in its first turn, sends it no second time and starts no second Claude |
+| 2a Folder and message | A sentence becomes a folder with an agent that received it | Criteria 1 and 2. With the real Claude Code and a scripted model, from the box: No, then Continue, offers the words and sends nothing; Continue after a real turn, after Ctrl+Z, and after Claude was killed in its first turn, sends it no second time and starts no second Claude |
 | 2b Work screen | One list; a task's terminals in the middle | Criterion 3. Half a typed line is the same after Map and back. Each door to Sessions opens the list, and `?view=worktrees` opens Worktrees. A planted `git push` wait and a planted command wait each show the question Monitor shows today, with the command and Answer, all whole at 1040 × 720 |
 | 2c Box, End, Quit | A task starts and ends without leaving Atlas | Enter that finishes a syllable does not start. The branch shown is the branch made. End while a program runs asks, and leaves folder and branch. Quit names the right count; afterwards no listed program runs |
 | 3 Coming back, and the rail | After a restart one press goes on | Criterion 4. From a planted two-sentence message with a token in it, the kept line holds only the first sentence, 80 characters at most, the token masked, and no session name |
@@ -370,17 +373,34 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   ten seconds.
 - 2026-12-25: the owner could not tell the screen's parts apart. The list, the task's head and the strips now stand on
   `--color-frame`, lighter than the terminal. The value fits Graphite only, so in slice 3b each theme needs its own.
+- 2026-12-25: No, then Continue, offers the words and sends nothing. Claude Code leaves with status 1 after a No and also at a
+  broken settings file while its conversation exists, so that status proves nothing. Only where no agent was started does
+  Continue still send the message by itself.
 - 2026-12-25: the first half of slice 3 is built: the kept line, Continue after a restart and Rename. The rail waits for the
   second half. `stopped` no longer says when: the owner allowed a start time in the line and no stop time, and after a crash
   nothing on the disk knows it. A line without a conversation id is of a start that Atlas died in, and the next run names
   what it left. The commit a branch began at is read from Git's own history of the branch, so it is not in the line.
+- 2026-12-25: slice 3, the Rust side. A work may have two conversations, and its line holds both. Git leaves a worktree out of
+  its list without a word when it cannot read the entry, so a line goes by itself only when that list is whole, has no such
+  worktree, and nothing stands at the folder.
+- 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token and a `:` or `=` the next word
+  goes. After a space or "is" only one with a digit, a symbol or mixed case goes, so "fix the token refresh bug" stays whole,
+  and a secret that is an ordinary word is not known there. After a mask no word stays that may be the end of the secret. A
+  name the person types is masked the same way.
+- 2026-12-25: slice 3, the screen. A row says when the work began, since nobody saw when it stopped. A moved folder gets the
+  command that moves it back, because Claude Code finds the conversation only in the first place. "Cannot tell" is never
+  worded as gone. What was taken off the list is forgotten as the screen is left, or it would be back after a restart.
+- 2026-12-25: Work is in every build and has the rail's name; the build variable is out. After a restart nothing on this
+  computer tells whether a conversation began, so the row says what Continue does either way. Git lists a folder moved by hand
+  as it lists a deleted one, so its words hold for both. The first screen counts the tasks when no folder is open.
+- 2026-12-25: slice 3 was built twice at the same time, and one build remains: a file per work in `started-work/`, not the one
+  `started-work.json` of the first build, which no release wrote. From the first build stay a line without a conversation,
+  the commit read from Git's history, a name the disk refuses, and no Continue while Claude Code runs in the folder elsewhere.
 - 2026-12-25: the read behind the right pane is built, without a screen (`src-tauri/crates/task-changes`). A branch that took in
   more of the main branch counts from the newest commit of main it has, so main's changes are never the task's. A task in
   the middle of a rebase, a merge or a bisect answers so in place of counts. Two tasks overlap on a concept that cites the files
   of both or on one path; `pane.folderOf` and a folder's name are no overlap. A file under a Git filter, such as Git LFS, is
   named without line counts, because counting them would start the filter.
-- 2026-12-25: the second half of slice 3 is built: the tile, the title and the public words say Work, the build switch is
-  gone, and Windows and Linux keep the Sessions tab under `macOnly`.
 - 2026-12-25: the owner chose one of three drawn directions: list, agent and result, with both side panels foldable. These
   drawing rules are replaced. The terminal stands on the app's darkest ground and the panels one step above it, not the
   reverse. The dot table by code, tests and docs becomes lines added and removed with a bar. The "Asked" lines leave, as the
@@ -398,3 +418,8 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   and a task that main fast-forwarded to shows nothing. Counting a new file's lines means that Atlas opens it. The former
   row of the fourteenth exception already allowed changed paths with line counts and hashes, so this widens nothing; the
   owner was not asked about it in these words.
+- 2026-12-25: that read and the list ask one function where a work's folder stands. The changes of a folder Git lists elsewhere
+  are read there, and one of which nothing can be told is unreadable to the read, never gone.
+- 2026-12-25: what main added to Work stands in the three regions. A row of an earlier run says Stopped, as drawn, not when it
+  began; its stage keeps the sentence, branch and folder it had, quietly under Continue. A terminal Claude Code left, in which a
+  program may still run, stands first among the right panel's. End moved into the menu at the name, which stays beside the field.

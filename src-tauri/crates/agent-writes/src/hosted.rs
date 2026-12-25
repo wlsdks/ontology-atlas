@@ -15,6 +15,10 @@ const SOURCES_FOLDER: &str = "sources";
 /// The folder whose documents Atlas judges by their shape before any other rule.
 const ORGANIZATION_FOLDER: &str = "organization";
 
+mod reads;
+
+pub use reads::PlainCommand;
+
 const EDIT: &str = "edit";
 const RUN: &str = "execute";
 const SWITCH_MODE: &str = "switch_mode";
@@ -27,11 +31,16 @@ pub enum Review {
 }
 
 /// Where the session's own check places the path of the request once links resolve.
-#[wire(input)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placed {
     InVault,
-    /// In a dot folder, in another folder, or nobody judged it.
+    /// In a dot folder of the vault.
+    HiddenInVault,
+    /// In the code folder connected to the vault; of a command, that it only reads there.
+    CodeFolder,
+    /// In the worktree of the fix this session was started for.
+    FixWorktree,
+    /// In another folder, or nobody can tell.
     Elsewhere,
 }
 
@@ -61,7 +70,10 @@ pub struct HostedRequest<'a> {
     pub name_is: ToolName,
     pub kind: Option<&'a str>,
     pub review: Review,
+    /// The first path its arguments name.
     pub path: Option<&'a str>,
+    /// The files it lists beside its arguments.
+    pub listed: &'a [&'a str],
     pub placed: Placed,
     pub arguments: &'a Arguments,
     /// The name the session gave the Atlas server; `None` when it has none.
@@ -72,9 +84,25 @@ pub struct HostedRequest<'a> {
 }
 
 #[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadIn {
+    OpenFolder,
+    CodeFolder,
+}
+
+#[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostedVerdict {
     Asks,
+    /// It changes nothing, so it goes whatever the setting.
+    Reads {
+        place: ReadIn,
+    },
+    /// An edit in the fix's own worktree. It goes by the setting and needs no undo of the turn:
+    /// deleting the worktree takes it back.
+    EditsFix {
+        target: String,
+    },
     /// It would apply, and the turn has removed as many as go without a card.
     AsksOverBudget {
         target: String,
@@ -99,10 +127,19 @@ enum Effect {
 }
 
 impl HostedRequest<'_> {
+    /// The answer the place of its files alone gives, whichever folder is open.
+    pub fn goes_by_its_place(&self) -> Option<HostedVerdict> {
+        let read = self.reads_in().map(|place| HostedVerdict::Reads { place });
+        read.or_else(|| {
+            let target = self.fix_edit()?;
+            Some(HostedVerdict::EditsFix { target })
+        })
+    }
+
     /// What the rule says while Ask before every write is off and the turn can be undone. Both are the
     /// caller's to read once it has this answer: they may change while it is asked. `copies_of` is
     /// asked about the one file an edit names.
-    pub fn verdict(
+    pub fn write_verdict(
         &self,
         opened: &OpenedFolders,
         copies_of: impl FnOnce(&str) -> Copies,
@@ -142,8 +179,7 @@ impl HostedRequest<'_> {
                 effect: Effect::RemovesNothing,
             });
         };
-        // A shell call's title is its command, which may spell a tool's name.
-        if self.kind == Some(RUN) && self.name_is == ToolName::Stated {
+        if self.may_be_a_commands_words() {
             return None;
         }
         let effect = match (self.review, rule_of(tool)?) {
@@ -159,6 +195,11 @@ impl HostedRequest<'_> {
             target: tool.to_string(),
             effect,
         })
+    }
+
+    /// A shell call's title is its command, which may spell a tool's name.
+    fn may_be_a_commands_words(&self) -> bool {
+        self.kind == Some(RUN) && self.name_is == ToolName::Stated
     }
 
     /// The tool of the Atlas server the request names, without its server.
@@ -189,6 +230,28 @@ impl HostedRequest<'_> {
         }
     }
 
+    /// The file an edit in the fix's own worktree changes, when nothing in the request names another.
+    fn fix_edit(&self) -> Option<String> {
+        let is_of_a_server = self.tool.is_some_and(|tool| tool.starts_with("mcp__"));
+        if self.review != Review::Permission
+            || self.kind != Some(EDIT)
+            || self.placed != Placed::FixWorktree
+            || is_of_a_server
+        {
+            return None;
+        }
+        let path = self
+            .path
+            .filter(|path| path.starts_with('/') && !climbs(path))?;
+        let names_it = path_arguments(self.arguments).all(|told| told.as_str() == Some(path));
+        let file = path.rsplit('/').next().filter(|file| !file.is_empty())?;
+        (names_it && self.lists_only(path)).then(|| file.to_string())
+    }
+
+    fn lists_only(&self, path: &str) -> bool {
+        self.listed.iter().all(|listed| *listed == path)
+    }
+
     /// An edit of a plain Markdown file in the vault, by a tool of the agent's own.
     fn vault_edit(&self, opened: &OpenedFolders) -> Option<String> {
         let is_of_a_server = self.tool.is_some_and(|tool| tool.starts_with("mcp__"));
@@ -200,7 +263,9 @@ impl HostedRequest<'_> {
         {
             return None;
         }
-        let path = self.path.filter(|path| !climbs(path))?;
+        let path = self
+            .path
+            .filter(|path| !climbs(path) && self.lists_only(path))?;
         let root = opened.vault().trim_end_matches('/');
         if !root.starts_with('/') {
             return None;

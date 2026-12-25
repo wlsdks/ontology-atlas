@@ -29,7 +29,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         chosen={null}
         isNewShown={false}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
         changesOf={() => changes}

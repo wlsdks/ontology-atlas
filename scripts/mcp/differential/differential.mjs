@@ -23,7 +23,7 @@
  * servers must be equal. Exit 1 on any other difference, and on a declared entry that no longer
  * differs.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,7 +101,10 @@ function casesWithPlatformEntries(repoRoot) {
 async function main() {
   const { flags, values } = parseArguments(process.argv.slice(2));
   // Every run reaches its folders through a link, as the goldens' macOS temporary folder was (`work-folder.mjs`).
-  const workRoot = reachThroughLink(values['work-dir'] ?? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-')));
+  const ownFolder = values['work-dir'] === undefined ? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-')) : null;
+  // Every way out of `main` ends the process, so the folder goes as it does: a run made tens of thousands of files.
+  if (ownFolder) process.on('exit', () => rmSync(ownFolder, { recursive: true, force: true }));
+  const workRoot = reachThroughLink(values['work-dir'] ?? ownFolder);
   const loaded = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
   const selected = flags.has('file-system-only') ? fileSystemCases(loaded, casesWithPlatformEntries(repoRoot)) : loaded;
   // A declared entry is judged stale only for a case that ran, so a shard checks its own cases alone.
@@ -127,7 +130,7 @@ async function main() {
     process.exit(manifestProblems.length > 0 ? 1 : 0);
   }
 
-  const common = { repoRoot, workRoot, cases, values, flags, concurrency: Number(values.concurrency ?? 4) };
+  const common = { repoRoot, workRoot, cases, values, flags, concurrency: Number(values.concurrency ?? Math.min(8, Math.max(4, os.availableParallelism()))) };
   const live = values.b !== undefined || flags.has('ko-vs-en');
   const code = live ? await comparePair(common, values, flags) : await runGoldens(common);
   process.exit(code > 0 || manifestProblems.length > 0 ? 1 : 0);

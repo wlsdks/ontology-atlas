@@ -40,7 +40,7 @@ test.describe("Work at 1040 x 720", () => {
     const nowMs = Date.now();
     const [works, asks, stopped] = withSample(FIVE.slice(0, 3).map(inAtlas), 502, { state: "waitingAnswer", question: QUESTION, subagents: [] });
     const world = monitorWorld(nowMs, [works!, asks!]);
-    await openWorkStatus(page, world.rows, world.activity, { ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works!), taskOf(nowMs, asks!), stoppedTaskOf(nowMs, stopped!)] });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works!), taskOf(nowMs, asks!), stoppedTaskOf(nowMs, stopped!)] });
     await expect(workRows(page)).toHaveCount(3);
 
     await page.getByTestId("work-new").click();
@@ -71,7 +71,7 @@ test.describe("Work at 1040 x 720", () => {
     const nowMs = Date.now();
     const works = inAtlas(FIVE[0]!);
     const world = monitorWorld(nowMs, [works]);
-    await openWorkStatus(page, world.rows, world.activity, { ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works)] });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works)] });
     await workRows(page).first().getByRole("button").first().click();
     await expect(page.getByTestId("work-list")).toBeVisible();
     await expect(page.getByTestId("work-result")).toHaveCount(0);
@@ -93,7 +93,7 @@ test.describe("Work at 1440 x 900", () => {
     const works = inAtlas(FIVE[0]!);
     const world = monitorWorld(nowMs, [works]);
     const terminals = [{ id: "agent", kind: "claude" as const, isRunning: true, agent: { is: "running" as const } }, { id: "plain", kind: "shell" as const, isRunning: true, agent: null }];
-    await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, tasks: [taskOf(nowMs, works, { terminals })] });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1440, height: 900, sessions: world.sessions, tasks: [taskOf(nowMs, works, { terminals })] });
     await workRows(page).first().getByRole("button").first().click();
     for (const place of ["work-agent", "work-terminals"]) await expect(page.getByTestId(place).locator("canvas").first()).toBeVisible();
     const typed = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_write");

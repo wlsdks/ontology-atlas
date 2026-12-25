@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { LoadGroup, LoadRead, LoadTool, PortRow, SessionLoad } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { FIVE, monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
-import { openView, openWorkStatus, type OpenOptions } from "./work-status-bridge";
+import { openWorkStatus, type OpenOptions } from "./work-status-bridge";
 
 const GB = 1024 ** 3;
 
@@ -131,8 +131,7 @@ export const withLoad = (load: LoadRead, patch: Partial<LoadRead>): LoadRead => 
 export async function openResources(page: Page, load: LoadRead, options: OpenOptions & { samples?: readonly SampleSession[] } = {}) {
   const { samples = FIVE, ...rest } = options;
   const world = monitorWorld(Date.now(), samples);
-  await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load, ...rest });
-  await openView(page, "resources");
+  await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load, view: "resources", ...rest });
   await page.getByTestId("monitor-port").first().waitFor();
   // The disk's answer comes after the ports and settles how far down they stand.
   await page.getByTestId("monitor-disk-pending").waitFor({ state: "detached" });

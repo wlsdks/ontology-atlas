@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { LoadRead, StepTrailRead, ToolUseStep, TrailStep } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { FIVE, monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
-import { openView, openWorkStatus, setHidden, setLoad, setTrail, type OpenOptions } from "./work-status-bridge";
+import { openWorkStatus, setHidden, setLoad, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /** Fifteen invented minutes of a computer with 18 cores and 64 GB, on the page's own paused clock. */
 
@@ -107,7 +107,7 @@ export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | 
   hidden?: readonly [fromAgoS: number, toAgoS: number];
 }
 
-/** Opens Timeline and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
+/** Opens Monitor on Timeline and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
 export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900, loadOf = (agoS) => loadAt(agoS, samples), hidden, ...options }: TimelineOptions = {}) {
   const startMs = END_MS - (recordedS + SAMPLE_S) * 1000;
   await page.clock.install({ time: startMs - OPENS_WITHIN_MS });
@@ -118,9 +118,8 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
     if (activity) activity.commits = agosS.map((agoS, index) => ({ hash: `${sample.pid}c${index}`, subject: "fix(walk): keep the first step in view", at: Math.floor(END_MS / 1000) - agoS }));
   }
   const sessions = world.sessions.map((session, index) => ({ ...session, toolUses: usesOf(index, END_MS) }));
-  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, width: 1440, height: 900, ...options });
+  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, view: "timeline", width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
-  await openView(page, "timeline");
   await expect(page.getByTestId("timeline-chart")).toBeVisible();
   await page.clock.pauseAt(startMs + 1000);
   if (hidden) {

@@ -11,6 +11,7 @@ import type { ListRow } from '../sessions/list-layout';
 import { LiveStepLine } from '../sessions/StepLine';
 import { useAge } from '../sessions/use-age';
 import { useSecondsSince } from './use-seconds-since';
+import { lostPlaceOf, usePlaceWords } from './use-place-words';
 import { runsElsewhere, waitsForPerson } from './work-rows';
 
 /** Letters of the code face, 6px each, that the line has room for. */
@@ -54,16 +55,23 @@ function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; n
 }
 
 /** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, chosen, isStopping, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; chosen: boolean; isStopping: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+export function TaskState({ task, session, chosen, isStopping, stayedListed, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
   const t = useTranslations('workStatus');
   const question = useAskQuestion();
+  const placeWords = usePlaceWords();
   const ink = chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
+  const elsewhere = task && runsElsewhere(task, session) ? session : null;
   const said = () => {
+    if (stayedListed) return t('startWork.stayedListed');
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
-    if (task && hasEnded(task) && !runsElsewhere(task, session)) {
+    if (task && hasEnded(task)) {
+      const lost = lostPlaceOf(task);
+      if (lost) return placeWords(task, lost).short;
+      // Its program runs on, so one that rests has not finished.
+      if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} ink={ink} nowMs={nowMs} /> : t('startWork.runs');
       return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (task && spell.doing === 'starts') return spell.sinceMs !== null && nowMs - spell.sinceMs >= LOADS_WITHIN_MS ? t('startWork.lookThere') : t('startWork.starting');

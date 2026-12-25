@@ -3,7 +3,7 @@ import { chooseDesktopFolder, installDesktopRailRuntime } from "../desktop-rail-
 import { waitForMapStill } from "../settle";
 import { READY_AGENT, openMapOnApp } from "../map/open-map-on-app";
 import { storefrontSampleFiles } from "../map/storefront-sample-files";
-import { openView, openWorkStatus, working, CLAUDE } from "../work-status-bridge";
+import { openWorkStatus, working, CLAUDE } from "../work-status-bridge";
 
 /** One Escape closes the innermost open layer, and nothing behind it hears the press. */
 
@@ -161,8 +161,7 @@ test("the concept sets list closes alone and hands the keyboard back", async ({ 
 });
 
 test("What this screen reads hands the keyboard back to its button", async ({ page }) => {
-  await openWorkStatus(page, [working("feat/one", CLAUDE)]);
-  await openView(page, "worktrees");
+  await openWorkStatus(page, [working("feat/one", CLAUDE)], {}, { view: "worktrees" });
   const opener = page.getByTestId("work-status-reads-open");
   await opener.focus();
   await page.keyboard.press("Enter");

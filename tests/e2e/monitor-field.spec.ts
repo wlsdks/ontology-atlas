@@ -1,21 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LARGE, SMALL, layOut, lightsOf, pathsOf, workOf, type LaidOut, type Lit } from "./monitor-field-fixture";
-import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
+import { FIVE, monitorWorld, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { askedOf, bridgeCalls, failOnConsoleNoise, openWorkStatus, setField, setHidden, setLights } from "./work-status-bridge";
 
 /**
- * The field of files on Linux's Sessions tab, with the bridge stubbed: the page's half of
+ * The field of files on the Sessions tab, which Linux has and a Mac does not: it lights the files not committed. With the bridge stubbed: the page's half of
  * criterion 5 of `docs/specs/2026-12-22-work-monitor.md`. What is lit, named and glowing is proven
- * in `src/views/work-status/ui/sessions/field`, how often Rust is asked in `use-field.test.tsx`.
- * Atlas reads no steps on Linux, so only files not committed are lit, by the agent of their worktree.
+ * in `src/views/work-status/ui/sessions/field`, and how often Rust is asked in `use-field.test.tsx`.
  */
 
 const WALK = "fix-first-use-walk";
 const SPEC = "docs-session-list-spec";
+const SECOND = FIVE[1]!.branch.replaceAll("/", "-");
 const WHO = FIVE.slice(0, 4).map(({ pid, branch }) => ({ pid, worktreeId: branch.replaceAll("/", "-") }));
-/** What is lit without steps: the files of `workOf` that a worktree has not committed. */
-const uncommittedOf = (paths: readonly string[]): Lit[] => workOf(paths, WHO).filter(({ uncommitted }) => uncommitted!.length > 0).map(({ path, uncommitted }) => ({ path, uncommitted }));
 /** Files the first session's row lists, one of them past the first ten. */
 const [NEAR, FAR] = ["src/widgets/walk/view/walk-part-2.ts", "src/widgets/walk/view/walk-part-25.ts"];
 const LISTED = [NEAR, FAR, ...pathsOf(SMALL)];
@@ -25,11 +23,11 @@ const lights = (page: Page) => page.getByTestId("field-lights");
 const card = (page: Page) => page.getByTestId("field-card");
 const rowOf = (page: Page, name: string) => page.getByTestId("monitor-row").filter({ hasText: name });
 
-/** Opens the Sessions tab, tall enough that the fixture's layout has room for the smallest folder, on `samples`, over a field that is laid out for its pane. */
-async function openField(page: Page, paths: readonly string[], lit: (nowMs: number) => Lit[]): Promise<LaidOut> {
+/** Opens Monitor at 1440 x 940 on `samples`, over a field that is laid out for its pane. */
+async function openField(page: Page, paths: readonly string[], lit: (nowMs: number) => Lit[], { samples = FIVE, width = 1440, height = 940 }: { samples?: readonly SampleSession[]; width?: number; height?: number } = {}): Promise<LaidOut> {
   const nowMs = Date.now();
-  const world = monitorWorld(nowMs, FIVE);
-  await openWorkStatus(page, world.rows, world.activity, { system: "linux", width: 1440, height: 940 });
+  const world = monitorWorld(nowMs, samples);
+  await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width, height });
   const laid = await layAnew(page, paths, 50);
   await setLights(page, lightsOf(laid, lit(nowMs), nowMs));
   await readAgain(page);
@@ -73,12 +71,12 @@ const near = async (page: Page, laid: LaidOut, path: string) => {
 };
 const askedNames = (page: Page) => askedOf(page, "work_status_field_names");
 
-test.describe("the field of files", () => {
+test.describe("Monitor's field of files", () => {
   failOnConsoleNoise();
 
   test("asks for the name of the grey dot under the pointer, and for no other", async ({ page }) => {
     const paths = pathsOf(LARGE);
-    const lit = uncommittedOf(paths);
+    const lit = workOf(paths, WHO).filter(({ uncommitted }) => uncommitted!.length > 0);
     const laid = await openField(page, paths, () => lit);
     await expect(lights(page)).toHaveAttribute("data-lit", String(new Set(lit.map(({ path }) => path)).size));
     expect(await askedNames(page)).toEqual([]);
@@ -90,15 +88,12 @@ test.describe("the field of files", () => {
     await pointAt(page, laid, lit.find(({ uncommitted }) => uncommitted!.length > 1)!.path);
     await expect(card(page)).toBeVisible();
     await expect(page.getByTestId("field-dot-name")).toHaveCount(0);
-    const asked = await askedNames(page);
-    // A development build mounts the name twice, and each mount asks.
-    expect(asked.length).toBeGreaterThan(0);
-    for (const each of asked) expect(each).toEqual({ repositoryPath: expect.any(String), generation: 50, dot: laid.dotOf.get(grey) });
+    expect(await askedNames(page)).toEqual([{ repositoryPath: expect.any(String), generation: 50, dot: laid.dotOf.get(grey) }]);
   });
 
   test("rings each file changed in two worktrees, and lists them with both branches", async ({ page }) => {
     const paths = pathsOf(LARGE);
-    await openField(page, paths, () => uncommittedOf(paths));
+    await openField(page, paths, () => workOf(paths, WHO));
     await expect(lights(page)).toHaveAttribute("data-twice", "7");
     const see = page.getByRole("button", { name: "See 7 files" });
     await see.click();
@@ -125,9 +120,9 @@ test.describe("the field of files", () => {
 
   test("shows one session's lights while its row is under the pointer, and all again after", async ({ page }) => {
     const paths = pathsOf(SMALL);
-    await openField(page, paths, () => [{ path: paths[10]!, uncommitted: [[WALK, 90]] }, { path: paths[90]!, uncommitted: [[SPEC, 100]] }, { path: paths[150]!, uncommitted: [[SPEC, 120]] }]);
+    await openField(page, paths, () => [{ path: paths[10]!, uncommitted: [[WALK, 90]] }, { path: paths[90]!, uncommitted: [[SECOND, 100]] }, { path: paths[150]!, uncommitted: [[SECOND, 120]] }]);
     await expect(lights(page)).toHaveAttribute("data-lit", "3");
-    await rowOf(page, "docs/session-list-spec").hover();
+    await rowOf(page, "A long session name").hover();
     await expect(field(page)).toHaveAttribute("data-only", "k2");
     await expect(lights(page)).toHaveAttribute("data-lit", "2");
     await page.mouse.move(2, 890);
@@ -140,7 +135,7 @@ test.describe("the field of files", () => {
     const { x, y } = await placeOf(page, laid, FAR);
     await page.mouse.click(x, y);
     const file = (path: string) => page.locator(`[data-testid=monitor-opened-file][data-file="${path}"] button`);
-    await expect(rowOf(page, "fix/first-use-walk").getByTestId("monitor-opened")).toBeVisible();
+    await expect(rowOf(page, "First use, step by step").getByTestId("monitor-opened")).toBeVisible();
     await expect(file(FAR)).toHaveAttribute("aria-pressed", "true");
     await expect(file(FAR)).toBeInViewport();
     await page.mouse.move(2, 890);
@@ -151,9 +146,19 @@ test.describe("the field of files", () => {
     await expect(file(NEAR)).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("draws a command whole where it fits, on a page zoomed for a large window", async ({ page }) => {
+    // 7.8 px a character: 55 fit the 442 px of the list's line, and would not at 1.1 times the width.
+    const command = "pnpm vitest --run --reporter=dot --bail=1 --shard=12/40";
+    const samples = withSample(FIVE, 501, { steps: [{ words: command.split(" "), startedAgoS: 5, endedAgoS: null }], files: [] });
+    await openField(page, pathsOf(SMALL), () => [], { samples, width: 2400, height: 1500 });
+    const line = rowOf(page, "First use, step by step").getByText(command, { exact: true });
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), "the list cuts nothing off").toBe(true);
+  });
+
   test("drops the lights of an older field, whose dots were other files", async ({ page }) => {
     const paths = pathsOf(SMALL);
-    await openField(page, paths, () => [{ path: paths[10]!, uncommitted: [[WALK, 90]] }, { path: paths[90]!, uncommitted: [[SPEC, 100]] }]);
+    await openField(page, paths, () => [{ path: paths[10]!, uncommitted: [[WALK, 90]] }, { path: paths[90]!, uncommitted: [[SECOND, 100]] }]);
     await expect(lights(page)).toHaveAttribute("data-lit", "2");
     const more = [...paths, "app/panels/added.ts"];
     const next = await layAnew(page, more, 51);
@@ -221,7 +226,7 @@ for (const motion of ["no-preference", "reduce"] as const) {
     expect(await paintsIn(4_000), "a glow that stands").toBe(0);
 
     const before = await paints();
-    await setLights(page, lightsOf(laid, [{ path: paths[10]!, uncommitted: [[WALK, 25]] }, { path: paths[90]!, uncommitted: [[SPEC, 0]] }], await pageNow(), 2));
+    await setLights(page, lightsOf(laid, [{ path: paths[10]!, uncommitted: [[WALK, 25]] }, { path: paths[90]!, uncommitted: [[SECOND, 0]] }], await pageNow(), 2));
     // The next beat reads it, within five seconds of the page's clock.
     for (let beat = 0; beat < 24 && (await lights(page).getAttribute("data-lit")) !== "2"; beat += 1) await run(250);
     await expect(lights(page)).toHaveAttribute("data-lit", "2");

@@ -130,8 +130,6 @@ export interface BridgeCalls {
 export type CommandLineAnswer = Pick<CommandLineRead, "line" | "push">;
 
 export interface OpenOptions {
-  /** The system Rust answers for; macOS by default. On Linux it tells each agent's program and worktree, and no session list, step, file pulse or load, so those options count for nothing. */
-  system?: "macos" | "linux";
   /** The first answer of the file-change pulse; `null` answers as a system without one. */
   pulse?: FilePulseRead | null;
   /** The first load sample; `{ kind: "unknown", why: "no-source" }` answers as a system without load. */
@@ -156,6 +154,10 @@ export interface OpenOptions {
   over?: boolean;
   width?: number;
   height?: number;
+  /** The tab the page opens on; Sessions by default. */
+  view?: "timeline" | "resources" | "worktrees";
+  /** Linux has the Sessions tab, a Mac has Work in its place. Figures come from `load` on both. */
+  system?: "macos" | "linux";
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
@@ -169,12 +171,12 @@ interface InitArgs {
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
   buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
-  sessionStatus: AgentSessionsReadStatus;
   tasks: StartedTask[];
   changes: StartedWorkChangesOutput;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
+  system: "macos" | "linux";
   monitor: MonitorAnswers;
 }
 
@@ -190,28 +192,27 @@ const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => (
  * calls this alone before it.
  */
 export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
-  const isLinux = options.system === "linux";
   const args: InitArgs = {
     readStatus: options.readStatus ?? "ready",
     initial: rows,
     reads: activity,
-    pulse: isLinux ? null : options.pulse !== undefined ? options.pulse : { worktrees: {} },
-    load: isLinux ? { kind: "unknown", why: "no-source" } : options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
+    pulse: options.pulse !== undefined ? options.pulse : { worktrees: {} },
+    load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
-    sessions: isLinux ? [] : (options.sessions ?? []),
-    sessionStatus: isLinux ? "unsupported" : "read",
+    sessions: options.sessions ?? [],
     tasks: options.tasks ?? [],
     changes: options.changes ?? noChanges(options.tasks ?? []),
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
-    monitor: { ...monitorAnswers(), ...(isLinux ? { trail: null } : null) },
+    system: options.system ?? "macos",
+    monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionStatus, tasks, changes, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
-    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus, pulse, load, buildOutput };
+    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
@@ -366,7 +367,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       build_output_read: () => structuredClone(state.buildOutput),
-      build_output_rule_news: () => ({ shortFreeBytes: null, gainedBytes: 0 }),
+      build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");
         return null;
@@ -424,12 +425,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const read = state.activity[worktreeId];
         return read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null;
       },
-      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
+      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : system === "linux" ? { kind: "unknown", why: "no-source" } : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
+      started_work_lost: () => ({ is: "done", value: [] }),
       started_work_changes: () => structuredClone(changes),
       started_work_preview: ({ branch }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
@@ -572,9 +574,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   await seedFirstRunSeen(page);
-  await installWorkStatusBridge(page, rows, activity, options);
+  await installWorkStatusBridge(page, rows, activity, { system: options.view ? "macos" : "linux", ...options });
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
-  await page.goto(`/${options.locale ?? "en"}/work-status/`);
+  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
   await page.getByTestId("work-status-choose").click();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);

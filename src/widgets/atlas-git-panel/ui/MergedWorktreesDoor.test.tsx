@@ -22,7 +22,7 @@ afterEach(() => {
   native.readWorkStatus.mockReset();
 });
 
-it("opens Worktrees with how many merged worktrees are left", async () => {
+it("opens the Worktrees of Work with how many merged worktrees are left", async () => {
   read("merged", "merged", "ahead", "merged");
   draw();
   const door = await screen.findByTestId("atlas-git-merged-worktrees");

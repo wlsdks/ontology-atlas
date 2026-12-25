@@ -66,7 +66,7 @@ The app lists every outbound path in Settings, under **Privacy · data** ›
 | Search-by-meaning model download | When you press it | huggingface.co | No |
 | External model review | When you press it | api.typesafe.ai | What you send |
 | Coding agent installs | When you press it | nodejs.org, npm registry | No |
-| ACP adapter packages | When you press it | npm registry, PyPI | No |
+| Agent connector downloads | When you press it | npm registry, PyPI | No |
 | GitHub PR descriptions | When you press it | api.github.com | No |
 | Git push, pull and fetch | When you press it | Your Git remote | What you send |
 | MCP servers you add to the folder | When an agent uses them | Their addresses | Sent by the agent |

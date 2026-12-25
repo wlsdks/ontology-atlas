@@ -10,6 +10,7 @@ use atlas_contract::{Budget, Late, Reading, Why};
 use build_output::KeepFree;
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
+use started_work::StartedWork;
 
 use crate::acp::session::{AcpSessions, HostedAgent};
 
@@ -29,6 +30,8 @@ pub(super) trait AtlasAgents: Send + Sync {
     fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
     fn ended_lately(&self) -> Vec<ProcessKey>;
+    /// The folder and id of each task Atlas started whose terminal it holds open now.
+    fn open_task_folders(&self) -> Vec<(PathBuf, String)>;
 }
 
 impl<R: Runtime> AtlasAgents for AppHandle<R> {
@@ -39,6 +42,34 @@ impl<R: Runtime> AtlasAgents for AppHandle<R> {
     fn ended_lately(&self) -> Vec<ProcessKey> {
         self.state::<AcpSessions>().ended_lately()
     }
+
+    fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+        // A system without terminals lists no task.
+        let started = self.try_state::<StartedWork>();
+        let tasks = started
+            .and_then(|work| work.list().ok())
+            .unwrap_or_default();
+        folders_of_open(tasks.into_iter().map(|task| TaskHeld {
+            terminals_run: task.terminals.iter().map(|one| one.is_running).collect(),
+            folder: task.folder,
+            id: task.id.to_string(),
+        }))
+    }
+}
+
+/// What decides whether a started task's folder is looked at for sessions.
+pub(super) struct TaskHeld {
+    pub(super) folder: PathBuf,
+    pub(super) id: String,
+    /// Whether each of its terminals still runs.
+    pub(super) terminals_run: Vec<bool>,
+}
+
+/// A task whose terminals have all ended, or that has none, is still listed; its folder is left alone.
+pub(super) fn folders_of_open(tasks: impl IntoIterator<Item = TaskHeld>) -> Vec<(PathBuf, String)> {
+    let is_open = |task: &TaskHeld| task.terminals_run.contains(&true);
+    let open = tasks.into_iter().filter(is_open);
+    open.map(|task| (task.folder, task.id)).collect()
 }
 
 /// What Running's reads need of the app, so none of them names it.
@@ -81,6 +112,10 @@ impl Running {
 
     pub(super) fn hosted_agents(&self) -> Vec<HostedAgent> {
         self.agents.hosted_agents()
+    }
+
+    pub(super) fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+        self.agents.open_task_folders()
     }
 
     pub(super) fn agent_pids(&self) -> Vec<u32> {

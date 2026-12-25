@@ -28,15 +28,16 @@ export const rules = [
   },
   {
     order: 135,
-    // The gate measures the release program, so the build comes first in the same command. Any
-    // crate the program links can grow it, so every crate selects it, as rule 460 does, with the
-    // workspace manifest and lockfile that fix what it links and with which features.
+    // The gate measures the release program, so the build comes first in the same command. A manifest or
+    // the lockfile selects it: a dependency can add megabytes. A crate's source does not: it adds
+    // kilobytes, and the system nearest the ceiling is Linux, which the full set measures for a release
+    // (`docs/improvements/checks/the-program-is-weighed-when-its-dependencies-change.md`).
     command: 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check',
     reason: 'the Rust MCP program or its program-size gate changed; the release program must stay within its ceiling',
     matches: [
       /^scripts\/mcp\/program-size\//,
       /^scripts\/lib\/packaging\/mcp-binary\.mjs$/,
-      /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|build\.rs|src\/|surface\/)/,
+      /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|build\.rs)$/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,
     ],
   },

@@ -1,6 +1,5 @@
 //! What Git and the disk say of a project before a task is started in it.
 
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -23,9 +22,6 @@ const LOOK_FOR_IGNORED: Duration = Duration::from_secs(2);
 pub(crate) struct Project {
     /// The top of the checkout the person asked in.
     pub(crate) top: PathBuf,
-    /// The main checkout where the person granted it, else `top`: a linked one may be removed before
-    /// the task is over.
-    pub(crate) lasting: PathBuf,
     /// The Git folder that every worktree of the project shares; it tells one project from another.
     pub(crate) shared: PathBuf,
     /// Where the project's worktrees stand: `<main checkout>-worktrees`.
@@ -43,13 +39,18 @@ pub(crate) struct Project {
 /// A checkout the person granted, and the repository it belongs to.
 pub(crate) struct Checkout {
     pub(crate) top: PathBuf,
-    pub(crate) shared: PathBuf,
+    shared: PathBuf,
     is_linked: bool,
     pub(crate) git: Git,
     pub(crate) folders: Vec<ListedFolder>,
 }
 
 impl Checkout {
+    /// The Git folder that every worktree of the repository shares.
+    pub(crate) fn shared(&self) -> &Path {
+        &self.shared
+    }
+
     /// The checkout `asked` is in. Its top has to be granted itself, and known to the repository it
     /// names: the one line of a `.git` file may name any repository on this computer.
     pub(crate) fn granted(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
@@ -83,32 +84,14 @@ impl Checkout {
             folders,
         })
     }
-
-    /// The worktree of a task: the one at `folder`, else the one its branch is in after a move. Git
-    /// lists the main checkout first, which is no task's.
-    pub(crate) fn worktree_of(&self, folder: &Path, branch: &str) -> Option<&ListedFolder> {
-        let linked = self.folders.get(1..).unwrap_or_default();
-        let is_it = |one: &&ListedFolder| one.path == folder || is_same_folder(&one.path, folder);
-        linked.iter().find(is_it).or_else(|| {
-            linked
-                .iter()
-                .find(|one| one.branch.as_deref() == Some(branch))
-        })
-    }
-
-    /// Git leaves out the worktrees whose records it may not read, and says nothing of it.
-    pub(crate) fn could_list_every_worktree(&self) -> bool {
-        let records = ProbeFolder::open(&self.shared).and_then(|shared| shared.list("worktrees"));
-        records.map_or_else(|error| error.kind() == ErrorKind::NotFound, |_| true)
-    }
 }
 
-fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
+pub(crate) fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
     git.line(&["rev-parse", "--path-format=absolute", what])
         .map(PathBuf::from)
 }
 
-fn top_of(git: &Git) -> Option<PathBuf> {
+pub(crate) fn top_of(git: &Git) -> Option<PathBuf> {
     absolute(git, "--show-toplevel")
 }
 
@@ -149,14 +132,8 @@ impl Project {
         }
         let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
         let (branches, namesakes) = names(&git).ok_or(Refusal::NoRepository)?;
-        let lasting = if (settings.is_granted)(&main) {
-            main
-        } else {
-            top.clone()
-        };
         Ok(Self {
             top,
-            lasting,
             shared,
             beside,
             from,
@@ -216,7 +193,7 @@ fn beside(main: &Path) -> Option<PathBuf> {
 
 /// The checkout a linked worktree belongs to: Git lists it first. A bare repository has none, and
 /// for a submodule Git lists its Git folder there.
-fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
+pub(crate) fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
     let first = folders.first().filter(|folder| !folder.is_bare)?;
     let top = top_of(&Git::at(&first.path, (settings.environment)()))?;
     is_repository_top_of(&top, &first.path).then_some(top)

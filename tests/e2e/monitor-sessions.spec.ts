@@ -59,7 +59,7 @@ async function runFor(page: Page, ms: number) {
 
 async function openSessions(page: Page, samples: readonly SampleSession[], options: { nowMs?: number; load?: LoadAnswer; height?: number } = {}) {
   const world = monitorWorld(options.nowMs ?? Date.now(), samples);
-  await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, ...(options.load === undefined ? {} : { load: options.load }), width: 1440, height: options.height ?? 900 });
+  await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, ...(options.load === undefined ? {} : { load: options.load }), width: 1440, height: options.height ?? 900 });
   await expect(page.getByTestId("work-elsewhere").or(workRows(page)).first()).toBeVisible();
   await pointerAway(page);
 }
@@ -73,7 +73,7 @@ test.describe("Work's agents", () => {
     const nowMs = Date.now();
     const samples = FIVE.map(inAtlas);
     const world = monitorWorld(nowMs, samples);
-    await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, tasks: samples.map((sample) => taskOf(nowMs, sample)), width: 1440, height: 900 });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, tasks: samples.map((sample) => taskOf(nowMs, sample)), width: 1440, height: 900 });
     await expect(workRows(page)).toHaveCount(5);
     // Until a task stands open, the first wait to be read opens its own.
     await expect(page.getByTestId("work-task")).toBeVisible();
@@ -219,7 +219,7 @@ test.describe("Work's agents", () => {
     const [gone, stays] = [FIVE[0]!, FIVE[4]!];
     const worktreeId = gone.branch.replaceAll("/", "-");
     const world = monitorWorld(nowMs, [gone, stays]);
-    await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 1440, height: 900 });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, width: 1440, height: 900 });
     const line = { words: ["cat", "src/kept.ts"], description: null, scriptLines: null, kind: null };
     const file = { worktreeId, path: "src/kept.ts", act: "read" as const };
     await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false, files: [file] }] }] });

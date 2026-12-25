@@ -83,7 +83,7 @@ Also in a code folder:
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
 - **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
 - **Needs you** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [Needs you](docs/features/for-you.md)
-- **Work** starts a task from one sentence: on a Mac it makes a folder and a branch beside your project and opens Claude Code there, and after a restart you go on with one press. It also shows which agent needs you, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet. Press `g` then `w`. [Work](docs/features/work-status.md)
+- **Work** is where you hand a task to Claude Code in a folder and branch of its own (on a Mac), and see which agent needs you, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet. Press `g` then `w`. [Work](docs/features/work-status.md)
 
 ### FDE: a map of a customer's organization
 
