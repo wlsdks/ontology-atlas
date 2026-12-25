@@ -559,7 +559,7 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     let slug = call.slug.as_str();
     let new_kind = &call.new_kind;
     let view = VaultView::read(permit)?;
-    let canonical_old = view.resolve(slug)?;
+    let canonical_old = view.references().slug_of(slug)?;
     require_not_reserved(
         view.document(canonical_old.as_deref().unwrap_or(slug)),
         "rename_concept",

@@ -49,16 +49,8 @@ impl<'p> VaultView<'p> {
             .find(|document| document.slug() == slug)
     }
 
-    /// The slug `name` means: a slug exactly as typed, then the disk's spelling of the name, then the
-    /// rule every reference follows. A name that means two documents is refused rather than guessed.
-    pub fn resolve(&self, name: &str) -> Result<Option<String>, ToolError> {
-        ReferenceIndex::new(self.documents())
-            .resolve_typed(self.root, name)
-            .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))
-    }
-
-    /// A resolver for the references a node already holds: it never refuses, so a reference that
-    /// is ambiguous matches nothing.
+    /// What each name means in this vault. O(documents), so a call that resolves several names asks
+    /// once.
     pub fn references(&self) -> ReferenceNames<'_> {
         ReferenceNames {
             lookup: ReferenceIndex::new(self.documents()),
@@ -109,6 +101,19 @@ pub struct ReferenceNames<'a> {
     root: &'a VaultRoot,
 }
 
+impl ReferenceNames<'_> {
+    /// The slug a name in a call means: a slug exactly as typed, then the disk's spelling of the
+    /// name, then the rule every reference follows. A name that means two documents is refused
+    /// rather than guessed.
+    pub fn slug_of(&self, name: &str) -> Result<Option<String>, ToolError> {
+        self.lookup
+            .resolve_typed(self.root, name)
+            .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))
+    }
+}
+
+/// For the references a node already holds: it never refuses, so a reference that is ambiguous
+/// matches nothing.
 impl NameResolver for ReferenceNames<'_> {
     fn resolve(&self, name: &str) -> Option<String> {
         self.lookup.resolve_typed(self.root, name).ok().flatten()
