@@ -1,4 +1,4 @@
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 
 use crate::acp::conversations::Conversations;
@@ -43,6 +43,10 @@ impl Performs<AgentEnd> for Conversations {
     type Target = AgentEndTarget;
     type Seen = ProgramSeen;
 
+    /// What the agent runs may be what fills the disk. The one act that says so.
+    const ONLY_TAKES_AWAY: Option<EffectOf<AgentEnd, Self, LineFollows>> =
+        Some(|conversations, cleared| conversations.end(cleared.target()));
+
     fn offer(&self, input: AgentEndInput, _: &Budget) -> OfferOf<AgentEnd, Self> {
         let target = AgentEndTarget {
             conversation: input.conversation.as_str().to_string(),
@@ -68,7 +72,19 @@ impl Performs<AgentEnd> for Conversations {
         &self,
         cleared: Cleared<'_, AgentEndTarget, ProgramSeen>,
     ) -> Became<(), ConversationGone> {
-        let target = cleared.target();
+        self.end(cleared.target())
+    }
+
+    fn claims(targets: &[(AgentEndTarget, ProgramSeen)]) -> Vec<Claim> {
+        let names = targets.iter().map(|(target, _)| &target.conversation);
+        names
+            .map(|name| Claim::named(CONVERSATION, name.as_str()))
+            .collect()
+    }
+}
+
+impl Conversations {
+    fn end(&self, target: &AgentEndTarget) -> Became<(), ConversationGone> {
         let conversation = match target.keeps {
             EndKeeps::Nothing => self.let_go(&target.conversation),
             EndKeeps::WhatWasSaid => self.get(&target.conversation),
@@ -87,12 +103,5 @@ impl Performs<AgentEnd> for Conversations {
                 Became::Unknown
             }
         }
-    }
-
-    fn claims(targets: &[(AgentEndTarget, ProgramSeen)]) -> Vec<Claim> {
-        let names = targets.iter().map(|(target, _)| &target.conversation);
-        names
-            .map(|name| Claim::named(CONVERSATION, name.as_str()))
-            .collect()
     }
 }

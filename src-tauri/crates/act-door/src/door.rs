@@ -94,7 +94,7 @@ impl Door {
     }
 
     /// The changes an earlier Atlas left without an ending: it has no record of how they ended. An act
-    /// that `REMOVES_REMADE` output may also have made one that has no line at all.
+    /// that `REMOVES_REMADE` output or `ONLY_TAKES_AWAY` may also have made one that has no line at all.
     ///
     /// It takes the log, so Atlas asks at its start: a press on a disk that filled up since finds it open.
     pub fn unended(&self) -> Result<Vec<Unended>, Failure> {
@@ -297,7 +297,9 @@ struct NoRecord {
 impl NoRecord {
     /// What may still make a change of this act: only what it declared, and only for want of space.
     fn allows<A: Act, P: Performs<A>>(&self) -> Option<(EffectOf<A, P, LineFollows>, LineFollows)> {
-        P::REMOVES_REMADE.zip(self.for_want_of_space())
+        P::REMOVES_REMADE
+            .or(P::ONLY_TAKES_AWAY)
+            .zip(self.for_want_of_space())
     }
 
     /// Never of a log that cannot be locked: that one may be another Atlas's, whatever the disk says.

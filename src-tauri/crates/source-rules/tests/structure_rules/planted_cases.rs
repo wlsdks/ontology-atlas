@@ -673,15 +673,19 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
 
 #[test]
 fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
-    let of = |path: &str| {
-        let declares = "impl Performs<NoteAdd> for Notes { const REMOVES_REMADE: Option<Effect> = Some(add); }";
-        lines_afterwards::offences(&planted(path, declares)).len()
+    let of = |path: &str, declaration: &str| {
+        let declares = format!(
+            "impl Performs<NoteAdd> for Notes {{ const {declaration}: Option<Effect> = Some(add); }}"
+        );
+        lines_afterwards::offences(&planted(path, &declares)).len()
     };
-    assert_eq!(
-        of("ontology_atlas::work_status::operations::build_output_clear"),
-        0
-    );
-    assert_eq!(of("ontology_atlas::notes::operations::note_add"), 1);
+    let clears = "ontology_atlas::work_status::operations::build_output_clear";
+    let ends = "ontology_atlas::acp::conversations::operations::agent_end";
+    let adds = "ontology_atlas::notes::operations::note_add";
+    for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (adds, 1, 1)] {
+        assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");
+        assert_eq!(of(path, "ONLY_TAKES_AWAY"), takes_away, "{path}");
+    }
 }
 
 #[test]

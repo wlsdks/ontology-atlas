@@ -12,7 +12,7 @@ use crate::{Became, EffectOf, Failure, Performs, Record, Turn};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
 /// and found as it was offered. Only the door makes one. With `LineFollows` for its `Line` the disk had
-/// no room for that line: `Performs::perform` does not take it, only what `REMOVES_REMADE` names does.
+/// no room for that line: `Performs::perform` does not take it, only what `REMOVES_REMADE` or `ONLY_TAKES_AWAY` names does.
 pub struct Cleared<'now, Target, Seen, Line = LineStands> {
     target: &'now Target,
     seen: &'now Seen,
