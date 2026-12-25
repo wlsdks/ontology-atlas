@@ -15,11 +15,12 @@ const CARGO_ROOT = fileURLToPath(new URL('../../../src-tauri', import.meta.url))
 /**
  * Starts the app as Finder does and gives it as `{ pid, exitCode, kill }`. One started from a terminal
  * is the terminal's to macOS, and its WebKit processes with it, so none could be told to be the app's.
+ * `open` hands on the variables it was given, so it is given none of this shell's.
  */
 export async function openApp({ bundle, executable, env }) {
   const running = () => new Set((spawnSync('/usr/bin/pgrep', ['-f', `^${executable}`], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number));
   const before = running();
-  const opened = spawnSync('/usr/bin/open', ['-n', '-g', '-j', ...Object.entries(env).flatMap(([name, value]) => ['--env', `${name}=${value}`]), bundle], { encoding: 'utf8' });
+  const opened = spawnSync('/usr/bin/open', ['-n', '-g', '-j', ...Object.entries(env).flatMap(([name, value]) => ['--env', `${name}=${value}`]), bundle], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
   if (opened.status !== 0) throw new Error(`macOS did not open the app: ${opened.stderr.trim()}`);
   for (let tries = 0; tries < 100; tries += 1) {
     const pid = [...running()].find((candidate) => !before.has(candidate));
