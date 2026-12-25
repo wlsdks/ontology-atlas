@@ -26,13 +26,19 @@ test("every edit still fits the source it changes", () => {
   }
 });
 
-test("no file panel, no other program and no Trash of the person's is reached from a hidden walk", () => {
+test("no file panel, no other program, no notice and no Trash of the person's is reached from a hidden walk", () => {
   const files = rustSources();
   assert.ok(files.length > 100, `read ${files.length} Rust files`);
   const left = files
     .filter((file) => !NOT_A_CALL.has(file))
     .flatMap((file) => screenReaches(editedText(file, read(file))).map((call) => `${file}: ${call}`));
   assert.deepEqual(left, []);
+});
+
+test("a notice left as it is in the source is found", () => {
+  for (const file of ["src-tauri/src/app_shell/control_tower.rs", "src-tauri/src/features/agent_attention.rs"]) {
+    assert.ok(screenReaches(read(file)).length > 0, file);
+  }
 });
 
 test("what a walk copies never reaches the clipboard the person uses", () => {
