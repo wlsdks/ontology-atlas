@@ -11,7 +11,7 @@ import { parseRustStep } from './kept-passes/rust-passes.mjs';
 
 const crate = (name, deps = []) => `[package]\nname = "${name}"\n[dependencies]\n${deps.map((dep) => `${dep} = { path = "../${dep}" }\n`).join('')}`;
 const TREE = {
-  'src-tauri/src/lib.rs': '#[cfg(target_os = "macos")]\nmod shell;\nuse both_calls::{near, far};\n',
+  'src-tauri/src/lib.rs': '#[cfg(target_os = "macos")]\nmod shell;\nuse both_calls::{near, far};\n#[cfg(test)]\nuse pay_calls::stand_in;\n',
   'src-tauri/src/git/runner.rs': 'pub fn run() {}\n',
   'src-tauri/src/shell/window.rs': '#[cfg(target_os = "macos")]\npub fn level() {}\n',
   'src-tauri/src/tray.rs': 'use crate::shell::window;\n',
@@ -27,6 +27,12 @@ const TREE = {
   'src-tauri/src/walks.rs': 'use crate::far::reach;\n',
   'src-tauri/crates/both-calls/Cargo.toml': crate('both-calls'),
   'src-tauri/crates/both-calls/src/far.rs': '#[cfg(target_os = "macos")]\npub fn reach() {}\n',
+  'src-tauri/src/pay.rs': 'use pay_calls::{purse, stand_in};\n',
+  'src-tauri/src/pay/quits.rs': 'fn quits() {}\n',
+  'src-tauri/src/till.rs': 'use crate::pay::purse;\n',
+  'src-tauri/crates/pay-calls/Cargo.toml': `${crate('pay-calls')}[package.metadata.atlas]\nkind = "area"\n`,
+  'src-tauri/crates/pay-calls/src/purse.rs': 'pub fn open() {}\n',
+  'src-tauri/crates/pay-calls/src/lock.rs': '#[cfg(target_os = "macos")]\npub fn shut() {}\n',
   'src-tauri/crates/upper/Cargo.toml': crate('upper', ['mac-calls']),
   'src-tauri/crates/plain/Cargo.toml': crate('plain'),
   'src-tauri/src/tool_list.rs': 'const TOOLS: &str = include_str!("../crates/plain/surface/tools.json");\n',
@@ -58,6 +64,15 @@ describe('the Rust tests of a local run', () => {
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/lib.rs']), ['pnpm rust:test -p mac-calls -p upper', 'pnpm rust:test -p ontology-atlas library::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/names.rs']), ['pnpm rust:test -p mac-calls'], 'a file of that crate without macOS code');
     assert.deepEqual(rustCommands(['src-tauri/crates/both-calls/src/far.rs']), ['pnpm rust:test -p both-calls', 'pnpm rust:test -p ontology-atlas walks::'], 'a crate whose modules the app names one by one');
+  });
+
+  it('are also the module a changed crate was cut from, whose tests hold what the crate does', () => {
+    assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/purse.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay::']);
+    assert.deepEqual(rustCommands(['src-tauri/crates/pay-calls/src/lock.rs']), ['pnpm rust:test -p pay-calls', 'pnpm rust:test -p ontology-atlas pay:: till::'], 'its macOS code also brings who uses that module');
+    const real = (path) => localRustRows([path]).map((row) => row.command);
+    for (const file of ['turn', 'runner', 'running', 'kept_indexes', 'repo']) {
+      assert.match(real(`src-tauri/crates/git-calls/src/${file}.rs`).join('\n'), /-p ontology-atlas (?:\S+ )*git::(?: |$)/, file);
+    }
   });
 
   it('are the modules that compile in a data file of a crate, with their direct users', () => {
