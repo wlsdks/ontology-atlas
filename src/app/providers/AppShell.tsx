@@ -44,13 +44,14 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, EXAMPLE_RAIL_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
-import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
+import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { FeatureSeats } from "./FeatureSeats";
 import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
+import { SEVERAL_PROJECTS } from "@/shared/config/several-projects";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
@@ -70,6 +71,22 @@ import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
 const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
 const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
+/** Without the switch nothing is ever picked for it, and its code is in no build. */
+const PickedProjectsWindow = lazy(() =>
+  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
+    ? import("@/views/pick-projects").then((module) => ({ default: module.PickedProjectsWindow }))
+    : Promise.resolve({ default: () => null }),
+);
+const AllProjectsCrumb = lazy(() =>
+  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
+    ? import("@/views/all-projects").then((module) => ({ default: module.AllProjectsCrumb }))
+    : Promise.resolve({ default: () => null }),
+);
+const OpenChoiceFollower = lazy(() =>
+  import.meta.env.ATLAS_PUBLIC_SEVERAL_PROJECTS === "on"
+    ? import("@/views/all-projects").then((module) => ({ default: module.OpenChoiceFollower }))
+    : Promise.resolve({ default: () => null }),
+);
 
 /** Stays true once `value` was: what it mounts keeps its leaving motion and its late outcome. */
 function useWasEverTrue(value: boolean): boolean {
@@ -82,6 +99,12 @@ function PickedCodeProjectSeat() {
   const { pickedCodeProject } = useLocalVault("pickedCodeProject");
   const asked = useWasEverTrue(pickedCodeProject !== null);
   return asked ? <SilentSuspense><PickedCodeProjectDialog /></SilentSuspense> : null;
+}
+
+function PickedProjectsSeat() {
+  const { pickedProjects } = useLocalVault("pickedProjects");
+  const asked = useWasEverTrue(pickedProjects !== null);
+  return asked ? <SilentSuspense><PickedProjectsWindow /></SilentSuspense> : null;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -184,7 +207,13 @@ function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => v
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
   if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
-  return <VaultSwitchChip place={place} onNew={onNew} />;
+  if (!SEVERAL_PROJECTS) return <VaultSwitchChip place={place} onNew={onNew} />;
+  return (
+    <>
+      <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
+      <VaultSwitchChip place={place} onNew={onNew} />
+    </>
+  );
 }
 
 function isLocaleRoot(pathname: string): boolean {
@@ -212,6 +241,7 @@ function VaultRouteIdentityBoundary({
   const hydrated = useHydrated();
   const destination = resolveActiveNavDestination(pathname);
   const workbenchDestination = !isLocaleRoot(pathname) && destination !== null;
+  const isAll = isAllProjectsRoute(pathname);
   const arriving = useArrivingManifest();
   const mapHasArrived = isMapCanvasRoute(pathname) && arriving !== null && contentsOfFolder(arriving).shape.map;
   const localReady = vault.status === "loaded" || vault.isReloadingSameVault === true || mapHasArrived;
@@ -225,14 +255,14 @@ function VaultRouteIdentityBoundary({
   // 'idle', so the route would draw an empty, unbusy screen that the opening is about to replace.
   const sourceRestorePending =
     hydrated && (sourceOnlyDestination || workbenchDestination) && !localReady && !vault.restoreAttempted;
-  const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !vault.manifest && !vault.partialTotal;
+  const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !isAll && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {
     if (!desktopWithoutVault || !vault.restoreAttempted) return;
     void navigate({ to: "/$locale/", replace: true });
   }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
 
-  if (localLoadPending || sourceRestorePending) {
+  if (!isAll && (localLoadPending || sourceRestorePending)) {
     return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} reserveRail={!vault.manifest && !vault.partialTotal} />;
   }
   if (desktopWithoutVault) {
@@ -353,7 +383,7 @@ function AppNavRailSlot() {
   // destination, not a tile here.
   const utilityTier =
     settingsSlot ?? <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />;
-  const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!);
+  const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!) || isAllProjectsRoute(pathname);
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
   const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations;
   const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
@@ -380,6 +410,8 @@ function AppNavRailSlot() {
       {/* Without the rail's top cell the window needs another grip. */}
       {railHidden ? <TitleBarDragStrip /> : null}
       <PickedCodeProjectSeat />
+      <PickedProjectsSeat />
+      {SEVERAL_PROJECTS ? <SilentSuspense><OpenChoiceFollower /></SilentSuspense> : null}
     </>
   );
 }

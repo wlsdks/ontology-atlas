@@ -97,9 +97,12 @@ export function siteDataRefusal(root, platform = process.platform) {
  * checkout. The file has no `#!` line because Vitest's browser-like transform puts a helper import
  * for this load above line 1, where a `#!` line must stay.
  */
-const loadStore = () => import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'site-data-store.mjs')).href);
+const beside = (file) => pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href;
+const loadStore = () => import(beside('site-data-store.mjs'));
+/** Loaded the same way for the same reason. */
+const loadTurns = () => import(beside('../lib/heavy-slots.mjs'));
 
-function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteData }) {
+function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteData }, { heavyArgs, leasePlan, quote }) {
   const manifest = path.join(root, 'src-tauri', 'Cargo.toml');
   if (!existsSync(manifest)) throw new Error('src-tauri/Cargo.toml not found (run from the repository root)');
   const store = siteDataStore(root);
@@ -113,7 +116,11 @@ function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteDat
   // The program's callers look for it in the checkout's own target folder.
   const env = { ...process.env };
   delete env.CARGO_TARGET_DIR;
-  const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root, env });
+  // Its turn among the heavy steps: a landing builds this in a folder of its own, beside whatever runs.
+  const [starter, args] = leasePlan(env).lease
+    ? [process.execPath, heavyArgs(['cargo', ...cargoArgs].map(quote).join(' '), 'site-data build')]
+    : ['cargo', cargoArgs];
+  const built = spawnSync(starter, args, { stdio: 'inherit', cwd: root, env });
   if (built.error) throw new Error(`cargo could not start: ${built.error.message}; install Rust with rustup`);
   if (built.status !== 0) throw new Error(`cargo build failed with exit ${built.status}`);
   const program = siteDataProgramPath(root);
@@ -132,8 +139,8 @@ if (import.meta.main) {
     process.exit(1);
   };
   // Not awaited at the top level: the store imports this module, which must finish loading first.
-  loadStore().then((store) => {
-    if (!process.argv.includes('--restore')) build(process.cwd(), store);
+  Promise.all([loadStore(), loadTurns()]).then(([store, turns]) => {
+    if (!process.argv.includes('--restore')) build(process.cwd(), store, turns);
     else if (store.restoreSiteData(process.cwd()) === 'restored') console.error("[site-data] Placed this clone's build of the same sources.");
   }).catch(fail);
 }

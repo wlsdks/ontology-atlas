@@ -481,9 +481,17 @@ const FAMILY: [(&str, &[&str]); 55] = [
         ],
     ),
     ("map-layout", &["libm"]),
+    // `atlas-contract` for the small map the page is answered with, `libm` for its places.
     (
         "map-model",
-        &["answer-format", "map-layout", "open-folder", "serde"],
+        &[
+            "answer-format",
+            "atlas-contract",
+            "libm",
+            "map-layout",
+            "open-folder",
+            "serde",
+        ],
     ),
     (
         "map-analysis-record",
@@ -557,10 +565,19 @@ const FAMILY: [(&str, &[&str]); 55] = [
             "tokio",
         ],
     ),
-    // It starts no program, not even Git: nobody chose the folders it looks at.
+    // It starts no program, not even Git: nobody chose the folders it looks at. `serde` and
+    // `serde_json` read and write the one record of what was chosen.
     (
         "folder-projects",
-        &["atlas-contract", "confined-files", "folder-answers", "sha2"],
+        &[
+            "atlas-contract",
+            "confined-files",
+            "folder-answers",
+            "log",
+            "serde",
+            "serde_json",
+            "sha2",
+        ],
     ),
     (
         "worktree-conflicts",

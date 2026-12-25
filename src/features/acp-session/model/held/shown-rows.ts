@@ -50,6 +50,7 @@ function shownCall(call: CallRow, id: string): AcpEvent {
     title: call.title,
     toolKind: call.kind,
     status: statusOf(call.state),
+    ...(call.state.kind === 'refused' ? { refused: true as const } : {}),
     ...(call.input === null ? {} : { rawInput: call.input }),
     ...(call.files.length > 0 ? { locations: call.files } : {}),
     ...(call.output === null ? {} : { rawOutput: shownOutput(call.output) }),
@@ -60,6 +61,7 @@ function shownCall(call: CallRow, id: string): AcpEvent {
 /** In the protocol's own words, which the transcript reads. */
 function statusOf(state: CallState): string {
   if (state.kind === 'other') return state.word;
+  if (state.kind === 'refused') return 'failed';
   return state.kind === 'in-progress' ? 'in_progress' : state.kind;
 }
 

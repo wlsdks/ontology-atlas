@@ -1,0 +1,106 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { Opened } from '@/shared/contract/projects-folder';
+
+import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { FIVE, monitorWorld } from '../monitor-sessions-fixture';
+import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
+import { installWorkStatusBridge } from '../work-status-bridge';
+import { DEV, fakeProjectsFolder, type FakeFolder } from './projects-folder-fixture';
+
+test.skip(process.env.ATLAS_PUBLIC_SEVERAL_PROJECTS !== 'on', 'run with ATLAS_PUBLIC_SEVERAL_PROJECTS=on');
+
+const project = (path: string) => ({ name: path.split('/').at(-1)!, path, above: '', isGone: false });
+/** The folder in front, and two beside it. */
+const THREE: Opened = { folder: DEV, projects: [DESKTOP_VAULT_ROOT, `${DEV}/shop-web`, `${DEV}/blog`].map(project), moved: [], new: [], isLooking: false, isKept: true };
+const start = (page: Page) => page.getByTestId('work-box-start');
+const toWork = (page: Page) => page.getByTestId('app-nav-rail').getByRole('link', { name: 'Work', exact: true }).click();
+
+/** Three projects are open, a task works in each of the last two, and what a start was asked with is kept. */
+async function threeOpen(page: Page, more: Partial<FakeFolder> = {}) {
+  const nowMs = Date.now();
+  const [web, blog] = [inAtlas(FIVE[0]!), inAtlas(FIVE[1]!)];
+  const world = monitorWorld(nowMs, []);
+  await installDesktopRailRuntime(page);
+  await fakeProjectsFolder(page, { picks: [{ folder: DESKTOP_VAULT_ROOT }], looks: [{ kind: 'whole' }], closed: THREE, ...more });
+  await installWorkStatusBridge(page, world.rows, world.activity, {
+    over: true,
+    system: 'macos',
+    tasks: [taskOf(nowMs, web, { repository: `${DEV}/shop-web` }), taskOf(nowMs, blog, { repository: `${DEV}/blog` })],
+  });
+  await page.addInitScript(() => {
+    type Invoke = (command: string, input?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
+    const shell = window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke }; __starts: unknown[] };
+    const below = shell.__TAURI_INTERNALS__.invoke.bind(shell.__TAURI_INTERNALS__);
+    shell.__starts = [];
+    shell.__TAURI_INTERNALS__.invoke = async (command, input, options) => {
+      if (command !== 'started_work_start') return below(command, input, options);
+      shell.__starts.push(input?.repositoryPath);
+      return { is: 'refused', why: { is: 'notSaved' }, left: { folder: null, branch: null } };
+    };
+  });
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.goto('/en/?guides=off');
+  await page.getByTestId('first-run-open').click();
+  await expect(page.getByTestId('all-projects-crumb')).toBeVisible();
+  return { web, blog };
+}
+const starts = (page: Page) => page.evaluate(() => (window as unknown as { __starts: unknown[] }).__starts);
+
+test('starts nothing from all projects before one is chosen, and then in that one', async ({ page }) => {
+  await threeOpen(page);
+  await page.getByTestId('all-projects-crumb').click();
+  await expect(page.getByTestId('all-projects-headline')).toBeVisible();
+  await toWork(page);
+  await page.getByTestId('work-new').click();
+  await page.getByTestId('work-box-text').fill('Fix the sign-in');
+  await expect(start(page)).toBeDisabled();
+  await page.getByTestId('work-box-text').press('Enter');
+  expect(await starts(page)).toEqual([]);
+
+  await page.getByTestId('work-box-projects').getByRole('button', { name: 'blog' }).click();
+  await expect(start(page)).toHaveText('Start in blog');
+  await start(page).click();
+  await expect.poll(() => starts(page)).toEqual([`${DEV}/blog`]);
+  // What was refused goes back to the box, for the same project.
+  await expect(page.getByTestId('work-box-text')).toHaveValue('Fix the sign-in');
+  await expect(start(page)).toHaveText('Start in blog');
+});
+
+test('means the project the person comes from', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  await page.getByTestId('work-new').click();
+  await expect(start(page)).toHaveText(`Start in ${project(DESKTOP_VAULT_ROOT).name}`);
+});
+
+test('puts each task under its project, and the project over its terminal', async ({ page }) => {
+  const { web, blog } = await threeOpen(page);
+  await toWork(page);
+  await expect(page.getByTestId('work-project-name')).toHaveCount(2);
+  for (const [sample, name] of [[web, 'shop-web'], [blog, 'blog']] as const) {
+    await expect(page.getByRole('list', { name, exact: true }).getByTestId('work-row')).toHaveCount(1);
+    await workRowOf(page, sample.name).getByRole('button').first().click();
+    await expect(page.getByTestId('work-project-line')).toContainText(name);
+  }
+});
+
+test('keeps the open project named in the title bar over the narrow list', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  const name = page.getByTestId('vault-switch-chip').locator('[data-chip-label]');
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((label) => label.scrollWidth - label.clientWidth), 'the name is cut').toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'All projects' }).click();
+  await expect(page.getByTestId('all-projects-headline')).toBeVisible();
+});
+
+test('says what is new once on the way up, and opens it with the others', async ({ page }) => {
+  const folder: Partial<FakeFolder> = { closed: { ...THREE, new: [project(`${DEV}/api`)] } };
+  await threeOpen(page, folder);
+  await expect(page.getByTestId('all-projects-news-dot')).toBeVisible();
+  await page.getByTestId('all-projects-crumb').click();
+  await expect(page.getByTestId('all-projects-news')).toContainText('New project: api');
+  await page.getByTestId('all-projects-news-open').click();
+  await expect(page.getByTestId('all-projects-news-open')).toBeEnabled();
+});

@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { Opened } from '@/shared/contract/projects-folder';
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
@@ -27,12 +28,15 @@ vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<object>()),
   useLocalVault: () => ({ manifest: null }),
   useOpenFolderManifest: () => ({ docs: [] }),
+  useLocalVaultState: () => ({ handle: null }),
 }));
 const focusOf = vi.hoisted(() => new Map<string, () => void>());
 // The stage's own words and the desk are what counts here, not the drawing of a terminal.
 vi.mock('@/widgets/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
 const disk = vi.hoisted(() => ({ read: null as unknown }));
 vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
+const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));
+vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => open.projects, useIsOverAllProjects: () => open.isOverAll }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
@@ -52,6 +56,7 @@ afterEach(() => {
   localStorage.clear();
   unreadLines = BESIDE;
   disk.read = null;
+  Object.assign(open, { projects: null, isOverAll: false });
 });
 
 /** One chosen session, read in the folder of `task`. */
@@ -611,4 +616,37 @@ it('blames no closing of Atlas for a task that never began, and asks for the tex
   expect(said).toMatch(/type .* again/i);
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.notStarted);
   for (const line of [words.place.notBegun, words.place.notBegunNothingLeft]) expect(line).not.toMatch(/Atlas closed/);
+});
+
+/** Three projects are open, and a task works in two of them. */
+async function overThree(isOverAll: boolean) {
+  const [shop, blog, site] = ['shop', 'blog', 'site'].map((name) => ({ name, path: `/dev/${name}`, above: '', isGone: name === 'site' }));
+  Object.assign(open, { isOverAll, projects: { folder: '/dev', projects: [shop, blog, site], moved: [], new: [], isLooking: false, isKept: true } });
+  listed = [{ ...first, repository: '/dev/shop' }, { ...second, repository: '/dev/blog' }];
+  await act(() => workDesk.refresh());
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({ root: '/dev/shop' })} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  fireEvent.click(await screen.findByTestId('work-new'));
+}
+
+it('puts each task under its project, and the project over its terminal', async () => {
+  await overThree(false);
+  expect(screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent)).toEqual(['blog', 'shop']);
+  fireEvent.click(rowOf('second'));
+  expect(await screen.findByTestId('work-project-line')).toHaveTextContent('blog');
+});
+
+it('means the project the person came from, and none where they came from all of them', async () => {
+  await overThree(false);
+  expect(screen.getByTestId('work-box-start')).toHaveTextContent('Start in shop');
+  // A project whose folder is gone can take no task.
+  expect(screen.getAllByTestId('work-box-project').map(({ textContent }) => textContent)).toEqual(['shop', 'blog']);
+  cleanup();
+  await overThree(true);
+  expect(screen.getByTestId('work-box-start')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'blog' }));
+  expect(screen.getByTestId('work-box-start')).toHaveTextContent('Start in blog');
 });

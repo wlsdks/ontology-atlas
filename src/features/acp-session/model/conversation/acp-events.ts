@@ -29,6 +29,8 @@ export type AcpEvent =
       title: string;
       toolKind: string;
       status: string;
+      /** The program says of this failed call that it was refused and never ran. Its history says so too. */
+      refused?: true;
       rawInput?: unknown;
       /** The files the call says it touches; absent when it names none. */
       locations?: readonly ToolLocation[];

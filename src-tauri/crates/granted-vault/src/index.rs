@@ -2,7 +2,7 @@
 //! passed in, and a search that never creates an index. The WebView holds the on/off choice and
 //! sends it with every command; off means no index files exist.
 
-use super::grants::{ListedFolder, TakenOff};
+use super::grants::{ListedBy, ListedFolder, TakenOff};
 use super::scope::resolve_existing_inside;
 use super::walk::listed_metadata;
 use super::watch::{VaultChangeBatch, VaultPathKind};
@@ -749,7 +749,11 @@ pub struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
     pub clear_kept_indexes: fn(&tauri::AppHandle),
+    pub chosen_projects: fn(&tauri::AppHandle) -> folder_projects::Desk,
 }
+
+/// How a refusal begins where no list grants the folder.
+pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
 /// undo store, its workaround weeks and the Harness Improve history of the repositories at it are deleted at once,
@@ -760,7 +764,8 @@ pub struct KeptOfFolders {
 /// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the list
 /// when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index alone
 /// does not hold it there, as one left behind goes after two weeks. Without `root_path`, every grant
-/// goes that a record holds, a row or none, and every undo store.
+/// goes that a record holds, a row or none, and every undo store. A picked folder of several projects
+/// takes those opened from it (`super::chosen_projects`).
 #[tauri::command]
 pub async fn vault_index_forget(
     app: tauri::AppHandle,
@@ -772,7 +777,9 @@ pub async fn vault_index_forget(
         forget_improve_history,
         forget_workaround_weeks,
         clear_kept_indexes,
+        chosen_projects,
     } = *kept;
+    let chosen = chosen_projects(&app);
     let handle = app.clone();
     let forget_history = move |root: &Path| {
         forget_workaround_weeks(&handle, &confined_files::verbatim::as_once_canonical(root));
@@ -780,8 +787,13 @@ pub async fn vault_index_forget(
     };
     run_blocking(move || {
         let forgotten = match root_path {
-            Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
-            None => forget_every_grant(),
+            Some(root_path) => super::chosen_projects::forget(
+                &chosen,
+                &root_path,
+                &staying_root_paths,
+                forget_history,
+            ),
+            None => super::chosen_projects::forget_everything(&chosen),
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);
@@ -804,28 +816,99 @@ pub(super) fn forget_every_grant() -> Result<(), String> {
     super::undo_store::forget_every().map_err(not_deleted)
 }
 
+/// How a folder is known to be on the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Known {
+    ByItsGrant,
+    /// Chosen in a picked folder, or a map in such a project: the folder's row is on the list for it.
+    Chosen,
+    /// The picked folder of a choice.
+    ByItsChoice,
+}
+
+/// What stays when a folder leaves the list.
+#[derive(Debug)]
+pub(super) struct Staying<'a> {
+    pub rows: &'a [String],
+    /// The picked folders whose projects were chosen, rows of which are granted nothing; `None` where
+    /// any row may be one.
+    pub folders_of_choices: Option<&'a [PathBuf]>,
+    /// Projects chosen in them. The choice grants them, and what Atlas keeps of them stays with it.
+    pub chosen: &'a [PathBuf],
+}
+
+#[cfg(test)]
+impl<'a> Staying<'a> {
+    pub(super) const fn of_rows(rows: &'a [String]) -> Self {
+        Self {
+            rows,
+            folders_of_choices: Some(&[]),
+            chosen: &[],
+        }
+    }
+}
+
+impl Staying<'_> {
+    fn listed(&self) -> Vec<ListedFolder> {
+        let rows = self.rows.iter().map(Path::new);
+        let rows = rows.filter(|path| path.is_absolute()).map(|path| {
+            let mut folder = super::removal::listed_folder(path);
+            let of_choices = self.folders_of_choices;
+            if of_choices.is_none_or(|folders| folders.contains(&folder.place)) {
+                folder.by = ListedBy::RowOfChoices;
+            }
+            folder
+        });
+        let chosen = self
+            .chosen
+            .iter()
+            .map(|path| super::removal::chosen_folder(path, ListedBy::Choice));
+        rows.chain(chosen).collect()
+    }
+}
+
 pub(super) fn forget_folder(
     root_path: &str,
-    staying_root_paths: Vec<String>,
+    staying: &Staying,
+    known: Known,
     forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let named = PathBuf::from(root_path);
     if !named.is_absolute() {
         return Err("vault-index-forget-needs-an-absolute-path".into());
     }
-    // The list holds real paths.
-    let folder = super::removal::listed_folder(&named);
+    let folder = match known {
+        // The list holds real paths.
+        Known::ByItsGrant => super::removal::listed_folder(&named),
+        Known::Chosen => super::removal::chosen_folder(&named, ListedBy::Choice),
+        Known::ByItsChoice => super::removal::chosen_folder(&named, ListedBy::RowOfChoices),
+    };
+    let is_another_there = known != Known::ByItsGrant && super::removal::leads_elsewhere(&named);
     let root = folder.place.clone();
-    let staying: Vec<ListedFolder> = staying_root_paths
-        .into_iter()
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| super::removal::listed_folder(&path))
-        .collect();
+    let staying = staying.listed();
     let is_granted = is_granted_now(&named);
     // Another row lists the same folder by another name: only this row goes.
-    if staying.iter().any(|folder| folder.place == root) {
+    let stays_by = |is: fn(ListedBy) -> bool| {
+        (staying.iter()).any(|folder| folder.place == root && is(folder.by))
+    };
+    if stays_by(|by| by != ListedBy::Choice) {
         return Ok(());
+    }
+    if stays_by(|by| by == ListedBy::Choice) {
+        // Its own grant goes with its row, and the rest stays with the choice.
+        return super::grants::removal::forget(&TakenOff {
+            removed: &[folder],
+            staying: &staying,
+        })
+        .map(|_| ());
+    }
+    if is_another_there {
+        // What is there now is not what leaves, so nothing that is found by it is deleted.
+        super::grants::removal::forget(&TakenOff {
+            removed: &[folder],
+            staying: &staying,
+        })?;
+        return super::undo_store::forget_at(&root).map_err(not_deleted);
     }
     // Before the list is written, so a launch can end a removal that a crash cut short.
     let is_newly_marked = super::undo_store::mark_taken_off(&root).map_err(not_deleted)?;
@@ -840,7 +923,7 @@ pub(super) fn forget_folder(
         staying: &staying,
     })
     .inspect_err(|_| unmark())?;
-    let is_listed = change.is_known || is_granted;
+    let is_listed = change.is_known || is_granted || known == Known::Chosen;
     let deleted = if is_listed {
         delete_traces(&root, forget_history)
     } else {
@@ -855,12 +938,20 @@ pub(super) fn forget_folder(
     }
     if !is_listed {
         return Err(atlas_contract::coded_error::coded(
-            "folder-permission-not-found",
+            PERMISSION_NOT_FOUND,
             "no recorded folder grants it",
         ));
     }
     super::last_place::forget(&root);
-    delete_indexes(Some(&confined_files::verbatim::as_once_canonical(&root)))
+    let deleted = delete_indexes(Some(&confined_files::verbatim::as_once_canonical(&root)));
+    if known == Known::ByItsGrant {
+        return deleted;
+    }
+    // The other projects of the choice, and the choice, go all the same: the index is swept later.
+    if let Err(why) = deleted {
+        log::warn!("the index of a project that left the list stays for now: {why}");
+    }
+    Ok(())
 }
 
 /// The Improve history first: it is refused, with nothing deleted, while the file that says whose a
@@ -928,8 +1019,9 @@ mod tests {
         assert!(!is_granted_now(&relative));
     }
 
-    fn forget_folder(root_path: &str, staying: Vec<String>) -> Result<(), String> {
-        super::forget_folder(root_path, staying, |_| Ok(()))
+    fn forget_folder(root_path: &str, staying: &[String]) -> Result<(), String> {
+        let staying = super::Staying::of_rows(staying);
+        super::forget_folder(root_path, &staying, super::Known::ByItsGrant, |_| Ok(()))
     }
 
     fn chosen_and_opened(root: &Path) {
@@ -1167,7 +1259,7 @@ mod tests {
 
         let climbed = granted.join("..").join(other.file_name().unwrap());
         for unlisted in [&*other, &*stray, &climbed] {
-            let answer = forget_folder(&unlisted.to_string_lossy(), Vec::new());
+            let answer = forget_folder(&unlisted.to_string_lossy(), &[]);
             let same = "folder-permission-not-found: no recorded folder grants it";
             assert_eq!(answer, Err(same.into()));
         }
@@ -1180,7 +1272,7 @@ mod tests {
         }
 
         for listed in [&granted, &gone] {
-            assert_eq!(forget_folder(&listed.to_string_lossy(), Vec::new()), Ok(()));
+            assert_eq!(forget_folder(&listed.to_string_lossy(), &[]), Ok(()));
             assert_eq!(status_of(Some(listed), true).state, IndexState::Paused);
         }
         assert!(!super::super::grants::is_recorded_missing(&gone));
@@ -1212,7 +1304,7 @@ mod tests {
         {
             let _launch = EnforcedScope::restoring(&store, &sources);
             super::super::grants::grant_vault_root(&folder);
-            assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
+            assert_eq!(forget_folder(&folder.to_string_lossy(), &[]), Ok(()));
             assert!(
                 super::super::grants::is_vault_granted(&folder),
                 "this launch keeps its grant"
@@ -1245,12 +1337,12 @@ mod tests {
         super::super::grants::grant_vault_root(&folder);
 
         let held = FaultRun::unreadable(&store);
-        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), &[]).unwrap_err();
         drop(held);
         assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
 
         std::fs::write(&store, NEWER).unwrap();
-        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), &[]).unwrap_err();
         assert!(refused.starts_with("folder-list-newer"), "{refused}");
         assert_eq!(std::fs::read(&store).unwrap(), NEWER);
         assert_eq!(status_of(Some(&folder), true).state, kept);
@@ -1272,7 +1364,7 @@ mod tests {
         {
             let _launch = EnforcedScope::restoring(&store, &sources);
             super::super::grants::grant_vault_root(&folder);
-            assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
+            assert_eq!(forget_folder(&folder.to_string_lossy(), &[]), Ok(()));
             assert_eq!(std::fs::read(&store).unwrap(), NEWER);
 
             std::fs::remove_file(&store).unwrap();
@@ -1311,7 +1403,7 @@ mod tests {
             let _scope = EnforcedScope::restoring(&store, &sources);
             let never = folder.with_file_name("never-a-folder");
             for name in [&*named, &*never.to_string_lossy()] {
-                let refused = forget_folder(name, Vec::new()).unwrap_err();
+                let refused = forget_folder(name, &[]).unwrap_err();
                 assert!(refused.starts_with("folder-list-newer"), "{refused}");
             }
             assert_eq!(status_of(Some(&folder), true).state, kept);
@@ -1320,12 +1412,12 @@ mod tests {
         std::fs::write(&store, serde_json::to_vec(&[&folder]).unwrap()).unwrap();
         let held = FaultRun::unreadable(&store);
         let _scope = EnforcedScope::restoring(&store, &sources);
-        let refused = forget_folder(&named, Vec::new()).unwrap_err();
+        let refused = forget_folder(&named, &[]).unwrap_err();
         assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
         assert_eq!(status_of(Some(&folder), true).state, kept);
 
         drop(held);
-        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
+        assert_eq!(forget_folder(&named, &[]), Ok(()));
         assert_ne!(status_of(Some(&folder), true).state, kept);
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
     }
@@ -1352,11 +1444,11 @@ mod tests {
     }
 
     fn taking_off(root: &Path, staying: &[&Path]) -> Result<(), String> {
-        let staying = staying
+        let staying: Vec<String> = staying
             .iter()
             .map(|root| root.to_string_lossy().into_owned())
             .collect();
-        forget_folder(&root.to_string_lossy(), staying)
+        forget_folder(&root.to_string_lossy(), &staying)
     }
 
     #[test]
@@ -1648,14 +1740,14 @@ mod tests {
         chosen_and_opened(&folder);
 
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
-        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
+        assert_eq!(forget_folder(&named, &[]), Ok(()));
         chosen_and_opened(&folder);
         std::fs::write(folder.join("a.md"), "the agent's").unwrap();
         undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
             .unwrap();
 
         assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
-        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
+        assert_eq!(forget_folder(&named, &[]), Ok(()));
         assert!(!stores.exists());
     }
 
@@ -1674,7 +1766,7 @@ mod tests {
         assert_eq!(crate::undo_store::mark_taken_off(&folder), Ok(true));
 
         let held = FaultRun::under(&undo, 0, Fault::Fails);
-        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), &[]).unwrap_err();
         drop(held);
         assert!(
             refused.starts_with("folder-traces-not-deleted"),
@@ -1682,7 +1774,7 @@ mod tests {
         );
         assert_eq!(std::fs::read(&store).unwrap(), recorded);
 
-        assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
+        assert_eq!(forget_folder(&folder.to_string_lossy(), &[]), Ok(()));
         assert!(!undo.exists());
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
     }
@@ -1726,14 +1818,14 @@ mod tests {
         let _scope = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
 
         std::fs::write(&store, NEWER).unwrap();
-        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), &[]).unwrap_err();
         assert!(refused.starts_with("folder-list-newer"), "{refused}");
         assert_eq!(std::fs::read(&store).unwrap(), NEWER);
         assert!(super::super::grants::is_recorded_missing(&folder));
         assert_eq!(status_of(Some(&folder), true).state, before);
 
         std::fs::write(&store, &recorded).unwrap();
-        assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
+        assert_eq!(forget_folder(&folder.to_string_lossy(), &[]), Ok(()));
         assert!(!super::super::grants::is_recorded_missing(&folder));
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
     }

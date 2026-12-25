@@ -95,6 +95,10 @@
         "title": "Atlas closed before it recorded your auto-clear setting",
         "look": "Resources in Work shows what holds now, under the disk."
       },
+      "projects_folder_change": {
+        "title": "Atlas closed before it recorded which projects you opened",
+        "look": "Open that folder again to see which are open now."
+      },
       "agent_start": {
         "title": "Atlas closed before it recorded how starting an agent ended",
         "look": "An agent ends with Atlas. Open the chat to start it again."

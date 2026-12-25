@@ -19,7 +19,11 @@ const FIXTURE: &str = include_str!("../../../../../tests/fixtures/llm-audit-log.
 
 fn asked(vault: &Path) -> Result<vault_records::sent::SentLog, Halt<SentLogFailure>> {
     let input = serde_json::from_value(json!({ "vaultPath": vault })).unwrap();
-    Fetches::<VaultSentLog>::fetch(&Reads, input, &Budget::of(std::time::Duration::ZERO))
+    Fetches::<VaultSentLog>::fetch(
+        &Reads::alone(),
+        input,
+        &Budget::of(std::time::Duration::ZERO),
+    )
 }
 
 #[test]

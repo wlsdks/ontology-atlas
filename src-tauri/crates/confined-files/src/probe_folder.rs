@@ -167,6 +167,17 @@ impl ProbeFolder {
         }
         Ok(ends)
     }
+
+    /// Whether `relative` is kept in the cloud and not on this disk, so that listing or reading it
+    /// would download it. Asked of the name alone.
+    pub fn is_only_in_the_cloud(&self, relative: &str) -> bool {
+        is_only_in_the_cloud(&self.at(relative))
+    }
+}
+
+/// As [`ProbeFolder::is_only_in_the_cloud`], of any path.
+pub(crate) fn is_only_in_the_cloud(path: &Path) -> bool {
+    std::fs::symlink_metadata(literal_path(path)).is_ok_and(|metadata| only_in_the_cloud(&metadata))
 }
 
 #[cfg(target_os = "macos")]

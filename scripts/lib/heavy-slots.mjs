@@ -20,7 +20,7 @@
  * `ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job inside it passes through. A run holds one slot and
  * waits for no other lock while holding it.
  *
- * `ATLAS_HEAVY_SLOTS` sets N (default `defaultSlotCount`), `ATLAS_HEAVY_SLOTS_DIR` the folder
+ * `ATLAS_HEAVY_SLOTS` sets N (default one), `ATLAS_HEAVY_SLOTS_DIR` the folder
  * (default `/tmp/atlas-heavy-slots`, fixed so sessions with different temporary folders meet), and
  * `ATLAS_HEAVY_WAIT_SECONDS` how long a run waits before it runs anyway (default two hours).
  */
@@ -39,24 +39,22 @@ const LOCKF_BUSY = 75;
 const HOLD = 'echo held; exec cat >/dev/null';
 
 /**
- * Slots for this computer: one per eight logical cores, at least one. One heavy job here already
- * spreads over every core (Vitest, cargo, the Vite build, Playwright workers), so a slot is a share
- * of the machine, not a core. On an 18-core Mac the contract suite ran at 1-4 at once: two at once
- * finished 8-14% more work per minute than one after another, three and four no more than two,
- * while each run took 2-4 times as long (`docs/DEVELOPMENT-CHECKS.md`, "Heavy slots").
+ * Heavy jobs this computer runs at once unless `ATLAS_HEAVY_SLOTS` says more. Two at once did 8-14%
+ * more work a minute on an 18-core Mac, while each took 2-4 times as long (`docs/DEVELOPMENT-CHECKS.md`,
+ * "Heavy slots"), and the person at the computer heard the fans. One leaves two thirds of it to them.
  */
-export function defaultSlotCount(cores = availableParallelism()) {
-  return Math.max(1, Math.floor(cores / 8));
-}
+const DEFAULT_SLOTS = 1;
+/** A step's share is what it would be beside another, so that a computer with one slot is not filled by it. */
+const SHARED_BY_AT_LEAST = 2;
 
-export function slotCount(env = process.env, cores = availableParallelism()) {
+export function slotCount(env = process.env) {
   const asked = Number.parseInt(env.ATLAS_HEAVY_SLOTS ?? '', 10);
-  return Number.isInteger(asked) && asked > 0 ? asked : defaultSlotCount(cores);
+  return Number.isInteger(asked) && asked > 0 ? asked : DEFAULT_SLOTS;
 }
 
 /**
- * What one step may start at once, so that all slots together fill two thirds of the computer: each
- * runner would otherwise start a process per core in every slot, and the person's own programs and
+ * What one step may start at once, a third of the computer, and less where more than two
+ * slots are asked for: each runner would otherwise start a process per core in every slot, and the person's own programs and
  * other sessions are left the rest. On an 18-core Mac a Vitest run at 6 workers instead of 9 used
  * 6.4 cores on average instead of 8.7 and took a third longer, with the same CPU seconds
  * (2026-12-20, load 11-16), so the cap lowers the peak that spins the fans, not the work. A number
@@ -68,7 +66,7 @@ export function slotCount(env = process.env, cores = availableParallelism()) {
  */
 export function shareOfMachine(env = process.env, cores = availableParallelism()) {
   if (env.CI) return {};
-  const share = Math.max(2, Math.floor((cores * 2) / 3 / slotCount(env, cores)));
+  const share = Math.max(2, Math.floor((cores * 2) / 3 / Math.max(SHARED_BY_AT_LEAST, slotCount(env))));
   const shares = { CARGO_BUILD_JOBS: share, NEXTEST_TEST_THREADS: share * 2, RUST_TEST_THREADS: share, VITEST_MAX_WORKERS: share };
   return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }

@@ -6,6 +6,8 @@ import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-lo
 import { deriveAgentWorkSessions } from '@/shared/lib/agent-activity/agent-work-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
+import { openProjectNameAt } from '@/shared/lib/projects-folder/open-project-names';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import {
   attentionBridgeAvailable,
@@ -84,16 +86,16 @@ export function useAgentAttentionWatch(store: ObservedRunsStore): void {
     return () => window.clearInterval(timer);
   }, [desktop]);
 
-  const folderName = handle?.name ?? null;
   const tasks = useMemo(() => {
     if (!desktop) return [];
+    const folderName = openProjectNameAt(handle && getTauriVaultRootPath(handle)) ?? handle?.name ?? null;
     const sessions = deriveAgentWorkSessions(activityEntriesOf(agentActivityLog), nowMs);
     return [
       ...observeHostedRuns(snapshot, { scope, name: folderName }),
       ...observeChatWaits(waits),
       ...observeLogSessions(sessions, folderName),
     ];
-  }, [agentActivityLog, desktop, folderName, nowMs, scope, snapshot, waits]);
+  }, [agentActivityLog, desktop, handle, nowMs, scope, snapshot, waits]);
 
   const latestCopy = useRef(copyOf);
   useEffect(() => {
