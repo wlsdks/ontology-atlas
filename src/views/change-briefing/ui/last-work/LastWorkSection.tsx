@@ -65,13 +65,16 @@ function FoundWork({ work, files, asked, onReview }: { work: FinishedWork; files
   const uncited = files.uncited.length;
   const listed = listedFiles(files).length;
   const total = listed + work.filesLeftOut;
+  const newest = titleWithoutHead(work.subject, work.message);
+  // One commit's title would pass for all the work of a branch.
+  const branch = (work.commitsAhead ?? 0) > 1 ? work.branch : null;
   return <section aria-labelledby={headingId} data-testid="last-work" className={cn('space-y-5', NOTICE_ROOM)}>
     <header>
       <p className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
-        {[t('eyebrow'), when(work.committedAt), work.branch, work.commitsAhead === null ? null : t('commits', { count: work.commitsAhead })].filter(Boolean).join(' · ')} · <span className="font-mono">{work.tip.slice(0, 8)}</span>
+        {[t('eyebrow'), when(work.committedAt), branch ? null : work.branch, work.commitsAhead === null ? null : t('commits', { count: work.commitsAhead }), branch ? t('newestCommit', { title: newest }) : null].filter(Boolean).join(' · ')} · <span className="font-mono">{work.tip.slice(0, 8)}</span>
       </p>
       <h2 id={headingId} data-testid="last-work-title" className="mt-1 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
-        {titleWithoutHead(work.subject, work.message)}
+        {branch ?? newest}
       </h2>
       <p data-testid="last-work-sentence" className="mt-1.5 text-body-lg text-[color:var(--color-text-primary)] [word-break:keep-all]">
         {work.filesLeftOut > 0 || files.notLookedAt.length > 0 ? t('mostChanged', { total, listed, cited, uncited })
