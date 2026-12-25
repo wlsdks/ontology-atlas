@@ -45,7 +45,7 @@ Enter the name in your screen's language (a second language is optional), choose
 - Every write (`add_concepts`, `add_relations`, `patch_concept` and the other write tools) pauses the chat on a card titled **Review the proposed change**. The card shows what will be created or changed and, for a relation, the reason.
 - **Allow once** runs that one write. **Deny** writes nothing. **Deny and edit** denies the write and drafts a correction request for you to send.
 - A batch of writes is shown item by item, and your answer applies to the whole batch.
-- A write tool never offers **Allow this tool for the rest of this chat**.
+- A write tool never offers **Always allow this tool**.
 
 The chat's Markdown edits in this folder and new or changed concepts and relations go ahead without asking, and you can undo them. Commits, shell commands, changes outside the folder, hidden files, agent instruction files, other kinds of file and more than five removals in one turn still ask first. Turn on **Ask before every write** under Settings → Agents to be asked for every write.
 
