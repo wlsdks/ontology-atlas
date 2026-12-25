@@ -143,8 +143,8 @@ fn a_wait_shows_soon_after_claude_code_writes_it_down() {
 #[test]
 fn with_no_session_it_looks_every_five_minutes_or_when_it_is_told_to() {
     on_a_held_clock(async {
+        // Without its `sessions`: the system may tell late that one was made, and that is one look more.
         let settings = tempfile::tempdir().unwrap();
-        std::fs::create_dir(settings.path().join("sessions")).unwrap();
         let claude = Claude::in_folder(settings.path());
         let watch = claude.watched();
         sleep(Duration::from_mins(61)).await;
