@@ -86,14 +86,14 @@ export function isGeneratorStep(command) {
 
 const FAST_STATIC = [
   /^pnpm exec eslint /,
-  /^pnpm (?:knip|typecheck|lint|source:language|dev-checks:check|agents:check|vault:validate|licenses:check|package:check)(?:\s|$)/,
+  /^pnpm (?:knip|typecheck|lint|source:language|dev-checks:check|agents:check|vault:validate|licenses:check|package:check|desktop:check)(?:\s|$)/,
   /^pnpm docs:[a-z0-9:-]+(?:\s|$)/,
   /^pnpm records?:[a-z0-9:-]+(?:\s|$)/,
 ];
 const SLOW = [
   /\bplaywright test\b/,
   /\bcargo\b/,
-  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|mcp:differential:build|test:desktop:check|test:mcp:bundle|desktop:check|dogfood:walk|rust:lint:windows)(?:\s|$)/,
+  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|mcp:differential:build|test:desktop:check|test:mcp:bundle|dogfood:walk|rust:lint:windows)(?:\s|$)/,
 ];
 
 /** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
