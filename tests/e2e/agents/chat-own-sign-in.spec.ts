@@ -66,7 +66,7 @@ for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
     await test.info().attach(`agents-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual([]);
     await page.getByTestId("sign-in-way-sso").click();
-    await expect(page.getByTestId("agent-setup-card")).toHaveAttribute("data-setup-phase", "waiting");
+    await expect(page.getByTestId("agents-chat-state")).toHaveAttribute("data-chat-state", "waiting");
     await page.evaluate(() => (window as unknown as SignInWindow).__signIn.finish?.());
     expect(await page.evaluate(() => (window as unknown as SignInWindow).__signIn.ways)).toEqual(["sso"]);
     await page.getByTestId("app-settings-runtime-chat-claude-acp").click();

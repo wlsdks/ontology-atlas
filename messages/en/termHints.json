@@ -4,10 +4,6 @@
     "expansion": "MCP (Model Context Protocol)",
     "explanation": "The standard way a coding agent reads and writes outside tools and data, such as this folder."
   },
-  "acp": {
-    "expansion": "ACP (Agent Client Protocol)",
-    "explanation": "The standard way an app like Atlas holds a conversation with a coding agent, and asks you when a step needs your answer."
-  },
   "apiKey": {
     "expansion": "API key (Application Programming Interface key)",
     "explanation": "A secret string a model provider issues so a program can call its model on your account."
