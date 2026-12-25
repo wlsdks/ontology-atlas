@@ -230,7 +230,7 @@ describe('Library retained answer refresh', () => {
   ])('in automatic page mode $name', async ({ retained, kind, manual }) => {
     const validWriteUp = `${OLD_PAGE.split('answer_thread:')[0]}---\n${OLD_BODY}`;
     const page = await openLibrary({
-      files: FILES, permissionFile: retained ? ANSWER : 'wiki/storage.md', permissionText: validWriteUp, filePermission: true, pathVerdict: 'allow-inside-vault',
+      files: FILES, permissionFile: retained ? ANSWER : 'wiki/storage.md', permissionText: validWriteUp, filePermission: true, placed: 'in-vault',
       storage: { 'library.wikiWriteMode': 'auto', 'atlas.agents.askBeforeEveryWrite': 'off' }, address: `/en/library/?tab=${kind === 'report' ? 'wiki' : 'sources'}`,
     });
     if (kind === 'refresh') {
@@ -258,7 +258,7 @@ describe('Library retained answer refresh', () => {
   it.each(['refresh', 'report'])('asks before Atlas\'s own tool changes a concept during a turn that only answers (%s)', async (kind) => {
     const page = await openLibrary({
       files: { ...FILES, 'capabilities/task-review.md': '---\nuid: 00000000-0000-4000-8000-000000000002\nkind: capability\ntitle: Task review\nslug: capabilities/task-review\n---\n# Task review\n' },
-      permissionKind: 'ontology-patch', pathVerdict: 'allow-inside-vault',
+      permissionKind: 'ontology-patch', placed: 'in-vault',
       storage: { 'library.wikiWriteMode': 'auto', 'atlas.agents.askBeforeEveryWrite': 'off' }, address: `/en/library/?tab=${kind === 'report' ? 'wiki' : 'sources'}`,
     });
     if (kind === 'refresh') {

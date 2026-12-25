@@ -2,9 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale } from 'use-intl';
 
 import {
-  acpCommandVerdict,
   acpFixAgentStart,
-  acpPermissionVerdict,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
@@ -28,6 +26,7 @@ import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from '.
 import { orderSessionsByRecency } from './session-recency';
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
+import { requestVerdict } from './permissions/request-verdict';
 import { applyCurrentMode, askingChoices, isInAskingMode, modeAsks, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
@@ -607,6 +606,7 @@ export function useAcpSession({
     runtimeId,
     vaultRoot,
     mcpServers,
+    acpSessionRef,
     approvalSettleMs,
     generationRef,
     statusRef,
@@ -780,8 +780,7 @@ export function useAcpSession({
         tellsModeChanges: tellsModeChanges(runtimeId),
         // Pass the name only when wired, or someone else's `atlas-vault` server would inherit the auto-allow.
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
-        verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
-        commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
+        verdict: (request) => requestVerdict(request, { acpSessionId, vaultRoot, atlasServer: hasVaultMcp ? VAULT_MCP_SERVER_NAME : null }),
         askUser,
         onUnstatedChangeRefused: () => updateEvents(withUnstatedChangeNotice),
         onProtocolNotice: (message) => keepDiagnostic(message),

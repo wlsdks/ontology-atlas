@@ -11,6 +11,7 @@ import { readAgentDefaults, preferredConversationModel } from '@/shared/lib/pref
 import { createAcpClient, type AcpClient } from '../acp-client';
 import { textValue } from '../adapter-json';
 import { readAdapterNotice } from '../connection/adapter-notice';
+import { ASKS } from '../permissions/request-verdict';
 import { keptModelToApply } from '../connection/open-session';
 import { rememberedModel } from '../session-choices/remembered-choices';
 import { AGENT_EXITED, isDiagnosticStderr } from '../trouble/acp-trouble';
@@ -104,7 +105,7 @@ export async function runQuietTurn(
         const text = (update.content as { text?: unknown } | undefined)?.text;
         if (typeof text === 'string') lines.add(text, textValue(update.messageId));
       },
-      verdict: async () => 'ask',
+      verdict: async () => ASKS,
       askUser: async () => null,
       cancelRequested: () => signal.aborted,
       onProtocolNotice: reports.onDiagnostic,

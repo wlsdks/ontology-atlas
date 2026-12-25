@@ -74,7 +74,7 @@ fn without_end(path: &str) -> &str {
     path.trim_end_matches(SEPARATORS)
 }
 
-fn is_relative(path: &str) -> bool {
+pub(crate) fn is_relative(path: &str) -> bool {
     let names_a_drive =
         matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
     !path.starts_with(['/', '\\', '~']) && !names_a_drive

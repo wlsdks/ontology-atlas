@@ -234,15 +234,15 @@ describe('a page the screen found fitting', () => {
     expect(pending).toHaveLength(0);
   });
 
-  it.each<CardCondition & { pathVerdict?: 'ask' }>([
+  it.each<CardCondition & { placed?: typeof writeRule.placed }>([
     ...CARD_CONDITIONS,
-    { name: 'Rust places the file outside the folder', setting: {}, pathVerdict: 'ask' },
-  ])('shows the card when $name', async ({ setting, undoReady = true, ruled = writeRule.answer, pathVerdict = 'allow-inside-vault' as const }) => {
+    { name: 'Rust places the file outside the folder', setting: {}, placed: 'elsewhere' },
+  ])('shows the card when $name', async ({ setting, undoReady = true, ruled = writeRule.answer, placed = 'in-vault' }) => {
     undo.ready = undoReady;
-    writeRule.answer = ruled;
+    Object.assign(writeRule, { answer: ruled, placed });
     const { value, events, pending } = session(MAC_ROOT, null, setting);
     value.autoDecideRef.current = () => ({ fits: 'wiki/a.md' });
-    void askPermission({ ...edit(PAGE), pathVerdict }, value);
+    void askPermission(edit(PAGE), value);
     await vi.waitFor(() => expect(pending).toHaveLength(1));
     expect(events.some((event) => event.kind === 'notice' && event.text === 'auto-allowed')).toBe(false);
   });
@@ -263,10 +263,8 @@ describe('a screen rule that fails', () => {
 
 describe('an edit inside a fix worktree (decision ba95a928)', () => {
   const WORKTREE = '/Users/me/Library/Application Support/atlas/fix-worktrees/acme-1a2b3c4d/fix-focus-later-x';
-  const fixEdit = (filePath = `${WORKTREE}/src/a.ts`): AcpPermissionRequest => ({
-    ...edit(filePath),
-    pathVerdict: 'allow-inside-fix-worktree',
-  });
+  const fixEdit = () => edit(`${WORKTREE}/src/a.ts`);
+  beforeEach(() => { writeRule.placed = 'fix-worktree'; });
 
   it('applies without a card and without a restore point: deleting the worktree undoes it', async () => {
     undo.ready = false;
@@ -286,16 +284,12 @@ describe('an edit inside a fix worktree (decision ba95a928)', () => {
     expect(applied(events)).toBe(false);
   });
 
-  it('shows the card when the request names a second file beside the judged one', async () => {
+  it('tells the rule every file the request lists, so a second one can hold it', async () => {
     const { value, pending } = session(WORKTREE, null);
-    void askPermission({ ...fixEdit(), statedPaths: [`${WORKTREE}/src/a.ts`, '/Users/me/acme/src/a.ts'] }, value);
+    const listed = [`${WORKTREE}/src/a.ts`, '/Users/me/acme/src/a.ts'];
+    writeRule.answer = HOLDS;
+    void askPermission({ ...fixEdit(), statedPaths: listed }, value);
     await vi.waitFor(() => expect(pending).toHaveLength(1));
-  });
-
-  it('leaves the same edit judged by any other verdict to the vault rules', async () => {
-    const { value, events, pending } = session(WORKTREE, null);
-    void askPermission({ ...fixEdit(), pathVerdict: 'ask' }, value);
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-    expect(applied(events)).toBe(false);
+    expect(writeRule.asked.map((asked) => asked.listed)).toEqual([listed]);
   });
 });

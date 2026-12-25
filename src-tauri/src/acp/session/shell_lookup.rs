@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use super::permission_verdict::{
+use super::placement::{
     is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
 };
 

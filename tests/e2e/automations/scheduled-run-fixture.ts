@@ -96,7 +96,7 @@ async function tapAgents(page: Page) {
           const session = sessions.get(String(args.sessionId ?? ""));
           if (session && command === "acp_send") answerLine(session, String(args.line ?? "{}"));
           if (session && command === "acp_stop") session.stopped = true;
-          if (session) return command === "acp_permission_verdict" ? "ask" : null;
+          if (session) return null;
           return invoke(command, args);
         };
         internals = value;

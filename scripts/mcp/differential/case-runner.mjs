@@ -5,11 +5,13 @@
 // A case runs inside a worker folder holding exactly two things, `case/` (the fixture, the vault
 // and anything beside it) and `home/` (HOME and the temporary folder). After the run all of it is
 // read back: anything else in the worker folder is a write the server made outside its case.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
-  closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync,
+  closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 import { createHash } from 'node:crypto';
 
@@ -37,11 +39,22 @@ const TIME_KEYS = Object.freeze({
   intoMtime: ['intoSlug'],
 });
 
+/**
+ * Copies a folder on a Mac's own file system in one call, times and permissions with it; false where
+ * that is not to be had. Neither Node nor `cp` offers the call (`seed-rust-crates.mjs` tells more).
+ */
+const CLONE_FOLDER = 'exit(syscall(462, -2, $ARGV[0], -2, $ARGV[1], 1) == 0 ? 0 : 1)';
+const cloneFolder = (from, to) => (process.platform === 'darwin'
+  ? promisify(execFile)('/usr/bin/perl', ['-e', CLONE_FOLDER, from, to]).then(() => true, () => false)
+  : false);
+
 export class HarnessContext {
   constructor({ repoRoot, workRoot }) {
     this.repoRoot = repoRoot;
     this.workRoot = workRoot;
     this.templates = new Map();
+    const tools = JSON.parse(readFileSync(path.join(repoRoot, 'src-tauri/crates/mcp-server/surface/tools.json'), 'utf8'));
+    this.readingTools = new Set(tools.filter((tool) => tool.annotations?.readOnlyHint === true).map((tool) => tool.name));
   }
 
   template(fixture) {
@@ -53,12 +66,13 @@ export class HarnessContext {
     return this.templates.get(fixture);
   }
 
-  /** Puts a fresh copy of the fixture at `caseDir` with its planted times; returns the vault path. */
-  restore(fixture, caseDir) {
+  /** Puts a fresh copy of the fixture at `caseDir`, which is not there, with its planted times; resolves the vault path. */
+  async restore(fixture, caseDir) {
     const { dir, plan } = this.template(fixture);
-    rmSync(caseDir, { recursive: true, force: true });
-    mkdirSync(path.dirname(caseDir), { recursive: true });
-    cpSync(dir, caseDir, { recursive: true, verbatimSymlinks: true });
+    if (!(await cloneFolder(dir, caseDir))) {
+      rmSync(caseDir, { recursive: true, force: true });
+      cpSync(dir, caseDir, { recursive: true, verbatimSymlinks: true });
+    }
     replantMtimes(caseDir, plan);
     return path.join(caseDir, vaultRelOf(fixture));
   }
@@ -236,9 +250,16 @@ function secretLeaks(run, requestsText) {
   return leaks;
 }
 
-function emptyWorkerFolder(workerDir) {
+let emptied = 0;
+
+/** Moves what the last case left out of the way at once; it is deleted while the next case runs. */
+function emptyWorkerFolder(workerDir, workRoot) {
   mkdirSync(workerDir, { recursive: true });
-  for (const name of readdirSync(workerDir)) rmSync(path.join(workerDir, name), { recursive: true, force: true });
+  for (const name of readdirSync(workerDir)) {
+    const away = path.join(workRoot, `emptied-${emptied += 1}`);
+    renameSync(path.join(workerDir, name), away);
+    rm(away, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /** An open descriptor onto a freshly built snapshot, or undefined; the file is gone once it is open. */
@@ -265,11 +286,11 @@ function openSnapshotDescriptor(header, caseDir, scratch) {
 export async function runCaseOnServer({ context, caseDef, server, locale, workerDir, leaveOut = [] }) {
   const { header, steps } = caseDef;
   const leftOut = (step) => step.$ !== undefined && leaveOut.includes(step.path);
-  emptyWorkerFolder(workerDir);
+  emptyWorkerFolder(workerDir, context.workRoot);
   const caseDir = path.join(workerDir, 'case');
   const homeDir = path.join(workerDir, 'home');
   mkdirSync(homeDir, { recursive: true });
-  const vaultPath = context.restore(header.vault, caseDir);
+  const vaultPath = await context.restore(header.vault, caseDir);
   const plantedTimes = fileTimes(caseDir);
   const plantedValues = new Set(plantedTimes.values());
   const tokens = { vaultPath, parentPath: path.dirname(vaultPath) };
@@ -287,6 +308,7 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
   const snapshotFd = openSnapshotDescriptor(header, caseDir, path.join(context.workRoot, 'snapshots'));
 
   const ownTimes = new Set();
+  const hasSetupSteps = steps.some((step) => step.$ !== undefined);
   const problems = [];
   // A time a `touch` step sets is fixed by the corpus, like a planted one, not a time the system chose.
   const touched = steps.filter((step) => step.$ === 'touch').map((step) => step.mtimeMs);
@@ -307,7 +329,9 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
     elicit: header.elicit,
     snapshotFd,
     onAnswer: (answer) => {
-      noteTimes();
+      // Reading the times of every file is half of a case's work, and a tool that only reads sets none.
+      // One that wrote after all is still found: the folder is read again when the case ends.
+      if (hasSetupSteps || !context.readingTools.has(answer.request?.params?.name)) noteTimes();
       if (answer.response && answer.request?.method === 'tools/call') problems.push(...wrongReportedTimes(answer, vaultPath));
     },
   });
@@ -339,6 +363,5 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
     if (key.startsWith('outside:')) problems.push({ kind: 'outside-write', path: key.slice('outside:'.length), detail: 'a file or folder outside the case folder' });
   }
   const result = { ...run, folder, git: gitState(caseDir), ownTimes, problems, leftOut: steps.filter(leftOut).map((step) => step.path) };
-  rmSync(homeDir, { recursive: true, force: true });
   return result;
 }
