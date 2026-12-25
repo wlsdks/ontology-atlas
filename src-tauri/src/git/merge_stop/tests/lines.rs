@@ -170,6 +170,21 @@ fn marks_that_do_not_pair_leave_the_file_as_it_stands() {
 }
 
 #[test]
+fn a_secret_written_out_on_a_side_is_hidden() {
+    let planted = usual("lines-secret");
+    let text = "one\n<<<<<<< HEAD\nAPI_KEY=swordfish\n=======\nAPI_KEY=hunter2\n>>>>>>> side\n";
+    planted.write("a.txt", text);
+    let answer = lines(&planted, "a.txt");
+    assert_eq!(answer["form"], "sides");
+    let told = answer.to_string();
+    assert!(told.contains("API_KEY=••••"), "{told}");
+    assert!(
+        !told.contains("swordfish") && !told.contains("hunter2"),
+        "{told}"
+    );
+}
+
+#[test]
 fn a_file_one_side_deleted_has_the_lines_of_the_other() {
     let sides = Sides {
         before: &[("gone.txt", COMMON), ("lost.txt", COMMON)],

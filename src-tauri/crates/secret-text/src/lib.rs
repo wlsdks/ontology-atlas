@@ -3,7 +3,7 @@
 
 mod file_line;
 
-pub use file_line::{patch_without_secrets, without_secrets};
+pub use file_line::{patch_without_secrets, text_without_secrets, without_secrets};
 
 /// What a secret-named value is shown as.
 pub const MASK: &str = "••••";
@@ -282,7 +282,10 @@ fn mask(text: &str, named: Named) -> String {
     while index < bytes.len() {
         let mut end = index + 1;
         let span = if bytes.get(index..).unwrap_or_default().starts_with(b"://") {
-            url_password(bytes, index + 3, &mut quotes)
+            url_password(bytes, index + 3, &mut quotes).filter(|span| {
+                let password = text.get(span.from..span.to).unwrap_or_default();
+                named == Named::Masked || !password.starts_with(['$', '{', '<', '%'])
+            })
         } else if is_name_byte(byte_at(bytes, index))
             && (index == 0 || !is_name_byte(byte_at(bytes, index - 1)))
         {
@@ -330,7 +333,8 @@ fn token_shaped(bytes: &[u8], at: usize, name: &str) -> Option<Span> {
         .find_map(|prefix| Some((*prefix, name.strip_prefix(prefix)?)))
         .is_some_and(|(prefix, tail)| {
             // `secret_rotation_handler` is a name.
-            tail.len() >= TOKEN_MIN_TAIL && (prefix != "secret_" || !tail.contains(['_', '-']))
+            let may_be_a_name = matches!(prefix, "secret_" | "npm_");
+            tail.len() >= TOKEN_MIN_TAIL && !(may_be_a_name && tail.contains(['_', '-']))
         });
     let (from, to) = if has_prefix {
         (at, at + name.len())

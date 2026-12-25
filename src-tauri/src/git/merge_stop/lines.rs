@@ -217,12 +217,14 @@ fn one_side(repo_root: &Path, conflict: &Conflict) -> Result<Content, Why> {
     })
 }
 
+/// The text to show. Hiding a secret moves no line, so the places of the marks still hold.
 fn as_text(bytes: Vec<u8>) -> Result<String, Why> {
     if bytes.contains(&0) {
         return Err(Why::Binary);
     }
-    Ok(String::from_utf8(bytes)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned()))
+    let text = String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
+    Ok(secret_text::text_without_secrets(&text))
 }
 
 fn cut(text: &str) -> (Vec<String>, usize, usize) {

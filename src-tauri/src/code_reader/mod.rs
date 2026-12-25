@@ -178,7 +178,12 @@ fn read_window(
         return Err(NOT_TEXT.into());
     }
     let text = String::from_utf8(bytes).map_err(|_| NOT_TEXT.to_string())?;
-    let window = window::window_of(&text, first_line, line_count);
+    let mut window = window::window_of(&text, first_line, line_count);
+    for line in &mut window.lines {
+        if let Some(masked) = secret_text::without_secrets(line) {
+            *line = masked;
+        }
+    }
     Ok(CodeWindow {
         lines: window.lines,
         first_line: window.first_line,
