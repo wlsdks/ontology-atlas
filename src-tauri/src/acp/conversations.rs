@@ -7,6 +7,7 @@ mod host;
 pub(crate) mod operations;
 mod start;
 #[cfg(test)]
+#[cfg(unix)]
 pub(crate) mod tests;
 mod undo;
 
