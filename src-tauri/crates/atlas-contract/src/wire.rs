@@ -2,6 +2,7 @@
 //! of these; the values below are the parts it is made of.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -13,7 +14,7 @@ use iso_time::{parse_iso, to_iso_string};
     message = "`{Self}` does not cross to the page",
     label = "no value of the wire",
     note = "[R-SER-6] a 64-bit number is a `Count`, a `ByteSize` or a `Millis`",
-    note = "[R-SER-8] a map is a `BTreeMap<String, T>`; no number with a fraction crosses yet",
+    note = "[R-SER-8] a map is a `BTreeMap<String, T>`; a number with a fraction is a `Fraction`",
     note = "a struct or an enum of ours has `#[wire(output)]`; a path leaves as text made for a person"
 )]
 pub trait WireOutput: Serialize {}
@@ -57,6 +58,11 @@ impl<T: WireOutput> WireOutput for Vec<T> {}
 impl<T: WireOutput> WireOutput for BTreeMap<String, T> {}
 impl<T: WireInput + Definite> WireInput for Option<T> {}
 impl<T> Definite for Vec<T> {}
+/// The value itself crosses, wherever it is kept.
+impl<T: WireOutput> WireOutput for Box<T> {}
+impl<T: Definite> Definite for Box<T> {}
+impl<T: WireOutput> WireOutput for Arc<T> {}
+impl<T: Definite> Definite for Arc<T> {}
 impl<T> Definite for BTreeMap<String, T> {}
 
 /// A text a caller sends, of at most `MAX` characters: a longer one is refused as it is read.
@@ -191,6 +197,25 @@ quantity! {
     /// A duration or an age in milliseconds; its field ends in `Ms`.
     Millis
 }
+
+/// A number that may have a fraction, such as a price or a share. Never `NaN` nor without an end, which
+/// JSON has no word for.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct Fraction(f64);
+
+impl Fraction {
+    pub fn of(value: f64) -> Option<Self> {
+        value.is_finite().then_some(Self(value))
+    }
+
+    pub const fn get(self) -> f64 {
+        self.0
+    }
+}
+
+impl WireOutput for Fraction {}
+impl Definite for Fraction {}
 
 /// What another build wrote in a record beside the fields this one knows. The page gives it back as it
 /// is when it saves the record, and reads nothing in it.

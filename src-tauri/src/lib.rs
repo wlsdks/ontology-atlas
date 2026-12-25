@@ -338,6 +338,7 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(CONCEPT_CODE)
         .manage(terminals.clone())
         .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
@@ -349,6 +350,7 @@ pub fn run() {
         ))
         .manage(std::sync::Arc::<git::KeptDates>::default())
         .manage(source_search::SourceSearches::default())
+        .manage(transports::page::PageStreams::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
@@ -380,6 +382,9 @@ pub fn run() {
                 webview
                     .state::<source_search::SourceSearches>()
                     .forget_window(webview.label());
+                webview
+                    .state::<transports::page::PageStreams>()
+                    .forget_page(webview.label());
             }
         })
         .setup(move |app| {
@@ -513,6 +518,7 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::concept_code_file::concept_code_file_pick,
             app_shell::terminal::terminal_attach,
             app_shell::terminal::terminal_detach,
             app_shell::terminal::terminal_write,
@@ -889,6 +895,22 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     have_begun: work_status::begun_among,
 };
 
+const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
+    app_shell::concept_code_file::ConceptCode {
+        folder: |webview, at, slug| {
+            Box::pin(async move {
+                let folders = webview.state::<open_vault::HeldFolders>();
+                let at = open_vault::OpenVaultIdentity {
+                    open_id: at.open_id,
+                    revision: at.revision,
+                };
+                open_vault::concept_code_folder(&folders, webview.label(), at, slug).await
+            })
+        },
+        path_in: code_reader::linked_file::path_in,
+        can_be_committed: git::can_be_committed,
+    };
+
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
     if step == Shutdown::None {
         return CutShort::NOTHING;
@@ -948,6 +970,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<source_search::SourceSearches>()
                 .forget_window(&label);
+            app_handle
+                .state::<transports::page::PageStreams>()
+                .forget_page(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }

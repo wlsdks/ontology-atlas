@@ -34,6 +34,7 @@ import { CopyWords, GoneFileNote, useSaysGone } from "@/shared/ui/fields/gone-fi
 import { Input } from "@/shared/ui/fields/input";
 import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
+import { CodeLinkRow } from "./detail-panel/CodeLinkRow";
 import { CodeRow } from "./detail-panel/CodeRow";
 import { type DetailActionItem, DetailActionMenu } from "./detail-panel/DetailActionMenu";
 import { IdentityZone } from "./detail-panel/IdentityZone";
@@ -97,6 +98,7 @@ export function OntologyMapDetailPanel({
   onAskAgent,
   discoveryAction,
   codeRow,
+  codeLink = null,
   suppressPrimaryAction = false,
   onClose,
   closeButtonRef,
@@ -526,7 +528,7 @@ export function OntologyMapDetailPanel({
             </div>
           )}
 
-          {codeRow ? <CodeRow row={codeRow} /> : null}
+          {codeRow ? <CodeRow row={codeRow} /> : codeLink ? <CodeLinkRow link={codeLink} /> : null}
 
           {meaningEmpty && judgmentItems.length === 0 ? null : (
             <hr className="h-px border-0 bg-[color:var(--map-panel-zone-divider)]" />

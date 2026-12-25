@@ -81,6 +81,7 @@ fn answer(pool: &Runtime, asked: Dispatched) -> Result<Value, &'static str> {
     let pending = match asked {
         Dispatched::Pending(read) => read,
         Dispatched::Acting(press) => press.telling(Box::new(|_| {})),
+        Dispatched::Streaming(_) => panic!("an act is no stream"),
         Dispatched::Answered(answer) => {
             return Ok(serde_json::from_str(&answer.into_string()).unwrap());
         }

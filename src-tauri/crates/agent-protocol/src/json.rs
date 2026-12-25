@@ -2,21 +2,32 @@
 
 use std::fmt;
 
+use atlas_contract::{Definite, PageType, WireOutput};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 use serde_json::value::RawValue;
 
 use super::lenient;
 
 /// A JSON value as the text it was sent as, read only when something wants it. Two are equal when
 /// their texts are.
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Serialize, Deserialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs", type = "unknown")]
 pub struct Json(Box<RawValue>);
+
+impl WireOutput for Json {}
+/// Of an agent's own making, so `null` in it is the agent's word and not Atlas's.
+impl Definite for Json {}
 
 impl Json {
     pub(super) fn of(text: &RawValue) -> Self {
         Self(text.to_owned())
+    }
+
+    /// `None` when `value` does not write as JSON.
+    pub fn written(value: &impl Serialize) -> Option<Self> {
+        serde_json::value::to_raw_value(value).ok().map(Self)
     }
 
     pub fn text(&self) -> &str {
@@ -28,12 +39,18 @@ impl Json {
         serde_json::from_str(self.text())
     }
 
-    pub(in crate::protocol) fn is_object(&self) -> bool {
+    pub fn is_object(&self) -> bool {
         self.text().starts_with('{')
     }
 
+    /// `None` when this is no object or has no such member.
+    pub fn member(&self, name: &str) -> Option<Self> {
+        let members = lenient::members(self.text()).ok()?;
+        members.get(name).map(|text| Self::of(text))
+    }
+
     /// An agent's object, its members read leniently.
-    pub(in crate::protocol) fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
+    pub fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
         lenient::read_object(&self.0)
     }
 }
@@ -65,8 +82,7 @@ pub struct Meta(Json);
 impl Meta {
     /// `None` when this is no object or has no such member.
     pub fn member(&self, name: &str) -> Option<Self> {
-        let members = lenient::members(self.0.text()).ok()?;
-        members.get(name).map(|text| Self(Json::of(text)))
+        self.0.member(name).map(Self)
     }
 
     /// The values of a list; none when it is no list.
@@ -75,11 +91,16 @@ impl Meta {
         rows.into_iter().map(|text| Self(Json::of(text))).collect()
     }
 
-    /// A text that says something, without the space around it.
+    /// A text that says something, without the space around it. A byte order mark is space, as it is to
+    /// the page.
     pub fn word(&self) -> Option<String> {
         let text: String = self.0.parse().ok()?;
-        let word = text.trim();
+        let word = text.trim_matches(|letter: char| letter.is_whitespace() || letter == '\u{feff}');
         (!word.is_empty()).then(|| word.to_string())
+    }
+
+    pub fn number(&self) -> Option<Number> {
+        self.0.parse().ok()
     }
 
     pub fn is_true(&self) -> bool {

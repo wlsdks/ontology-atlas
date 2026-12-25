@@ -60,6 +60,8 @@ pub enum EvidenceQuestion {
         /// The slug of a project's note: a concept only other projects contain is left out.
         project: Option<String>,
     },
+    /// Where the code of every concept is looked for, whether or not it cites any.
+    CodeFolders,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -92,6 +94,52 @@ pub enum EvidenceReply {
     ConceptsOf {
         files: Vec<FileAnswer>,
     },
+    CodeFolders {
+        /// Of every concept `apart` does not name.
+        usual: ConceptCodeFolder,
+        apart: Vec<ConceptsOfCodeFolder>,
+    },
+}
+
+/// The concepts whose code is in another folder than most.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ConceptsOfCodeFolder {
+    pub folder: ConceptCodeFolder,
+    pub slugs: Vec<String>,
+}
+
+/// The one folder a concept's `path:` is read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(
+    tag = "state",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum ConceptCodeFolder {
+    /// The concept's project has no connected folder and the map is in no repository.
+    Unconnected,
+    /// A folder is connected and nothing in it can be read now.
+    Unread,
+    Ready {
+        /// The top folder on this computer.
+        root: String,
+        /// Whether Git dates its files and the notes, so a change after a note is seen.
+        is_compared: bool,
+    },
+}
+
+/// The file a person linked a concept to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedCodeFile {
+    /// Under the concept's code folder, spelled as the disk spells it.
+    pub path: String,
+    /// Whether a commit can hold it, so that a change after the note is seen.
+    pub is_compared: bool,
 }
 
 /// A repository the code a concept cites is looked for in: the folder connected for its project, or

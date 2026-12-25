@@ -338,6 +338,7 @@ commands = [
 
 shell_commands = [
   "acts_cut_off_dismiss",
+  "concept_code_file_pick",
   "log_webview_error",
   "open_external_url",
   "quit_question_answered",

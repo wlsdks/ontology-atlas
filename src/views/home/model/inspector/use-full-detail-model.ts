@@ -131,6 +131,7 @@ export function useFullDetailModel({
       reach: { value: reached, waiting: reachWaiting },
       codeLocations,
       codePath,
+      isCodePathOwn: codePath !== null && codeEntry?.isOwn === true,
       bodyMarkdown,
       explanationEdit,
       documentAddress,
