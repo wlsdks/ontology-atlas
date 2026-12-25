@@ -1,0 +1,236 @@
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use atlas_contract::Moment;
+use control_tower::{Agent, AgentId, Answer, Doing, NotRead, Source, Tower};
+use session_signals::{Asked, Turns};
+
+use crate::projects::Projects;
+
+#[cfg(test)]
+mod tests;
+
+/// A wait that stood for less was not the person's to answer: a hook answers one in a third of a
+/// second.
+const STANDS: Duration = Duration::from_secs(1);
+/// Between looks while no notice can come of a settings folder. Where no session ran, a look lists a
+/// folder and starts no program.
+const UNWATCHED_EVERY: Duration = Duration::from_mins(5);
+/// Between looks once sessions were seen to change with no notice of it, and while the list of one
+/// settings folder cannot be read: the others go on at their own pace.
+const EVERY_MINUTE: Duration = Duration::from_mins(1);
+/// One change without a notice may be a notice that was lost.
+const UNTOLD_LOOKS: u32 = 2;
+
+/// What the list of one settings folder said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToldHome {
+    pub settings: PathBuf,
+    /// `None`: its list could not be read.
+    pub sessions: Option<Vec<ToldSession>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToldSession {
+    pub process: u32,
+    pub started_at_ms: i64,
+    pub folder: PathBuf,
+    /// `Unclear` where it runs in words we do not know. It may wait.
+    pub doing: Doing,
+}
+
+/// One look at every list.
+#[derive(Debug)]
+pub(crate) struct Look {
+    /// `None`: the person has the read of the lists off, so nothing was run.
+    pub(crate) homes: Option<Vec<ToldHome>>,
+    pub(crate) projects: Projects,
+    /// No notice can come of some settings folder, since it holds no sessions yet or cannot be watched.
+    pub(crate) some_unwatched: bool,
+}
+
+/// The tower, when its next look is due and what was told of each session. It keeps no clock.
+#[derive(Debug)]
+pub(crate) struct Post {
+    tower: Tower,
+    sources: Vec<Source>,
+    turns: Turns,
+    /// A look that neither a notice nor a session that runs asks for.
+    beside: Option<Instant>,
+    /// When each session was told of last.
+    told: HashMap<u32, Instant>,
+    /// The look before this one.
+    before: Option<Seen>,
+    /// Sessions the last look saw changed that no notice told of. One may still be on its way.
+    untold: HashSet<u32>,
+    untold_looks: u32,
+}
+
+/// What a look saw each session do, by its process and when that began.
+#[derive(Debug)]
+struct Seen {
+    since: Instant,
+    does: HashMap<(u32, i64), Doing>,
+}
+
+impl Post {
+    /// `settings` are the folders to name as lost should no look ever succeed.
+    pub(crate) fn new(settings: &[PathBuf], now: Instant) -> Self {
+        let sources: Vec<Source> = settings.iter().map(|folder| source_of(folder)).collect();
+        let mut tower = Tower::default();
+        tower.ask(sources.iter().cloned());
+        Self {
+            tower,
+            sources,
+            turns: Turns::from(now),
+            beside: None,
+            told: HashMap::new(),
+            before: None,
+            untold: HashSet::new(),
+            untold_looks: 0,
+        }
+    }
+
+    pub(crate) fn due_at(&self) -> Option<Instant> {
+        [self.turns.due_at(), self.beside]
+            .into_iter()
+            .flatten()
+            .min()
+    }
+
+    pub(crate) fn answer(&self) -> Answer {
+        self.tower.answer()
+    }
+
+    /// The session of this process changed at `at`.
+    pub(crate) fn session_changed(&mut self, process: u32, at: Instant) {
+        self.untold.remove(&process);
+        self.told.insert(process, at);
+        self.turns.changed(at);
+    }
+
+    /// Something changed at `at`, and it is not known what.
+    pub(crate) fn anything_changed(&mut self, at: Instant) {
+        self.untold.clear();
+        self.before = None;
+        self.turns.changed(at);
+    }
+
+    pub(crate) fn begins(&mut self, now: Instant) {
+        self.turns.begins(now);
+    }
+
+    /// No look was to be had.
+    pub(crate) fn failed(&mut self, at: Moment, now: Instant) {
+        for source in &self.sources {
+            self.tower.read(source, Err(NotRead), at);
+        }
+        self.turns.ended(Asked::Failed, now);
+        self.beside = None;
+    }
+
+    /// Takes a look that began at `began` and ends now. With the read off nothing is asked, so
+    /// nothing is known, and nothing said before is kept.
+    pub(crate) fn looked(&mut self, look: &Look, at: Moment, began: Instant, now: Instant) {
+        let Some(homes) = &look.homes else {
+            self.sources.clear();
+            self.tower.ask([]);
+            self.before = None;
+            self.untold.clear();
+            self.beside = None;
+            self.turns.ended(Asked::NoneRuns, now);
+            return;
+        };
+        self.count_untold(homes, began);
+        self.sources = homes.iter().map(|home| source_of(&home.settings)).collect();
+        self.tower.ask(self.sources.iter().cloned());
+        let how = how_it_went(homes);
+        for home in homes {
+            let source = source_of(&home.settings);
+            let sessions = home.sessions.as_ref();
+            let agents = sessions.map(|sessions| self.agents(sessions, &look.projects, began));
+            self.tower.read(&source, agents.ok_or(NotRead), at);
+        }
+        self.turns.ended(how, now);
+        let some_failed = homes.iter().any(|home| home.sessions.is_none());
+        let every = if some_failed || self.untold_looks >= UNTOLD_LOOKS {
+            Some(EVERY_MINUTE)
+        } else {
+            look.some_unwatched.then_some(UNWATCHED_EVERY)
+        };
+        self.beside = every.map(|every| now + every);
+    }
+
+    /// Whether Claude Code still tells of its changes is seen only here: a look finds a session in
+    /// another state, and no notice of it came, not even until the look after.
+    fn count_untold(&mut self, homes: &[ToldHome], began: Instant) {
+        if !std::mem::take(&mut self.untold).is_empty() {
+            self.untold_looks = self.untold_looks.saturating_add(1);
+        }
+        let sessions = || homes.iter().flat_map(|home| home.sessions.iter().flatten());
+        let does: HashMap<_, _> = sessions()
+            .map(|session| ((session.process, session.started_at_ms), session.doing))
+            .collect();
+        // A list that failed says nothing of its sessions, so the next look has nothing to compare.
+        let is_whole = homes.iter().all(|home| home.sessions.is_some());
+        if let Some(before) = &self.before {
+            let changed = does
+                .iter()
+                .filter(|(id, doing)| before.does.get(id) != Some(doing));
+            let was_told = |process: &u32| {
+                self.told
+                    .get(process)
+                    .is_some_and(|told| *told >= before.since)
+            };
+            self.untold = changed
+                .map(|((process, _), _)| *process)
+                .filter(|process| !was_told(process))
+                .collect();
+        }
+        let runs: HashSet<u32> = does.keys().map(|(process, _)| *process).collect();
+        self.told
+            .retain(|process, told| runs.contains(process) || *told >= began);
+        self.before = is_whole.then_some(Seen { since: began, does });
+    }
+
+    fn agents(&self, sessions: &[ToldSession], projects: &Projects, began: Instant) -> Vec<Agent> {
+        let is_settled = |process: &u32| {
+            let told = self.told.get(process);
+            told.is_none_or(|told| *told + STANDS <= began)
+        };
+        let agents = sessions.iter().filter_map(|session| {
+            let doing = match session.doing {
+                // `Turns` keeps a change that had not settled, so the next look asks about it again.
+                Doing::WaitsForLeave | Doing::WaitsForAnswer if !is_settled(&session.process) => {
+                    Doing::Works
+                }
+                doing => doing,
+            };
+            Some(Agent {
+                id: AgentId(format!("{}-{}", session.process, session.started_at_ms)),
+                project: projects.holding(&session.folder)?.clone(),
+                title: None,
+                doing,
+            })
+        });
+        agents.collect()
+    }
+}
+
+fn source_of(settings: &Path) -> Source {
+    Source::Sessions {
+        settings: settings.to_string_lossy().into_owned(),
+    }
+}
+
+fn how_it_went(homes: &[ToldHome]) -> Asked {
+    let mut read = homes.iter().filter_map(|home| home.sessions.as_ref());
+    if read.clone().any(|sessions| !sessions.is_empty()) {
+        Asked::SomeRun
+    } else if read.next().is_some() || homes.is_empty() {
+        Asked::NoneRuns
+    } else {
+        Asked::Failed
+    }
+}
