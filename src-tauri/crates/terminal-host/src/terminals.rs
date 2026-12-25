@@ -359,7 +359,7 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
 }
 
 /// A shell whose name starts with `-` reads the person's login files, whichever shell it is.
-fn login_name(shell: &Path) -> OsString {
+pub(crate) fn login_name(shell: &Path) -> OsString {
     let mut name = OsString::from("-");
     name.push(shell.file_name().unwrap_or(shell.as_os_str()));
     name

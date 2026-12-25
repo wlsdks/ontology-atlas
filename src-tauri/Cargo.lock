@@ -6504,6 +6504,8 @@ dependencies = [
  "libc",
  "machine-calls",
  "rustix",
+ "serde",
+ "serde_json",
  "tempfile",
  "uuid",
 ]

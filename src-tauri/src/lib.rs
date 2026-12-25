@@ -321,6 +321,7 @@ pub fn run() {
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(terminals.clone())
+        .manage(terminal_host::SignIns::default())
         .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
@@ -509,6 +510,7 @@ pub fn run() {
             app_shell::started_work::started_work_take_off,
             app_shell::started_work::started_work_lost,
             app_shell::started_work::started_work_rename,
+            app_shell::agent_accounts::agent_sign_in,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,

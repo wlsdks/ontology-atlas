@@ -1,5 +1,6 @@
 //! The terminals Atlas runs for the person. Each holds one program in a pseudo-terminal: their own
-//! login shell, or a shell with one fixed line that starts Claude Code.
+//! login shell, or a shell with one fixed line that starts Claude Code. Beside them it asks such a
+//! tool who is signed in ([`SignIns`]).
 //!
 //! Nothing a program draws or a person types is logged or written to a file: a terminal's last
 //! output is held in memory only, and read only as terminal control sequences
@@ -42,6 +43,7 @@ mod opening;
     reason = "a started program is made ready between fork and exec, which has no safe form"
 )]
 mod pseudo_terminal;
+mod sign_in;
 #[cfg(target_os = "macos")]
 mod terminals;
 
@@ -50,5 +52,6 @@ pub use not_supported::Terminals;
 pub use opening::{
     Agent, ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
 };
+pub use sign_in::{Answered, Question, SignIn, SignIns, Tool};
 #[cfg(target_os = "macos")]
 pub use terminals::Terminals;

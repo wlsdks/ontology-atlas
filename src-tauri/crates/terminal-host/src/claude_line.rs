@@ -117,7 +117,7 @@ fn afterwards(marks: &AgentMarks) -> String {
 }
 
 /// The person's own shell when it reads the line, so what their files say of `claude` holds.
-fn line_shell(account_shell: &Path) -> PathBuf {
+pub(crate) fn line_shell(account_shell: &Path) -> PathBuf {
     let reads_it = account_shell
         .file_name()
         .is_some_and(|name| name == "zsh" || name == "bash");

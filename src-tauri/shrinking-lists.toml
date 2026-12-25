@@ -63,6 +63,7 @@ commands = [
   "acp_stop",
   "acp_task_baseline_capture",
   "add_ready_made_automation",
+  "agent_sign_in",
   "agent_turn",
   "agent_turn_gate",
   "agent_undo_begin_turn",
