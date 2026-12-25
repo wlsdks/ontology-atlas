@@ -8,10 +8,8 @@ import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { holdRunning } from '@/shared/lib/navigation/running-things';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-import { forgetOpenChoice } from '../../../features/projects-folder/model/open-choice';
+import { readOpenChoice } from '../../../features/projects-folder/model/open-choice';
 import projects from '../../../../messages/en/projects.json';
-import { readMoves } from '../model/project-news';
-import { forgetSmallMaps } from '../model/use-small-maps';
 import { AllProjectsPage } from './AllProjectsPage';
 
 const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn(), change: vi.fn(), find: vi.fn() }));
@@ -26,8 +24,12 @@ const project = (path: string, isGone = false): OpenProject => ({ name: path.spl
 const choice = (...of: OpenProject[]): Opened => ({ folder: '/dev', projects: of, moved: [], new: [], isLooking: false, isKept: true });
 const shown = () => <IntlProvider locale="en" timeZone="UTC" messages={{ projects }}><AllProjectsPage /></IntlProvider>;
 
+/** Each answer is newer than the one before. */
+let number = 0;
+const tell = (opened: Opened | null) => app.opened.mockResolvedValue({ kind: 'ok', value: { number: (number += 1), opened } });
+
 async function open(opened: Opened | null) {
-  app.opened.mockResolvedValue({ kind: 'ok', value: { number: 1, opened } });
+  tell(opened);
   const { rerender } = render(shown());
   await act(async () => {});
   return () => rerender(shown());
@@ -36,10 +38,13 @@ const cells = () => screen.getAllByTestId('all-projects-project');
 const cell = (name: string) => cells().find((one) => one.textContent?.includes(name))!;
 const inFront = (root: string) => Object.assign(vault, { handle: { root }, status: 'loaded' });
 
-beforeEach(() => {
-  forgetOpenChoice();
-  forgetSmallMaps();
-  readMoves.forget();
+beforeEach(async () => {
+  // A choice of none lets go of what was drawn.
+  tell({ ...choice(), folder: '/none' });
+  await readOpenChoice();
+  render(shown());
+  await act(async () => {});
+  cleanup();
   holdRunning('chats', 0);
   Object.assign(vault, { handle: null, status: 'idle' });
   for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose, app.change, app.find]) does.mockReset();

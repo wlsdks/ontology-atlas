@@ -23,10 +23,6 @@ export const readMoves = {
     read = new Set([...read, ...projects.map(({ path }) => path)]);
     for (const listener of [...listeners]) listener();
   },
-  /** For a test, which has no other way to a page that was just loaded. */
-  forget() {
-    read = new Set();
-  },
 };
 
 /**

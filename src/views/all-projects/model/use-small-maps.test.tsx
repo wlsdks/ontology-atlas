@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { OpenProject, ProjectMap, SmallMap } from '@/shared/contract/projects-folder';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-import { forgetSmallMaps, useSmallMaps } from './use-small-maps';
+import { useSmallMaps } from './use-small-maps';
 
 const app = vi.hoisted(() => ({ of: vi.fn() }));
 vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ smallMapOf: app.of }));
@@ -26,7 +26,7 @@ beforeEach(() => {
   visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   app.of.mockReset().mockResolvedValue(drawn);
-  act(forgetSmallMaps);
+  renderHook(() => useSmallMaps([])).unmount();
 });
 afterEach(() => void vi.restoreAllMocks());
 
