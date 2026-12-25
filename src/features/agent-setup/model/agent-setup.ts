@@ -41,6 +41,8 @@ export interface SetupPlan {
     /** A past chat's file is on this computer. */
     pastChats: boolean;
   };
+  /** The address the chats are signed in as, from the tool's own answer; absent where it named none. */
+  chatAddress?: string | null;
   steps: SetupStep[];
   downloadBytes: number | null;
   diskBytes: number | null;

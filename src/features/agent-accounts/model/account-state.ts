@@ -48,6 +48,8 @@ export interface AccountState {
   /** Null for the terminal's own account, as is `folder`. */
   name: string | null;
   folder: string | null;
+  /** The one last accepted. */
+  address: string | null;
   signIn: AccountSignIn;
   opensNewTasks: boolean;
   /** Whether a press may make new tasks open on it. */
@@ -127,6 +129,7 @@ export function accountsOf(
       isComputer,
       name: row.name,
       folder: row.folder,
+      address: row.address,
       signIn,
       opensNewTasks: row.opensNewTasks,
       // Shell settings that name an account win over the one Atlas would set, so only the terminal's own still opens.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountTold, FoundFolder, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 
 import { useAccountSearch } from './use-account-search';
 import { useAgentAccounts } from './use-agent-accounts';
@@ -125,6 +125,44 @@ describe('asking', () => {
     expect(freshOf().slice(2)).toEqual([[workAccount, true], ['computer', false]]);
   });
 
+  it('asks a signed-out account again by itself when the person comes back, and tells the chats once it is signed in', async () => {
+    const signedOut = { ...signedInAtWork, signIn: { is: 'signedOut' } } as SignInSeen;
+    let computers: SignInSeen | null = signedOut;
+    const whoIsSignedIn = vi.fn(async (_tool: string, id?: string, _how?: { afresh?: boolean }) => (id === 'computer' ? computers : signedInAtWork));
+    link.now = scriptedAgentAccounts({ whoIsSignedIn });
+    const changed = vi.fn();
+    const stop = onAcpRuntimesChanged(changed);
+    const view = await show();
+    const askedOfComputer = () => whoIsSignedIn.mock.calls.filter(([, id]) => id === 'computer').map(([, , how]) => how?.afresh);
+    expect(askedOfComputer(), 'the first answer may be from before this visit').toEqual([false, true]);
+    whoIsSignedIn.mockClear();
+    const comeBack = () => press(() => { window.dispatchEvent(new Event('focus')); });
+    computers = null;
+    await comeBack();
+    expect(accounts(view)[0]!.signIn, 'no answer yet hides nothing').toEqual({ is: 'signedOut' });
+    computers = signedInAtWork;
+    await comeBack();
+    expect(accounts(view)[0]!.signIn).toEqual({ is: 'signedIn', address: 'sam@work.example' });
+    expect(changed).toHaveBeenCalledOnce();
+    whoIsSignedIn.mockClear();
+    await comeBack();
+    expect(whoIsSignedIn, 'nobody is signed out').not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('checks one account alone on a press, and says meanwhile that it is asked', async () => {
+    const view = await show({ codex: true });
+    const tool = heldTool();
+    link.now = scriptedAgentAccounts(tool);
+    await press(() => view.result.current!.askAgain(workAccount));
+    expect(tool.asked.map(({ id }) => id)).toEqual([workAccount]);
+    expect(accounts(view)[1]!.signIn).toEqual({ is: 'asking', address: 'sam@work.example', late: false });
+    await tool.asked[0]!.answer(signedInAtWork);
+    expect(accounts(view)[1]!.signIn).toMatchObject({ is: 'signedIn' });
+    await press(() => view.result.current!.askAgain('codex'));
+    expect(tool.asked.at(-1)!.id).toBe('codex');
+  });
+
   it('says that the list is lost, never that there are no accounts', async () => {
     link.now = scriptedAgentAccounts({ list: async () => ({ is: 'refused', why: { is: 'listLost', why: 'damaged' } }) });
     expect((await show()).result.current!.list).toEqual({ is: 'lost', why: { is: 'listLost', why: 'damaged' } });
@@ -174,7 +212,7 @@ describe('changing', () => {
     expect(accounts(view)[1]!.name).toBe('Studio');
     await press(() => view.result.current!.takeOff(workAccount));
     expect(accounts(view)).toHaveLength(1);
-    expect(view.result.current!.takenOff).toEqual({ id: workAccount, name: 'Studio' });
+    expect(view.result.current!.takenOff).toMatchObject({ account: { id: workAccount, name: 'Studio' }, at: 1 });
     await press(() => view.result.current!.putBack());
     expect(accounts(view)[1]!.name).toBe('Studio');
     expect(view.result.current!.takenOff).toBeNull();
@@ -259,7 +297,7 @@ describe('adding', () => {
     view.rerender({ open: true });
     await settle();
     await press(() => view.result.current.chooseFolder('Choose'));
-    expect(view.result.current.refusal).toEqual({ is: 'notSignedIn' });
+    expect(view.result.current.refusal).toEqual({ why: { is: 'notSignedIn' }, folder: '/x' });
     expect(added).not.toHaveBeenCalled();
     await press(() => view.result.current.add('one'));
     expect(added).toHaveBeenCalledExactlyOnceWith('new');
@@ -275,6 +313,6 @@ describe('adding', () => {
     view.rerender({ open: false });
     view.rerender({ open: true });
     await settle();
-    expect(view.result.current).toMatchObject({ looking: false, refusal: { is: 'notKept' } });
+    expect(view.result.current).toMatchObject({ looking: false, refusal: { why: { is: 'notKept' }, folder: null } });
   });
 });

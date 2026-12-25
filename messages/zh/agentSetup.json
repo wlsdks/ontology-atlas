@@ -31,7 +31,7 @@
     "cancel": "取消",
     "fromNode": "来自 nodejs.org。",
     "deleteApp": "删除应用后，这些都会留在这台电脑上",
-    "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体设置的 Claude 中点击“删除…”。对话和连接工具仍会保留。",
+    "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体页面中从 Claude 对话的 ⋯ 菜单打开“详细信息”，再点击“删除…”。对话和连接工具仍会保留。",
     "total": "共下载约 {size}。",
     "thenSignIn": "完成后，你可以在“智能体”中连接 Claude。",
     "terminal": "你的终端保持不变。",

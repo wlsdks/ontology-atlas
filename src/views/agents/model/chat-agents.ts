@@ -79,35 +79,3 @@ export function chatAgentListOf(
     others: entries.filter((entry) => !entry.chats),
   };
 }
-
-/** The selection that survives a new detection: the same agent, else the first on this computer, else the first. */
-export function selectedEntryOf(list: ChatAgentList, selectedId: string | null): ChatAgentEntry | null {
-  const all = [...list.chats, ...list.others];
-  return all.find((entry) => entry.id === selectedId) ?? all[0] ?? null;
-}
-
-/** What an agent whose sign-in and program are its own still needs, one key per sentence; null while it is asked, and when it is ready. */
-export type NextStepKey = 'loginUnconfirmed' | 'signInTerminal' | 'signInGuide' | 'installGuide' | 'cantDetect' | 'needsNode' | 'needsUv' | 'noChat';
-
-/** A sign-in splits two ways: a known terminal command repairs it, or only the agent's own guide can say how. */
-export function nextStepOf(lane: ChatLane, signsInFromTerminal: boolean): NextStepKey | null {
-  switch (lane.reason) {
-    case 'ready':
-    case 'checking':
-    case 'detecting':
-      return null;
-    case 'signIn':
-      return signsInFromTerminal ? 'signInTerminal' : 'signInGuide';
-    case 'install':
-      return 'installGuide';
-    case 'loginUnconfirmed':
-    case 'cantDetect':
-    case 'needsNode':
-    case 'needsUv':
-      return lane.reason;
-    case 'noInAppChat':
-    case 'noInAppChatYet':
-    case 'noAcp':
-      return 'noChat';
-  }
-}

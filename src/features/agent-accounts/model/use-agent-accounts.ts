@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountList, AccountRefusal, AccountTold } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
 import { accountsOf, programOf, signInOf, type AccountSignIn, type AccountState, type Answer, type TerminalProgram } from './account-state';
@@ -26,8 +26,8 @@ export interface AgentAccounts {
   busy: { act: AccountAct; id: string } | null;
   /** Why the last act changed nothing. The next one takes it away. */
   refusal: { act: AccountAct; id: string; why: AccountRefusal } | null;
-  /** The account that just left the list, for its way back; `name` is what it was called. */
-  takenOff: { id: string; name: string | null } | null;
+  /** The account that just left the list and where it stood, for its way back. */
+  takenOff: { account: AccountState; at: number } | null;
   choose: (id: string) => void;
   accept: (id: string) => void;
   rename: (id: string, name: string) => void;
@@ -37,6 +37,8 @@ export interface AgentAccounts {
   showFolder: (id: string) => void;
   /** After an account was added elsewhere on the screen. */
   lookAgain: () => void;
+  /** Asks about this one alone, past its answer from before: an account's id, or `codex`. */
+  askAgain: (id: string) => void;
   /** Asks past every answer from before: only after the person signed in or out, or pressed to check. */
   lookAfresh: () => void;
 }
@@ -44,6 +46,8 @@ export interface AgentAccounts {
 const CODEX = 'codex';
 /** How often the figures are read anew while the screen shows: a window starts anew at a minute. */
 const USAGE_MS = 60_000;
+
+const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' && answer.is === 'program' && answer.signIn.is === 'signedOut';
 
 /**
  * The accounts new tasks can open with, for a screen a person looks at: the list first, which asks nobody, then each
@@ -86,6 +90,46 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
 
   useEffect(() => onAcpRuntimesChanged(lookAgain), [lookAgain]);
 
+  const asking = useRef(new Set<string>());
+  /** Asks about one account by itself. `quiet` keeps what was shown until the answer is there. */
+  const askOne = useCallback(async (key: string, { quiet }: { quiet: boolean }) => {
+    if (asking.current.has(key)) return;
+    asking.current.add(key);
+    if (!quiet) setAnswers((last) => ({ ...last, [key]: undefined }));
+    let answer: Answer;
+    try {
+      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh: true })) ?? 'late';
+    } catch {
+      answer = 'failed';
+    }
+    asking.current.delete(key);
+    if (quiet && answer === 'late') return;
+    setAnswers((last) => ({ ...last, [key]: answer }));
+    // Detection reads the same sign-in, so a chat that waited for it can open.
+    if (quiet && !isSignedOut(answer)) announceAcpRuntimesChanged();
+    // The same question goes on; asked again it is waited for.
+    if (answer === 'late') lookAgain();
+  }, [lookAgain]);
+
+  /* A row that says "signed out" sends the person to a terminal; when they come back it has looked for itself. */
+  const signedOut = useRef<string[]>([]);
+  useEffect(() => {
+    signedOut.current = Object.keys(answers).filter((key) => isSignedOut(answers[key]));
+  }, [answers]);
+  useEffect(() => {
+    const cameBack = () => {
+      if (document.visibilityState === 'visible') for (const key of signedOut.current) void askOne(key, { quiet: true });
+    };
+    window.addEventListener('focus', cameBack);
+    document.addEventListener('visibilitychange', cameBack);
+    return () => {
+      window.removeEventListener('focus', cameBack);
+      document.removeEventListener('visibilitychange', cameBack);
+    };
+  }, [askOne]);
+  /** Each account's first answer may be from before this visit, and the person signed in since. */
+  const arrived = useRef(new Set<string>());
+
   useEffect(() => {
     let left = false;
     let stop: (() => void) | undefined;
@@ -105,6 +149,9 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
           if (typeof answer === 'object' && answer.is === 'notSupportedHere') setSupported(false);
           // What was found before stays while the tool takes its time to say it again.
           else setAnswers((last) => (answer === 'late' && last[key] !== undefined ? last : { ...last, [key]: answer }));
+          if (answer === 'late' || arrived.current.has(key)) return;
+          arrived.current.add(key);
+          if (isSignedOut(answer) && wanted.current === 0) void askOne(key, { quiet: true });
         },
       );
     };
@@ -113,7 +160,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       left = true;
       stop?.();
     };
-  }, [claude, codex, round, readList]);
+  }, [claude, codex, round, readList, askOne]);
 
   const readAt = useRef(nowMs);
   useEffect(() => {
@@ -160,10 +207,11 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     accept: (id) => void run('accept', id, () => agentAccountsLink.accept(id)),
     rename: (id, name) => void run('rename', id, () => agentAccountsLink.rename(id, name.trim())),
     takeOff: (id) => void run('takeOff', id, () => agentAccountsLink.takeOff(id), () => {
-      setTakenOff({ id, name: read?.accounts.find((account) => account.id === id)?.name ?? null });
+      const at = read?.accounts.findIndex((account) => account.id === id) ?? -1;
+      if (at >= 0) setTakenOff({ account: read!.accounts[at]!, at });
     }),
     putBack: () => {
-      if (takenOff) void run('putBack', takenOff.id, () => agentAccountsLink.putBack(takenOff.id), () => setTakenOff(null));
+      if (takenOff) void run('putBack', takenOff.account.id, () => agentAccountsLink.putBack(takenOff.account.id), () => setTakenOff(null));
     },
     repick: (id, dialogTitle) => void run('repick', id, () => agentAccountsLink.repick(id, dialogTitle), () => {
       // The answer was about the folder it had.
@@ -171,6 +219,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     }),
     showFolder: (id) => void run('showFolder', id, () => agentAccountsLink.showFolder(id)),
     lookAgain,
+    askAgain: (id) => void askOne(id, { quiet: false }),
     lookAfresh,
   };
 }

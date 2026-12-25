@@ -19,8 +19,8 @@ export interface AccountSearch {
   looking: boolean;
   /** The found folder that is being added, or `chosen` for one from the system's picker. */
   adding: string | null;
-  /** Why the search or the last add came to nothing. */
-  refusal: AccountRefusal | null;
+  /** Why the search or the last add came to nothing, and the folder that was to be added. */
+  refusal: { why: AccountRefusal; folder: string | null } | null;
   add: (id: string) => void;
   chooseFolder: (dialogTitle: string) => void;
 }
@@ -40,7 +40,7 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
   const [found, setFound] = useState<FoundAccount[]>([]);
   const [asked, setAsked] = useState<{ left: number } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<AccountRefusal | null>(null);
+  const [refusal, setRefusal] = useState<AccountSearch['refusal']>(null);
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
@@ -57,7 +57,7 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
       const told = await agentAccountsLink.find().catch(failed);
       if (left) return;
       if (told.is === 'refused') {
-        setRefusal(told.why);
+        setRefusal({ why: told.why, folder: null });
         setAsked({ left: 0 });
         return;
       }
@@ -84,16 +84,17 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
   }, [open]);
 
   const running = useRef(false);
-  const run = async (key: string, call: () => Promise<AccountTold<string> | null>) => {
+  const run = async (key: string, choose: () => Promise<AccountTold<FoundFolder> | null>) => {
     if (running.current) return;
     running.current = true;
     setAdding(key);
     setRefusal(null);
-    const told = await call().catch(failed);
+    const chosen = await choose().catch(failed);
+    const told = chosen?.is === 'done' ? await agentAccountsLink.add(chosen.value.id).catch(failed) : chosen;
     running.current = false;
     setAdding(null);
     if (told === null) return;
-    if (told.is === 'refused') return setRefusal(told.why);
+    if (told.is === 'refused') return setRefusal({ why: told.why, folder: chosen?.is === 'done' ? chosen.value.folder : null });
     setFound((last) => last.filter((account) => account.id !== key));
     onAdded(told.value);
   };
@@ -103,11 +104,10 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
     looking: open && (asked === null || asked.left > 0),
     adding,
     refusal,
-    add: (id) => void run(id, () => agentAccountsLink.add(id)),
-    chooseFolder: (dialogTitle) =>
-      void run('chosen', async () => {
-        const chosen = await agentAccountsLink.chooseFolder(dialogTitle);
-        return chosen?.is === 'done' ? agentAccountsLink.add(chosen.value.id) : chosen;
-      }),
+    add: (id) => {
+      const account = found.find((one) => one.id === id);
+      if (account) void run(id, async () => ({ is: 'done', value: account }));
+    },
+    chooseFolder: (dialogTitle) => void run('chosen', () => agentAccountsLink.chooseFolder(dialogTitle)),
   };
 }

@@ -20,7 +20,7 @@ describe('who is signed in', () => {
     [seen({ is: 'signedOut' }), { is: 'signedOut' }],
     [seen({ is: 'notAsked' }), { is: 'tooOld', address: 'a@x' }],
     [seen({ is: 'unclear' }), { is: 'notRead', address: 'a@x' }],
-    [seen({ is: 'shellDecides' }), { is: 'shellDecides' }],
+    [seen({ is: 'shellDecides', address: null }), { is: 'shellDecides' }],
     [{ is: 'noShell', before: null, sameAs: null }, { is: 'noShell', address: 'a@x' }],
     [{ is: 'refused', why: { is: 'folderGone' } }, { is: 'folderGone' }],
     [{ is: 'refused', why: { is: 'notListed' } }, { is: 'notRead', address: 'a@x' }],
@@ -36,7 +36,7 @@ describe('which account a press may choose', () => {
   });
 
   it('only the terminal\'s own where the shell names the account', () => {
-    expect(canOpen({ computer: seen({ is: 'shellDecides' }), [workAccount]: signedInAtWork })).toEqual([true, false]);
+    expect(canOpen({ computer: seen({ is: 'shellDecides', address: null }), [workAccount]: signedInAtWork })).toEqual([true, false]);
   });
 
   it('holds what the shell decided last until it is asked again, without an address or usage', () => {

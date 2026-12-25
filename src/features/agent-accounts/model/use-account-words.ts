@@ -22,9 +22,13 @@ export interface SignInWords {
 
 export interface LimitWords {
   name: string;
-  /** With its sign, such as "43%". */
-  percent: string;
   resets: string;
+}
+
+export interface UsageWords {
+  limits: LimitWords[];
+  /** When the figures were read, once that is long ago. */
+  asOf: string | null;
 }
 
 /** What each state of an account, each refusal and each limit is called, whatever draws it. */
@@ -64,9 +68,6 @@ export function useAccountWords(nowMs: number) {
     }
   };
 
-  /** Said once in place of each account's own line, when one key runs them all. */
-  const keyOfAll = () => t('keyUsed', { whose: 'all', name: '' });
-
   /** `accounts` give the name of the one a refusal points at; `agent` is the program's name. */
   const refusal = (why: AccountRefusal, accounts: readonly AccountState[], agent: string): string => {
     switch (why.is) {
@@ -84,7 +85,13 @@ export function useAccountWords(nowMs: number) {
         return t('refused.tooMany', { most: why.most });
       case 'folderGone':
         return t('folderGone');
+      case 'tooOld':
+        return t('updateToSee');
+      case 'noProgram':
+        return t('missing', { command: 'claude' });
       case 'notKnown':
+      // Only a task's start names the key; here the row says it.
+      case 'keyUsed':
         return t('notRead');
       case 'shellDecides':
         return t('shellDecides');
@@ -102,15 +109,12 @@ export function useAccountWords(nowMs: number) {
     }
   };
 
-  /** The words of an account's usage: a line for each limit, or one sentence. */
-  const usage = (shown: ShownUsage): { limits: LimitWords[]; asOf: string | null } | { sentence: string } => {
-    if (shown.is === 'afterAnswer') return { sentence: t('usage.afterAnswer') };
-    if (shown.is === 'notGiven') return { sentence: t('usage.none') };
-    return {
-      limits: shown.limits.map((limit) => ({ name: t(`usage.${limit.window}`), percent: `${limit.percent}%`, resets: tUsage('resets', { time: clock(limit.resetsAt) }) })),
-      asOf: shown.isOld ? tUsage('asOf', { time: clock(shown.readAt) }) : null,
-    };
-  };
+  /** The words beside each limit's figure, and the sentence where there is none. */
+  const figures = (shown: Extract<ShownUsage, { is: 'figures' }>): UsageWords => ({
+    limits: shown.limits.map((limit) => ({ name: t(`usage.${limit.window}`), resets: tUsage('resets', { time: clock(limit.resetsAt) }) })),
+    asOf: shown.isOld ? tUsage('asOf', { time: clock(shown.readAt) }) : null,
+  });
+  const noFigures = (shown: Exclude<ShownUsage, { is: 'figures' }>): string => t(shown.is === 'afterAnswer' ? 'usage.afterAnswer' : 'usage.none');
 
-  return { nameOf, signIn, keyOfAll, refusal, usage };
+  return { nameOf, signIn, refusal, figures, noFigures };
 }
