@@ -315,8 +315,8 @@ fn a_second_http_client_is_refused_and_its_headers_are_not() {
         "#[cfg(test)] mod tests { fn f() { ::reqwest::Client::new() } }",
     ] {
         only(
-            &of("src/automations.rs", text),
-            "[T24] `src/automations.rs` names `reqwest`",
+            &of("src/app_shell/app_log.rs", text),
+            "[T24] `src/app_shell/app_log.rs` names `reqwest`",
         );
     }
     let headers =
@@ -349,8 +349,8 @@ fn the_crate_that_asks_models_is_named_by_its_two_doors_alone() {
         "use model_calls as calls;",
     ] {
         only(
-            &of("src/automations.rs", text),
-            "[T24] `src/automations.rs` names `model_calls`",
+            &of("src/app_shell/app_log.rs", text),
+            "[T24] `src/app_shell/app_log.rs` names `model_calls`",
         );
         for lender in [
             "src/llm.rs",
@@ -413,20 +413,20 @@ fn a_command_named_past_a_front_door_is_refused() {
         "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
     ] {
         only(
-            &of("src/automations.rs", text),
-            "[T24] `src/automations.rs` names `git::commands`: only `lib.rs` does",
+            &of("src/app_shell/app_log.rs", text),
+            "[T24] `src/app_shell/app_log.rs` names `git::commands`: only `lib.rs` does",
         );
     }
     only(
-        &of("src/automations.rs", "use crate::llm::commands::registry;"),
-        "[T24] `src/automations.rs` names `llm::commands`: only `lib.rs` does",
+        &of(
+            "src/app_shell/app_log.rs",
+            "use crate::llm::commands::registry;",
+        ),
+        "[T24] `src/app_shell/app_log.rs` names `llm::commands`: only `lib.rs` does",
     );
     only(
-        &of(
-            "src/automations/operations.rs",
-            "use crate::git::reads::Reads;",
-        ),
-        "[T24] `src/automations/operations.rs` names `git::reads`: only `lib.rs` does",
+        &of("src/app_shell/app_log.rs", "use crate::git::reads::Reads;"),
+        "[T24] `src/app_shell/app_log.rs` names `git::reads`: only `lib.rs` does",
     );
     assert_eq!(
         of(
@@ -455,8 +455,8 @@ fn a_command_named_past_a_front_door_is_refused() {
         ),
     ] {
         only(
-            &of("src/automations.rs", text),
-            &format!("[T24] `src/automations.rs` names `{past}`: only `lib.rs` does"),
+            &of("src/app_shell/app_log.rs", text),
+            &format!("[T24] `src/app_shell/app_log.rs` names `{past}`: only `lib.rs` does"),
         );
     }
     for (text, door) in [
@@ -469,7 +469,7 @@ fn a_command_named_past_a_front_door_is_refused() {
         ("use crate::open_vault::*;", "open_vault"),
         ("use super::super::vault as folders;", "vault"),
     ] {
-        for place in ["src/automations.rs", "src/lib.rs"] {
+        for place in ["src/app_shell/app_log.rs", "src/lib.rs"] {
             only(
                 &of(place, text),
                 &format!("[T24] `{place}` takes `{door}` under another name or whole"),
@@ -478,7 +478,7 @@ fn a_command_named_past_a_front_door_is_refused() {
     }
     assert_eq!(
         of(
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
             "use crate::vault::initialize_undo_store as begin;"
         ),
         NONE
@@ -496,11 +496,15 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
     let of = |place: &str, text: &str| front_doors::past_who_lends(&[planted_file(place, text)]);
     for (place, text, library) in [
         (
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
             "use git_calls::runner::run_git;",
             "git_calls",
         ),
-        ("src/automations.rs", "use git_calls as calls;", "git_calls"),
+        (
+            "src/app_shell/app_log.rs",
+            "use git_calls as calls;",
+            "git_calls",
+        ),
         ("src/git_other.rs", "use git_calls::turn;", "git_calls"),
         (
             "src/app_shell/deep_link.rs",
@@ -508,7 +512,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "git_review",
         ),
         (
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
             "fn f() { ::connected_code::code_reader::refusal::path_refusal(p); }",
             "connected_code",
         ),
@@ -523,7 +527,7 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "vault_archives",
         ),
         (
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
             "use agent_harness::harness_improve::runtime::schedule;",
             "agent_harness",
         ),
@@ -553,9 +557,14 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
             "gray_area",
         ),
         (
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
             "use vault_screens::open_vault::run_on;",
             "vault_screens",
+        ),
+        (
+            "src/app_shell/deep_link.rs",
+            "use automations::map_check::run_map_check;",
+            "automations",
         ),
     ] {
         only(
@@ -568,23 +577,29 @@ fn a_crate_cut_from_the_app_is_asked_where_the_app_lends_it() {
         assert_eq!(of(place, lent), NONE);
     }
     assert_eq!(of("crates/work-screen/src/lib.rs", lent), NONE);
-    assert_eq!(of("src/automations.rs", "use crate::git::run_local;"), NONE);
+    assert_eq!(
+        of("src/app_shell/app_log.rs", "use crate::git::run_local;"),
+        NONE
+    );
     let of_the_root = "use crate::workarounds::fix_worktree::located;";
     assert_eq!(of("src/app_shell/app_log.rs", of_the_root), NONE);
     let of_the_crate = "use crate::acp::session::AcpSessions;";
     assert_eq!(of("src/app_shell/app_log.rs", of_the_crate), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
-    assert_eq!(of("src/automations.rs", counted), NONE);
+    assert_eq!(of("src/app_shell/app_log.rs", counted), NONE);
 }
 
 #[test]
 fn the_vaults_crate_is_asked_by_the_name_the_root_gives_it() {
     let of = |place: &str, text: &str| front_doors::past_the_vault(&[planted_file(place, text)]);
     for (place, text) in [
-        ("src/automations.rs", "use granted_vault::GrantedVault;"),
-        ("src/automations.rs", "use granted_vault as folders;"),
         (
-            "src/automations.rs",
+            "src/app_shell/app_log.rs",
+            "use granted_vault::GrantedVault;",
+        ),
+        ("src/app_shell/app_log.rs", "use granted_vault as folders;"),
+        (
+            "src/app_shell/app_log.rs",
             "fn f() { ::granted_vault::launch::initialize(a, b, c) }",
         ),
         (

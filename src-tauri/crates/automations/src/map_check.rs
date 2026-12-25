@@ -2,7 +2,7 @@
 //! rules over the opened folder's concepts, their files and Git (`vault_validation::check_map`),
 //! with no agent and no network. It writes no file; the page keeps the result and the ledger.
 
-// The network and other programs are refused here; Git runs through `crate::git`.
+// The network and other programs are refused here; Git runs through `git_calls`.
 #![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::collections::HashMap;
@@ -11,8 +11,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use actor_kit::blocking;
+use agent_harness::harness_improve::contract::CheckInterval;
+use agent_harness::harness_improve::runtime::env::Gauge;
+use agent_harness::harness_improve::runtime::{installed, schedule};
+use atlas_contract::coded_error::coded;
+use command_pool::run_blocking;
 use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ScanRoots, SourceRoot};
 use folder_answers::evidence::EvidenceRows;
+use git_calls::code_sources::CodeSources;
+use git_calls::repo::{RepositoryAround, locate_repository};
+use git_calls::runner::hardened_repository;
+use granted_vault::GrantedVault;
 use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 use serde::Serialize;
@@ -21,14 +31,6 @@ use vault_document::{DocumentCache, LoadedVault};
 use vault_validation::{
     ConnectedCode, EvidenceHistory, KeptHistory, MapCheck, MapCheckFinding, MapCode, check_map,
 };
-
-use crate::blocking::run_blocking;
-use crate::coded_error::coded;
-use crate::git::{CodeSources, RepositoryAround, hardened_repository, locate_repository};
-use crate::harness_improve::contract::CheckInterval;
-use crate::harness_improve::runtime::env::Gauge;
-use crate::harness_improve::runtime::{installed, schedule};
-use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod largest_vault;
@@ -62,7 +64,7 @@ enum Outcome {
 /// `Checked` carries no finding and counts nothing.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct MapCheckResult {
+pub struct MapCheckResult {
     outcome: Outcome,
     branch: Option<String>,
     concepts: usize,
@@ -158,12 +160,9 @@ impl Drop for Run {
 /// Checks the granted folder at `root_path`; `run_id` is the name [`stop_map_check`] ends it by.
 ///
 /// Quitting stops the run ([`stop_all_on_exit`]) and then waits for it as for a command that writes
-/// (`crate::blocking`), so its Git is ended rather than left to finish its walk.
+/// (`actor_kit::blocking`), so its Git is ended rather than left to finish its walk.
 #[tauri::command]
-pub(crate) async fn run_map_check(
-    root_path: String,
-    run_id: String,
-) -> Result<MapCheckResult, String> {
+pub async fn run_map_check(root_path: String, run_id: String) -> Result<MapCheckResult, String> {
     let run = Run::begin(run_id);
     let vault_dir =
         GrantedVault::named_or_code(&root_path).map_err(|code| coded(FOLDER_UNREADABLE, code))?;
@@ -172,7 +171,7 @@ pub(crate) async fn run_map_check(
 
 /// Ends the run `run_id`, its Git included, now or as soon as it begins.
 #[tauri::command]
-pub(crate) fn stop_map_check(run_id: String) {
+pub fn stop_map_check(run_id: String) {
     stops()
         .entry(run_id)
         .or_default()
@@ -180,7 +179,7 @@ pub(crate) fn stop_map_check(run_id: String) {
 }
 
 /// The app is quitting: every run is told to stop. Each ends its Git within milliseconds.
-pub(crate) fn stop_all_on_exit() {
+pub fn stop_all_on_exit() {
     stop_every(&stops());
 }
 
@@ -194,8 +193,8 @@ fn stop_every(stops: &HashMap<String, Arc<AtomicBool>>) {
 /// memory pressure and both load averages under half the cores. An `overdue` check, due for 24
 /// hours, no longer waits for the load.
 #[tauri::command(async)]
-pub(crate) fn map_check_may_start(overdue: bool) -> bool {
-    crate::blocking::in_place(|| {
+pub fn map_check_may_start(overdue: bool) -> bool {
+    blocking::in_place(|| {
         installed().is_some_and(|runtime| {
             let env = &runtime.env;
             // Only macOS has a gauge. Waiting for a reading that never comes would make every check

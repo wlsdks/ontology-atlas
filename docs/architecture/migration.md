@@ -124,8 +124,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39 | |
-| built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S18, S40, S41 | |
+| built in part | S17, S40 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
+| not started | S18, S41 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -782,7 +782,7 @@ start at once. S32 was dropped.
 |---|---|
 | Does | one crate a pull request, by the table and the order of [layers.md](layers.md) 4.4: `granted-vault`; the thin edges go down; `git-calls` and `connected-code`; the areas on them. Each moves whole, with no edit but paths and visibility, and is announced to the sessions at work in it. A rule that lets the edges between areas only shrink comes with the thin edges; what an area may name of `model-calls` is held (T24) before the first area that uses it leaves |
 | Needs | S39 passed; the owner's word was given on 2026-12-25 |
-| Fails today | the list of modules is not empty |
+| Stands today | on 2026-12-26 all eleven areas have left the app crate on one integration branch, not yet on `main`. The lists `modules` and `edges` still hold what stays in the app |
 | Rollback | last in, first out |
 | Deletes | the lists `modules` and `edges`, with their rule |
 | On Linux, Windows | the same on all three |
@@ -1648,3 +1648,7 @@ pass the door (S10).
     shape and made it better: `workarounds` goes low whole, and *work screen* needs nothing of *Git review*.
   - The same check found what it does not buy: with every crate counted the median change compiles as much as before.
   - Two errors of the old text: `rfc3339` cannot stay in the app, and the crate of what is kept beside a vault was a bag.
+- 2026-12-26: S40 is built in part. All eleven areas have left the app crate on one integration branch, not yet on `main`; `automations`
+  was the last.
+  - The lists `modules` and `edges` do not empty by this alone: what they still name is no area. It is the doors `git` and `llm`,
+    `secrets`, the leaves `blocking`, `child_process` and `system_calls`, the updater's two modules and the window's checks.

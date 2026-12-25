@@ -1,0 +1,59 @@
+[package]
+name = "automations"
+version = "0.1.0"
+description = "What runs on the open folder by a schedule: its automation files, the ready-made ones, and the nightly check of its map"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "standing-work"
+
+[lib]
+doctest = false
+
+# Every crate from outside the workspace came with the code from the app, at the app's version.
+[dependencies]
+actor-kit = { path = "../actor-kit" }
+# Whether the computer has room for a scheduled check (`map_check.rs`).
+agent-harness = { path = "../agent-harness" }
+atlas-contract = { path = "../atlas-contract" }
+# The automation file and its judge.
+automation-flow = { path = "../automation-flow" }
+command-pool = { path = "../command-pool" }
+confined-files = { path = "../confined-files" }
+folder-answers = { path = "../folder-answers" }
+git-calls = { path = "../git-calls" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+machine-calls = { path = "../machine-calls" }
+open-folder = { path = "../open-folder" }
+source-scan = { path = "../source-scan" }
+vault-document = { path = "../vault-document" }
+# The thread pool of the open folder.
+vault-screens = { path = "../vault-screens" }
+# The rules of a map check, which `validate_vault` answers with too.
+vault-validation = { path = "../vault-validation" }
+serde = { version = "1", features = ["derive"] }
+# The commands stand beside what they call.
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+test-folder = { path = "../test-folder" }
+test-git-settings = { path = "../test-git-settings" }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true

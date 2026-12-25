@@ -318,7 +318,7 @@ module that is none of the named places fails with "a new domain starts as a cra
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
 a function defined in `lib.rs` and called as `crate::name()`, so define none there. From the bottom
 the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
-`secrets` and `app_shell`; `llm`; `git`; `automations`.
+`secrets` and `app_shell`; `llm`; `git`.
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`).
 
@@ -342,7 +342,7 @@ built. The names are working names, settled as each leaves.
 | `agent-hosting` (left) | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
 | `gray-area` (left) | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
-| `automations` | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
+| `automations` (left) | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
 
 *Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line
 was thin: `acp` stood on all of `git` for `find_repo_root`, which itself needed 47 files for a check of three lines. So the shared

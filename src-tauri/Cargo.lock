@@ -526,6 +526,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "automations"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "agent-harness",
+ "atlas-contract",
+ "automation-flow",
+ "command-pool",
+ "confined-files",
+ "folder-answers",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "machine-calls",
+ "model-calls",
+ "open-folder",
+ "serde",
+ "serde_json",
+ "source-scan",
+ "tauri",
+ "test-folder",
+ "test-git-settings",
+ "vault-document",
+ "vault-index",
+ "vault-screens",
+ "vault-validation",
+]
+
+[[package]]
 name = "aws-lc-rs"
 version = "1.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4531,7 +4560,7 @@ dependencies = [
  "agent-protocol",
  "answer-format",
  "atlas-contract",
- "automation-flow",
+ "automations",
  "base64 0.23.1",
  "changed-file",
  "command-pool",
@@ -4558,7 +4587,6 @@ dependencies = [
  "map-layout",
  "map-model",
  "model-calls",
- "name-match",
  "notify-debouncer-full",
  "objc2",
  "objc2-app-kit",
@@ -4575,9 +4603,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2",
  "source-library",
- "source-scan",
  "started-work",
  "task-changes",
  "tauri",
@@ -4607,10 +4633,8 @@ dependencies = [
  "uuid",
  "vault-agent",
  "vault-archives",
- "vault-document",
  "vault-index",
  "vault-screens",
- "vault-validation",
  "windows-sys 0.101.0",
  "work-screen",
  "workarounds",
