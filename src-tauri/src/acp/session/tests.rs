@@ -245,7 +245,10 @@ impl Drop for StandInAgent {
 fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
     let folder = crate::test_folder::TestFolder::new("acp-send-unread");
     let program = folder.join("agent");
-    crate::test_program::write_stand_in(&program, "exec sleep 600");
+    crate::test_program::write_stand_in(
+        &program,
+        &format!("while kill -0 {}; do sleep 0.2; done", std::process::id()),
+    );
     let mut agent = StandInAgent(
         std::process::Command::new(&program)
             .stdin(Stdio::piped())
