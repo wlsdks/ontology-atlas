@@ -11,6 +11,7 @@ use control_tower::{Doing, IconState, Missing, Project, Row, Sentence, Standing 
 use tower_watch::{NotAsked, Standing};
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::Notice;
 use super::words::{Language, Phrase};
 
 #[cfg(test)]
@@ -136,6 +137,47 @@ pub(super) fn lines(
     parts.join(&Line::Separator)
 }
 
+/// The words of the menu's line for this project, and where to answer. None where nothing waits there.
+pub(super) fn notice(
+    standing: &Standing,
+    project: &str,
+    language: Language,
+    clock: &dyn Fn(Moment) -> String,
+) -> Option<Notice> {
+    let projects = &standing.answer.projects;
+    let writer = Writer {
+        open: None,
+        names: names(projects),
+        language,
+        clock,
+    };
+    let project = projects.iter().find(|one| one.key == project)?;
+    let rows = project.rows.iter();
+    let waiting: Vec<&Row> = rows
+        .filter(|row| state_of(row) == Some(Strongest::Waits))
+        .collect();
+    let what = match waiting.as_slice() {
+        [] => return None,
+        [one] => writer.session(one),
+        many => writer.say(Phrase::ManyWait { count: many.len() }),
+    };
+    let there = there(Strongest::Waits, &waiting);
+    Some(Notice {
+        title: language.row(writer.name(project), &what),
+        body: writer.say(there),
+    })
+}
+
+/// Where sessions of a project that is not open in the window can be answered or seen.
+fn there(state: Strongest, rows: &[&Row]) -> Phrase<'static> {
+    let count = rows.len();
+    match state {
+        _ if rows.iter().all(|row| row.is_in_background) => Phrase::InBackground { count },
+        Strongest::Waits => Phrase::AnswerThere { count },
+        _ => Phrase::SeeThere { count },
+    }
+}
+
 struct Writer<'a> {
     /// The key of the project whose folder the window holds.
     open: Option<&'a str>,
@@ -256,12 +298,7 @@ impl Writer<'_> {
             };
             return Line::Press(text, press);
         }
-        let there = match state {
-            _ if !is_shown => Phrase::InBackground { count },
-            Strongest::Waits => Phrase::AnswerThere { count },
-            _ => Phrase::SeeThere { count },
-        };
-        let mut under = vec![self.aside(there)];
+        let mut under = vec![self.aside(there(state, &here))];
         let has_worktrees = project.rows.iter().any(|row| row.place != project.name);
         // A line for one session has said all of it already, but not in which worktree.
         let rest = if count > 1 || has_worktrees {

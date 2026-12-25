@@ -80,7 +80,7 @@ pub const LISTED: [(&str, &str); 56] = [
     ),
     // Read when the app is built.
     (
-        "ATLAS_STAYS_AFTER_CLOSING",
+        "ATLAS_PUBLIC_STAYS_AFTER_CLOSING",
         "whether this build outlives its window, which no release does yet",
     ),
     // The verification harness.

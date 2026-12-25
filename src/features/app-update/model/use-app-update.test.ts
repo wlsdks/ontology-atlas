@@ -356,6 +356,27 @@ describe('automatic checks while the app stays open', () => {
     expect(update.downloadAndInstall, 'the remount downloaded the installed version again').toHaveBeenCalledTimes(1);
   });
 
+  it('is told to Rust, and known to the page that Atlas makes anew for a closed window', async () => {
+    const { forClosedWindow } = await import('@/shared/lib/desktop-shell/closed-window');
+    const update = found('2.1.0', vi.fn(async () => { expect(forClosedWindow().isInstalling).toBe(true); }));
+    check.mockResolvedValue(update);
+    const first = mount();
+    await act(async () => {
+      await first.result.current.install();
+    });
+    expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(forClosedWindow()).toMatchObject({ isInstalling: false, installedUpdate: '2.1.0' });
+    first.unmount();
+    vi.resetModules();
+    Object.defineProperty(window, 'atlasReturns', { value: { hadFolder: true, installedUpdate: '2.1.0' }, configurable: true });
+    try {
+      hook = await import('./use-app-update');
+      expect(mount().result.current).toMatchObject({ phase: { kind: 'ready', version: '2.1.0' }, readyVersion: '2.1.0' });
+    } finally {
+      Reflect.deleteProperty(window, 'atlasReturns');
+    }
+  });
+
   it('does not start a second download after a remount mid-download', async () => {
     const download = vi.fn(hang);
     check.mockResolvedValue(found('2.1.0', download));

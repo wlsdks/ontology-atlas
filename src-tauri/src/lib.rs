@@ -539,9 +539,7 @@ pub fn run() {
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
-                webview
-                    .state::<app_shell::closed_window::ClosedWindow>()
-                    .forget_page();
+                app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 let conversations = acp::conversations::Conversations::of(webview.app_handle());
@@ -648,6 +646,10 @@ pub fn run() {
                         },
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
+                        },
+                        is_in_front: |app| {
+                            let window = app.get_webview_window(MAIN_WINDOW_LABEL);
+                            window.is_some_and(|it| it.is_focused().unwrap_or(false))
                         },
                         data_folder,
                     },
@@ -1048,7 +1050,7 @@ pub fn run() {
         app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
     }
     app.run(|app_handle, event| {
-        let stays = app_shell::closed_window::stays();
+        let stays = app_shell::closed_window::stays(app_handle);
         let door = app_handle.state::<act_door::Door>();
         let cut_short = shut_down(shutdown_for(&event, stays), &door, || {
             // First, so that a delete under way ends before its next file and not with the drain's limit.
@@ -1221,7 +1223,7 @@ pub(crate) fn prepare_main_window(app: &tauri::AppHandle) {
 fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
     match event {
         RunEvent::ExitRequested { ref api, .. }
-            if app_shell::closed_window::stays() && is_only_the_window(&event) =>
+            if app_shell::closed_window::stays(app_handle) && is_only_the_window(&event) =>
         {
             api.prevent_exit();
         }
@@ -1253,7 +1255,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::CloseRequested { api, .. },
             ..
         } if label == MAIN_WINDOW_LABEL => {
-            let stands = if app_shell::closed_window::stays() {
+            let stands = if app_shell::closed_window::stays(app_handle) {
                 app_shell::closed_window::hides(app_handle)
             } else {
                 !app_shell::quit::may_end_now(app_handle)
@@ -1279,7 +1281,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
-            if app_shell::closed_window::stays() && label == MAIN_WINDOW_LABEL {
+            if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
@@ -1425,7 +1427,7 @@ mod shutdown_tests {
             .expect("the shutdown tests follow the code they pin");
         // But for the one event that is no quit, which `shutdown_for` lets pass.
         assert_eq!(code.matches("prevent_exit").count(), 1);
-        let only = "RunEvent::ExitRequested{refapi,..}ifapp_shell::closed_window::stays()&&is_only_the_window(&event)=>{api.prevent_exit();}";
+        let only = "RunEvent::ExitRequested{refapi,..}ifapp_shell::closed_window::stays(app_handle)&&is_only_the_window(&event)=>{api.prevent_exit();}";
         let code: String = code.split_whitespace().collect();
         assert!(code.contains(only));
         assert_eq!(code.matches("setups.stop_all()").count(), 1);
@@ -1440,7 +1442,7 @@ mod shutdown_tests {
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
         let code: String = code.split_whitespace().collect();
-        let the_apps_door = ".run(|app_handle,event|{letstays=app_shell::closed_window::stays();letdoor=app_handle.state::<act_door::Door>();letcut_short=";
+        let the_apps_door = ".run(|app_handle,event|{letstays=app_shell::closed_window::stays(app_handle);letdoor=app_handle.state::<act_door::Door>();letcut_short=";
         let call = ["shut_down(", "shutdown_for(&event,stays),&door,"].concat();
         assert!(
             code.contains(&[the_apps_door, &call].concat()),

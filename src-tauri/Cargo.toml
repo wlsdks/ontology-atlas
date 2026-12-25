@@ -422,14 +422,17 @@ tauri-plugin-notification = "2.8.1"
 # the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). The
 # system's rewriting of typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
 # menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
-# `NSDateFormatter`, which tray-icon and tao link already. The native file panels come from `rfd`,
+# `NSDateFormatter`, which tray-icon and tao link already, and the line under it from `NSPopover`,
+# `NSViewController` and `NSTextField`, three more features. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Who waits, and the watch that keeps it true, for the menu bar.
 control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
+# Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }

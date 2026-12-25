@@ -1,3 +1,5 @@
+import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
+import { windowReturns } from '@/shared/lib/desktop-shell/window-returns';
 import { useEffect, useSyncExternalStore } from 'react';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
@@ -79,8 +81,11 @@ function readSession(): UpdateSessionState {
   if (!session) {
     const last = Number(readStored(LAST_CHECK_KEY));
     const dismissedAt = Number(readStored(DISMISSED_AT_KEY));
+    // The page that installed it may be gone, with its window; the app that runs is still the old one.
+    const installed = windowReturns()?.installedUpdate ?? null;
     session = {
       ...SERVER_STATE,
+      ...(installed ? { phase: { kind: 'ready', version: installed }, pendingVersion: installed, readyVersion: installed } : {}),
       lastCheckedAt: Number.isFinite(last) && last > 0 ? last : null,
       dismissedVersion: readStored(DISMISSED_VERSION_KEY) || null,
       dismissedAt: Number.isFinite(dismissedAt) && dismissedAt > 0 ? dismissedAt : null,
@@ -91,6 +96,7 @@ function readSession(): UpdateSessionState {
 
 function patchSession(patch: Partial<UpdateSessionState>): void {
   session = { ...readSession(), ...patch };
+  knowForClosedWindow({ isInstalling: installing, installedUpdate: session.readyVersion });
   for (const listener of listeners) listener();
 }
 
@@ -329,6 +335,7 @@ async function install(): Promise<void> {
     });
   } finally {
     installing = false;
+    patchSession({});
   }
 }
 

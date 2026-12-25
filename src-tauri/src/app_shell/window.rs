@@ -498,6 +498,10 @@ pub(crate) fn fit_main_window_to_display(
 pub(crate) fn schedule_show_main_window(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
+        // Closed again meanwhile: a person who closes it at once does not want it back.
+        if super::closed_window::is_closed(&app) {
+            return;
+        }
         show_main_window(&app);
         apply_verify_window_size(&app);
         let main = app.clone();

@@ -50,6 +50,35 @@ pub(crate) fn ignore_window_occlusion(platform_webview: &tauri::webview::Platfor
     }
 }
 
+/// The processes that draw and fetch for `platform_webview`, or none where WebKit no longer names them.
+pub(crate) fn processes_of(platform_webview: &tauri::webview::PlatformWebview) -> Vec<u32> {
+    let selectors = [
+        sel!(_webProcessIdentifier),
+        sel!(_gpuProcessIdentifier),
+        sel!(_networkProcessIdentifier),
+    ];
+    // SAFETY: as in `turn_off_feature`: the live WKWebView, on the main thread, null-checked. Each
+    // selector takes nothing and answers a `pid_t`, and is asked `respondsToSelector:` before it is sent.
+    let named = unsafe {
+        let webview = platform_webview.inner().cast::<AnyObject>();
+        if webview.is_null() {
+            return Vec::new();
+        }
+        selectors.map(|selector| {
+            let responds: Bool = msg_send![&*webview, respondsToSelector: selector];
+            responds.as_bool().then(|| -> i32 {
+                objc2::runtime::MessageReceiver::send_message(&*webview, selector, ())
+            })
+        })
+    };
+    if named.contains(&None) {
+        log::warn!("[webview-feature] WebKit does not name all processes of a page");
+    }
+    let pids = named.into_iter().flatten();
+    pids.filter_map(|pid| u32::try_from(pid).ok().filter(|pid| *pid > 0))
+        .collect()
+}
+
 fn turn_off_feature(platform_webview: &tauri::webview::PlatformWebview, name: &str) {
     // SAFETY: `inner()` is the live WKWebView this closure runs on, on the main thread; every
     // object answered is checked for null before use, and each private selector is asked
