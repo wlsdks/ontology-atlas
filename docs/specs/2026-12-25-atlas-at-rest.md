@@ -42,7 +42,7 @@ Read at `cb5e9c1c58`; the places are in the research.
 |---|---|---|
 | Start | always makes and shows the window; the page took 586 MB with 2,000 documents | no window, no page, no folder read |
 | Closing the window | ends Atlas | the page is given back, Atlas stays |
-| Session list | a program started every 10 s while a page asks; about 0.4% of a core for each settings folder of Claude Code | started when something changed |
+| Session list | a program started every 10 s while a page asks; about 0.4% of a core for each settings folder of Claude Code in which a session runs | started when a session's state changed |
 | Build output, harness check | each looks every minute | one shared, loose clock, or asleep |
 | Schedules | the clock runs in the page, so none runs without it | Rust knows the next time |
 
@@ -52,9 +52,10 @@ Read at `cb5e9c1c58`; the places are in the research.
    the search model and the checks of a start wait for the first window or the first agent.
 2. **The page is given back.** Closing the window saves the place and the unsent words in Rust, then drops the page and ends WebKit's two helper processes, which otherwise stay for minutes. It stays only while one of Atlas's own chats is at work in it, and goes when that ends. The panel is made on opening
    and dropped 60 s after closing.
-3. **Woken, not asking.** macOS tells of changes in the folders where Claude Code keeps its sessions. A session at work writes all the time; one that stops to ask goes quiet. So the list is asked 3 s after a session went quiet, then after
-   30 s and 5 minutes if it stays quiet, never oftener than every 10 s. A task Atlas started speaks through its hook and needs no list. With no session, nothing is asked at all.
-   *If slice 0 finds that a wait leaves no trace in the files,* the list is asked every 60 s while an outside session runs, and the row says up to a minute late.
+3. **Woken, not asking.** Claude Code writes a small file for each session, `sessions/<pid>.json` in its settings folder, when the session's state changes. macOS tells of the write; Atlas opens no such file, since their form is promised to
+   nobody, and asks for the list: once the state stood for 1 s, 5 s after the first change at the latest, and never oftener than every 10 s for one settings folder. While a session runs one list comes every 5 minutes unasked, for a killed session, which leaves its
+   file as it was. A list that fails is tried again after 10 s, twice, and then once a minute. With no session, nothing is asked at all. A settings folder in which none ever ran has nothing to watch yet: it is looked at again when Atlas starts a task, and when
+   the list of settings folders changes. A task Atlas started speaks through its hook and needs no list.
 4. **One loose clock.** What still needs time (free disk while a rule for it exists, the next schedule) shares one timer that macOS may move by up to a minute. A schedule that is due makes the page unseen, runs, and gives it back.
 5. **Less on battery and in Low Power Mode, or when the Mac is hot.** The list at most every 30 s, no build output cleared, no schedule that starts an agent before power is back unless the person set it so. Agents and their waits are still told.
 6. **Atlas watches itself.** Every 10 minutes it reads its own footprint and CPU, which costs one system call for each process. Over a gate twice, it sheds in this order: a kept page, the spacing of the list, outside sessions, which the row then says.
@@ -97,7 +98,8 @@ One day, with an 8 or 16 GB Mac beside the owner's if there is one. Nothing is s
 ## Risks
 
 1. **The page still holds work.** Chats and schedules live there today, so giving it back is the largest part of slice 1. If it takes too long, the window closes as today until it is done.
-2. **A quiet session is not always a wait.** A long command is quiet too. It costs one list more, never a wrong word, since the list says which it is.
+2. **Claude Code may stop writing these files, or write them otherwise.** Then a wait shows up to 5 minutes late while a session was on the last list, and one that begins afterwards is not seen at all. So a list that shows a change nobody told of is counted,
+   and the first one makes Atlas look every minute, whether or not a session was listed.
 3. **60 MB may be out of reach** for the main process as built. Then what it loads at the start is cut before the gate is talked about.
 
 ## Forecast
@@ -112,3 +114,4 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
 
 - 2026-12-25: first draft.
 - 2026-12-25: slice 0 read ([figures](../research/2026-12-25-what-an-app-costs-while-nobody-looks.md)). The first row can be met; WebKit's helpers have to be ended by Atlas. A start at login and the second row are still to read.
+- 2026-12-25: *Woken, not asking* rewritten. Claude Code's own state file tells of a wait at once, and asking after silence would have cost 0.58% of a core with 2 or 3 sessions, over the gate. Asked on a change it was 0.05% over 15 minutes of real work, and 0.16% with scripted sessions beside.

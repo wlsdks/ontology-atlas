@@ -381,6 +381,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
+| `session-signals` | foundation | hosted-sessions | `src-tauri/crates/session-signals` |
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
 | `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
 | `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
