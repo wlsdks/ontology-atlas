@@ -216,7 +216,8 @@ fn number(digits: &[u8]) -> Option<u16> {
 
 /// `output` without the questions in it that a terminal answers as if they were typed: drawn a
 /// second time, each would type its answer into whatever runs by then. A sequence that a question broke
-/// off draws nothing and goes with it: left there, it could make a new question of what follows.
+/// off goes with it, and so does what [`Tokens`] counts to it: left there, it could make a new question
+/// of what follows.
 pub(crate) fn without_questions(output: impl Iterator<Item = u8>) -> Vec<u8> {
     let mut kept = Vec::with_capacity(output.size_hint().0);
     let mut tokens = Tokens::default();
@@ -427,7 +428,7 @@ mod tests {
         #![proptest_config(ProptestConfig { cases: 4000, failure_persistence: None, ..ProptestConfig::default() })]
 
         #[test]
-        fn an_output_without_its_questions_holds_none(output in output()) {
+        fn taking_the_questions_out_makes_no_new_one(output in output()) {
             let once = kept(&output);
             prop_assert_eq!(kept(&once), once, "of {:?}", output);
         }
