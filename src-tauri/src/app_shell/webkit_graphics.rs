@@ -3,7 +3,7 @@
 
 #![cfg_attr(
     not(target_os = "linux"),
-    allow(
+    expect(
         dead_code,
         reason = "only Linux draws with WebKitGTK; elsewhere the tests alone use this"
     )
