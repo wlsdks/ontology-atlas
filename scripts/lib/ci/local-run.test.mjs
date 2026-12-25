@@ -92,6 +92,17 @@ describe('narrowToLocalRun', () => {
     assert.ok(local.some((command) => command.startsWith('pnpm exec vitest run src/shared/lib/vault-folder/native-vault')));
   });
 
+  it('checks the catalogue\'s own part alone where the run has the other two, and all of it where one is missing', () => {
+    const paths = ['src-tauri/src/features/git_change_message/operations.rs'];
+    const mapping = suggestFocusedChecks(paths);
+    const catalogue = (commands) => narrowToLocalRun({ ...mapping, commands }).commands.map((row) => row.command).filter((command) => command.startsWith('pnpm catalogue:check'));
+    assert.ok(mapping.commands.some((row) => row.command === 'pnpm test:contracts'));
+    assert.deepEqual(catalogue(mapping.commands), ['pnpm catalogue:check -- --own']);
+    for (const missing of ['pnpm test:contracts', 'structure_rules']) {
+      assert.deepEqual(catalogue(mapping.commands.filter((row) => !row.command.includes(missing))), ['pnpm catalogue:check'], missing);
+    }
+  });
+
   it('leaves every other check of the mapping as it is', () => {
     const paths = ['src/shared/lib/merge-refs.ts', 'src-tauri/src/git/runner.rs', 'docs/ARCHITECTURE.md'];
     const whole = suggestFocusedChecks(paths);

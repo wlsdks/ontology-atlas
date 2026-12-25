@@ -30,12 +30,21 @@ const program = vi.hoisted(() => ({
 }));
 const undo = vi.hoisted(() => ({ ready: true, store: false, scans: [] as Array<{ scan: string; atWork: boolean }> }));
 
+/** The recorded program reads the map before it writes; every other request keeps its card. */
+vi.mock('@tauri-apps/api/core', async (importOriginal) => {
+  const { invokeOf } = await import('@/tests/helpers/fake-operations');
+  return {
+    ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+    invoke: invokeOf({
+      agent_request_verdict: ({ tool }) => (tool === 'mcp__atlas-vault__get_concepts' ? { kind: 'reads', place: 'open-folder' } : { kind: 'asks' }),
+    }),
+  };
+});
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: async () => 'acp-1',
   acpSessionPid: () => 1,
   acpFixAgentStart: async () => null,
-  acpPermissionVerdict: async () => 'allow-inside-vault',
   stopAcpSession: async () => {},
   listenToAcpSession: async (_id: string, handlers: { onMessage: (line: string) => void; onExit: () => void }) => {
     program.hear = handlers.onMessage;

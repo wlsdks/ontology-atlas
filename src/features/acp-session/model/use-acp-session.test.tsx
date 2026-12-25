@@ -29,7 +29,6 @@ const bridge = vi.hoisted(() => ({
   sessionModes: null as unknown,
   /** The `models` block `session/new` answers with. Null means the adapter offers none. */
   sessionModels: null as unknown,
-  permissionVerdict: 'ask' as 'ask' | 'allow-inside-vault' | 'allow-inside-vault-hidden' | 'allow-inside-code-folder',
   stopped: [] as string[],
   /** Holds the end of the old agent; null ends it at once. */
   stopping: null as Promise<void> | null,
@@ -151,7 +150,6 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.stopped.push(id);
     await bridge.stopping;
   },
-  acpPermissionVerdict: async () => bridge.permissionVerdict,
   acpFixAgentStart: async () => bridge.fixAgentStart,
   listenToAcpSession: async (
     id: string,
@@ -186,7 +184,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
   invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
 }));
-beforeEach(() => writeRule.reset());
+beforeEach(() => { writeRule.reset(); writeRule.placed = 'elsewhere'; });
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
@@ -241,7 +239,7 @@ afterEach(async () => {
   bridge.sessionModes = null;
   bridge.sessionModels = null;
   window.localStorage.clear();
-  bridge.permissionVerdict = 'ask';
+  writeRule.placed = 'elsewhere';
   bridge.stopped = [];
   bridge.stopping = null;
   bridge.sent = [];
@@ -1816,7 +1814,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   }
 
   it('answers an in-folder Markdown edit with allow_once, leaves no card and says it applied without review', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession();
     await startTurn(result);
 
@@ -1831,7 +1829,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
 
   it('shows the card for an edit the write rule holds', async () => {
     writeRule.answer = HOLDS;
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession();
     await startTurn(result);
 
@@ -1843,7 +1841,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('shows the card again once Ask before every write is on, from the next request of the same turn', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession();
     expect(result.current.writesWithoutCard).toBe(true);
     await startTurn(result);
@@ -1862,7 +1860,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
 
   it('shows the card, and says once why, while undo is not ready for the conversation', async () => {
     undo.ready = false;
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession();
     await startTurn(result);
 
@@ -1879,7 +1877,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('never applies without a card for a caller that does not keep choices, such as an unattended round', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const round = await startSession({ rememberChoices: false });
     expect(round.result.current.writesWithoutCard).toBe(false);
     await startTurn(round.result);
@@ -1891,7 +1889,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('shows the card while the conversation is in plan mode, where the picker reads plan', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     bridge.sessionModes = { currentModeId: 'plan', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] };
     const { result } = await startSession();
     await startTurn(result);
@@ -1904,7 +1902,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('shows the card during a source-bound investigation the app composed', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     bridge.sessionModes = { currentModeId: 'read-only', availableModes: [{ id: 'read-only', name: 'Read only', _meta: { kind: 'plan' } }] };
     const servers = [{ name: 'atlas-vault', command: '/verified/mcp', args: [], env: [{ name: 'OATLAS_WRITE_CONSENT', value: 'on' }] }];
     const { result } = await startSession({ runtimeId: 'codex-acp', mcpServers: servers });
@@ -1954,10 +1952,10 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it.each([
-    ['the Rust verdict asks', 'ask'],
-    ['the resolved path lands in a dot folder', 'allow-inside-vault-hidden'],
-  ] as const)('shows the card for an in-folder edit when %s', async (_reason, verdict) => {
-    bridge.permissionVerdict = verdict;
+    ['Rust places the file elsewhere', 'elsewhere'],
+    ['the resolved path lands in a dot folder', 'hidden-in-vault'],
+  ] as const)('shows the card for an in-folder edit when %s', async (_reason, placed) => {
+    writeRule.placed = placed;
     const { result } = await startSession();
     await startTurn(result);
 
@@ -1969,7 +1967,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('shows the card for an in-folder edit that arrives outside any turn', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession();
 
     await act(async () => { bridge.listener?.(fileEdit(404, '/vault/capabilities/refund.md')); });
@@ -2071,7 +2069,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it("lets the screen's own refusal win over the write rules", async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession({ autoDecide: () => ({ reject: 'outside-round-scope' }) });
     await startTurn(result);
 
@@ -2082,7 +2080,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('reads a file of the connected code folder in a running turn without a card', async () => {
-    bridge.permissionVerdict = 'allow-inside-code-folder';
+    writeRule.placed = 'code-folder';
     const { result } = await startSession();
     await startTurn(result);
 
@@ -2093,7 +2091,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it("lets a round's refusal of outside paths win over the code-folder read", async () => {
-    bridge.permissionVerdict = 'allow-inside-code-folder';
+    writeRule.placed = 'code-folder';
     const { result } = await startSession({ autoDecide: () => ({ reject: 'outside-round-scope' }) });
     await startTurn(result);
 
@@ -2103,7 +2101,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('shows the card for a code-folder read that arrives outside any turn', async () => {
-    bridge.permissionVerdict = 'allow-inside-code-folder';
+    writeRule.placed = 'code-folder';
     const { result } = await startSession();
 
     await act(async () => { bridge.listener?.(codeRead(705, '/code/src/app.ts')); });
@@ -2114,7 +2112,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
   });
 
   it('brings every write of a read-only turn to a person, past the write rules and the screen\'s own allow', async () => {
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
     const { result } = await startSession({ autoDecide: () => 'refund.md', turnReadOnly: () => true });
     await startTurn(result);
     await waitFor(() => expect(result.current.activeTurnReadOnly).toBe(true));
@@ -2182,7 +2180,7 @@ describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a
   ];
 
   async function startBuild(onWorkReceipt?: (receipt: AcpWorkReceipt) => void) {
-    bridge.permissionVerdict = 'ask';
+    writeRule.placed = 'elsewhere';
     const startsBefore = bridge.starts;
     const hook = renderHook(() => useAcpSession({ runtimeId, vaultRoot: '/code/atlas', mcpServers: [{ name: 'atlas-vault' }], rememberChoices: true, onWorkReceipt }));
     const starting = hook.result.current.start();
@@ -2207,9 +2205,9 @@ describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a
     }
     expect(receipts.map((receipt) => [receipt.tool, receipt.appliedWithoutReview]))
       .toEqual(MAP_BUILD.filter(([, , mode]) => mode === 'write').map(([tool]) => [tool, true]));
-    // The rule judged the call the adapter made, by the name it could trust.
+    // The rule judged the call the adapter made, by the name it could trust: as it came, and again when its turn came.
     expect(writeRule.asked.map((asked) => [asked.vaultPath, asked.tool, JSON.parse(asked.arguments)]))
-      .toEqual(MAP_BUILD.map(([tool, args]) => ['/code/atlas', `mcp__atlas-vault__${tool}`, args]));
+      .toEqual(MAP_BUILD.map(([tool, args]) => ['/code/atlas', `mcp__atlas-vault__${tool}`, args]).flatMap((asked) => [asked, asked]));
     expect(new Set(writeRule.asked.map((asked) => asked.nameIs))).toEqual(new Set([runtimeId === 'codex-acp' ? 'verified' : 'stated']));
     await act(async () => { await result.current.stop(); });
   });
@@ -2654,7 +2652,7 @@ describe('Stop holds when the agent ignores it: every waiting and later request 
     const autoDecide = vi.fn((asked: { filePath: string | null }) => (asked.filePath?.startsWith('/vault/wiki/') ? 'wiki/a.md' : null));
     const { result } = await waitingTurn(autoDecide);
     autoDecide.mockClear();
-    bridge.permissionVerdict = 'allow-inside-vault';
+    writeRule.placed = 'in-vault';
 
     const timers = vi.spyOn(window, 'setTimeout');
     act(() => result.current.stopTurn());
