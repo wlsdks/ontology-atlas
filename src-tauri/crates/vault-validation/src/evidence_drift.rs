@@ -5,6 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::Arc;
 
 use answer_format::collation::compare_text;
 use confined_files::{
@@ -335,6 +336,10 @@ pub(crate) fn follow_moved(
     Ok(())
 }
 
+fn has_no_commit_yet(repository: &Repository) -> bool {
+    matches!(repository.head(), Ok(None))
+}
+
 /// The date of every concept document and of every path they cite, by the key the caller knows it
 /// by. Documents come first: the cap is shared, and cited code must not starve a document of a
 /// date.
@@ -342,7 +347,7 @@ fn walk_changes(
     history: &EvidenceHistory<'_>,
     concepts: &[EvidenceConcept],
     repo_paths: &[String],
-) -> HashMap<String, PathChange> {
+) -> Result<HashMap<String, PathChange>, GitReadError> {
     let mut wanted: Vec<(WantedPath, bool)> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     let mut push = |key: &str, resolved: Option<RepoPath>, dating: Dating, is_document: bool| {
@@ -374,10 +379,14 @@ fn walk_changes(
         push(path, resolved, Dating::NewestCommit, false);
     }
     let asked: Vec<WantedPath> = wanted.iter().map(|(path, _)| path.clone()).collect();
-    let dated = history
+    let dated = match history
         .kept
         .dating(history.repository, &asked, DATING_WINDOW_COMMITS)
-        .unwrap_or_default();
+    {
+        Ok(dated) => dated,
+        Err(_) if has_no_commit_yet(history.repository) => Arc::default(),
+        Err(error) => return Err(error),
+    };
     let mut documents = HashMap::new();
     let mut cited = HashMap::new();
     for (position, (path, is_document)) in wanted.iter().enumerate() {
@@ -393,7 +402,7 @@ fn walk_changes(
     // Git that cannot say where a file went leaves it gone.
     let _ = follow_moved(history, None, &mut cited);
     documents.extend(cited);
-    documents
+    Ok(documents)
 }
 
 /// What the history said of each concept document and of each cited path. One name can be both,
@@ -632,7 +641,12 @@ pub fn evidence_drift(
             );
         }
     };
-    let walked = walk_changes(&history, &concepts, &repo_paths);
+    let Ok(walked) = walk_changes(&history, &concepts, &repo_paths) else {
+        return unmeasured(
+            "git-read-failed",
+            "Evidence was NOT dated: Git could not read the history (it failed, took too long or answered too much), so no concept is called current here. Call validate_vault again.",
+        );
+    };
     let changes = Changes {
         documents: &walked,
         cited: &walked,

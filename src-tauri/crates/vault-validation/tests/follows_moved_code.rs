@@ -8,6 +8,10 @@ use support::Mapped;
 use vault_validation::{EvidenceDrift, EvidenceHistory, KeptHistory, MapCheckRule, evidence_drift};
 
 fn drift(mapped: &Mapped, kept: &KeptHistory) -> EvidenceDrift {
+    drift_read_by(mapped, kept, &Repository::at(mapped.folder()))
+}
+
+fn drift_read_by(mapped: &Mapped, kept: &KeptHistory, repository: &Repository) -> EvidenceDrift {
     let folder = mapped.folder();
     let root = ScanRoots::new(folder.to_path_buf(), folder.to_path_buf())
         .expect("roots")
@@ -16,7 +20,7 @@ fn drift(mapped: &Mapped, kept: &KeptHistory) -> EvidenceDrift {
     evidence_drift(
         &mapped.documents(),
         Ok(EvidenceHistory {
-            repository: &Repository::at(folder),
+            repository,
             vault_scope: &RepoPath::new("map").expect("a path"),
             repo_scope: &RepoPath::root(),
             repo_files: &DiskSource::new(&root, 1024 * 1024),
@@ -154,4 +158,26 @@ fn a_moved_concept_goes_by_the_slug_its_document_gives() {
     mapped.commit("2026-01-11");
     let drift = drift(&mapped, &KeptHistory::default());
     assert_eq!(drift.relocated[0].slug, "capabilities/charge");
+}
+
+#[test]
+fn a_history_that_could_not_be_read_is_not_an_answer_about_the_evidence() {
+    let mapped = mapped();
+    let unread = Repository::at(mapped.folder()).stopping_when(|| true);
+    let drift = drift_read_by(&mapped, &KeptHistory::default(), &unread);
+    assert!(!drift.checked);
+    assert_eq!(drift.reason.as_deref(), Some("git-read-failed"));
+}
+
+#[test]
+fn a_repository_before_its_first_commit_is_read_and_dates_nothing() {
+    let mapped = Mapped::new();
+    mapped.write("src/pay.ts", "export const pay = 1;\n");
+    mapped.write(
+        "map/capabilities/pay.md",
+        "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\nPays.\n",
+    );
+    let drift = drift(&mapped, &KeptHistory::default());
+    assert!(drift.checked);
+    assert_eq!((drift.counts.current, drift.counts.unknown), (0, 1));
 }
