@@ -19,12 +19,12 @@ export type HarnessReportState =
   /** `goneProject` had a code folder that is not on the disk any more. */
   | { status: 'no-source'; goneProject: string | null }
   | { status: 'loading'; sourceRoot: string; progress: HarnessScanProgress | null }
-  /** `sourceRoot` and `projectSlug` are `''` for the project opened around a map without a connection. */
+  /** `sourceRoot` and `projectSlug` are `''` for the code opened with a map that has no connection. */
   | { status: 'ready'; sourceRoot: string; projectSlug: string; report: HarnessReport }
   /** `projectSlug` is whose connection was read, `''` when none was resolved. */
   | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
 
-/** The app's answer for a map that stands in no project the person opened. */
+/** The app's answer for a map that stands in no project the person opened and is no code itself. */
 const NO_OPENED_PROJECT = 'harness-no-opened-project';
 
 interface HarnessReportSnapshot {

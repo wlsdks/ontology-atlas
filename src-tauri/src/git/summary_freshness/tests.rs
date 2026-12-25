@@ -242,7 +242,8 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
 #[test]
 fn a_summary_older_than_a_shallow_clone_is_named_as_not_told() {
     let slug = "domains/shop";
-    let whole = TestFolder::canonical("summary-freshness-whole");
+    // `plain`: Git for Windows takes no `\\?\` path as an address and makes no folder under one.
+    let whole = TestFolder::plain("summary-freshness-whole");
     test_git_settings::repository(&whole, &test_git_settings::TESTER);
     std::fs::create_dir_all(whole.join("domains")).unwrap();
     for (day, children) in [(1, vec!["a"]), (5, vec!["a", "b"])] {
@@ -257,7 +258,7 @@ fn a_summary_older_than_a_shallow_clone_is_named_as_not_told() {
     let told = asked(&whole, slug);
     assert_eq!((told.verdicts.len(), told.cut_short.len()), (1, 0));
 
-    let clone = TestFolder::canonical("summary-freshness-shallow");
+    let clone = TestFolder::plain("summary-freshness-shallow");
     let address = format!("file://{}", whole.to_string_lossy());
     git(&clone, 6, &["clone", "-q", "--depth", "1", &address, "."]);
     let untold = asked(&clone, slug);

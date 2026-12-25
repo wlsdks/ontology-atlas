@@ -1,5 +1,5 @@
-//! Read-only harness files of a vault project's one bound folder. The page never sends a source
-//! path; a scan derives the root once and checks every request and its link target.
+//! Read-only harness files of a vault project's one bound folder, or of the code opened with a map
+//! that has no connection. The page names a vault and never a source path; a scan derives the root once and checks every request and its link target.
 
 mod experiments;
 pub(crate) mod read;
@@ -68,14 +68,14 @@ pub(crate) fn authorized_source_root(
 const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
 
 /// The project the person opened around a map that has recorded no connection yet, as
-/// `<project>/atlas` stands in it. A record, even an empty or a damaged one, says which folder may
+/// `<project>/atlas` stands in it, or the folder itself when it is code opened as it is. A record, even an empty or a damaged one, says which folder may
 /// be read, so beside one this answers nothing.
 pub(crate) fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
     let vault = crate::vault::GrantedVault::named(vault_path)?;
     let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
     let project = is_unrecorded
-        .then(|| crate::vault::project_root(&vault))
+        .then(|| crate::vault::opened_code(&vault))
         .flatten()
         .ok_or("harness-no-opened-project")?;
     if cfg!(unix) {

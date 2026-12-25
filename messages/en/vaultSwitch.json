@@ -70,7 +70,7 @@
     "organizationMeaning": "(customer)",
     "organizationBody": "Company work: quotes, reports, replies. No code is read.",
     "emptyTitle": "Empty",
-    "emptyBody": "A blank ontology folder.",
+    "emptyBody": "Starts with example concepts, no code.",
     "whereHeading": "{kind, select, organization {New FDE folder} other {New empty folder}}",
     "holdsLabel": "Holds",
     "holdsMapTitle": "Ontology",
